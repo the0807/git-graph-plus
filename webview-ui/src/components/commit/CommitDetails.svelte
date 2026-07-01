@@ -1,3 +1,17 @@
+<script module lang="ts">
+  export function statusColor(s?: string): string {
+    switch (s) {
+      case 'A': return 'var(--vscode-gitDecoration-addedResourceForeground, #4caf50)';
+      case 'M': return 'var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d)';
+      case 'D': return 'var(--vscode-gitDecoration-deletedResourceForeground, #f44336)';
+      case 'R': return 'var(--vscode-gitDecoration-renamedResourceForeground, #2196f3)';
+      case 'C': return 'var(--vscode-gitDecoration-modifiedResourceForeground, #9c27b0)';
+      case 'N': return 'var(--vscode-gitDecoration-untrackedResourceForeground, #9e9e9e)';
+      default: return 'var(--text-secondary)';
+    }
+  }
+</script>
+
 <script lang="ts">
   import type { Commit, DiffData, CommitSignature } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -536,29 +550,6 @@
       expandedDirs = dirs;
     }
   });
-
-  function statusColor(s?: string): string {
-    if (document.body.classList.contains('vscode-light')) {
-      switch (s) {
-        case 'A': return '#2e7d32';
-        case 'M': return '#8a6d3b';
-        case 'D': return '#b71c1c';
-        case 'R': return '#1565c0';
-        case 'C': return '#6a1b9a';
-        case 'N': return '#616161';
-        default: return 'var(--text-secondary)';
-      }
-    }
-    switch (s) {
-      case 'A': return '#4caf50';
-      case 'M': return '#e2c08d';
-      case 'D': return '#f44336';
-      case 'R': return '#2196f3';
-      case 'C': return '#9c27b0';
-      case 'N': return '#9e9e9e';
-      default: return 'var(--text-secondary)';
-    }
-  }
 
   function statusLabel(s?: string): string {
     switch (s) {

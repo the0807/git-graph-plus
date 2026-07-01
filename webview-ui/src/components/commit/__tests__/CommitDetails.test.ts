@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
-import CommitDetails from '../CommitDetails.svelte';
+import CommitDetails, { statusColor } from '../CommitDetails.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -64,6 +64,20 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe('statusColor', () => {
+  it('maps each status to a gitDecoration theme token', () => {
+    expect(statusColor('A')).toContain('--vscode-gitDecoration-addedResourceForeground');
+    expect(statusColor('M')).toContain('--vscode-gitDecoration-modifiedResourceForeground');
+    expect(statusColor('D')).toContain('--vscode-gitDecoration-deletedResourceForeground');
+    expect(statusColor('R')).toContain('--vscode-gitDecoration-renamedResourceForeground');
+    expect(statusColor('C')).toContain('--vscode-gitDecoration-modifiedResourceForeground');
+    expect(statusColor('N')).toContain('--vscode-gitDecoration-untrackedResourceForeground');
+  });
+  it('falls back to text-secondary for unknown status', () => {
+    expect(statusColor('?')).toBe('var(--text-secondary)');
+  });
 });
 
 describe('CommitDetails — request flow', () => {
