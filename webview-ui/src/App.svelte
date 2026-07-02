@@ -49,6 +49,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { tooltip } from './lib/actions/tooltip';
   import DirtyActionModal from './components/modals/DirtyActionModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
+  import { uiPrefs } from './lib/stores/uiPrefs.svelte';
 
   const vscode = getVsCodeApi();
 
@@ -211,6 +212,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
           } else if (msg.payload.modal === 'push') {
             modalStore.openPush();
           }
+          break;
+        case 'setUiPrefs':
+          uiPrefs.hydrate(msg.payload);
           break;
       }
     }

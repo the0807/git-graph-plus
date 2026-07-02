@@ -38,6 +38,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Persistent avatar cache lives under globalStorage so every window reuses
   // the same avatars instead of re-fetching from gravatar.com (issue #38).
   MainPanel.setAvatarCacheDir(vscode.Uri.joinPath(context.globalStorageUri, 'avatars').fsPath);
+  MainPanel.setGlobalState(context.globalState);
 
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {

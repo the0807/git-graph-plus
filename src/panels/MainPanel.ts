@@ -88,6 +88,16 @@ export class MainPanel {
     this.avatarCacheDir = dir;
   }
 
+  private static globalState: vscode.Memento | undefined;
+  public static setGlobalState(memento: vscode.Memento): void {
+    MainPanel.globalState = memento;
+  }
+
+  private static readUiPrefs(): { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list' } {
+    const stored = MainPanel.globalState?.get<{ diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list' }>('gitGraphPlus.uiPrefs') ?? {};
+    return { diffMode: stored.diffMode ?? 'inline', fileViewMode: stored.fileViewMode ?? 'tree' };
+  }
+
   private static getAvatarCache(): AvatarCache {
     if (!this.avatarCache) {
       this.avatarCache = new AvatarCache(this.avatarCacheDir ?? null);
@@ -256,6 +266,7 @@ export class MainPanel {
     this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
     this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
+    this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     void this.postCommitLinkRules();
 
     this.panel.webview.onDidReceiveMessage(
@@ -1571,6 +1582,11 @@ export class MainPanel {
           } catch {
             await vscode.window.showTextDocument(fileUri);
           }
+          break;
+        }
+        case 'setUiPref': {
+          const current = MainPanel.readUiPrefs();
+          void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', { ...current, ...message.payload });
           break;
         }
         default:

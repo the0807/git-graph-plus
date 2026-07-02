@@ -4,6 +4,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { detectLanguage, highlightLineSync, getHighlighter, ensureLanguage, activeShikiTheme, escapeHtml } from '../../lib/utils/highlighter';
   import ImageDiff from '../common/ImageDiff.svelte';
+  import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
 
   // Right-click target on a diff line. The parent owns the context menu (it
   // already hosts one for the file tree), so we just hand it the location plus
@@ -229,7 +230,8 @@
     lineSel = null;
   });
 
-  let diffMode = $state<'inline' | 'side-by-side'>('inline');
+  // Bound to the persisted pref so the choice sticks across files and sessions.
+  let diffMode = $derived(uiPrefs.diffMode);
 
   let totalDiffLines = $derived(
     diff && !diff.isBinary
@@ -356,11 +358,11 @@
       <div class="diff-mode-toggle">
         <button
           class:active={diffMode === 'inline'}
-          onclick={() => { diffMode = 'inline'; lineSel = null; }}
+          onclick={() => { uiPrefs.setDiffMode('inline'); lineSel = null; }}
         >{t('details.inline')}</button>
         <button
           class:active={diffMode === 'side-by-side'}
-          onclick={() => { diffMode = 'side-by-side'; lineSel = null; }}
+          onclick={() => { uiPrefs.setDiffMode('side-by-side'); lineSel = null; }}
         >{t('details.sideBySide')}</button>
       </div>
     </div>
