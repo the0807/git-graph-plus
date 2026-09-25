@@ -118,5 +118,6 @@
   "confirmRemoveRemote": "Remove remote '{0}'? Its remote-tracking branches will be deleted from this repository.",
   "removeRemoteButton": "Remove",
   "openRemoteRepositoryFailed": "Unable to open remote repository from URL: {0}",
+  "externalDiffFailed": "Failed to open external diff tool: {0}",
   "worktreeRemoved": "Worktree removed"
 }
