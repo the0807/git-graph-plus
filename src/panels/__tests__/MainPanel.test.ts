@@ -40,7 +40,8 @@ const H = vi.hoisted(() => {
     messageHandler: null as null | ((m: unknown) => unknown),
     panel: null as null | { webview: { postMessage: ReturnType<typeof vi.fn> } },
     repos: [] as Array<{ path: string; name: string; type: string }>,
-    // gitGraphPlus.* values the mocked getConfiguration returns (default otherwise).
+    // Values the mocked getConfiguration returns (default otherwise): gitGraphPlus.*
+    // keys are unprefixed, other sections are keyed as `section.key` (e.g. git.mergeEditor).
     config: {} as Record<string, unknown>,
     // Scopes reported by inspect(): which levels define a key.
     configScopes: {} as Record<string, { workspaceValue?: unknown; workspaceFolderValue?: unknown }>,
@@ -76,10 +77,14 @@ vi.mock('vscode', () => {
       showWarningMessage: vi.fn(),
       showErrorMessage: vi.fn(async () => undefined),
       showSaveDialog: vi.fn(async () => undefined),
+      showTextDocument: vi.fn(async () => undefined),
     },
     workspace: {
-      getConfiguration: () => ({
-        get: (k: string, d?: unknown) => (k in H.config ? H.config[k] : d),
+      getConfiguration: (section?: string) => ({
+        get: (k: string, d?: unknown) => {
+          const key = section && section !== 'gitGraphPlus' ? `${section}.${k}` : k;
+          return key in H.config ? H.config[key] : d;
+        },
         inspect: (k: string) => H.configScopes[k] ?? {},
         update: (k: string, v: unknown, t: unknown) => H.configUpdate(k, v, t),
       }),
@@ -312,6 +317,53 @@ describe('MainPanel message routing', () => {
     await new Promise(r => setTimeout(r, 0)); // let sendRepoList populate cachedRepos
     await dispatch({ type: 'switchRepo', payload: { path: '/somewhere/else' } });
     expect(postedOfType('error').length).toBeGreaterThan(0);
+  });
+});
+
+describe('MainPanel openConflictFile honours git.mergeEditor', () => {
+  const openConflict = () => dispatch({ type: 'openConflictFile', payload: { file: 'src/conflict.ts' } });
+
+  it('opens a normal text editor (no merge editor) when git.mergeEditor is false', async () => {
+    const vscode = await import('vscode');
+    H.config['git.mergeEditor'] = false;
+
+    await openConflict();
+
+    expect(vscode.window.showTextDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ fsPath: expect.stringContaining('conflict.ts') }),
+    );
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith('git.openMergeEditor', expect.anything());
+  });
+
+  it('uses the merge editor when git.mergeEditor is true', async () => {
+    const vscode = await import('vscode');
+    H.config['git.mergeEditor'] = true;
+
+    await openConflict();
+
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+      'git.openMergeEditor',
+      expect.objectContaining({ fsPath: expect.stringContaining('conflict.ts') }),
+    );
+    expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
+  });
+
+  it('defaults to the merge editor when git.mergeEditor is unset', async () => {
+    const vscode = await import('vscode');
+
+    await openConflict();
+
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('git.openMergeEditor', expect.anything());
+    expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a normal editor when the merge editor command fails', async () => {
+    const vscode = await import('vscode');
+    (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('merge editor unavailable'));
+
+    await openConflict();
+
+    expect(vscode.window.showTextDocument).toHaveBeenCalled();
   });
 });
 
