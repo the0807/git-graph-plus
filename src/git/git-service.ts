@@ -784,6 +784,10 @@ export class GitService {
     const reflogTips = unfiltered && options?.includeReflog ? await this.reflogTips() : [];
     if (reflogTips.length > 0) args.push('--stdin');
 
+    // A selected branch can share its name with a working-tree path. Must come
+    // after every revision option (including --stdin): anything past `--` is a path.
+    args.push('--');
+
     const [raw, remoteNames] = await Promise.all([
       reflogTips.length > 0 ? this.exec(args, { stdin: reflogTips.join('\n') + '\n' }) : this.exec(args),
       this.getRemoteNames(),
