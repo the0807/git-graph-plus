@@ -69,6 +69,15 @@ describe('GitService integration — basic queries', () => {
       expect(JSON.parse(commits[0].body)).toEqual({ staged: 1, unstaged: 1 });
     });
 
+    it('filters by branch when a directory has the same name', async () => {
+      const base = commit(repo.path, 'add tests', { 'test/example.txt': 'example' });
+      runGit(repo.path, ['branch', 'test']);
+      commit(repo.path, 'main only');
+
+      const commits = await svc.log({ branches: ['test'] });
+      expect(commits.map(c => c.hash)).toEqual([base]);
+    });
+
     it('scopes history to the given branches filter', async () => {
       // main: init -> m2 ; feature (from init): f1
       const init = commit(repo.path, 'init', { 'a.txt': 'a\n' });
