@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
-import CommitDetails from '../CommitDetails.svelte';
+import CommitDetails, { statusColor } from '../CommitDetails.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
+import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
+import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
 import type { Commit, DiffData } from '../../../lib/types';
 
 function commit(over: Partial<Commit> = {}): Commit {
@@ -51,6 +53,14 @@ function deliverSignature(hash: string, signature: { status: 'good' | 'none' | '
   }));
 }
 
+async function openCommitTab(container: HTMLElement): Promise<HTMLButtonElement> {
+  const commitTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+    .find(tab => /commit/i.test(tab.textContent ?? ''));
+  expect(commitTab).toBeTruthy();
+  await fireEvent.click(commitTab!);
+  return commitTab!;
+}
+
 beforeEach(() => {
   i18n.setLocale('en');
   globalThis.__postedMessages = [];
@@ -64,6 +74,20 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe('statusColor', () => {
+  it('maps each status to a gitDecoration theme token', () => {
+    expect(statusColor('A')).toContain('--vscode-gitDecoration-addedResourceForeground');
+    expect(statusColor('M')).toContain('--vscode-gitDecoration-modifiedResourceForeground');
+    expect(statusColor('D')).toContain('--vscode-gitDecoration-deletedResourceForeground');
+    expect(statusColor('R')).toContain('--vscode-gitDecoration-renamedResourceForeground');
+    expect(statusColor('C')).toContain('--vscode-gitDecoration-modifiedResourceForeground');
+    expect(statusColor('N')).toContain('--vscode-gitDecoration-untrackedResourceForeground');
+  });
+  it('falls back to text-secondary for unknown status', () => {
+    expect(statusColor('?')).toBe('var(--text-secondary)');
+  });
 });
 
 describe('CommitDetails — request flow', () => {
@@ -116,6 +140,7 @@ describe('CommitDetails — request flow', () => {
 describe('CommitDetails — signature', () => {
   it('shows the verified signer (enriched with the committer name) and key ID', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.person-name'));
     deliverSignature('h1', { status: 'good', signer: 'Alice', keyId: 'ABCD1234' });
     await waitFor(() => expect(container.querySelector('.sig-detail')).toBeTruthy());
@@ -128,6 +153,7 @@ describe('CommitDetails — signature', () => {
 
   it('labels an SSH key fingerprint as "SSH Key" instead of "GPG Key ID"', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.person-name'));
     deliverSignature('h1', { status: 'good', signer: 'a@x.com', keyId: 'SHA256:AbCdEf' });
     await waitFor(() => expect(container.querySelector('.sig-detail')).toBeTruthy());
@@ -138,6 +164,7 @@ describe('CommitDetails — signature', () => {
 
   it('does not fabricate a signer from the committer for an unverified signature', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.person-name'));
     // git returns no %GS for an untrusted key — must not claim "Signed by <committer>".
     deliverSignature('h1', { status: 'unverified', keyId: 'SHA256:UnTrust' });
@@ -150,6 +177,7 @@ describe('CommitDetails — signature', () => {
 
   it('shows no signature row or glyph for an unsigned commit', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.person-name'));
     deliverSignature('h1', { status: 'none' });
     await Promise.resolve();
@@ -159,6 +187,7 @@ describe('CommitDetails — signature', () => {
 
   it('ignores a stale signature response for a different commit', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.person-name'));
     deliverSignature('other-hash', { status: 'good', signer: 'Mallory' });
     await Promise.resolve();
@@ -170,6 +199,7 @@ describe('CommitDetails — signature', () => {
 describe('CommitDetails — commit info rendering', () => {
   it('renders author name, email, and short hash', async () => {
     const { container } = render(CommitDetails, { commit: commit() });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.person-name'));
     const text = container.textContent ?? '';
     expect(text).toContain('Alice');
@@ -177,19 +207,21 @@ describe('CommitDetails — commit info rendering', () => {
     expect(text).toContain('abcdef1'); // short hash
   });
 
-  it('omits the committer column when committer matches author', () => {
+  it('omits the committer column when committer matches author', async () => {
     const { container } = render(CommitDetails, { commit: commit() });
+    await openCommitTab(container);
     const labels = Array.from(container.querySelectorAll('.info-label')).map(el => el.textContent?.trim());
     expect(labels).toContain('Author');
     expect(labels).not.toContain('Committer');
   });
 
-  it('shows the committer column when committer differs from author', () => {
+  it('shows the committer column when committer differs from author', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
         committer: { name: 'Bob', email: 'b@x.com', date: '2024-01-15T11:00:00Z' },
       }),
     });
+    await openCommitTab(container);
     const labels = Array.from(container.querySelectorAll('.info-label')).map(el => el.textContent?.trim());
     expect(labels).toContain('Committer');
   });
@@ -219,14 +251,53 @@ describe('CommitDetails — files list', () => {
 });
 
 describe('CommitDetails — tabs', () => {
-  it('default tab is "commit" when a real commit is selected', () => {
+  afterEach(() => { uiStore.commitDetailsDefaultTab = 'commit'; });
+
+  const activeTabText = (container: HTMLElement) =>
+    (container.querySelector('.top-tab.active')?.textContent ?? '').toLowerCase();
+
+  it('opens on the Commit tab by default', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    const activeTab = container.querySelector('.top-tab.active')?.textContent ?? '';
-    expect(activeTab.toLowerCase()).toContain('commit');
+    expect(activeTabText(container)).toContain('commit');
+  });
+
+  it('opens on the Changes tab when commitDetails.defaultTab is "changes" (#72)', () => {
+    uiStore.commitDetailsDefaultTab = 'changes';
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    expect(activeTabText(container)).toContain('changes');
+  });
+
+  it('returns to the default tab when another commit is selected (#72)', async () => {
+    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    expect(activeTabText(container)).toContain('changes');
+    await rerender({ commit: commit({ hash: 'h2' }) });
+    expect(activeTabText(container)).toContain('commit');
+  });
+
+  it('opens a stash selected in the graph on the Changes tab', async () => {
+    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    expect(activeTabText(container)).toContain('commit');
+    await rerender({ commit: commit({ hash: 's1', refs: [{ name: 'stash@{0}', type: 'stash' }] as never }) });
+    expect(activeTabText(container)).toContain('changes');
+  });
+
+  it('a tab request wins over the default when selecting a commit', async () => {
+    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    uiStore.detailsTabRequest = { hash: 'h2', tab: 'changes' };
+    await Promise.resolve();
+    // Not applied to the commit on screen; it waits for its own commit.
+    expect(activeTabText(container)).toContain('commit');
+    await rerender({ commit: commit({ hash: 'h2' }) });
+    expect(activeTabText(container)).toContain('changes');
+    expect(uiStore.detailsTabRequest).toBeNull();
   });
 
   it('clicking Changes tab activates it', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
     const tabs = container.querySelectorAll<HTMLButtonElement>('.top-tab');
     const changesTab = Array.from(tabs).find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
@@ -305,6 +376,7 @@ describe('CommitDetails — empty / compare', () => {
 describe('CommitDetails — SHA copy buttons', () => {
   it('full SHA copy button posts copyToClipboard with the full hash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.copy-btns'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
     globalThis.__postedMessages = [];
@@ -317,6 +389,7 @@ describe('CommitDetails — SHA copy buttons', () => {
 
   it('short SHA copy button posts copyToClipboard with the abbreviated hash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1' }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.copy-btns'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
     globalThis.__postedMessages = [];
@@ -331,12 +404,14 @@ describe('CommitDetails — SHA copy buttons', () => {
 describe('CommitDetails — parent links', () => {
   it('renders one parent-link button per parent', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: ['p1', 'p2'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelectorAll('.parent-link').length === 2);
     expect(container.querySelectorAll('.parent-link').length).toBe(2);
   });
 
   it('clicking a parent updates uiStore.selectedCommitHash and posts searchByHash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1', 'parentHash2'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
@@ -346,15 +421,31 @@ describe('CommitDetails — parent links', () => {
     )).toBe(true);
   });
 
-  it('omits the PARENTS row when commit has no parents', () => {
+  it('clicking a parent hidden by Simplify or a fold unhides it before selecting (#95)', async () => {
+    commitStore.setData({ commits: [], graph: [], hiddenHashes: ['parentHash1'] });
+    const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1'] }) });
+    await openCommitTab(container);
+    await waitFor(() => container.querySelector('.parent-link'));
+    uiStore.selectedCommitHash = null;
+    globalThis.__postedMessages = [];
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toEqual(['revealHidden']);
+    expect(uiStore.selectedCommitHash).toBeNull();
+    commitStore.setData({ commits: [commit({ hash: 'parentHash1' })], graph: [] });
+    expect(uiStore.selectedCommitHash).toBe('parentHash1');
+    commitStore.setData({ commits: [], graph: [] });
+  });
+
+  it('omits the PARENTS row when commit has no parents', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: [] }) });
+    await openCommitTab(container);
     const labels = Array.from(container.querySelectorAll('.meta-label')).map(el => el.textContent?.trim());
     expect(labels).not.toContain('Parents');
   });
 });
 
 describe('CommitDetails — refs rendering', () => {
-  it('renders REFS row with branch and tag badges', () => {
+  it('renders REFS row with branch and tag badges', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
         refs: [
@@ -363,12 +454,13 @@ describe('CommitDetails — refs rendering', () => {
         ],
       }),
     });
+    await openCommitTab(container);
     const text = container.querySelector('.meta-value')?.textContent ?? '';
     expect(text).toMatch(/main/);
     expect(text).toMatch(/v1\.0/);
   });
 
-  it('applies badge-head to the current branch and badge-fixed to tags', () => {
+  it('applies badge-head to the current branch and badge-fixed to tags', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
         refs: [
@@ -378,6 +470,7 @@ describe('CommitDetails — refs rendering', () => {
         ],
       }),
     });
+    await openCommitTab(container);
     const badges = Array.from(container.querySelectorAll('.ref-badge'));
     const byText = (txt: string) => badges.find(b => (b.textContent ?? '').includes(txt))!;
     expect(byText('main').classList.contains('badge-head')).toBe(true);
@@ -388,7 +481,7 @@ describe('CommitDetails — refs rendering', () => {
     expect(byText('v1.0').classList.contains('badge-head')).toBe(false);
   });
 
-  it('hides REFS row when only stash or remote HEAD refs exist', () => {
+  it('hides REFS row when only stash or remote HEAD refs exist', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
         refs: [
@@ -397,6 +490,7 @@ describe('CommitDetails — refs rendering', () => {
         ],
       }),
     });
+    await openCommitTab(container);
     const labels = Array.from(container.querySelectorAll('.meta-label')).map(el => el.textContent?.trim());
     expect(labels).not.toContain('REFS');
   });
@@ -564,6 +658,23 @@ describe('CommitDetails — uncommitted (staged/unstaged)', () => {
     }));
   }
 
+  it('compacts deep folder chains in both staged and unstaged trees', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    deliverUncommitted(
+      [{ path: 'src/main/java/App.java', status: 'M' }],
+      [{ path: 'tests/unit/App.test.ts', status: 'A' }],
+    );
+    await waitFor(() => expect(container.querySelector('.file-item')).toBeTruthy());
+    expect(container.querySelector('.dir-name')?.textContent?.replace(/\s+/g, '')).toBe('src/main/java');
+
+    const unstagedTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /unstaged/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(unstagedTab);
+    await waitFor(() => {
+      expect(container.querySelector('.dir-name')?.textContent?.replace(/\s+/g, '')).toBe('tests/unit');
+    });
+  });
+
   it('shows "No staged changes" when staged list is empty', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
     deliverUncommitted([], [{ path: 'a.ts', status: 'M' }]);
@@ -715,6 +826,7 @@ describe('CommitDetails — parent hover preview', () => {
   it('mouseenter on a parent posts getCommitData when not cached', async () => {
     vi.useFakeTimers();
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
@@ -731,6 +843,7 @@ describe('CommitDetails — parent hover preview', () => {
     vi.useFakeTimers();
     commitStore.commits = [commit({ hash: 'parent1', subject: 'parent commit' })];
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 50, clientY: 50 });
@@ -745,6 +858,7 @@ describe('CommitDetails — parent hover preview', () => {
   it('mouseleave before delay cancels the preview', async () => {
     vi.useFakeTimers();
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     const link = container.querySelector('.parent-link')!;
     await fireEvent.mouseEnter(link, { clientX: 100, clientY: 100 });
@@ -764,6 +878,7 @@ describe('CommitDetails — hover preview cache & navigate', () => {
   it('commitData message stores the commit in the preview cache and shows preview if hovering', async () => {
     vi.useFakeTimers();
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     // Hover to set hoveredHash + previewPos
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
@@ -784,6 +899,7 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     vi.useFakeTimers();
     commitStore.commits = [commit({ hash: 'parent1', subject: 'parent commit' })];
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
+    await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     // Cached commit → preview shows directly after delay
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
@@ -850,6 +966,93 @@ describe('CommitDetails — resize handle', () => {
 });
 
 describe('CommitDetails — directory toggle', () => {
+  it('compacts a chain of single-child folders into one visible row', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'src/main/java/App.java', status: 'M' }]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => expect(container.querySelector('.file-item')).toBeTruthy());
+
+    const labels = Array.from(container.querySelectorAll('.dir-name'))
+      .map(el => (el.textContent ?? '').replace(/\s+/g, ''));
+    expect(labels).toEqual(['src/main/java']);
+    expect(container.querySelector('.file-name')?.textContent).toBe('App.java');
+  });
+
+  it('shows the full path as a tooltip on a compacted folder only', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [
+      { path: 'src/main/java/App.java', status: 'M' },
+      { path: 'src/test/App.test.ts', status: 'A' },
+    ]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
+    const dir = (label: string) => Array.from(container.querySelectorAll<HTMLElement>('.dir-name'))
+      .find(el => el.textContent === label)!;
+
+    vi.useFakeTimers();
+    try {
+      await fireEvent.mouseEnter(dir('main/java'));
+      vi.advanceTimersByTime(1000);
+      expect(document.body.querySelector('.vsg-tooltip')?.textContent).toBe('src/main/java');
+      await fireEvent.mouseLeave(dir('main/java'));
+
+      await fireEvent.mouseEnter(dir('test'));
+      vi.advanceTimersByTime(1000);
+      expect(document.body.querySelector('.vsg-tooltip')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles a pathological deep folder chain without overflowing the stack', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    const deepPath = `${Array.from({ length: 3000 }, (_, i) => `d${i}`).join('/')}/leaf.ts`;
+    deliverCommitDiff('h1', [{ path: deepPath, status: 'M' }]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => expect(container.querySelector('.file-item')).toBeTruthy());
+
+    expect(container.querySelectorAll('.dir-item')).toHaveLength(1);
+    expect(container.querySelector('.file-name')?.textContent).toBe('leaf.ts');
+  });
+
+  it('stops compacting at a directory branch', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [
+      { path: 'src/main/java/App.java', status: 'M' },
+      { path: 'src/test/java/AppTest.java', status: 'A' },
+    ]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
+
+    const labels = Array.from(container.querySelectorAll('.dir-name'))
+      .map(el => (el.textContent ?? '').replace(/\s+/g, ''));
+    expect(labels).toEqual(['src', 'main/java', 'test/java']);
+  });
+
+  it('does not compact across a folder that also contains a file', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [
+      { path: 'src/index.ts', status: 'M' },
+      { path: 'src/lib/a.ts', status: 'M' },
+    ]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
+
+    const labels = Array.from(container.querySelectorAll('.dir-name'))
+      .map(el => (el.textContent ?? '').replace(/\s+/g, ''));
+    expect(labels).toEqual(['src', 'lib']);
+  });
+
   it('clicking a dir toggles its expand state', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [
@@ -953,6 +1156,72 @@ describe('CommitDetails — Esc-driven file deselection', () => {
   });
 });
 
+describe('CommitDetails — keyboard file navigation', () => {
+  const tree = [
+    { path: 'src/a.ts', status: 'M' },
+    { path: 'src/b.ts', status: 'A' },
+    { path: 'z.ts', status: 'M' },
+  ];
+
+  beforeEach(() => { uiPrefs.setFileViewMode('tree'); });
+
+  async function setup() {
+    const r = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', tree);
+    const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => r.container.querySelector('[data-file-key="src/a.ts"]'));
+    return r.container;
+  }
+  const selectedKeys = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll<HTMLElement>('.file-item.selected')).map(el => el.dataset.fileKey);
+  const key = (k: string) => fireEvent.keyDown(window, { key: k });
+
+  it('does nothing without a selected file', async () => {
+    const c = await setup();
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual([]);
+  });
+
+  it('↑/↓ move the selection through the visible files', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual(['src/b.ts']);
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual(['z.ts']);
+    await key('ArrowDown'); // stays on the last file
+    expect(selectedKeys(c)).toEqual(['z.ts']);
+    await key('ArrowUp');
+    expect(selectedKeys(c)).toEqual(['src/b.ts']);
+  });
+
+  it('← collapses the selected file\'s folder, → expands it again', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/b.ts"]')!);
+    await key('ArrowLeft');
+    expect(c.querySelector('[data-file-key="src/b.ts"]')).toBeNull();
+    await key('ArrowRight');
+    expect(c.querySelector('[data-file-key="src/b.ts"]')).not.toBeNull();
+  });
+
+  it('↓ from a file hidden in a collapsed folder steps past that folder', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
+    await key('ArrowLeft');
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual(['z.ts']);
+  });
+
+  it('ignores modified arrows (left to the graph)', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
+    await fireEvent.keyDown(window, { key: 'ArrowDown', metaKey: true });
+    expect(selectedKeys(c)).toEqual(['src/a.ts']);
+  });
+});
+
 describe('CommitDetails — file context menu actions', () => {
   async function openMenu(container: HTMLElement) {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
@@ -1000,6 +1269,25 @@ describe('CommitDetails — file context menu actions', () => {
     expect((req!.data as { payload: { file: string; commitHash: string } }).payload).toMatchObject({
       file: 'a.ts',
       commitHash: 'h1',
+    });
+  });
+
+  it('"Open with external diff tool" posts openExternalDiff with hash and file', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'assets/logo.bin', status: 'M' }]);
+    await openMenu(container);
+    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('.context-menu button, .menu-item, [role="menuitem"]'))
+      .find(b => /external diff/i.test(b.textContent ?? ''))!;
+    expect(item).not.toBeUndefined();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(item);
+    const req = globalThis.__postedMessages.find(
+      (m) => (m.data as { type?: string }).type === 'openExternalDiff'
+    );
+    expect(req).toBeDefined();
+    expect((req!.data as { payload: unknown }).payload).toMatchObject({
+      hash: 'h1',
+      file: 'assets/logo.bin',
     });
   });
 
@@ -1122,7 +1410,7 @@ describe('CommitDetails — file context menu actions', () => {
 
   it('folder "Create Patch from folder" posts saveCommitPatch for the folder', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
+    deliverCommitDiff('h1', [{ path: 'src/main/java/App.java', status: 'M' }]);
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
@@ -1136,7 +1424,7 @@ describe('CommitDetails — file context menu actions', () => {
     const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'saveCommitPatch');
     expect((req!.data as { payload: { hash: string; paths: string[] } }).payload).toMatchObject({
       hash: 'h1',
-      paths: ['src'],
+      paths: ['src/main/java'],
     });
   });
 
@@ -1329,10 +1617,11 @@ describe('CommitDetails — markdown toggle', () => {
     i18n.setLocale('en');
   });
 
-  it('renders markdown by default when the message has markdown (bold subject becomes <strong>)', () => {
+  it('renders markdown by default when the message has markdown (bold subject becomes <strong>)', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({ subject: '**bold** subject', body: '- one\n- two', parents: [] }),
     });
+    await openCommitTab(container);
     expect(container.querySelector('.message-section strong')?.textContent).toBe('bold');
   });
 
@@ -1340,6 +1629,7 @@ describe('CommitDetails — markdown toggle', () => {
     const { container, getByText } = render(CommitDetails, {
       commit: commit({ subject: '**bold** subject', body: '- one\n- two', parents: [] }),
     });
+    await openCommitTab(container);
     await fireEvent.click(getByText('Plain Text'));
     expect(container.querySelector('.message-section strong')).toBeNull();
     expect(container.querySelector('.message-section')?.textContent).toContain('**bold**');
@@ -1349,15 +1639,17 @@ describe('CommitDetails — markdown toggle', () => {
     const { container, getByText } = render(CommitDetails, {
       commit: commit({ subject: '**bold** subject', body: '- one\n- two', parents: [] }),
     });
+    await openCommitTab(container);
     await fireEvent.click(getByText('Plain Text'));
     await fireEvent.click(getByText('Markdown'));
     expect(container.querySelector('.message-section strong')?.textContent).toBe('bold');
   });
 
-  it('hides the toggle and shows plain text when the message has no markdown', () => {
+  it('hides the toggle and shows plain text when the message has no markdown', async () => {
     const { container, queryByText } = render(CommitDetails, {
       commit: commit({ subject: 'Fix crash on startup', body: 'No markdown here.', parents: [] }),
     });
+    await openCommitTab(container);
     expect(container.querySelector('.message-view-toggle')).toBeNull();
     expect(queryByText('Markdown')).toBeNull();
     expect(container.querySelector('.message-subject')?.textContent).toContain('Fix crash on startup');
@@ -1461,3 +1753,243 @@ describe('CommitDetails — reverse changes (committed view)', () => {
     expect(msg!.payload).toMatchObject({ commit: 'h1', file: 'src/a.ts', hunkIndex: 0, lineIndices: [1, 2] });
   });
 });
+
+describe('CommitDetails — file list/tree toggle', () => {
+  async function openChanges(container: HTMLElement) {
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+  }
+
+  const twoFiles = [
+    { path: 'src/b.ts', status: 'A' },
+    { path: 'src/a.ts', status: 'M' },
+  ];
+
+  it('shows the tree view by default', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', twoFiles);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelector('.dir-item')).not.toBeNull());
+    expect(container.querySelector('.file-dir')).toBeNull();
+    expect(container.querySelector('.files-header-btn .codicon-list-flat')).not.toBeNull();
+  });
+
+  it('switches to a sorted flat list and persists the choice', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', twoFiles);
+    await openChanges(container);
+    await waitFor(() => container.querySelector('.dir-item'));
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.files-header-btn')!);
+
+    expect(container.querySelector('.dir-item')).toBeNull();
+    const names = Array.from(container.querySelectorAll('.file-item .file-name')).map(e => e.textContent);
+    expect(names).toEqual(['a.ts', 'b.ts']);
+    const dirs = Array.from(container.querySelectorAll('.file-item .file-dir')).map(e => e.textContent);
+    expect(dirs).toEqual(['src', 'src']);
+    expect(uiPrefs.fileViewMode).toBe('list');
+    expect(globalThis.__postedMessages.some((m) => {
+      const d = m.data as { type?: string; payload?: { fileViewMode?: string } };
+      return d.type === 'setUiPref' && d.payload?.fileViewMode === 'list';
+    })).toBe(true);
+    expect(container.querySelector('.files-header-btn .codicon-list-tree')).not.toBeNull();
+  });
+
+  it('honors a stored list mode on mount', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', twoFiles);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelectorAll('.file-item').length).toBe(2));
+    expect(container.querySelector('.dir-item')).toBeNull();
+  });
+
+  it('omits the dir label for root-level files in list view', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'README.md', status: 'M' }]);
+    await openChanges(container);
+    await waitFor(() => container.querySelector('.file-item'));
+    expect(container.querySelector('.file-dir')).toBeNull();
+  });
+
+  it('selects a file clicked in list view', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', twoFiles);
+    await openChanges(container);
+    await waitFor(() => container.querySelector('.file-item'));
+    const first = container.querySelector<HTMLButtonElement>('.file-item')!;
+    await fireEvent.click(first);
+    expect(first.classList.contains('selected')).toBe(true);
+  });
+
+  it('supports list view for uncommitted changes', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    deliverUncommittedDiff([{ path: 'lib/x.ts', status: 'M' }], []);
+    await waitFor(() => expect(container.querySelector('.file-item .file-dir')?.textContent).toBe('lib'));
+    expect(container.querySelector('.dir-item')).toBeNull();
+  });
+
+  it('hides the sort button in tree view', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', twoFiles);
+    await openChanges(container);
+    await waitFor(() => container.querySelector('.dir-item'));
+    expect(container.querySelector('.files-sort-btn')).toBeNull();
+  });
+
+  it('re-sorts the list when a sort key is picked from the menu', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [
+      { path: 'src/z.ts', status: 'D' },
+      { path: 'lib/b.ts', status: 'M' },
+      { path: 'src/a.ts', status: 'A' },
+    ]);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelectorAll('.file-item').length).toBe(3));
+    const names = () => Array.from(container.querySelectorAll('.file-item .file-name')).map(e => e.textContent);
+    expect(names()).toEqual(['b.ts', 'a.ts', 'z.ts']);
+
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.files-sort-btn')!);
+    expect(document.querySelector('.context-menu')!.classList.contains('compact')).toBe(true);
+    const statusItem = Array.from(document.querySelectorAll<HTMLElement>('.context-menu .menu-item'))
+      .find(el => /status/i.test(el.textContent ?? ''))!;
+    await fireEvent.click(statusItem);
+
+    expect(names()).toEqual(['a.ts', 'b.ts', 'z.ts']);
+    expect(uiPrefs.fileSortKey).toBe('status');
+    expect(globalThis.__postedMessages.some((m) => {
+      const d = m.data as { type?: string; payload?: { fileSortKey?: string } };
+      return d.type === 'setUiPref' && d.payload?.fileSortKey === 'status';
+    })).toBe(true);
+  });
+});
+
+describe('CommitDetails — details tab request', () => {
+  it('switches to the requested tab and clears the request', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    uiStore.detailsTabRequest = { hash: 'h1', tab: 'changes' };
+    await waitFor(() => {
+      const active = container.querySelector('.top-tab.active')?.textContent ?? '';
+      expect(active.toLowerCase()).toContain('change');
+    });
+    expect(uiStore.detailsTabRequest).toBeNull();
+  });
+});
+
+describe('CommitDetails — file icons', () => {
+  const iconTheme = {
+    iconUris: { file: 'u/file.svg', ts: 'u/ts.svg', folder: 'u/folder.svg', 'folder-open': 'u/folder-open.svg' },
+    file: 'file', folder: 'folder', folderExpanded: 'folder-open',
+    fileExtensions: { ts: 'ts' },
+    languageByFileName: {}, languageByExtension: {},
+  };
+
+  afterEach(() => fileIconStore.set(null, 'dark'));
+
+  async function openChanges(container: HTMLElement) {
+    const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(tab);
+  }
+
+  it('renders theme icons for files and expanded folders', async () => {
+    fileIconStore.set(iconTheme, 'dark');
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelector('.file-item img.file-icon')).not.toBeNull());
+    expect(container.querySelector('.file-item img.file-icon')!.getAttribute('src')).toBe('u/ts.svg');
+    expect(container.querySelector('.dir-item img.file-icon')!.getAttribute('src')).toBe('u/folder-open.svg');
+    expect(container.querySelector('.file-item .codicon-file')).toBeNull();
+  });
+
+  it('keeps the codicon when no icon theme is loaded', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelector('.file-item .codicon-file')).not.toBeNull());
+    expect(container.querySelector('img.file-icon')).toBeNull();
+  });
+
+  it('uses theme icons in the uncommitted view too', async () => {
+    fileIconStore.set(iconTheme, 'dark');
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    deliverUncommittedDiff([{ path: 'lib/x.ts', status: 'M' }], []);
+    await waitFor(() => expect(container.querySelector('.file-item img.file-icon')?.getAttribute('src')).toBe('u/ts.svg'));
+  });
+});
+
+describe('CommitDetails — tree indentation and guides', () => {
+  afterEach(() => { uiStore.treeIndent = 8; uiStore.treeIndentGuides = 'onHover'; });
+
+  async function openTree(container: HTMLElement, files: Array<{ path: string; status: string }>) {
+    deliverCommitDiff('h1', files);
+    const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(tab);
+    await waitFor(() => expect(container.querySelector('.file-item')).not.toBeNull());
+  }
+
+  const rowFor = (container: HTMLElement, name: string) =>
+    Array.from(container.querySelectorAll<HTMLElement>('.file-item, .dir-item'))
+      .find(r => r.querySelector('.file-name, .dir-name')?.textContent === name)!;
+
+  it('indents each level by workbench.tree.indent like VS Code', async () => {
+    uiStore.treeIndent = 12;
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'M' }]);
+    expect(rowFor(container, 'src').style.paddingLeft).toBe('8px');
+    expect(rowFor(container, 'lib').style.paddingLeft).toBe('20px');
+    expect(rowFor(container, 'a.ts').style.paddingLeft).toBe('32px');
+  });
+
+  it('draws one guide per ancestor level, under each parent chevron', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'M' }]);
+    const guides = Array.from(rowFor(container, 'a.ts').querySelectorAll<HTMLElement>('.indent-guide'));
+    expect(guides.map(g => g.style.left)).toEqual(['16px', '24px']);
+    expect(rowFor(container, 'src').querySelectorAll('.indent-guide')).toHaveLength(0);
+  });
+
+  it('compacts single-child folder chains into one row (#71)', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [
+      { path: 'app/src/main/java/Foo.java', status: 'M' },
+      { path: 'app/src/main/res/a.xml', status: 'M' },
+    ]);
+    const dirNames = Array.from(container.querySelectorAll('.dir-item .dir-name')).map(e => e.textContent);
+    expect(dirNames).toEqual(['app/src/main', 'java', 'res']);
+    expect(rowFor(container, 'Foo.java')).toBeTruthy();
+  });
+
+  it('highlights the guide of the selected file\'s parent folder', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'M' }]);
+    await fireEvent.click(rowFor(container, 'a.ts'));
+    for (const name of ['a.ts', 'b.ts']) {
+      const guide = rowFor(container, name).querySelector('.indent-guide')!;
+      expect(guide.classList.contains('active')).toBe(true);
+    }
+  });
+
+  it('follows renderIndentGuides: none hides guides, always shows them', async () => {
+    uiStore.treeIndentGuides = 'none';
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/a.ts', status: 'M' }]);
+    expect(container.querySelector('.indent-guide')).toBeNull();
+    uiStore.treeIndentGuides = 'always';
+    await waitFor(() => expect(container.querySelector('.files-list.guides-always .indent-guide')).not.toBeNull());
+  });
+
+  it('draws no guides in list view', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }]);
+    expect(container.querySelector('.indent-guide')).toBeNull();
+  });
+});
+

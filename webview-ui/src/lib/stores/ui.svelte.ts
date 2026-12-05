@@ -1,6 +1,6 @@
 import type { InteractiveRebaseMode, GraphStyle } from '../types';
 
-export const BOTTOM_PANEL_DEFAULT_RATIO = 0.35;
+export const BOTTOM_PANEL_DEFAULT_RATIO = 0.5;
 export const BOTTOM_PANEL_MIN_RATIO = 0.2;
 export const BOTTOM_PANEL_MAX_RATIO = 0.7;
 
@@ -14,7 +14,20 @@ class UiStore {
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);
   viewMode = $state<'graph' | 'log' | 'stats'>('graph');
-  bottomPanelHeight = $state(250);
+  // Non-null while the graph shows a pinned slice fetched from a reflog entry
+  // outside the loaded window. Cleared by any normal logData payload or by the
+  // banner's Clear action.
+  pinnedHash = $state<string | null>(null);
+  // One-shot request for the commit details panel to open a given tab (e.g.
+  // Changes for a sidebar stash click). CommitDetails applies and clears it.
+  // Carries the commit it is for: the selection may land before or after the
+  // request (async reveal), and it must override that commit's default tab.
+  detailsTabRequest = $state<{ hash: string; tab: 'commit' | 'changes' } | null>(null);
+  // Mirrors workbench.tree.indent / renderIndentGuides so the details file tree
+  // indents and draws guides like VS Code's own trees.
+  treeIndent = $state(8);
+  treeIndentGuides = $state<'none' | 'onHover' | 'always'>('onHover');
+  bottomPanelRatio = $state(BOTTOM_PANEL_DEFAULT_RATIO);
   showBottomPanel = $state(true);
   sidebarWidth = $state(220);
   errorMessage = $state<string | null>(null);
@@ -25,6 +38,17 @@ class UiStore {
   badgeBarWidth = $state(4);
   loadMoreCount = $state(50);
   graphStyle = $state<GraphStyle>('rounded');
+  // Issue #61: when true, scrolling near the bottom of the graph fetches the
+  // next chunk automatically. On by default; the extension posts the setting.
+  autoLoadHistory = $state(true);
+  // gitGraphPlus.commitDetails.defaultTab (#72): tab a newly selected commit opens on.
+  commitDetailsDefaultTab = $state<'commit' | 'changes'>('commit');
+  // Issue #64: graph also shows commits only the reflog remembers (dimmed).
+  // Mirrors gitGraphPlus.showReflogCommits, which the extension posts.
+  showReflogCommits = $state(false);
+  // Issue #73: mirrors gitGraphPlus.showSignatureStatus (default on); the graph
+  // fetches icons lazily through signatureStore only while this is true.
+  showSignatureStatus = $state(true);
   interactiveRebaseMode = $state<InteractiveRebaseMode>('ui');
   // True while a file is selected in the commit-details panel. Owned (synced)
   // by CommitDetails; read by the global Esc handler so the first Esc deselects

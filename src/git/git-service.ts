@@ -1,10 +1,11 @@
 import { spawn } from 'child_process';
 import { existsSync } from 'fs';
-import { writeFile, unlink } from 'fs/promises';
+import { readFile, writeFile, unlink } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath } from './git-binary';
+import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -13,9 +14,36 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
  *  preventing a pathological --no-pager binary blob from eating the whole
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
+
+/** How long {@link GitService.lfsLocks} stays quiet after the lock server
+ *  failed (e.g. a host without the LFS locking API) before asking again. */
+export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
 import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature } from './types';
+import { markUnreachable } from './reachability';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus } from './types';
+
+type GitFlowConfig = {
+  productionBranch: string;
+  developBranch: string;
+  featurePrefix: string;
+  releasePrefix: string;
+  hotfixPrefix: string;
+  versionTagPrefix: string;
+};
+
+type FileContentSource =
+  | { kind: 'empty' }
+  | { kind: 'ref'; ref: string }
+  | { kind: 'index' }
+  | { kind: 'working' };
+
+type CommitFileDiffResult = {
+  raw: string;
+  parsed: DiffData[];
+  oldSource: FileContentSource;
+  newSource: FileContentSource;
+};
 
 export class GitError extends Error {
   constructor(
@@ -63,7 +91,11 @@ export class GitService {
   // `timeout` option; this is the fallback used when they don't. Configurable
   // via the `gitGraphPlus.timeout` setting so large repos can extend it.
   private defaultTimeoutMs = 60000;
+  /** Decoder label for file content that isn't valid UTF-8 (#101); null = UTF-8 only. */
+  private fallbackEncoding: string | null = null;
   private warningHandler: ((message: string) => void) | null = null;
+  /** Epoch ms before which `lfsLocks` skips the server; 0 = ask now. */
+  private lfsLocksRetryAt = 0;
   private authRetryHandler: ((remote?: string) => Promise<boolean>) | null = null;
   // In-flight read-only operations, keyed by op name. Lets two callers (e.g.
   // a tree-view sidebar refresh and the webview panel refresh kicked off in
@@ -89,6 +121,16 @@ export class GitService {
     if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) {
       this.defaultTimeoutMs = ms;
     }
+  }
+
+  /**
+   * Set the encoding used to decode file content (diff bodies, file snapshots)
+   * that is not valid UTF-8, e.g. `euc-kr` for legacy Korean sources (#101).
+   * Accepts VS Code `files.encoding` ids or WHATWG labels; UTF-8, blank or
+   * unsupported names disable the fallback.
+   */
+  setFallbackEncoding(name: string | null | undefined): void {
+    this.fallbackEncoding = resolveFallbackEncoding(name);
   }
 
   /** Register a callback for non-fatal warnings (e.g., auxiliary git command failures). */
@@ -187,6 +229,13 @@ export class GitService {
 
   get rootPath(): string { return this.repoPath; }
 
+  /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
+   *  pinned slice parses identically to a normal log. Signature status (`%G?`)
+   *  is deliberately absent: it forces GPG/SSH verification of every commit
+   *  (issue #73). The graph fetches it lazily via getSignatureStatuses(). */
+  private static readonly BASE_LOG_FORMAT =
+    '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b';
+
   // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
   // base for root commits (no parent) so the diff renders the file as fully added.
   private static readonly EMPTY_TREE: Record<string, string> = {
@@ -223,6 +272,81 @@ export class GitService {
   async getEmptyTreeRef(): Promise<string> {
     const format = (await this.exec(['rev-parse', '--show-object-format'], { silent: true })).trim();
     return GitService.EMPTY_TREE[format] ?? GitService.EMPTY_TREE.sha1;
+  }
+
+  /**
+   * Hand a single file's change in a commit to git's configured external diff
+   * tool (#83) - the built-in editor can't render binary files. The base is the
+   * same one the built-in diff uses ({@link resolveDiffBaseRef}: first parent,
+   * empty tree for a root commit).
+   *
+   * Resolves `false` without launching anything when no difftool is configured
+   * (none of diff.tool / merge.tool / diff.guitool / merge.guitool): git would
+   * otherwise guess a tool, typically a terminal one like vimdiff, which hangs
+   * invisibly with no TTY in a detached, stdio-less process.
+   *
+   * `git difftool` opens a GUI and stays alive until the user closes it, so
+   * the process is spawned detached and this method resolves `true` as soon
+   * as the launch succeeds - callers must not wait for the tool to exit.
+   * Spawn failures reject so the caller can report them.
+   */
+  async openExternalDiff(hash: string, file: string): Promise<boolean> {
+    this.assertSafeRef(hash, 'openExternalDiff');
+    this.assertSafePath(file, 'openExternalDiff');
+
+    const tools = await this.getConfiguredDiffTools();
+    if (!tools.tool && !tools.guiTool) return false;
+
+    const base = await this.resolveDiffBaseRef(hash);
+    this.assertSafeRef(base, 'openExternalDiff');
+
+    // `--no-prompt` keeps git from stopping to ask before launching. Prefer the
+    // GUI tool (`--gui`) when one is configured, since the process has no TTY.
+    const args = ['difftool', '--no-prompt', ...(tools.guiTool ? ['--gui'] : []), base, hash, '--', file];
+
+    const proc = spawn(getGitBinaryPath(), ['-c', 'core.quotePath=false', ...args], {
+      cwd: this.repoPath,
+      env: { ...process.env, ...this.extraEnv, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_MERGE_AUTOEDIT: 'no', GIT_EDITOR: 'true', EDITOR: 'true' },
+      // Detach and discard stdio: neither the extension host nor VS Code's
+      // shutdown may be held open by a GUI the user leaves running, and an
+      // ignored stdio pipe means no data event can keep the loop alive.
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      proc.once('spawn', () => resolve());
+      proc.once('error', (err: Error) => reject(new GitError(err.message, null, args)));
+    });
+
+    // Nothing awaits the tool after launch, but a non-zero exit (e.g. the
+    // configured tool isn't installed) is worth a log line. The listener does
+    // not keep the event loop alive once the child is unref'd.
+    proc.once('exit', (code: number | null) => {
+      if (code) this.warn(`external difftool exited with code ${code}`);
+    });
+    proc.unref();
+    return true;
+  }
+
+  /**
+   * The difftool settings `git difftool` falls back through: diff.tool then
+   * merge.tool, and diff.guitool then merge.guitool for `--gui`.
+   */
+  private async getConfiguredDiffTools(): Promise<{ tool: string | null; guiTool: string | null }> {
+    const get = async (key: string): Promise<string | null> => {
+      try {
+        const v = (await this.exec(['config', '--get', key], { silent: true })).trim();
+        return v || null;
+      } catch {
+        return null; // exit 1: key not set
+      }
+    };
+    const [diffTool, mergeTool, diffGui, mergeGui] = await Promise.all([
+      get('diff.tool'), get('merge.tool'), get('diff.guitool'), get('merge.guitool'),
+    ]);
+    return { tool: diffTool ?? mergeTool, guiTool: diffGui ?? mergeGui };
   }
 
   /**
@@ -356,7 +480,52 @@ export class GitService {
     }
   }
 
-  private exec(args: string[], options?: { stdin?: string; timeout?: number; silent?: boolean; maxBufferBytes?: number }): Promise<string> {
+  /** Max hashes per `git log --no-walk` call, keeping the command line well
+   *  under Windows' length limit. */
+  private static readonly SIGNATURE_BATCH_SIZE = 100;
+
+  /**
+   * Verify the signatures of specific commits (the graph's visible rows) in
+   * batches. Only the given hashes are verified, so the cost is bounded by
+   * what the user is looking at, not by repo size (issue #73). A failing batch
+   * is logged and skipped: missing statuses just mean no icon.
+   */
+  async getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> {
+    const unique = [...new Set(hashes)];
+    for (const h of unique) this.assertSafeRef(h, 'getSignatureStatuses');
+    const result: Record<string, SignatureStatus> = {};
+    for (let i = 0; i < unique.length; i += GitService.SIGNATURE_BATCH_SIZE) {
+      const batch = unique.slice(i, i + GitService.SIGNATURE_BATCH_SIZE);
+      try {
+        const out = await this.exec(
+          // --ignore-missing: a hash gone from the repo (pruned reflog commit,
+          // a stale request right after a repo switch) is skipped instead of
+          // failing the whole batch with "bad object".
+          ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%H%x00%G?', ...batch],
+          { silent: true },
+        );
+        for (const line of out.split('\n')) {
+          const [hash, code = ''] = line.trim().split('\x00');
+          if (hash) result[hash] = mapSignatureStatus(code) ?? 'none';
+        }
+      } catch (err) {
+        // Console only, not warn(): that surfaces an error toast, and a missing
+        // status just means no icon. The webview retries on the next refresh.
+        console.warn('Git Graph+: failed to get signature statuses:', err instanceof Error ? err.message : err);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * How stdout is turned into a string:
+   * - `utf8` (default): git's own output (refs, log formats, porcelain).
+   * - `content`: carries file bytes (diffs, `show <ref>:<file>`); decoded via
+   *   {@link decodeContent} so non-UTF-8 files honour the fallback encoding.
+   * - `binary`: latin1, one char per byte, for patches that are fed back to
+   *   git and must round-trip byte-exact whatever the file's encoding.
+   */
+  private exec(args: string[], options?: { stdin?: string | Buffer; timeout?: number; silent?: boolean; maxBufferBytes?: number; decode?: 'utf8' | 'content' | 'binary' }): Promise<string> {
     const startTime = Date.now();
     const command = `git ${args.join(' ')}`;
     const timeoutMs = options?.timeout ?? this.defaultTimeoutMs;
@@ -454,7 +623,9 @@ export class GitService {
         // buffers; if so, don't log or resolve a second time.
         if (settled) return;
         settled = true;
-        const stdout = stdoutBuf.toString();
+        const stdout = options?.decode === 'content'
+          ? decodeContent(stdoutBuf, this.fallbackEncoding)
+          : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : 'utf8');
         const stderr = stderrBuf.toString();
         recordActivity(code === 0);
         if (code === 0) {
@@ -474,12 +645,68 @@ export class GitService {
     });
   }
 
+  /**
+   * Splice each stash in as its own row directly above its base commit, with
+   * the stash badge as its only ref. Stashes whose base isn't in `commits`
+   * are left out (#52). Mutates `commits`.
+   */
+  private async insertStashRows(commits: Commit[], stashes: StashEntry[], remoteNames: string[]): Promise<void> {
+    if (stashes.length === 0) return;
+    const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
+    if (stashHashes.length > 0) {
+      try {
+        const stashRaw = await this.exec([
+          'log', '--no-walk',
+          `--format=${GitService.BASE_LOG_FORMAT}`,
+          ...stashHashes,
+        ]);
+        const stashCommits = parseLog(stashRaw, remoteNames);
+        const stashMap = new Map(stashes.map(s => [s.hash, s]));
+        const commitHashIndex = new Map<string, number>();
+        for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+
+        const insertions: Array<{ idx: number; commit: Commit }> = [];
+        for (let i = 0; i < stashCommits.length; i++) {
+          const sc = stashCommits[i];
+          const stash = stashMap.get(sc.hash);
+          // Keep only first parent (base commit), drop index/untracked parents
+          sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
+          // Replace refs with stash badge
+          sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
+          // Use stash message as subject
+          if (stash?.message) sc.subject = stash.message;
+          // Insert the stash row directly above its base commit (the array is
+          // newest-first, so splicing at the parent's index places the stash
+          // just before — i.e. visually on top of — the commit it was created
+          // from). If the base commit isn't in the loaded window yet, hide the
+          // stash rather than pinning it to the top as an orphaned badge (#52):
+          // `--max-count` truncates the date-ordered walk to the newest N
+          // commits, so an old stash's base falls outside the window until the
+          // user loads more. Once a bigger `limit` pulls the base into the
+          // window, the stash reappears attached to the tree. Hidden stashes
+          // stay accessible in the sidebar Stash view.
+          const parentIdx = commitHashIndex.get(sc.parents[0]);
+          if (parentIdx !== undefined) {
+            insertions.push({ idx: parentIdx, commit: sc });
+          }
+        }
+        // Sort descending so earlier splices don't shift later indices
+        insertions.sort((a, b) => b.idx - a.idx);
+        for (const { idx, commit } of insertions) {
+          commits.splice(idx, 0, commit);
+        }
+      } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
+    }
+  }
+
+  private static sortOrderFlag(sortOrder: LogOptions['sortOrder']): string {
+    return sortOrder === 'topological' ? '--topo-order'
+      : sortOrder === 'date' ? '--date-order'
+      : '--author-date-order';
+  }
+
   async log(options?: LogOptions): Promise<Commit[]> {
-    // %G? is appended after %b only when signature verification is requested,
-    // since it forces GPG verification of every commit in the log (slow on
-    // large repos). %b never contains a NUL so the trailing column is unambiguous.
-    const format = '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b'
-      + (options?.includeSignature ? '%x00%G?' : '');
+    const format = GitService.BASE_LOG_FORMAT;
     const args = [
       'log',
       `--format=${format}`,
@@ -491,7 +718,10 @@ export class GitService {
         args.push(branch);
       }
     } else if (!options?.remoteFilter || options.remoteFilter.length === 0) {
-      args.push('--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags');
+      // Include HEAD itself as a start point: in a detached HEAD the current
+      // commit is reachable from no branch/tag, so the globs alone would omit
+      // it entirely (issue #63).
+      args.push('--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD');
     } else {
       for (const source of options.remoteFilter) {
         if (source === 'local') {
@@ -504,11 +734,7 @@ export class GitService {
       // but tag-only commits outside the selected scope are correctly excluded.
     }
 
-    args.push(
-      options?.sortOrder === 'topological' ? '--topo-order' :
-      options?.sortOrder === 'date' ? '--date-order' :
-      '--author-date-order'
-    );
+    args.push(GitService.sortOrderFlag(options?.sortOrder));
 
     if (options?.limit) {
       args.push(`--max-count=${options.limit}`);
@@ -535,12 +761,12 @@ export class GitService {
     // instead of attaching to the tree (#52). Restrict this to the unfiltered
     // first page: with branch/remote filters or pagination the extra ancestry
     // would leak commits outside the requested scope.
-    if (
+    const unfiltered =
       !options?.skip &&
       !options?.branch &&
       (!options?.branches || options.branches.length === 0) &&
-      (!options?.remoteFilter || options.remoteFilter.length === 0)
-    ) {
+      (!options?.remoteFilter || options.remoteFilter.length === 0);
+    if (unfiltered) {
       const seen = new Set<string>();
       for (const s of stashes) {
         const base = s.parentHash;
@@ -551,60 +777,23 @@ export class GitService {
       }
     }
 
+    // "Show reflog commits" (#64): every commit the HEAD/local-branch reflogs
+    // remember becomes an extra start point, so pre-rebase/amend/reset copies
+    // show up. Fed through --stdin: a long reflog would overflow the Windows
+    // command-line limit as arguments.
+    const reflogTips = unfiltered && options?.includeReflog ? await this.reflogTips() : [];
+    if (reflogTips.length > 0) args.push('--stdin');
+
     const [raw, remoteNames] = await Promise.all([
-      this.exec(args),
+      reflogTips.length > 0 ? this.exec(args, { stdin: reflogTips.join('\n') + '\n' }) : this.exec(args),
       this.getRemoteNames(),
     ]);
     const commits = parseLog(raw, remoteNames);
 
     // Insert stash commits into the graph as separate rows
-    if (stashes.length > 0) {
-      const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
-      if (stashHashes.length > 0) {
-        try {
-          const stashRaw = await this.exec([
-            'log', '--no-walk',
-            '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
-            ...stashHashes,
-          ]);
-          const stashCommits = parseLog(stashRaw, remoteNames);
-          const stashMap = new Map(stashes.map(s => [s.hash, s]));
-          const commitHashIndex = new Map<string, number>();
-          for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+    await this.insertStashRows(commits, stashes, remoteNames);
 
-          const insertions: Array<{ idx: number; commit: Commit }> = [];
-          for (let i = 0; i < stashCommits.length; i++) {
-            const sc = stashCommits[i];
-            const stash = stashMap.get(sc.hash);
-            // Keep only first parent (base commit), drop index/untracked parents
-            sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
-            // Replace refs with stash badge
-            sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
-            // Use stash message as subject
-            if (stash?.message) sc.subject = stash.message;
-            // Insert the stash row directly above its base commit (the array is
-            // newest-first, so splicing at the parent's index places the stash
-            // just before — i.e. visually on top of — the commit it was created
-            // from). If the base commit isn't in the loaded window yet, hide the
-            // stash rather than pinning it to the top as an orphaned badge (#52):
-            // `--max-count` truncates the date-ordered walk to the newest N
-            // commits, so an old stash's base falls outside the window until the
-            // user loads more. Once a bigger `limit` pulls the base into the
-            // window, the stash reappears attached to the tree. Hidden stashes
-            // stay accessible in the sidebar Stash view.
-            const parentIdx = commitHashIndex.get(sc.parents[0]);
-            if (parentIdx !== undefined) {
-              insertions.push({ idx: parentIdx, commit: sc });
-            }
-          }
-          // Sort descending so earlier splices don't shift later indices
-          insertions.sort((a, b) => b.idx - a.idx);
-          for (const { idx, commit } of insertions) {
-            commits.splice(idx, 0, commit);
-          }
-        } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
-      }
-    }
+    if (reflogTips.length > 0) markUnreachable(commits);
 
     // The UNCOMMITTED summary row belongs only at the very top of the graph.
     // Skip it on paginated (skip>0) pages, otherwise every page would prepend
@@ -650,6 +839,55 @@ export class GitService {
     return commits;
   }
 
+  /**
+   * Unique commits recorded in the HEAD and local-branch reflogs. `refs/stash`
+   * is deliberately left out (its WIP/index/untracked commits already render
+   * as stash rows), which is why this isn't `git log --reflog`: `--exclude`
+   * doesn't apply to `--reflog`. Empty when there is no reflog to read
+   * (e.g. an unborn branch), so the graph falls back to its normal content.
+   */
+  private async reflogTips(): Promise<string[]> {
+    try {
+      const raw = await this.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads'], { silent: true });
+      return [...new Set(raw.split('\n').map(l => l.trim()).filter(l => /^[0-9a-f]{40,64}$/i.test(l)))];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Fetches one pinned slice of history starting at `hash` — the commit the
+   * user asked to reveal from the reflog. The hash is the sole walk start
+   * point (no `--all`, no ref globs), so this also works for dangling or
+   * otherwise unreachable commits: `git log <hash>` walks the object's
+   * ancestry regardless of which refs (if any) point at it.
+   */
+  async logPinnedCommit(
+    hash: string,
+    limit?: number,
+    options?: Pick<LogOptions, 'sortOrder'>,
+  ): Promise<Commit[]> {
+    this.assertSafeRef(hash, 'logPinnedCommit');
+    if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
+      throw new GitError(`Invalid commit hash: ${hash}`, null, []);
+    }
+    // Same format and ordering as log(), so the pinned slice lays out and
+    // renders like the normal graph under the user's settings.
+    const format = GitService.BASE_LOG_FORMAT;
+    const args = [
+      'log',
+      `--format=${format}`,
+      GitService.sortOrderFlag(options?.sortOrder),
+      `--max-count=${limit ?? 200}`,
+      hash,
+    ];
+    const [raw, remoteNames, stashes] = await Promise.all([this.exec(args), this.getRemoteNames(), this.stashList()]);
+    const commits = parseLog(raw, remoteNames);
+    // Stashes based on commits in the slice show up attached, as in log().
+    await this.insertStashRows(commits, stashes, remoteNames);
+    return commits;
+  }
+
   private async getRemoteNames(): Promise<string[]> {
     const now = Date.now();
     if (this.cachedRemoteNames && now - this.remoteNamesCacheTime < 30000) {
@@ -684,10 +922,33 @@ export class GitService {
    */
   async branches(): Promise<BranchInfo[]> {
     return this.dedupe('branches', async () => {
+      // for-each-ref rather than `git branch -a`: the latter also prints the
+      // HEAD state as a pseudo-branch ("(HEAD detached at …)", "(no branch,
+      // rebasing main)"), which is display text, not a ref. HEAD state comes
+      // from head() instead.
       const raw = await this.exec([
-        'branch', '-a', '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+        'for-each-ref',
+        '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+        'refs/heads', 'refs/remotes',
       ]);
       return parseBranches(raw);
+    });
+  }
+
+  /**
+   * Where HEAD points: its full hash, and whether it is detached (also true
+   * while a rebase or bisect is in progress). An unborn HEAD (no commits yet)
+   * reports `{ detached: false, hash: '' }`.
+   */
+  async head(): Promise<HeadInfo> {
+    return this.dedupe('head', async () => {
+      try {
+        const out = await this.exec(['rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD'], { silent: true });
+        const [hash = '', ref = ''] = out.trim().split('\n');
+        return { detached: ref.trim() === 'HEAD', hash: hash.trim() };
+      } catch {
+        return { detached: false, hash: '' };
+      }
     });
   }
 
@@ -763,8 +1024,15 @@ export class GitService {
       args.push('--', options.file);
     }
 
-    const raw = await this.exec(args);
-    return parseDiff(raw, options?.file);
+    const raw = await this.exec(args, { decode: 'content' });
+    const parsed = parseDiff(raw, options?.file);
+    if (options?.ref1 && options?.ref2) {
+      return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'ref', ref: options.ref2 });
+    }
+    if (options?.ref1) {
+      return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'working' });
+    }
+    return this.attachDiffContent(parsed, { kind: 'index' }, { kind: 'working' });
   }
 
   // --- Branch Management ---
@@ -803,18 +1071,60 @@ export class GitService {
   async getUncommittedFileDiff(file: string, staged: boolean): Promise<DiffData | null> {
     this.assertSafePath(file, 'diff');
     if (staged) {
-      const raw = await this.exec(['diff', '--no-color', '--cached', '--', file]).catch(() => '');
-      return parseDiff(raw, file)[0] ?? null;
+      const raw = await this.exec(['diff', '--no-color', '--cached', '--', file], { decode: 'content' }).catch(() => '');
+      const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'ref', ref: 'HEAD' }, { kind: 'index' });
+      return parsed[0] ?? null;
     }
     const isTracked = await this.exec(['ls-files', '--error-unmatch', '--', file]).then(() => true).catch(() => false);
     if (!isTracked) {
       // --no-index exits with code 1 when differences found (normal); stdout has the diff
-      const raw = await this.exec(['diff', '--no-color', '--no-index', '--', '/dev/null', file])
+      const raw = await this.exec(['diff', '--no-color', '--no-index', '--', '/dev/null', file], { decode: 'content' })
         .catch(err => (err instanceof GitError && err.exitCode === 1) ? err.stdout : '');
-      return parseDiff(raw, file)[0] ?? null;
+      const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'empty' }, { kind: 'working' });
+      return parsed[0] ?? null;
     }
-    const raw = await this.exec(['diff', '--no-color', '--', file]).catch(() => '');
-    return parseDiff(raw, file)[0] ?? null;
+    const raw = await this.exec(['diff', '--no-color', '--', file], { decode: 'content' }).catch(() => '');
+    const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'index' }, { kind: 'working' });
+    return parsed[0] ?? null;
+  }
+
+  private async readFileContent(source: FileContentSource, file: string): Promise<string> {
+    this.assertSafePath(file, 'read file content');
+    try {
+      if (source.kind === 'empty') return '';
+      if (source.kind === 'working') {
+        return decodeContent(await readFile(join(this.repoPath, file)), this.fallbackEncoding);
+      }
+      if (source.kind === 'index') {
+        return await this.exec(['show', `:${file}`], { silent: true, decode: 'content' });
+      }
+      this.assertSafeRef(source.ref, 'read file content');
+      return await this.exec(['show', `${source.ref}:${file}`], { silent: true, decode: 'content' });
+    } catch {
+      // Added/deleted/renamed files may be absent on one side. Treat that side as
+      // empty so full-file tokenization can still map the present side accurately.
+      return '';
+    }
+  }
+
+  private async attachDiffContent(
+    diffs: DiffData[],
+    oldSource: FileContentSource,
+    newSource: FileContentSource,
+  ): Promise<DiffData[]> {
+    return Promise.all(diffs.map(async diff => {
+      if (diff.isBinary) return diff;
+      const oldPath = diff.oldFile ?? diff.file;
+      const newPath = diff.newFile ?? diff.file;
+      const [oldText, newText] = await Promise.all([
+        this.readFileContent(oldSource, oldPath),
+        this.readFileContent(newSource, newPath),
+      ]);
+      return {
+        ...diff,
+        content: { oldText, newText, oldPath, newPath },
+      };
+    }));
   }
 
   private parseNameStatus(raw: string): Array<{ path: string; status: string; oldPath?: string }> {
@@ -1027,6 +1337,25 @@ export class GitService {
     const truncated = commitList.length > PROBE_LIMIT;
     const commits = commitList.slice(0, PROBE_LIMIT);
 
+    return this.predictSequentialConflicts(onto, commits, truncated);
+  }
+
+  /**
+   * Predicts conflicts for cherry-picking `commits` (oldest→newest) onto HEAD,
+   * replaying them in order the way `git cherry-pick a b c` applies them, so a
+   * commit that builds on an earlier selected one isn't flagged. Probes at most
+   * 20 commits (`truncated` says so).
+   */
+  async predictCherryPickConflicts(commits: string[]): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
+    for (const c of commits) this.assertSafeRef(c, 'merge-tree');
+    if (commits.length === 0) return { hasConflict: false, files: [] };
+    const PROBE_LIMIT = 20;
+    return this.predictSequentialConflicts('HEAD', commits.slice(0, PROBE_LIMIT), commits.length > PROBE_LIMIT);
+  }
+
+  /** Replays `commits` onto `onto` one by one with merge-tree and reports the
+   *  first conflicting commit's files. Shared by rebase and cherry-pick. */
+  private async predictSequentialConflicts(onto: string, commits: string[], truncated: boolean): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
     // Replay each commit sequentially onto an accumulating tree, mirroring how
     // a real rebase applies commits one after another. The key is *chaining*:
     // merge-tree --write-tree prints the merged tree OID, which we feed as the
@@ -1109,8 +1438,8 @@ export class GitService {
   async diffCommits(ref1: string, ref2: string): Promise<DiffData[]> {
     this.assertSafeRef(ref1, 'diff');
     this.assertSafeRef(ref2, 'diff');
-    const raw = await this.exec(['diff', '--no-color', ref1, ref2]);
-    return parseDiff(raw);
+    const raw = await this.exec(['diff', '--no-color', ref1, ref2], { decode: 'content' });
+    return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
   }
 
   async diffFiles(ref1: string, ref2?: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
@@ -1186,20 +1515,14 @@ export class GitService {
       return this.parseNameStatus(raw);
     }
 
-    if (parents.length === 1) {
-      const raw = await this.exec(['diff', '--name-status', `${hash}^..${hash}`]);
-      return this.parseNameStatus(raw);
-    }
-
-    // Merge commit: union of files changed vs each parent. Using `hash^..hash`
-    // would only show changes vs the first parent, hiding everything that
-    // came in from parent 2..N (silent data loss for every octopus merge).
-    const perParent = await Promise.all(parents.map(async parent => {
-      this.assertSafeRef(parent, 'diff');
-      const raw = await this.exec(['diff', '--name-status', `${parent}..${hash}`]);
-      return this.parseNameStatus(raw);
-    }));
-    return this.mergeNameStatus(perParent);
+    // Single-parent and merge commits alike: diff against the first parent.
+    // For a merge that is exactly what the merge brought into the branch it
+    // landed on (a PR merge shows the PR's changes), matching `git show
+    // --first-parent`, GitHub and other git GUIs. Diffing against every parent
+    // and unioning the results would also list everything the target branch
+    // gained since the fork point, none of which the merge introduced (#98).
+    const raw = await this.exec(['diff', '--name-status', `${hash}^..${hash}`]);
+    return this.parseNameStatus(raw);
   }
 
   /**
@@ -1238,17 +1561,20 @@ export class GitService {
     }
 
     if (file) {
-      return (await this.commitFileDiff(hash, file)).parsed;
+      const result = await this.commitFileDiff(hash, file);
+      return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
     }
 
     // Overview (no specific file).
     const parents = await this.commitParents(hash);
     if (parents.length === 0) {
       // Root commit: diff against empty tree.
-      return parseDiff(await this.exec(['show', '--no-color', '--format=', hash]));
+      const parsed = parseDiff(await this.exec(['show', '--no-color', '--format=', hash], { decode: 'content' }));
+      return this.attachDiffContent(parsed, { kind: 'empty' }, { kind: 'ref', ref: hash });
     }
     // Single-parent commit, or merge overview (first-parent diff).
-    return parseDiff(await this.exec(['diff', '--no-color', `${hash}^..${hash}`]));
+    const parsed = parseDiff(await this.exec(['diff', '--no-color', `${hash}^..${hash}`], { decode: 'content' }));
+    return this.attachDiffContent(parsed, { kind: 'ref', ref: parents[0] }, { kind: 'ref', ref: hash });
   }
 
   /**
@@ -1256,38 +1582,24 @@ export class GitService {
    * as both the raw unified text and its parsed form. Centralising the parent
    * selection here guarantees the displayed diff ({@link showCommitDiff}) and the
    * patch we reverse ({@link reverseCommitChanges}) can never pick different
-   * parents — see the merge-commit case below.
+   * parents.
    */
-  private async commitFileDiff(hash: string, file: string): Promise<{ raw: string; parsed: DiffData[] }> {
+  private async commitFileDiff(hash: string, file: string, decode: 'content' | 'binary' = 'content'): Promise<CommitFileDiffResult> {
     this.assertSafeRef(hash, 'diff');
     this.assertSafePath(file, 'diff');
     const parents = await this.commitParents(hash);
 
     if (parents.length === 0) {
       // Root commit: diff against the empty tree.
-      const raw = await this.exec(['show', '--no-color', '--format=', hash, '--', file]);
-      return { raw, parsed: parseDiff(raw) };
+      const raw = await this.exec(['show', '--no-color', '--format=', hash, '--', file], { decode });
+      return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
-    if (parents.length > 1) {
-      // Octopus / regular merge: find the first parent whose diff for this file
-      // carries real content hunks. The first-parent-only default hides changes
-      // that came in from parent 2..N. We test on parsed hunks (not raw
-      // non-emptiness) so a mode-only / rename-only diff from an earlier parent
-      // doesn't shadow the later parent that actually holds the content.
-      for (const parent of parents) {
-        this.assertSafeRef(parent, 'diff');
-        const raw = await this.exec(['diff', '--no-color', `${parent}..${hash}`, '--', file]);
-        const parsed = parseDiff(raw);
-        if (parsed.length > 0 && parsed[0].hunks.length > 0) {
-          return { raw, parsed };
-        }
-      }
-      return { raw: '', parsed: [] };
-    }
-
-    const raw = await this.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file]);
-    return { raw, parsed: parseDiff(raw) };
+    // Merge commits use the first parent too, matching showCommitFiles and the
+    // whole-commit overview, so the file list, its diffs and the reverse patch
+    // all describe the same change (#98).
+    const raw = await this.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file], { decode });
+    return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
   }
 
   /**
@@ -1308,7 +1620,11 @@ export class GitService {
     this.assertSafeRef(hash, 'apply');
     this.assertSafePath(file, 'apply');
 
-    const { raw } = await this.commitFileDiff(hash, file);
+    // Read the diff as latin1 (one char per byte) and send it back the same way,
+    // so the patch git applies is byte-identical to the file's real content
+    // whatever its encoding (UTF-8, EUC-KR, ...). The hunk/line selection only
+    // looks at diff structure, which is ASCII.
+    const { raw } = await this.commitFileDiff(hash, file, 'binary');
     if (!raw.trim()) {
       throw new GitError(`No changes to reverse for ${file} in ${hash.substring(0, 7)}`, null, []);
     }
@@ -1319,7 +1635,7 @@ export class GitService {
 
     // --recount lets git fix up the line counts of our reconstructed hunks;
     // applying without --cached touches only the working tree.
-    await this.exec(['apply', '--reverse', '--recount'], { stdin: patch });
+    await this.exec(['apply', '--reverse', '--recount'], { stdin: Buffer.from(patch, 'latin1') });
   }
 
   /**
@@ -1331,7 +1647,11 @@ export class GitService {
     this.assertSafeRef(parents[0], 'diff');
     const trackedArgs = ['diff', '--no-color', `${parents[0]}..${hash}`];
     if (file) trackedArgs.push('--', file);
-    const tracked = parseDiff(await this.exec(trackedArgs));
+    const tracked = await this.attachDiffContent(
+      parseDiff(await this.exec(trackedArgs, { decode: 'content' })),
+      { kind: 'ref', ref: parents[0] },
+      { kind: 'ref', ref: hash },
+    );
 
     // A requested file that lives in the tracked diff needs no untracked lookup.
     if (file && tracked.length > 0) return tracked;
@@ -1341,7 +1661,11 @@ export class GitService {
       this.assertSafeRef(parents[2], 'diff');
       const untrackedArgs = ['show', '--no-color', '--format=', parents[2]];
       if (file) untrackedArgs.push('--', file);
-      untracked = parseDiff(await this.exec(untrackedArgs));
+      untracked = await this.attachDiffContent(
+        parseDiff(await this.exec(untrackedArgs, { decode: 'content' })),
+        { kind: 'empty' },
+        { kind: 'ref', ref: parents[2] },
+      );
     }
 
     if (file) return untracked;
@@ -1369,8 +1693,8 @@ export class GitService {
       for (const f of cf) {
         let d = byFile.get(f.path);
         if (!d) {
-          // Merge commits: the whole-commit (first-parent) diff omits files changed
-          // only vs a non-first parent. Fall back to the merge-aware per-file diff.
+          // Safety net: a file in the list that the whole-commit diff parse did
+          // not key by the same path. Fetch that file's diff on its own.
           const perFile = await this.showCommitDiff(commit, f.path);
           d = perFile[0];
         }
@@ -1431,11 +1755,19 @@ export class GitService {
   }
 
   /**
-   * Pushes the current branch, used by "push after rebase/merge/…" follow-up
-   * actions. Mirrors the PushModal convention: when the branch has an upstream
-   * we push with no remote/refspec (git resolves it from the upstream); when it
-   * doesn't, we set upstream (-u) on the default remote (origin if present, else
-   * the first remote). With no remotes configured the push is skipped.
+   * Pushes the current branch, used by the PushModal (which sends no
+   * remote/branch when it detects an upstream) and by "push after
+   * rebase/merge/…" follow-up actions. Mirrors the PushModal convention: when
+   * the branch has an upstream we push with no remote/refspec (git resolves it
+   * from the upstream); when it doesn't, we set upstream (-u) on the default
+   * remote (origin if present, else the first remote). With no remotes
+   * configured the push is skipped.
+   *
+   * `git branch -m old new` keeps the upstream config pointing at the old
+   * branch (`branch.new.merge = refs/heads/old`), so a bare `git push` fails
+   * with "The upstream branch of your current branch does not match". In that
+   * case publish the renamed branch under its real name and retarget the
+   * upstream (-u), which also makes later bare pushes work.
    */
   async pushCurrentBranch(options?: { force?: 'with-lease' | 'force' }): Promise<{ pushed: boolean; reason?: 'no-remote' }> {
     const current = (await this.branches()).find(b => b.current);
@@ -1443,6 +1775,11 @@ export class GitService {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
     }
     if (current.upstream) {
+      const renamedRemote = await this.renamedUpstreamRemote(current.name);
+      if (renamedRemote) {
+        await this.push(renamedRemote, current.name, { force: options?.force, setUpstream: true });
+        return { pushed: true };
+      }
       await this.push(undefined, undefined, { force: options?.force });
       return { pushed: true };
     }
@@ -1451,6 +1788,74 @@ export class GitService {
       return { pushed: false, reason: 'no-remote' };
     }
     await this.push(remote, current.name, { force: options?.force, setUpstream: true });
+    return { pushed: true };
+  }
+
+  /**
+   * When a bare `git push` of `branch` would be refused because its upstream
+   * ref is named differently (e.g. after `git branch -m`, #97), returns the
+   * upstream's remote so the caller can publish under the local name instead.
+   * Returns null when a bare push is fine:
+   * - the upstream ref has the same name, or the upstream is a local branch;
+   * - `push.default` is anything but `simple` (or unset): `upstream`/`tracking`
+   *   push to the differently named upstream on purpose, and the rest
+   *   (`current`/`matching`/`nothing`) never check the upstream name.
+   * Remote and ref come from git (`%(upstream:remotename)`/`remoteref`), not
+   * from splitting `origin/x`, since remote names may contain '/'.
+   */
+  private async renamedUpstreamRemote(branch: string): Promise<string | null> {
+    const pushDefault = (await this.exec(['config', '--get', 'push.default'], { silent: true }).catch(() => '')).trim();
+    if (pushDefault && pushDefault !== 'simple') return null;
+    const up = await this.upstreamOf(branch);
+    if (!up || up.remote === '.') return null;
+    return up.remoteRef === `refs/heads/${branch}` ? null : up.remote;
+  }
+
+  /** The upstream remote and ref of a local branch, or null when it has none. */
+  private async upstreamOf(branch: string): Promise<{ remote: string; remoteRef: string } | null> {
+    const out = (await this.exec(
+      ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', `refs/heads/${branch}`],
+      { silent: true },
+    ).catch(() => '')).trim();
+    const [remote, remoteRef] = out.split('\0');
+    return remote && remoteRef ? { remote, remoteRef } : null;
+  }
+
+  /**
+   * Pushes the current branch only up to `hash` (an ancestor of HEAD), leaving
+   * the later commits local: `git push <remote> <hash>:<ref>`.
+   * With `remote` the target is `<remote>/<current branch>`. Without it the
+   * target is the upstream, the way a plain push of the branch would resolve it
+   * (a renamed branch goes to its own name, see renamedUpstreamRemote), or the
+   * default remote when there is no upstream.
+   * A commit source can't set an upstream, so there is no -u here.
+   */
+  async pushCommit(hash: string, remote?: string, options?: { force?: 'with-lease' | 'force' }): Promise<{ pushed: boolean; reason?: 'no-remote' }> {
+    this.assertSafeRef(hash, 'push');
+    const current = (await this.branches()).find(b => b.current);
+    if (!current) {
+      throw new GitError('No current branch to push (detached HEAD)', null, []);
+    }
+    let targetRemote = remote;
+    let targetRef = `refs/heads/${current.name}`;
+    if (!targetRemote && current.upstream) {
+      const up = await this.upstreamOf(current.name);
+      if (up) {
+        targetRemote = up.remote;
+        if (!(await this.renamedUpstreamRemote(current.name))) targetRef = up.remoteRef;
+      }
+    }
+    if (!targetRemote) {
+      const fallback = await this.defaultPushRemote();
+      if (!fallback) return { pushed: false, reason: 'no-remote' };
+      targetRemote = fallback;
+    }
+    this.assertSafeRef(targetRemote, 'push');
+    const args = ['push'];
+    if (options?.force === 'force') args.push('--force');
+    else if (options?.force === 'with-lease') args.push('--force-with-lease');
+    args.push(targetRemote, `${hash}:${targetRef}`);
+    await this.execWithAuthRetry(args, targetRemote);
     return { pushed: true };
   }
 
@@ -1524,6 +1929,14 @@ export class GitService {
     this.assertSafeRef(name, 'remote remove');
     await this.exec(['remote', 'remove', name]);
     this.cachedRemoteNames = null;
+  }
+
+  /** Point an existing remote at a new URL (fetch and push both follow it,
+   *  unless a separate pushurl is configured). */
+  async setRemoteUrl(name: string, url: string): Promise<void> {
+    this.assertSafeRef(name, 'remote set-url');
+    this.assertSafeRemoteUrl(url);
+    await this.exec(['remote', 'set-url', name, url]);
   }
 
   async setUpstream(localBranch: string, remote: string, remoteBranch: string, options?: { createRemote?: boolean }): Promise<void> {
@@ -1884,6 +2297,15 @@ export class GitService {
     if (options?.noCommit) {
       args.push('--no-commit');
     }
+    // git refuses to pick a merge commit unless a mainline is chosen; apply it
+    // relative to its first parent, the same parent the conflict predictor
+    // (`${commit}^`) and merge diffs use (#99). -m applies to the whole
+    // sequence, and git (2.21+) accepts it on non-merge commits too, so a
+    // mixed selection works. Pure non-merge picks keep the plain command.
+    const parents = await Promise.all(list.map(h => this.commitParents(h)));
+    if (parents.some(p => p.length > 1)) {
+      args.push('-m', '1');
+    }
     // git applies the listed commits in order, so callers pass them oldest→newest.
     args.push(...list);
     await this.exec(args);
@@ -1894,6 +2316,14 @@ export class GitService {
     const args = ['revert'];
     if (options?.noCommit) {
       args.push('--no-commit');
+    }
+    // `git revert` refuses merge commits unless a mainline is chosen. Undoing
+    // the merge relative to its first parent is the standard semantics (the
+    // same parent the conflict predictor and merge diffs use). Non-merge
+    // commits must not get -m: git rejects a mainline on them.
+    const parents = await this.commitParents(hash);
+    if (parents.length > 1) {
+      args.push('-m', '1');
     }
     args.push(hash);
     await this.exec(args);
@@ -1907,6 +2337,29 @@ export class GitService {
   async commitSquash(hash: string): Promise<void> {
     this.assertSafeRef(hash, 'commit');
     await this.exec(['commit', '--squash', hash]);
+  }
+
+  /**
+   * Records an `amend!` marker for `hash` — what `git commit --fixup=amend:<hash>`
+   * makes, minus the editor: `amend! <target subject>`, a blank line, then the
+   * new message. `rebase --autosquash` folds it in as `fixup -C`. With nothing
+   * staged it is a message-only marker (git's `--fixup=reword:`).
+   */
+  async commitAmendFixup(hash: string, message: string): Promise<void> {
+    this.assertSafeRef(hash, 'commit');
+    const newMessage = message.trim();
+    if (!newMessage) throw new Error('Commit message must not be empty');
+    const subject = (await this.exec(['log', '-1', '--format=%s', hash])).trim();
+    // `amend! ` with nothing after it is not a marker git (or our rebase
+    // editor) recognises, so the commit would never fold into its target.
+    if (!subject) throw new Error('Target commit has no subject to amend');
+    const staged = (await this.exec(['diff', '--cached', '--name-only'])).trim() !== '';
+    // --cleanup=whitespace keeps lines starting with `#` (e.g. issue refs),
+    // which the default cleanup would strip as comments.
+    await this.exec(
+      ['commit', '--cleanup=whitespace', ...(staged ? [] : ['--allow-empty']), '-F', '-'],
+      { stdin: `amend! ${subject}\n\n${newMessage}\n` },
+    );
   }
 
   async createTag(name: string, ref?: string, message?: string): Promise<void> {
@@ -2093,7 +2546,9 @@ export class GitService {
 
   async lfsLock(file: string): Promise<string> {
     this.assertSafePath(file, 'lfs lock');
-    return this.exec(['lfs', 'lock', '--', file]);
+    const out = await this.exec(['lfs', 'lock', '--', file]);
+    this.resetLfsLocksBackoff(); // the server evidently supports locking now
+    return out;
   }
 
   async lfsUnlock(file: string, force?: boolean): Promise<string> {
@@ -2101,18 +2556,36 @@ export class GitService {
     const args = ['lfs', 'unlock'];
     if (force) { args.push('--force'); }
     args.push('--', file);
-    return this.exec(args);
+    const out = await this.exec(args);
+    this.resetLfsLocksBackoff();
+    return out;
   }
 
+  /**
+   * Forget a previous `lfs locks` failure so the next {@link lfsLocks} call asks
+   * the server again. Called on a manual refresh and after a successful
+   * lock/unlock, so a server that gains lock support is picked up right away.
+   */
+  resetLfsLocksBackoff(): void {
+    this.lfsLocksRetryAt = 0;
+  }
+
+  /**
+   * Lists LFS locks from the remote's lock server. This is background, best-
+   * effort data (lock badges in the file list), so a failure never surfaces as
+   * a warning: many hosts serve LFS objects but not the optional locking API
+   * (e.g. Bitbucket Server answers 501 Not Implemented, issue #70). After a
+   * failure the call is skipped for {@link LFS_LOCKS_RETRY_MS} instead of
+   * hitting the server on every commit selection.
+   */
   async lfsLocks(): Promise<Array<{ path: string; owner: string; id: string }>> {
+    if (Date.now() < this.lfsLocksRetryAt) { return []; }
     try {
       const raw = await this.exec(['lfs', 'locks']);
       return parseLfsLocks(raw);
     } catch (err) {
-      if (err instanceof GitError && err.exitCode !== null && !this.isExpectedLfsFailure(err.stderr)) {
-        this.warn(`LFS locks failed: ${err.stderr || err.message}`);
-      }
-      console.warn('Git Graph+: LFS locks failed:', err instanceof Error ? err.message : err);
+      this.lfsLocksRetryAt = Date.now() + LFS_LOCKS_RETRY_MS;
+      console.warn('Git Graph+: LFS locks unavailable, retrying later:', err instanceof Error ? err.message : err);
       return [];
     }
   }
@@ -2165,6 +2638,11 @@ export class GitService {
 
   // --- Patch ---
 
+  /**
+   * `git format-patch` for one commit, as a latin1 string (one char per byte)
+   * so the caller can write it back with `Buffer.from(patch, 'latin1')` and
+   * keep file content in any encoding byte-exact (#101).
+   */
   async formatPatch(hash: string, paths?: string[]): Promise<string> {
     this.assertSafeRef(hash, 'format-patch');
     const args = ['format-patch', '-1', hash, '--stdout'];
@@ -2174,16 +2652,91 @@ export class GitService {
       }
       args.push('--', ...paths);
     }
-    return this.exec(args);
+    return this.exec(args, { decode: 'binary' });
   }
 
   async diffCommitToWorking(hash: string): Promise<DiffData[]> {
     this.assertSafeRef(hash, 'diff');
-    const raw = await this.exec(['diff', hash]);
-    return parseDiff(raw);
+    const raw = await this.exec(['diff', hash], { decode: 'content' });
+    return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
   }
 
   // --- Git Flow ---
+
+  private async localBranchExists(name: string): Promise<boolean> {
+    this.assertSafeRef(name, 'branch exists');
+    try {
+      await this.exec(['show-ref', '--verify', '--quiet', `refs/heads/${name}`], { silent: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async assertLocalBranchExists(name: string, operation: string): Promise<void> {
+    if (await this.localBranchExists(name)) return;
+    throw new GitError(`${operation} reported success, but branch '${name}' was not created.`, 1, []);
+  }
+
+  private async pullRebaseBranchesBehindUpstream(branchNames: string[]): Promise<void> {
+    const names = Array.from(new Set(branchNames.filter(Boolean)));
+    if (names.length === 0) return;
+    const nameSet = new Set(names);
+    const branches = await this.branches();
+    const behindBranches = branches
+      .filter(branch => !branch.remote && nameSet.has(branch.name) && !!branch.upstream && !branch.upstreamGone && branch.behind > 0);
+    if (behindBranches.length === 0) return;
+
+    const currentBranch = branches.find(branch => branch.current && !branch.remote)?.name;
+    const originalRef = currentBranch
+      ?? await this.exec(['rev-parse', '--verify', 'HEAD'], { silent: true }).then(s => s.trim()).catch(() => undefined);
+    let checkedOutBranch = currentBranch;
+
+    for (const branch of behindBranches) {
+      if (checkedOutBranch !== branch.name) {
+        await this.checkout(branch.name);
+        checkedOutBranch = branch.name;
+      }
+      await this.pull(undefined, undefined, { rebase: true });
+    }
+
+    if (originalRef && checkedOutBranch !== originalRef) {
+      await this.checkout(originalRef);
+    }
+  }
+
+  private async requireFlowConfig(): Promise<GitFlowConfig> {
+    const config = await this.getFlowConfig();
+    if (!config) {
+      throw new GitError('Git Flow is not initialized for this repository.', 1, ['flow']);
+    }
+    return config;
+  }
+
+  private flowConfigMatches(config: GitFlowConfig, options: GitFlowConfig): boolean {
+    return config.productionBranch === options.productionBranch
+      && config.developBranch === options.developBranch
+      && config.featurePrefix === options.featurePrefix
+      && config.releasePrefix === options.releasePrefix
+      && config.hotfixPrefix === options.hotfixPrefix
+      && config.versionTagPrefix === options.versionTagPrefix;
+  }
+
+  private async clearFlowBranchConfig(): Promise<void> {
+    await Promise.all([
+      this.exec(['config', '--local', '--unset-all', 'gitflow.branch.master'], { silent: true }).catch(() => undefined),
+      this.exec(['config', '--local', '--unset-all', 'gitflow.branch.develop'], { silent: true }).catch(() => undefined),
+    ]);
+  }
+
+  private async writeFlowConfig(options: GitFlowConfig): Promise<void> {
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.branch.master', options.productionBranch]);
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.branch.develop', options.developBranch]);
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.prefix.feature', options.featurePrefix]);
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.prefix.release', options.releasePrefix]);
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.prefix.hotfix', options.hotfixPrefix]);
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.prefix.versiontag', options.versionTagPrefix]);
+  }
 
   async flowInit(options: {
     productionBranch: string;
@@ -2193,31 +2746,34 @@ export class GitService {
     hotfixPrefix: string;
     versionTagPrefix: string;
   }): Promise<string> {
-    // production 브랜치 존재 여부 검증
-    try {
-      await this.exec(['rev-parse', '--verify', options.productionBranch]);
-    } catch {
+    if (options.productionBranch === options.developBranch) {
+      throw new GitError('Git Flow production and develop branches must be different.', 1, ['flow', 'init']);
+    }
+
+    if (!(await this.localBranchExists(options.productionBranch))) {
       throw new GitError(
         `Branch '${options.productionBranch}' does not exist. Create the production branch first or ensure at least one commit exists.`,
         1,
         ['flow', 'init']
       );
     }
+    await this.pullRebaseBranchesBehindUpstream([options.productionBranch]);
 
-    // git flow init -d로 기본 초기화 후 커스텀 설정 덮어쓰기
-    await this.exec(['flow', 'init', '-d']);
-    await this.exec(['config', 'gitflow.branch.master', options.productionBranch]);
-    await this.exec(['config', 'gitflow.branch.develop', options.developBranch]);
-    await this.exec(['config', 'gitflow.prefix.feature', options.featurePrefix]);
-    await this.exec(['config', 'gitflow.prefix.release', options.releasePrefix]);
-    await this.exec(['config', 'gitflow.prefix.hotfix', options.hotfixPrefix]);
-    await this.exec(['config', 'gitflow.prefix.versiontag', options.versionTagPrefix]);
+    await this.clearFlowBranchConfig();
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.branch.master', options.productionBranch]);
+    await this.exec(['config', '--local', '--replace-all', 'gitflow.branch.develop', options.developBranch]);
+    await this.exec(['flow', 'init', '-f', '-d']);
 
-    // develop 브랜치가 없으면 생성
-    try {
-      await this.exec(['rev-parse', '--verify', options.developBranch]);
-    } catch {
+    if (!(await this.localBranchExists(options.developBranch))) {
       await this.exec(['branch', options.developBranch, options.productionBranch]);
+    }
+    await this.assertLocalBranchExists(options.developBranch, 'Git Flow initialization');
+
+    await this.writeFlowConfig(options);
+
+    const persistedConfig = await this.getFlowConfig();
+    if (!persistedConfig || !this.flowConfigMatches(persistedConfig, options)) {
+      throw new GitError('Git Flow initialization did not persist the requested configuration.', 1, ['flow', 'init']);
     }
 
     return 'Git Flow initialized';
@@ -2225,50 +2781,72 @@ export class GitService {
 
   async flowFeatureStart(name: string): Promise<string> {
     this.assertSafeRef(name, 'flow feature start');
-    return this.exec(['flow', 'feature', 'start', name]);
+    const config = await this.requireFlowConfig();
+    await this.pullRebaseBranchesBehindUpstream([config.developBranch]);
+    const result = await this.exec(['flow', 'feature', 'start', name]);
+    await this.assertLocalBranchExists(`${config.featurePrefix}${name}`, 'Git Flow feature start');
+    return result;
   }
 
   async flowFeatureFinish(name: string): Promise<string> {
     this.assertSafeRef(name, 'flow feature finish');
+    const config = await this.requireFlowConfig();
+    await this.pullRebaseBranchesBehindUpstream([
+      config.developBranch,
+      `${config.featurePrefix}${name}`,
+    ]);
     return this.exec(['flow', 'feature', 'finish', name]);
   }
 
   async flowReleaseStart(version: string): Promise<string> {
     this.assertSafeRef(version, 'flow release start');
-    return this.exec(['flow', 'release', 'start', version]);
+    const config = await this.requireFlowConfig();
+    await this.pullRebaseBranchesBehindUpstream([config.developBranch]);
+    const result = await this.exec(['flow', 'release', 'start', version]);
+    await this.assertLocalBranchExists(`${config.releasePrefix}${version}`, 'Git Flow release start');
+    return result;
   }
 
   async flowReleaseFinish(version: string): Promise<string> {
     this.assertSafeRef(version, 'flow release finish');
+    const config = await this.requireFlowConfig();
+    await this.pullRebaseBranchesBehindUpstream([
+      config.productionBranch,
+      config.developBranch,
+      `${config.releasePrefix}${version}`,
+    ]);
     return this.exec(['flow', 'release', 'finish', '-m', version, version]);
   }
 
   async flowHotfixStart(version: string): Promise<string> {
     this.assertSafeRef(version, 'flow hotfix start');
-    return this.exec(['flow', 'hotfix', 'start', version]);
+    const config = await this.requireFlowConfig();
+    await this.pullRebaseBranchesBehindUpstream([config.productionBranch]);
+    const result = await this.exec(['flow', 'hotfix', 'start', version]);
+    await this.assertLocalBranchExists(`${config.hotfixPrefix}${version}`, 'Git Flow hotfix start');
+    return result;
   }
 
   async flowHotfixFinish(version: string): Promise<string> {
     this.assertSafeRef(version, 'flow hotfix finish');
+    const config = await this.requireFlowConfig();
+    await this.pullRebaseBranchesBehindUpstream([
+      config.productionBranch,
+      config.developBranch,
+      `${config.hotfixPrefix}${version}`,
+    ]);
     return this.exec(['flow', 'hotfix', 'finish', '-m', version, version]);
   }
 
-  async getFlowConfig(): Promise<{
-    productionBranch: string;
-    developBranch: string;
-    featurePrefix: string;
-    releasePrefix: string;
-    hotfixPrefix: string;
-    versionTagPrefix: string;
-  } | null> {
+  async getFlowConfig(): Promise<GitFlowConfig | null> {
     try {
       const [production, develop, feature, release, hotfix, versionTag] = await Promise.all([
-        this.exec(['config', '--get', 'gitflow.branch.master']).then(s => s.trim()),
-        this.exec(['config', '--get', 'gitflow.branch.develop']).then(s => s.trim()),
-        this.exec(['config', '--get', 'gitflow.prefix.feature']).then(s => s.trim()),
-        this.exec(['config', '--get', 'gitflow.prefix.release']).then(s => s.trim()),
-        this.exec(['config', '--get', 'gitflow.prefix.hotfix']).then(s => s.trim()),
-        this.exec(['config', '--get', 'gitflow.prefix.versiontag']).then(s => s.trim()).catch(() => ''),
+        this.exec(['config', '--local', '--get', 'gitflow.branch.master']).then(s => s.trim()),
+        this.exec(['config', '--local', '--get', 'gitflow.branch.develop']).then(s => s.trim()),
+        this.exec(['config', '--local', '--get', 'gitflow.prefix.feature']).then(s => s.trim()),
+        this.exec(['config', '--local', '--get', 'gitflow.prefix.release']).then(s => s.trim()),
+        this.exec(['config', '--local', '--get', 'gitflow.prefix.hotfix']).then(s => s.trim()),
+        this.exec(['config', '--local', '--get', 'gitflow.prefix.versiontag']).then(s => s.trim()).catch(() => ''),
       ]);
       return {
         productionBranch: production,
@@ -2278,7 +2856,11 @@ export class GitService {
         hotfixPrefix: hotfix,
         versionTagPrefix: versionTag,
       };
-    } catch (err) { console.warn('Git Graph+: failed to get flow config:', err instanceof Error ? err.message : err); return null; }
+    } catch (err) {
+      if (err instanceof GitError && err.exitCode === 1) return null;
+      console.warn('Git Graph+: failed to get flow config:', err instanceof Error ? err.message : err);
+      return null;
+    }
   }
 
   async getFlowBranches(): Promise<{ features: string[]; releases: string[]; hotfixes: string[] }> {
@@ -2452,9 +3034,18 @@ export class GitService {
 
   async isFlowInitialized(): Promise<boolean> {
     try {
-      await this.exec(['config', '--get', 'gitflow.branch.master']);
-      return true;
-    } catch (err) { console.warn('Git Graph+: flow init check failed:', err instanceof Error ? err.message : err); return false; }
+      const config = await this.getFlowConfig();
+      if (!config) return false;
+      const [productionExists, developExists] = await Promise.all([
+        this.localBranchExists(config.productionBranch),
+        this.localBranchExists(config.developBranch),
+      ]);
+      return productionExists && developExists;
+    } catch (err) {
+      if (err instanceof GitError && err.exitCode === 1) return false;
+      console.warn('Git Graph+: flow init check failed:', err instanceof Error ? err.message : err);
+      return false;
+    }
   }
 
 }

@@ -19,16 +19,54 @@ beforeEach(() => {
   i18n.setLocale('en');
 });
 
+describe('PushModal — push up to a commit', () => {
+  const commit = { hash: 'c0ffee1234', abbreviatedHash: 'c0ffee1', subject: 'second' };
+
+  it('shows the commit as the source and hides upstream / all-tags options', () => {
+    const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit });
+    expect(container.querySelector('.modal-pill--source')!.textContent).toContain('c0ffee1');
+    expect(container.querySelector('.modal-desc')!.textContent).toContain('c0ffee1');
+    expect(container.textContent).not.toContain('Create tracking reference');
+    expect(container.textContent).not.toContain('Push all tags');
+  });
+
+  it('never asks for -u or all tags, even when the saved defaults do', async () => {
+    defaultsStore.current.push = { force: 'none', setUpstream: true, allTags: true };
+    try {
+      const onPush = vi.fn();
+      const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit, onPush });
+      await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+      expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ setUpstream: false, allTags: false }));
+    } finally {
+      defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS);
+    }
+  });
+});
+
 describe('PushModal — payload composition', () => {
-  it('default click sends forceMode=none, setUpstream=true, no allTags', async () => {
+  it('default click on a tracked branch pushes to its upstream (bare push, no -u)', async () => {
     const onPush = vi.fn();
     const { container } = render(PushModal, { ...baseProps, onPush });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush).toHaveBeenCalledWith({
+      forceMode: 'none',
+      setUpstream: false,
+      remote: 'origin',
+      allTags: false,
+      toUpstream: true,
+    });
+  });
+
+  it('default click on an untracked branch creates the tracking ref', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', onPush });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onPush).toHaveBeenCalledWith({
       forceMode: 'none',
       setUpstream: true,
       remote: 'origin',
       allTags: false,
+      toUpstream: false,
     });
   });
 
@@ -142,5 +180,99 @@ describe('PushModal — setUpstream visibility', () => {
     const labels = Array.from(without.container.querySelectorAll('label.modal-checkbox'))
       .map(l => l.textContent ?? '');
     expect(labels.some(t => /tracking/i.test(t))).toBe(true);
+  });
+});
+
+describe('PushModal — choosing a remote (#68)', () => {
+  const multi = {
+    ...baseProps,
+    remotes: [{ name: 'origin' }, { name: 'gitlab' }],
+    remoteBranches: ['origin/main'],
+  };
+
+  function trackingLabel(container: HTMLElement): HTMLLabelElement | undefined {
+    return Array.from(container.querySelectorAll<HTMLLabelElement>('label.modal-checkbox'))
+      .find(l => /upstream|tracking/i.test(l.textContent ?? ''));
+  }
+
+  async function pickRemote(container: HTMLElement, name: string) {
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    const option = Array.from(container.querySelectorAll<HTMLElement>('.color-select-option'))
+      .find(o => (o.querySelector('.label')?.textContent ?? o.textContent ?? '').trim().startsWith(name));
+    expect(option).toBeDefined();
+    await fireEvent.click(option!);
+  }
+
+  it('keeps the target pill in the card and puts the remote selector below it', async () => {
+    const { container } = render(PushModal, multi);
+    const card = container.querySelector('.modal-context-card')!;
+    expect(card.querySelector('.modal-pill--target')!.textContent).toContain('origin/main');
+    expect(card.querySelector('.color-select')).toBeNull();
+    expect(container.querySelector('.modal-form-group .color-select')).not.toBeNull();
+
+    // The pill follows the selection.
+    await pickRemote(container, 'gitlab');
+    expect(card.querySelector('.modal-pill--target')!.textContent).toContain('gitlab/main');
+  });
+
+  it('has no remote selector with a single remote', () => {
+    const { container } = render(PushModal, baseProps);
+    expect(container.querySelector('.color-select')).toBeNull();
+  });
+
+  it('defaults to the upstream remote even when initialRemote differs', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...multi, upstream: 'gitlab/main', initialRemote: 'origin', onPush });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'gitlab', toUpstream: true });
+  });
+
+  it('picking another remote pushes there explicitly and offers (unticked) upstream retargeting', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...multi, onPush });
+    expect(trackingLabel(container)).toBeUndefined();
+
+    await pickRemote(container, 'gitlab');
+    const label = trackingLabel(container);
+    expect(label).toBeDefined();
+    expect(label!.textContent).toContain('gitlab/main');
+    expect(label!.querySelector<HTMLInputElement>('input')!.checked).toBe(false);
+
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'gitlab', toUpstream: false, setUpstream: false });
+  });
+
+  it('ticking "set as upstream" on another remote sends setUpstream=true', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...multi, onPush });
+    await pickRemote(container, 'gitlab');
+    await fireEvent.click(trackingLabel(container)!.querySelector('input')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'gitlab', toUpstream: false, setUpstream: true });
+  });
+
+  it('falls back to the first remote when initialRemote does not exist', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, {
+      ...baseProps, hasUpstream: false, upstream: '', remotes: [{ name: 'gitlab' }], initialRemote: 'origin', onPush,
+    });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush.mock.calls[0][0].remote).toBe('gitlab');
+  });
+});
+
+describe('PushModal — renamed branch (#97)', () => {
+  it('shows the new-name target instead of the stale upstream', () => {
+    const { container } = render(PushModal, { ...baseProps, branchName: 'renamed', upstream: 'origin/main' });
+    const pill = container.querySelector('.modal-pill--target')!.textContent ?? '';
+    expect(pill).toContain('origin/renamed');
+    expect(pill).not.toContain('origin/main');
+  });
+
+  it('still sends a bare upstream push (the backend publishes under the new name)', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...baseProps, branchName: 'renamed', upstream: 'origin/main', onPush });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'origin', toUpstream: true });
   });
 });

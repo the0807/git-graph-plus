@@ -99,6 +99,66 @@ describe('GitService integration — remote operations (local bare)', () => {
     });
   });
 
+  describe('pushCommit (push up to a commit)', () => {
+    it('pushes only up to the given commit, leaving later commits local', async () => {
+      await svc.push('origin', 'main', { setUpstream: true });
+      commit(workRepo.path, 'second', { 'b.txt': 'b\n' });
+      const second = head(workRepo.path);
+      commit(workRepo.path, 'third', { 'c.txt': 'c\n' });
+
+      await svc.pushCommit(second);
+
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/main']).trim()).toBe(second);
+      // Tracking ref follows, so the branch is now 1 ahead.
+      expect(runGit(workRepo.path, ['rev-list', '--count', '@{upstream}..HEAD']).trim()).toBe('1');
+    });
+  });
+
+  describe('pushCurrentBranch after a rename (#97)', () => {
+    function publishAndRename(remote: string, oldName: string, newName: string): void {
+      runGit(workRepo.path, ['config', 'push.default', 'simple']);
+      runGit(workRepo.path, ['checkout', '-b', oldName]);
+      runGit(workRepo.path, ['push', '-u', remote, oldName]);
+      runGit(workRepo.path, ['branch', '-m', oldName, newName]);
+      commit(workRepo.path, 'after rename', { 'r.txt': 'r\n' });
+    }
+
+    it('publishes under the new name and retargets the upstream', async () => {
+      publishAndRename('origin', 'feature', 'feature-renamed');
+      // Sanity: the bare push the modal used to send is refused by git.
+      expect(() => runGit(workRepo.path, ['push'])).toThrow();
+
+      await svc.pushCurrentBranch();
+
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feature-renamed']).trim()).toBe(head(workRepo.path));
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('origin/feature-renamed');
+      // Later bare pushes work again.
+      commit(workRepo.path, 'next', { 'n.txt': 'n\n' });
+      await svc.pushCurrentBranch();
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feature-renamed']).trim()).toBe(head(workRepo.path));
+    });
+
+    it('handles a remote whose name contains a slash', async () => {
+      runGit(workRepo.path, ['remote', 'add', 'team/fork', bareRepo.path]);
+      publishAndRename('team/fork', 'feature', 'renamed');
+
+      await svc.pushCurrentBranch();
+
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/renamed']).trim()).toBe(head(workRepo.path));
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('team/fork/renamed');
+    });
+
+    it('keeps pushing to the old upstream when push.default=upstream', async () => {
+      publishAndRename('origin', 'feature', 'renamed');
+      runGit(workRepo.path, ['config', 'push.default', 'upstream']);
+
+      await svc.pushCurrentBranch();
+
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feature']).trim()).toBe(head(workRepo.path));
+      expect(() => runGit(bareRepo.path, ['rev-parse', '--verify', 'refs/heads/renamed'])).toThrow();
+    });
+  });
+
   describe('tag push / delete', () => {
     it('pushTag uploads a tag to the remote', async () => {
       await svc.push('origin', 'main', { setUpstream: true });

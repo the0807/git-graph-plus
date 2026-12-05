@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus } from '../git/types';
 
 export interface LinkRule {
   pattern: string;
@@ -32,11 +32,14 @@ export type WebviewMessage =
   | { type: 'getRepoList' }
   | { type: 'checkDirty'; payload?: { requestId?: string } }
   | { type: 'predictConflicts'; payload: { ours: string; theirs: string; mode?: 'rebase'; mergeBase?: string; requestId?: string } }
+  | { type: 'predictCherryPickConflicts'; payload: { commits: string[]; requestId?: string } }
   | { type: 'checkout'; payload: { ref: string; pullAfter?: boolean; force?: boolean; merge?: boolean; stash?: boolean; stashUntracked?: boolean; clean?: boolean } }
   | { type: 'getCommitDiff'; payload: { hash: string } }
   | { type: 'getFileDiff'; payload: { hash: string; file: string } }
+  | { type: 'getGrammar'; payload: { requestId: number; languageId: string } }
   | { type: 'getCommitData'; payload: { hash: string } }
   | { type: 'getCommitSignature'; payload: { hash: string } }
+  | { type: 'getSignatureStatuses'; payload: { hashes: string[] } }
   | { type: 'createBranch'; payload: { name: string; startPoint?: string; checkout?: boolean; publish?: boolean; stash?: boolean; stashUntracked?: boolean; force?: boolean; clean?: boolean; merge?: boolean } }
   | { type: 'deleteBranch'; payload: { name: string; force?: boolean; worktreePath?: string; deleteRemote?: boolean } }
   | { type: 'deleteRemoteBranch'; payload: { remote: string; name: string } }
@@ -52,7 +55,7 @@ export type WebviewMessage =
   | { type: 'runClassicRebase'; payload: { base: string } }
   | { type: 'getRebaseCommits'; payload: { base: string } }
   | { type: 'reset'; payload: { ref: string; mode: 'soft' | 'mixed' | 'hard' } }
-  | { type: 'push'; payload: { remote?: string; branch?: string; force?: 'with-lease' | 'force'; setUpstream?: boolean } }
+  | { type: 'push'; payload: { remote?: string; branch?: string; force?: 'with-lease' | 'force'; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean } }
   | { type: 'stashSave'; payload: { message?: string; includeUntracked?: boolean; keepIndex?: boolean } }
@@ -61,12 +64,15 @@ export type WebviewMessage =
   | { type: 'revert'; payload: { commit: string; noCommit?: boolean; pushAfter?: boolean } }
   | { type: 'commitFixup'; payload: { commit: string } }
   | { type: 'commitSquash'; payload: { commit: string } }
+  | { type: 'commitAmendFixup'; payload: { commit: string; message: string } }
   | { type: 'reverseCommitChanges'; payload: { commit: string; file: string; hunkIndex?: number; lineIndices?: number[] } }
   | { type: 'dragRebase'; payload: { source: string; target: string; force?: boolean; merge?: boolean; stash?: boolean; stashUntracked?: boolean; clean?: boolean } }
   | { type: 'dragMerge'; payload: { source: string; target: string; force?: boolean; merge?: boolean; stash?: boolean; stashUntracked?: boolean; clean?: boolean } }
   | { type: 'addRemote'; payload: { name: string; url: string } }
   | { type: 'removeRemote'; payload: { name: string } }
+  | { type: 'setRemoteUrl'; payload: { name: string; url: string } }
   | { type: 'openDiff'; payload: { file: string; commitHash?: string; ref1?: string; ref2?: string; staged?: boolean } }
+  | { type: 'openExternalDiff'; payload: { hash: string; file: string } }
   | { type: 'openFile'; payload: { file: string } }
   | { type: 'revealInExplorer'; payload: { file: string } }
   | { type: 'copyFilePath'; payload: { file: string } }
@@ -84,6 +90,7 @@ export type WebviewMessage =
   | { type: 'searchByFile'; payload: { file: string } }
   | { type: 'getActivityLog' }
   | { type: 'getReflog'; payload?: { ref?: string; limit?: number } }
+  | { type: 'revealCommitInGraph'; payload: { hash: string } }
   | { type: 'bisectStart'; payload: { bad?: string; good?: string } }
   | { type: 'bisectGood'; payload: { ref?: string } }
   | { type: 'bisectBad'; payload: { ref?: string } }
@@ -98,7 +105,7 @@ export type WebviewMessage =
   | { type: 'getDefaultBranch' }
   | { type: 'getSubmodules' }
   | { type: 'submoduleUpdate' }
-  | { type: 'getLfsFiles' }
+  | { type: 'getLfsFiles'; payload?: { recheckLocks?: boolean } }
   | { type: 'lfsLock'; payload: { file: string } }
   | { type: 'lfsUnlock'; payload: { file: string; force?: boolean } }
   | { type: 'switchRepo'; payload: { path: string } }
@@ -125,9 +132,16 @@ export type WebviewMessage =
   | { type: 'getUncommittedDiff' }
   | { type: 'getUncommittedFileDiff'; payload: { file: string; staged: boolean } }
   | { type: 'getMultiCommitSections'; payload: { hashes: string[] } }
-  | { type: 'getAvatar'; payload: { email: string; size: number } }
+  | { type: 'getAvatar'; payload: { email: string } }
+  | { type: 'openRemoteInBrowser'; payload: { remote: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
-  | { type: 'openExtensionSettings' };
+  | { type: 'openExtensionSettings' }
+  | { type: 'toggleReflogCommits'; payload: { enabled: boolean } }
+  | { type: 'setSimplifyGraph'; payload: { enabled: boolean } }
+  | { type: 'setMergeCollapsed'; payload: { hash: string; collapsed: boolean } }
+  | { type: 'setAllMergesCollapsed'; payload: { collapsed: boolean } }
+  | { type: 'revealHidden'; payload: { hash: string } }
+  | { type: 'setUiPref'; payload: { diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list'; fileSortKey?: 'path' | 'name' | 'status' } };
 
 // Messages from Extension → Webview
 export type ExtensionMessage =
@@ -135,7 +149,9 @@ export type ExtensionMessage =
   | { type: 'branchData'; payload: BranchData }
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData } }
   | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string }> } }
+  | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
+  | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus> } }
   | { type: 'rebaseCommitsData'; payload: { base: string; commits: Commit[] } }
   | { type: 'searchResults'; payload: CommitGraphData }
   | { type: 'activityLogData'; payload: Array<{ command: string; timestamp: string; success: boolean; duration: number }> }
@@ -159,6 +175,10 @@ export type ExtensionMessage =
   | { type: 'setDefaults'; payload: ModalDefaults }
   | { type: 'setLoadMoreCount'; payload: { count: number } }
   | { type: 'setGraphStyle'; payload: { style: 'rounded' | 'angular' } }
+  | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
+  | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
+  | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
+  | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }
   | { type: 'setGraphColors'; payload: { colors: string[] } }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }
@@ -167,8 +187,14 @@ export type ExtensionMessage =
   | { type: 'uncommittedDiffData'; payload: { staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> } }
   | { type: 'multiCommitSectionsData'; payload: { files: Array<{ path: string; status: string }>; sections: Array<{ file: string; commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
-  | { type: 'avatarData'; payload: { email: string; size: number; dataUri: string | null } }
+  | { type: 'avatarData'; payload: { email: string; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: string; files: Array<{ path: string; resolved: boolean }> } }
+  | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: 'none' | 'onHover' | 'always' } }
+  | { type: 'setFileIconTheme'; payload: { theme: import('./icon-theme').FileIconTheme | null; kind: 'light' | 'dark' | 'highContrast' | 'highContrastLight' } }
+  | { type: 'setSyntaxTheme'; payload: { theme: import('./color-theme').SyntaxTheme | null; languages: import('./icon-theme').LanguageMaps } }
+  | { type: 'grammarData'; payload: { requestId: number; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
+  | { type: 'revealCommit'; payload: { hash: string; detailsTab?: 'commit' | 'changes' } }
+  | { type: 'setUiPrefs'; payload: { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } }
   | { type: 'flowStatus'; payload: { installed: boolean; initialized: boolean; config: { productionBranch: string; developBranch: string; featurePrefix: string; releasePrefix: string; hotfixPrefix: string; versionTagPrefix: string } | null } }
   | { type: 'flowBranches'; payload: { features: string[]; releases: string[]; hotfixes: string[] } }
   | { type: 'defaultBranch'; payload: { name: string | null } }
@@ -187,4 +213,5 @@ export type ExtensionMessage =
     | { modal: 'removeWorktree'; path: string; branch: string }
     | { modal: 'deleteRemoteBranch'; remote: string; name: string }
     | { modal: 'addWorktree'; defaultPath: string; startPoint?: string }
+    | { modal: 'manageRemotes' }
   };

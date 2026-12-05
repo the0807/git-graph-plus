@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -16,16 +17,25 @@
   let loading = $state(true);
   let maxHeatCount = $derived(Math.max(1, ...byWeekdayHour.map(s => s.count)));
 
+  function load() {
+    byAuthor = [];
+    byWeekdayHour = [];
+    loading = true;
+    vscode.postMessage({ type: 'getStats' });
+  }
+
   onMount(() => {
     function handleMessage(event: MessageEvent) {
       if (event.data.type === 'statsData') {
         byAuthor = event.data.payload.byAuthor;
         byWeekdayHour = event.data.payload.byWeekdayHour;
         loading = false;
+      } else if (event.data.type === 'repoChanged') {
+        load();
       }
     }
     window.addEventListener('message', handleMessage);
-    vscode.postMessage({ type: 'getStats' });
+    load();
     return () => window.removeEventListener('message', handleMessage);
   });
 
@@ -65,9 +75,9 @@
         {#each byAuthor as author, i}
           <div class="author-row">
             <span class="author-rank">#{i + 1}</span>
-            <img class="author-avatar" src={avatarStore.url(author.email, 24)} alt="" />
+            <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
             <div class="author-info">
-              <span class="author-name truncate">{author.author}</span>
+              <span class="author-name truncate">{displayName(author.author, author.email)}</span>
               <div class="author-bar-container">
                 <div class="author-bar" style="width: {(author.count / maxCount) * 100}%"></div>
               </div>

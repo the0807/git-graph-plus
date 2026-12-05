@@ -150,6 +150,42 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(readFileSync(join(repo.path, 'f2.txt'), 'utf-8')).toBe('2\n');
     });
 
+    it('applies a merge commit relative to its first parent', async () => {
+      const base = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      commit(repo.path, 'feature change', { 'feat.txt': 'x\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main change', { 'main.txt': 'm\n' });
+      runGit(repo.path, ['merge', '--no-ff', 'feature', '-m', 'merge feature']);
+      const mergeCommit = head(repo.path);
+      runGit(repo.path, ['checkout', '-b', 'target', base]);
+
+      await svc.cherryPick(mergeCommit);
+
+      expect(runGit(repo.path, ['log', '-1', '--format=%s']).trim()).toBe('merge feature');
+      // Only what the merge brought in (vs. its first parent) is applied.
+      expect(existsSync(join(repo.path, 'feat.txt'))).toBe(true);
+      expect(existsSync(join(repo.path, 'main.txt'))).toBe(false);
+    });
+
+    it('applies a mix of merge and non-merge commits in one go', async () => {
+      const base = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      commit(repo.path, 'feature change', { 'feat.txt': 'x\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      runGit(repo.path, ['merge', '--no-ff', 'feature', '-m', 'merge feature']);
+      const mergeCommit = head(repo.path);
+      const plain = commit(repo.path, 'after merge', { 'after.txt': 'y\n' });
+      runGit(repo.path, ['checkout', '-b', 'target', base]);
+
+      await svc.cherryPick([mergeCommit, plain]);
+
+      const subjects = runGit(repo.path, ['log', '-2', '--format=%s']).trim().split('\n');
+      expect(subjects).toEqual(['after merge', 'merge feature']);
+      expect(existsSync(join(repo.path, 'feat.txt'))).toBe(true);
+      expect(existsSync(join(repo.path, 'after.txt'))).toBe(true);
+    });
+
     it('with noCommit stages changes without committing', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['checkout', '-b', 'feature']);
@@ -237,6 +273,68 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
+  describe('commitAmendFixup', () => {
+    const lastMessage = () => runGit(repo.path, ['log', '-1', '--format=%B']).trim();
+    const changedInHead = () => runGit(repo.path, ['diff', 'HEAD~1', '--name-only']).trim();
+
+    it('commits staged changes as amend! with the new message', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+      commit(repo.path, 'later work', { 'b.txt': 'b\n' });
+      writeFile(repo.path, 'feat.txt', 'x\ny\n');
+      runGit(repo.path, ['add', '-A']);
+
+      await svc.commitAmendFixup(target, 'add better feature\n\nWith details');
+
+      expect(lastMessage()).toBe('amend! add feature\n\nadd better feature\n\nWith details');
+      expect(changedInHead()).toBe('feat.txt');
+    });
+
+    it('creates a message-only marker when nothing is staged', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+
+      await svc.commitAmendFixup(target, 'renamed feature');
+
+      expect(lastMessage()).toBe('amend! add feature\n\nrenamed feature');
+      expect(changedInHead()).toBe('');
+    });
+
+    it('keeps # lines and quotes in the message', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+
+      await svc.commitAmendFixup(target, '"quoted" title\n\n#123 note');
+
+      expect(lastMessage()).toBe('amend! add feature\n\n"quoted" title\n\n#123 note');
+    });
+
+    it('rejects a target with an empty subject (the marker could never fold)', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      writeFile(repo.path, 'feat.txt', 'x\n');
+      runGit(repo.path, ['add', '-A']);
+      runGit(repo.path, ['commit', '-q', '--allow-empty-message', '-m', '']);
+      const target = head(repo.path);
+
+      await expect(svc.commitAmendFixup(target, 'named now')).rejects.toThrow('has no subject');
+    });
+
+    it('is folded by rebase --autosquash like git does', async () => {
+      const root = commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+      commit(repo.path, 'later work', { 'b.txt': 'b\n' });
+      writeFile(repo.path, 'feat.txt', 'x\ny\n');
+      runGit(repo.path, ['add', '-A']);
+      await svc.commitAmendFixup(target, 'add better feature');
+
+      runGit(repo.path, ['-c', 'sequence.editor=true', 'rebase', '-i', '--autosquash', root]);
+
+      const subjects = runGit(repo.path, ['log', '--format=%s', `${root}..HEAD`]).trim().split('\n');
+      expect(subjects).toEqual(['later work', 'add better feature']);
+      expect(runGit(repo.path, ['show', 'HEAD~1:feat.txt'])).toBe('x\ny\n');
+    });
+  });
+
   describe('predictConflicts', () => {
     it('reports no conflict for non-overlapping changes', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
@@ -274,6 +372,44 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const result = await svc.predictConflicts(head(repo.path), 'left');
       expect(result.hasConflict).toBe(true);
       expect(result.files).toContain('한글.txt');
+    });
+  });
+
+  describe('predictCherryPickConflicts', () => {
+    // topic: add f.txt, then edit it. Picking only the edit onto main (which
+    // never had f.txt) is a modify/delete conflict; picking both in order is not.
+    function setupTopic(): { add: string; edit: string } {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'add f', { 'f.txt': 'one\n' });
+      const add = head(repo.path);
+      commit(repo.path, 'edit f', { 'f.txt': 'two\n' });
+      const edit = head(repo.path);
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main work', { 'm.txt': 'm\n' });
+      return { add, edit };
+    }
+
+    it('replays the selection in order, so a commit building on an earlier one is clean', async () => {
+      const { add, edit } = setupTopic();
+      expect(await svc.predictCherryPickConflicts([add, edit])).toEqual({ hasConflict: false, files: [], truncated: false });
+    });
+
+    it('flags a commit whose prerequisite is not picked', async () => {
+      const { edit } = setupTopic();
+      const result = await svc.predictCherryPickConflicts([edit]);
+      expect(result.hasConflict).toBe(true);
+      expect(result.files).toEqual(['f.txt']);
+    });
+
+    it('detects a conflict with HEAD for a single commit', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'topic edit', { 'a.txt': 'topic\n' });
+      const pick = head(repo.path);
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main edit', { 'a.txt': 'main\n' });
+      expect((await svc.predictCherryPickConflicts([pick])).files).toEqual(['a.txt']);
     });
   });
 

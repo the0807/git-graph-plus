@@ -219,47 +219,27 @@ describe('GitService integration — reverseCommitChanges on a merge commit', ()
 
   it('throws for a file the merge left identical to both parents', async () => {
     const mergeHash = buildEvilMerge();
-    // side.txt is unchanged everywhere, so every parent diff is empty.
+    // side.txt is unchanged everywhere, so the first-parent diff is empty.
     await expect(svc.reverseCommitChanges(mergeHash, 'side.txt')).rejects.toThrow(/No changes to reverse/);
   });
 
-  // Regression: parent selection must agree between the displayed diff and the
-  // reversed patch. The first parent's diff for m.txt is mode-only (non-empty
-  // raw, but ZERO hunks); the second parent's carries the real content hunk.
-  // Selecting on raw-non-emptiness would pick parent 1 and reverse the wrong
-  // (mode) change / throw "Hunk 0 not found"; selecting on parsed hunks (as
-  // showCommitDiff does) picks parent 2 — both paths must land on parent 2.
-  function buildHunklessFirstParentMerge(): string {
-    commit(repo.path, 'base', { 'm.txt': 'x\n' });
-    runGit(repo.path, ['checkout', '-b', 'feature']);
-    commit(repo.path, 'feature content', { 'm.txt': 'y\n' }); // real content change
-    runGit(repo.path, ['checkout', 'main']); // main stays at base for m.txt
-    runGit(repo.path, ['merge', '--no-ff', '--no-commit', 'feature']);
-    // Resolve to base's CONTENT but flip the executable bit, so vs parent 1
-    // (main = base) only the mode differs, while vs parent 2 (feature) the
-    // content differs. update-index sets the recorded mode regardless of
-    // core.fileMode, keeping the diff deterministic.
-    writeFile(repo.path, 'm.txt', 'x\n');
-    runGit(repo.path, ['add', '-A']);
-    runGit(repo.path, ['update-index', '--chmod=+x', 'm.txt']);
-    runGit(repo.path, ['commit', '--no-edit']);
-    return head(repo.path);
-  }
+  // Regression (#98): main.txt is the first parent's own work, which differs
+  // from the second parent (feature) but was not introduced by the merge.
+  // Picking "whichever parent has hunks" used to display main.txt as added by
+  // the merge and reversing it deleted main's work from the working tree.
+  it('does not reverse target-branch work the merge did not introduce', async () => {
+    const mergeHash = buildEvilMerge();
 
-  it('reverses against the same parent the UI shows when an earlier parent is hunkless', async () => {
-    const mergeHash = buildHunklessFirstParentMerge();
+    expect(await svc.showCommitDiff(mergeHash, 'main.txt')).toEqual([]);
+    await expect(svc.reverseCommitChanges(mergeHash, 'main.txt')).rejects.toThrow(/No changes to reverse/);
+    expect(read(repo, 'main.txt')).toBe('mm\n');
+  });
 
-    // The displayed diff comes from parent 2 (the content-bearing parent).
-    const diff = await svc.showCommitDiff(mergeHash, 'm.txt');
-    expect(diff[0].hunks.length).toBeGreaterThan(0);
-    const hunk = diff[0].hunks[0];
-    expect(hunk.lines.some((l) => l.type === 'delete' && l.content === 'y')).toBe(true);
-    expect(hunk.lines.some((l) => l.type === 'add' && l.content === 'x')).toBe(true);
+  it('reverses a file brought in from the merged branch', async () => {
+    const mergeHash = buildEvilMerge();
 
-    // Reversing hunk 0 must use that SAME parent — restoring feature's content.
-    // Against the hunkless first parent this would throw "Hunk 0 not found".
-    await svc.reverseCommitChanges(mergeHash, 'm.txt', { hunkIndex: 0 });
-    expect(read(repo, 'm.txt')).toBe('y\n');
+    await svc.reverseCommitChanges(mergeHash, 'feature.txt');
+    expect(existsSync(join(repo.path, 'feature.txt'))).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { AvatarCache, type AvatarFetcher } from '../avatar-cache';
+import { AvatarCache, avatarUrl, AVATAR_SIZE, type AvatarFetcher } from '../avatar-cache';
 
 // A fake fetcher that records every URL it is asked to fetch and returns a
 // fixed PNG payload, so tests never touch the network.
@@ -30,21 +30,33 @@ describe('AvatarCache', () => {
     const { fetcher, calls } = makeFetcher();
     const cache = new AvatarCache(null, fetcher);
 
-    const uri = await cache.get('Alice@Example.com', 32);
+    const uri = await cache.get('Alice@Example.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
     expect(calls).toHaveLength(1);
     // Email is hashed lowercase+trimmed per the gravatar spec.
     expect(calls[0]).toContain('https://www.gravatar.com/avatar/');
-    expect(calls[0]).toContain('s=32');
+    // One fixed (HiDPI) size for every avatar slot.
+    expect(calls[0]).toContain(`s=${AVATAR_SIZE}`);
+  });
+
+  it('caches one image per person and persists it under the fixed size', async () => {
+    const { fetcher, calls } = makeFetcher();
+    const cache = new AvatarCache(tmpDir, fetcher);
+    await cache.get('alice@example.com');
+    await cache.get('Alice@Example.com');
+    expect(calls).toHaveLength(1);
+    const files = await fs.readdir(tmpDir);
+    expect(files).toHaveLength(1);
+    expect(files[0].endsWith(`-${AVATAR_SIZE}`)).toBe(true);
   });
 
   it('serves repeat requests from memory without re-fetching', async () => {
     const { fetcher, calls } = makeFetcher();
     const cache = new AvatarCache(null, fetcher);
 
-    await cache.get('alice@example.com', 32);
-    await cache.get('  Alice@Example.com  ', 32); // same identity after normalization
+    await cache.get('alice@example.com');
+    await cache.get('  Alice@Example.com  '); // same identity after normalization
 
     expect(calls).toHaveLength(1);
   });
@@ -54,8 +66,8 @@ describe('AvatarCache', () => {
     const cache = new AvatarCache(null, fetcher);
 
     const [a, b] = await Promise.all([
-      cache.get('alice@example.com', 32),
-      cache.get('alice@example.com', 32),
+      cache.get('alice@example.com'),
+      cache.get('alice@example.com'),
     ]);
 
     expect(a).toBe(b);
@@ -65,12 +77,12 @@ describe('AvatarCache', () => {
   it('persists to disk so a fresh instance avoids the network', async () => {
     const { fetcher: f1, calls: c1 } = makeFetcher();
     const first = new AvatarCache(tmpDir, f1);
-    await first.get('alice@example.com', 32);
+    await first.get('alice@example.com');
     expect(c1).toHaveLength(1);
 
     const { fetcher: f2, calls: c2 } = makeFetcher();
     const second = new AvatarCache(tmpDir, f2);
-    const uri = await second.get('alice@example.com', 32);
+    const uri = await second.get('alice@example.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
     expect(c2).toHaveLength(0); // served from disk, no fetch
@@ -80,12 +92,12 @@ describe('AvatarCache', () => {
     const failing: AvatarFetcher = async () => null;
     const cache = new AvatarCache(null, failing);
 
-    expect(await cache.get('alice@example.com', 32)).toBeNull();
+    expect(await cache.get('alice@example.com')).toBeNull();
   });
 
   it('re-fetches once a cached entry exceeds its TTL', async () => {
     const { fetcher: f1 } = makeFetcher();
-    await new AvatarCache(tmpDir, f1).get('alice@example.com', 32);
+    await new AvatarCache(tmpDir, f1).get('alice@example.com');
 
     // Age the cached file well past any reasonable TTL.
     const [name] = await fs.readdir(tmpDir);
@@ -93,7 +105,7 @@ describe('AvatarCache', () => {
     await fs.utimes(path.join(tmpDir, name), old, old);
 
     const { fetcher: f2, calls: c2 } = makeFetcher();
-    const uri = await new AvatarCache(tmpDir, f2).get('alice@example.com', 32);
+    const uri = await new AvatarCache(tmpDir, f2).get('alice@example.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
     expect(c2).toHaveLength(1); // stale -> re-fetched
@@ -101,14 +113,14 @@ describe('AvatarCache', () => {
 
   it('serves the stale cached copy when a refresh fails', async () => {
     const { fetcher: f1 } = makeFetcher();
-    await new AvatarCache(tmpDir, f1).get('alice@example.com', 32);
+    await new AvatarCache(tmpDir, f1).get('alice@example.com');
 
     const [name] = await fs.readdir(tmpDir);
     const old = new Date(Date.now() - 1000 * 60 * 60 * 24 * 365);
     await fs.utimes(path.join(tmpDir, name), old, old);
 
     const failing: AvatarFetcher = async () => null;
-    const uri = await new AvatarCache(tmpDir, failing).get('alice@example.com', 32);
+    const uri = await new AvatarCache(tmpDir, failing).get('alice@example.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/); // stale copy, not null
   });
@@ -117,10 +129,10 @@ describe('AvatarCache', () => {
     const { fetcher } = makeFetcher();
     const cache = new AvatarCache(tmpDir, fetcher, { maxDiskEntries: 2 });
 
-    await cache.get('a@example.com', 32);
-    await cache.get('b@example.com', 32);
-    await cache.get('c@example.com', 32);
-    await cache.get('d@example.com', 32);
+    await cache.get('a@example.com');
+    await cache.get('b@example.com');
+    await cache.get('c@example.com');
+    await cache.get('d@example.com');
 
     const files = await fs.readdir(tmpDir);
     expect(files.length).toBeLessThanOrEqual(2);
@@ -130,7 +142,7 @@ describe('AvatarCache', () => {
     const fetcher: AvatarFetcher = async () => ({ data: Buffer.from([1, 2, 3]), contentType: '' });
     const cache = new AvatarCache(null, fetcher);
 
-    const uri = await cache.get('alice@example.com', 32);
+    const uri = await cache.get('alice@example.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
   });
@@ -140,16 +152,16 @@ describe('AvatarCache', () => {
     const { fetcher, calls } = makeFetcher();
     const cache = new AvatarCache(null, fetcher); // memory-only, no disk
 
-    for (let i = 0; i <= 500; i++) await cache.get(`u${i}@example.com`, 32);
+    for (let i = 0; i <= 500; i++) await cache.get(`u${i}@example.com`);
     expect(calls).toHaveLength(501);
 
     // u0 was the oldest and was evicted when u500 pushed the map past the cap,
     // so requesting it again re-fetches.
-    await cache.get('u0@example.com', 32);
+    await cache.get('u0@example.com');
     expect(calls).toHaveLength(502);
 
     // A recently-used entry is still served from memory (no extra fetch).
-    await cache.get('u500@example.com', 32);
+    await cache.get('u500@example.com');
     expect(calls).toHaveLength(502);
   });
 
@@ -162,9 +174,30 @@ describe('AvatarCache', () => {
     const { fetcher, calls } = makeFetcher();
     const cache = new AvatarCache(filePath, fetcher);
 
-    const uri = await cache.get('alice@example.com', 32);
+    const uri = await cache.get('alice@example.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('avatarUrl', () => {
+  it('uses Gravatar for ordinary emails', () => {
+    expect(avatarUrl('alice@example.com')).toMatch(/^https:\/\/www\.gravatar\.com\/avatar\/[0-9a-f]{32}\?s=96&d=retro$/);
+  });
+
+  it('uses the GitHub account avatar for id+login noreply emails', () => {
+    expect(avatarUrl('583231+octocat@users.noreply.github.com'))
+      .toBe(`https://avatars.githubusercontent.com/u/583231?s=${AVATAR_SIZE}&v=4`);
+  });
+
+  it('uses the GitHub login for legacy noreply emails without an id', () => {
+    expect(avatarUrl('octocat@users.noreply.github.com'))
+      .toBe(`https://avatars.githubusercontent.com/octocat?s=${AVATAR_SIZE}&v=4`);
+  });
+
+  it('does not treat look-alike domains as GitHub', () => {
+    expect(avatarUrl('1+x@users.noreply.github.com.evil.test')).toContain('gravatar.com');
+    expect(avatarUrl('1+x@noreply.github.com')).toContain('gravatar.com');
   });
 });

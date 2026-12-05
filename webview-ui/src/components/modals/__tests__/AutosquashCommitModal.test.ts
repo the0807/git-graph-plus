@@ -68,3 +68,86 @@ describe('AutosquashCommitModal', () => {
     expect(posted.some(p => p.type === 'getUncommittedDiff')).toBe(true);
   });
 });
+
+describe('AutosquashCommitModal — amend mode', () => {
+  const amend = { ...base, mode: 'amend' as const, message: 'Fix the thing\n\nBody' };
+  const textarea = (c: HTMLElement) => c.querySelector<HTMLTextAreaElement>('textarea')!;
+  const primary = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('button.primary')!;
+
+  it('prefills the textarea with the target message in amend mode', () => {
+    const { container } = render(AutosquashCommitModal, { ...amend, onClose: vi.fn(), onConfirm: vi.fn() });
+    expect(textarea(container).value).toBe('Fix the thing\n\nBody');
+    expect(container.querySelector('.preview-message')!.textContent).toBe('amend! Fix the thing\n\nFix the thing\n\nBody');
+  });
+
+  it('disables Create in amend mode with nothing staged and the message unchanged', async () => {
+    const { container } = render(AutosquashCommitModal, { ...amend, onClose: vi.fn(), onConfirm: vi.fn() });
+    emitStaged(0);
+    await tick();
+    expect(primary(container).disabled).toBe(true);
+  });
+
+  it('enables a message-only amend when the message changed', async () => {
+    const { container, getByText } = render(AutosquashCommitModal, { ...amend, onClose: vi.fn(), onConfirm: vi.fn() });
+    emitStaged(0);
+    await fireEvent.input(textarea(container), { target: { value: 'New title' } });
+    await tick();
+    expect(primary(container).disabled).toBe(false);
+    expect(getByText('Message only (no staged changes)')).not.toBeNull();
+  });
+
+  it('enables amend with staged changes even if the message is unchanged', async () => {
+    const { container } = render(AutosquashCommitModal, { ...amend, onClose: vi.fn(), onConfirm: vi.fn() });
+    emitStaged(2);
+    await tick();
+    expect(primary(container).disabled).toBe(false);
+  });
+
+  it('disables Create when the amend message is blank', async () => {
+    const { container } = render(AutosquashCommitModal, { ...amend, onClose: vi.fn(), onConfirm: vi.fn() });
+    emitStaged(2);
+    await fireEvent.input(textarea(container), { target: { value: '   ' } });
+    await tick();
+    expect(primary(container).disabled).toBe(true);
+  });
+
+  it('passes the edited message to onConfirm', async () => {
+    const onConfirm = vi.fn();
+    const { container } = render(AutosquashCommitModal, { ...amend, onClose: vi.fn(), onConfirm });
+    emitStaged(0);
+    await fireEvent.input(textarea(container), { target: { value: '  New title \n' } });
+    await tick();
+    await fireEvent.click(primary(container));
+    expect(onConfirm).toHaveBeenCalledWith('New title');
+  });
+});
+
+describe('AutosquashCommitModal — amend mode edge cases', () => {
+  const textarea = (c: HTMLElement) => c.querySelector<HTMLTextAreaElement>('textarea')!;
+  const primary = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('button.primary')!;
+
+  it('focuses the message textarea when opened in amend mode', async () => {
+    const { container } = render(AutosquashCommitModal, { ...base, mode: 'amend', message: 'Fix the thing', onClose: vi.fn(), onConfirm: vi.fn() });
+    await tick();
+    expect(document.activeElement).toBe(textarea(container));
+  });
+
+  it('re-prefills when the target message changes while open', async () => {
+    const { container, rerender } = render(AutosquashCommitModal, { ...base, mode: 'amend', message: 'First', onClose: vi.fn(), onConfirm: vi.fn() });
+    await rerender({ commit: 'fedcba0987654321', subject: 'Second', message: 'Second\n\nBody' });
+    await tick();
+    expect(textarea(container).value).toBe('Second\n\nBody');
+    emitStaged(0);
+    await tick();
+    expect(primary(container).disabled).toBe(true);
+  });
+
+  it('treats a CRLF target message as unchanged after an edit back to the same text', async () => {
+    const { container } = render(AutosquashCommitModal, { ...base, mode: 'amend', message: 'Title\r\n\r\nBody', onClose: vi.fn(), onConfirm: vi.fn() });
+    emitStaged(0);
+    await fireEvent.input(textarea(container), { target: { value: 'Title\n\nBody' } });
+    await tick();
+    expect(primary(container).disabled).toBe(true);
+  });
+});
+

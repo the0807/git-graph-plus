@@ -18,6 +18,27 @@ const DEFAULT_MAX_DISK_ENTRIES = 1000;
 // updated Gravatar propagates within a day. Re-fetching at most once per avatar
 // per day is nowhere near the per-render hammering we set out to eliminate.
 const DEFAULT_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
+// Every avatar is fetched once at this size and scaled down by CSS. The largest
+// slot is ~42px (commit details), so 96px stays sharp on 2x (HiDPI) screens,
+// and one image per person replaces a download per display size.
+export const AVATAR_SIZE = 96;
+
+// GitHub's private-email addresses (`12345+name@users.noreply.github.com`, or
+// the older `name@users.noreply.github.com`) never have a Gravatar; GitHub
+// serves the account's real avatar for them.
+const GITHUB_NOREPLY = /^(?:(\d+)\+)?([^@]+)@users\.noreply\.github\.com$/;
+
+/** Where to fetch the avatar for a normalized email. */
+export function avatarUrl(normEmail: string): string {
+  const gh = GITHUB_NOREPLY.exec(normEmail);
+  if (gh) {
+    const [, id, login] = gh;
+    return id
+      ? `https://avatars.githubusercontent.com/u/${id}?s=${AVATAR_SIZE}&v=4`
+      : `https://avatars.githubusercontent.com/${encodeURIComponent(login)}?s=${AVATAR_SIZE}&v=4`;
+  }
+  return `https://www.gravatar.com/avatar/${md5(normEmail)}?s=${AVATAR_SIZE}&d=retro`;
+}
 
 function md5(input: string): string {
   return createHash('md5').update(input).digest('hex');
@@ -47,9 +68,9 @@ export class AvatarCache {
   }
 
   /** Returns a base64 data URI for the avatar, or null if it cannot be loaded. */
-  async get(email: string, size: number): Promise<string | null> {
+  async get(email: string): Promise<string | null> {
     const norm = normalizeEmail(email);
-    const key = `${norm}:${size}`;
+    const key = norm;
 
     const mem = this.memory.get(key);
     if (mem !== undefined) {
@@ -62,14 +83,14 @@ export class AvatarCache {
     const existing = this.inflight.get(key);
     if (existing) return existing;
 
-    const promise = this.load(key, norm, size).finally(() => this.inflight.delete(key));
+    const promise = this.load(key, norm).finally(() => this.inflight.delete(key));
     this.inflight.set(key, promise);
     return promise;
   }
 
-  private async load(key: string, normEmail: string, size: number): Promise<string | null> {
+  private async load(key: string, normEmail: string): Promise<string | null> {
     const hash = md5(normEmail);
-    const diskFile = this.cacheDir ? path.join(this.cacheDir, `${hash}-${size}`) : null;
+    const diskFile = this.cacheDir ? path.join(this.cacheDir, `${hash}-${AVATAR_SIZE}`) : null;
 
     // Disk hit. Serve it if still within the TTL; otherwise keep it as a
     // fallback and try to refresh from the network below.
@@ -88,8 +109,7 @@ export class AvatarCache {
       }
     }
 
-    const url = `https://www.gravatar.com/avatar/${hash}?s=${size}&d=retro`;
-    const res = await this.fetcher(url);
+    const res = await this.fetcher(avatarUrl(normEmail));
     if (!res) {
       // Refresh failed (e.g. offline). Fall back to the stale copy if we have
       // one so the avatar doesn't disappear; cache it for the session so we

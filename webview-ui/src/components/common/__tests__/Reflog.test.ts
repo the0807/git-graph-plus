@@ -135,6 +135,32 @@ describe('Reflog — loading & data flow', () => {
       )).toBe(true);
     });
   });
+
+  it('repo switch resets the selected ref and clears stale entries before reloading', async () => {
+    branchStore.branches = [
+      { name: 'main', current: true, remote: undefined, upstream: undefined, ahead: 0, behind: 0, hash: 'h1' },
+      { name: 'feat', current: false, remote: undefined, upstream: undefined, ahead: 0, behind: 0, hash: 'h2' },
+    ];
+    const { container } = render(Reflog, { active: true });
+    deliverReflog([entry({ message: 'commit: old repo' })]);
+
+    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
+    await fireEvent.click(filterBtns[0]);
+    const items = container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item');
+    await fireEvent.click(Array.from(items).find(b => b.textContent?.includes('feat'))!);
+    globalThis.__postedMessages = [];
+
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'repo' } } }));
+
+    await waitFor(() => {
+      expect(container.querySelector('.spinner')).not.toBeNull();
+      expect(container.textContent).not.toContain('old repo');
+      const req = globalThis.__postedMessages.find(
+        (m) => (m.data as { type?: string }).type === 'getReflog'
+      )!;
+      expect((req.data as { payload: { ref: string; limit: number } }).payload).toEqual({ ref: 'HEAD', limit: 200 });
+    });
+  });
 });
 
 describe('Reflog — search and filter', () => {
@@ -497,6 +523,36 @@ describe('Reflog — dropdown backdrops and clear', () => {
     await fireEvent.click(itemsStillOpen[0]); // "All"
     await waitFor(() => {
       expect(container.querySelectorAll('.reflog-row').length).toBe(2);
+    });
+  });
+});
+
+describe('Reflog — Show in Graph', () => {
+  it('context menu contains "Show in Graph" and invokes onShowInGraph with the entry hash', async () => {
+    const onShowInGraph = vi.fn();
+    const { container } = render(Reflog, { active: true, onShowInGraph });
+    deliverReflog([entry({ hash: 'cafebabe1234', shortHash: 'cafebabe' })]);
+    await waitFor(() => container.querySelector('.reflog-row'));
+
+    await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
+
+    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
+      .find(b => /show in graph/i.test(b.textContent ?? ''));
+    expect(item).toBeDefined();
+
+    await fireEvent.click(item!);
+    expect(onShowInGraph).toHaveBeenCalledWith('cafebabe1234');
+  });
+
+  it('keeps the existing reset/checkout/copy actions in the menu', async () => {
+    const { container } = render(Reflog, { active: true });
+    deliverReflog([entry()]);
+    await waitFor(() => container.querySelector('.reflog-row'));
+    await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
+    await waitFor(() => {
+      const text = document.body.textContent ?? '';
+      expect(text).toMatch(/reset|checkout|sha/i);
+      expect(text).toMatch(/show in graph/i);
     });
   });
 });

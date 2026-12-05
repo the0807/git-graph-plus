@@ -17,9 +17,11 @@
     y: number;
     items: MenuItem[];
     onClose: () => void;
+    /** Size to content instead of the default 280px minimum (short pickers). */
+    compact?: boolean;
   }
 
-  let { x, y, items, onClose }: Props = $props();
+  let { x, y, items, onClose, compact = false }: Props = $props();
   let menuEl: HTMLDivElement | undefined = $state();
   let activeSubmenu = $state<number | null>(null);
   let submenuOnLeft = $state(false);
@@ -38,12 +40,25 @@
     function handleEscape(e: KeyboardEvent) {
       if (e.key === 'Escape') { onClose(); }
     }
+    // The menu is fixed at the click point, so once the content under it moves
+    // it points at the wrong row: close on any scroll/wheel outside the menu
+    // (scroll doesn't bubble, hence capture) and on resize, like native menus.
+    function handleScrollOutside(e: Event) {
+      const target = e.target as Node | null;
+      if (!menuEl || !target || !menuEl.contains(target)) onClose();
+    }
     window.addEventListener('mousedown', handleClickOutside);
     window.addEventListener('keydown', handleEscape);
+    window.addEventListener('scroll', handleScrollOutside, true);
+    window.addEventListener('wheel', handleScrollOutside, { capture: true, passive: true });
+    window.addEventListener('resize', onClose);
     return () => {
       releaseTooltips();
       window.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('scroll', handleScrollOutside, true);
+      window.removeEventListener('wheel', handleScrollOutside, { capture: true });
+      window.removeEventListener('resize', onClose);
     };
   });
 
@@ -66,6 +81,7 @@
 
 <div
   class="context-menu"
+  class:compact
   bind:this={menuEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
   role="menu"
@@ -144,6 +160,10 @@
     min-width: 280px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     font-size: var(--vscode-font-size, 13px);
+  }
+
+  .context-menu.compact {
+    min-width: 140px;
   }
 
   .menu-item {

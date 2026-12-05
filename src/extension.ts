@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { existsSync } from 'fs';
-import { setGitBinaryPath } from './git/git-binary';
+import { setGitBinaryPath, isGitAvailable } from './git/git-binary';
 import { MainPanel } from './panels/MainPanel';
 import { GitService } from './git/git-service';
 import { FileWatcher } from './services/file-watcher';
@@ -15,6 +15,7 @@ import { RepoDiscoveryService } from './services/repo-discovery';
 import { samePath } from './utils/path';
 import { resolveDefaultWorktreePath } from './utils/worktree-path';
 import { readTimeoutMs } from './utils/config';
+import { openRemoteInBrowser } from './utils/open-remote';
 
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
@@ -30,6 +31,31 @@ export function resolveConfiguredGitPath(): string | undefined {
   return undefined;
 }
 
+const GIT_DOWNLOAD_URL = 'https://git-scm.com/downloads';
+
+/**
+ * Tells the user git could not be run, with buttons to download it or to set
+ * `git.path` (for installs that are not on PATH).
+ */
+export async function showGitNotFound(): Promise<void> {
+  const download = vscode.l10n.t('downloadGit');
+  const settings = vscode.l10n.t('openGitPathSetting');
+  const choice = await vscode.window.showWarningMessage(vscode.l10n.t('gitNotFound'), download, settings);
+  if (choice === download) {
+    void vscode.env.openExternal(vscode.Uri.parse(GIT_DOWNLOAD_URL));
+  } else if (choice === settings) {
+    void vscode.commands.executeCommand('workbench.action.openSettings', 'git.path');
+  }
+}
+
+/** Whether `dir` or one of its ancestors holds a `.git` entry (dir or file). */
+export function isInsideGitCheckout(dir: string): boolean {
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (existsSync(path.join(d, '.git'))) return true;
+    if (path.dirname(d) === d) return false;
+  }
+}
+
 export function activate(context: vscode.ExtensionContext) {
   // Status bar is always visible regardless of workspace state
   const statusBar = new StatusBarManager();
@@ -38,6 +64,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Persistent avatar cache lives under globalStorage so every window reuses
   // the same avatars instead of re-fetching from gravatar.com (issue #38).
   MainPanel.setAvatarCacheDir(vscode.Uri.joinPath(context.globalStorageUri, 'avatars').fsPath);
+  MainPanel.setGlobalState(context.globalState);
 
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {
@@ -84,9 +111,10 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Inject VS Code's built-in git extension askpass env so authentication prompts work
   const builtinGit = vscode.extensions.getExtension('vscode.git');
+  let gitPathResolved: Promise<unknown> = Promise.resolve();
   if (builtinGit) {
     const waitForGit = builtinGit.isActive ? Promise.resolve(builtinGit.exports) : Promise.resolve(builtinGit.activate());
-    waitForGit.then((ext: { getAPI(version: number): { git: { env?: Record<string, string>; path?: string } } }) => {
+    gitPathResolved = waitForGit.then((ext: { getAPI(version: number): { git: { env?: Record<string, string>; path?: string } } }) => {
       try {
         const git = ext.getAPI(1)?.git;
         if (git?.env) {
@@ -101,6 +129,16 @@ export function activate(context: vscode.ExtensionContext) {
         }
       } catch { /* built-in git extension API unavailable */ }
     }).catch(() => {});
+  }
+
+  // Every feature runs the git CLI, so say so up front when it can't be found
+  // (once the built-in extension had its chance to supply a path). Only in a
+  // git checkout: the extension activates in every workspace, and a folder that
+  // isn't a repo doesn't need git. Opening the graph always checks (see open).
+  if (isInsideGitCheckout(activeRepoPath)) {
+    void gitPathResolved.then(async () => {
+      if (!(await isGitAvailable())) void showGitNotFound();
+    });
   }
 
   // Re-resolve when the user changes `git.path` at runtime.
@@ -374,11 +412,15 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('git-graph-plus.open', (sourceControl?: vscode.SourceControl) => {
+    vscode.commands.registerCommand('git-graph-plus.open', async (sourceControl?: vscode.SourceControl) => {
+      // Without git the graph can only show errors; explain instead.
+      if (!(await isGitAvailable())) { void showGitNotFound(); return; }
       if (sourceControl?.rootUri) { switchToRepo(sourceControl.rootUri.fsPath); }
       MainPanel.createOrShow(context.extensionUri, activeRepoPath);
     }),
-    vscode.commands.registerCommand('gitGraphPlus.open', (sourceControl?: vscode.SourceControl) => {
+    vscode.commands.registerCommand('gitGraphPlus.open', async (sourceControl?: vscode.SourceControl) => {
+      // Without git the graph can only show errors; explain instead.
+      if (!(await isGitAvailable())) { void showGitNotFound(); return; }
       if (sourceControl?.rootUri) { switchToRepo(sourceControl.rootUri.fsPath); }
       MainPanel.createOrShow(context.extensionUri, activeRepoPath);
     }),
@@ -488,6 +530,37 @@ export function activate(context: vscode.ExtensionContext) {
       const defaultPath = await resolveDefaultWorktreePath(activeGitService, activeRepoPath);
       MainPanel.showModalWithPanel(context.extensionUri, { modal: 'addWorktree', defaultPath });
     }),
+    vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
+      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'manageRemotes' });
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.openRemoteInBrowser', async (remoteItem) => {
+      const name: string | undefined = remoteItem?.remote?.name;
+      if (!name) return;
+      try {
+        await openRemoteInBrowser(activeGitService, name);
+      } catch (err) {
+        vscode.window.showErrorMessage((err as Error).message);
+      }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem) => {
+      const name: string | undefined = remoteItem?.remote?.name;
+      if (!name) return;
+      const removeLabel = vscode.l10n.t('removeRemoteButton');
+      const choice = await vscode.window.showWarningMessage(
+        vscode.l10n.t('confirmRemoveRemote', name),
+        { modal: true },
+        removeLabel,
+      );
+      if (choice !== removeLabel) return;
+      try {
+        await activeGitService.removeRemote(name);
+        refreshAll();
+        MainPanel.currentPanel?.postRefresh();
+        vscode.window.showInformationMessage(vscode.l10n.t('remoteRemoved', name));
+      } catch (err) {
+        vscode.window.showErrorMessage((err as Error).message);
+      }
+    }),
     vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
       activeGitService.worktreePrune().then(() => {
         refreshAll();
@@ -549,21 +622,12 @@ export function activate(context: vscode.ExtensionContext) {
         });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.showStashMenu', (stashItem) => {
-      const stash = stashItem?.stash;
-      if (stash) {
-        vscode.window.showQuickPick([
-          { label: `Apply stash@{${stash.index}}`, id: 'apply' },
-          { label: `Pop stash@{${stash.index}}`, id: 'pop' },
-          { label: `Drop stash@{${stash.index}}`, id: 'drop' },
-        ]).then(selected => {
-          if (!selected) return;
-          switch (selected.id) {
-            case 'apply': vscode.commands.executeCommand('gitGraphPlus.stashApply', stashItem); break;
-            case 'pop': vscode.commands.executeCommand('gitGraphPlus.stashPop', stashItem); break;
-            case 'drop': vscode.commands.executeCommand('gitGraphPlus.stashDrop', stashItem); break;
-          }
-        });
+    // Sidebar stash click: open the stash in the graph with its changes shown.
+    // Apply/Pop/Drop stay on the item's right-click menu.
+    vscode.commands.registerCommand('gitGraphPlus.showStashInGraph', (stashItem) => {
+      const hash = stashItem?.stash?.hash;
+      if (hash) {
+        MainPanel.revealInGraph(context.extensionUri, activeRepoPath, hash);
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch) => {

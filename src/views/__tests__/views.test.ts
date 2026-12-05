@@ -160,11 +160,12 @@ describe('TagsViewProvider', () => {
 
 describe('StashesViewProvider', () => {
   it('labels stashes by index and carries the message', async () => {
-    const stashList: StashEntry[] = [{ index: 0, message: 'WIP', date: '2024-01-01' }];
+    const stashList: StashEntry[] = [{ index: 0, message: 'WIP', date: '2024-01-01', hash: 'abc123' }];
     const items = await new StashesViewProvider(mockSvc({ stashList })).getChildren();
     expect(items[0].label).toBe('stash@{0}');
     expect(items[0].description).toBe('WIP');
-    expect(items[0].command?.command).toBe('gitGraphPlus.showStashMenu');
+    expect(items[0].command?.command).toBe('gitGraphPlus.showStashInGraph');
+    expect(items[0].command?.arguments).toEqual([{ stash: stashList[0], index: 0 }]);
   });
 });
 
