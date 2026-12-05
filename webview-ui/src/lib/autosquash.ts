@@ -1,9 +1,9 @@
 /**
  * Client-side autosquash arrangement for the interactive rebase UI.
  *
- * Mirrors `git rebase --autosquash`: `fixup! <subject>` / `squash! <subject>`
- * commits are moved directly below the commit they target and their action is
- * set to `fixup` / `squash`. The actual rebase is still applied through the
+ * Mirrors `git rebase --autosquash`: `fixup! <subject>` / `squash! <subject>` /
+ * `amend! <subject>` commits are moved directly below the commit they target
+ * and their action is set to `fixup` / `squash` / `fixup` (with `amendMessage`). The actual rebase is still applied through the
  * existing interactiveRebase path — this only rearranges the todo list.
  */
 
@@ -13,35 +13,45 @@ export interface AutosquashTodo {
   subject: string;
   body: string;
   newMessage?: string;
+  /**
+   * Set on a `fixup` placed from an `amend!` commit (git's `fixup -C`): the
+   * message that replaces the group's message so far.
+   */
+  amendMessage?: string;
 }
 
-const PREFIX_RE = /^(fixup|squash)! (.+)$/;
+const PREFIX_RE = /^(fixup|squash|amend)! (.+)$/;
 
 interface Parsed {
-  kind: 'fixup' | 'squash';
-  /** The subject the prefix points at (the text after `fixup! ` / `squash! `). */
+  kind: 'fixup' | 'squash' | 'amend';
+  /** The subject the prefix points at (the text after `fixup! `/`squash! `/`amend! `). */
   target: string;
 }
 
 function parsePrefix(subject: string): Parsed | null {
   const m = PREFIX_RE.exec(subject);
   if (!m) return null;
-  return { kind: m[1] as 'fixup' | 'squash', target: m[2] };
+  return { kind: m[1] as 'fixup' | 'squash' | 'amend', target: m[2] };
 }
 
-/** True if any todo is a `fixup!` / `squash!` commit that could be autosquashed. */
+/** True if any todo is a `fixup!` / `squash!` / `amend!` commit that could be autosquashed. */
 export function hasAutosquashTargets(todos: AutosquashTodo[]): boolean {
   return todos.some(t => parsePrefix(t.subject) !== null);
 }
 
 /**
- * Returns a new todo array with fixup!/squash! commits grouped under their
- * targets. Non-matching commits keep their relative order. A fixup!/squash!
- * with no preceding target is left as `pick` in place.
+ * Returns a new todo array with fixup!/squash!/amend! commits grouped under
+ * their targets. Non-matching commits keep their relative order. A prefix
+ * commit with no preceding target is left as `pick` in place.
+ *
+ * `amend!` commits are the `git commit --fixup=amend:<hash>` form: their
+ * changes fold into the target like a `fixup`, and their body (the text after
+ * `amend! <subject>`) is carried as `amendMessage` so the rebase UI uses it as
+ * the group's message, matching git's own `fixup -C` autosquash behaviour.
  */
 export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
   // Resolve each commit's "match key": the subject git would compare against.
-  // For a fixup!/squash! commit, that is the inner target subject; chaining
+  // For a prefix commit, that is the inner target subject; chaining
   // (`fixup! fixup! X`) collapses to the innermost subject so the whole chain
   // lands on the same target group.
   const matchKey = (subject: string): string => {
@@ -54,9 +64,9 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
     return s;
   };
 
-  // Build the result by walking the original order. Each non-fixup commit
-  // anchors a group; matching fixup!/squash! commits attach to the nearest
-  // preceding group with the same key.
+  // Build the result by walking the original order. Each non-prefix commit
+  // anchors a group; matching prefix commits attach to the nearest preceding
+  // group with the same key.
   const result: AutosquashTodo[] = [];
   // Index in `result` of the last todo belonging to each group key.
   const groupEnd = new Map<string, number>();
@@ -67,11 +77,17 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
       const key = matchKey(todo.subject);
       const insertAfter = groupEnd.get(key);
       if (insertAfter !== undefined) {
-        const placed: AutosquashTodo = { ...todo, action: parsed.kind, newMessage: undefined };
+        const amendMessage = parsed.kind === 'amend' ? todo.body?.trim() || undefined : undefined;
+        const placed: AutosquashTodo = {
+          ...todo,
+          action: parsed.kind === 'amend' ? 'fixup' : parsed.kind,
+          newMessage: undefined,
+          amendMessage,
+        };
         result.splice(insertAfter + 1, 0, placed);
         // Shift group-end indices that sit at/after the insertion point, then
         // extend this group's end to the freshly placed member. A later chained
-        // fixup (`fixup! fixup! X`) resolves to the same key and attaches here.
+        // prefix commit resolves to the same key and attaches here.
         for (const [k, idx] of groupEnd) {
           if (idx > insertAfter) groupEnd.set(k, idx + 1);
         }
