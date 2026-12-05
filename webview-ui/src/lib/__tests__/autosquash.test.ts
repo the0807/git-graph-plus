@@ -72,6 +72,26 @@ describe('applyAutosquash', () => {
     expect(view(applyAutosquash(todos))).toEqual(['pick:a', 'pick:b']);
   });
 
+  it('attaches to the oldest commit when several share the target subject (like git)', () => {
+    const todos = [
+      pick('a', 'dup'),
+      pick('b', 'other'),
+      pick('c', 'dup'),
+      pick('d', 'fixup! dup'),
+    ];
+    expect(view(applyAutosquash(todos))).toEqual(['pick:a', 'fixup:d', 'pick:b', 'pick:c']);
+  });
+
+  it('keeps later fixups for a duplicated subject on the oldest commit too', () => {
+    const todos = [
+      pick('a', 'dup'),
+      pick('b', 'fixup! dup'),
+      pick('c', 'dup'),
+      pick('d', 'squash! dup'),
+    ];
+    expect(view(applyAutosquash(todos))).toEqual(['pick:a', 'fixup:b', 'squash:d', 'pick:c']);
+  });
+
   it('preserves the relative order of non-matching commits', () => {
     const todos = [
       pick('a', 'First'),

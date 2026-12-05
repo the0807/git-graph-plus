@@ -65,8 +65,10 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
   };
 
   // Build the result by walking the original order. Each non-prefix commit
-  // anchors a group; matching prefix commits attach to the nearest preceding
-  // group with the same key.
+  // anchors a group; matching prefix commits attach to the group of the
+  // *oldest* preceding commit with that subject — git keeps the first commit
+  // per subject, so a later commit with a duplicate subject never becomes a
+  // target.
   const result: AutosquashTodo[] = [];
   // Index in `result` of the last todo belonging to each group key.
   const groupEnd = new Map<string, number>();
@@ -96,12 +98,13 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
       }
       // No preceding target — leave as pick where it is.
       result.push({ ...todo });
-      groupEnd.set(todo.subject, result.length - 1);
+      if (!groupEnd.has(todo.subject)) groupEnd.set(todo.subject, result.length - 1);
       continue;
     }
-    // Regular commit: anchors a group keyed by its subject.
+    // Regular commit: anchors a group keyed by its subject, unless an older
+    // commit already owns that subject.
     result.push({ ...todo });
-    groupEnd.set(todo.subject, result.length - 1);
+    if (!groupEnd.has(todo.subject)) groupEnd.set(todo.subject, result.length - 1);
   }
 
   // Guard: the first todo can never be squash/fixup.
