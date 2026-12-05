@@ -36,6 +36,17 @@ describe('branchStore.setData', () => {
     expect(branchStore.stashes).toHaveLength(1);
   });
 
+  it('setData stores head', () => {
+    branchStore.setData({ ...emptyData, head: { detached: true, hash: 'abc' } });
+    expect(branchStore.head).toEqual({ detached: true, hash: 'abc' });
+  });
+
+  it('setData defaults head when payload omits it', () => {
+    branchStore.setData({ ...emptyData, head: { detached: true, hash: 'abc' } });
+    branchStore.setData(emptyData);
+    expect(branchStore.head).toEqual({ detached: false, hash: '' });
+  });
+
   it('defaults worktrees to [] when payload omits it', () => {
     branchStore.setData({ ...emptyData, worktrees: undefined as unknown as [] });
     expect(branchStore.worktrees).toEqual([]);
@@ -57,19 +68,6 @@ describe('branchStore derived getters', () => {
 
   it('localBranches excludes remote-tracking refs', () => {
     expect(branchStore.localBranches.map(b => b.name)).toEqual(['main', 'feature/login']);
-  });
-
-  it('localBranches excludes git pseudo-branch entries like "(HEAD detached from …)" (#65)', () => {
-    branchStore.setData({
-      ...emptyData,
-      branches: [
-        makeBranch({ name: '(HEAD detached from 7e212fc)', current: true }),
-        makeBranch({ name: 'main' }),
-      ],
-    });
-    expect(branchStore.localBranches.map(b => b.name)).toEqual(['main']);
-    // The toolbar still reads the pseudo entry to render the detached state.
-    expect(branchStore.currentBranch?.name).toBe('(HEAD detached from 7e212fc)');
   });
 
   it('remoteBranches includes only refs with a remote', () => {

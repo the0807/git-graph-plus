@@ -145,7 +145,15 @@ export interface DiffLine {
   newLineNumber?: number;
 }
 
+export interface HeadInfo {
+  /** True when HEAD is not on a branch (detached, or mid-rebase / bisect). */
+  detached: boolean;
+  /** Full commit hash HEAD points at; empty when HEAD is unborn. */
+  hash: string;
+}
+
 export interface BranchData {
+  head: HeadInfo;
   branches: BranchInfo[];
   tags: TagInfo[];
   remotes: RemoteInfo[];

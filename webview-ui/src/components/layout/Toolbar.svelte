@@ -99,17 +99,15 @@
   let activeRepoInfo = $derived(uiStore.repos.find(r => samePath(r.path, uiStore.activeRepo)) ?? uiStore.repos[0]);
 
   const currentBranchName = $derived(branchStore.currentBranch?.name ?? null);
-  // git reports non-branch HEAD states as parenthesized pseudo-labels
-  // ("(HEAD detached at …)", "(no branch, rebasing main)", "(no branch, bisect …)").
-  // None of these are checkout-able start points, so fall back to the SHA.
-  const isDetached = $derived(!!currentBranchName?.startsWith('('));
-  // While detached/rebasing/bisecting there's no branch name to show, so the
-  // badge falls back to the short HEAD SHA (matching git's "detached at <sha>").
+  // Detached HEAD (also while rebasing or bisecting): there is no branch name
+  // to show, so the badge falls back to the short HEAD SHA (matching git's
+  // "detached at <sha>").
+  const isDetached = $derived(branchStore.head.detached);
   const detachedSha = $derived(
-    branchStore.currentBranch?.hash?.slice(0, 7) || t('toolbar.detachedHead'),
+    branchStore.head.hash.slice(0, 7) || t('toolbar.detachedHead'),
   );
   const createStartPoint = $derived(
-    isDetached || !currentBranchName ? (branchStore.currentBranch?.hash ?? 'HEAD') : currentBranchName,
+    isDetached || !currentBranchName ? (branchStore.head.hash || 'HEAD') : currentBranchName,
   );
   const hasUncommitted = $derived(commitStore.commits.some(c => c.hash === 'UNCOMMITTED'));
   // Lean Sync/Finish need a real default branch that isn't the current one.
@@ -195,12 +193,15 @@
         </div>
       {/if}
     </div>
-    {#if branchStore.currentBranch}
-      <span class="current-branch" use:tooltip={isDetached ? (branchStore.currentBranch.hash || branchStore.currentBranch.name) : branchStore.currentBranch.name}>
-        <i class="codicon {isDetached ? 'codicon-git-commit' : 'codicon-git-branch'} branch-icon"></i>
-        <span class="branch-name">
-          {isDetached ? detachedSha : branchStore.currentBranch.name}
-        </span>
+    {#if isDetached}
+      <span class="current-branch" use:tooltip={branchStore.head.hash || detachedSha}>
+        <i class="codicon codicon-git-commit branch-icon"></i>
+        <span class="branch-name">{detachedSha}</span>
+      </span>
+    {:else if branchStore.currentBranch}
+      <span class="current-branch" use:tooltip={branchStore.currentBranch.name}>
+        <i class="codicon codicon-git-branch branch-icon"></i>
+        <span class="branch-name">{branchStore.currentBranch.name}</span>
       </span>
     {/if}
   </div>

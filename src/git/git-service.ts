@@ -15,7 +15,7 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature } from './types';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo } from './types';
 
 export class GitError extends Error {
   constructor(
@@ -736,10 +736,33 @@ export class GitService {
    */
   async branches(): Promise<BranchInfo[]> {
     return this.dedupe('branches', async () => {
+      // for-each-ref rather than `git branch -a`: the latter also prints the
+      // HEAD state as a pseudo-branch ("(HEAD detached at …)", "(no branch,
+      // rebasing main)"), which is display text, not a ref. HEAD state comes
+      // from head() instead.
       const raw = await this.exec([
-        'branch', '-a', '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+        'for-each-ref',
+        '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+        'refs/heads', 'refs/remotes',
       ]);
       return parseBranches(raw);
+    });
+  }
+
+  /**
+   * Where HEAD points: its full hash, and whether it is detached (also true
+   * while a rebase or bisect is in progress). An unborn HEAD (no commits yet)
+   * reports `{ detached: false, hash: '' }`.
+   */
+  async head(): Promise<HeadInfo> {
+    return this.dedupe('head', async () => {
+      try {
+        const out = await this.exec(['rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD'], { silent: true });
+        const [hash = '', ref = ''] = out.trim().split('\n');
+        return { detached: ref.trim() === 'HEAD', hash: hash.trim() };
+      } catch {
+        return { detached: false, hash: '' };
+      }
     });
   }
 

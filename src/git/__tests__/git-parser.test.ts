@@ -189,18 +189,6 @@ describe('parseBranches', () => {
     expect(result[0].behind).toBe(0);
   });
 
-  it('keeps the detached-HEAD pseudo-branch as the current entry', () => {
-    // git reports the detached state as a pseudo-branch whose %(refname) is
-    // "(HEAD detached at <hash>)". The webview reads it as currentBranch to show
-    // the detached SHA badge; branch pickers filter it out instead (issue #65).
-    const raw = '*(HEAD detached at 6f6a34c)\x006f6a34c\x00\x00\x00(HEAD detached at 6f6a34c)\n master\x00a2f05b3\x00\x00\x00refs/heads/master';
-    const result = parseBranches(raw);
-
-    expect(result.map(b => b.name)).toEqual(['(HEAD detached at 6f6a34c)', 'master']);
-    expect(result[0].current).toBe(true);
-    expect(result[0].hash).toBe('6f6a34c');
-  });
-
   it('flags upstreamGone when the tracked remote branch was deleted', () => {
     // git keeps the upstream config after the remote branch is deleted and
     // reports the track field as "gone".

@@ -645,7 +645,8 @@ export class MainPanel {
           break;
         }
         case 'getBranches': {
-          const [branches, tags, remotes, stashes, worktrees] = await Promise.all([
+          const [head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
+            this.gitService.head(),
             this.gitService.branches(),
             this.gitService.tags(),
             this.gitService.remotes(),
@@ -654,7 +655,7 @@ export class MainPanel {
           ]);
           this.post({
             type: 'branchData',
-            payload: { branches, tags, remotes, stashes, worktrees },
+            payload: { head, branches, tags, remotes, stashes, worktrees },
           });
           this.processPendingModal();
           this.processPendingReveal();
@@ -2025,8 +2026,9 @@ export class MainPanel {
         ]);
         this.post({ type: 'logData', payload: buildLogData(allFetched, branches) });
       } else {
-        const [allFetched, branches, tags, remotes, stashes, worktrees] = await Promise.all([
+        const [allFetched, head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
           this.gitService.log(logArgs),
+          this.gitService.head(),
           this.gitService.branches(),
           this.gitService.tags(),
           this.gitService.remotes(),
@@ -2038,7 +2040,7 @@ export class MainPanel {
           type: 'fullRefresh',
           payload: {
             logData: buildLogData(allFetched, branches),
-            branchData: { branches, tags, remotes, stashes, worktrees },
+            branchData: { head, branches, tags, remotes, stashes, worktrees },
           },
         });
         MainPanel.onSidebarRefresh?.();

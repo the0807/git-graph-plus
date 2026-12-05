@@ -10,6 +10,7 @@ const H = vi.hoisted(() => {
     logPinnedCommit: vi.fn(async () => []),
     searchByHash: vi.fn(async () => null),
     branches: vi.fn(async () => []),
+    head: vi.fn(async () => ({ detached: false, hash: '' })),
     tags: vi.fn(async () => []),
     remotes: vi.fn(async () => []),
     stashList: vi.fn(async () => []),
@@ -268,6 +269,7 @@ describe('MainPanel message routing', () => {
   it('getBranches posts branchData with all the sidebar collections', async () => {
     await dispatch({ type: 'getBranches' });
     const data = postedOfType('branchData').at(-1)!;
+    expect(data.payload).toHaveProperty('head');
     expect(data.payload).toHaveProperty('branches');
     expect(data.payload).toHaveProperty('tags');
     expect(data.payload).toHaveProperty('worktrees');
