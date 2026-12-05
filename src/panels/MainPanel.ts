@@ -93,9 +93,9 @@ export class MainPanel {
     MainPanel.globalState = memento;
   }
 
-  private static readUiPrefs(): { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list' } {
-    const stored = MainPanel.globalState?.get<{ diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list' }>('gitGraphPlus.uiPrefs') ?? {};
-    return { diffMode: stored.diffMode ?? 'inline', fileViewMode: stored.fileViewMode ?? 'tree' };
+  private static readUiPrefs(): { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } {
+    const stored = MainPanel.globalState?.get<{ diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list'; fileSortKey?: 'path' | 'name' | 'status' }>('gitGraphPlus.uiPrefs') ?? {};
+    return { diffMode: stored.diffMode ?? 'inline', fileViewMode: stored.fileViewMode ?? 'tree', fileSortKey: stored.fileSortKey ?? 'path' };
   }
 
   private static getAvatarCache(): AvatarCache {

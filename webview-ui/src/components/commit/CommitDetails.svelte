@@ -28,6 +28,8 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import LinkifiedText from '../common/LinkifiedText.svelte';
+  import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
+  import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
   import Markdown from '../common/Markdown.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
 
@@ -95,7 +97,7 @@
     const email = commit?.committer?.email ?? '';
     return (name || email) ? `${name} <${email}>`.trim() : '';
   }
-  let fileContextMenu = $state<{ x: number; y: number; items: any[] } | null>(null);
+  let fileContextMenu = $state<{ x: number; y: number; items: any[]; compact?: boolean } | null>(null);
   // The row a context menu is currently open on, so it stays outlined (like the
   // commit graph's right-click highlight) until the menu closes. Same key scheme
   // as `selected`: `${staged|unstaged}:path` for uncommitted rows, plain path otherwise.
@@ -500,6 +502,35 @@
   let stagedTree = $derived(uncommittedFiles ? buildFileTree(uncommittedFiles.staged) : []);
   let unstagedTree = $derived(uncommittedFiles ? buildFileTree(uncommittedFiles.unstaged) : []);
 
+  // Flat list view (issue #60). Derived alongside the trees so toggling is instant.
+  let isListView = $derived(uiPrefs.fileViewMode === 'list');
+  let fileList = $derived(toFlatFileList(files, uiPrefs.fileSortKey));
+  let stagedList = $derived(uncommittedFiles ? toFlatFileList(uncommittedFiles.staged, uiPrefs.fileSortKey) : []);
+  let unstagedList = $derived(uncommittedFiles ? toFlatFileList(uncommittedFiles.unstaged, uiPrefs.fileSortKey) : []);
+
+  function toggleFileViewMode(): void {
+    uiPrefs.setFileViewMode(isListView ? 'tree' : 'list');
+  }
+
+  function openSortMenu(e: MouseEvent): void {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const options: Array<[FileSortKey, string]> = [
+      ['path', t('details.sortByPath')],
+      ['name', t('details.sortByName')],
+      ['status', t('details.sortByStatus')],
+    ];
+    fileContextMenu = {
+      x: rect.left,
+      y: rect.bottom,
+      compact: true,
+      items: options.map(([key, label]) => ({
+        label,
+        icon: uiPrefs.fileSortKey === key ? 'check' : 'blank',
+        action: () => { uiPrefs.setFileSortKey(key); fileContextMenu = null; },
+      })),
+    };
+  }
+
   // Mirror the local file selection into the store so the global Esc handler can
   // tell whether a file is selected. Cleared on unmount so a closed panel never
   // leaves the flag stuck on.
@@ -779,70 +810,97 @@
   {:else if activeTab === 'changes'}
     <div class="changes-tab-content">
       <div class="files-panel" style="width: {filesPanelWidth}px">
+        <div class="files-header">
+          <span class="files-header-label">{t('details.files')}</span>
+          {#if isListView}
+            <button
+              class="files-header-btn files-sort-btn"
+              aria-label={t('details.sortBy')}
+              use:tooltip={t('details.sortBy')}
+              onclick={openSortMenu}
+            >
+              <i class="codicon codicon-list-ordered"></i>
+            </button>
+          {/if}
+          <button
+            class="files-header-btn"
+            aria-label={isListView ? t('details.viewAsTree') : t('details.viewAsList')}
+            use:tooltip={isListView ? t('details.viewAsTree') : t('details.viewAsList')}
+            onclick={toggleFileViewMode}
+          >
+            <i class="codicon" class:codicon-list-flat={!isListView} class:codicon-list-tree={isListView}></i>
+          </button>
+        </div>
         <div class="files-list">
           {#if activeHash === 'UNCOMMITTED' && uncommittedFiles}
+            {#snippet uncommittedFileRow(node: { path: string; name: string; status?: string }, depth: number, staged: boolean, dir: string | null)}
+              <button
+                class="file-item"
+                class:selected={selectedFile === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
+                class:context-active={contextMenuRowKey === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
+                style="padding-left: {8 + depth * 16 + 18}px;"
+                onclick={() => {
+                  const key = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
+                  selectedFile = selectedFile === key ? null : key;
+                  // Nested repos can't be diffed from the parent — skip the fetch
+                  // and let the UI render the dedicated hint pane instead.
+                  if (selectedFile && node.status !== 'N' && !uncommittedDiffCache.has(key)) {
+                    vscode.postMessage({ type: 'getUncommittedFileDiff', payload: { file: node.path, staged } });
+                  }
+                }}
+                ondblclick={() => {
+                  // Open the change in the editor: staged → HEAD↔index, unstaged → index↔working.
+                  // Nested repos ('N') can't be diffed from the parent — skip them. New/added files
+                  // are handled backend-side (diffed against the empty tree when a ref lacks them).
+                  if (node.status !== 'N') {
+                    vscode.postMessage({ type: 'openDiff', payload: { file: node.path, staged } });
+                  }
+                }}
+                oncontextmenu={(e) => {
+                  e.preventDefault();
+                  contextMenuRowKey = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
+                  const items: Array<{ label: string; action: () => void; danger?: boolean; separator?: boolean }> = [
+                    {
+                      label: t('file.open'),
+                      action: () => { vscode.postMessage({ type: 'openFile', payload: { file: node.path } }); fileContextMenu = null; },
+                    },
+                  ];
+                  if (node.status !== 'N') {
+                    items.push({
+                      label: t('file.openChanges'),
+                      action: () => { vscode.postMessage({ type: 'openDiff', payload: { file: node.path, staged } }); fileContextMenu = null; },
+                    });
+                  }
+                  items.push({ separator: true, label: '', action: () => {} });
+                  items.push({
+                    label: t('file.revealInExplorer'),
+                    action: () => { vscode.postMessage({ type: 'revealInExplorer', payload: { file: node.path } }); fileContextMenu = null; },
+                  });
+                  items.push({
+                    label: t('file.copyPath'),
+                    action: () => { vscode.postMessage({ type: 'copyFilePath', payload: { file: node.path } }); fileContextMenu = null; },
+                  });
+                  items.push({
+                    label: t('file.copyRelativePath'),
+                    action: () => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: node.path } }); fileContextMenu = null; },
+                  });
+                  fileContextMenu = { x: e.clientX, y: e.clientY, items };
+                }}
+              >
+                <i class="codicon codicon-file"></i>
+                <span class="file-name truncate">{node.name}</span>
+                {#if dir}
+                  <span class="file-dir truncate" title={node.path}>{dir}</span>
+                {/if}
+                {#if node.status}
+                  <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
+                {/if}
+              </button>
+            {/snippet}
             {#snippet renderUncommittedTree(nodes: FileTreeNode[], depth: number, staged: boolean)}
               {#each nodes as node}
                 {#if node.isFile}
-                  <button
-                    class="file-item"
-                    class:selected={selectedFile === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
-                    class:context-active={contextMenuRowKey === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
-                    style="padding-left: {8 + depth * 16 + 18}px;"
-                    onclick={() => {
-                      const key = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
-                      selectedFile = selectedFile === key ? null : key;
-                      // Nested repos can't be diffed from the parent — skip the fetch
-                      // and let the UI render the dedicated hint pane instead.
-                      if (selectedFile && node.status !== 'N' && !uncommittedDiffCache.has(key)) {
-                        vscode.postMessage({ type: 'getUncommittedFileDiff', payload: { file: node.path, staged } });
-                      }
-                    }}
-                    ondblclick={() => {
-                      // Open the change in the editor: staged → HEAD↔index, unstaged → index↔working.
-                      // Nested repos ('N') can't be diffed from the parent — skip them. New/added files
-                      // are handled backend-side (diffed against the empty tree when a ref lacks them).
-                      if (node.status !== 'N') {
-                        vscode.postMessage({ type: 'openDiff', payload: { file: node.path, staged } });
-                      }
-                    }}
-                    oncontextmenu={(e) => {
-                      e.preventDefault();
-                      contextMenuRowKey = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
-                      const items: Array<{ label: string; action: () => void; danger?: boolean; separator?: boolean }> = [
-                        {
-                          label: t('file.open'),
-                          action: () => { vscode.postMessage({ type: 'openFile', payload: { file: node.path } }); fileContextMenu = null; },
-                        },
-                      ];
-                      if (node.status !== 'N') {
-                        items.push({
-                          label: t('file.openChanges'),
-                          action: () => { vscode.postMessage({ type: 'openDiff', payload: { file: node.path, staged } }); fileContextMenu = null; },
-                        });
-                      }
-                      items.push({ separator: true, label: '', action: () => {} });
-                      items.push({
-                        label: t('file.revealInExplorer'),
-                        action: () => { vscode.postMessage({ type: 'revealInExplorer', payload: { file: node.path } }); fileContextMenu = null; },
-                      });
-                      items.push({
-                        label: t('file.copyPath'),
-                        action: () => { vscode.postMessage({ type: 'copyFilePath', payload: { file: node.path } }); fileContextMenu = null; },
-                      });
-                      items.push({
-                        label: t('file.copyRelativePath'),
-                        action: () => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: node.path } }); fileContextMenu = null; },
-                      });
-                      fileContextMenu = { x: e.clientX, y: e.clientY, items };
-                    }}
-                  >
-                    <i class="codicon codicon-file"></i>
-                    <span class="file-name truncate">{node.name}</span>
-                    {#if node.status}
-                      <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
-                    {/if}
-                  </button>
+                  {@render uncommittedFileRow(node, depth, staged, null)}
                 {:else}
                   <button
                     class="dir-item"
@@ -861,53 +919,89 @@
             {/snippet}
             {#if uncommittedTab === 'staged'}
               {#if uncommittedFiles.staged.length > 0}
-                {@render renderUncommittedTree(stagedTree, 0, true)}
+                {#if isListView}
+                  {#each stagedList as f (f.path)}
+                    {@render uncommittedFileRow(f, 0, true, f.dir)}
+                  {/each}
+                {:else}
+                  {@render renderUncommittedTree(stagedTree, 0, true)}
+                {/if}
               {:else}
                 <div class="empty-state-text">No staged changes</div>
               {/if}
             {:else}
               {#if uncommittedFiles.unstaged.length > 0}
-                {@render renderUncommittedTree(unstagedTree, 0, false)}
+                {#if isListView}
+                  {#each unstagedList as f (f.path)}
+                    {@render uncommittedFileRow(f, 0, false, f.dir)}
+                  {/each}
+                {:else}
+                  {@render renderUncommittedTree(unstagedTree, 0, false)}
+                {/if}
               {:else}
                 <div class="empty-state-text">No unstaged changes</div>
               {/if}
             {/if}
           {:else if activeHash !== 'UNCOMMITTED'}
-          {#snippet renderTree(nodes: FileTreeNode[], depth: number)}
-            {#each nodes as node}
-              {#if node.isFile}
-                <button
-                  class="file-item"
-                  class:selected={selectedPatchFiles.has(node.path)}
-                  class:context-active={contextMenuRowKey === node.path}
-                  style="padding-left: {8 + depth * 16 + 18}px;"
-                  onclick={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && commit) {
-                      // Add/remove this file from the selection; reassign for reactivity.
-                      const next = new Set(selectedPatchFiles);
-                      if (next.has(node.path)) {
-                        next.delete(node.path);
-                        // Move the diff preview to another selected file (or clear it).
-                        if (selectedFile === node.path) {
-                          selectedFile = next.size > 0 ? [...next][next.size - 1] : null;
-                        }
-                      } else {
-                        next.add(node.path);
-                        selectedFile = node.path;
-                      }
-                      selectedPatchFiles = next;
-                      return;
+          {#snippet commitFileRow(node: { path: string; name: string; status?: string }, depth: number, dir: string | null)}
+            <button
+              class="file-item"
+              class:selected={selectedPatchFiles.has(node.path)}
+              class:context-active={contextMenuRowKey === node.path}
+              style="padding-left: {8 + depth * 16 + 18}px;"
+              onclick={(e) => {
+                if ((e.ctrlKey || e.metaKey) && commit) {
+                  // Add/remove this file from the selection; reassign for reactivity.
+                  const next = new Set(selectedPatchFiles);
+                  if (next.has(node.path)) {
+                    next.delete(node.path);
+                    // Move the diff preview to another selected file (or clear it).
+                    if (selectedFile === node.path) {
+                      selectedFile = next.size > 0 ? [...next][next.size - 1] : null;
                     }
-                    // Plain click: select just this file (toggle off if it's the sole selection).
-                    if (selectedFile === node.path && selectedPatchFiles.size <= 1) {
-                      selectedFile = null;
-                      selectedPatchFiles = new Set();
-                    } else {
-                      selectedFile = node.path;
-                      selectedPatchFiles = new Set([node.path]);
-                    }
-                  }}
-                  ondblclick={() => {
+                  } else {
+                    next.add(node.path);
+                    selectedFile = node.path;
+                  }
+                  selectedPatchFiles = next;
+                  return;
+                }
+                // Plain click: select just this file (toggle off if it's the sole selection).
+                if (selectedFile === node.path && selectedPatchFiles.size <= 1) {
+                  selectedFile = null;
+                  selectedPatchFiles = new Set();
+                } else {
+                  selectedFile = node.path;
+                  selectedPatchFiles = new Set([node.path]);
+                }
+              }}
+              ondblclick={() => {
+                if (commit) {
+                  vscode.postMessage({ type: 'openDiff', payload: { file: node.path, commitHash: commit.hash } });
+                } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
+                  vscode.postMessage({ type: 'openDiff', payload: { file: node.path, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
+                } else if (uiStore.comparing && uiStore.compareRef1) {
+                  vscode.postMessage({ type: 'openDiff', payload: { file: node.path, ref1: uiStore.compareRef1, ref2: 'working' } });
+                } else {
+                  vscode.postMessage({ type: 'openDiff', payload: { file: node.path } });
+                }
+              }}
+              use:tooltip={"Double-click to open in editor"}
+              oncontextmenu={(e) => {
+                e.preventDefault();
+                contextMenuRowKey = node.path;
+                const items: Array<{ label: string; action: () => void; danger?: boolean; separator?: boolean }> = [];
+
+                // Open file
+                items.push({
+                  label: t('file.open'),
+                  action: () => { vscode.postMessage({ type: 'openFile', payload: { file: node.path } }); fileContextMenu = null; },
+                });
+
+                // Open changes (diff)
+                items.push({
+                  label: t('file.openChanges'),
+                  action: () => {
                     if (commit) {
                       vscode.postMessage({ type: 'openDiff', payload: { file: node.path, commitHash: commit.hash } });
                     } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
@@ -917,129 +1011,111 @@
                     } else {
                       vscode.postMessage({ type: 'openDiff', payload: { file: node.path } });
                     }
-                  }}
-                  use:tooltip={"Double-click to open in editor"}
-                  oncontextmenu={(e) => {
-                    e.preventDefault();
-                    contextMenuRowKey = node.path;
-                    const items: Array<{ label: string; action: () => void; danger?: boolean; separator?: boolean }> = [];
+                    fileContextMenu = null;
+                  },
+                });
 
-                    // Open file
+                // Reverse this file's change against the working tree.
+                if (commit && canReverseInThisView) {
+                  const hash = commit.hash;
+                  items.push({ separator: true, label: '', action: () => {} });
+                  items.push({
+                    label: t('file.reverseFile'),
+                    danger: true,
+                    action: () => { postReverse(hash, node.path); fileContextMenu = null; },
+                  });
+                }
+
+                // Create Patch (committed view only)
+                if (commit) {
+                  const multi = selectedPatchFiles.has(node.path) && selectedPatchFiles.size >= 2;
+                  const paths = multi ? [...selectedPatchFiles] : [node.path];
+                  items.push({ separator: true, label: '', action: () => {} });
+                  items.push({
+                    label: multi
+                      ? t('file.createPatchFromSelected', { count: String(selectedPatchFiles.size) })
+                      : t('file.createPatch'),
+                    action: () => {
+                      vscode.postMessage({ type: 'saveCommitPatch', payload: { hash: commit.hash, paths } });
+                      fileContextMenu = null;
+                    },
+                  });
+                }
+
+                // Restore from stash (stash commits only)
+                if (stashIndex !== null) {
+                  const restoreMulti = selectedPatchFiles.has(node.path) && selectedPatchFiles.size >= 2;
+                  const restorePaths = restoreMulti ? [...selectedPatchFiles] : [node.path];
+                  items.push({ separator: true, label: '', action: () => {} });
+                  items.push({
+                    label: restoreMulti
+                      ? t('file.restoreStashFromSelected', { count: String(selectedPatchFiles.size) })
+                      : t('file.restoreStashFile'),
+                    action: () => {
+                      modalStore.openStashRestore(stashIndex, commit?.subject ?? '', restorePaths);
+                      fileContextMenu = null;
+                    },
+                  });
+                }
+
+                // LFS actions - only for LFS files
+                if (lfsFileSet.has(node.path)) {
+                  items.push({ separator: true, label: '', action: () => {} });
+                  if (lfsLockMap.has(node.path)) {
                     items.push({
-                      label: t('file.open'),
-                      action: () => { vscode.postMessage({ type: 'openFile', payload: { file: node.path } }); fileContextMenu = null; },
-                    });
-
-                    // Open changes (diff)
-                    items.push({
-                      label: t('file.openChanges'),
-                      action: () => {
-                        if (commit) {
-                          vscode.postMessage({ type: 'openDiff', payload: { file: node.path, commitHash: commit.hash } });
-                        } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
-                          vscode.postMessage({ type: 'openDiff', payload: { file: node.path, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
-                        } else if (uiStore.comparing && uiStore.compareRef1) {
-                          vscode.postMessage({ type: 'openDiff', payload: { file: node.path, ref1: uiStore.compareRef1, ref2: 'working' } });
-                        } else {
-                          vscode.postMessage({ type: 'openDiff', payload: { file: node.path } });
-                        }
-                        fileContextMenu = null;
-                      },
-                    });
-
-                    // Reverse this file's change against the working tree.
-                    if (commit && canReverseInThisView) {
-                      const hash = commit.hash;
-                      items.push({ separator: true, label: '', action: () => {} });
-                      items.push({
-                        label: t('file.reverseFile'),
-                        danger: true,
-                        action: () => { postReverse(hash, node.path); fileContextMenu = null; },
-                      });
-                    }
-
-                    // Create Patch (committed view only)
-                    if (commit) {
-                      const multi = selectedPatchFiles.has(node.path) && selectedPatchFiles.size >= 2;
-                      const paths = multi ? [...selectedPatchFiles] : [node.path];
-                      items.push({ separator: true, label: '', action: () => {} });
-                      items.push({
-                        label: multi
-                          ? t('file.createPatchFromSelected', { count: String(selectedPatchFiles.size) })
-                          : t('file.createPatch'),
-                        action: () => {
-                          vscode.postMessage({ type: 'saveCommitPatch', payload: { hash: commit.hash, paths } });
-                          fileContextMenu = null;
-                        },
-                      });
-                    }
-
-                    // Restore from stash (stash commits only)
-                    if (stashIndex !== null) {
-                      const restoreMulti = selectedPatchFiles.has(node.path) && selectedPatchFiles.size >= 2;
-                      const restorePaths = restoreMulti ? [...selectedPatchFiles] : [node.path];
-                      items.push({ separator: true, label: '', action: () => {} });
-                      items.push({
-                        label: restoreMulti
-                          ? t('file.restoreStashFromSelected', { count: String(selectedPatchFiles.size) })
-                          : t('file.restoreStashFile'),
-                        action: () => {
-                          modalStore.openStashRestore(stashIndex, commit?.subject ?? '', restorePaths);
-                          fileContextMenu = null;
-                        },
-                      });
-                    }
-
-                    // LFS actions - only for LFS files
-                    if (lfsFileSet.has(node.path)) {
-                      items.push({ separator: true, label: '', action: () => {} });
-                      if (lfsLockMap.has(node.path)) {
-                        items.push({
-                          label: t('lfs.unlock'),
-                          action: () => { vscode.postMessage({ type: 'lfsUnlock', payload: { file: node.path } }); fileContextMenu = null; },
-                        });
-                        items.push({
-                          label: t('lfs.unlockForce'),
-                          action: () => { vscode.postMessage({ type: 'lfsUnlock', payload: { file: node.path, force: true } }); fileContextMenu = null; },
-                          danger: true,
-                        });
-                      } else {
-                        items.push({
-                          label: t('lfs.lock'),
-                          action: () => { vscode.postMessage({ type: 'lfsLock', payload: { file: node.path } }); fileContextMenu = null; },
-                        });
-                      }
-                    }
-
-                    items.push({ separator: true, label: '', action: () => {} });
-                    items.push({
-                      label: t('file.revealInExplorer'),
-                      action: () => { vscode.postMessage({ type: 'revealInExplorer', payload: { file: node.path } }); fileContextMenu = null; },
+                      label: t('lfs.unlock'),
+                      action: () => { vscode.postMessage({ type: 'lfsUnlock', payload: { file: node.path } }); fileContextMenu = null; },
                     });
                     items.push({
-                      label: t('file.copyPath'),
-                      action: () => { vscode.postMessage({ type: 'copyFilePath', payload: { file: node.path } }); fileContextMenu = null; },
+                      label: t('lfs.unlockForce'),
+                      action: () => { vscode.postMessage({ type: 'lfsUnlock', payload: { file: node.path, force: true } }); fileContextMenu = null; },
+                      danger: true,
                     });
+                  } else {
                     items.push({
-                      label: t('file.copyRelativePath'),
-                      action: () => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: node.path } }); fileContextMenu = null; },
+                      label: t('lfs.lock'),
+                      action: () => { vscode.postMessage({ type: 'lfsLock', payload: { file: node.path } }); fileContextMenu = null; },
                     });
+                  }
+                }
 
-                    fileContextMenu = { x: e.clientX, y: e.clientY, items };
-                  }}
-                >
-                  <i class="codicon codicon-file"></i>
-                  <span class="file-name truncate">{node.name}</span>
-                  {#if lfsFileSet.has(node.path)}
-                    <span class="lfs-badge" class:locked={lfsLockMap.has(node.path)} use:tooltip={lfsLockMap.has(node.path) ? t('lfs.locked', { owner: lfsLockMap.get(node.path) ?? '' }) : 'LFS'}>
-                      {#if lfsLockMap.has(node.path)}<i class="codicon codicon-lock"></i>{/if}
-                      LFS
-                    </span>
-                  {/if}
-                  {#if node.status}
-                    <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
-                  {/if}
-                </button>
+                items.push({ separator: true, label: '', action: () => {} });
+                items.push({
+                  label: t('file.revealInExplorer'),
+                  action: () => { vscode.postMessage({ type: 'revealInExplorer', payload: { file: node.path } }); fileContextMenu = null; },
+                });
+                items.push({
+                  label: t('file.copyPath'),
+                  action: () => { vscode.postMessage({ type: 'copyFilePath', payload: { file: node.path } }); fileContextMenu = null; },
+                });
+                items.push({
+                  label: t('file.copyRelativePath'),
+                  action: () => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: node.path } }); fileContextMenu = null; },
+                });
+
+                fileContextMenu = { x: e.clientX, y: e.clientY, items };
+              }}
+            >
+              <i class="codicon codicon-file"></i>
+              <span class="file-name truncate">{node.name}</span>
+              {#if dir}
+                <span class="file-dir truncate" title={node.path}>{dir}</span>
+              {/if}
+              {#if lfsFileSet.has(node.path)}
+                <span class="lfs-badge" class:locked={lfsLockMap.has(node.path)} use:tooltip={lfsLockMap.has(node.path) ? t('lfs.locked', { owner: lfsLockMap.get(node.path) ?? '' }) : 'LFS'}>
+                  {#if lfsLockMap.has(node.path)}<i class="codicon codicon-lock"></i>{/if}
+                  LFS
+                </span>
+              {/if}
+              {#if node.status}
+                <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
+              {/if}
+            </button>
+          {/snippet}
+          {#snippet renderTree(nodes: FileTreeNode[], depth: number)}
+            {#each nodes as node}
+              {#if node.isFile}
+                {@render commitFileRow(node, depth, null)}
               {:else}
                 <button
                   class="dir-item"
@@ -1102,7 +1178,13 @@
               {/if}
             {/each}
           {/snippet}
-          {@render renderTree(fileTree, 0)}
+          {#if isListView}
+            {#each fileList as f (f.path)}
+              {@render commitFileRow(f, 0, f.dir)}
+            {/each}
+          {:else}
+            {@render renderTree(fileTree, 0)}
+          {/if}
           {/if}
         </div>
       </div>
@@ -1153,6 +1235,7 @@
     x={fileContextMenu.x}
     y={fileContextMenu.y}
     items={fileContextMenu.items}
+    compact={fileContextMenu.compact}
     onClose={() => { fileContextMenu = null; contextMenuRowKey = null; }}
   />
 {/if}
@@ -1573,6 +1656,42 @@
     overflow: hidden;
   }
 
+  .files-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    height: 24px;
+    padding: 0 4px 0 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .files-header-label {
+    flex: 1;
+    font-size: 0.85em;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .files-header-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .files-header-btn:hover {
+    background: rgba(128, 128, 128, 0.2);
+    color: var(--text-primary);
+  }
+
   .resize-handle {
     width: 4px;
     flex-shrink: 0;
@@ -1623,6 +1742,12 @@
   }
 
   .file-name { font-weight: normal; min-width: 0; }
+  .file-dir {
+    min-width: 0;
+    font-size: 0.9em;
+    color: var(--vscode-descriptionForeground, var(--text-secondary));
+  }
+  .file-item.selected .file-dir { color: inherit; opacity: 0.8; }
   .dir-name { min-width: 0; }
   .file-status {
     margin-left: auto;

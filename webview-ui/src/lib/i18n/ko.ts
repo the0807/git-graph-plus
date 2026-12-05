@@ -277,6 +277,13 @@ export const ko: Record<string, string> = {
   'details.selectMoreCommits': '비교할 커밋을 더 선택하세요',
   'details.fullscreen': '패널 확장',
   'details.restore': '패널 복원',
+  'details.files': '파일',
+  'details.viewAsList': '목록으로 보기',
+  'details.viewAsTree': '트리로 보기',
+  'details.sortBy': '정렬 기준',
+  'details.sortByPath': '경로순',
+  'details.sortByName': '이름순',
+  'details.sortByStatus': '상태순',
 
   // Search bar
   'search.placeholder': 'Commit 검색 (메시지, 작성자, 해시, 브랜치, 태그)',

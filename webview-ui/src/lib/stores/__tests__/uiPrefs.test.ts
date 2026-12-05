@@ -25,6 +25,25 @@ describe('uiPrefs', () => {
     const p = createUiPrefs();
     expect(p.diffMode).toBe('inline');
     expect(p.fileViewMode).toBe('tree');
+    expect(p.fileSortKey).toBe('path');
+  });
+
+  it('setFileSortKey persists and posts setUiPref', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.setFileSortKey('status');
+    expect(p.fileSortKey).toBe('status');
+    expect(state).toMatchObject({ uiPrefs: { fileSortKey: 'status' } });
+    expect(postMessageMock).toHaveBeenCalledWith({ type: 'setUiPref', payload: { fileSortKey: 'status' } });
+  });
+
+  it('hydrate applies fileSortKey and falls back to path when absent', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'name' });
+    expect(p.fileSortKey).toBe('name');
+    p.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    expect(p.fileSortKey).toBe('path');
   });
 
   it('persists diffMode to vscode state', async () => {

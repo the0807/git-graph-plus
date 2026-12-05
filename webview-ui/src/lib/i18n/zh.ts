@@ -277,6 +277,13 @@ export const zh: Record<string, string> = {
   'details.selectMoreCommits': '再选择一些提交进行比较',
   'details.fullscreen': '展开面板',
   'details.restore': '恢复面板',
+  'details.files': '文件',
+  'details.viewAsList': '以列表形式查看',
+  'details.viewAsTree': '以树形式查看',
+  'details.sortBy': '排序方式',
+  'details.sortByPath': '按路径',
+  'details.sortByName': '按名称',
+  'details.sortByStatus': '按状态',
 
   // Search bar
   'search.placeholder': '搜索提交（消息、作者、哈希、分支、标签）',

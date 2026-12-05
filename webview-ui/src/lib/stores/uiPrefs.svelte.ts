@@ -2,10 +2,12 @@ import { getVsCodeApi } from '../vscode-api';
 
 type DiffMode = 'inline' | 'side-by-side';
 type FileViewMode = 'tree' | 'list';
+type FileSortKey = 'path' | 'name' | 'status';
 
 interface PersistedPrefs {
   diffMode?: DiffMode;
   fileViewMode?: FileViewMode;
+  fileSortKey?: FileSortKey;
 }
 
 // Read/merge/write the `uiPrefs` slice of vscode webview state without
@@ -28,6 +30,7 @@ function writePrefs(patch: PersistedPrefs): void {
 export class UiPrefs {
   diffMode = $state<DiffMode>(readPrefs().diffMode ?? 'inline');
   fileViewMode = $state<FileViewMode>(readPrefs().fileViewMode ?? 'tree');
+  fileSortKey = $state<FileSortKey>(readPrefs().fileSortKey ?? 'path');
 
   setDiffMode(m: DiffMode): void {
     this.diffMode = m;
@@ -41,19 +44,27 @@ export class UiPrefs {
     getVsCodeApi().postMessage({ type: 'setUiPref', payload: { fileViewMode: m } });
   }
 
+  setFileSortKey(k: FileSortKey): void {
+    this.fileSortKey = k;
+    writePrefs({ fileSortKey: k });
+    getVsCodeApi().postMessage({ type: 'setUiPref', payload: { fileSortKey: k } });
+  }
+
   /** Hydrate state from extension globalState on panel open. Does NOT post back to avoid feedback loop. */
-  hydrate(prefs: { diffMode: DiffMode; fileViewMode: FileViewMode }): void {
+  hydrate(prefs: { diffMode: DiffMode; fileViewMode: FileViewMode; fileSortKey?: FileSortKey }): void {
     this.diffMode = prefs.diffMode;
     this.fileViewMode = prefs.fileViewMode;
+    this.fileSortKey = prefs.fileSortKey ?? 'path';
     // Keep the getState session cache consistent with the hydrated values so a
     // later setter's readback doesn't start from stale/empty state.
-    writePrefs(prefs);
+    writePrefs({ ...prefs, fileSortKey: this.fileSortKey });
   }
 
   /** Reset to defaults without persisting — for test isolation only. */
   reset(): void {
     this.diffMode = 'inline';
     this.fileViewMode = 'tree';
+    this.fileSortKey = 'path';
   }
 }
 
