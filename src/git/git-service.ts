@@ -2270,6 +2270,15 @@ export class GitService {
     if (options?.noCommit) {
       args.push('--no-commit');
     }
+    // git refuses to pick a merge commit unless a mainline is chosen; apply it
+    // relative to its first parent, the same parent the conflict predictor
+    // (`${commit}^`) and merge diffs use (#99). -m applies to the whole
+    // sequence, and git (2.21+) accepts it on non-merge commits too, so a
+    // mixed selection works. Pure non-merge picks keep the plain command.
+    const parents = await Promise.all(list.map(h => this.commitParents(h)));
+    if (parents.some(p => p.length > 1)) {
+      args.push('-m', '1');
+    }
     // git applies the listed commits in order, so callers pass them oldest→newest.
     args.push(...list);
     await this.exec(args);

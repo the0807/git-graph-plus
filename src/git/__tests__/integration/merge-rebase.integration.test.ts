@@ -150,6 +150,42 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(readFileSync(join(repo.path, 'f2.txt'), 'utf-8')).toBe('2\n');
     });
 
+    it('applies a merge commit relative to its first parent', async () => {
+      const base = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      commit(repo.path, 'feature change', { 'feat.txt': 'x\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main change', { 'main.txt': 'm\n' });
+      runGit(repo.path, ['merge', '--no-ff', 'feature', '-m', 'merge feature']);
+      const mergeCommit = head(repo.path);
+      runGit(repo.path, ['checkout', '-b', 'target', base]);
+
+      await svc.cherryPick(mergeCommit);
+
+      expect(runGit(repo.path, ['log', '-1', '--format=%s']).trim()).toBe('merge feature');
+      // Only what the merge brought in (vs. its first parent) is applied.
+      expect(existsSync(join(repo.path, 'feat.txt'))).toBe(true);
+      expect(existsSync(join(repo.path, 'main.txt'))).toBe(false);
+    });
+
+    it('applies a mix of merge and non-merge commits in one go', async () => {
+      const base = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      commit(repo.path, 'feature change', { 'feat.txt': 'x\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      runGit(repo.path, ['merge', '--no-ff', 'feature', '-m', 'merge feature']);
+      const mergeCommit = head(repo.path);
+      const plain = commit(repo.path, 'after merge', { 'after.txt': 'y\n' });
+      runGit(repo.path, ['checkout', '-b', 'target', base]);
+
+      await svc.cherryPick([mergeCommit, plain]);
+
+      const subjects = runGit(repo.path, ['log', '-2', '--format=%s']).trim().split('\n');
+      expect(subjects).toEqual(['after merge', 'merge feature']);
+      expect(existsSync(join(repo.path, 'feat.txt'))).toBe(true);
+      expect(existsSync(join(repo.path, 'after.txt'))).toBe(true);
+    });
+
     it('with noCommit stages changes without committing', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['checkout', '-b', 'feature']);
