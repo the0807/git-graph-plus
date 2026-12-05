@@ -118,5 +118,7 @@
   "confirmRemoveRemote": "移除远程仓库 '{0}'？此仓库中该远程的跟踪分支也会被删除。",
   "removeRemoteButton": "移除",
   "openRemoteRepositoryFailed": "无法从 URL 打开远程仓库：{0}",
+  "externalDiffFailed": "打开外部 diff 工具失败：{0}",
+  "externalDiffToolNotConfigured": "未配置外部 diff 工具。请使用以下命令设置：git config --global diff.tool <tool>（或 diff.guitool）",
   "worktreeRemoved": "工作树已移除"
 }

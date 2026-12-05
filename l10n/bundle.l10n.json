@@ -118,5 +118,7 @@
   "confirmRemoveRemote": "Remove remote '{0}'? Its remote-tracking branches will be deleted from this repository.",
   "removeRemoteButton": "Remove",
   "openRemoteRepositoryFailed": "Unable to open remote repository from URL: {0}",
+  "externalDiffFailed": "Failed to open external diff tool: {0}",
+  "externalDiffToolNotConfigured": "No external diff tool is configured. Set one with: git config --global diff.tool <tool> (or diff.guitool)",
   "worktreeRemoved": "Worktree removed"
 }

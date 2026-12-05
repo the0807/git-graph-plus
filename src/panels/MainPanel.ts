@@ -1006,6 +1006,25 @@ export class MainPanel {
           }
           break;
         }
+        case 'openExternalDiff': {
+          // Hand one changed file to git's configured difftool (#83) - binary
+          // files in particular can't be shown in VS Code's text diff. The
+          // service spawns the GUI detached and returns once it has launched;
+          // with no difftool configured it launches nothing and returns false.
+          try {
+            const file = this.assertSafeArgPath(message.payload.file, 'openExternalDiff');
+            this.resolveRepoRelativePath(file, 'openExternalDiff');
+            const launched = await this.gitService.openExternalDiff(message.payload.hash, file);
+            if (!launched) {
+              vscode.window.showWarningMessage(vscode.l10n.t('externalDiffToolNotConfigured'));
+            }
+          } catch (err) {
+            vscode.window.showErrorMessage(
+              vscode.l10n.t('externalDiffFailed', err instanceof Error ? err.message : String(err)),
+            );
+          }
+          break;
+        }
         case 'openFile': {
           const fullPath = this.resolveRepoRelativePath(message.payload.file, 'openFile');
           const fileUri = vscode.Uri.file(fullPath);
