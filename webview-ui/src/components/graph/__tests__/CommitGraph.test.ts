@@ -663,3 +663,134 @@ describe('CommitGraph revealRequest', () => {
   });
 });
 
+
+// #75: "Checkout Commit" always checks out the commit itself (detached HEAD),
+// ignoring any branch at it; the branch submenus / label double-click cover
+// branch checkout. Only a dirty working tree asks for confirmation.
+describe('Checkout Commit context menu (#75)', () => {
+  const HASH = 'a'.repeat(40);
+
+  function setupBranchedCommit() {
+    const head = makeCommit('b'.repeat(40), 'latest', [HASH]);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const target = makeCommit(HASH, 'older');
+    target.refs = [
+      { type: 'branch', name: 'feature' },
+      { type: 'remote-branch', name: 'main', remote: 'origin' },
+    ];
+    commitStore.setData(makeGraphData([head, target]));
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 1, behind: 0, hash: head.hash, upstream: 'origin/main' },
+      { name: 'feature', current: false, ahead: 0, behind: 2, hash: HASH, upstream: 'origin/feature' },
+    ];
+  }
+
+  async function clickCheckoutCommit(container: HTMLElement) {
+    const row = container.querySelectorAll<HTMLElement>('.commit-row')[1];
+    await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
+    await tick();
+    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && /^checkout commit$/i.test((el.textContent ?? '').trim()));
+    expect(item).toBeTruthy();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(item!);
+    await tick();
+  }
+
+  async function answerDirty(dirty: boolean) {
+    const req = globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: { requestId?: string } })
+      .filter(m => m.type === 'checkDirty');
+    for (const r of req) {
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'dirtyState', payload: { requestId: r.payload!.requestId, dirty } } }));
+    }
+    await tick();
+    await tick();
+  }
+
+  function checkoutMessages() {
+    return globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: Record<string, unknown> })
+      .filter(m => m.type === 'checkout');
+  }
+
+  it('checks out the commit hash directly on a clean tree, ignoring branches at it', async () => {
+    setupBranchedCommit();
+    const { container } = render(CommitGraph, {});
+    await tick();
+    await clickCheckoutCommit(container);
+    await answerDirty(false);
+    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: HASH, pullAfter: false } }]);
+    expect(document.querySelector('.modal-warning')).toBeNull();
+  });
+
+  it('asks for confirmation only when the tree is dirty, then checks out the hash', async () => {
+    setupBranchedCommit();
+    const { container } = render(CommitGraph, {});
+    await tick();
+    await clickCheckoutCommit(container);
+    await answerDirty(true);
+    expect(checkoutMessages()).toEqual([]);
+    // The modal does its own dirty check on mount.
+    await answerDirty(true);
+    const modal = document.querySelector<HTMLElement>('.modal')!;
+    expect(modal.textContent).toMatch(/detached HEAD/i);
+    expect(modal.textContent).not.toMatch(/origin\/main|feature/);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
+    await tick();
+    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: HASH, pullAfter: false, merge: true } }]);
+  });
+
+  it('double-clicking a commit without branches checks it out directly on a clean tree', async () => {
+    const head = makeCommit('b'.repeat(40), 'latest', [HASH]);
+    head.refs = [{ type: 'head', name: 'main' }];
+    commitStore.setData(makeGraphData([head, makeCommit(HASH, 'older')]));
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: head.hash }];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    globalThis.__postedMessages = [];
+    await fireEvent.dblClick(container.querySelectorAll<HTMLElement>('.commit-row')[1]);
+    await tick();
+    await answerDirty(false);
+    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: HASH, pullAfter: false } }]);
+    expect(document.querySelector('.modal')).toBeNull();
+  });
+
+  it('double-clicking a tag label checks out the tag directly on a clean tree', async () => {
+    const head = makeCommit('b'.repeat(40), 'latest', [HASH]);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const tagged = makeCommit(HASH, 'older');
+    tagged.refs = [{ type: 'tag', name: 'v1.0' }];
+    commitStore.setData(makeGraphData([head, tagged]));
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: head.hash }];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const badge = Array.from(container.querySelectorAll<HTMLElement>('.ref-badge'))
+      .find(el => (el.textContent ?? '').includes('v1.0'))!;
+    globalThis.__postedMessages = [];
+    await fireEvent.dblClick(badge);
+    await tick();
+    await answerDirty(false);
+    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: 'v1.0', pullAfter: false } }]);
+    expect(document.querySelector('.modal')).toBeNull();
+  });
+
+  it('double-clicking a tag label asks for confirmation when the tree is dirty', async () => {
+    const head = makeCommit('b'.repeat(40), 'latest', [HASH]);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const tagged = makeCommit(HASH, 'older');
+    tagged.refs = [{ type: 'tag', name: 'v1.0' }];
+    commitStore.setData(makeGraphData([head, tagged]));
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: head.hash }];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const badge = Array.from(container.querySelectorAll<HTMLElement>('.ref-badge'))
+      .find(el => (el.textContent ?? '').includes('v1.0'))!;
+    globalThis.__postedMessages = [];
+    await fireEvent.dblClick(badge);
+    await tick();
+    await answerDirty(true);
+    expect(checkoutMessages()).toEqual([]);
+    expect(document.querySelector('.modal')?.textContent).toMatch(/detached HEAD/i);
+  });
+});

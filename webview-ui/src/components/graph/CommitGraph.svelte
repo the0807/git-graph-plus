@@ -253,10 +253,25 @@
   let pendingRebaseBase = $state<string | null>(null);
   let showCheckoutCommitModal = $state(false);
   let checkoutCommitHash = $state('');
+  // True when the modal checks out the commit itself (detached HEAD), so the
+  // branches at it are not offered.
+  let checkoutCommitDetached = $state(false);
 
-  function openCheckoutCommitModal(hash: string) {
+  function openCheckoutCommitModal(hash: string, detached = false) {
     checkoutCommitHash = hash;
+    checkoutCommitDetached = detached;
     showCheckoutCommitModal = true;
+  }
+
+  // "Checkout Commit" checks out the commit itself (detached HEAD) even when
+  // branches point at it; branch checkout lives in each branch's submenu and on
+  // label double-click. A clean tree checks out at once; a dirty one asks how to
+  // handle the local changes.
+  function checkoutCommitDetachedHead(hash: string) {
+    requestDirtyState().then(dirty => {
+      if (dirty) { openCheckoutCommitModal(hash, true); }
+      else       { vscode.postMessage({ type: 'checkout', payload: { ref: hash, pullAfter: false } }); }
+    }).catch(() => {});
   }
 
   let showPullAfterCheckoutModal = $state(false);
@@ -711,7 +726,7 @@
       if (remoteRef) {
         doCheckoutRemote(`${remoteRef.remote}/${remoteRef.name}`, remoteRef.name);
       } else {
-        openCheckoutCommitModal(commit.hash);
+        checkoutCommitDetachedHead(commit.hash);
       }
     }
   }
@@ -1168,18 +1183,7 @@
       groups.push([
         {
           label: t('graph.checkoutCommit'),
-          action: () => {
-            const localRefs = commit.refs.filter(r => r.type === 'head' || r.type === 'branch');
-            if (localRefs.length === 1) {
-              doCheckout(localRefs[0].name);
-            } else if (localRefs.length > 1) {
-              openCheckoutCommitModal(commit.hash);
-            } else {
-              const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && r.name !== 'HEAD');
-              if (remoteRef) { doCheckoutRemote(`${remoteRef.remote}/${remoteRef.name}`, remoteRef.name); }
-              else            { openCheckoutCommitModal(commit.hash); }
-            }
-          },
+          action: () => checkoutCommitDetachedHead(commit.hash),
         },
         { label: t('graph.cherryPickCommit'), action: () => { cherryPickTarget = commit.hash; showCherryPickModal = true; } },
         { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
@@ -1642,7 +1646,7 @@
                           doCheckoutRemote(`${ref.remote}/${ref.name}`, ref.name);
                         }
                       } else if (ref.type === 'tag' || ref.type === 'stash') {
-                        openCheckoutCommitModal(ref.type === 'stash' ? commit.hash : ref.name);
+                        checkoutCommitDetachedHead(ref.type === 'stash' ? commit.hash : ref.name);
                       } else {
                         doCheckout(ref.name, false, {}, true);
                       }
@@ -1661,7 +1665,7 @@
                             doCheckoutRemote(`${ref.remote}/${ref.name}`, ref.name);
                           }
                         } else if (ref.type === 'tag' || ref.type === 'stash') {
-                          openCheckoutCommitModal(ref.type === 'stash' ? commit.hash : ref.name);
+                          checkoutCommitDetachedHead(ref.type === 'stash' ? commit.hash : ref.name);
                         } else {
                           doCheckout(ref.name, false, {}, true);
                         }
@@ -1920,8 +1924,8 @@
 
 {#if showCheckoutCommitModal}
   {@const commitForHash = commitStore.getCommit(checkoutCommitHash)}
-  {@const linkedBranches = commitForHash ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
-  {@const linkedRemoteBranches = commitForHash ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
+  {@const linkedBranches = commitForHash && !checkoutCommitDetached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
+  {@const linkedRemoteBranches = commitForHash && !checkoutCommitDetached ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
   <CheckoutCommitModal
     hash={checkoutCommitHash}
     {linkedBranches}
