@@ -9,6 +9,8 @@
 // the other git callers stay unit-testable. The vscode-aware resolution lives
 // in the extension entry point, which calls `setGitBinaryPath`.
 
+import { execFile } from 'child_process';
+
 let gitBinaryPath = 'git';
 
 /** The git executable to spawn. */
@@ -22,4 +24,14 @@ export function getGitBinaryPath(): string {
  */
 export function setGitBinaryPath(p: string | undefined | null): void {
   gitBinaryPath = p && p.trim() ? p : 'git';
+}
+
+/**
+ * Whether the configured git executable can be run (`git --version` succeeds).
+ * False when git is not installed / not on PATH, or `git.path` points nowhere.
+ */
+export function isGitAvailable(): Promise<boolean> {
+  return new Promise(resolve => {
+    execFile(gitBinaryPath, ['--version'], { timeout: 10_000, windowsHide: true }, err => resolve(!err));
+  });
 }

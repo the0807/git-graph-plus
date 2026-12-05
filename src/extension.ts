@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { existsSync } from 'fs';
-import { setGitBinaryPath } from './git/git-binary';
+import { setGitBinaryPath, isGitAvailable } from './git/git-binary';
 import { MainPanel } from './panels/MainPanel';
 import { GitService } from './git/git-service';
 import { FileWatcher } from './services/file-watcher';
@@ -29,6 +29,31 @@ export function resolveConfiguredGitPath(): string | undefined {
     if (c && existsSync(c)) return c;
   }
   return undefined;
+}
+
+const GIT_DOWNLOAD_URL = 'https://git-scm.com/downloads';
+
+/**
+ * Tells the user git could not be run, with buttons to download it or to set
+ * `git.path` (for installs that are not on PATH).
+ */
+export async function showGitNotFound(): Promise<void> {
+  const download = vscode.l10n.t('downloadGit');
+  const settings = vscode.l10n.t('openGitPathSetting');
+  const choice = await vscode.window.showWarningMessage(vscode.l10n.t('gitNotFound'), download, settings);
+  if (choice === download) {
+    void vscode.env.openExternal(vscode.Uri.parse(GIT_DOWNLOAD_URL));
+  } else if (choice === settings) {
+    void vscode.commands.executeCommand('workbench.action.openSettings', 'git.path');
+  }
+}
+
+/** Whether `dir` or one of its ancestors holds a `.git` entry (dir or file). */
+export function isInsideGitCheckout(dir: string): boolean {
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (existsSync(path.join(d, '.git'))) return true;
+    if (path.dirname(d) === d) return false;
+  }
 }
 
 export function activate(context: vscode.ExtensionContext) {
@@ -86,9 +111,10 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Inject VS Code's built-in git extension askpass env so authentication prompts work
   const builtinGit = vscode.extensions.getExtension('vscode.git');
+  let gitPathResolved: Promise<unknown> = Promise.resolve();
   if (builtinGit) {
     const waitForGit = builtinGit.isActive ? Promise.resolve(builtinGit.exports) : Promise.resolve(builtinGit.activate());
-    waitForGit.then((ext: { getAPI(version: number): { git: { env?: Record<string, string>; path?: string } } }) => {
+    gitPathResolved = waitForGit.then((ext: { getAPI(version: number): { git: { env?: Record<string, string>; path?: string } } }) => {
       try {
         const git = ext.getAPI(1)?.git;
         if (git?.env) {
@@ -103,6 +129,16 @@ export function activate(context: vscode.ExtensionContext) {
         }
       } catch { /* built-in git extension API unavailable */ }
     }).catch(() => {});
+  }
+
+  // Every feature runs the git CLI, so say so up front when it can't be found
+  // (once the built-in extension had its chance to supply a path). Only in a
+  // git checkout: the extension activates in every workspace, and a folder that
+  // isn't a repo doesn't need git. Opening the graph always checks (see open).
+  if (isInsideGitCheckout(activeRepoPath)) {
+    void gitPathResolved.then(async () => {
+      if (!(await isGitAvailable())) void showGitNotFound();
+    });
   }
 
   // Re-resolve when the user changes `git.path` at runtime.
@@ -376,11 +412,15 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('git-graph-plus.open', (sourceControl?: vscode.SourceControl) => {
+    vscode.commands.registerCommand('git-graph-plus.open', async (sourceControl?: vscode.SourceControl) => {
+      // Without git the graph can only show errors; explain instead.
+      if (!(await isGitAvailable())) { void showGitNotFound(); return; }
       if (sourceControl?.rootUri) { switchToRepo(sourceControl.rootUri.fsPath); }
       MainPanel.createOrShow(context.extensionUri, activeRepoPath);
     }),
-    vscode.commands.registerCommand('gitGraphPlus.open', (sourceControl?: vscode.SourceControl) => {
+    vscode.commands.registerCommand('gitGraphPlus.open', async (sourceControl?: vscode.SourceControl) => {
+      // Without git the graph can only show errors; explain instead.
+      if (!(await isGitAvailable())) { void showGitNotFound(); return; }
       if (sourceControl?.rootUri) { switchToRepo(sourceControl.rootUri.fsPath); }
       MainPanel.createOrShow(context.extensionUri, activeRepoPath);
     }),
