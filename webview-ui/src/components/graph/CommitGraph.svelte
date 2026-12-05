@@ -1479,7 +1479,7 @@
     {#snippet metaCells(commit: typeof displayCommits[0])}
       <div class="col-author">
         {#if commit.hash !== 'UNCOMMITTED'}
-          <span class="author-id" use:tooltip={commit.author.name}>
+          <span class="author-id" use:tooltip={commit.author.email ? `${commit.author.name} <${commit.author.email}>` : commit.author.name}>
             <img class="avatar-sm" src={avatarStore.url(commit.author.email, 20)} alt="" />
             <span class="author-name truncate">{commit.author.name}</span>
           </span>
