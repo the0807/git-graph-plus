@@ -1182,21 +1182,26 @@
       branchOps.push({ label: t('graph.interactiveRebaseTo', { branch: currentBranch }), action: () => { openInteractiveRebase(commit.hash); } });
       groups.push(branchOps);
 
-      // ── Reset ──
+      // ── Push up to here / Reset ──
       const isHead = commit.refs.some(r => r.type === 'head');
-      if (!isHead) {
-        const resetGroup: any[] = [];
-        // Push up to here: an unpushed commit below HEAD (HEAD itself is a plain push).
-        // The modal preselects the upstream's remote, as the toolbar Push does.
-        if (currentBranchLocalOnly.has(commit.hash) && branchStore.remotes.length > 0) {
-          resetGroup.push({
-            label: t('graph.pushUpToHere', { branch: currentBranch }),
-            action: () => modalStore.openPush(branchStore.remotes[0].name, { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject }),
-          });
-        }
-        resetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } });
-        groups.push(resetGroup);
+      const pushResetGroup: any[] = [];
+      // Push up to here: any unpushed commit of the current branch. On HEAD that
+      // is the whole branch, so it opens the plain Push (upstream/tags options
+      // included); below HEAD it pushes only up to the commit. The modal
+      // preselects the upstream's remote, as the toolbar Push does.
+      if (currentBranchLocalOnly.has(commit.hash) && branchStore.remotes.length > 0) {
+        pushResetGroup.push({
+          label: t('graph.pushUpToHere', { branch: currentBranch }),
+          action: () => modalStore.openPush(
+            branchStore.remotes[0].name,
+            isHead ? null : { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject },
+          ),
+        });
       }
+      if (!isHead) {
+        pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } });
+      }
+      if (pushResetGroup.length > 0) groups.push(pushResetGroup);
 
       // ── Modify commit with staged changes (amend / fixup) ──
       // Amend rewrites HEAD; fixup records a `fixup!` commit against any commit.

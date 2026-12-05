@@ -171,11 +171,21 @@ describe('CommitGraph smoke', () => {
       expect(modalStore.push.commit).toEqual({ hash: 'h2', abbreviatedHash: 'h2', subject: 'second' });
     });
 
-    it('is not offered on HEAD or on an already pushed commit', async () => {
+    it('on HEAD, opens the plain push modal (whole branch)', async () => {
       setupAhead();
       const { container } = render(CommitGraph, {});
       await tick();
-      expect(await menuItem(container, 0)).toBeUndefined();
+      const item = await menuItem(container, 0);
+      expect(item).toBeTruthy();
+      await fireEvent.click(item!);
+      expect(modalStore.push.show).toBe(true);
+      expect(modalStore.push.commit).toBeNull();
+    });
+
+    it('is not offered on an already pushed commit', async () => {
+      setupAhead();
+      const { container } = render(CommitGraph, {});
+      await tick();
       expect(await menuItem(container, 2)).toBeUndefined();
     });
   });
