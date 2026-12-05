@@ -224,9 +224,7 @@ export class MainPanel {
           this.refreshAll();
         }
         if (e.affectsConfiguration('gitGraphPlus.locale')) {
-          const localeSetting = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('locale', 'auto');
-          const locale = localeSetting === 'auto' ? (vscode.env.language || 'en') : localeSetting;
-          this.post({ type: 'setLocale', payload: { locale } });
+          this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } });
         }
         if (e.affectsConfiguration('gitGraphPlus.interactiveRebase.mode')) {
           this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
@@ -280,9 +278,9 @@ export class MainPanel {
 
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 
-    // Send locale to webview
-    const localeSetting = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('locale', 'auto');
-    const locale = localeSetting === 'auto' ? (vscode.env.language || 'en') : localeSetting;
+    // Send locale to webview (the html already carries it for the first paint;
+    // this also delivers homeDir).
+    const locale = MainPanel.resolveLocale();
     const homeDir = process.env.HOME || process.env.USERPROFILE || '';
     this.post({ type: 'setLocale', payload: { locale, homeDir } });
     this.post({ type: 'setDefaults', payload: this.readModalDefaults() });
@@ -2225,6 +2223,12 @@ export class MainPanel {
     }
   }
 
+  /** gitGraphPlus.locale, with 'auto' following VS Code's display language. */
+  private static resolveLocale(): string {
+    const localeSetting = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('locale', 'auto');
+    return localeSetting === 'auto' ? (vscode.env.language || 'en') : localeSetting;
+  }
+
   private getHtmlForWebview(webview: vscode.Webview): string {
     const distUri = vscode.Uri.joinPath(this.extensionUri, 'webview-ui', 'dist');
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(distUri, 'main.js'));
@@ -2234,9 +2238,12 @@ export class MainPanel {
     );
 
     const nonce = getNonce();
+    // Carry the locale in the html so the webview renders its first frame in
+    // the right language instead of flashing English until setLocale arrives.
+    const htmlLang = MainPanel.resolveLocale().replace(/[^A-Za-z0-9_-]/g, '') || 'en';
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">

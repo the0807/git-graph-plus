@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { i18n, t } from '../index.svelte';
+import { i18n, t, initLocaleFromDocument } from '../index.svelte';
 
 describe('I18n', () => {
   beforeEach(() => {
@@ -52,5 +52,22 @@ describe('I18n', () => {
     // would otherwise be substituted by the regex replacer.
     const result = t('createBranch.branchExists', { name: '$&-test' });
     expect(result).toContain('$&amp;-test');
+  });
+});
+
+describe('initLocaleFromDocument', () => {
+  beforeEach(() => { i18n.setLocale('en'); });
+
+  it('applies the locale from <html lang> before any message arrives', () => {
+    const doc = document.implementation.createHTMLDocument('');
+    doc.documentElement.lang = 'ko';
+    initLocaleFromDocument(doc);
+    expect(i18n.locale).toBe('ko');
+  });
+
+  it('leaves the default locale when <html lang> is empty', () => {
+    const doc = document.implementation.createHTMLDocument('');
+    initLocaleFromDocument(doc);
+    expect(i18n.locale).toBe('en');
   });
 });

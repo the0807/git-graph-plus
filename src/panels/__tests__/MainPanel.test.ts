@@ -176,6 +176,12 @@ describe('MainPanel construction', () => {
     expect(postedOfType('setLocale').length).toBeGreaterThan(0);
   });
 
+  it('bakes the posted locale into <html lang> so the first paint is localized', () => {
+    const locale = postedOfType('setLocale')[0]?.payload?.locale as string;
+    const html = (H.panel!.webview as unknown as { html: string }).html;
+    expect(html).toContain(`<html lang="${locale.replace(/[^A-Za-z0-9_-]/g, '') || 'en'}">`);
+  });
+
   it('posts the auto-load-history setting on init (default on)', () => {
     expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
   });
