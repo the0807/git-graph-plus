@@ -266,4 +266,32 @@ describe('ContextMenu', () => {
     const compact = render(ContextMenu, { x: 0, y: 0, onClose: vi.fn(), items, compact: true });
     expect(compact.container.querySelector('.context-menu')!.classList.contains('compact')).toBe(true);
   });
+
+  it('closes when something outside it scrolls, is wheeled, or the window resizes', async () => {
+    const items = [{ label: 'A', action: vi.fn() }];
+    const outside = document.createElement('div');
+    document.body.appendChild(outside);
+    try {
+      for (const fire of [
+        () => fireEvent.scroll(outside),
+        () => fireEvent.wheel(outside),
+        () => fireEvent(window, new Event('resize')),
+      ]) {
+        const onClose = vi.fn();
+        const r = render(ContextMenu, { x: 0, y: 0, onClose, items });
+        await fire();
+        expect(onClose).toHaveBeenCalled();
+        r.unmount();
+      }
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('stays open for a wheel over the menu itself', async () => {
+    const onClose = vi.fn();
+    const { container } = render(ContextMenu, { x: 0, y: 0, onClose, items: [{ label: 'A', action: vi.fn() }] });
+    await fireEvent.wheel(container.querySelector('.context-menu')!);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
