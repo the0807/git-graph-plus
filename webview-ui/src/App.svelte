@@ -563,7 +563,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('graph.clearPinned')}</button>
         </div>
       {/if}
-      {#if !bisectMessage && !conflict && !rebasePaused}
+      {#if !bisectMessage}
         <SearchBar
           onResults={handleSearchResults}
           onNavigate={handleSearchNavigate}
