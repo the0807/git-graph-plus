@@ -764,6 +764,16 @@
     clickTimer = setTimeout(() => { clickTimer = null; selectCommit(commit.hash); }, 150);
   }
 
+  // Ref badges are label actions (double-click = checkout), not commit selection:
+  // a plain click must not bubble to the row, or it selects the commit and opens
+  // the bottom panel (and flashes it during a slower double-click, #117). Clicks
+  // that mean something to the row still pass through: modifier clicks for
+  // multi-select, and picking the good commit while bisect waits for one.
+  function handleRefBadgeClick(e: MouseEvent) {
+    if (bisectBadCommit || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.stopPropagation();
+  }
+
   // Derive the hovered row from the pointer's Y position over the whole scroll
   // surface. One coordinate-based handler covers the rows and the pinned meta
   // overlay alike, so they always resolve to the same row with no cross-element
@@ -1765,6 +1775,7 @@
                       class:badge-head={ref.type === 'head'}
                       class:badge-fixed={isWtBranch}
                       use:tooltip={trackedUpstream ?? ''}
+                      onclick={handleRefBadgeClick}
                       ondblclick={(e) => {
                         e.stopPropagation();
                         doCheckout(ref.name, false, {}, true);
@@ -1803,6 +1814,7 @@
                     ondrop={(e) => { if (ref.type === 'branch' || ref.type === 'head') onBranchDrop(e, ref.name); }}
                     ondragend={() => { dragSourceBranch = null; dragOverBranch = null; }}
                     use:tooltip={t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name })}
+                    onclick={handleRefBadgeClick}
                     ondblclick={(e) => {
                       e.stopPropagation();
                       if (ref.type === 'remote-branch') {

@@ -1174,3 +1174,82 @@ describe('CommitGraph avatars', () => {
     ).toBe(false);
   });
 });
+
+describe('CommitGraph ref badge clicks (#117)', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 220));
+
+  // Earlier tests can leave the row-select debounce timer pending; drain it so
+  // these assertions observe only their own clicks.
+  beforeEach(async () => {
+    await settle();
+    uiStore.exitMultiSelect();
+    uiStore.selectedCommitHash = null;
+  });
+
+  function branchData() {
+    const head = makeCommit('h1', 'first', ['h2']);
+    head.refs = [{ type: 'branch', name: 'feature' }];
+    const older = makeCommit('h2', 'second');
+    older.refs = [{ type: 'tag', name: 'v1' }];
+    return makeGraphData([head, older]);
+  }
+
+  async function renderGraph() {
+    commitStore.setData(branchData());
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const badges = container.querySelectorAll<HTMLElement>('.ref-badge');
+    const rows = container.querySelectorAll<HTMLElement>('.commit-row');
+    return { container, badges, rows };
+  }
+
+  it('a single click on a ref badge does not select the commit', async () => {
+    const { badges } = await renderGraph();
+    await fireEvent.click(badges[0]);
+    await settle();
+    expect(uiStore.selectedCommitHash).toBeNull();
+  });
+
+  it('a slow double click on a ref badge does not flash-select and still checks out', async () => {
+    const { badges } = await renderGraph();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(badges[0]);
+    await settle();
+    await fireEvent.click(badges[0]);
+    await fireEvent.dblClick(badges[0]);
+    expect(uiStore.selectedCommitHash).toBeNull();
+    expect(globalThis.__postedMessages.some((m) => (m.data as { type?: string }).type === 'checkDirty')).toBe(true);
+  });
+
+  it('clicking the commit row outside a badge still selects it', async () => {
+    const { rows } = await renderGraph();
+    await fireEvent.click(rows[0]);
+    await settle();
+    expect(uiStore.selectedCommitHash).toBe('h1');
+  });
+
+  it('Ctrl/Cmd+click on a ref badge still reaches the row for multi-select', async () => {
+    const { badges } = await renderGraph();
+    await fireEvent.click(badges[0], { ctrlKey: true });
+    await tick();
+    expect(uiStore.selectedCommitHashes).toContain('h1');
+  });
+
+  it('a ref badge click picks the good commit while bisect is waiting for one', async () => {
+    const { container, badges, rows } = await renderGraph();
+    await fireEvent.contextMenu(rows[0], { clientX: 10, clientY: 10 });
+    await tick();
+    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && (el.textContent ?? '').trim() === 'Bisect: Select as Bad');
+    expect(item).toBeTruthy();
+    await fireEvent.click(item!);
+    await tick();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(badges[1]);
+    await tick();
+    const start = globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: { bad?: string; good?: string } })
+      .find(m => m.type === 'bisectStart');
+    expect(start?.payload).toEqual({ bad: 'h1', good: 'h2' });
+  });
+});
