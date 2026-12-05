@@ -7,7 +7,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const H = vi.hoisted(() => {
   const git: Record<string, ReturnType<typeof vi.fn>> = {
     log: vi.fn(async () => []),
+    logPinnedCommit: vi.fn(async () => []),
+    searchByHash: vi.fn(async () => null),
     branches: vi.fn(async () => []),
+    head: vi.fn(async () => ({ detached: false, hash: '' })),
     tags: vi.fn(async () => []),
     remotes: vi.fn(async () => []),
     stashList: vi.fn(async () => []),
@@ -27,6 +30,7 @@ const H = vi.hoisted(() => {
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
     clean: vi.fn(async () => {}),
+    setRemoteUrl: vi.fn(async () => {}),
     setWarningHandler: vi.fn(),
     setAuthRetryHandler: vi.fn(),
     setExtraEnv: vi.fn(),
@@ -37,6 +41,12 @@ const H = vi.hoisted(() => {
     messageHandler: null as null | ((m: unknown) => unknown),
     panel: null as null | { webview: { postMessage: ReturnType<typeof vi.fn> } },
     repos: [] as Array<{ path: string; name: string; type: string }>,
+    // Values the mocked getConfiguration returns (default otherwise): gitGraphPlus.*
+    // keys are unprefixed, other sections are keyed as `section.key` (e.g. git.mergeEditor).
+    config: {} as Record<string, unknown>,
+    // Scopes reported by inspect(): which levels define a key.
+    configScopes: {} as Record<string, { workspaceValue?: unknown; workspaceFolderValue?: unknown }>,
+    configUpdate: vi.fn(async (_k: string, _v: unknown, _t: unknown) => {}),
   };
 });
 
@@ -68,15 +78,24 @@ vi.mock('vscode', () => {
       showWarningMessage: vi.fn(),
       showErrorMessage: vi.fn(async () => undefined),
       showSaveDialog: vi.fn(async () => undefined),
+      showTextDocument: vi.fn(async () => undefined),
     },
     workspace: {
-      getConfiguration: () => ({ get: (_k: string, d?: unknown) => d }),
+      getConfiguration: (section?: string) => ({
+        get: (k: string, d?: unknown) => {
+          const key = section && section !== 'gitGraphPlus' ? `${section}.${k}` : k;
+          return key in H.config ? H.config[key] : d;
+        },
+        inspect: (k: string) => H.configScopes[k] ?? {},
+        update: (k: string, v: unknown, t: unknown) => H.configUpdate(k, v, t),
+      }),
       getWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }),
       workspaceFolders: [{ uri: { fsPath: '/repo' } }],
       onDidChangeConfiguration: () => ({ dispose() {} }),
       fs: { writeFile: vi.fn(async () => {}) },
     },
     commands: { executeCommand: vi.fn() },
+    extensions: { all: [] },
     l10n: { t: (k: string) => k },
     env: { language: 'en', clipboard: { writeText: vi.fn() } },
     Uri: {
@@ -85,6 +104,7 @@ vi.mock('vscode', () => {
       parse: () => ({ with: () => ({}) }),
     },
     ViewColumn: { One: 1 },
+    ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
   };
 });
 
@@ -95,6 +115,9 @@ vi.mock('../../git/git-service', async (orig) => {
 vi.mock('../../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
 vi.mock('../../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => H.repos), clearCache: vi.fn() } }));
 vi.mock('../../git/vscode-git-bridge', () => ({ triggerVSCodeGitAuth: vi.fn(async () => false) }));
+vi.mock('../../services/file-icon-theme', () => ({
+  loadFileIconTheme: vi.fn(async () => ({ theme: { iconUris: { file: 'uri:file' } }, resourceRoot: '/icons' })),
+}));
 
 import { MainPanel } from '../MainPanel';
 import { GitError } from '../../git/git-service';
@@ -116,6 +139,8 @@ beforeEach(() => {
   // Reset default git behaviour after clearAllMocks wiped implementations.
   for (const k of Object.keys(H.git)) H.git[k].mockReset();
   H.git.log.mockResolvedValue([]);
+  H.git.logPinnedCommit.mockResolvedValue([]);
+  H.git.searchByHash.mockResolvedValue(null);
   H.git.branches.mockResolvedValue([]);
   H.git.tags.mockResolvedValue([]);
   H.git.remotes.mockResolvedValue([]);
@@ -128,6 +153,8 @@ beforeEach(() => {
   H.git.fileExistsAtRef.mockResolvedValue(true);
   H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
+  H.config = {};
+  H.configScopes = {};
   (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
   MainPanel.createOrShow(extUri, '/repo');
 });
@@ -148,10 +175,26 @@ describe('MainPanel construction', () => {
     expect(H.panel!.webview).toBeDefined();
     expect(postedOfType('setLocale').length).toBeGreaterThan(0);
   });
+
+  it('bakes the posted locale into <html lang> so the first paint is localized', () => {
+    const locale = postedOfType('setLocale')[0]?.payload?.locale as string;
+    const html = (H.panel!.webview as unknown as { html: string }).html;
+    expect(html).toContain(`<html lang="${locale.replace(/[^A-Za-z0-9_-]/g, '') || 'en'}">`);
+  });
+
+  it('posts the auto-load-history setting on init (default on)', () => {
+    expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
+  });
 });
 
 describe('MainPanel message routing', () => {
-  it('getLog fetches log + branches and posts logData', async () => {
+  it('setRemoteUrl routes to GitService and reports completion', async () => {
+  await dispatch({ type: 'setRemoteUrl', payload: { name: 'gitlab', url: 'git@gitlab.com:a/b.git' } });
+  expect(H.git.setRemoteUrl).toHaveBeenCalledWith('gitlab', 'git@gitlab.com:a/b.git');
+  expect(postedOfType('operationComplete').some(m => m.payload?.operation === 'setRemoteUrl')).toBe(true);
+});
+
+it('getLog fetches log + branches and posts logData', async () => {
     H.git.log.mockResolvedValue([commit('aaaaaaa1'), commit('bbbbbbb2')]);
     await dispatch({ type: 'getLog', payload: {} });
     expect(H.git.log).toHaveBeenCalled();
@@ -256,6 +299,7 @@ describe('MainPanel message routing', () => {
   it('getBranches posts branchData with all the sidebar collections', async () => {
     await dispatch({ type: 'getBranches' });
     const data = postedOfType('branchData').at(-1)!;
+    expect(data.payload).toHaveProperty('head');
     expect(data.payload).toHaveProperty('branches');
     expect(data.payload).toHaveProperty('tags');
     expect(data.payload).toHaveProperty('worktrees');
@@ -286,6 +330,53 @@ describe('MainPanel message routing', () => {
     await new Promise(r => setTimeout(r, 0)); // let sendRepoList populate cachedRepos
     await dispatch({ type: 'switchRepo', payload: { path: '/somewhere/else' } });
     expect(postedOfType('error').length).toBeGreaterThan(0);
+  });
+});
+
+describe('MainPanel openConflictFile honours git.mergeEditor', () => {
+  const openConflict = () => dispatch({ type: 'openConflictFile', payload: { file: 'src/conflict.ts' } });
+
+  it('opens a normal text editor (no merge editor) when git.mergeEditor is false', async () => {
+    const vscode = await import('vscode');
+    H.config['git.mergeEditor'] = false;
+
+    await openConflict();
+
+    expect(vscode.window.showTextDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ fsPath: expect.stringContaining('conflict.ts') }),
+    );
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith('git.openMergeEditor', expect.anything());
+  });
+
+  it('uses the merge editor when git.mergeEditor is true', async () => {
+    const vscode = await import('vscode');
+    H.config['git.mergeEditor'] = true;
+
+    await openConflict();
+
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+      'git.openMergeEditor',
+      expect.objectContaining({ fsPath: expect.stringContaining('conflict.ts') }),
+    );
+    expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
+  });
+
+  it('defaults to the merge editor when git.mergeEditor is unset', async () => {
+    const vscode = await import('vscode');
+
+    await openConflict();
+
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('git.openMergeEditor', expect.anything());
+    expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a normal editor when the merge editor command fails', async () => {
+    const vscode = await import('vscode');
+    (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('merge editor unavailable'));
+
+    await openConflict();
+
+    expect(vscode.window.showTextDocument).toHaveBeenCalled();
   });
 });
 
@@ -435,5 +526,160 @@ describe('MainPanel orchestration logic', () => {
       M.savedRemoteFilter = prevRemote;
       M.savedBranchFilter = prevBranch;
     }
+  });
+});
+
+describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', () => {
+  it('pins from a stash\'s base commit so the stash row is shown above it', async () => {
+    const STASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const BASE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    H.git.searchByHash.mockResolvedValue(commit(STASH) as never);
+    H.git.stashList.mockResolvedValue([{ index: 0, message: 'WIP', date: '', hash: STASH, parentHash: BASE }] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit(STASH), commit(BASE)] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: STASH } });
+
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith(BASE, expect.any(Number), expect.any(Object));
+    expect(postedOfType('logData').at(-1)!.payload!.pinnedHash).toBe(STASH);
+  });
+
+  it('fetches a pinned slice and posts logData with pinnedHash and those commits', async () => {
+    H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
+
+    expect(H.git.searchByHash).toHaveBeenCalledWith('fullhash1');
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith('fullhash1', expect.any(Number), {
+      sortOrder: expect.any(String),
+      includeSignature: expect.any(Boolean),
+    });
+    // The pinned view replaces the graph: no regular log fetch.
+    expect(H.git.log).not.toHaveBeenCalled();
+    const data = postedOfType('logData').at(-1)!;
+    expect(data.payload!.pinnedHash).toBe('fullhash1');
+    expect((data.payload!.commits as Array<{ hash: string }>).map(c => c.hash))
+      .toEqual(['fullhash1', 'parent111']);
+    expect(data.payload!.hasMore).toBe(false);
+  });
+
+  it('resolves short reflog hashes to the full hash via searchByHash', async () => {
+    H.git.searchByHash.mockResolvedValue(commit('abcdef1234567890abcdef1234567890abcdef12') as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('abcdef1234567890abcdef1234567890abcdef12')] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'abcdef1' } });
+
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith(
+      'abcdef1234567890abcdef1234567890abcdef12',
+      expect.any(Number),
+      expect.objectContaining({ sortOrder: expect.any(String) }),
+    );
+    const data = postedOfType('logData').at(-1)!;
+    expect(data.payload!.pinnedHash).toBe('abcdef1234567890abcdef1234567890abcdef12');
+  });
+
+  it('posts an error instead of logData when the hash is unknown', async () => {
+    H.git.searchByHash.mockResolvedValue(null);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' } });
+
+    expect(postedOfType('logData').length).toBe(0);
+    expect(postedOfType('error').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the normal graph\'s loaded window as currentLimit so Clear restores it', async () => {
+    await dispatch({ type: 'getLog', payload: { limit: 350 } });
+    H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1')] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
+
+    expect(postedOfType('logData').at(-1)!.payload!.currentLimit).toBe(350);
+  });
+
+  it('a normal getLog posts no pinnedHash so the webview clears the pin', async () => {
+    H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
+
+    await dispatch({ type: 'getLog', payload: {} });
+
+    const data = postedOfType('logData').at(-1)!;
+    expect('pinnedHash' in data.payload!).toBe(false);
+  });
+});
+
+describe('MainPanel.revealInGraph (sidebar stash click)', () => {
+  it('posts revealCommit with the Changes tab to an open panel on the same repo', () => {
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    expect(postedOfType('revealCommit').at(-1)).toEqual({
+      type: 'revealCommit', payload: { hash: 'abc123', detailsTab: 'changes' },
+    });
+  });
+
+  it('queues the reveal for a new panel until the webview has asked for branches', async () => {
+    (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    expect(postedOfType('revealCommit')).toHaveLength(0);
+
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('revealCommit').at(-1)!.payload).toEqual({ hash: 'abc123', detailsTab: 'changes' });
+  });
+});
+
+describe('MainPanel file icon theme', () => {
+  it('posts the loaded file icon theme to the webview on open', async () => {
+    await vi.waitFor(() => expect(postedOfType('setFileIconTheme').length).toBeGreaterThan(0));
+    const msg = postedOfType('setFileIconTheme').at(-1)!;
+    expect(msg.payload!.theme).toEqual({ iconUris: { file: 'uri:file' } });
+    expect(msg.payload!.kind).toBe('dark');
+  });
+});
+
+describe('MainPanel tree settings', () => {
+  it('posts the workbench tree indent settings on open', () => {
+    expect(postedOfType('setTreeSettings').at(-1)!.payload).toEqual({ indent: 8, renderIndentGuides: 'onHover' });
+  });
+});
+
+
+describe('MainPanel syntax highlighting data', () => {
+  it('posts the syntax theme and language maps on open', async () => {
+    await vi.waitFor(() => expect(postedOfType('setSyntaxTheme').length).toBeGreaterThan(0));
+    expect(postedOfType('setSyntaxTheme').at(-1)!.payload).toEqual({
+      theme: null,
+      languages: { languageByFileName: {}, languageByExtension: {} },
+    });
+  });
+
+  it('answers getGrammar with grammarData for the same request id', async () => {
+    await dispatch({ type: 'getGrammar', payload: { requestId: 7, languageId: 'lua' } });
+    expect(postedOfType('grammarData').at(-1)!.payload).toEqual({ requestId: 7, languageId: 'lua', registrations: null });
+  });
+});
+
+describe('MainPanel show reflog commits (#64)', () => {
+  it('posts the setting to the webview on open', () => {
+    expect(postedOfType('setShowReflogCommits').at(-1)!.payload).toEqual({ enabled: false });
+  });
+
+  it('passes includeReflog from the setting to log()', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(H.git.log.mock.calls.at(-1)![0]).toMatchObject({ includeReflog: false });
+
+    H.config.showReflogCommits = true;
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(H.git.log.mock.calls.at(-1)![0]).toMatchObject({ includeReflog: true });
+  });
+
+  it('toggle writes the user setting globally by default', async () => {
+    await dispatch({ type: 'toggleReflogCommits', payload: { enabled: true } });
+    expect(H.configUpdate).toHaveBeenCalledWith('showReflogCommits', true, 1);
+  });
+
+  it('toggle writes the workspace value when the workspace defines one', async () => {
+    H.configScopes.showReflogCommits = { workspaceValue: true };
+    await dispatch({ type: 'toggleReflogCommits', payload: { enabled: false } });
+    expect(H.configUpdate).toHaveBeenCalledWith('showReflogCommits', false, 2);
   });
 });

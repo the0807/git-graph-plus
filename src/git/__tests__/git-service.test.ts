@@ -296,6 +296,14 @@ describe('GitService', () => {
       await expect(service.commitSquash('-foo')).rejects.toThrow("must not start with '-'");
     });
 
+    it('commitAmendFixup rejects hash starting with -', async () => {
+      await expect(service.commitAmendFixup('-foo', 'msg')).rejects.toThrow("must not start with '-'");
+    });
+
+    it('commitAmendFixup rejects an empty message', async () => {
+      await expect(service.commitAmendFixup('abc1234', '  \n ')).rejects.toThrow('must not be empty');
+    });
+
     it('reset rejects ref starting with -', async () => {
       await expect(service.reset('-foo', 'hard')).rejects.toThrow("must not start with '-'");
     });
@@ -1058,6 +1066,24 @@ describe('GitService', () => {
 
     it('rejects path with parent traversal', async () => {
       await expect(service.stageFile('../outside')).rejects.toThrow('Unsafe path');
+    });
+  });
+
+  describe('setRemoteUrl', () => {
+    it('runs git remote set-url with the given name and url', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      await service.setRemoteUrl('gitlab', 'git@gitlab.com:foo/bar.git');
+      expect(calls[0]).toEqual(['remote', 'set-url', 'gitlab', 'git@gitlab.com:foo/bar.git']);
+    });
+
+    it('rejects an unsafe url', async () => {
+      await expect(service.setRemoteUrl('origin', '--upload-pack=attacker')).rejects.toThrow("must not start with '-'");
+      await expect(service.setRemoteUrl('origin', 'file:///etc/passwd')).rejects.toThrow('Unsupported remote URL');
+    });
+
+    it('rejects a name starting with -', async () => {
+      await expect(service.setRemoteUrl('-x', 'https://example.com/r.git')).rejects.toThrow();
     });
   });
 

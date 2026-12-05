@@ -175,6 +175,15 @@
         "command": "gitGraphPlus.pruneWorktrees",
         "title": "%command.pruneWorktrees%",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "gitGraphPlus.manageRemotes",
+        "title": "%command.manageRemotes%",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "gitGraphPlus.removeRemote",
+        "title": "%command.removeRemote%"
       }
     ],
     "views": {
@@ -287,6 +296,11 @@
           "command": "gitGraphPlus.pruneWorktrees",
           "when": "view == gitGraphPlus.worktrees",
           "group": "navigation@4"
+        },
+        {
+          "command": "gitGraphPlus.manageRemotes",
+          "when": "view == gitGraphPlus.remotes",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
@@ -318,6 +332,16 @@
         {
           "command": "gitGraphPlus.deleteRemoteBranch",
           "when": "view == gitGraphPlus.remotes && viewItem == remote-branch",
+          "group": "2_danger@1"
+        },
+        {
+          "command": "gitGraphPlus.manageRemotes",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote",
+          "group": "1_remote@1"
+        },
+        {
+          "command": "gitGraphPlus.removeRemote",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote",
           "group": "2_danger@1"
         },
         {
@@ -409,9 +433,22 @@
           "minimum": 1,
           "markdownDescription": "Number of additional commits fetched each time the **Load more commits** button is clicked."
         },
+        "gitGraphPlus.autoLoadHistory": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Automatically load the next chunk of history when you scroll near the bottom of the graph, instead of clicking **Load more commits** each time. Turn off to load only on button click. The button remains available."
+        },
+        "gitGraphPlus.showReflogCommits": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Also show commits that only the reflog remembers (e.g. the originals left behind by a rebase, amend or reset) in the graph, dimmed. Covers the `HEAD` and local branch reflogs and applies only while no source or branch filter is active. Can also be toggled from the graph's search bar."
+        },
         "gitGraphPlus.interactiveRebase.mode": {
           "type": "string",
-          "enum": ["ui", "classic"],
+          "enum": [
+            "ui",
+            "classic"
+          ],
           "enumDescriptions": [
             "Open the built-in graphical interactive-rebase editor",
             "Run git rebase -i in the integrated terminal using your configured Git editor"
@@ -469,7 +506,10 @@
                 "description": "Hex color, e.g. #00FF00 or #0f0"
               }
             },
-            "required": ["pattern", "color"]
+            "required": [
+              "pattern",
+              "color"
+            ]
           },
           "markdownDescription": "Assign fixed colors to branches by name pattern in the graph. Each rule is `{ \"pattern\": <regex>, \"color\": <hex> }`; the first matching rule wins. Branches matching no rule keep an automatic color. Patterns are regular expressions and match anywhere in the name unless anchored (use `^main$` for an exact match)."
         },
@@ -509,7 +549,10 @@
                 "description": "URL template. $1, $2, ... are replaced by the corresponding capture groups, e.g. https://my.tracker/browse/$1"
               }
             },
-            "required": ["pattern", "url"]
+            "required": [
+              "pattern",
+              "url"
+            ]
           },
           "markdownDescription": "Turn matching text in commit messages into clickable links (Graph, Commit Details, and Reflog). Each rule is `{ \"pattern\": <regex>, \"url\": <template> }`; `$1`, `$2`, … in the template are replaced by the pattern's capture groups. Rules are applied in order, before built-in auto-detection. Only `http`/`https` URLs are opened. Tip: put rules in workspace settings (`.vscode/settings.json`) for per-repository trackers."
         },
@@ -518,38 +561,191 @@
           "default": true,
           "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com** and **gitlab.com** only — on a self-hosted host the issue path can't be determined, so add a `gitGraphPlus.commitMessageLinks` rule for those."
         },
-        "gitGraphPlus.defaults.push.force": { "type": "string", "enum": ["none", "with-lease", "force"], "default": "none", "markdownDescription": "⚠️ `with-lease`/`force` pre-checks a force push, which can overwrite remote history." },
-        "gitGraphPlus.defaults.push.setUpstream": { "type": "boolean", "default": true, "markdownDescription": "Set the upstream tracking reference with `-u` when pushing." },
-        "gitGraphPlus.defaults.push.allTags": { "type": "boolean", "default": false, "markdownDescription": "Also push all tags (`--tags`)." },
-        "gitGraphPlus.defaults.pull.rebase": { "type": "boolean", "default": true, "markdownDescription": "Rebase local commits onto the fetched changes instead of merging." },
-        "gitGraphPlus.defaults.pull.stash": { "type": "boolean", "default": false, "markdownDescription": "Stash local changes before pulling, then reapply them afterward." },
-        "gitGraphPlus.defaults.fetch.allRemotes": { "type": "boolean", "default": false, "markdownDescription": "Fetch from all remotes instead of a single one." },
-        "gitGraphPlus.defaults.merge.mode": { "type": "string", "enum": ["default", "no-ff", "squash"], "default": "default", "markdownDescription": "Merge strategy: `default` (fast-forward when possible), `no-ff` (always create a merge commit), or `squash`." },
-        "gitGraphPlus.defaults.merge.pushAfter": { "type": "boolean", "default": false, "markdownDescription": "Push the current branch after a successful merge." },
-        "gitGraphPlus.defaults.merge.deleteSource": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks deleting the merged source branch." },
-        "gitGraphPlus.defaults.rebase.autostash": { "type": "boolean", "default": false, "markdownDescription": "Stash and reapply local changes around the rebase (`--autostash`)." },
-        "gitGraphPlus.defaults.rebase.pushAfter": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks a force-with-lease push after rebase." },
-        "gitGraphPlus.defaults.amend.keepMessage": { "type": "boolean", "default": true, "markdownDescription": "Keep the existing commit message (`--no-edit`)." },
-        "gitGraphPlus.defaults.amend.resetDate": { "type": "boolean", "default": false, "markdownDescription": "Reset the commit date to now." },
-        "gitGraphPlus.defaults.amend.resetAuthor": { "type": "boolean", "default": false, "markdownDescription": "Reset the commit author to you (`--reset-author`)." },
-        "gitGraphPlus.defaults.amend.only": { "type": "boolean", "default": false, "markdownDescription": "Amend only the message/metadata without folding in staged changes (`--only`)." },
-        "gitGraphPlus.defaults.amend.pushAfter": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks a force-with-lease push after amend." },
-        "gitGraphPlus.defaults.checkout.dirty": { "type": "string", "enum": ["keep", "stash", "discard"], "default": "keep", "markdownDescription": "⚠️ `discard` pre-selects discarding local changes." },
-        "gitGraphPlus.defaults.checkoutRemote.dirty": { "type": "string", "enum": ["keep", "stash", "discard"], "default": "keep", "markdownDescription": "⚠️ `discard` pre-selects discarding local changes." },
-        "gitGraphPlus.defaults.createBranch.checkout": { "type": "boolean", "default": true, "markdownDescription": "Check out the new branch right after creating it." },
-        "gitGraphPlus.defaults.createBranch.publish": { "type": "boolean", "default": false, "markdownDescription": "Publish the new branch to the remote and set its upstream (`-u`)." },
-        "gitGraphPlus.defaults.createTag.push": { "type": "boolean", "default": true, "markdownDescription": "Push the tag to the remote after creating it." },
-        "gitGraphPlus.defaults.cherryPick.noCommit": { "type": "boolean", "default": false, "markdownDescription": "Apply the changes without committing (`--no-commit`)." },
-        "gitGraphPlus.defaults.cherryPick.pushAfter": { "type": "boolean", "default": false, "markdownDescription": "Push the branch after cherry-picking." },
-        "gitGraphPlus.defaults.revert.noCommit": { "type": "boolean", "default": false, "markdownDescription": "Apply the revert without committing (`--no-commit`)." },
-        "gitGraphPlus.defaults.revert.pushAfter": { "type": "boolean", "default": false, "markdownDescription": "Push the branch after reverting." },
-        "gitGraphPlus.defaults.reset.mode": { "type": "string", "enum": ["soft", "mixed", "hard"], "default": "mixed", "markdownDescription": "⚠️ `hard` pre-selects discarding all changes." },
-        "gitGraphPlus.defaults.stashSave.includeUntracked": { "type": "boolean", "default": true, "markdownDescription": "Include untracked files in the stash (`--include-untracked`)." },
-        "gitGraphPlus.defaults.stashSave.keepIndex": { "type": "boolean", "default": false, "markdownDescription": "Keep staged changes in the index (`--keep-index`)." },
-        "gitGraphPlus.defaults.deleteBranch.force": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks force-deleting an unmerged branch." },
-        "gitGraphPlus.defaults.deleteBranch.deleteRemote": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks deleting the branch from the remote." },
-        "gitGraphPlus.defaults.deleteTag.deleteRemote": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks deleting the tag from the remote." },
-        "gitGraphPlus.defaults.removeWorktree.deleteBranch": { "type": "boolean", "default": false, "markdownDescription": "⚠️ Pre-checks deleting the worktree's branch." }
+        "gitGraphPlus.defaults.push.force": {
+          "type": "string",
+          "enum": [
+            "none",
+            "with-lease",
+            "force"
+          ],
+          "default": "none",
+          "markdownDescription": "⚠️ `with-lease`/`force` pre-checks a force push, which can overwrite remote history."
+        },
+        "gitGraphPlus.defaults.push.setUpstream": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Set the upstream tracking reference with `-u` when pushing."
+        },
+        "gitGraphPlus.defaults.push.allTags": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Also push all tags (`--tags`)."
+        },
+        "gitGraphPlus.defaults.pull.rebase": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Rebase local commits onto the fetched changes instead of merging."
+        },
+        "gitGraphPlus.defaults.pull.stash": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Stash local changes before pulling, then reapply them afterward."
+        },
+        "gitGraphPlus.defaults.fetch.allRemotes": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Fetch from all remotes instead of a single one."
+        },
+        "gitGraphPlus.defaults.merge.mode": {
+          "type": "string",
+          "enum": [
+            "default",
+            "no-ff",
+            "squash"
+          ],
+          "default": "default",
+          "markdownDescription": "Merge strategy: `default` (fast-forward when possible), `no-ff` (always create a merge commit), or `squash`."
+        },
+        "gitGraphPlus.defaults.merge.pushAfter": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Push the current branch after a successful merge."
+        },
+        "gitGraphPlus.defaults.merge.deleteSource": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks deleting the merged source branch."
+        },
+        "gitGraphPlus.defaults.rebase.autostash": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Stash and reapply local changes around the rebase (`--autostash`)."
+        },
+        "gitGraphPlus.defaults.rebase.pushAfter": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks a force-with-lease push after rebase."
+        },
+        "gitGraphPlus.defaults.amend.keepMessage": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Keep the existing commit message (`--no-edit`)."
+        },
+        "gitGraphPlus.defaults.amend.resetDate": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Reset the commit date to now."
+        },
+        "gitGraphPlus.defaults.amend.resetAuthor": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Reset the commit author to you (`--reset-author`)."
+        },
+        "gitGraphPlus.defaults.amend.only": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Amend only the message/metadata without folding in staged changes (`--only`)."
+        },
+        "gitGraphPlus.defaults.amend.pushAfter": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks a force-with-lease push after amend."
+        },
+        "gitGraphPlus.defaults.checkout.dirty": {
+          "type": "string",
+          "enum": [
+            "keep",
+            "stash",
+            "discard"
+          ],
+          "default": "keep",
+          "markdownDescription": "⚠️ `discard` pre-selects discarding local changes."
+        },
+        "gitGraphPlus.defaults.checkoutRemote.dirty": {
+          "type": "string",
+          "enum": [
+            "keep",
+            "stash",
+            "discard"
+          ],
+          "default": "keep",
+          "markdownDescription": "⚠️ `discard` pre-selects discarding local changes."
+        },
+        "gitGraphPlus.defaults.createBranch.checkout": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Check out the new branch right after creating it."
+        },
+        "gitGraphPlus.defaults.createBranch.publish": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Publish the new branch to the remote and set its upstream (`-u`)."
+        },
+        "gitGraphPlus.defaults.createTag.push": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Push the tag to the remote after creating it."
+        },
+        "gitGraphPlus.defaults.cherryPick.noCommit": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Apply the changes without committing (`--no-commit`)."
+        },
+        "gitGraphPlus.defaults.cherryPick.pushAfter": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Push the branch after cherry-picking."
+        },
+        "gitGraphPlus.defaults.revert.noCommit": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Apply the revert without committing (`--no-commit`)."
+        },
+        "gitGraphPlus.defaults.revert.pushAfter": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Push the branch after reverting."
+        },
+        "gitGraphPlus.defaults.reset.mode": {
+          "type": "string",
+          "enum": [
+            "soft",
+            "mixed",
+            "hard"
+          ],
+          "default": "mixed",
+          "markdownDescription": "⚠️ `hard` pre-selects discarding all changes."
+        },
+        "gitGraphPlus.defaults.stashSave.includeUntracked": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Include untracked files in the stash (`--include-untracked`)."
+        },
+        "gitGraphPlus.defaults.stashSave.keepIndex": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Keep staged changes in the index (`--keep-index`)."
+        },
+        "gitGraphPlus.defaults.deleteBranch.force": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks force-deleting an unmerged branch."
+        },
+        "gitGraphPlus.defaults.deleteBranch.deleteRemote": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks deleting the branch from the remote."
+        },
+        "gitGraphPlus.defaults.deleteTag.deleteRemote": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks deleting the tag from the remote."
+        },
+        "gitGraphPlus.defaults.removeWorktree.deleteBranch": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "⚠️ Pre-checks deleting the worktree's branch."
+        }
       }
     }
   },
@@ -574,11 +770,13 @@
     "concurrently": "^9.0.0",
     "esbuild": "^0.25.12",
     "happy-dom": "^20.9.0",
+    "jsonc-parser": "3.3.1",
     "svelte": "^5.55.7",
     "typescript": "^5.5.0",
     "vitest": "^3.2.4"
   },
   "dependencies": {
-    "@vscode/codicons": "^0.0.45"
+    "@vscode/codicons": "^0.0.45",
+    "material-icon-theme": "5.41.0"
   }
 }

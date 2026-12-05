@@ -17,9 +17,11 @@
     y: number;
     items: MenuItem[];
     onClose: () => void;
+    /** Size to content instead of the default 280px minimum (short pickers). */
+    compact?: boolean;
   }
 
-  let { x, y, items, onClose }: Props = $props();
+  let { x, y, items, onClose, compact = false }: Props = $props();
   let menuEl: HTMLDivElement | undefined = $state();
   let activeSubmenu = $state<number | null>(null);
   let submenuOnLeft = $state(false);
@@ -66,6 +68,7 @@
 
 <div
   class="context-menu"
+  class:compact
   bind:this={menuEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
   role="menu"
@@ -144,6 +147,10 @@
     min-width: 280px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     font-size: var(--vscode-font-size, 13px);
+  }
+
+  .context-menu.compact {
+    min-width: 140px;
   }
 
   .menu-item {

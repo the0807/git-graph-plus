@@ -35,6 +35,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import FetchModal from './components/modals/FetchModal.svelte';
   import PullModal from './components/modals/PullModal.svelte';
   import PushModal from './components/modals/PushModal.svelte';
+  import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
   import { defaultsStore } from './lib/stores/defaults.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
@@ -49,6 +50,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { tooltip } from './lib/actions/tooltip';
   import DirtyActionModal from './components/modals/DirtyActionModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
+  import { uiPrefs } from './lib/stores/uiPrefs.svelte';
+  import { fileIconStore } from './lib/stores/fileIcons.svelte';
+  import { syntaxStore } from './lib/stores/syntax.svelte';
 
   const vscode = getVsCodeApi();
 
@@ -56,6 +60,16 @@ import AmendModal from './components/modals/AmendModal.svelte';
   let bisectMessage = $state<string | null>(null);
   let searchMatchedHashes = $state<Set<string> | null>(null);
   let searchNavigateHash = $state<string | null>(null);
+  // A reveal (sidebar stash click) that arrived before the first graph load;
+  // replayed after the next normal logData so it can find the commit in place.
+  let pendingRevealHash: string | null = null;
+  // Scroll-only request for CommitGraph (Show in Graph / stash reveal). Kept
+  // apart from searchNavigateHash, which also paints the search highlight that
+  // would otherwise linger on the revealed row. The nonce re-scrolls on repeats.
+  let revealRequest = $state<{ hash: string; nonce: number } | null>(null);
+  function requestReveal(hash: string) {
+    revealRequest = { hash, nonce: (revealRequest?.nonce ?? 0) + 1 };
+  }
   let headOffscreen = $state(false);
   let headJumpNonce = $state(0);
   let remoteFilter = $state<string[]>([]);
@@ -92,6 +106,22 @@ import AmendModal from './components/modals/AmendModal.svelte';
           if (msg.payload.remoteFilter !== undefined) remoteFilter = msg.payload.remoteFilter;
           if (msg.payload.branches !== undefined) branchFilter = msg.payload.branches;
           commitStore.setData(msg.payload);
+          if (msg.payload.pinnedHash) {
+            // "Show in Graph" landed a pinned slice: select and scroll to the commit.
+            uiStore.pinnedHash = msg.payload.pinnedHash;
+            // selectCommit, not selectSingle: a reveal must never toggle the
+            // selection off when the commit is already selected.
+            uiStore.selectCommit(msg.payload.pinnedHash);
+            requestReveal(msg.payload.pinnedHash);
+          } else {
+            // A normal payload ends any pinned view.
+            uiStore.pinnedHash = null;
+            if (pendingRevealHash) {
+              const hash = pendingRevealHash;
+              pendingRevealHash = null;
+              handleShowInGraph(hash);
+            }
+          }
           break;
         case 'branchData':
           branchStore.setData(msg.payload);
@@ -101,6 +131,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
           branchFilter = msg.payload.logData.branches ?? [];
           branchStore.setData(msg.payload.branchData);
           commitStore.setData(msg.payload.logData);
+          // A full refresh carries a normal (unpinned) graph, so end any
+          // pinned view — otherwise the banner would outlive the pin.
+          uiStore.pinnedHash = null;
           break;
         case 'setLocale':
           i18n.setLocale(msg.payload.locale);
@@ -114,6 +147,12 @@ import AmendModal from './components/modals/AmendModal.svelte';
           break;
         case 'setLoadMoreCount':
           uiStore.loadMoreCount = msg.payload.count;
+          break;
+        case 'setAutoLoadHistory':
+          uiStore.autoLoadHistory = msg.payload.enabled;
+          break;
+        case 'setShowReflogCommits':
+          uiStore.showReflogCommits = msg.payload.enabled;
           break;
         case 'setInteractiveRebaseMode':
           uiStore.interactiveRebaseMode = msg.payload.mode;
@@ -210,7 +249,30 @@ import AmendModal from './components/modals/AmendModal.svelte';
             modalStore.openPull();
           } else if (msg.payload.modal === 'push') {
             modalStore.openPush();
+          } else if (msg.payload.modal === 'manageRemotes') {
+            modalStore.openManageRemotes();
           }
+          break;
+        case 'setTreeSettings':
+          uiStore.treeIndent = msg.payload.indent;
+          uiStore.treeIndentGuides = msg.payload.renderIndentGuides;
+          break;
+        case 'setFileIconTheme':
+          fileIconStore.set(msg.payload.theme, msg.payload.kind);
+          break;
+        case 'setSyntaxTheme':
+          syntaxStore.set(msg.payload.theme, msg.payload.languages);
+          break;
+        case 'revealCommit':
+          if (msg.payload.detailsTab) uiStore.detailsTabRequest = msg.payload.detailsTab;
+          if (commitStore.commits.length === 0) {
+            pendingRevealHash = msg.payload.hash;
+          } else {
+            handleShowInGraph(msg.payload.hash);
+          }
+          break;
+        case 'setUiPrefs':
+          uiPrefs.hydrate(msg.payload);
           break;
       }
     }
@@ -295,6 +357,40 @@ import AmendModal from './components/modals/AmendModal.svelte';
 
   function handleSearchNavigate(hash: string) {
     searchNavigateHash = hash;
+  }
+
+  // Reflog context menu → "Show in Graph". v1: the commit is already in the
+  // loaded window, so switch views and select/scroll to it in place. v2: it is
+  // not loaded (older than the window, or dangling) — ask the extension for a
+  // pinned slice starting at that commit; the resulting logData carries
+  // pinnedHash and the logData handler above finishes the jump.
+  function handleShowInGraph(hash: string) {
+    uiStore.viewMode = 'graph';
+    const commit = commitStore.getCommit(hash);
+    if (commit) {
+      uiStore.selectCommit(commit.hash);
+      requestReveal(commit.hash);
+    } else {
+      vscode.postMessage({ type: 'revealCommitInGraph', payload: { hash } });
+    }
+  }
+
+  // Banner Clear: drop the pin and reload the normal (unpinned) graph.
+  function clearPinnedGraph() {
+    uiStore.pinnedHash = null;
+    commitStore.setLoading(true);
+    vscode.postMessage({ type: 'getLog', payload: {
+      limit: commitStore.currentLimit || undefined,
+      branches: branchFilter.length > 0 ? [...branchFilter] : undefined,
+      remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
+    }});
+  }
+
+  // Search-bar toggle (#64): the extension persists the setting, then posts
+  // the new state and refreshes the graph with or without reflog commits.
+  function toggleReflogCommits() {
+    commitStore.setLoading(true);
+    vscode.postMessage({ type: 'toggleReflogCommits', payload: { enabled: !uiStore.showReflogCommits } });
   }
 
   function handleJumpToHead() {
@@ -460,6 +556,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
 
   <div class="content-area">
     {#if uiStore.viewMode === 'graph'}
+      {#if uiStore.pinnedHash}
+        <div class="pinned-banner banner-card" transition:slide={{ duration: 150 }}>
+          <i class="codicon codicon-pin pinned-icon"></i>
+          <span class="pinned-text">{t('graph.pinnedBanner', { hash: uiStore.pinnedHash.slice(0, 7) })}</span>
+          <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('graph.clearPinned')}</button>
+        </div>
+      {/if}
       {#if !bisectMessage}
         <SearchBar
           onResults={handleSearchResults}
@@ -472,6 +575,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           onBranchFilterChange={handleBranchFilterChange}
           {headOffscreen}
           onJumpToHead={handleJumpToHead}
+          showReflogCommits={uiStore.showReflogCommits}
+          onToggleReflogCommits={toggleReflogCommits}
         />
       {/if}
       {#if bisectMessage}
@@ -484,7 +589,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       {/if}
       {#if !uiStore.commitDetailFullscreen}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} {revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
         </div>
       {/if}
       {#if uiStore.showBottomPanel && (uiStore.selectedCommitHash || uiStore.comparing)}
@@ -504,7 +609,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       {/if}
     {:else if uiStore.viewMode === 'log'}
       <div class="log-container">
-        <Reflog active={uiStore.viewMode === 'log'} />
+        <Reflog active={uiStore.viewMode === 'log'} onShowInGraph={handleShowInGraph} />
       </div>
     {:else if uiStore.viewMode === 'stats'}
       <div class="stats-container">
@@ -784,17 +889,30 @@ import AmendModal from './components/modals/AmendModal.svelte';
     {hasUpstream}
     upstream={branchStore.currentBranch?.upstream ?? ''}
     remotes={branchStore.remotes}
+    remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
     onClose={() => { modalStore.closePush(); }}
-    onPush={({ forceMode, setUpstream, remote, allTags }) => {
+    onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {
       const force = forceMode === 'none' ? undefined : forceMode;
-      const remoteArg = hasUpstream ? undefined : remote;
-      const branchArg = hasUpstream ? undefined : pushBranchName;
+      // Pushing to the tracked upstream stays a bare `git push` (git resolves
+      // the target); any other remote gets an explicit remote + refspec (#68).
+      const remoteArg = toUpstream ? undefined : remote;
+      const branchArg = toUpstream ? undefined : pushBranchName;
       modalStore.closePush();
       uiStore.operating = 'push';
-      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !hasUpstream && setUpstream } });
+      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream } });
       if (allTags) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
     }}
+  />
+{/if}
+
+{#if modalStore.manageRemotes.show}
+  <ManageRemotesModal
+    remotes={branchStore.remotes}
+    onClose={() => { modalStore.closeManageRemotes(); }}
+    onAdd={(name, url) => { vscode.postMessage({ type: 'addRemote', payload: { name, url } }); }}
+    onRemove={(name) => { vscode.postMessage({ type: 'removeRemote', payload: { name } }); }}
+    onSetUrl={(name, url) => { vscode.postMessage({ type: 'setRemoteUrl', payload: { name, url } }); }}
   />
 {/if}
 
@@ -895,6 +1013,35 @@ import AmendModal from './components/modals/AmendModal.svelte';
     background: rgba(123, 31, 162, 0.07);
     border-color: rgba(123, 31, 162, 0.3);
     color: #7b1fa2;
+  }
+
+  /* ---- Pinned-commit banner (reflog "Show in Graph") ---- */
+  .pinned-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 30%, transparent);
+    color: var(--text-primary);
+  }
+
+  .pinned-icon {
+    color: var(--vscode-focusBorder, #007fd4);
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .pinned-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pinned-clear {
+    flex-shrink: 0;
   }
 
   /* ---- Conflict banner ---- */

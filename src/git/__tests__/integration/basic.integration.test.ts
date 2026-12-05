@@ -83,9 +83,37 @@ describe('GitService integration — basic queries', () => {
       expect(subjects).toContain('init');
       expect(subjects).not.toContain('m2');
     });
+
+    it('includes a commit reachable only from a detached HEAD', async () => {
+      const base = commit(repo.path, 'base', { 'a.txt': '1\n' });
+      runGit(repo.path, ['checkout', '--detach', base]);
+      const detached = commit(repo.path, 'detached', { 'a.txt': '2\n' });
+
+      const commits = await svc.log();
+      expect(commits.map((c) => c.hash)).toContain(detached);
+    });
   });
 
   describe('branches', () => {
+    it('does not list a pseudo-branch when HEAD is detached', async () => {
+      const base = commit(repo.path, 'base');
+      runGit(repo.path, ['checkout', '--detach', base]);
+      const branches = await svc.branches();
+      expect(branches.some(b => b.name.startsWith('('))).toBe(false);
+      expect(branches.some(b => b.current)).toBe(false);
+    });
+
+    it('head() reports detached state and the full hash', async () => {
+      const base = commit(repo.path, 'base');
+      expect(await svc.head()).toEqual({ detached: false, hash: base });
+      runGit(repo.path, ['checkout', '--detach', base]);
+      expect(await svc.head()).toEqual({ detached: true, hash: base });
+    });
+
+    it('head() on an unborn repo returns an empty hash', async () => {
+      expect(await svc.head()).toEqual({ detached: false, hash: '' });
+    });
+
     it('reports the initial branch with HEAD marker', async () => {
       commit(repo.path, 'init');
       const branches = await svc.branches();

@@ -584,6 +584,43 @@ describe('InteractiveRebase — autosquash', () => {
     await waitFor(() => expect(order()).toEqual(['c1', 'c2', 'c3']));
   });
 
+  it('uses an amend! commit\'s message for its target, like git fixup -C (issue #62)', async () => {
+    // Regression: the squash-group effect rebuilt the target's message from
+    // its own text, so the amend! message never reached the rebase.
+    const { container } = render(InteractiveRebase, baseProps);
+    deliverCommits([
+      commit({ hash: 'c1', subject: 'Add feature' }),
+      commit({ hash: 'c2', subject: 'Unrelated work' }),
+      commit({ hash: 'c3', subject: 'amend! Add feature', body: 'Add better feature\n\nWith details' }),
+    ]);
+    await waitFor(() => {
+      const order = [...container.querySelectorAll('.todo-hash')].map(n => n.textContent);
+      expect(order).toEqual(['c1', 'c3', 'c2']);
+    });
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Add better feature\n\nWith details');
+
+    globalThis.__postedMessages = [];
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    const req = globalThis.__postedMessages.find(
+      (m) => (m.data as { type?: string }).type === 'interactiveRebase'
+    );
+    const todos = (req!.data as { payload: { todos: Array<{ action: string; hash: string; message?: string }> } }).payload.todos;
+    expect(todos.map(t => `${t.action}:${t.hash}`)).toEqual(['pick:c1', 'fixup:c3', 'pick:c2']);
+    expect(todos[0].message).toBe('Add better feature\n\nWith details');
+  });
+
+  it('keeps a squash! message after an amend! in the same group', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    deliverCommits([
+      commit({ hash: 'c1', subject: 'Add feature' }),
+      commit({ hash: 'c2', subject: 'amend! Add feature', body: 'Add better feature' }),
+      commit({ hash: 'c3', subject: 'squash! Add feature', body: 'Extra notes' }),
+    ]);
+    await waitFor(() => container.querySelector('textarea'));
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value)
+      .toBe('Add better feature\n\nsquash! Add feature\n\nExtra notes');
+  });
+
   it('hides the toggle and keeps order when there are no fixup!/squash! commits', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     deliverCommits([

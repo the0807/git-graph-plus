@@ -38,6 +38,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Persistent avatar cache lives under globalStorage so every window reuses
   // the same avatars instead of re-fetching from gravatar.com (issue #38).
   MainPanel.setAvatarCacheDir(vscode.Uri.joinPath(context.globalStorageUri, 'avatars').fsPath);
+  MainPanel.setGlobalState(context.globalState);
 
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {
@@ -488,6 +489,28 @@ export function activate(context: vscode.ExtensionContext) {
       const defaultPath = await resolveDefaultWorktreePath(activeGitService, activeRepoPath);
       MainPanel.showModalWithPanel(context.extensionUri, { modal: 'addWorktree', defaultPath });
     }),
+    vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
+      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'manageRemotes' });
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem) => {
+      const name: string | undefined = remoteItem?.remote?.name;
+      if (!name) return;
+      const removeLabel = vscode.l10n.t('removeRemoteButton');
+      const choice = await vscode.window.showWarningMessage(
+        vscode.l10n.t('confirmRemoveRemote', name),
+        { modal: true },
+        removeLabel,
+      );
+      if (choice !== removeLabel) return;
+      try {
+        await activeGitService.removeRemote(name);
+        refreshAll();
+        MainPanel.currentPanel?.postRefresh();
+        vscode.window.showInformationMessage(vscode.l10n.t('remoteRemoved', name));
+      } catch (err) {
+        vscode.window.showErrorMessage((err as Error).message);
+      }
+    }),
     vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
       activeGitService.worktreePrune().then(() => {
         refreshAll();
@@ -549,21 +572,12 @@ export function activate(context: vscode.ExtensionContext) {
         });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.showStashMenu', (stashItem) => {
-      const stash = stashItem?.stash;
-      if (stash) {
-        vscode.window.showQuickPick([
-          { label: `Apply stash@{${stash.index}}`, id: 'apply' },
-          { label: `Pop stash@{${stash.index}}`, id: 'pop' },
-          { label: `Drop stash@{${stash.index}}`, id: 'drop' },
-        ]).then(selected => {
-          if (!selected) return;
-          switch (selected.id) {
-            case 'apply': vscode.commands.executeCommand('gitGraphPlus.stashApply', stashItem); break;
-            case 'pop': vscode.commands.executeCommand('gitGraphPlus.stashPop', stashItem); break;
-            case 'drop': vscode.commands.executeCommand('gitGraphPlus.stashDrop', stashItem); break;
-          }
-        });
+    // Sidebar stash click: open the stash in the graph with its changes shown.
+    // Apply/Pop/Drop stay on the item's right-click menu.
+    vscode.commands.registerCommand('gitGraphPlus.showStashInGraph', (stashItem) => {
+      const hash = stashItem?.stash?.hash;
+      if (hash) {
+        MainPanel.revealInGraph(context.extensionUri, activeRepoPath, hash);
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch) => {

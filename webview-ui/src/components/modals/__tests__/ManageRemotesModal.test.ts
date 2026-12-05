@@ -1,0 +1,125 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, fireEvent } from '@testing-library/svelte';
+import ManageRemotesModal from '../ManageRemotesModal.svelte';
+import { i18n } from '../../../lib/i18n/index.svelte';
+
+beforeEach(() => { i18n.setLocale('en'); });
+
+const remotes = [
+  { name: 'origin', fetchUrl: 'https://github.com/a/b.git', pushUrl: 'https://github.com/a/b.git' },
+  { name: 'gitlab', fetchUrl: 'git@gitlab.com:a/b.git', pushUrl: 'git@gitlab.com:a/b.git' },
+];
+
+function props(overrides: Record<string, unknown> = {}) {
+  return { remotes, onClose: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn(), onSetUrl: vi.fn(), ...overrides };
+}
+
+function row(container: HTMLElement, name: string): HTMLElement {
+  return container.querySelector<HTMLElement>(`li[data-remote="${name}"]`)!;
+}
+
+function addInputs(container: HTMLElement) {
+  const inputs = container.querySelectorAll<HTMLInputElement>('.remote-add input.modal-input');
+  return { name: inputs[0], url: inputs[1] };
+}
+
+describe('ManageRemotesModal', () => {
+  it('lists every remote with its URL', () => {
+    const { container } = render(ManageRemotesModal, props());
+    expect(row(container, 'origin').textContent).toContain('https://github.com/a/b.git');
+    expect(row(container, 'gitlab').textContent).toContain('git@gitlab.com:a/b.git');
+  });
+
+  it('shows an empty state when there are no remotes', () => {
+    const { container } = render(ManageRemotesModal, props({ remotes: [] }));
+    expect(container.querySelector('.remote-list')).toBeNull();
+    expect(container.querySelector('.remote-empty')).not.toBeNull();
+  });
+
+  it('adds a remote with trimmed values and clears the form', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onAdd }));
+    const { name, url } = addInputs(container);
+    const primary = container.querySelector<HTMLButtonElement>('button.primary')!;
+    expect(primary.disabled).toBe(true);
+    await fireEvent.input(name, { target: { value: ' bitbucket ' } });
+    await fireEvent.input(url, { target: { value: ' https://bitbucket.org/a/b.git ' } });
+    expect(primary.disabled).toBe(false);
+    await fireEvent.click(primary);
+    expect(onAdd).toHaveBeenCalledWith('bitbucket', 'https://bitbucket.org/a/b.git');
+    expect(name.value).toBe('');
+    expect(url.value).toBe('');
+  });
+
+  it('Enter in the url field adds the remote', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onAdd }));
+    const { name, url } = addInputs(container);
+    await fireEvent.input(name, { target: { value: 'fork' } });
+    await fireEvent.input(url, { target: { value: 'https://x/y.git' } });
+    await fireEvent.keyDown(url, { key: 'Enter' });
+    expect(onAdd).toHaveBeenCalledWith('fork', 'https://x/y.git');
+  });
+
+  it('blocks a duplicate or invalid name', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onAdd }));
+    const { name, url } = addInputs(container);
+    const primary = container.querySelector<HTMLButtonElement>('button.primary')!;
+    await fireEvent.input(url, { target: { value: 'https://x/y.git' } });
+
+    await fireEvent.input(name, { target: { value: 'origin' } });
+    expect(primary.disabled).toBe(true);
+    expect(container.querySelector('.remote-error')?.textContent).toContain('origin');
+
+    await fireEvent.input(name, { target: { value: 'my remote' } });
+    expect(primary.disabled).toBe(true);
+    expect(container.querySelector('.remote-error')).not.toBeNull();
+
+    await fireEvent.input(name, { target: { value: '-x' } });
+    expect(primary.disabled).toBe(true);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('removing a remote asks for confirmation first', async () => {
+    const onRemove = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onRemove }));
+    const r = row(container, 'gitlab');
+    await fireEvent.click(r.querySelector<HTMLButtonElement>('.remote-btn--danger')!);
+    expect(onRemove).not.toHaveBeenCalled();
+    await fireEvent.click(row(container, 'gitlab').querySelector<HTMLButtonElement>('.remote-confirm')!);
+    expect(onRemove).toHaveBeenCalledWith('gitlab');
+  });
+
+  it('editing a URL sends setRemoteUrl only when it changed', async () => {
+    const onSetUrl = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onSetUrl }));
+    const editBtn = () => row(container, 'origin').querySelectorAll<HTMLButtonElement>('.remote-btn')[0];
+
+    // Unchanged URL: saving is a no-op.
+    await fireEvent.click(editBtn());
+    let input = row(container, 'origin').querySelector<HTMLInputElement>('.remote-edit-input')!;
+    expect(input.value).toBe('https://github.com/a/b.git');
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSetUrl).not.toHaveBeenCalled();
+
+    await fireEvent.click(editBtn());
+    input = row(container, 'origin').querySelector<HTMLInputElement>('.remote-edit-input')!;
+    await fireEvent.input(input, { target: { value: 'git@github.com:a/b.git' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSetUrl).toHaveBeenCalledWith('origin', 'git@github.com:a/b.git');
+    expect(row(container, 'origin').querySelector('.remote-edit-input')).toBeNull();
+  });
+
+  it('Escape while editing cancels the edit without closing the modal', async () => {
+    const onClose = vi.fn();
+    const onSetUrl = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onClose, onSetUrl }));
+    await fireEvent.click(row(container, 'origin').querySelectorAll<HTMLButtonElement>('.remote-btn')[0]);
+    const input = row(container, 'origin').querySelector<HTMLInputElement>('.remote-edit-input')!;
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(row(container, 'origin').querySelector('.remote-edit-input')).toBeNull();
+    expect(onSetUrl).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

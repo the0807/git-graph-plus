@@ -99,6 +99,7 @@
   "reverted": "Reverted {0}",
   "committedFixup": "Committed fixup for {0}",
   "committedSquash": "Committed squash for {0}",
+  "committedAmendFixup": "Committed amend for {0}",
   "reversedFileChange": "Reversed changes to {0}",
   "revertedAndPushed": "Reverted {0} and pushed",
   "pushAfterRevertFailed": "Revert succeeded, but the follow-up push failed: {0}",
@@ -113,5 +114,8 @@
   "remoteBranchDeleted": "Remote branch '{0}/{1}' deleted",
   "remoteAdded": "Remote '{0}' added",
   "remoteRemoved": "Remote '{0}' removed",
+  "remoteUrlChanged": "Remote '{0}' URL updated",
+  "confirmRemoveRemote": "Remove remote '{0}'? Its remote-tracking branches will be deleted from this repository.",
+  "removeRemoteButton": "Remove",
   "worktreeRemoved": "Worktree removed"
 }

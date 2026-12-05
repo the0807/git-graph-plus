@@ -237,6 +237,68 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
+  describe('commitAmendFixup', () => {
+    const lastMessage = () => runGit(repo.path, ['log', '-1', '--format=%B']).trim();
+    const changedInHead = () => runGit(repo.path, ['diff', 'HEAD~1', '--name-only']).trim();
+
+    it('commits staged changes as amend! with the new message', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+      commit(repo.path, 'later work', { 'b.txt': 'b\n' });
+      writeFile(repo.path, 'feat.txt', 'x\ny\n');
+      runGit(repo.path, ['add', '-A']);
+
+      await svc.commitAmendFixup(target, 'add better feature\n\nWith details');
+
+      expect(lastMessage()).toBe('amend! add feature\n\nadd better feature\n\nWith details');
+      expect(changedInHead()).toBe('feat.txt');
+    });
+
+    it('creates a message-only marker when nothing is staged', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+
+      await svc.commitAmendFixup(target, 'renamed feature');
+
+      expect(lastMessage()).toBe('amend! add feature\n\nrenamed feature');
+      expect(changedInHead()).toBe('');
+    });
+
+    it('keeps # lines and quotes in the message', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+
+      await svc.commitAmendFixup(target, '"quoted" title\n\n#123 note');
+
+      expect(lastMessage()).toBe('amend! add feature\n\n"quoted" title\n\n#123 note');
+    });
+
+    it('rejects a target with an empty subject (the marker could never fold)', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      writeFile(repo.path, 'feat.txt', 'x\n');
+      runGit(repo.path, ['add', '-A']);
+      runGit(repo.path, ['commit', '-q', '--allow-empty-message', '-m', '']);
+      const target = head(repo.path);
+
+      await expect(svc.commitAmendFixup(target, 'named now')).rejects.toThrow('has no subject');
+    });
+
+    it('is folded by rebase --autosquash like git does', async () => {
+      const root = commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'add feature', { 'feat.txt': 'x\n' });
+      commit(repo.path, 'later work', { 'b.txt': 'b\n' });
+      writeFile(repo.path, 'feat.txt', 'x\ny\n');
+      runGit(repo.path, ['add', '-A']);
+      await svc.commitAmendFixup(target, 'add better feature');
+
+      runGit(repo.path, ['-c', 'sequence.editor=true', 'rebase', '-i', '--autosquash', root]);
+
+      const subjects = runGit(repo.path, ['log', '--format=%s', `${root}..HEAD`]).trim().split('\n');
+      expect(subjects).toEqual(['later work', 'add better feature']);
+      expect(runGit(repo.path, ['show', 'HEAD~1:feat.txt'])).toBe('x\ny\n');
+    });
+  });
+
   describe('predictConflicts', () => {
     it('reports no conflict for non-overlapping changes', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });

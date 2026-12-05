@@ -15,7 +15,8 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature } from './types';
+import { markUnreachable } from './reachability';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo } from './types';
 
 export class GitError extends Error {
   constructor(
@@ -186,6 +187,12 @@ export class GitService {
   }
 
   get rootPath(): string { return this.repoPath; }
+
+  /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
+   *  pinned slice parses identically to a normal log. `%G?` is appended
+   *  per-call when signature verification is requested. */
+  private static readonly BASE_LOG_FORMAT =
+    '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b';
 
   // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
   // base for root commits (no parent) so the diff renders the file as fully added.
@@ -474,11 +481,71 @@ export class GitService {
     });
   }
 
+  /**
+   * Splice each stash in as its own row directly above its base commit, with
+   * the stash badge as its only ref. Stashes whose base isn't in `commits`
+   * are left out (#52). Mutates `commits`.
+   */
+  private async insertStashRows(commits: Commit[], stashes: StashEntry[], remoteNames: string[]): Promise<void> {
+    if (stashes.length === 0) return;
+    const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
+    if (stashHashes.length > 0) {
+      try {
+        const stashRaw = await this.exec([
+          'log', '--no-walk',
+          `--format=${GitService.BASE_LOG_FORMAT}`,
+          ...stashHashes,
+        ]);
+        const stashCommits = parseLog(stashRaw, remoteNames);
+        const stashMap = new Map(stashes.map(s => [s.hash, s]));
+        const commitHashIndex = new Map<string, number>();
+        for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+
+        const insertions: Array<{ idx: number; commit: Commit }> = [];
+        for (let i = 0; i < stashCommits.length; i++) {
+          const sc = stashCommits[i];
+          const stash = stashMap.get(sc.hash);
+          // Keep only first parent (base commit), drop index/untracked parents
+          sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
+          // Replace refs with stash badge
+          sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
+          // Use stash message as subject
+          if (stash?.message) sc.subject = stash.message;
+          // Insert the stash row directly above its base commit (the array is
+          // newest-first, so splicing at the parent's index places the stash
+          // just before — i.e. visually on top of — the commit it was created
+          // from). If the base commit isn't in the loaded window yet, hide the
+          // stash rather than pinning it to the top as an orphaned badge (#52):
+          // `--max-count` truncates the date-ordered walk to the newest N
+          // commits, so an old stash's base falls outside the window until the
+          // user loads more. Once a bigger `limit` pulls the base into the
+          // window, the stash reappears attached to the tree. Hidden stashes
+          // stay accessible in the sidebar Stash view.
+          const parentIdx = commitHashIndex.get(sc.parents[0]);
+          if (parentIdx !== undefined) {
+            insertions.push({ idx: parentIdx, commit: sc });
+          }
+        }
+        // Sort descending so earlier splices don't shift later indices
+        insertions.sort((a, b) => b.idx - a.idx);
+        for (const { idx, commit } of insertions) {
+          commits.splice(idx, 0, commit);
+        }
+      } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
+    }
+  }
+
+  private static sortOrderFlag(sortOrder: LogOptions['sortOrder']): string {
+    return sortOrder === 'topological' ? '--topo-order'
+      : sortOrder === 'date' ? '--date-order'
+      : '--author-date-order';
+  }
+
   async log(options?: LogOptions): Promise<Commit[]> {
     // %G? is appended after %b only when signature verification is requested,
     // since it forces GPG verification of every commit in the log (slow on
     // large repos). %b never contains a NUL so the trailing column is unambiguous.
-    const format = '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b'
+    const format = GitService.BASE_LOG_FORMAT
       + (options?.includeSignature ? '%x00%G?' : '');
     const args = [
       'log',
@@ -491,7 +558,10 @@ export class GitService {
         args.push(branch);
       }
     } else if (!options?.remoteFilter || options.remoteFilter.length === 0) {
-      args.push('--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags');
+      // Include HEAD itself as a start point: in a detached HEAD the current
+      // commit is reachable from no branch/tag, so the globs alone would omit
+      // it entirely (issue #63).
+      args.push('--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD');
     } else {
       for (const source of options.remoteFilter) {
         if (source === 'local') {
@@ -504,11 +574,7 @@ export class GitService {
       // but tag-only commits outside the selected scope are correctly excluded.
     }
 
-    args.push(
-      options?.sortOrder === 'topological' ? '--topo-order' :
-      options?.sortOrder === 'date' ? '--date-order' :
-      '--author-date-order'
-    );
+    args.push(GitService.sortOrderFlag(options?.sortOrder));
 
     if (options?.limit) {
       args.push(`--max-count=${options.limit}`);
@@ -535,12 +601,12 @@ export class GitService {
     // instead of attaching to the tree (#52). Restrict this to the unfiltered
     // first page: with branch/remote filters or pagination the extra ancestry
     // would leak commits outside the requested scope.
-    if (
+    const unfiltered =
       !options?.skip &&
       !options?.branch &&
       (!options?.branches || options.branches.length === 0) &&
-      (!options?.remoteFilter || options.remoteFilter.length === 0)
-    ) {
+      (!options?.remoteFilter || options.remoteFilter.length === 0);
+    if (unfiltered) {
       const seen = new Set<string>();
       for (const s of stashes) {
         const base = s.parentHash;
@@ -551,60 +617,23 @@ export class GitService {
       }
     }
 
+    // "Show reflog commits" (#64): every commit the HEAD/local-branch reflogs
+    // remember becomes an extra start point, so pre-rebase/amend/reset copies
+    // show up. Fed through --stdin: a long reflog would overflow the Windows
+    // command-line limit as arguments.
+    const reflogTips = unfiltered && options?.includeReflog ? await this.reflogTips() : [];
+    if (reflogTips.length > 0) args.push('--stdin');
+
     const [raw, remoteNames] = await Promise.all([
-      this.exec(args),
+      reflogTips.length > 0 ? this.exec(args, { stdin: reflogTips.join('\n') + '\n' }) : this.exec(args),
       this.getRemoteNames(),
     ]);
     const commits = parseLog(raw, remoteNames);
 
     // Insert stash commits into the graph as separate rows
-    if (stashes.length > 0) {
-      const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
-      if (stashHashes.length > 0) {
-        try {
-          const stashRaw = await this.exec([
-            'log', '--no-walk',
-            '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
-            ...stashHashes,
-          ]);
-          const stashCommits = parseLog(stashRaw, remoteNames);
-          const stashMap = new Map(stashes.map(s => [s.hash, s]));
-          const commitHashIndex = new Map<string, number>();
-          for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+    await this.insertStashRows(commits, stashes, remoteNames);
 
-          const insertions: Array<{ idx: number; commit: Commit }> = [];
-          for (let i = 0; i < stashCommits.length; i++) {
-            const sc = stashCommits[i];
-            const stash = stashMap.get(sc.hash);
-            // Keep only first parent (base commit), drop index/untracked parents
-            sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
-            // Replace refs with stash badge
-            sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
-            // Use stash message as subject
-            if (stash?.message) sc.subject = stash.message;
-            // Insert the stash row directly above its base commit (the array is
-            // newest-first, so splicing at the parent's index places the stash
-            // just before — i.e. visually on top of — the commit it was created
-            // from). If the base commit isn't in the loaded window yet, hide the
-            // stash rather than pinning it to the top as an orphaned badge (#52):
-            // `--max-count` truncates the date-ordered walk to the newest N
-            // commits, so an old stash's base falls outside the window until the
-            // user loads more. Once a bigger `limit` pulls the base into the
-            // window, the stash reappears attached to the tree. Hidden stashes
-            // stay accessible in the sidebar Stash view.
-            const parentIdx = commitHashIndex.get(sc.parents[0]);
-            if (parentIdx !== undefined) {
-              insertions.push({ idx: parentIdx, commit: sc });
-            }
-          }
-          // Sort descending so earlier splices don't shift later indices
-          insertions.sort((a, b) => b.idx - a.idx);
-          for (const { idx, commit } of insertions) {
-            commits.splice(idx, 0, commit);
-          }
-        } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
-      }
-    }
+    if (reflogTips.length > 0) markUnreachable(commits);
 
     // The UNCOMMITTED summary row belongs only at the very top of the graph.
     // Skip it on paginated (skip>0) pages, otherwise every page would prepend
@@ -650,6 +679,55 @@ export class GitService {
     return commits;
   }
 
+  /**
+   * Unique commits recorded in the HEAD and local-branch reflogs. `refs/stash`
+   * is deliberately left out (its WIP/index/untracked commits already render
+   * as stash rows), which is why this isn't `git log --reflog`: `--exclude`
+   * doesn't apply to `--reflog`. Empty when there is no reflog to read
+   * (e.g. an unborn branch), so the graph falls back to its normal content.
+   */
+  private async reflogTips(): Promise<string[]> {
+    try {
+      const raw = await this.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads'], { silent: true });
+      return [...new Set(raw.split('\n').map(l => l.trim()).filter(l => /^[0-9a-f]{40,64}$/i.test(l)))];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Fetches one pinned slice of history starting at `hash` — the commit the
+   * user asked to reveal from the reflog. The hash is the sole walk start
+   * point (no `--all`, no ref globs), so this also works for dangling or
+   * otherwise unreachable commits: `git log <hash>` walks the object's
+   * ancestry regardless of which refs (if any) point at it.
+   */
+  async logPinnedCommit(
+    hash: string,
+    limit?: number,
+    options?: Pick<LogOptions, 'sortOrder' | 'includeSignature'>,
+  ): Promise<Commit[]> {
+    this.assertSafeRef(hash, 'logPinnedCommit');
+    if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
+      throw new GitError(`Invalid commit hash: ${hash}`, null, []);
+    }
+    // Same ordering and signature column as log(), so the pinned slice lays
+    // out and renders like the normal graph under the user's settings.
+    const format = GitService.BASE_LOG_FORMAT + (options?.includeSignature ? '%x00%G?' : '');
+    const args = [
+      'log',
+      `--format=${format}`,
+      GitService.sortOrderFlag(options?.sortOrder),
+      `--max-count=${limit ?? 200}`,
+      hash,
+    ];
+    const [raw, remoteNames, stashes] = await Promise.all([this.exec(args), this.getRemoteNames(), this.stashList()]);
+    const commits = parseLog(raw, remoteNames);
+    // Stashes based on commits in the slice show up attached, as in log().
+    await this.insertStashRows(commits, stashes, remoteNames);
+    return commits;
+  }
+
   private async getRemoteNames(): Promise<string[]> {
     const now = Date.now();
     if (this.cachedRemoteNames && now - this.remoteNamesCacheTime < 30000) {
@@ -684,10 +762,33 @@ export class GitService {
    */
   async branches(): Promise<BranchInfo[]> {
     return this.dedupe('branches', async () => {
+      // for-each-ref rather than `git branch -a`: the latter also prints the
+      // HEAD state as a pseudo-branch ("(HEAD detached at …)", "(no branch,
+      // rebasing main)"), which is display text, not a ref. HEAD state comes
+      // from head() instead.
       const raw = await this.exec([
-        'branch', '-a', '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+        'for-each-ref',
+        '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+        'refs/heads', 'refs/remotes',
       ]);
       return parseBranches(raw);
+    });
+  }
+
+  /**
+   * Where HEAD points: its full hash, and whether it is detached (also true
+   * while a rebase or bisect is in progress). An unborn HEAD (no commits yet)
+   * reports `{ detached: false, hash: '' }`.
+   */
+  async head(): Promise<HeadInfo> {
+    return this.dedupe('head', async () => {
+      try {
+        const out = await this.exec(['rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD'], { silent: true });
+        const [hash = '', ref = ''] = out.trim().split('\n');
+        return { detached: ref.trim() === 'HEAD', hash: hash.trim() };
+      } catch {
+        return { detached: false, hash: '' };
+      }
     });
   }
 
@@ -1526,6 +1627,14 @@ export class GitService {
     this.cachedRemoteNames = null;
   }
 
+  /** Point an existing remote at a new URL (fetch and push both follow it,
+   *  unless a separate pushurl is configured). */
+  async setRemoteUrl(name: string, url: string): Promise<void> {
+    this.assertSafeRef(name, 'remote set-url');
+    this.assertSafeRemoteUrl(url);
+    await this.exec(['remote', 'set-url', name, url]);
+  }
+
   async setUpstream(localBranch: string, remote: string, remoteBranch: string, options?: { createRemote?: boolean }): Promise<void> {
     this.assertSafeRef(localBranch, 'setUpstream');
     this.assertSafeRef(remote, 'setUpstream');
@@ -1907,6 +2016,29 @@ export class GitService {
   async commitSquash(hash: string): Promise<void> {
     this.assertSafeRef(hash, 'commit');
     await this.exec(['commit', '--squash', hash]);
+  }
+
+  /**
+   * Records an `amend!` marker for `hash` — what `git commit --fixup=amend:<hash>`
+   * makes, minus the editor: `amend! <target subject>`, a blank line, then the
+   * new message. `rebase --autosquash` folds it in as `fixup -C`. With nothing
+   * staged it is a message-only marker (git's `--fixup=reword:`).
+   */
+  async commitAmendFixup(hash: string, message: string): Promise<void> {
+    this.assertSafeRef(hash, 'commit');
+    const newMessage = message.trim();
+    if (!newMessage) throw new Error('Commit message must not be empty');
+    const subject = (await this.exec(['log', '-1', '--format=%s', hash])).trim();
+    // `amend! ` with nothing after it is not a marker git (or our rebase
+    // editor) recognises, so the commit would never fold into its target.
+    if (!subject) throw new Error('Target commit has no subject to amend');
+    const staged = (await this.exec(['diff', '--cached', '--name-only'])).trim() !== '';
+    // --cleanup=whitespace keeps lines starting with `#` (e.g. issue refs),
+    // which the default cleanup would strip as comments.
+    await this.exec(
+      ['commit', '--cleanup=whitespace', ...(staged ? [] : ['--allow-empty']), '-F', '-'],
+      { stdin: `amend! ${subject}\n\n${newMessage}\n` },
+    );
   }
 
   async createTag(name: string, ref?: string, message?: string): Promise<void> {
