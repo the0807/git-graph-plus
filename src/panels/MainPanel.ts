@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readShowAvatars, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readShowAvatars, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
@@ -311,6 +311,14 @@ export class MainPanel {
         if (e.affectsConfiguration('gitGraphPlus.showAvatars')) {
           this.post({ type: 'setShowAvatars', payload: { enabled: readShowAvatars() } });
         }
+        if (
+          e.affectsConfiguration('gitGraphPlus.dateType') ||
+          e.affectsConfiguration('gitGraphPlus.dateFormat') ||
+          e.affectsConfiguration('gitGraphPlus.dateFormatPattern') ||
+          e.affectsConfiguration('gitGraphPlus.dateLocale')
+        ) {
+          this.post({ type: 'setDateFormat', payload: readDateFormat() });
+        }
         if (e.affectsConfiguration('gitGraphPlus.showReflogCommits')) {
           this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
           this.refreshAll();
@@ -367,6 +375,7 @@ export class MainPanel {
     this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
     this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
     this.post({ type: 'setShowAvatars', payload: { enabled: readShowAvatars() } });
+    this.post({ type: 'setDateFormat', payload: readDateFormat() });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.postTreeSettings();

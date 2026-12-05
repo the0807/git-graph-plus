@@ -41,6 +41,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { commitLinkRulesStore } from './lib/stores/commit-link-rules.svelte';
   import { avatarStore } from './lib/stores/avatars.svelte';
+  import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import SetUpstreamModal from './components/modals/SetUpstreamModal.svelte';
   import FlowInitModal from './components/modals/FlowInitModal.svelte';
@@ -220,6 +221,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setShowAvatars':
           avatarStore.setEnabled(msg.payload.enabled);
           break;
+        case 'setDateFormat':
+          dateFormatStore.set(msg.payload);
+          break;
         case 'signatureStatuses':
           signatureStore.receive(msg.payload.statuses);
           break;
@@ -369,7 +373,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
 
     // Keyboard shortcuts
     window.addEventListener('keydown', handleGlobalKeydown);
+    const stopDateClock = dateFormatStore.startClock();
     return () => {
+      stopDateClock();
       window.removeEventListener('message', handleMessage);
       window.removeEventListener('keydown', handleGlobalKeydown);
       document.removeEventListener('visibilitychange', handleVisibility);

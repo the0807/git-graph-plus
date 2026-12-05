@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, DiffData, CommitSignature } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -429,7 +430,7 @@
   });
 
   function formatFullDate(dateStr: string): string {
-    return new Date(dateStr).toLocaleString();
+    return dateFormatStore.long(dateStr);
   }
 
   function handleParentMouseEnter(e: MouseEvent, hash: string) {

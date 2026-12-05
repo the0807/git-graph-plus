@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -414,10 +415,31 @@
   let navPath = $state<string[]>([]);
   let viewportWidth = $state(800);
 
+  // The date column fits the widest date the current format/locale can produce
+  // (relative times are much narrower than a full date), measured in the row
+  // font. Falls back to 150px where text can't be measured.
+  const DATE_COL_DEFAULT = 150;
+  const DATE_COL_MIN = 60;
+  const DATE_COL_MAX = 300;
+  const DATE_COL_PADDING = 20; // .col-date horizontal padding
+  let dateColWidth = $derived.by(() => {
+    const samples = dateFormatStore.widthSamples();
+    if (!container) return DATE_COL_DEFAULT;
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return DATE_COL_DEFAULT;
+    const style = getComputedStyle(container);
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const widest = Math.max(
+      ctx.measureText(t('graph.date')).width,
+      ...samples.map(s => ctx.measureText(s).width),
+    );
+    if (!Number.isFinite(widest) || widest <= 0) return DATE_COL_DEFAULT;
+    return Math.min(DATE_COL_MAX, Math.max(DATE_COL_MIN, Math.ceil(widest) + DATE_COL_PADDING));
+  });
+
   // Right-side columns (author + sha + date) and the minimum width we always
-  // reserve for the commit message. These mirror the fixed column widths in the
-  // CSS below.
-  const RIGHT_COLS_WIDTH = 120 + 75 + 150;
+  // reserve for the commit message. Author/sha mirror the fixed CSS widths.
+  let RIGHT_COLS_WIDTH = $derived(120 + 75 + dateColWidth);
   const MIN_MESSAGE_WIDTH = 120;
 
   // In huge repos (e.g. nixpkgs) hundreds of concurrent branches make the graph
@@ -1407,18 +1429,6 @@
     contextMenu = { x: e.clientX, y: e.clientY, items };
   }
 
-  function formatDate(dateStr: string): string {
-    const d = new Date(dateStr);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const hours = d.getHours();
-    const mins = String(d.getMinutes()).padStart(2, '0');
-    const ampm = hours < 12 ? 'AM' : 'PM';
-    const h12 = hours % 12 || 12;
-    return `${year}-${month}-${day} ${ampm} ${h12}:${mins}`;
-  }
-
   // Keep the viewport size in sync with the actual container. Its height changes
   // when the bottom panel opens/closes or is resized, which fires no window
   // resize — without this, scroll-into-view would compute against a stale height
@@ -1532,7 +1542,7 @@
   }
 }} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={container} onscroll={handleScroll}>
+<div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={container} onscroll={handleScroll} style="--date-col-width: {dateColWidth}px;">
   {#if commitStore.loading && !isSearchActive}
     <div class="loading"><span class="spinner"></span> {t('graph.loading')}</div>
   {:else if commitStore.notGitRepo}
@@ -1563,7 +1573,7 @@
         {/if}
       </div>
       <div class="col-hash" use:tooltip={commit.hash !== 'UNCOMMITTED' ? commit.hash : ''}>{commit.hash !== 'UNCOMMITTED' ? commit.abbreviatedHash : ''}</div>
-      <div class="col-date" use:tooltip={commit.hash !== 'UNCOMMITTED' ? new Date(commit.author.date).toLocaleString() : ''}>{commit.hash !== 'UNCOMMITTED' ? formatDate(commit.author.date) : ''}</div>
+      <div class="col-date" use:tooltip={commit.hash !== 'UNCOMMITTED' ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== 'UNCOMMITTED' ? dateFormatStore.short(commit.author.date) : ''}</div>
     {/snippet}
 
     <!-- Column headers -->
@@ -2547,12 +2557,16 @@
   }
 
   .col-date {
-    width: 150px;
+    width: var(--date-col-width, 150px);
     flex-shrink: 0;
     padding: 0 10px;
     color: var(--text-secondary);
     white-space: nowrap;
-    text-align: left;
+    /* Right-aligned so locale/relative dates of varying length line up. */
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .col-hash {

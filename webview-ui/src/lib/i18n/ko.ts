@@ -361,12 +361,6 @@ export const ko: Record<string, string> = {
   'reflog.filterDanglingOnly': 'Dangling 커밋만 보기',
   'reflog.loadMore': '더 보기',
   'reflog.amend': 'amend',
-  'reflog.timeSecond': '{n}초 전',
-  'reflog.timeMinute': '{n}분 전',
-  'reflog.timeHour': '{n}시간 전',
-  'reflog.timeDay': '{n}일 전',
-  'reflog.timeMonth': '{n}개월 전',
-  'reflog.timeYear': '{n}년 전',
 
   // Stats
   'stats.contributors': '기여자 ({count})',

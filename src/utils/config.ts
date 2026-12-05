@@ -133,3 +133,34 @@ export function readDiffEncoding(repoPath: string): string {
 export function readShowAvatars(): boolean {
   return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showAvatars', true) !== false;
 }
+
+/** Commit dates shown as absolute date/time or relative time (issue #125). */
+export type DateType = 'absolute' | 'relative';
+/** For absolute dates: the locale's own format, or a custom pattern. */
+export type DateFormat = 'default' | 'custom';
+
+export interface DateFormatSettings {
+  type: DateType;
+  format: DateFormat;
+  pattern: string;
+  locale: string;
+}
+
+/**
+ * Reads `gitGraphPlus.dateType` (`absolute` | `relative`),
+ * `gitGraphPlus.dateFormat` (`default` | `custom`, for absolute dates),
+ * `gitGraphPlus.dateFormatPattern` (used when `custom`) and
+ * `gitGraphPlus.dateLocale` (BCP 47 tag; empty = VS Code's default).
+ * Unknown values fall back to `absolute` / `default`.
+ */
+export function readDateFormat(): DateFormatSettings {
+  const config = vscode.workspace.getConfiguration('gitGraphPlus');
+  const pattern = config.get<string>('dateFormatPattern', '');
+  const locale = config.get<string>('dateLocale', '');
+  return {
+    type: config.get<string>('dateType', 'absolute') === 'relative' ? 'relative' : 'absolute',
+    format: config.get<string>('dateFormat', 'default') === 'custom' ? 'custom' : 'default',
+    pattern: typeof pattern === 'string' ? pattern.trim() : '',
+    locale: typeof locale === 'string' ? locale.trim() : '',
+  };
+}

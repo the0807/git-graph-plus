@@ -13,7 +13,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readShowAvatars } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readShowAvatars, readDateFormat } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -190,5 +190,34 @@ describe('readShowAvatars', () => {
   it('falls back to true for a non-boolean value', () => {
     h.values.showAvatars = 'no';
     expect(readShowAvatars()).toBe(true);
+  });
+});
+
+describe('readDateFormat', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it('defaults to absolute + default format with empty pattern and locale', () => {
+    expect(readDateFormat()).toEqual({ type: 'absolute', format: 'default', pattern: '', locale: '' });
+  });
+
+  it('passes through relative type and custom format', () => {
+    h.values.dateType = 'relative';
+    h.values.dateFormat = 'custom';
+    expect(readDateFormat()).toMatchObject({ type: 'relative', format: 'custom' });
+  });
+
+  it('falls back for unknown values', () => {
+    h.values.dateType = 'iso';
+    h.values.dateFormat = 'fancy';
+    expect(readDateFormat()).toMatchObject({ type: 'absolute', format: 'default' });
+  });
+
+  it('trims the pattern and locale, ignoring non-strings', () => {
+    h.values.dateFormatPattern = '  YYYY/MM/DD  ';
+    h.values.dateLocale = ' en-CA ';
+    expect(readDateFormat()).toMatchObject({ pattern: 'YYYY/MM/DD', locale: 'en-CA' });
+    h.values.dateFormatPattern = 42;
+    h.values.dateLocale = null;
+    expect(readDateFormat()).toMatchObject({ pattern: '', locale: '' });
   });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit } from '../../lib/types';
   import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
@@ -16,7 +17,7 @@
   let cardEl: HTMLDivElement | undefined = $state();
 
   function formatFullDate(dateStr: string): string {
-    return new Date(dateStr).toLocaleString();
+    return dateFormatStore.long(dateStr);
   }
 
   // Keep within viewport

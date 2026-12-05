@@ -361,12 +361,6 @@ export const zh: Record<string, string> = {
   'reflog.filterDanglingOnly': '仅显示 Dangling 提交',
   'reflog.loadMore': '加载更多',
   'reflog.amend': 'amend',
-  'reflog.timeSecond': '{n}秒前',
-  'reflog.timeMinute': '{n}分钟前',
-  'reflog.timeHour': '{n}小时前',
-  'reflog.timeDay': '{n}天前',
-  'reflog.timeMonth': '{n}个月前',
-  'reflog.timeYear': '{n}年前',
 
   // Stats
   'stats.contributors': '贡献者（{count}）',

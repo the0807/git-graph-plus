@@ -361,12 +361,6 @@ export const en: Record<string, string> = {
   'reflog.filterDanglingOnly': 'Dangling commits only',
   'reflog.loadMore': 'Load more entries',
   'reflog.amend': 'amend',
-  'reflog.timeSecond': '{n}s ago',
-  'reflog.timeMinute': '{n}m ago',
-  'reflog.timeHour': '{n}h ago',
-  'reflog.timeDay': '{n}d ago',
-  'reflog.timeMonth': '{n}mo ago',
-  'reflog.timeYear': '{n}y ago',
 
   // Stats
   'stats.contributors': 'Contributors ({count})',

@@ -524,6 +524,42 @@
           "default": true,
           "markdownDescription": "Show author/committer avatars in the graph, hover cards, commit details, and stats view. When off, only names are shown and avatars are not requested or fetched."
         },
+        "gitGraphPlus.dateType": {
+          "type": "string",
+          "enum": [
+            "absolute",
+            "relative"
+          ],
+          "enumDescriptions": [
+            "Absolute date and time, formatted by gitGraphPlus.dateFormat (default)",
+            "Relative time, e.g. 5 minutes ago, 2 weeks ago"
+          ],
+          "default": "absolute",
+          "markdownDescription": "How commit dates are shown in the graph's date column. Hovering a date, the hover card and the commit details always show the full date and time with time zone."
+        },
+        "gitGraphPlus.dateFormat": {
+          "type": "string",
+          "enum": [
+            "default",
+            "custom"
+          ],
+          "enumDescriptions": [
+            "The locale's short date and time, e.g. 10/31/26, 7:02 PM for en-US or 2026-10-31, 7:02 p.m. for en-CA (default)",
+            "Custom pattern from gitGraphPlus.dateFormatPattern"
+          ],
+          "default": "default",
+          "markdownDescription": "Format of absolute dates when `#gitGraphPlus.dateType#` is `absolute`: `default` uses the locale's format, `custom` uses `#gitGraphPlus.dateFormatPattern#`."
+        },
+        "gitGraphPlus.dateFormatPattern": {
+          "type": "string",
+          "default": "YYYY-MM-DD HH:mm",
+          "markdownDescription": "Pattern used when `#gitGraphPlus.dateFormat#` is `custom`. Tokens: `YYYY` `YY` year, `MMMM` `MMM` `MM` `M` month, `DD` `D` day, `dddd` `ddd` weekday, `HH` `H` 24-hour, `hh` `h` 12-hour, `mm` `m` minutes, `ss` `s` seconds, `A` `a` AM/PM, `Z` `ZZ` UTC offset. Wrap literal text in `[...]`, e.g. `YYYY-MM-DD [at] HH:mm`. Names and AM/PM follow `#gitGraphPlus.dateLocale#`."
+        },
+        "gitGraphPlus.dateLocale": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Locale used to format dates, as a BCP 47 tag such as `en-CA`, `en-GB` or `ko-KR`. Leave empty to use VS Code's default. Invalid tags fall back to the default."
+        },
         "gitGraphPlus.showSignatureStatus": {
           "type": "boolean",
           "default": true,

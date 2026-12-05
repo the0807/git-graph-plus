@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
@@ -121,23 +122,6 @@
   function getDisplayMessage(message: string): string {
     const idx = message.indexOf(':');
     return idx >= 0 ? message.substring(idx + 2) : message;
-  }
-
-  function relativeTime(dateStr: string): string {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    const s = Math.floor((Date.now() - d.getTime()) / 1000);
-    if (s < 60)  return t('reflog.timeSecond', { n: s });
-    const m = Math.floor(s / 60);
-    if (m < 60)  return t('reflog.timeMinute', { n: m });
-    const h = Math.floor(m / 60);
-    if (h < 24)  return t('reflog.timeHour',   { n: h });
-    const dy = Math.floor(h / 24);
-    if (dy < 30) return t('reflog.timeDay',    { n: dy });
-    const mo = Math.floor(dy / 30);
-    if (mo < 12) return t('reflog.timeMonth',  { n: mo });
-    return t('reflog.timeYear', { n: Math.floor(mo / 12) });
   }
 
   // ── 데이터 로드 ──────────────────────────────────────────
@@ -411,7 +395,7 @@
             <span class="reflog-msg truncate" use:tooltip={entry.message}><LinkifiedText text={displayMsg} /></span>
           </div>
           <div class="col-hash" use:tooltip={entry.hash}>{entry.shortHash}</div>
-          <div class="col-date" use:tooltip={new Date(entry.date).toLocaleString()}>{relativeTime(entry.date)}</div>
+          <div class="col-date" use:tooltip={dateFormatStore.long(entry.date)}>{dateFormatStore.relative(entry.date, 'narrow')}</div>
         </div>
       {/each}
 
@@ -909,6 +893,11 @@
     padding: 0 10px;
     color: var(--text-secondary);
     white-space: nowrap;
+    /* Right-aligned like the graph's date column so times line up. */
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .action-dot {

@@ -7,6 +7,7 @@ import { branchStore } from '../lib/stores/branches.svelte';
 import { uiStore, BOTTOM_PANEL_DEFAULT_RATIO } from '../lib/stores/ui.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
+import { dateFormatStore } from '../lib/stores/date-format.svelte';
 
 function postMsg(type: string, payload?: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
@@ -160,6 +161,18 @@ describe('App — message handling', () => {
     await waitFor(() => expect(avatarStore.enabled).toBe(false));
     postMsg('setShowAvatars', { enabled: true });
     await waitFor(() => expect(avatarStore.enabled).toBe(true));
+  });
+
+  it('setDateFormat updates dateFormatStore', async () => {
+    render(App);
+    postMsg('setDateFormat', { type: 'relative', format: 'custom', pattern: 'YYYY/MM/DD', locale: 'en-CA' });
+    await waitFor(() => {
+      expect(dateFormatStore.type).toBe('relative');
+      expect(dateFormatStore.format).toBe('custom');
+      expect(dateFormatStore.pattern).toBe('YYYY/MM/DD');
+      expect(dateFormatStore.locale).toBe('en-CA');
+    });
+    dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });
   });
 
   it('setGraphStyle updates uiStore.graphStyle', async () => {
