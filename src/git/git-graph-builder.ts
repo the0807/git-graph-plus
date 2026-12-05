@@ -50,6 +50,8 @@ class PathHelper {
   lastX: number;
   private lastY: number;
   private endY: number = 0;
+  /** Last point of the most recent left slide made by pass(). */
+  private slideEnd: { x: number; y: number } | null = null;
 
   get isMerged(): boolean { return false; } // simplified
 
@@ -75,9 +77,20 @@ class PathHelper {
       this.add(this.lastX, this.lastY);
       this.add(x, y - halfH);
     } else if (x < this.lastX) {
-      this.add(this.lastX, y - halfH);
+      const points = this.path.points;
+      const tail = points[points.length - 1];
+      if (tail === this.slideEnd && points.length > 1 && tail.y === y - halfH) {
+        // Still sliding left from the row above: stretch that slide instead of
+        // starting a new one, so a multi-row slide is one smooth curve rather
+        // than a wiggle per row (#84).
+        points.pop();
+        this.endY = points[points.length - 1].y;
+      } else {
+        this.add(this.lastX, y - halfH);
+      }
       y += halfH;
       this.add(x, y);
+      this.slideEnd = points[points.length - 1];
     }
     this.lastX = x;
     this.lastY = y;
@@ -322,6 +335,13 @@ export function buildFullGraph(
     }
   }
 
+  // Next lane slot for an existing rail. When rails to its left end, a rail
+  // slides left at most one lane per row instead of jumping the whole gap in a
+  // single row: a multi-lane jump squeezes the curve almost flat, and every
+  // rail jumping in the same row piles into one horizontal band (#84).
+  const nextLaneX = (offsetX: number, l: PathHelper) =>
+    Math.max(offsetX + UNIT_W, l.lastX - UNIT_W);
+
   for (const commit of commits) {
     let major: PathHelper | null = null;
     offsetY += UNIT_H;
@@ -332,7 +352,7 @@ export function buildFullGraph(
     for (const l of unsolved) {
       if (l.next === commit.hash) {
         if (major === null) {
-          offsetX += UNIT_W;
+          offsetX = nextLaneX(offsetX, l);
           major = l;
           if (commit.parents.length > 0) {
             untrackNext(major);
@@ -348,7 +368,7 @@ export function buildFullGraph(
           ended.push(l);
         }
       } else {
-        offsetX += UNIT_W;
+        offsetX = nextLaneX(offsetX, l);
         l.pass(offsetX, offsetY, HALF_H);
       }
     }

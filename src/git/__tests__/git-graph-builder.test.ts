@@ -428,3 +428,40 @@ describe('buildFullGraph branch color override', () => {
     expect(full.paths.some(p => p.colorOverride === '#00FF00')).toBe(true);
   });
 });
+
+describe('buildFullGraph lane sliding (#84)', () => {
+  // s1..s3 open three lanes that all end at x; the long rail (l) sits to their
+  // right and keeps running down to p, so it must slide left once they end.
+  const commits = [
+    makeCommit('s1', ['x']),
+    makeCommit('s2', ['x']),
+    makeCommit('s3', ['x']),
+    makeCommit('l', ['p']),
+    makeCommit('x', ['c1']),
+    makeCommit('c1', ['c2']),
+    makeCommit('c2', ['p']),
+    makeCommit('p', []),
+  ];
+
+  it('slides a passing rail left at most one lane per row', () => {
+    const full = buildFullGraph(commits);
+    const rail = full.paths[3].points;
+    // The final segment is the rail ending into p, not a slide: skip it.
+    for (let i = 1; i < rail.length - 1; i++) {
+      const dx = rail[i - 1].x - rail[i].x;
+      const dy = rail[i].y - rail[i - 1].y;
+      expect(dx).toBeLessThanOrEqual(12 * dy);
+    }
+    expect(rail[0].x).toBe(46);
+    expect(rail[rail.length - 2].x).toBe(22);
+  });
+
+  it('draws a multi-row slide as a single segment', () => {
+    const full = buildFullGraph(commits);
+    const rail = full.paths[3].points;
+    // Slides 46 → 34 → 22 over rows 4-5, kept as one segment (no midpoint at 34).
+    expect(rail.some(p => p.x === 34)).toBe(false);
+    const start = rail.findIndex(p => p.x === 46 && p.y === 4);
+    expect(rail[start + 1]).toEqual({ x: 22, y: 6 });
+  });
+});
