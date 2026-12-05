@@ -260,8 +260,6 @@ export const zh: Record<string, string> = {
   'graph.dragRebaseOnto': "将 '{source}' 变基到 '{target}'",
   'graph.dragMergeInto': "将 '{source}' 合并到 '{target}'",
   'graph.dragDropUncommitted': '拖动分支前请先提交或贮藏更改。',
-  'cherryPickMultiple.title': 'Cherry-pick 提交',
-  'cherryPickMultiple.desc': '将选中的 {count} 个提交应用到 {branch}。',
   'squash.title': 'Squash 提交',
   'squash.description': '将选中的 {count} 个提交合并为一个提交。',
   'squash.message': '提交消息',
@@ -432,6 +430,8 @@ export const zh: Record<string, string> = {
   // Cherry-pick modal
   'cherryPick.title': '遴选提交',
   'cherryPick.desc': '将选定的提交应用到当前分支。',
+  'cherryPick.descMultiple': '将选定的提交应用到当前分支。',
+  'cherryPick.commitCount': '{count} 个提交',
   'cherryPick.noCommit': '应用更改但不提交',
   'cherryPick.pushAfter': 'Cherry-pick 后 push 分支',
   'cherryPick.checkingConflicts': '正在检查 Cherry-Pick 冲突',

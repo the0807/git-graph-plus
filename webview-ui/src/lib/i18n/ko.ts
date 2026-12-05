@@ -260,8 +260,6 @@ export const ko: Record<string, string> = {
   'graph.dragRebaseOnto': "'{source}'을(를) '{target}' 위로 rebase",
   'graph.dragMergeInto': "'{source}'을(를) '{target}'에 merge",
   'graph.dragDropUncommitted': '브랜치를 드래그하기 전에 변경 사항을 commit하거나 stash하세요.',
-  'cherryPickMultiple.title': 'Commit Cherry-pick',
-  'cherryPickMultiple.desc': '선택한 {count}개의 commit을 {branch}에 적용합니다.',
   'squash.title': 'Commit Squash',
   'squash.description': '선택한 {count}개의 commit을 하나로 합칩니다.',
   'squash.message': '커밋 메시지',
@@ -432,6 +430,8 @@ export const ko: Record<string, string> = {
   // Cherry-Pick modal
   'cherryPick.title': 'Commit Cherry-Pick',
   'cherryPick.desc': '선택한 commit을 현재 브랜치에 적용합니다.',
+  'cherryPick.descMultiple': '선택한 commit을 현재 브랜치에 적용합니다.',
+  'cherryPick.commitCount': 'commit {count}개',
   'cherryPick.noCommit': 'Commit 없이 변경 사항만 적용',
   'cherryPick.pushAfter': 'Cherry-pick 후 브랜치 push',
   'cherryPick.checkingConflicts': 'Cherry-Pick 충돌 확인 중',

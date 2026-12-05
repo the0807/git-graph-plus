@@ -260,8 +260,6 @@ export const en: Record<string, string> = {
   'graph.dragRebaseOnto': "Rebase '{source}' onto '{target}'",
   'graph.dragMergeInto': "Merge '{source}' into '{target}'",
   'graph.dragDropUncommitted': 'Commit or stash your changes before dragging branches.',
-  'cherryPickMultiple.title': 'Cherry-pick Commits',
-  'cherryPickMultiple.desc': 'Apply these {count} commits onto {branch}.',
   'squash.title': 'Squash Commits',
   'squash.description': 'Combine these {count} commits into a single commit.',
   'squash.message': 'Commit message',
@@ -432,6 +430,8 @@ export const en: Record<string, string> = {
   // Cherry-Pick modal
   'cherryPick.title': 'Cherry-Pick Commit',
   'cherryPick.desc': 'Apply the selected commit onto the current branch.',
+  'cherryPick.descMultiple': 'Apply the selected commits onto the current branch.',
+  'cherryPick.commitCount': '{count} commits',
   'cherryPick.noCommit': 'Apply changes without committing',
   'cherryPick.pushAfter': 'Push the branch after cherry-picking',
   'cherryPick.checkingConflicts': 'Checking for cherry-pick conflicts',

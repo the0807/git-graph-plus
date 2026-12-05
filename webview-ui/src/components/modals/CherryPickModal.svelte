@@ -7,14 +7,19 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
+  export interface CherryPickCommit { hash: string; abbreviatedHash: string; subject: string }
+
   interface Props {
-    commit: string;
+    /** Commits to apply, ordered oldest→newest (the order git replays them). */
+    commits: CherryPickCommit[];
     branch: string;
     onClose: () => void;
     onCherryPick: (options: { noCommit: boolean; pushAfter: boolean }) => void;
   }
 
-  let { commit, branch, onClose, onCherryPick }: Props = $props();
+  let { commits, branch, onClose, onCherryPick }: Props = $props();
+  // Display newest→oldest to match the graph's top-down ordering.
+  const displayCommits = $derived([...commits].reverse());
   let noCommit = $state(defaultsStore.current.cherryPick.noCommit);
   let pushAfter = $state(defaultsStore.current.cherryPick.pushAfter);
   let cherryPickBtn: HTMLButtonElement | undefined = $state();
@@ -24,9 +29,10 @@
     cherryPickBtn?.focus();
     const vscode = getVsCodeApi();
     const requestId = `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    vscode.postMessage({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: commit, mergeBase: commit + '^', requestId } });
+    // Replayed in order like `git cherry-pick a b c`, so a commit building on
+    // an earlier selected one isn't flagged.
+    vscode.postMessage({ type: 'predictCherryPickConflicts', payload: { commits: commits.map(c => c.hash), requestId } });
     // Bound the wait. If the backend can't compute a prediction (e.g. the
-    // commit is the repository root, so `commit^` doesn't resolve and the
     // merge-tree call fails), no `conflictPrediction` message will arrive
     // and the spinner would otherwise spin forever. After 5s, fall back to
     // "no conflict known" so the user can still proceed.
@@ -53,11 +59,27 @@
 </script>
 
 <Modal title={t('cherryPick.title')} {onClose}>
-  <p class="modal-desc">{t('cherryPick.desc')}</p>
+  <p class="modal-desc">{commits.length > 1 ? t('cherryPick.descMultiple') : t('cherryPick.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={commit} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commit.substring(0, 7)}</span></span>
+    {#if commits.length > 1}
+      <span class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('cherryPick.commitCount', { count: String(commits.length) })}</span></span>
+    {:else}
+      <span use:tooltip={commits[0]?.hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commits[0]?.abbreviatedHash}</span></span>
+    {/if}
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={branch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
+  </div>
+  <!-- Same list as the Squash modal: short SHA + subject, newest first. -->
+  <div class="cp-commit-list">
+    {#each displayCommits as c (c.hash)}
+      <div class="cp-commit-row">
+        <span use:tooltip={c.hash} class="modal-pill modal-pill--target">
+          <i class="codicon codicon-git-commit"></i>
+          <span class="modal-pill-text">{c.abbreviatedHash}</span>
+        </span>
+        <span class="cp-commit-subject" use:tooltip={c.subject}>{c.subject}</span>
+      </div>
+    {/each}
   </div>
   <div class="modal-form-group">
     <label class="modal-checkbox">
@@ -94,6 +116,26 @@
 </Modal>
 
 <style>
+  .cp-commit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 9em;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
+  .cp-commit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cp-commit-subject {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-secondary);
+  }
   .conflict-status {
     display: flex;
     align-items: center;

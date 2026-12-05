@@ -37,6 +37,7 @@ const H = vi.hoisted(() => {
     push: vi.fn(async () => ''),
     pushCurrentBranch: vi.fn(async () => ({ pushed: true })),
     pushCommit: vi.fn(async () => ({ pushed: true })),
+    predictCherryPickConflicts: vi.fn(async () => ({ hasConflict: true, files: ['a.ts'], truncated: false })),
     clean: vi.fn(async () => {}),
     setRemoteUrl: vi.fn(async () => {}),
     setWarningHandler: vi.fn(),
@@ -475,6 +476,12 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(H.git.push).not.toHaveBeenCalled();
     expect(H.git.pushCurrentBranch).not.toHaveBeenCalled();
     expect(H.git.pushCommit).toHaveBeenCalledWith('abc123', 'fork', { force: 'with-lease' });
+  });
+
+  it('predictCherryPickConflicts replies with a conflictPrediction carrying the requestId', async () => {
+    await dispatch({ type: 'predictCherryPickConflicts', payload: { commits: ['a1', 'b2'], requestId: 'r1' } });
+    expect(H.git.predictCherryPickConflicts).toHaveBeenCalledWith(['a1', 'b2']);
+    expect(postedOfType('conflictPrediction').at(-1)!.payload).toEqual({ hasConflict: true, files: ['a.ts'], truncated: false, requestId: 'r1' });
   });
 
   it('checkout with stash stashes before checking out', async () => {

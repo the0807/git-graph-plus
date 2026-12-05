@@ -834,6 +834,11 @@ export class MainPanel {
           });
           break;
         }
+        case 'predictCherryPickConflicts': {
+          const result = await this.gitService.predictCherryPickConflicts(message.payload.commits);
+          this.post({ type: 'conflictPrediction', payload: { ...result, requestId: message.payload.requestId } });
+          break;
+        }
         case 'checkout': {
           // "Stash and checkout" sets the local changes aside and leaves them
           // in the stash — it must not pop them back, which would carry them

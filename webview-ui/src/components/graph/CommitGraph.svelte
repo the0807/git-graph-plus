@@ -24,7 +24,6 @@
   import ResetModal from '../modals/ResetModal.svelte';
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
-  import MultiCherryPickModal from '../modals/MultiCherryPickModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import type { Commit, CommitGraphData } from '../../lib/types';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -231,8 +230,9 @@
   let showRebaseModal = $state(false);
   let rebaseTarget = $state('');
 
-  let showCherryPickModal = $state(false);
-  let cherryPickTarget = $state('');
+  // Commits to cherry-pick (oldest→newest): one from the commit menu, or the
+  // multi-selection. Both open the same modal.
+  let cherryPickTargets = $state<string[] | null>(null);
 
   let showRevertModal = $state(false);
   let revertTarget = $state('');
@@ -244,7 +244,6 @@
   // Squash selected commits: the validated chain (oldest→newest) when open.
   let squashChain = $state<Commit[] | null>(null);
   // Multi cherry-pick: the selected hashes (oldest→newest) when the modal is open.
-  let multiCherryPickTargets = $state<string[] | null>(null);
 
   // Interactive-rebase-from-selection state.
   // rebaseTargetBranches: candidates for the branch+dirty modal (branch pick needed).
@@ -300,9 +299,9 @@
   // after the synchronous menu onClose), so it must be ORed in directly here.
   const anyModalOpen = $derived(
     modalStore.anyOpen
-    || showResetModal || showRebaseModal || showCherryPickModal || showRevertModal || !!autosquashTarget
+    || showResetModal || showRebaseModal || !!cherryPickTargets || showRevertModal || !!autosquashTarget
     || showCheckoutCommitModal || showFastForwardModal || showPullAfterCheckoutModal || showWorktreeBlockedModal
-    || !!squashChain || !!multiCherryPickTargets || !!interactiveRebaseBase
+    || !!squashChain || !!interactiveRebaseBase
     || !!rebaseTargetBranches || !!rebaseDirtyBranch,
   );
   $effect(() => {
@@ -936,7 +935,7 @@
       }
       multiItems.push({
         label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-        action: () => { multiCherryPickTargets = orderedOldestFirst; },
+        action: () => { cherryPickTargets = orderedOldestFirst; },
       });
       multiItems.push({ separator: true, label: '', action: () => {} });
       multiItems.push({
@@ -1244,7 +1243,7 @@
           label: t('graph.checkoutCommit'),
           action: () => checkoutCommitDetachedHead(commit.hash),
         },
-        { label: t('graph.cherryPickCommit'), action: () => { cherryPickTarget = commit.hash; showCherryPickModal = true; } },
+        { label: t('graph.cherryPickCommit'), action: () => { cherryPickTargets = [commit.hash]; } },
         { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
       ]);
 
@@ -2005,12 +2004,27 @@
   />
 {/if}
 
-{#if showCherryPickModal}
+{#if cherryPickTargets}
   <CherryPickModal
-    commit={cherryPickTarget}
+    commits={cherryPickTargets.map(hash => {
+      const c = commitStore.getCommit(hash);
+      return { hash, abbreviatedHash: c?.abbreviatedHash ?? hash.slice(0, 7), subject: c?.subject ?? '' };
+    })}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onClose={() => { showCherryPickModal = false; contextMenuHash = null; }}
-    onCherryPick={({ noCommit, pushAfter }) => { showCherryPickModal = false; contextMenuHash = null; vscode.postMessage({ type: 'cherryPick', payload: { commit: cherryPickTarget, noCommit, pushAfter } }); }}
+    onClose={() => { cherryPickTargets = null; contextMenuHash = null; }}
+    onCherryPick={({ noCommit, pushAfter }) => {
+      // Snapshot the $state proxy into a plain array — posting the proxy
+      // directly throws DataCloneError and the message silently never sends.
+      const commits = [...cherryPickTargets!];
+      cherryPickTargets = null;
+      contextMenuHash = null;
+      if (commits.length > 1) {
+        uiStore.exitMultiSelect();
+        vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], commits, noCommit, pushAfter } });
+      } else {
+        vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], noCommit, pushAfter } });
+      }
+    }}
   />
 {/if}
 
@@ -2050,23 +2064,6 @@
     hasPushedCommits={!!branchStore.currentBranch?.upstream
       && squashChain.some(c => !currentBranchLocalOnly.has(c.hash))}
     onClose={() => { squashChain = null; uiStore.exitMultiSelect(); contextMenuHash = null; }}
-  />
-{/if}
-
-{#if multiCherryPickTargets}
-  <MultiCherryPickModal
-    commits={multiCherryPickTargets}
-    branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onClose={() => { multiCherryPickTargets = null; contextMenuHash = null; }}
-    onCherryPick={({ noCommit, pushAfter }) => {
-      // Snapshot the $state proxy into a plain array — posting the proxy
-      // directly throws DataCloneError and the message silently never sends.
-      const commits = [...multiCherryPickTargets!];
-      multiCherryPickTargets = null;
-      contextMenuHash = null;
-      uiStore.exitMultiSelect();
-      vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], commits, noCommit, pushAfter } });
-    }}
   />
 {/if}
 

@@ -1314,6 +1314,25 @@ export class GitService {
     const truncated = commitList.length > PROBE_LIMIT;
     const commits = commitList.slice(0, PROBE_LIMIT);
 
+    return this.predictSequentialConflicts(onto, commits, truncated);
+  }
+
+  /**
+   * Predicts conflicts for cherry-picking `commits` (oldest→newest) onto HEAD,
+   * replaying them in order the way `git cherry-pick a b c` applies them, so a
+   * commit that builds on an earlier selected one isn't flagged. Probes at most
+   * 20 commits (`truncated` says so).
+   */
+  async predictCherryPickConflicts(commits: string[]): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
+    for (const c of commits) this.assertSafeRef(c, 'merge-tree');
+    if (commits.length === 0) return { hasConflict: false, files: [] };
+    const PROBE_LIMIT = 20;
+    return this.predictSequentialConflicts('HEAD', commits.slice(0, PROBE_LIMIT), commits.length > PROBE_LIMIT);
+  }
+
+  /** Replays `commits` onto `onto` one by one with merge-tree and reports the
+   *  first conflicting commit's files. Shared by rebase and cherry-pick. */
+  private async predictSequentialConflicts(onto: string, commits: string[], truncated: boolean): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
     // Replay each commit sequentially onto an accumulating tree, mirroring how
     // a real rebase applies commits one after another. The key is *chaining*:
     // merge-tree --write-tree prints the merged tree OID, which we feed as the

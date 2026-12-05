@@ -339,6 +339,44 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
+  describe('predictCherryPickConflicts', () => {
+    // topic: add f.txt, then edit it. Picking only the edit onto main (which
+    // never had f.txt) is a modify/delete conflict; picking both in order is not.
+    function setupTopic(): { add: string; edit: string } {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'add f', { 'f.txt': 'one\n' });
+      const add = head(repo.path);
+      commit(repo.path, 'edit f', { 'f.txt': 'two\n' });
+      const edit = head(repo.path);
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main work', { 'm.txt': 'm\n' });
+      return { add, edit };
+    }
+
+    it('replays the selection in order, so a commit building on an earlier one is clean', async () => {
+      const { add, edit } = setupTopic();
+      expect(await svc.predictCherryPickConflicts([add, edit])).toEqual({ hasConflict: false, files: [], truncated: false });
+    });
+
+    it('flags a commit whose prerequisite is not picked', async () => {
+      const { edit } = setupTopic();
+      const result = await svc.predictCherryPickConflicts([edit]);
+      expect(result.hasConflict).toBe(true);
+      expect(result.files).toEqual(['f.txt']);
+    });
+
+    it('detects a conflict with HEAD for a single commit', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'topic edit', { 'a.txt': 'topic\n' });
+      const pick = head(repo.path);
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main edit', { 'a.txt': 'main\n' });
+      expect((await svc.predictCherryPickConflicts([pick])).files).toEqual(['a.txt']);
+    });
+  });
+
   describe('predictRebaseConflicts', () => {
     it('detects conflict when topic edits same file as base advanced', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
