@@ -105,8 +105,8 @@ describe('readLoadMoreCommitCount', () => {
 describe('readAutoLoadHistory', () => {
   beforeEach(() => { h.values = {}; });
 
-  it('defaults to false when unset (manual "Load more" button preserved)', () => {
-    expect(readAutoLoadHistory()).toBe(false);
+  it('defaults to true when unset', () => {
+    expect(readAutoLoadHistory()).toBe(true);
   });
 
   it('returns true when explicitly enabled', () => {
@@ -119,8 +119,8 @@ describe('readAutoLoadHistory', () => {
     expect(readAutoLoadHistory()).toBe(false);
   });
 
-  it('falls back to false for a non-boolean value', () => {
-    h.values.autoLoadHistory = 'yes';
-    expect(readAutoLoadHistory()).toBe(false);
+  it('falls back to the default (true) for a non-boolean value', () => {
+    h.values.autoLoadHistory = 'no';
+    expect(readAutoLoadHistory()).toBe(true);
   });
 });

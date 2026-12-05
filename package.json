@@ -411,8 +411,8 @@
         },
         "gitGraphPlus.autoLoadHistory": {
           "type": "boolean",
-          "default": false,
-          "markdownDescription": "Automatically load the next chunk of history when you scroll near the bottom of the graph, instead of clicking **Load more commits** each time. The button remains available."
+          "default": true,
+          "markdownDescription": "Automatically load the next chunk of history when you scroll near the bottom of the graph, instead of clicking **Load more commits** each time. Turn off to load only on button click. The button remains available."
         },
         "gitGraphPlus.interactiveRebase.mode": {
           "type": "string",
