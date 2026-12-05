@@ -69,18 +69,19 @@
   <div class="modal-context-card">
     <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-    {#if remotes.length > 1}
-      <i class="codicon codicon-cloud" style="color: var(--text-secondary);"></i>
+    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{targetLabel(selectedRemote)}</span></span>
+  </div>
+  {#if remotes.length > 1}
+    <div class="modal-form-group">
+      <div class="modal-field-label">{t('push.remote')}</div>
       <ColorSelect
-        options={remotes.map(r => ({ value: r.name, label: targetLabel(r.name), color: '' }))}
+        options={remotes.map(r => ({ value: r.name, label: r.name, color: '', flag: hasUpstream && r.name === upstreamRemote ? t('push.upstreamTag') : undefined }))}
         value={selectedRemote}
         onChange={(v) => { selectedRemote = v; }}
         showDot={false}
       />
-    {:else}
-      <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{targetLabel(selectedRemote)}</span></span>
-    {/if}
-  </div>
+    </div>
+  {/if}
   {#if !toUpstream}
     <div class="modal-form-group">
       <label class="modal-checkbox">

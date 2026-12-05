@@ -101,6 +101,7 @@ export const en: Record<string, string> = {
   'manageRemotes.nameInvalid': 'Remote names cannot contain spaces or start with "-".',
   'push.setUpstreamTo': 'Set as upstream (track {target})',
   'push.upstreamTag': 'upstream',
+  'push.remote': 'Remote',
 
   // Stash modal
   'stash.title': 'Stash Changes',

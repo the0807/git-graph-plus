@@ -101,6 +101,7 @@ export const ko: Record<string, string> = {
   'manageRemotes.nameInvalid': '리모트 이름에는 공백을 넣을 수 없고 "-"로 시작할 수 없습니다.',
   'push.setUpstreamTo': 'upstream으로 설정 ({target} 추적)',
   'push.upstreamTag': 'upstream',
+  'push.remote': '리모트',
 
   // Stash modal
   'stash.title': '변경 사항 Stash',

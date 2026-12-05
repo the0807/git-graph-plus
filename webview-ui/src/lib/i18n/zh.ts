@@ -101,6 +101,7 @@ export const zh: Record<string, string> = {
   'manageRemotes.nameInvalid': '远程仓库名称不能包含空格，也不能以 "-" 开头。',
   'push.setUpstreamTo': '设为 upstream（跟踪 {target}）',
   'push.upstreamTag': 'upstream',
+  'push.remote': '远程仓库',
 
   // Stash modal
   'stash.title': '储藏更改',

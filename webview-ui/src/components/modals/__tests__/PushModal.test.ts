@@ -174,16 +174,26 @@ describe('PushModal — choosing a remote (#68)', () => {
   async function pickRemote(container: HTMLElement, name: string) {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
     const option = Array.from(container.querySelectorAll<HTMLElement>('.color-select-option'))
-      .find(o => (o.textContent ?? '').includes(`${name}/`));
+      .find(o => (o.querySelector('.label')?.textContent ?? o.textContent ?? '').trim().startsWith(name));
     expect(option).toBeDefined();
     await fireEvent.click(option!);
   }
 
-  it('shows a remote selector even when the branch already tracks an upstream', () => {
+  it('keeps the target pill in the card and puts the remote selector below it', async () => {
     const { container } = render(PushModal, multi);
     const card = container.querySelector('.modal-context-card')!;
-    expect(card.textContent).toContain('origin/main');
-    expect(card.querySelector('.modal-pill--target')).toBeNull();
+    expect(card.querySelector('.modal-pill--target')!.textContent).toContain('origin/main');
+    expect(card.querySelector('.color-select')).toBeNull();
+    expect(container.querySelector('.modal-form-group .color-select')).not.toBeNull();
+
+    // The pill follows the selection.
+    await pickRemote(container, 'gitlab');
+    expect(card.querySelector('.modal-pill--target')!.textContent).toContain('gitlab/main');
+  });
+
+  it('has no remote selector with a single remote', () => {
+    const { container } = render(PushModal, baseProps);
+    expect(container.querySelector('.color-select')).toBeNull();
   });
 
   it('defaults to the upstream remote even when initialRemote differs', async () => {
