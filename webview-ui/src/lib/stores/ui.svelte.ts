@@ -1,6 +1,6 @@
 import type { InteractiveRebaseMode } from '../types';
 
-export const BOTTOM_PANEL_DEFAULT_RATIO = 0.35;
+export const BOTTOM_PANEL_DEFAULT_RATIO = 0.5;
 export const BOTTOM_PANEL_MIN_RATIO = 0.2;
 export const BOTTOM_PANEL_MAX_RATIO = 0.7;
 
@@ -20,12 +20,14 @@ class UiStore {
   pinnedHash = $state<string | null>(null);
   // One-shot request for the commit details panel to open a given tab (e.g.
   // Changes for a sidebar stash click). CommitDetails applies and clears it.
-  detailsTabRequest = $state<'commit' | 'changes' | null>(null);
+  // Carries the commit it is for: the selection may land before or after the
+  // request (async reveal), and it must override that commit's default tab.
+  detailsTabRequest = $state<{ hash: string; tab: 'commit' | 'changes' } | null>(null);
   // Mirrors workbench.tree.indent / renderIndentGuides so the details file tree
   // indents and draws guides like VS Code's own trees.
   treeIndent = $state(8);
   treeIndentGuides = $state<'none' | 'onHover' | 'always'>('onHover');
-  bottomPanelHeight = $state(250);
+  bottomPanelRatio = $state(BOTTOM_PANEL_DEFAULT_RATIO);
   showBottomPanel = $state(true);
   sidebarWidth = $state(220);
   errorMessage = $state<string | null>(null);
@@ -38,6 +40,8 @@ class UiStore {
   // Issue #61: when true, scrolling near the bottom of the graph fetches the
   // next chunk automatically. On by default; the extension posts the setting.
   autoLoadHistory = $state(true);
+  // gitGraphPlus.commitDetails.defaultTab (#72): tab a newly selected commit opens on.
+  commitDetailsDefaultTab = $state<'commit' | 'changes'>('commit');
   // Issue #64: graph also shows commits only the reflog remembers (dimmed).
   // Mirrors gitGraphPlus.showReflogCommits, which the extension posts.
   showReflogCommits = $state(false);

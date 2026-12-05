@@ -18,7 +18,7 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import FileDiffView from './FileDiffView.svelte';
@@ -195,21 +195,12 @@
   // passed to FileDiffView and the tree's "Reverse File" action.
   const canReverseInThisView = $derived(!!commit && stashIndex === null);
 
-  let filesPanelWidth = $state(240);
+  let filesPanelWidth = $state(300);
   let isResizing = $state(false);
   let resizeStartX = 0;
   let resizeStartWidth = 0;
   // svelte-ignore state_referenced_locally
-  let activeTab = $state<'commit' | 'changes'>(commit ? 'commit' : 'changes');
-
-  // Apply a one-shot tab request (sidebar stash click opens on Changes).
-  $effect(() => {
-    const req = uiStore.detailsTabRequest;
-    if (req) {
-      activeTab = req;
-      uiStore.detailsTabRequest = null;
-    }
-  });
+  let activeTab = $state<'commit' | 'changes'>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
   let uncommittedTab = $state<'staged' | 'unstaged'>('staged');
 
   let activeHash = $state('');
@@ -290,12 +281,41 @@
         activeTab = 'changes';
         vscode.postMessage({ type: 'getUncommittedDiff' });
       } else if (hash) {
+        // A pending tab request for this commit wins; a stash opens on its
+        // changes (as from the sidebar); otherwise
+        // gitGraphPlus.commitDetails.defaultTab (#72). Untracked so changing
+        // the setting doesn't yank the tab of the commit already on screen.
+        const req = untrack(() => uiStore.detailsTabRequest);
+        if (req && sameCommit(req.hash, hash)) {
+          activeTab = req.tab;
+          uiStore.detailsTabRequest = null;
+        } else if (untrack(() => stashIndex) !== null) {
+          activeTab = 'changes';
+        } else {
+          activeTab = untrack(() => uiStore.commitDetailsDefaultTab);
+        }
         vscode.postMessage({ type: 'getCommitDiff', payload: { hash } });
         vscode.postMessage({ type: 'getLfsFiles' });
         vscode.postMessage({ type: 'getCommitSignature', payload: { hash } });
       }
     }
   });
+
+  // Apply a one-shot tab request (sidebar stash click opens on Changes) when
+  // its commit is already shown; otherwise the selection effect above picks
+  // it up once that commit is selected.
+  $effect(() => {
+    const req = uiStore.detailsTabRequest;
+    if (req && activeHash && sameCommit(req.hash, activeHash)) {
+      activeTab = req.tab;
+      uiStore.detailsTabRequest = null;
+    }
+  });
+
+  // Hashes may arrive abbreviated on one side.
+  function sameCommit(a: string, b: string): boolean {
+    return a.startsWith(b) || b.startsWith(a);
+  }
 
   // Compare mode keeps activeHash === '' across successive comparisons, so the
   // hash-based reset above never fires when the user switches compare target.
@@ -486,7 +506,28 @@
       return nodes;
     }
 
-    return sortTree(root.children);
+    function compactDirectoryChains(nodes: FileTreeNode[]): FileTreeNode[] {
+      return nodes.map((node) => {
+        if (node.isFile) return node;
+
+        const names = [node.name];
+        let current = node;
+        while (true) {
+          const onlyChild = current.children.length === 1 ? current.children[0] : undefined;
+          if (!onlyChild || onlyChild.isFile) break;
+          current = onlyChild;
+          names.push(current.name);
+        }
+
+        return {
+          ...current,
+          name: names.join('/'),
+          children: compactDirectoryChains(current.children),
+        };
+      });
+    }
+
+    return compactDirectoryChains(sortTree(root.children));
   }
 
   // All changed-file paths under a tree node (the node itself if it's a file).

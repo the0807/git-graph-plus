@@ -182,6 +182,11 @@
         "icon": "$(gear)"
       },
       {
+        "command": "gitGraphPlus.openRemoteInBrowser",
+        "title": "%command.openRemoteInBrowser%",
+        "icon": "$(link-external)"
+      },
+      {
         "command": "gitGraphPlus.removeRemote",
         "title": "%command.removeRemote%"
       }
@@ -335,6 +340,16 @@
           "group": "2_danger@1"
         },
         {
+          "command": "gitGraphPlus.openRemoteInBrowser",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote",
+          "group": "inline"
+        },
+        {
+          "command": "gitGraphPlus.openRemoteInBrowser",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote",
+          "group": "1_remote@0"
+        },
+        {
           "command": "gitGraphPlus.manageRemotes",
           "when": "view == gitGraphPlus.remotes && viewItem == remote",
           "group": "1_remote@1"
@@ -442,6 +457,19 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "Also show commits that only the reflog remembers (e.g. the originals left behind by a rebase, amend or reset) in the graph, dimmed. Covers the `HEAD` and local branch reflogs and applies only while no source or branch filter is active. Can also be toggled from the graph's search bar."
+        },
+        "gitGraphPlus.commitDetails.defaultTab": {
+          "type": "string",
+          "enum": [
+            "commit",
+            "changes"
+          ],
+          "enumDescriptions": [
+            "Open the commit's details (message, author, signature)",
+            "Open the commit's changed files and diff"
+          ],
+          "default": "commit",
+          "markdownDescription": "Tab the commit details panel opens on when you select a commit. Uncommitted changes always open on **Changes**."
         },
         "gitGraphPlus.interactiveRebase.mode": {
           "type": "string",

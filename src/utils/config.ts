@@ -51,6 +51,18 @@ export function readAutoLoadHistory(): boolean {
   return typeof raw === 'boolean' ? raw : DEFAULT_AUTO_LOAD_HISTORY;
 }
 
+export type CommitDetailsTab = 'commit' | 'changes';
+
+/**
+ * Reads `gitGraphPlus.commitDetails.defaultTab` — the tab the details panel
+ * opens on when a commit is selected (issue #72). Anything but `'changes'`
+ * falls back to the default, `'commit'`.
+ */
+export function readCommitDetailsDefaultTab(): CommitDetailsTab {
+  const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('commitDetails.defaultTab', 'commit');
+  return raw === 'changes' ? 'changes' : 'commit';
+}
+
 /**
  * Reads `gitGraphPlus.showReflogCommits` — whether the graph also shows
  * commits only the HEAD/local-branch reflogs remember (issue #64). Off by

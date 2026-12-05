@@ -10,9 +10,10 @@
     onAdd: (name: string, url: string) => void;
     onRemove: (name: string) => void;
     onSetUrl: (name: string, url: string) => void;
+    onOpenInBrowser: (name: string) => void;
   }
 
-  let { remotes, onClose, onAdd, onRemove, onSetUrl }: Props = $props();
+  let { remotes, onClose, onAdd, onRemove, onSetUrl, onOpenInBrowser }: Props = $props();
 
   // Any git host works (GitHub, GitLab, Bitbucket, self-hosted, ...): a remote
   // is just a name + URL, and auth goes through the user's git credentials.
@@ -88,6 +89,9 @@
                 <i class="codicon codicon-close"></i>
               </button>
             {:else}
+              <button class="remote-btn" onclick={() => onOpenInBrowser(remote.name)} aria-label={t('manageRemotes.openInBrowser')} use:tooltip={t('manageRemotes.openInBrowser')}>
+                <i class="codicon codicon-link-external"></i>
+              </button>
               <button class="remote-btn" onclick={() => startEdit(remote)} aria-label={t('manageRemotes.editUrl')} use:tooltip={t('manageRemotes.editUrl')}>
                 <i class="codicon codicon-edit"></i>
               </button>

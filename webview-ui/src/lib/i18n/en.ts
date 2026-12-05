@@ -94,6 +94,7 @@ export const en: Record<string, string> = {
   'manageRemotes.empty': 'No remotes configured.',
   'manageRemotes.addSection': 'Add a remote',
   'manageRemotes.editUrl': 'Edit URL',
+  'manageRemotes.openInBrowser': 'Open in Browser',
   'manageRemotes.save': 'Save',
   'manageRemotes.remove': 'Remove remote',
   'manageRemotes.confirmRemove': 'Remove?',

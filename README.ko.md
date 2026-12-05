@@ -189,6 +189,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | `gitGraphPlus.loadMoreCommitCount`     | `50`          | **Load more commits** 클릭당 추가로 가져올 커밋 수    |
 | `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프 하단 근처로 스크롤하면 커밋을 자동으로 더 불러오기 |
 | `gitGraphPlus.showReflogCommits`       | `false`       | reflog에만 남은 커밋(rebase 전 원본 등)도 흐리게 표시, 그래프 검색바에서도 전환 가능 |
+| `gitGraphPlus.commitDetails.defaultTab` | `commit`     | 커밋 선택 시 상세 패널에서 먼저 열 탭 (`commit`, `changes`) |
 | `gitGraphPlus.locale`                  | `auto`        | UI 언어 (`auto`, `en`, `ko`, `zh-cn`)                 |
 | `gitGraphPlus.graphSortOrder`          | `topological` | 커밋 정렬 순서 (`topological`, `date`, `author-date`) |
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase 모드 (`ui` 시각적 편집기, `classic` 터미널에서 `git rebase -i`) |

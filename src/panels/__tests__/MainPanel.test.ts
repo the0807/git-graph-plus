@@ -26,6 +26,9 @@ const H = vi.hoisted(() => {
     getConflictFiles: vi.fn(async () => []),
     getOperationState: vi.fn(async () => ({ type: null })),
     getRemoteUrl: vi.fn(async () => ''),
+    getReflog: vi.fn(async () => ({ entries: [], hasMore: false })),
+    statsCommitsByAuthor: vi.fn(async () => []),
+    statsCommitsByWeekdayHour: vi.fn(async () => []),
     stashSave: vi.fn(async () => {}),
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
@@ -52,6 +55,7 @@ const H = vi.hoisted(() => {
     // Scopes reported by inspect(): which levels define a key.
     configScopes: {} as Record<string, { workspaceValue?: unknown; workspaceFolderValue?: unknown }>,
     configUpdate: vi.fn(async (_k: string, _v: unknown, _t: unknown) => {}),
+    gitApiRepos: [] as string[],
   };
 });
 
@@ -100,13 +104,28 @@ vi.mock('vscode', () => {
       fs: { writeFile: vi.fn(async () => {}) },
     },
     commands: { executeCommand: vi.fn() },
-    extensions: { all: [] },
+    extensions: {
+      all: [],
+      getExtension: vi.fn((id: string) => {
+        if (id !== 'vscode.git') return undefined;
+        const extensionExports = {
+          getAPI: () => ({
+            repositories: H.gitApiRepos.map(repoPath => ({ rootUri: { fsPath: repoPath } })),
+          }),
+        };
+        return {
+          isActive: true,
+          exports: extensionExports,
+          activate: vi.fn(async () => extensionExports),
+        };
+      }),
+    },
     l10n: { t: (k: string) => k },
-    env: { language: 'en', clipboard: { writeText: vi.fn() } },
+    env: { language: 'en', clipboard: { writeText: vi.fn() }, openExternal: vi.fn(async () => true) },
     Uri: {
       joinPath: () => ({}),
       file: (p: string) => ({ fsPath: p, with(o: object) { return { ...this, ...o }; } }),
-      parse: () => ({ with: () => ({}) }),
+      parse: (s: string) => ({ toString: () => s, with: () => ({}) }),
     },
     ViewColumn: { One: 1 },
     ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
@@ -126,6 +145,7 @@ vi.mock('../../services/file-icon-theme', () => ({
 
 import { MainPanel } from '../MainPanel';
 import { GitError } from '../../git/git-service';
+import { RepoDiscoveryService } from '../../services/repo-discovery';
 
 const extUri = { fsPath: '/ext' } as unknown as import('vscode').Uri;
 
@@ -154,6 +174,9 @@ beforeEach(() => {
   H.git.getOperationState.mockResolvedValue({ type: null });
   H.git.getConflictFiles.mockResolvedValue([]);
   H.git.getRemoteUrl.mockResolvedValue('');
+  H.git.getReflog.mockResolvedValue({ entries: [], hasMore: false });
+  H.git.statsCommitsByAuthor.mockResolvedValue([]);
+  H.git.statsCommitsByWeekdayHour.mockResolvedValue([]);
   H.git.showCommitDiff.mockResolvedValue([]);
   H.git.fileExistsAtRef.mockResolvedValue(true);
   H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
@@ -162,6 +185,7 @@ beforeEach(() => {
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   H.config = {};
   H.configScopes = {};
+  H.gitApiRepos = [];
   (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
   MainPanel.createOrShow(extUri, '/repo');
 });
@@ -191,6 +215,10 @@ describe('MainPanel construction', () => {
 
   it('posts the auto-load-history setting on init (default on)', () => {
     expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
+  });
+
+  it('posts the commit details default tab on init (default commit)', () => {
+    expect(postedOfType('setCommitDetailsDefaultTab').at(-1)?.payload).toEqual({ tab: 'commit' });
   });
 });
 
@@ -237,6 +265,15 @@ describe('MainPanel LFS data (issue #70)', () => {
 });
 
 describe('MainPanel message routing', () => {
+  it('openRemoteInBrowser opens the remote\'s repository page', async () => {
+    const vscode = await import('vscode');
+    H.git.getRemoteUrl.mockResolvedValue('git@github.com:acme/widgets.git');
+    await dispatch({ type: 'openRemoteInBrowser', payload: { remote: 'origin' } });
+    expect(H.git.getRemoteUrl).toHaveBeenCalledWith('origin');
+    const opened = (vscode.env.openExternal as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0];
+    expect(String(opened)).toBe('https://github.com/acme/widgets');
+  });
+
   it('setRemoteUrl routes to GitService and reports completion', async () => {
   await dispatch({ type: 'setRemoteUrl', payload: { name: 'gitlab', url: 'git@gitlab.com:a/b.git' } });
   expect(H.git.setRemoteUrl).toHaveBeenCalledWith('gitlab', 'git@gitlab.com:a/b.git');
@@ -354,6 +391,23 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(data.payload).toHaveProperty('worktrees');
   });
 
+  it('includes repositories already discovered by VS Code Git in the repo list scan', async () => {
+    H.gitApiRepos = ['/workspace/apps/deep/repo-b'];
+    H.repos = [
+      { path: '/repo', name: 'repo', type: 'root' },
+      { path: '/workspace/apps/deep/repo-b', name: 'repo-b', type: 'root' },
+    ];
+
+    await dispatch({ type: 'getRepoList' });
+
+    expect(RepoDiscoveryService.discoverRepos).toHaveBeenLastCalledWith(
+      expect.arrayContaining(['/workspace/apps/deep/repo-b']),
+    );
+    const data = postedOfType('repoList').at(-1)!;
+    const repoPaths = (data.payload!.repos as Array<{ path: string }>).map(repo => repo.path);
+    expect(repoPaths).toContain('/workspace/apps/deep/repo-b');
+  });
+
   it('getCommitDiff posts the file list for the commit', async () => {
     H.git.showCommitFiles.mockResolvedValue([{ path: 'a.ts', status: 'M' }]);
     await dispatch({ type: 'getCommitDiff', payload: { hash: 'h1' } });
@@ -379,6 +433,18 @@ it('getLog fetches log + branches and posts logData', async () => {
     await new Promise(r => setTimeout(r, 0)); // let sendRepoList populate cachedRepos
     await dispatch({ type: 'switchRepo', payload: { path: '/somewhere/else' } });
     expect(postedOfType('error').length).toBeGreaterThan(0);
+  });
+
+  it('notifies repo-bound tabs when switching repositories', async () => {
+    H.repos = [
+      { path: '/repo', name: 'repo', type: 'root' },
+      { path: '/repo-b', name: 'repo-b', type: 'nested' },
+    ];
+    await dispatch({ type: 'getRepoList' });
+
+    await dispatch({ type: 'switchRepo', payload: { path: '/repo-b' } });
+
+    expect(postedOfType('repoChanged').some(m => m.payload?.what === 'repo')).toBe(true);
   });
 });
 
@@ -547,6 +613,48 @@ describe('MainPanel orchestration logic', () => {
     expect(lastCommits.map(c => c.hash)).toEqual(['bbbbbbb2']);
     // The foreign commit from the old repo must never reach the webview.
     expect(logs.some(l => (l.payload!.commits as Array<{ hash: string }>).some(c => c.hash === 'aaaaaaa1'))).toBe(false);
+  });
+
+  it('discards stale reflog and stats responses from the previous repo after switching repos', async () => {
+    H.repos = [
+      { path: '/repo', name: 'repo', type: 'root' },
+      { path: '/repo-b', name: 'repo-b', type: 'nested' },
+    ];
+    await dispatch({ type: 'getRepoList' });
+
+    let resolveOldReflog!: (v: unknown) => void;
+    let resolveOldAuthors!: (v: unknown) => void;
+    let resolveOldHours!: (v: unknown) => void;
+
+    H.git.getReflog
+      .mockImplementationOnce(() => new Promise(r => { resolveOldReflog = r as (v: unknown) => void; }))
+      .mockResolvedValue({ entries: [{ hash: 'bbbbbbb2', shortHash: 'bbbbbbb', selector: 'HEAD@{0}', message: 'commit: new', date: '', dangling: false }], hasMore: false });
+    H.git.statsCommitsByAuthor
+      .mockImplementationOnce(() => new Promise(r => { resolveOldAuthors = r as (v: unknown) => void; }))
+      .mockResolvedValue([{ author: 'New', email: 'new@example.com', count: 1 }]);
+    H.git.statsCommitsByWeekdayHour
+      .mockImplementationOnce(() => new Promise(r => { resolveOldHours = r as (v: unknown) => void; }))
+      .mockResolvedValue([{ weekday: 1, hour: 9, count: 1 }]);
+
+    const pOldReflog = dispatch({ type: 'getReflog', payload: {} });
+    const pOldStats = dispatch({ type: 'getStats' });
+
+    await dispatch({ type: 'switchRepo', payload: { path: '/repo-b' } });
+    await dispatch({ type: 'getReflog', payload: {} });
+    await dispatch({ type: 'getStats' });
+
+    resolveOldReflog({ entries: [{ hash: 'aaaaaaa1', shortHash: 'aaaaaaa', selector: 'HEAD@{0}', message: 'commit: old', date: '', dangling: false }], hasMore: false });
+    resolveOldAuthors([{ author: 'Old', email: 'old@example.com', count: 1 }]);
+    resolveOldHours([{ weekday: 0, hour: 0, count: 1 }]);
+    await Promise.all([pOldReflog, pOldStats]);
+
+    const reflogs = postedOfType('reflogData');
+    expect(reflogs.some(m => (m.payload!.entries as Array<{ hash: string }>).some(e => e.hash === 'aaaaaaa1'))).toBe(false);
+    expect((reflogs.at(-1)!.payload!.entries as Array<{ hash: string }>)[0].hash).toBe('bbbbbbb2');
+
+    const stats = postedOfType('statsData');
+    expect(stats.some(m => (m.payload!.byAuthor as Array<{ author: string }>).some(a => a.author === 'Old'))).toBe(false);
+    expect((stats.at(-1)!.payload!.byAuthor as Array<{ author: string }>)[0].author).toBe('New');
   });
 
   it('refreshAll applies the saved filter before the first getLog so it does not flash the full unfiltered graph', async () => {

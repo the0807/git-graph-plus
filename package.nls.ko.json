@@ -25,5 +25,6 @@
   "command.addWorktree": "Worktree 추가",
   "command.pruneWorktrees": "Worktree 정리",
   "command.manageRemotes": "리모트 관리",
-  "command.removeRemote": "리모트 제거"
+  "command.removeRemote": "리모트 제거",
+  "command.openRemoteInBrowser": "브라우저에서 열기"
 }

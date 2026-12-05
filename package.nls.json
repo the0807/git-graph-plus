@@ -25,5 +25,6 @@
   "command.addWorktree": "Add Worktree",
   "command.pruneWorktrees": "Prune Worktrees",
   "command.manageRemotes": "Manage Remotes",
-  "command.removeRemote": "Remove Remote"
+  "command.removeRemote": "Remove Remote",
+  "command.openRemoteInBrowser": "Open in Browser"
 }

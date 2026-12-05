@@ -11,7 +11,7 @@ const remotes = [
 ];
 
 function props(overrides: Record<string, unknown> = {}) {
-  return { remotes, onClose: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn(), onSetUrl: vi.fn(), ...overrides };
+  return { remotes, onClose: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn(), onSetUrl: vi.fn(), onOpenInBrowser: vi.fn(), ...overrides };
 }
 
 function row(container: HTMLElement, name: string): HTMLElement {
@@ -94,7 +94,7 @@ describe('ManageRemotesModal', () => {
   it('editing a URL sends setRemoteUrl only when it changed', async () => {
     const onSetUrl = vi.fn();
     const { container } = render(ManageRemotesModal, props({ onSetUrl }));
-    const editBtn = () => row(container, 'origin').querySelectorAll<HTMLButtonElement>('.remote-btn')[0];
+    const editBtn = () => row(container, 'origin').querySelector('.codicon-edit')!.closest('button')!;
 
     // Unchanged URL: saving is a no-op.
     await fireEvent.click(editBtn());
@@ -115,11 +115,18 @@ describe('ManageRemotesModal', () => {
     const onClose = vi.fn();
     const onSetUrl = vi.fn();
     const { container } = render(ManageRemotesModal, props({ onClose, onSetUrl }));
-    await fireEvent.click(row(container, 'origin').querySelectorAll<HTMLButtonElement>('.remote-btn')[0]);
+    await fireEvent.click(row(container, 'origin').querySelector('.codicon-edit')!.closest('button')!);
     const input = row(container, 'origin').querySelector<HTMLInputElement>('.remote-edit-input')!;
     await fireEvent.keyDown(input, { key: 'Escape' });
     expect(row(container, 'origin').querySelector('.remote-edit-input')).toBeNull();
     expect(onSetUrl).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens the clicked remote in the browser', async () => {
+    const onOpenInBrowser = vi.fn();
+    const { container } = render(ManageRemotesModal, props({ onOpenInBrowser }));
+    await fireEvent.click(row(container, 'gitlab').querySelector('.codicon-link-external')!.closest('button')!);
+    expect(onOpenInBrowser).toHaveBeenCalledWith('gitlab');
   });
 });

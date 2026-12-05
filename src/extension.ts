@@ -15,6 +15,7 @@ import { RepoDiscoveryService } from './services/repo-discovery';
 import { samePath } from './utils/path';
 import { resolveDefaultWorktreePath } from './utils/worktree-path';
 import { readTimeoutMs } from './utils/config';
+import { openRemoteInBrowser } from './utils/open-remote';
 
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
@@ -491,6 +492,15 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
       MainPanel.showModalWithPanel(context.extensionUri, { modal: 'manageRemotes' });
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.openRemoteInBrowser', async (remoteItem) => {
+      const name: string | undefined = remoteItem?.remote?.name;
+      if (!name) return;
+      try {
+        await openRemoteInBrowser(activeGitService, name);
+      } catch (err) {
+        vscode.window.showErrorMessage((err as Error).message);
+      }
     }),
     vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem) => {
       const name: string | undefined = remoteItem?.remote?.name;

@@ -2,7 +2,15 @@
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { highlightLineSync, getHighlighter, ensureFileLanguage, ensureSyntaxTheme, activeShikiTheme, escapeHtml } from '../../lib/utils/highlighter';
+  import {
+    highlightLineSync,
+    highlightCodeLinesSync,
+    getHighlighter,
+    ensureFileLanguage,
+    ensureSyntaxTheme,
+    activeShikiTheme,
+    escapeHtml,
+  } from '../../lib/utils/highlighter';
   import { requestGrammar } from '../../lib/utils/grammar-request';
   import { syntaxStore } from '../../lib/stores/syntax.svelte';
   import ImageDiff from '../common/ImageDiff.svelte';
@@ -265,6 +273,7 @@
   });
 
   const MAX_HIGHLIGHT_LINES = 5000;
+  const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
 
   // Tracks the VS Code color theme so highlighting re-runs (with the matching
   // light/dark token colours) when the user switches themes mid-session.
@@ -300,6 +309,11 @@
     const fallbackTheme = shikiTheme;
     const userTheme = syntaxStore.theme;
     const languages = syntaxStore.languages;
+    const mode = diffMode;
+    const needsOldSide = needsHighlightedSide(visibleHunks, 'old', mode);
+    const needsNewSide = needsHighlightedSide(visibleHunks, 'new', mode);
+    const newPath = target.content?.newPath ?? target.newFile ?? target.file;
+    const oldPath = target.content?.oldPath ?? target.oldFile ?? target.file;
     // Yield to the event loop between chunks so a multi-thousand-line diff
     // doesn't freeze the panel. Each batch processes CHUNK_SIZE lines then
     // hands control back via a microtask.
@@ -308,13 +322,41 @@
     getHighlighter()
       .then(async h => {
         if (cancelled || diff !== target) return;
+        const theme = userTheme ? await ensureSyntaxTheme(h, userTheme) : fallbackTheme;
+        if (cancelled || diff !== target) return;
         // Grammars load on demand (the editor's grammar from an installed
-        // extension, else a bundled one); bail out to plain escaping when
-        // nothing can highlight this file, skipping a pointless full pass.
-        const lang = await ensureFileLanguage(h, target.file, languages, requestGrammar);
+        // extension, else a bundled one).
+        const fileLanguage = (path: string) => ensureFileLanguage(h, path, languages, requestGrammar);
+        if (target.content) {
+          // Whole-file pass: tokenizing each side in full keeps multi-line
+          // constructs (block comments, template strings) coloured correctly.
+          const oldLines = countSourceLines(target.content.oldText);
+          const newLines = countSourceLines(target.content.newText);
+          const linesToHighlight = (needsOldSide ? oldLines : 0) + (needsNewSide ? newLines : 0);
+          if (linesToHighlight <= MAX_FULL_FILE_HIGHLIGHT_LINES) {
+            const [oldLang, newLang] = await Promise.all([
+              needsOldSide ? fileLanguage(oldPath) : Promise.resolve(null),
+              needsNewSide ? fileLanguage(newPath) : Promise.resolve(null),
+            ]);
+            if (cancelled || diff !== target) return;
+            const newMap = new Map<string, string>();
+            if (oldLang) {
+              highlightCodeLinesSync(h, target.content.oldText, oldLang, theme)
+                .forEach((html, idx) => newMap.set(`old:${idx + 1}`, html));
+            }
+            if (newLang) {
+              highlightCodeLinesSync(h, target.content.newText, newLang, theme)
+                .forEach((html, idx) => newMap.set(`new:${idx + 1}`, html));
+            }
+            highlightedLines = newMap;
+            return;
+          }
+        }
+        // Per-line fallback; bail out to plain escaping when nothing can
+        // highlight this file, skipping a pointless full pass.
+        const lang = (await fileLanguage(newPath)) ?? (oldPath !== newPath ? await fileLanguage(oldPath) : null);
         if (cancelled || diff !== target) return;
         if (!lang) { highlightedLines = new Map(); return; }
-        const theme = userTheme ? await ensureSyntaxTheme(h, userTheme) : fallbackTheme;
         if (cancelled || diff !== target) return;
         const newMap = new Map<string, string>();
         const flat: Array<{ key: string; content: string }> = [];
@@ -342,7 +384,44 @@
     return () => { cancelled = true; };
   });
 
-  function getHighlighted(hunkStart: number, lineIdx: number, content: string): string {
+  function needsHighlightedSide(
+    hunks: DiffData['hunks'],
+    side: 'old' | 'new',
+    mode: 'inline' | 'side-by-side',
+  ): boolean {
+    for (const hunk of hunks) {
+      for (const line of hunk.lines) {
+        if (side === 'old') {
+          if (line.type === 'delete') return true;
+          if (mode === 'side-by-side' && line.type === 'context') return true;
+        } else if (line.type === 'add' || line.type === 'context') {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function countSourceLines(text: string): number {
+    if (!text) return 0;
+    const lines = text.split(/\r\n|\r|\n/);
+    return /(?:\r\n|\r|\n)$/.test(text) ? lines.length - 1 : lines.length;
+  }
+
+  function getHighlighted(
+    hunkStart: number,
+    lineIdx: number,
+    content: string,
+    line?: DiffData['hunks'][number]['lines'][number],
+    sideHint: 'old' | 'new' = 'new',
+  ): string {
+    if (line && diff.content) {
+      const side = line.type === 'delete' ? 'old' : line.type === 'add' ? 'new' : sideHint;
+      const lineNumber = side === 'old' ? line.oldLineNumber : line.newLineNumber;
+      if (lineNumber !== undefined) {
+        return highlightedLines.get(`${side}:${lineNumber}`) ?? escapeHtml(content);
+      }
+    }
     const key = `${hunkStart}-${lineIdx}`;
     return highlightedLines.get(key) ?? escapeHtml(content);
   }
@@ -425,7 +504,7 @@
                   <span class="line-prefix">{line.type === 'add' ? '+' : line.type === 'delete' ? '-' : ' '}</span>
                 </span>
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <span class="line-content" onmousedown={(e) => { if (e.button === 0) lineSel = null; }}>{@html getHighlighted(hunk.oldStart, lineIndex, line.content)}</span>
+                <span class="line-content" onmousedown={(e) => { if (e.button === 0) lineSel = null; }}>{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, line.type === 'delete' ? 'old' : 'new')}</span>
               </div>
             {/each}
           </div>
@@ -453,7 +532,7 @@
                   {#if line.type === 'context' || line.type === 'delete'}
                     <div class="diff-line diff-{line.type}">
                       <span class="line-num">{line.oldLineNumber ?? ''}</span>
-                      <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content)}</span>
+                      <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'old')}</span>
                     </div>
                   {:else}
                     <div class="diff-line diff-empty-line">
@@ -482,7 +561,7 @@
                   {#if line.type === 'context' || line.type === 'add'}
                     <div class="diff-line diff-{line.type}">
                       <span class="line-num">{line.newLineNumber ?? ''}</span>
-                      <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content)}</span>
+                      <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'new')}</span>
                     </div>
                   {:else}
                     <div class="diff-line diff-empty-line">

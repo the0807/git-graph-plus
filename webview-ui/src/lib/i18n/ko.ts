@@ -94,6 +94,7 @@ export const ko: Record<string, string> = {
   'manageRemotes.empty': '설정된 리모트가 없습니다.',
   'manageRemotes.addSection': '리모트 추가',
   'manageRemotes.editUrl': 'URL 수정',
+  'manageRemotes.openInBrowser': '브라우저에서 열기',
   'manageRemotes.save': '저장',
   'manageRemotes.remove': '리모트 제거',
   'manageRemotes.confirmRemove': '제거할까요?',

@@ -94,6 +94,7 @@ export const zh: Record<string, string> = {
   'manageRemotes.empty': '尚未配置远程仓库。',
   'manageRemotes.addSection': '添加远程仓库',
   'manageRemotes.editUrl': '编辑 URL',
+  'manageRemotes.openInBrowser': '在浏览器中打开',
   'manageRemotes.save': '保存',
   'manageRemotes.remove': '移除远程仓库',
   'manageRemotes.confirmRemove': '确认移除？',
