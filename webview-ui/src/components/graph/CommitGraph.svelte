@@ -1538,7 +1538,9 @@
       <div class="col-author">
         {#if commit.hash !== 'UNCOMMITTED'}
           <span class="author-id" use:tooltip={commit.author.email ? `${displayName(commit.author.name, commit.author.email)} <${commit.author.email}>` : commit.author.name}>
-            <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
+            {#if avatarStore.enabled}
+              <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
+            {/if}
             <span class="author-name truncate">{displayName(commit.author.name, commit.author.email)}</span>
           </span>
           {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}

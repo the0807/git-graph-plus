@@ -217,6 +217,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setShowSignatureStatus':
           uiStore.showSignatureStatus = msg.payload.enabled;
           break;
+        case 'setShowAvatars':
+          avatarStore.setEnabled(msg.payload.enabled);
+          break;
         case 'signatureStatuses':
           signatureStore.receive(msg.payload.statuses);
           break;

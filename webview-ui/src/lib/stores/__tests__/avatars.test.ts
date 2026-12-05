@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { avatarStore } from '../avatars.svelte';
 
 const TRANSPARENT_PIXEL =
@@ -55,5 +55,32 @@ describe('avatarStore', () => {
     const countAfterFirst = globalThis.__postedMessages.length;
     avatarStore.url('Sixth@Example.com ');
     expect(globalThis.__postedMessages.length).toBe(countAfterFirst);
+  });
+});
+
+describe('avatarStore — disabled (showAvatars off)', () => {
+  afterEach(() => {
+    avatarStore.setEnabled(true);
+  });
+
+  it('returns the transparent pixel and posts no getAvatar while disabled', () => {
+    avatarStore.setEnabled(false);
+    globalThis.__postedMessages = [];
+    expect(avatarStore.url('hidden@example.com')).toBe(TRANSPARENT_PIXEL);
+    expect(globalThis.__postedMessages.length).toBe(0);
+  });
+
+  it('resumes requesting and serving avatars after re-enabling', () => {
+    avatarStore.setEnabled(false);
+    globalThis.__postedMessages = [];
+    expect(avatarStore.url('resume@example.com')).toBe(TRANSPARENT_PIXEL);
+    expect(postedTypes()).not.toContain('getAvatar');
+
+    avatarStore.setEnabled(true);
+    expect(avatarStore.url('resume@example.com')).toBe(TRANSPARENT_PIXEL);
+    expect(postedTypes()).toContain('getAvatar');
+
+    avatarStore.receive('resume@example.com', 'data:image/png;base64,RESUMED');
+    expect(avatarStore.url('resume@example.com')).toBe('data:image/png;base64,RESUMED');
   });
 });

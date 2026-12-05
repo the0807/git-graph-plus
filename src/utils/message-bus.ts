@@ -179,6 +179,7 @@ export type ExtensionMessage =
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
+  | { type: 'setShowAvatars'; payload: { enabled: boolean } }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }
   | { type: 'setGraphColors'; payload: { colors: string[] } }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }

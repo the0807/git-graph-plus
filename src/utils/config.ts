@@ -124,3 +124,12 @@ export function readDiffEncoding(repoPath: string): string {
   if (value && value.toLowerCase() !== 'auto') return value;
   return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
 }
+
+/**
+ * Reads `gitGraphPlus.showAvatars` — whether author/committer avatars are
+ * shown in the graph, hover cards, commit details, and stats view. Defaults to
+ * true; only an explicit `false` disables them.
+ */
+export function readShowAvatars(): boolean {
+  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showAvatars', true) !== false;
+}
