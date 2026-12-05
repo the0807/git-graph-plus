@@ -590,6 +590,19 @@
     vscode.postMessage({ type: 'setMergeCollapsed', payload: { hash, collapsed } });
   }
 
+  // Which shown merges are open / folded, for the "Collapse/Expand all merges"
+  // menu items: all open → Collapse all only, all folded → Expand all only,
+  // a mix → both.
+  const mergeFoldState = $derived.by(() => {
+    let anyExpanded = false, anyCollapsed = false;
+    for (const d of displayDots) {
+      if (d.fold === 'expanded') anyExpanded = true;
+      else if (d.fold === 'collapsed') anyCollapsed = true;
+      if (anyExpanded && anyCollapsed) break;
+    }
+    return { anyExpanded, anyCollapsed };
+  });
+
   function foldOf(hash: string): 'collapsed' | 'expanded' | undefined {
     const i = displayCommits.findIndex(c => c.hash === hash);
     return i >= 0 ? displayDots[i]?.fold : undefined;
@@ -1274,6 +1287,28 @@
       }]);
     }
 
+    // ── Merge folding (#95) ── this merge, then all merges. A pinned Show in Graph slice has no
+    // folds, and these would replace it with the normal log, so offer them only
+    // unpinned.
+    if (!uiStore.pinnedHash) {
+      const foldGroup: any[] = [];
+      const fold = foldOf(commit.hash);
+      if (fold) {
+        foldGroup.push({
+          label: fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge'),
+          action: () => setMergeCollapsed(commit.hash, fold !== 'collapsed'),
+        });
+      }
+      const { anyExpanded, anyCollapsed } = mergeFoldState;
+      if (anyExpanded) {
+        foldGroup.push({ label: t('graph.collapseAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: true } }) });
+      }
+      if (anyCollapsed) {
+        foldGroup.push({ label: t('graph.expandAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: false } }) });
+      }
+      if (foldGroup.length > 0) groups.push(foldGroup);
+    }
+
     // ── Export / Copy ──
     // Read-only ways to get this commit's content out: copy identifiers to the
     // clipboard, or export the diff as a `.patch` file. Save Patch is offered
@@ -1289,23 +1324,6 @@
     );
     groups.push(copyGroup);
 
-    // Collapsible merges (#95). A pinned Show in Graph slice has no folds, and
-    // these would replace it with the normal log, so offer them only unpinned.
-    const foldGroup: any[] = [];
-    const fold = uiStore.pinnedHash ? undefined : foldOf(commit.hash);
-    if (fold) {
-      foldGroup.push({
-        label: fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge'),
-        action: () => setMergeCollapsed(commit.hash, fold !== 'collapsed'),
-      });
-    }
-    if (!uiStore.pinnedHash) {
-      foldGroup.push(
-        { label: t('graph.collapseAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: true } }) },
-        { label: t('graph.expandAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: false } }) },
-      );
-      groups.push(foldGroup);
-    }
 
     // Flatten groups with separators between them, preceded by a separator if there were refs
     if (refs.length > 0) items.push(sep);
