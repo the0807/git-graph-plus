@@ -436,6 +436,13 @@
           "minimum": 1,
           "markdownDescription": "Maximum time (in seconds) to wait for a Git command before it is aborted. Increase this if the graph times out while loading in a very large repository."
         },
+        "gitGraphPlus.diffEncoding": {
+          "type": "string",
+          "default": "auto",
+          "scope": "resource",
+          "examples": ["auto", "euc-kr", "shift_jis", "gbk", "big5", "windows-1252"],
+          "markdownDescription": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting."
+        },
         "gitGraphPlus.initialCommitCount": {
           "type": "integer",
           "default": 200,

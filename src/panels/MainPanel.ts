@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readCommitDetailsDefaultTab } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readCommitDetailsDefaultTab, readDiffEncoding } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
@@ -159,6 +159,7 @@ export class MainPanel {
     // caches it and our retried spawn-based command succeeds.
     svc.setAuthRetryHandler(remote => triggerVSCodeGitAuth(repoPath, remote));
     svc.setDefaultTimeout(readTimeoutMs());
+    svc.setFallbackEncoding(readDiffEncoding(repoPath));
     return svc;
   }
 
@@ -328,6 +329,10 @@ export class MainPanel {
         }
         if (e.affectsConfiguration('gitGraphPlus.timeout')) {
           this.gitService.setDefaultTimeout(readTimeoutMs());
+        }
+        if (e.affectsConfiguration('gitGraphPlus.diffEncoding') || e.affectsConfiguration('files.encoding')) {
+          // Applies to the next diff the user opens.
+          this.gitService.setFallbackEncoding(readDiffEncoding(this.repoPath));
         }
       })
     );
@@ -1652,7 +1657,7 @@ export class MainPanel {
             filters: { 'Patch files': ['patch'] },
           });
           if (uri) {
-            await vscode.workspace.fs.writeFile(uri, Buffer.from(patch));
+            await vscode.workspace.fs.writeFile(uri, Buffer.from(patch, 'latin1'));
           }
           break;
         }

@@ -44,6 +44,7 @@ const H = vi.hoisted(() => {
     setAuthRetryHandler: vi.fn(),
     setExtraEnv: vi.fn(),
     setDefaultTimeout: vi.fn(),
+    setFallbackEncoding: vi.fn(),
     lfsLsFiles: vi.fn(async () => []),
     lfsLocks: vi.fn(async () => []),
     lfsLock: vi.fn(async () => ''),

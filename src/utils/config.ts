@@ -87,3 +87,18 @@ export function readInteractiveRebaseMode(): InteractiveRebaseMode {
     vscode.workspace.getConfiguration('gitGraphPlus').get<string>('interactiveRebase.mode', 'ui'),
   );
 }
+
+/**
+ * Reads `gitGraphPlus.diffEncoding` for a repository — the encoding used to
+ * decode diff/file content that is not valid UTF-8 (issue #101). `auto` (the
+ * default) follows VS Code's `files.encoding` for that folder. The raw name is
+ * returned; `GitService.setFallbackEncoding` maps it and ignores UTF-8 or
+ * unsupported values.
+ */
+export function readDiffEncoding(repoPath: string): string {
+  const scope = vscode.Uri.file(repoPath);
+  const raw = vscode.workspace.getConfiguration('gitGraphPlus', scope).get<string>('diffEncoding', 'auto');
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (value && value.toLowerCase() !== 'auto') return value;
+  return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
+}

@@ -5,6 +5,7 @@ import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath } from './git-binary';
+import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -90,6 +91,8 @@ export class GitService {
   // `timeout` option; this is the fallback used when they don't. Configurable
   // via the `gitGraphPlus.timeout` setting so large repos can extend it.
   private defaultTimeoutMs = 60000;
+  /** Decoder label for file content that isn't valid UTF-8 (#101); null = UTF-8 only. */
+  private fallbackEncoding: string | null = null;
   private warningHandler: ((message: string) => void) | null = null;
   /** Epoch ms before which `lfsLocks` skips the server; 0 = ask now. */
   private lfsLocksRetryAt = 0;
@@ -118,6 +121,16 @@ export class GitService {
     if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) {
       this.defaultTimeoutMs = ms;
     }
+  }
+
+  /**
+   * Set the encoding used to decode file content (diff bodies, file snapshots)
+   * that is not valid UTF-8, e.g. `euc-kr` for legacy Korean sources (#101).
+   * Accepts VS Code `files.encoding` ids or WHATWG labels; UTF-8, blank or
+   * unsupported names disable the fallback.
+   */
+  setFallbackEncoding(name: string | null | undefined): void {
+    this.fallbackEncoding = resolveFallbackEncoding(name);
   }
 
   /** Register a callback for non-fatal warnings (e.g., auxiliary git command failures). */
@@ -504,7 +517,15 @@ export class GitService {
     return result;
   }
 
-  private exec(args: string[], options?: { stdin?: string; timeout?: number; silent?: boolean; maxBufferBytes?: number }): Promise<string> {
+  /**
+   * How stdout is turned into a string:
+   * - `utf8` (default): git's own output (refs, log formats, porcelain).
+   * - `content`: carries file bytes (diffs, `show <ref>:<file>`); decoded via
+   *   {@link decodeContent} so non-UTF-8 files honour the fallback encoding.
+   * - `binary`: latin1, one char per byte, for patches that are fed back to
+   *   git and must round-trip byte-exact whatever the file's encoding.
+   */
+  private exec(args: string[], options?: { stdin?: string | Buffer; timeout?: number; silent?: boolean; maxBufferBytes?: number; decode?: 'utf8' | 'content' | 'binary' }): Promise<string> {
     const startTime = Date.now();
     const command = `git ${args.join(' ')}`;
     const timeoutMs = options?.timeout ?? this.defaultTimeoutMs;
@@ -602,7 +623,9 @@ export class GitService {
         // buffers; if so, don't log or resolve a second time.
         if (settled) return;
         settled = true;
-        const stdout = stdoutBuf.toString();
+        const stdout = options?.decode === 'content'
+          ? decodeContent(stdoutBuf, this.fallbackEncoding)
+          : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : 'utf8');
         const stderr = stderrBuf.toString();
         recordActivity(code === 0);
         if (code === 0) {
@@ -1001,7 +1024,7 @@ export class GitService {
       args.push('--', options.file);
     }
 
-    const raw = await this.exec(args);
+    const raw = await this.exec(args, { decode: 'content' });
     const parsed = parseDiff(raw, options?.file);
     if (options?.ref1 && options?.ref2) {
       return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'ref', ref: options.ref2 });
@@ -1048,19 +1071,19 @@ export class GitService {
   async getUncommittedFileDiff(file: string, staged: boolean): Promise<DiffData | null> {
     this.assertSafePath(file, 'diff');
     if (staged) {
-      const raw = await this.exec(['diff', '--no-color', '--cached', '--', file]).catch(() => '');
+      const raw = await this.exec(['diff', '--no-color', '--cached', '--', file], { decode: 'content' }).catch(() => '');
       const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'ref', ref: 'HEAD' }, { kind: 'index' });
       return parsed[0] ?? null;
     }
     const isTracked = await this.exec(['ls-files', '--error-unmatch', '--', file]).then(() => true).catch(() => false);
     if (!isTracked) {
       // --no-index exits with code 1 when differences found (normal); stdout has the diff
-      const raw = await this.exec(['diff', '--no-color', '--no-index', '--', '/dev/null', file])
+      const raw = await this.exec(['diff', '--no-color', '--no-index', '--', '/dev/null', file], { decode: 'content' })
         .catch(err => (err instanceof GitError && err.exitCode === 1) ? err.stdout : '');
       const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'empty' }, { kind: 'working' });
       return parsed[0] ?? null;
     }
-    const raw = await this.exec(['diff', '--no-color', '--', file]).catch(() => '');
+    const raw = await this.exec(['diff', '--no-color', '--', file], { decode: 'content' }).catch(() => '');
     const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'index' }, { kind: 'working' });
     return parsed[0] ?? null;
   }
@@ -1070,13 +1093,13 @@ export class GitService {
     try {
       if (source.kind === 'empty') return '';
       if (source.kind === 'working') {
-        return await readFile(join(this.repoPath, file), 'utf8');
+        return decodeContent(await readFile(join(this.repoPath, file)), this.fallbackEncoding);
       }
       if (source.kind === 'index') {
-        return await this.exec(['show', `:${file}`], { silent: true });
+        return await this.exec(['show', `:${file}`], { silent: true, decode: 'content' });
       }
       this.assertSafeRef(source.ref, 'read file content');
-      return await this.exec(['show', `${source.ref}:${file}`], { silent: true });
+      return await this.exec(['show', `${source.ref}:${file}`], { silent: true, decode: 'content' });
     } catch {
       // Added/deleted/renamed files may be absent on one side. Treat that side as
       // empty so full-file tokenization can still map the present side accurately.
@@ -1415,7 +1438,7 @@ export class GitService {
   async diffCommits(ref1: string, ref2: string): Promise<DiffData[]> {
     this.assertSafeRef(ref1, 'diff');
     this.assertSafeRef(ref2, 'diff');
-    const raw = await this.exec(['diff', '--no-color', ref1, ref2]);
+    const raw = await this.exec(['diff', '--no-color', ref1, ref2], { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
   }
 
@@ -1546,11 +1569,11 @@ export class GitService {
     const parents = await this.commitParents(hash);
     if (parents.length === 0) {
       // Root commit: diff against empty tree.
-      const parsed = parseDiff(await this.exec(['show', '--no-color', '--format=', hash]));
+      const parsed = parseDiff(await this.exec(['show', '--no-color', '--format=', hash], { decode: 'content' }));
       return this.attachDiffContent(parsed, { kind: 'empty' }, { kind: 'ref', ref: hash });
     }
     // Single-parent commit, or merge overview (first-parent diff).
-    const parsed = parseDiff(await this.exec(['diff', '--no-color', `${hash}^..${hash}`]));
+    const parsed = parseDiff(await this.exec(['diff', '--no-color', `${hash}^..${hash}`], { decode: 'content' }));
     return this.attachDiffContent(parsed, { kind: 'ref', ref: parents[0] }, { kind: 'ref', ref: hash });
   }
 
@@ -1561,21 +1584,21 @@ export class GitService {
    * patch we reverse ({@link reverseCommitChanges}) can never pick different
    * parents.
    */
-  private async commitFileDiff(hash: string, file: string): Promise<CommitFileDiffResult> {
+  private async commitFileDiff(hash: string, file: string, decode: 'content' | 'binary' = 'content'): Promise<CommitFileDiffResult> {
     this.assertSafeRef(hash, 'diff');
     this.assertSafePath(file, 'diff');
     const parents = await this.commitParents(hash);
 
     if (parents.length === 0) {
       // Root commit: diff against the empty tree.
-      const raw = await this.exec(['show', '--no-color', '--format=', hash, '--', file]);
+      const raw = await this.exec(['show', '--no-color', '--format=', hash, '--', file], { decode });
       return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
     // Merge commits use the first parent too, matching showCommitFiles and the
     // whole-commit overview, so the file list, its diffs and the reverse patch
     // all describe the same change (#98).
-    const raw = await this.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file]);
+    const raw = await this.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file], { decode });
     return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
   }
 
@@ -1597,7 +1620,11 @@ export class GitService {
     this.assertSafeRef(hash, 'apply');
     this.assertSafePath(file, 'apply');
 
-    const { raw } = await this.commitFileDiff(hash, file);
+    // Read the diff as latin1 (one char per byte) and send it back the same way,
+    // so the patch git applies is byte-identical to the file's real content
+    // whatever its encoding (UTF-8, EUC-KR, ...). The hunk/line selection only
+    // looks at diff structure, which is ASCII.
+    const { raw } = await this.commitFileDiff(hash, file, 'binary');
     if (!raw.trim()) {
       throw new GitError(`No changes to reverse for ${file} in ${hash.substring(0, 7)}`, null, []);
     }
@@ -1608,7 +1635,7 @@ export class GitService {
 
     // --recount lets git fix up the line counts of our reconstructed hunks;
     // applying without --cached touches only the working tree.
-    await this.exec(['apply', '--reverse', '--recount'], { stdin: patch });
+    await this.exec(['apply', '--reverse', '--recount'], { stdin: Buffer.from(patch, 'latin1') });
   }
 
   /**
@@ -1621,7 +1648,7 @@ export class GitService {
     const trackedArgs = ['diff', '--no-color', `${parents[0]}..${hash}`];
     if (file) trackedArgs.push('--', file);
     const tracked = await this.attachDiffContent(
-      parseDiff(await this.exec(trackedArgs)),
+      parseDiff(await this.exec(trackedArgs, { decode: 'content' })),
       { kind: 'ref', ref: parents[0] },
       { kind: 'ref', ref: hash },
     );
@@ -1635,7 +1662,7 @@ export class GitService {
       const untrackedArgs = ['show', '--no-color', '--format=', parents[2]];
       if (file) untrackedArgs.push('--', file);
       untracked = await this.attachDiffContent(
-        parseDiff(await this.exec(untrackedArgs)),
+        parseDiff(await this.exec(untrackedArgs, { decode: 'content' })),
         { kind: 'empty' },
         { kind: 'ref', ref: parents[2] },
       );
@@ -2611,6 +2638,11 @@ export class GitService {
 
   // --- Patch ---
 
+  /**
+   * `git format-patch` for one commit, as a latin1 string (one char per byte)
+   * so the caller can write it back with `Buffer.from(patch, 'latin1')` and
+   * keep file content in any encoding byte-exact (#101).
+   */
   async formatPatch(hash: string, paths?: string[]): Promise<string> {
     this.assertSafeRef(hash, 'format-patch');
     const args = ['format-patch', '-1', hash, '--stdout'];
@@ -2620,12 +2652,12 @@ export class GitService {
       }
       args.push('--', ...paths);
     }
-    return this.exec(args);
+    return this.exec(args, { decode: 'binary' });
   }
 
   async diffCommitToWorking(hash: string): Promise<DiffData[]> {
     this.assertSafeRef(hash, 'diff');
-    const raw = await this.exec(['diff', hash]);
+    const raw = await this.exec(['diff', hash], { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
   }
 
