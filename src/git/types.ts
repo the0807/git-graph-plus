@@ -85,6 +85,20 @@ export interface CommitGraphData {
    *  a commit outside the loaded window). Absent on normal log payloads, which
    *  tells the webview to clear any pin. */
   pinnedHash?: string;
+  /** Simplify (#95) is on for this payload. */
+  simplifyGraph?: boolean;
+  /** Collapsed merge hash -> number of commits hidden under it. */
+  collapsedCount?: Record<string, number>;
+  /** Kept commit hash -> number of Simplify-hidden commits beneath it. */
+  simplifiedCount?: Record<string, number>;
+  /** Loaded commits hidden by Simplify or a collapsed merge. */
+  hiddenHashes?: string[];
+  /** Visible commit -> parents rewired across hidden commits (graph topology
+   *  only; `commits` keep their real parents). Only rewired commits appear. */
+  graphParents?: Record<string, string[]>;
+  /** A re-render of the loaded log after a view toggle, not a reply to a
+   *  getLog/refresh: leaves the webview's loading flags alone. */
+  viewOnly?: boolean;
 }
 
 export interface BranchInfo {

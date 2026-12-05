@@ -794,3 +794,160 @@ describe('Checkout Commit context menu (#75)', () => {
     expect(document.querySelector('.modal')?.textContent).toMatch(/detached HEAD/i);
   });
 });
+
+describe('CommitGraph simplify and collapsible merges (#95)', () => {
+  const M = 'm'.repeat(40);
+  const P = 'p'.repeat(40);
+
+  function setupMerge(fold: 'collapsed' | 'expanded') {
+    const data = makeGraphData([makeCommit(M, 'Merge feature', [P]), makeCommit(P, 'base')]);
+    data.dots![0] = { ...data.dots![0], type: 'merge', fold };
+    if (fold === 'collapsed') {
+      data.collapsedCount = { [M]: 2 };
+    }
+    commitStore.setData(data);
+  }
+
+  function posted(type: string) {
+    return globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: Record<string, unknown> })
+      .filter(m => m.type === type);
+  }
+
+  beforeEach(() => { globalThis.__postedMessages = []; });
+
+  it('current-branch dimming walks across hidden commits via graphParents', async () => {
+    const head = makeCommit('a', 'head', ['b']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const below = makeCommit('d', 'below');
+    commitStore.setData({ ...makeGraphData([head, below]), graphParents: { a: ['d'] }, simplifiedCount: { a: 1 } });
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const rows = container.querySelectorAll<HTMLElement>('.commit-row');
+    expect(rows[1].classList.contains('other-branch')).toBe(false);
+  });
+
+  it('shows +N on a commit above a Simplify-hidden run, with no fold control', async () => {
+    commitStore.setData({ ...makeGraphData([makeCommit('a', 'a', ['b']), makeCommit('b', 'b')]), simplifiedCount: { a: 3 } });
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const count = container.querySelector<HTMLElement>('.fold-count')!;
+    expect(count.textContent?.trim()).toBe('+3');
+    expect(count.getAttribute('aria-label')).toBe('3 commits hidden');
+    expect(container.querySelector('.fold-hit')).toBeNull();
+    expect(container.querySelector('svg.graph-lines path[stroke-dasharray]')).toBeNull();
+  });
+
+  it('merges fold and Simplify counts into one badge', async () => {
+    setupMerge('collapsed');
+    commitStore.simplifiedCount = { [M]: 3 };
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const counts = container.querySelectorAll<HTMLElement>('.fold-count');
+    expect(counts).toHaveLength(1);
+    expect(counts[0].textContent?.trim()).toBe('+5');
+    expect(counts[0].getAttribute('aria-label')).toBe('5 commits hidden (2 in merge, 3 by Simplify)');
+  });
+
+  it('renders a fold hit button only for dots with fold', async () => {
+    setupMerge('expanded');
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const hits = container.querySelectorAll<HTMLButtonElement>('.fold-hit');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].getAttribute('aria-label')).toBe('Collapse merge');
+    expect(container.querySelectorAll('svg.graph-lines .fold-chevron')).toHaveLength(1);
+  });
+
+  it('fold hit toggles without selecting the row', async () => {
+    setupMerge('expanded');
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const outside = vi.fn();
+    document.addEventListener('pointerdown', outside);
+    const hit = container.querySelector<HTMLButtonElement>('.fold-hit')!;
+    await fireEvent.pointerDown(hit);
+    await fireEvent.click(hit);
+    document.removeEventListener('pointerdown', outside);
+    expect(outside).not.toHaveBeenCalled();
+    expect(posted('setMergeCollapsed')).toEqual([{ type: 'setMergeCollapsed', payload: { hash: M, collapsed: true } }]);
+    expect(uiStore.selectedCommitHash).toBeNull();
+  });
+
+  it('collapsed merge shows +N with only the count in its label', async () => {
+    setupMerge('collapsed');
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const count = container.querySelector<HTMLElement>('.fold-count')!;
+    expect(count.textContent?.trim()).toBe('+2');
+    expect(count.getAttribute('aria-label')).toBe('2 commits hidden');
+    expect(container.querySelector('.fold-hit')!.getAttribute('aria-label')).toBe('Expand merge');
+  });
+
+  it('ArrowLeft collapses and ArrowRight expands the selected merge; ignored in inputs', async () => {
+    setupMerge('expanded');
+    render(CommitGraph, {});
+    uiStore.selectedCommitHash = M;
+    await tick();
+    await fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(posted('setMergeCollapsed')).toHaveLength(0);
+    await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(posted('setMergeCollapsed').at(-1)!.payload).toEqual({ hash: M, collapsed: true });
+
+    setupMerge('collapsed');
+    await tick();
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    await fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(posted('setMergeCollapsed')).toHaveLength(1);
+    input.remove();
+    await fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(posted('setMergeCollapsed').at(-1)!.payload).toEqual({ hash: M, collapsed: false });
+  });
+
+  it('hides the fold menu items while a Show in Graph slice is pinned', async () => {
+    setupMerge('expanded');
+    uiStore.pinnedHash = M;
+    const { container } = render(CommitGraph, {});
+    await tick();
+    await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[0], { clientX: 10, clientY: 10 });
+    await tick();
+    const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .filter(el => el.children.length === 0)
+      .map(el => (el.textContent ?? '').trim());
+    expect(labels).not.toContain('Collapse all merges');
+    expect(labels).not.toContain('Collapse merge');
+    uiStore.pinnedHash = null;
+  });
+
+  it('right-clicking a fold marker opens that commit\'s menu', async () => {
+    setupMerge('expanded');
+    const { container } = render(CommitGraph, {});
+    await tick();
+    await fireEvent.contextMenu(container.querySelector<HTMLElement>('.fold-hit')!, { clientX: 10, clientY: 10 });
+    await tick();
+    const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .filter(el => el.children.length === 0)
+      .map(el => (el.textContent ?? '').trim());
+    expect(labels).toContain('Collapse merge');
+  });
+
+  it('context menu offers collapse for the merge and collapse/expand all', async () => {
+    setupMerge('expanded');
+    const { container } = render(CommitGraph, {});
+    await tick();
+    await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[0], { clientX: 10, clientY: 10 });
+    await tick();
+    const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .filter(el => el.children.length === 0)
+      .map(el => (el.textContent ?? '').trim());
+    expect(labels).toContain('Collapse merge');
+    expect(labels).toContain('Collapse all merges');
+    expect(labels).toContain('Expand all merges');
+    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && (el.textContent ?? '').trim() === 'Collapse all merges')!;
+    await fireEvent.click(item);
+    expect(posted('setAllMergesCollapsed')).toEqual([{ type: 'setAllMergesCollapsed', payload: { collapsed: true } }]);
+  });
+});

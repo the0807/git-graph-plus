@@ -136,6 +136,10 @@ export type WebviewMessage =
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }
   | { type: 'toggleReflogCommits'; payload: { enabled: boolean } }
+  | { type: 'setSimplifyGraph'; payload: { enabled: boolean } }
+  | { type: 'setMergeCollapsed'; payload: { hash: string; collapsed: boolean } }
+  | { type: 'setAllMergesCollapsed'; payload: { collapsed: boolean } }
+  | { type: 'revealHidden'; payload: { hash: string } }
   | { type: 'setUiPref'; payload: { diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list'; fileSortKey?: 'path' | 'name' | 'status' } };
 
 // Messages from Extension → Webview

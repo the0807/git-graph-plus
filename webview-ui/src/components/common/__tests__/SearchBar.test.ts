@@ -387,3 +387,46 @@ describe('SearchBar — reflog commits toggle (#64)', () => {
     expect(btn.getAttribute('aria-label')).toBe('Hide reflog commits (not shown while a filter is active)');
   });
 });
+
+describe('SearchBar — simplify graph toggle (#95)', () => {
+  it('renders the simplify toggle right after the reflog toggle', () => {
+    const { container } = render(SearchBar, { ...baseProps, simplifyGraph: false });
+    const btn = container.querySelector<HTMLButtonElement>('.simplify-btn')!;
+    expect(btn).not.toBeNull();
+    expect(btn.previousElementSibling?.classList.contains('reflog-btn')).toBe(true);
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(btn.getAttribute('aria-label')).toBe('Simplify graph (hide linear commits)');
+    expect(btn.textContent?.trim()).toBe('');
+    expect(btn.querySelector('.codicon-fold')).not.toBeNull();
+  });
+
+  it('shows the active state and the full-graph label when on', () => {
+    const btn = render(SearchBar, { ...baseProps, simplifyGraph: true }).container
+      .querySelector<HTMLButtonElement>('.simplify-btn')!;
+    expect(btn.classList.contains('active')).toBe(true);
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(btn.getAttribute('aria-label')).toBe('Show full graph');
+    // On, the button unfolds the graph again, so the icon says so.
+    expect(btn.querySelector('.codicon-unfold')).not.toBeNull();
+    expect(btn.querySelector('.codicon-fold')).toBeNull();
+  });
+
+  it('calls onToggleSimplifyGraph when clicked', async () => {
+    const onToggleSimplifyGraph = vi.fn();
+    const { container } = render(SearchBar, { ...baseProps, onToggleSimplifyGraph });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.simplify-btn')!);
+    expect(onToggleSimplifyGraph).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SearchBar — simplify toggle in a pinned view (#95)', () => {
+  it('is disabled while a Show in Graph slice is pinned', async () => {
+    const { uiStore } = await import('../../../lib/stores/ui.svelte');
+    uiStore.pinnedHash = 'abc';
+    const onToggleSimplifyGraph = vi.fn();
+    const btn = render(SearchBar, { ...baseProps, onToggleSimplifyGraph }).container
+      .querySelector<HTMLButtonElement>('.simplify-btn')!;
+    expect(btn.disabled).toBe(true);
+    uiStore.pinnedHash = null;
+  });
+});

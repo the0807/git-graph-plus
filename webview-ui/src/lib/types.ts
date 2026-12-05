@@ -71,6 +71,8 @@ export interface GraphDotData {
   type: 'default' | 'head' | 'merge';
   localOnly: boolean;
   remoteTip: boolean;
+  /** Set on merges that can be folded. */
+  fold?: 'collapsed' | 'expanded';
 }
 
 export interface CommitGraphData {
@@ -85,6 +87,20 @@ export interface CommitGraphData {
   /** Full hash the graph is pinned to (reflog "Show in Graph" on a commit
    *  outside the loaded window). Absent on normal log payloads. */
   pinnedHash?: string;
+  /** Simplify (#95) is on. Absent on pinned payloads. */
+  simplifyGraph?: boolean;
+  /** Collapsed merge hash -> number of commits hidden under it. */
+  collapsedCount?: Record<string, number>;
+  /** Kept commit hash -> number of Simplify-hidden commits beneath it. */
+  simplifiedCount?: Record<string, number>;
+  /** Loaded commits hidden by Simplify or a collapsed merge. */
+  hiddenHashes?: string[];
+  /** Visible commit -> parents rewired across hidden commits (graph topology
+   *  only; `commits` keep their real parents). Only rewired commits appear. */
+  graphParents?: Record<string, string[]>;
+  /** A re-render of the loaded log after a view toggle, not a reply to a
+   *  getLog/refresh: leaves the webview's loading flags alone. */
+  viewOnly?: boolean;
 }
 
 export interface BranchInfo {

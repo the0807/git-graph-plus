@@ -186,6 +186,10 @@ beforeEach(() => {
   H.git.lfsLsFiles.mockResolvedValue([]);
   H.git.lfsLocks.mockResolvedValue([]);
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
+  // Graph view state is saved on dispose and restored by the next panel; reset
+  // it so one test's Simplify/collapse doesn't leak into the next.
+  (MainPanel as unknown as { savedSimplifyGraph: boolean }).savedSimplifyGraph = false;
+  (MainPanel as unknown as { savedCollapsedMerges: string[] }).savedCollapsedMerges = [];
   H.config = {};
   H.configScopes = {};
   H.gitApiRepos = [];
@@ -882,5 +886,154 @@ describe('MainPanel lazy signature status (#73)', () => {
 
   it('posts the showSignatureStatus setting on open (default true)', () => {
     expect(postedOfType('setShowSignatureStatus').at(-1)!.payload).toEqual({ enabled: true });
+  });
+});
+
+describe('MainPanel graph simplify and collapsible merges (#95)', () => {
+  const cp = (hash: string, parents: string[] = [], refs: Array<{ type: string; name: string }> = []) =>
+    ({ ...commit(hash), parents, refs });
+  // main: M merges feature (f2 <- f1) that forked at m1; a linear tail below.
+  const graph = () => [
+    cp('top', ['M'], [{ type: 'branch', name: 'main' }]),
+    cp('M', ['m1', 'f2']),
+    cp('f2', ['f1']),
+    cp('f1', ['m1']),
+    cp('m1', ['m0']),
+    cp('m0'),
+  ];
+  const lastLog = () => postedOfType('logData').at(-1)!.payload!;
+  const hashesOf = (p: Record<string, unknown>) => (p.commits as Array<{ hash: string }>).map(c => c.hash);
+
+  beforeEach(() => {
+    H.git.log.mockResolvedValue(graph() as never);
+  });
+
+  it('setSimplifyGraph re-posts logData without calling git log', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    H.git.log.mockClear();
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    expect(H.git.log).not.toHaveBeenCalled();
+    expect(lastLog().simplifyGraph).toBe(true);
+    // f2 and f1 are linear and hidden; m1 stays as the feature branch fork point.
+    expect(hashesOf(lastLog())).toEqual(['top', 'M', 'm1', 'm0']);
+    expect(lastLog().simplifiedCount).toEqual({ M: 2 });
+  });
+
+  it('setMergeCollapsed hides the branch and reports collapsedCount', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    expect(hashesOf(lastLog())).toEqual(['top', 'M', 'm1', 'm0']);
+    expect(lastLog().collapsedCount).toEqual({ M: 2 });
+    expect(new Set(lastLog().hiddenHashes as string[])).toEqual(new Set(['f1', 'f2']));
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: false } });
+    expect(hashesOf(lastLog())).toHaveLength(6);
+  });
+
+  it('posts real parents and sends rewired ones separately as graphParents', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(lastLog().graphParents).toBeUndefined();
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    const commits = lastLog().commits as Array<{ hash: string; parents: string[] }>;
+    expect(commits.find(c => c.hash === 'M')!.parents).toEqual(['m1', 'f2']);
+    expect(lastLog().graphParents).toEqual({ M: ['m1'] });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: false } });
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    // f2/f1 are hidden; M's second parent resolves to m1, deduped with its first.
+    expect(lastLog().graphParents).toEqual({ M: ['m1'] });
+    expect((lastLog().commits as Array<{ hash: string; parents: string[] }>).find(c => c.hash === 'M')!.parents).toEqual(['m1', 'f2']);
+  });
+
+  it('setAllMergesCollapsed collapses every expandable merge, then expands all', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setAllMergesCollapsed', payload: { collapsed: true } });
+    expect(hashesOf(lastLog())).toEqual(['top', 'M', 'm1', 'm0']);
+    await dispatch({ type: 'setAllMergesCollapsed', payload: { collapsed: false } });
+    expect(hashesOf(lastLog())).toHaveLength(6);
+  });
+
+  it('refresh keeps the collapsed state', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    await (MainPanel.currentPanel as unknown as { refreshAll(): Promise<void> }).refreshAll();
+    const refresh = postedOfType('fullRefresh').at(-1)!.payload! as { logData: Record<string, unknown> };
+    expect(hashesOf(refresh.logData)).toEqual(['top', 'M', 'm1', 'm0']);
+  });
+
+  it('getLog finishing after a toggle renders with the new state', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    let resolveLog!: (v: unknown) => void;
+    H.git.log.mockImplementationOnce(() => new Promise(r => { resolveLog = r as (v: unknown) => void; }));
+    const pending = dispatch({ type: 'getLog', payload: { limit: 500 } }); // e.g. Load more, in flight
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    resolveLog([cp('new', ['top'], [{ type: 'branch', name: 'x' }]), ...graph()]);
+    await pending;
+    expect(lastLog().simplifyGraph).toBe(true);
+    expect(hashesOf(lastLog())).toEqual(['new', 'top', 'M', 'm1', 'm0']);
+  });
+
+  it('a toggle during Load more posts a view-only payload with the loaded window size', async () => {
+    await dispatch({ type: 'getLog', payload: { limit: 200 } });
+    expect(lastLog().viewOnly).toBeUndefined();
+    let resolveLog!: (v: unknown) => void;
+    H.git.log.mockImplementationOnce(() => new Promise(r => { resolveLog = r as (v: unknown) => void; }));
+    const pending = dispatch({ type: 'getLog', payload: { limit: 250 } });
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    expect(lastLog().viewOnly).toBe(true);
+    expect(lastLog().currentLimit).toBe(200);
+    resolveLog(graph());
+    await pending;
+    expect(lastLog().viewOnly).toBeUndefined();
+    expect(lastLog().currentLimit).toBe(250);
+  });
+
+  it('switching repo clears collapsed merges', async () => {
+    H.repos = [
+      { path: '/repo', name: 'repo', type: 'root' },
+      { path: '/repo-b', name: 'repo-b', type: 'nested' },
+    ];
+    await dispatch({ type: 'getRepoList' });
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    await dispatch({ type: 'switchRepo', payload: { path: '/repo-b' } });
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(hashesOf(lastLog())).toHaveLength(6);
+    expect(lastLog().collapsedCount).toBeUndefined();
+  });
+
+  it('revealHidden expands the merge hiding the hash and turns simplify off when needed', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    expect(hashesOf(lastLog())).toEqual(['top', 'M', 'm0']);
+    await dispatch({ type: 'revealHidden', payload: { hash: 'f1' } });
+    expect(hashesOf(lastLog())).toContain('f1');
+    expect(lastLog().simplifyGraph).toBe(false);
+    expect(lastLog().collapsedCount).toBeUndefined();
+  });
+
+  it('revealHidden keeps simplify on when only a fold hid the hash', async () => {
+    H.git.log.mockResolvedValue([
+      cp('M', ['m1', 'f1'], [{ type: 'branch', name: 'main' }]),
+      cp('f1', ['m1'], [{ type: 'tag', name: 'v1' }]),
+      cp('m1'),
+    ] as never);
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    await dispatch({ type: 'revealHidden', payload: { hash: 'f1' } });
+    expect(hashesOf(lastLog())).toContain('f1');
+    expect(lastLog().simplifyGraph).toBe(true);
+  });
+
+  it('simplify and collapse survive panel reopen', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: true } });
+    (MainPanel.currentPanel as unknown as { dispose(): void }).dispose();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+    MainPanel.createOrShow(extUri, '/repo');
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(lastLog().simplifyGraph).toBe(true);
+    expect(lastLog().collapsedCount).toEqual({ M: 2 });
   });
 });

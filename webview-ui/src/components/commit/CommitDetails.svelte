@@ -827,9 +827,12 @@
                     onmouseenter={(e) => handleParentMouseEnter(e, parent)}
                     onmouseleave={handleParentMouseLeave}
                     onclick={() => {
-                      uiStore.selectedCommitHash = parent;
-                      vscode.postMessage({ type: 'searchByHash', payload: { hash: parent } });
                       handleParentMouseLeave();
+                      // A parent hidden by Simplify or a fold (#95) is unhidden first.
+                      commitStore.ensureVisible(parent, () => {
+                        uiStore.selectedCommitHash = parent;
+                        vscode.postMessage({ type: 'searchByHash', payload: { hash: parent } });
+                      });
                     }}
                   >{parent.substring(0, 7)}</button>
                 {/each}

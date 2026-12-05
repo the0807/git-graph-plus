@@ -65,6 +65,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   // A reveal (sidebar stash click) that arrived before the first graph load;
   // replayed after the next normal logData so it can find the commit in place.
   let pendingRevealHash: string | null = null;
+
   // Scroll-only request for CommitGraph (Show in Graph / stash reveal). Kept
   // apart from searchNavigateHash, which also paints the search highlight that
   // would otherwise linger on the revealed row. The nonce re-scrolls on repeats.
@@ -433,6 +434,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
   // pinnedHash and the logData handler above finishes the jump.
   function handleShowInGraph(hash: string) {
     uiStore.viewMode = 'graph';
+    if (commitStore.hiddenHashes.has(hash)) {
+      commitStore.ensureVisible(hash, () => handleShowInGraph(hash));
+      return;
+    }
     const commit = commitStore.getCommit(hash);
     if (commit) {
       uiStore.selectCommit(commit.hash);
@@ -453,6 +458,11 @@ import AmendModal from './components/modals/AmendModal.svelte';
     }});
   }
 
+  // Search-bar toggle (#95): the extension re-renders the loaded log, no git call.
+  function toggleSimplifyGraph() {
+    vscode.postMessage({ type: 'setSimplifyGraph', payload: { enabled: !commitStore.simplifyGraph } });
+  }
+
   // Search-bar toggle (#64): the extension persists the setting, then posts
   // the new state and refreshes the graph with or without reflog commits.
   function toggleReflogCommits() {
@@ -461,7 +471,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   function handleJumpToHead() {
-    headJumpNonce++;
+    const head = commitStore.headHash ?? branchStore.head.hash;
+    if (head) commitStore.ensureVisible(head, () => headJumpNonce++);
+    else headJumpNonce++;
   }
 
   function handleFilterChange(filter: string[]) {
@@ -650,6 +662,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           onJumpToHead={handleJumpToHead}
           showReflogCommits={uiStore.showReflogCommits}
           onToggleReflogCommits={toggleReflogCommits}
+          simplifyGraph={commitStore.simplifyGraph}
+          onToggleSimplifyGraph={toggleSimplifyGraph}
         />
       {/if}
       {#if bisectMessage}

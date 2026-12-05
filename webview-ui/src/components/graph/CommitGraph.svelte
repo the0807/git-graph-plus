@@ -115,12 +115,13 @@
 
   // Single pass: build hashIndex once, run all BFS traversals together
   const branchSets = $derived.by<BranchSets>(() => {
-    const commits = commitStore.commits;
+    // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
+    const commits = commitStore.graphCommits;
     const empty: BranchSets = { currentBranchCommits: new Set(), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
     if (commits.length === 0) return empty;
 
     const current = branchStore.currentBranch;
-    const fp = `${commits.length}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
+    const fp = `${commits.length}|${commitStore.hiddenHashes.size}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
     if (branchSetsCache && branchSetsCache.fp === fp) return branchSetsCache.value;
 
     const hashIndex = new Map<string, number>();
@@ -579,6 +580,30 @@
   // Dots are pushed 1:1 in commit order by the graph builder (dot[i].center.y === i + 0.5),
   // so slicing by [startIndex, endIndex) is equivalent to the previous y-range filter.
   let visibleDots = $derived(displayDots.slice(startIndex, endIndex));
+
+  function setMergeCollapsed(hash: string, collapsed: boolean) {
+    vscode.postMessage({ type: 'setMergeCollapsed', payload: { hash, collapsed } });
+  }
+
+  function foldOf(hash: string): 'collapsed' | 'expanded' | undefined {
+    const i = displayCommits.findIndex(c => c.hash === hash);
+    return i >= 0 ? displayDots[i]?.fold : undefined;
+  }
+
+  // Commits hidden beneath a row: folded under a collapsed merge plus any
+  // Simplify-hidden run right below it, shown as one +N badge (#95).
+  function hiddenTotal(hash: string): number {
+    return (commitStore.collapsedCount[hash] ?? 0) + (commitStore.simplifiedCount[hash] ?? 0);
+  }
+
+  function hiddenLabel(hash: string): string {
+    const merge = commitStore.collapsedCount[hash] ?? 0;
+    const simplify = commitStore.simplifiedCount[hash] ?? 0;
+    const count = String(merge + simplify);
+    return merge > 0 && simplify > 0
+      ? t('graph.hiddenCommitsSplit', { count, merge: String(merge), simplify: String(simplify) })
+      : t('graph.hiddenCommits', { count });
+  }
 
   function laneX(col: number): number {
     return col * X_SCALE;
@@ -1249,6 +1274,24 @@
     );
     groups.push(copyGroup);
 
+    // Collapsible merges (#95). A pinned Show in Graph slice has no folds, and
+    // these would replace it with the normal log, so offer them only unpinned.
+    const foldGroup: any[] = [];
+    const fold = uiStore.pinnedHash ? undefined : foldOf(commit.hash);
+    if (fold) {
+      foldGroup.push({
+        label: fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge'),
+        action: () => setMergeCollapsed(commit.hash, fold !== 'collapsed'),
+      });
+    }
+    if (!uiStore.pinnedHash) {
+      foldGroup.push(
+        { label: t('graph.collapseAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: true } }) },
+        { label: t('graph.expandAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: false } }) },
+      );
+      groups.push(foldGroup);
+    }
+
     // Flatten groups with separators between them, preceded by a separator if there were refs
     if (refs.length > 0) items.push(sep);
     for (let i = 0; i < groups.length; i++) {
@@ -1355,7 +1398,22 @@
     }
   });
 
+  // ←/→ fold and unfold the selected merge (#95), like a tree view.
+  function handleFoldKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = document.activeElement as HTMLElement | null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
+               el.tagName === 'SELECT' || el.isContentEditable)) return;
+    const hash = uiStore.selectedCommitHash;
+    if (!hash) return;
+    const fold = foldOf(hash);
+    if (e.key === 'ArrowLeft' && fold === 'expanded') { e.preventDefault(); setMergeCollapsed(hash, true); }
+    else if (e.key === 'ArrowRight' && fold === 'collapsed') { e.preventDefault(); setMergeCollapsed(hash, false); }
+  }
+
   function handleGraphNavKey(e: KeyboardEvent) {
+    handleFoldKey(e);
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     // Ignore while a modal is open, a multi-select range is armed, or the user
     // is typing in an input (e.g. the search box).
@@ -1364,7 +1422,7 @@
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
                el.tagName === 'SELECT' || el.isContentEditable)) return;
 
-    const navCommits = displayCommits.filter(c => c.hash !== 'UNCOMMITTED');
+    const navCommits = commitStore.graphCommits.filter(c => c.hash !== 'UNCOMMITTED');
     const dir = e.key === 'ArrowDown' ? 'down' : 'up';
     e.preventDefault();
 
@@ -1493,6 +1551,16 @@
           {@const dotCommit = displayCommits[startIndex + i]}
           {#if dotCommit?.hash === 'UNCOMMITTED'}
             <circle cx={dx} cy={dy} r={5} fill="none" stroke="#888888" stroke-width="1.5" stroke-dasharray="3 2" />
+          {:else if dot.fold}
+            <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
+            <circle cx={dx} cy={dy} r={5.5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
+            <path
+              class="fold-chevron"
+              d={dot.fold === 'collapsed'
+                ? `M ${dx - 1.25} ${dy - 2.5} L ${dx + 1.25} ${dy} L ${dx - 1.25} ${dy + 2.5}`
+                : `M ${dx - 2.5} ${dy - 1.25} L ${dx} ${dy + 1.25} L ${dx + 2.5} ${dy - 1.25}`}
+              fill="none" stroke={dotColor} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+            />
           {:else if dot.type === 'head'}
             <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="2" />
           {:else if dot.type === 'merge'}
@@ -1503,6 +1571,26 @@
           {/if}
         {/each}
       </svg>
+
+      <!-- Fold hit targets: the SVG ignores pointer events (rows sit beneath it),
+           so foldable merge dots get their own small buttons on top. -->
+      <div class="fold-hits" style="width: {graphWidth}px; height: {totalHeight}px;">
+        {#each visibleDots as dot, i}
+          {@const hitCommit = displayCommits[startIndex + i]}
+          {#if dot.fold && hitCommit}
+            <button
+              class="fold-hit"
+              style="left: {laneX(dot.center.x) - 7}px; top: {dot.center.y * ROW_HEIGHT - 7}px;"
+              aria-label={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
+              use:tooltip={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
+              onpointerdown={(e) => e.stopPropagation()}
+              onmousedown={(e) => e.stopPropagation()}
+              onclick={(e) => { e.stopPropagation(); setMergeCollapsed(hitCommit.hash, dot.fold !== 'collapsed'); }}
+              oncontextmenu={(e) => { e.stopPropagation(); onCommitContextMenu(e, hitCommit); }}
+            ></button>
+          {/if}
+        {/each}
+      </div>
 
       <!-- Commit rows -->
       <div
@@ -1697,6 +1785,10 @@
                   <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
                 {:else}
                   <span class="commit-subject truncate" use:tooltip={commit.subject}><LinkifiedText text={commit.subject} /></span>
+                  {#if hiddenTotal(commit.hash) > 0}
+                    {@const foldLabel = hiddenLabel(commit.hash)}
+                    <span class="fold-count" aria-label={foldLabel} use:tooltip={foldLabel}>+{hiddenTotal(commit.hash)}</span>
+                  {/if}
                 {/if}
             </div>
               {#if horizontalScroll}
@@ -2060,6 +2152,44 @@
   .graph-lines {
     pointer-events: none;
     z-index: 3;
+  }
+
+  .fold-hits {
+    position: absolute;
+    top: 0;
+    /* Clip like the SVG so a marker on a clipped lane can't cover the message column. */
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .fold-hit {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .fold-hit:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  }
+
+  /* Sits after the subject in .col-message (a flex row with a 5px gap): the
+     subject shrinks with an ellipsis, the badge never does, so long messages
+     can't cover it. */
+  .fold-count {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 0.85em;
+    opacity: 0.8;
+    background: var(--vscode-badge-background, #4d4d4d);
+    color: var(--vscode-badge-foreground, #fff);
   }
 
   .visible-rows {

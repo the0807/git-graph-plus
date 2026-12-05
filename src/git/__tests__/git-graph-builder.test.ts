@@ -465,3 +465,24 @@ describe('buildFullGraph lane sliding (#84)', () => {
     expect(rail[start + 1]).toEqual({ x: 22, y: 6 });
   });
 });
+
+describe('buildFullGraph fold flags', () => {
+  it('sets dot.fold from foldState', () => {
+    const commits = [makeCommit('M', ['m1']), makeCommit('m1')];
+    const full = buildFullGraph(commits, [], undefined, { foldState: new Map([['M', 'collapsed' as const]]) });
+    expect(full.dots[0].fold).toBe('collapsed');
+    expect(full.dots[1].fold).toBeUndefined();
+  });
+
+  it('output is unchanged when options are omitted', () => {
+    const commits = [makeCommit('M', ['m1', 'f1']), makeCommit('f1', ['m1']), makeCommit('m1')];
+    expect(buildFullGraph(commits, [], undefined, {})).toEqual(buildFullGraph(commits, []));
+  });
+
+  it('never emits dashed segments', () => {
+    const commits = [makeCommit('a', ['c']), makeCommit('c', ['d']), makeCommit('d')];
+    const full = buildFullGraph(commits, [], undefined, {});
+    expect(full.paths).toHaveLength(1);
+    expect(JSON.stringify(full)).not.toContain('dashed');
+  });
+});

@@ -421,6 +421,21 @@ describe('CommitDetails — parent links', () => {
     )).toBe(true);
   });
 
+  it('clicking a parent hidden by Simplify or a fold unhides it before selecting (#95)', async () => {
+    commitStore.setData({ commits: [], graph: [], hiddenHashes: ['parentHash1'] });
+    const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1'] }) });
+    await openCommitTab(container);
+    await waitFor(() => container.querySelector('.parent-link'));
+    uiStore.selectedCommitHash = null;
+    globalThis.__postedMessages = [];
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toEqual(['revealHidden']);
+    expect(uiStore.selectedCommitHash).toBeNull();
+    commitStore.setData({ commits: [commit({ hash: 'parentHash1' })], graph: [] });
+    expect(uiStore.selectedCommitHash).toBe('parentHash1');
+    commitStore.setData({ commits: [], graph: [] });
+  });
+
   it('omits the PARENTS row when commit has no parents', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: [] }) });
     await openCommitTab(container);

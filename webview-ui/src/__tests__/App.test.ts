@@ -20,6 +20,7 @@ function resetStores() {
   branchStore.remotes = [];
   branchStore.stashes = [];
   branchStore.worktrees = [];
+  branchStore.head = { detached: false, hash: '' };
   uiStore.viewMode = 'graph';
   uiStore.selectedCommitHash = null;
   uiStore.pinnedHash = null;
@@ -592,6 +593,62 @@ describe('App — reflog Show in Graph', () => {
     ) as { data: { payload: { hash: string } } } | undefined;
     expect(msg).toBeDefined();
     expect(msg!.data.payload.hash).toBe('deadbeef1234');
+  });
+
+  function revealHiddenMessages() {
+    return globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: { hash: string } })
+      .filter(m => m.type === 'revealHidden');
+  }
+
+  it('hidden commit (#95): asks the extension to unhide it instead of pinning, then selects it', async () => {
+    const { container } = render(App);
+    postMsg('logData', { commits: [commitRow('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
+    uiStore.viewMode = 'log';
+    await waitFor(() => expect(container.querySelector('.log-container')).not.toBeNull());
+    deliverReflog('bbbbbbb2');
+
+    globalThis.__postedMessages = [];
+    await clickShowInGraph(container);
+
+    expect(uiStore.viewMode).toBe('graph');
+    expect(revealHiddenMessages()).toEqual([{ type: 'revealHidden', payload: { hash: 'bbbbbbb2' } }]);
+    expect(globalThis.__postedMessages.some(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    )).toBe(false);
+
+    postMsg('logData', { commits: [commitRow('aaaaaaa1'), commitRow('bbbbbbb2')], graph: [], hasMore: false, currentLimit: 100 });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('bbbbbbb2'));
+  });
+
+  it('jump to HEAD while HEAD is folded (#95) unhides it first', async () => {
+    const { container } = render(App);
+    branchStore.head = { detached: false, hash: 'bbbbbbb2' };
+    postMsg('logData', { commits: [commitRow('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
+    const btn = await waitFor(() => {
+      const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
+      expect(b).not.toBeNull();
+      expect(b!.disabled).toBe(false);
+      return b!;
+    });
+    globalThis.__postedMessages = [];
+    await fireEvent.click(btn);
+    expect(revealHiddenMessages()).toEqual([{ type: 'revealHidden', payload: { hash: 'bbbbbbb2' } }]);
+  });
+
+  it('jump to a visible HEAD does not ask to unhide anything', async () => {
+    const { container } = render(App);
+    const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head', name: 'main' }] };
+    branchStore.head = { detached: false, hash: 'aaaaaaa1' };
+    postMsg('logData', { commits: [head], graph: [], hasMore: false, currentLimit: 100 });
+    const btn = await waitFor(() => {
+      const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
+      expect(b!.disabled).toBe(false);
+      return b!;
+    });
+    globalThis.__postedMessages = [];
+    await fireEvent.click(btn);
+    expect(revealHiddenMessages()).toEqual([]);
   });
 
   it('logData with pinnedHash stores the pin, selects the commit, and shows the banner', async () => {

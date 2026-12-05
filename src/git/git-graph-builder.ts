@@ -2,6 +2,7 @@
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
 import type { BranchInfo, Commit, GraphNode, ParentConnection } from './types';
+import type { FoldState } from './commit-filter';
 
 const COLOR_PALETTE = [
   '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
@@ -32,6 +33,12 @@ export interface GraphDot {
   type: 'default' | 'head' | 'merge';
   localOnly: boolean;
   remoteTip: boolean;
+  /** Set on merges that can be folded. */
+  fold?: FoldState;
+}
+
+export interface BuildGraphOptions {
+  foldState?: ReadonlyMap<string, FoldState>;
 }
 
 export interface FullGraphData {
@@ -282,6 +289,7 @@ export function buildFullGraph(
   commits: Commit[],
   branches: BranchInfo[] = [],
   resolveBranchColor?: (refName: string) => string | undefined,
+  options: BuildGraphOptions = {},
 ): FullGraphData {
   const UNIT_W = 12;
   const HALF_W = 6;
@@ -413,7 +421,10 @@ export function buildFullGraph(
     let dotType: GraphDot['type'] = 'default';
     if (commit.refs.some(r => r.type === 'head')) dotType = 'head';
     else if (commit.parents.length > 1) dotType = 'merge';
-    result.dots.push({ center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType, localOnly: isLocalOnly, remoteTip: isRemoteOnly });
+    const dot: GraphDot = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType, localOnly: isLocalOnly, remoteTip: isRemoteOnly };
+    const fold = options.foldState?.get(commit.hash);
+    if (fold) dot.fold = fold;
+    result.dots.push(dot);
     dotPaths.push(major);
 
     // Merge parents - skip for remote-tip commits unless they are merge commits

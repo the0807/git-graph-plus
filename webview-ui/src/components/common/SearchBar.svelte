@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
+  import { branchStore } from '../../lib/stores/branches.svelte';
+  import { uiStore } from '../../lib/stores/ui.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { BranchInfo } from '../../lib/types';
@@ -18,6 +20,8 @@
     onJumpToHead?: () => void;
     showReflogCommits?: boolean;
     onToggleReflogCommits?: () => void;
+    simplifyGraph?: boolean;
+    onToggleSimplifyGraph?: () => void;
   }
 
   let {
@@ -33,6 +37,8 @@
     onJumpToHead = () => {},
     showReflogCommits = false,
     onToggleReflogCommits = () => {},
+    simplifyGraph = false,
+    onToggleSimplifyGraph = () => {},
   }: Props = $props();
 
   let query = $state('');
@@ -54,7 +60,8 @@
       + (showReflogCommits && (filterActive || branchFilterActive) ? ` (${t('search.reflogFiltered')})` : ''),
   );
 
-  const hasHead = $derived(commitStore.headHash !== null);
+  // A HEAD folded away (#95) still counts: the jump unhides it first.
+  const hasHead = $derived(commitStore.headHash !== null || commitStore.hiddenHashes.has(branchStore.head.hash));
 
   const localBranches = $derived(
     (remoteFilter.length === 0 || remoteFilter.includes('local'))
@@ -272,6 +279,18 @@
     use:tooltip={reflogTooltip}
   >
     <i class="codicon codicon-history"></i>
+  </button>
+
+  <button
+    class="head-btn simplify-btn"
+    class:active={simplifyGraph}
+    aria-pressed={simplifyGraph}
+    disabled={uiStore.pinnedHash !== null}
+    onclick={() => onToggleSimplifyGraph()}
+    aria-label={simplifyGraph ? t('search.showFullGraph') : t('search.simplifyGraph')}
+    use:tooltip={simplifyGraph ? t('search.showFullGraph') : t('search.simplifyGraph')}
+  >
+    <i class="codicon {simplifyGraph ? 'codicon-unfold' : 'codicon-fold'}"></i>
   </button>
 
   <div class="filter-wrap">
