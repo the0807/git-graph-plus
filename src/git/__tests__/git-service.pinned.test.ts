@@ -34,6 +34,7 @@ function record(over: Partial<Record<string, string>> = {}): string {
 describe('GitService.logPinnedCommit', () => {
   let service: GitService;
   let calls: string[][];
+  const lastLog = () => calls.filter(c => c[0] === 'log').at(-1);
 
   beforeEach(() => {
     service = new GitService('/tmp/test-repo');
@@ -118,25 +119,50 @@ describe('GitService.logPinnedCommit', () => {
     mockExec(service, async (args) => { calls.push(args); return ''; });
 
     await service.logPinnedCommit(HASH, 5);
-    expect(calls.at(-1)).toContain('--author-date-order');
+    expect(lastLog()).toContain('--author-date-order');
 
     await service.logPinnedCommit(HASH, 5, { sortOrder: 'topological' });
-    expect(calls.at(-1)).toContain('--topo-order');
+    expect(lastLog()).toContain('--topo-order');
 
     await service.logPinnedCommit(HASH, 5, { sortOrder: 'date' });
-    expect(calls.at(-1)).toContain('--date-order');
+    expect(lastLog()).toContain('--date-order');
   });
 
   it('requests signature status only when includeSignature is set, matching log()', async () => {
     mockExec(service, async (args) => { calls.push(args); return ''; });
 
     await service.log({ branch: 'main', includeSignature: true });
-    const normalFormat = calls.at(-1)!.find(a => a.startsWith('--format='));
+    const normalFormat = lastLog()!.find(a => a.startsWith('--format='));
 
     await service.logPinnedCommit(HASH, 5, { includeSignature: true });
-    const pinnedFormat = calls.at(-1)!.find(a => a.startsWith('--format='));
+    const pinnedFormat = lastLog()!.find(a => a.startsWith('--format='));
 
     expect(pinnedFormat).toBe(normalFormat);
     expect(pinnedFormat).toContain('%G?');
+  });
+
+  it('inserts stash rows whose base commit is in the pinned slice', async () => {
+    const BASE = '1111111111111111111111111111111111111111';
+    const STASH = '2222222222222222222222222222222222222222';
+    const OTHER = '3333333333333333333333333333333333333333';
+    mockExec(service, async (args) => {
+      if (args[0] === 'stash' && args[1] === 'list') {
+        return `stash@{0}\x00WIP on main\x002024-01-01\x00${BASE}\x00${STASH}\n`
+          + `stash@{1}\x00old\x002024-01-01\x00${OTHER}\x00${OTHER.replace(/3/g, '4')}`;
+      }
+      if (args[0] === 'log' && args.includes('--no-walk')) {
+        return record({ hash: STASH, parents: `${BASE} 5555555555555555555555555555555555555555`, subject: 'raw' })
+          + record({ hash: OTHER.replace(/3/g, '4'), parents: OTHER, subject: 'raw2' });
+      }
+      if (args[0] === 'log') return record({ hash: BASE, parents: '' });
+      return '';
+    });
+
+    const commits = await service.logPinnedCommit(BASE, 5);
+
+    expect(commits.map(c => c.hash)).toEqual([STASH, BASE]);
+    expect(commits[0].refs).toEqual([{ type: 'stash', name: 'stash@{0}' }]);
+    expect(commits[0].parents).toEqual([BASE]);
+    expect(commits[0].subject).toBe('WIP on main');
   });
 });

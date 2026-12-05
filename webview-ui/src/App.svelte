@@ -57,6 +57,16 @@ import AmendModal from './components/modals/AmendModal.svelte';
   let bisectMessage = $state<string | null>(null);
   let searchMatchedHashes = $state<Set<string> | null>(null);
   let searchNavigateHash = $state<string | null>(null);
+  // A reveal (sidebar stash click) that arrived before the first graph load;
+  // replayed after the next normal logData so it can find the commit in place.
+  let pendingRevealHash: string | null = null;
+  // Scroll-only request for CommitGraph (Show in Graph / stash reveal). Kept
+  // apart from searchNavigateHash, which also paints the search highlight that
+  // would otherwise linger on the revealed row. The nonce re-scrolls on repeats.
+  let revealRequest = $state<{ hash: string; nonce: number } | null>(null);
+  function requestReveal(hash: string) {
+    revealRequest = { hash, nonce: (revealRequest?.nonce ?? 0) + 1 };
+  }
   let headOffscreen = $state(false);
   let headJumpNonce = $state(0);
   let remoteFilter = $state<string[]>([]);
@@ -94,18 +104,20 @@ import AmendModal from './components/modals/AmendModal.svelte';
           if (msg.payload.branches !== undefined) branchFilter = msg.payload.branches;
           commitStore.setData(msg.payload);
           if (msg.payload.pinnedHash) {
-            // Reflog "Show in Graph" landed a pinned slice: select the commit
-            // and drive CommitGraph's scroll-to through the search-navigation prop.
+            // "Show in Graph" landed a pinned slice: select and scroll to the commit.
             uiStore.pinnedHash = msg.payload.pinnedHash;
-            uiStore.selectSingle(msg.payload.pinnedHash);
-            searchNavigateHash = msg.payload.pinnedHash;
+            // selectCommit, not selectSingle: a reveal must never toggle the
+            // selection off when the commit is already selected.
+            uiStore.selectCommit(msg.payload.pinnedHash);
+            requestReveal(msg.payload.pinnedHash);
           } else {
-            // A normal payload ends any pinned view. Only drop the navigation
-            // target when we were actually pinned, so ordinary refreshes leave
-            // an active search navigation untouched.
-            const wasPinned = uiStore.pinnedHash !== null;
+            // A normal payload ends any pinned view.
             uiStore.pinnedHash = null;
-            if (wasPinned) searchNavigateHash = null;
+            if (pendingRevealHash) {
+              const hash = pendingRevealHash;
+              pendingRevealHash = null;
+              handleShowInGraph(hash);
+            }
           }
           break;
         case 'branchData':
@@ -118,10 +130,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           commitStore.setData(msg.payload.logData);
           // A full refresh carries a normal (unpinned) graph, so end any
           // pinned view — otherwise the banner would outlive the pin.
-          if (uiStore.pinnedHash !== null) {
-            uiStore.pinnedHash = null;
-            searchNavigateHash = null;
-          }
+          uiStore.pinnedHash = null;
           break;
         case 'setLocale':
           i18n.setLocale(msg.payload.locale);
@@ -233,6 +242,14 @@ import AmendModal from './components/modals/AmendModal.svelte';
             modalStore.openPush();
           }
           break;
+        case 'revealCommit':
+          if (msg.payload.detailsTab) uiStore.detailsTabRequest = msg.payload.detailsTab;
+          if (commitStore.commits.length === 0) {
+            pendingRevealHash = msg.payload.hash;
+          } else {
+            handleShowInGraph(msg.payload.hash);
+          }
+          break;
         case 'setUiPrefs':
           uiPrefs.hydrate(msg.payload);
           break;
@@ -330,8 +347,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
     uiStore.viewMode = 'graph';
     const commit = commitStore.getCommit(hash);
     if (commit) {
-      uiStore.selectSingle(commit.hash);
-      searchNavigateHash = commit.hash;
+      uiStore.selectCommit(commit.hash);
+      requestReveal(commit.hash);
     } else {
       vscode.postMessage({ type: 'revealCommitInGraph', payload: { hash } });
     }
@@ -340,7 +357,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
   // Banner Clear: drop the pin and reload the normal (unpinned) graph.
   function clearPinnedGraph() {
     uiStore.pinnedHash = null;
-    searchNavigateHash = null;
     commitStore.setLoading(true);
     vscode.postMessage({ type: 'getLog', payload: {
       limit: commitStore.currentLimit || undefined,
@@ -515,8 +531,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
       {#if uiStore.pinnedHash}
         <div class="pinned-banner banner-card" transition:slide={{ duration: 150 }}>
           <i class="codicon codicon-pin pinned-icon"></i>
-          <span class="pinned-text">{t('reflog.pinnedBanner', { hash: uiStore.pinnedHash.slice(0, 7) })}</span>
-          <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('reflog.clearPinned')}</button>
+          <span class="pinned-text">{t('graph.pinnedBanner', { hash: uiStore.pinnedHash.slice(0, 7) })}</span>
+          <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('graph.clearPinned')}</button>
         </div>
       {/if}
       {#if !bisectMessage && !conflict && !rebasePaused}
@@ -543,7 +559,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       {/if}
       {#if !uiStore.commitDetailFullscreen}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} {revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
         </div>
       {/if}
       {#if uiStore.showBottomPanel && (uiStore.selectedCommitHash || uiStore.comparing)}

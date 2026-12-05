@@ -18,6 +18,9 @@ class UiStore {
   // outside the loaded window. Cleared by any normal logData payload or by the
   // banner's Clear action.
   pinnedHash = $state<string | null>(null);
+  // One-shot request for the commit details panel to open a given tab (e.g.
+  // Changes for a sidebar stash click). CommitDetails applies and clears it.
+  detailsTabRequest = $state<'commit' | 'changes' | null>(null);
   bottomPanelHeight = $state(250);
   showBottomPanel = $state(true);
   sidebarWidth = $state(220);

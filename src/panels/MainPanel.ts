@@ -400,6 +400,42 @@ export class MainPanel {
     }
   }
 
+  private static pendingReveal: string | null = null;
+
+  /**
+   * Show `hash` in the graph with the details panel on its Changes tab
+   * (sidebar stash click). An open panel on the same repo gets it right away;
+   * otherwise it is queued and sent once the (new or switched) webview has
+   * loaded, so the reveal can find the commit in the normal graph first.
+   */
+  public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string): void {
+    const current = MainPanel.currentPanel;
+    if (current && samePath(current.repoPath, repoPath)) {
+      current.panel.reveal(vscode.ViewColumn.One);
+      current.postRevealCommit(hash);
+      return;
+    }
+    if (current) {
+      current.panel.reveal(vscode.ViewColumn.One);
+      void current.switchRepo(repoPath).then(() => current.postRevealCommit(hash));
+      return;
+    }
+    MainPanel.pendingReveal = hash;
+    MainPanel.createOrShow(extensionUri, repoPath);
+  }
+
+  private postRevealCommit(hash: string): void {
+    this.post({ type: 'revealCommit', payload: { hash, detailsTab: 'changes' } });
+  }
+
+  private processPendingReveal(): void {
+    if (MainPanel.pendingReveal) {
+      const hash = MainPanel.pendingReveal;
+      MainPanel.pendingReveal = null;
+      this.postRevealCommit(hash);
+    }
+  }
+
   public processPendingModal(): void {
     if (MainPanel.pendingModal) {
       const payload = MainPanel.pendingModal;
@@ -467,6 +503,11 @@ export class MainPanel {
             this.post({ type: 'error', payload: { message: `Commit not found: ${message.payload.hash}` } });
             break;
           }
+          // A stash isn't reachable from its own ancestry walk the way the graph
+          // draws it, so pin from its base commit; insertStashRows then shows
+          // the stash attached right above that base.
+          const pinnedStash = (await this.gitService.stashList()).find(s => s.hash === found.hash);
+          const pinnedStart = pinnedStash?.parentHash ?? found.hash;
           const pinnedLimit = readInitialCommitCount();
           const pinnedCfg = vscode.workspace.getConfiguration('gitGraphPlus');
           const pinnedOptions = {
@@ -477,7 +518,7 @@ export class MainPanel {
           // while this fetch is in flight supersedes the pinned response.
           const pinnedSeq = ++this.logSequence;
           const [pinnedCommits, pinnedBranches] = await Promise.all([
-            this.gitService.logPinnedCommit(found.hash, pinnedLimit, pinnedOptions),
+            this.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions),
             this.gitService.branches(),
           ]);
           if (pinnedSeq !== this.logSequence) break;
@@ -515,6 +556,7 @@ export class MainPanel {
             payload: { branches, tags, remotes, stashes, worktrees },
           });
           this.processPendingModal();
+          this.processPendingReveal();
           break;
         }
         case 'getRepoList': {

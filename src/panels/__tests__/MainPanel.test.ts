@@ -443,6 +443,19 @@ describe('MainPanel orchestration logic', () => {
 });
 
 describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', () => {
+  it('pins from a stash\'s base commit so the stash row is shown above it', async () => {
+    const STASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const BASE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    H.git.searchByHash.mockResolvedValue(commit(STASH) as never);
+    H.git.stashList.mockResolvedValue([{ index: 0, message: 'WIP', date: '', hash: STASH, parentHash: BASE }] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit(STASH), commit(BASE)] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: STASH } });
+
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith(BASE, expect.any(Number), expect.any(Object));
+    expect(postedOfType('logData').at(-1)!.payload!.pinnedHash).toBe(STASH);
+  });
+
   it('fetches a pinned slice and posts logData with pinnedHash and those commits', async () => {
     H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
     H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')] as never);
@@ -496,3 +509,24 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect('pinnedHash' in data.payload!).toBe(false);
   });
 });
+
+describe('MainPanel.revealInGraph (sidebar stash click)', () => {
+  it('posts revealCommit with the Changes tab to an open panel on the same repo', () => {
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    expect(postedOfType('revealCommit').at(-1)).toEqual({
+      type: 'revealCommit', payload: { hash: 'abc123', detailsTab: 'changes' },
+    });
+  });
+
+  it('queues the reveal for a new panel until the webview has asked for branches', async () => {
+    (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    expect(postedOfType('revealCommit')).toHaveLength(0);
+
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('revealCommit').at(-1)!.payload).toEqual({ hash: 'abc123', detailsTab: 'changes' });
+  });
+});
+

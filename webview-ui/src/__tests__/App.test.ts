@@ -23,6 +23,7 @@ function resetStores() {
   uiStore.viewMode = 'graph';
   uiStore.selectedCommitHash = null;
   uiStore.pinnedHash = null;
+  uiStore.detailsTabRequest = null;
   uiStore.comparing = false;
   uiStore.commitDetailFullscreen = false;
   uiStore.showBottomPanel = true;
@@ -1623,3 +1624,86 @@ describe('App — search result highlighting', () => {
     expect(container.querySelector('.commit-row.search-dim')).not.toBeNull();
   });
 });
+
+describe('App — revealCommit from the extension (sidebar stash click)', () => {
+  function row(hash: string) {
+    return {
+      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [], refs: [],
+      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
+    };
+  }
+
+  it('selects a loaded commit, switches to the graph, and requests the Changes tab', async () => {
+    render(App);
+    commitStore.commits = [row('aaaaaaa1')] as never;
+    uiStore.viewMode = 'stats';
+    globalThis.__postedMessages = [];
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+
+    await waitFor(() => {
+      expect(uiStore.viewMode).toBe('graph');
+      expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+      expect(uiStore.detailsTabRequest).toBe('changes');
+    });
+    expect(globalThis.__postedMessages.some(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    )).toBe(false);
+  });
+
+  it('keeps an already-selected commit selected instead of toggling it off', async () => {
+    render(App);
+    commitStore.commits = [row('aaaaaaa1')] as never;
+    uiStore.selectCommit('aaaaaaa1');
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+
+    await waitFor(() => expect(uiStore.detailsTabRequest).toBe('changes'));
+    expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+  });
+
+  it('waits for the first logData when the graph has not loaded yet', async () => {
+    render(App);
+    globalThis.__postedMessages = [];
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    await new Promise(r => setTimeout(r, 10));
+    expect(globalThis.__postedMessages.some(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    )).toBe(false);
+
+    postMsg('logData', { commits: [row('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100 });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+  });
+
+  it('marks the revealed row only as selected, not with the search highlight', async () => {
+    const { container } = render(App);
+    postMsg('logData', {
+      commits: [row('aaaaaaa1'), row('bbbbbbb2')],
+      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+    });
+    await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+    expect(container.querySelector('.commit-row.search-current')).toBeNull();
+
+    // Selecting another commit leaves nothing marked on the revealed row.
+    uiStore.selectCommit('bbbbbbb2');
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('bbbbbbb2'));
+    expect(container.querySelector('.commit-row.search-current')).toBeNull();
+  });
+
+  it('does not leave a search highlight after a pinned reveal', async () => {
+    const { container } = render(App);
+    postMsg('logData', {
+      commits: [row('aaaaaaa1')],
+      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+      pinnedHash: 'aaaaaaa1',
+    });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+    await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
+    expect(container.querySelector('.commit-row.search-current')).toBeNull();
+  });
+});
+

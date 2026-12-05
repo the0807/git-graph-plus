@@ -200,6 +200,15 @@
   let resizeStartWidth = 0;
   // svelte-ignore state_referenced_locally
   let activeTab = $state<'commit' | 'changes'>(commit ? 'commit' : 'changes');
+
+  // Apply a one-shot tab request (sidebar stash click opens on Changes).
+  $effect(() => {
+    const req = uiStore.detailsTabRequest;
+    if (req) {
+      activeTab = req;
+      uiStore.detailsTabRequest = null;
+    }
+  });
   let uncommittedTab = $state<'staged' | 'unstaged'>('staged');
 
   let activeHash = $state('');

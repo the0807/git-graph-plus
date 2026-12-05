@@ -418,3 +418,63 @@ describe('CommitGraph signature icon', () => {
     uiStore.exitMultiSelect();
   });
 });
+
+describe('CommitGraph revealRequest', () => {
+  it('scrolls the revealed commit into view without the search highlight', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = render(CommitGraph, { revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    Object.defineProperty(graph, 'clientHeight', { configurable: true, get: () => 400 });
+    expect(graph.scrollTop).toBe(0);
+
+    await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
+    await tick();
+
+    expect(graph.scrollTop).toBeGreaterThan(0);
+    expect(container.querySelector('.search-current')).toBeNull();
+  });
+
+  function setHeight(el: HTMLElement, h: number) {
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => h });
+  }
+
+  it('waits until a hidden graph is laid out before scrolling', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = render(CommitGraph, { revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+
+    // Webview hidden behind another tab: no layout yet.
+    setHeight(graph, 0);
+    await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
+    await tick();
+    expect(graph.scrollTop).toBe(0);
+
+    // Panel becomes visible and gets its size.
+    setHeight(graph, 400);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+    expect(graph.scrollTop).toBe(50 * 30 - 400 / 2 + 30 / 2);
+  });
+
+  it('centers against the current height, not a stale one (bottom panel just opened)', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = render(CommitGraph, { revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    setHeight(graph, 800);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+
+    // The bottom panel opens with the reveal; the graph shrinks before any resize event.
+    setHeight(graph, 300);
+    await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
+    await tick();
+    expect(graph.scrollTop).toBe(50 * 30 - 300 / 2 + 30 / 2);
+  });
+});
+

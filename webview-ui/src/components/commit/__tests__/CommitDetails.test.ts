@@ -1590,3 +1590,15 @@ describe('CommitDetails — file list/tree toggle', () => {
     })).toBe(true);
   });
 });
+
+describe('CommitDetails — details tab request', () => {
+  it('switches to the requested tab and clears the request', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    uiStore.detailsTabRequest = 'changes';
+    await waitFor(() => {
+      const active = container.querySelector('.top-tab.active')?.textContent ?? '';
+      expect(active.toLowerCase()).toContain('change');
+    });
+    expect(uiStore.detailsTabRequest).toBeNull();
+  });
+});
