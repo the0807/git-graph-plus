@@ -277,6 +277,13 @@ export const zh: Record<string, string> = {
   'details.selectMoreCommits': '再选择一些提交进行比较',
   'details.fullscreen': '展开面板',
   'details.restore': '恢复面板',
+  'details.files': '文件',
+  'details.viewAsList': '以列表形式查看',
+  'details.viewAsTree': '以树形式查看',
+  'details.sortBy': '排序方式',
+  'details.sortByPath': '按路径',
+  'details.sortByName': '按名称',
+  'details.sortByStatus': '按状态',
 
   // Search bar
   'search.placeholder': '搜索提交（消息、作者、哈希、分支、标签）',
@@ -311,6 +318,9 @@ export const zh: Record<string, string> = {
   'reflog.elapsed': '经过',
   'reflog.subAction': '子操作',
   'reflog.resetTo': "重置到 {selector}",
+  'reflog.showInGraph': '在图表中显示',
+  'graph.pinnedBanner': '正在显示固定的提交 {hash}',
+  'graph.clearPinned': '清除',
   'reflog.dangling': 'Dangling 提交 - 无法从任何分支到达',
   'reflog.danglingTooltip': 'Dangling 提交 - 无法从任何分支到达。\n右键 → Reset 可恢复。',
   'reflog.searchPlaceholder': '搜索引用日志（消息、哈希）',

@@ -53,8 +53,10 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'func
 // previous file's setup. Use `globalThis` rather than module-scope so the
 // helper survives the cross-file boundary vitest puts between tests.
 import { beforeEach } from 'vitest';
+import { uiPrefs } from '../lib/stores/uiPrefs.svelte';
 beforeEach(() => {
   globalThis.__postedMessages = [];
+  uiPrefs.reset();
 });
 
 export {};

@@ -14,6 +14,17 @@ class UiStore {
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);
   viewMode = $state<'graph' | 'log' | 'stats'>('graph');
+  // Non-null while the graph shows a pinned slice fetched from a reflog entry
+  // outside the loaded window. Cleared by any normal logData payload or by the
+  // banner's Clear action.
+  pinnedHash = $state<string | null>(null);
+  // One-shot request for the commit details panel to open a given tab (e.g.
+  // Changes for a sidebar stash click). CommitDetails applies and clears it.
+  detailsTabRequest = $state<'commit' | 'changes' | null>(null);
+  // Mirrors workbench.tree.indent / renderIndentGuides so the details file tree
+  // indents and draws guides like VS Code's own trees.
+  treeIndent = $state(8);
+  treeIndentGuides = $state<'none' | 'onHover' | 'always'>('onHover');
   bottomPanelHeight = $state(250);
   showBottomPanel = $state(true);
   sidebarWidth = $state(220);

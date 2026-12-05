@@ -38,6 +38,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Persistent avatar cache lives under globalStorage so every window reuses
   // the same avatars instead of re-fetching from gravatar.com (issue #38).
   MainPanel.setAvatarCacheDir(vscode.Uri.joinPath(context.globalStorageUri, 'avatars').fsPath);
+  MainPanel.setGlobalState(context.globalState);
 
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {
@@ -549,21 +550,12 @@ export function activate(context: vscode.ExtensionContext) {
         });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.showStashMenu', (stashItem) => {
-      const stash = stashItem?.stash;
-      if (stash) {
-        vscode.window.showQuickPick([
-          { label: `Apply stash@{${stash.index}}`, id: 'apply' },
-          { label: `Pop stash@{${stash.index}}`, id: 'pop' },
-          { label: `Drop stash@{${stash.index}}`, id: 'drop' },
-        ]).then(selected => {
-          if (!selected) return;
-          switch (selected.id) {
-            case 'apply': vscode.commands.executeCommand('gitGraphPlus.stashApply', stashItem); break;
-            case 'pop': vscode.commands.executeCommand('gitGraphPlus.stashPop', stashItem); break;
-            case 'drop': vscode.commands.executeCommand('gitGraphPlus.stashDrop', stashItem); break;
-          }
-        });
+    // Sidebar stash click: open the stash in the graph with its changes shown.
+    // Apply/Pop/Drop stay on the item's right-click menu.
+    vscode.commands.registerCommand('gitGraphPlus.showStashInGraph', (stashItem) => {
+      const hash = stashItem?.stash?.hash;
+      if (hash) {
+        MainPanel.revealInGraph(context.extensionUri, activeRepoPath, hash);
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch) => {

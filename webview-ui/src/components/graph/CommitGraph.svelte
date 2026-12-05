@@ -77,6 +77,8 @@
   interface Props {
     searchMatchedHashes?: Set<string> | null;
     searchNavigateHash?: string | null;
+    /** Scroll a row into view without the search highlight (Show in Graph). */
+    revealRequest?: { hash: string; nonce: number } | null;
     bisectActive?: boolean;
     bisectCulpritHash?: string | null;
     remoteFilter?: string[];
@@ -84,7 +86,7 @@
     onHeadOffscreenChange?: (offscreen: boolean) => void;
   }
 
-  let { searchMatchedHashes = null, searchNavigateHash = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
+  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
 
@@ -403,6 +405,28 @@
       navPath = [];
       scrollHashIntoView(searchNavigateHash, 'center');
     }
+  });
+
+  // Scroll to a revealed commit (Show in Graph / sidebar stash). Keyed on the
+  // nonce so repeating the same reveal re-scrolls; displayCommits is read so a
+  // reveal that lands with a new (pinned) commit set scrolls once rows exist.
+  let lastRevealNonce = 0;
+  $effect(() => {
+    const req = revealRequest;
+    // Re-run on resize so a reveal that arrived while hidden still lands.
+    void viewportHeight;
+    if (!req || !container || req.nonce === lastRevealNonce) return;
+    if (displayCommits.findIndex(c => c.hash === req.hash) === -1) return;
+    // A webview behind another tab has no layout yet (height 0) and ignores
+    // scrollTop; wait for the resize that comes when it becomes visible.
+    const height = container.clientHeight;
+    if (height === 0) return;
+    lastRevealNonce = req.nonce;
+    navPath = [];
+    // The reveal also opens the bottom panel, shrinking the graph before the
+    // ResizeObserver reports it; center against the real height, not a stale one.
+    viewportHeight = height;
+    scrollHashIntoView(req.hash, 'center');
   });
 
   // HEAD's row index, recomputed only when the commit set or HEAD changes - not

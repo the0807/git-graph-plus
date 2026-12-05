@@ -187,6 +187,12 @@ export class GitService {
 
   get rootPath(): string { return this.repoPath; }
 
+  /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
+   *  pinned slice parses identically to a normal log. `%G?` is appended
+   *  per-call when signature verification is requested. */
+  private static readonly BASE_LOG_FORMAT =
+    '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b';
+
   // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
   // base for root commits (no parent) so the diff renders the file as fully added.
   private static readonly EMPTY_TREE: Record<string, string> = {
@@ -474,11 +480,71 @@ export class GitService {
     });
   }
 
+  /**
+   * Splice each stash in as its own row directly above its base commit, with
+   * the stash badge as its only ref. Stashes whose base isn't in `commits`
+   * are left out (#52). Mutates `commits`.
+   */
+  private async insertStashRows(commits: Commit[], stashes: StashEntry[], remoteNames: string[]): Promise<void> {
+    if (stashes.length === 0) return;
+    const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
+    if (stashHashes.length > 0) {
+      try {
+        const stashRaw = await this.exec([
+          'log', '--no-walk',
+          `--format=${GitService.BASE_LOG_FORMAT}`,
+          ...stashHashes,
+        ]);
+        const stashCommits = parseLog(stashRaw, remoteNames);
+        const stashMap = new Map(stashes.map(s => [s.hash, s]));
+        const commitHashIndex = new Map<string, number>();
+        for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+
+        const insertions: Array<{ idx: number; commit: Commit }> = [];
+        for (let i = 0; i < stashCommits.length; i++) {
+          const sc = stashCommits[i];
+          const stash = stashMap.get(sc.hash);
+          // Keep only first parent (base commit), drop index/untracked parents
+          sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
+          // Replace refs with stash badge
+          sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
+          // Use stash message as subject
+          if (stash?.message) sc.subject = stash.message;
+          // Insert the stash row directly above its base commit (the array is
+          // newest-first, so splicing at the parent's index places the stash
+          // just before — i.e. visually on top of — the commit it was created
+          // from). If the base commit isn't in the loaded window yet, hide the
+          // stash rather than pinning it to the top as an orphaned badge (#52):
+          // `--max-count` truncates the date-ordered walk to the newest N
+          // commits, so an old stash's base falls outside the window until the
+          // user loads more. Once a bigger `limit` pulls the base into the
+          // window, the stash reappears attached to the tree. Hidden stashes
+          // stay accessible in the sidebar Stash view.
+          const parentIdx = commitHashIndex.get(sc.parents[0]);
+          if (parentIdx !== undefined) {
+            insertions.push({ idx: parentIdx, commit: sc });
+          }
+        }
+        // Sort descending so earlier splices don't shift later indices
+        insertions.sort((a, b) => b.idx - a.idx);
+        for (const { idx, commit } of insertions) {
+          commits.splice(idx, 0, commit);
+        }
+      } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
+    }
+  }
+
+  private static sortOrderFlag(sortOrder: LogOptions['sortOrder']): string {
+    return sortOrder === 'topological' ? '--topo-order'
+      : sortOrder === 'date' ? '--date-order'
+      : '--author-date-order';
+  }
+
   async log(options?: LogOptions): Promise<Commit[]> {
     // %G? is appended after %b only when signature verification is requested,
     // since it forces GPG verification of every commit in the log (slow on
     // large repos). %b never contains a NUL so the trailing column is unambiguous.
-    const format = '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b'
+    const format = GitService.BASE_LOG_FORMAT
       + (options?.includeSignature ? '%x00%G?' : '');
     const args = [
       'log',
@@ -504,11 +570,7 @@ export class GitService {
       // but tag-only commits outside the selected scope are correctly excluded.
     }
 
-    args.push(
-      options?.sortOrder === 'topological' ? '--topo-order' :
-      options?.sortOrder === 'date' ? '--date-order' :
-      '--author-date-order'
-    );
+    args.push(GitService.sortOrderFlag(options?.sortOrder));
 
     if (options?.limit) {
       args.push(`--max-count=${options.limit}`);
@@ -558,53 +620,7 @@ export class GitService {
     const commits = parseLog(raw, remoteNames);
 
     // Insert stash commits into the graph as separate rows
-    if (stashes.length > 0) {
-      const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
-      if (stashHashes.length > 0) {
-        try {
-          const stashRaw = await this.exec([
-            'log', '--no-walk',
-            '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
-            ...stashHashes,
-          ]);
-          const stashCommits = parseLog(stashRaw, remoteNames);
-          const stashMap = new Map(stashes.map(s => [s.hash, s]));
-          const commitHashIndex = new Map<string, number>();
-          for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
-
-          const insertions: Array<{ idx: number; commit: Commit }> = [];
-          for (let i = 0; i < stashCommits.length; i++) {
-            const sc = stashCommits[i];
-            const stash = stashMap.get(sc.hash);
-            // Keep only first parent (base commit), drop index/untracked parents
-            sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
-            // Replace refs with stash badge
-            sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
-            // Use stash message as subject
-            if (stash?.message) sc.subject = stash.message;
-            // Insert the stash row directly above its base commit (the array is
-            // newest-first, so splicing at the parent's index places the stash
-            // just before — i.e. visually on top of — the commit it was created
-            // from). If the base commit isn't in the loaded window yet, hide the
-            // stash rather than pinning it to the top as an orphaned badge (#52):
-            // `--max-count` truncates the date-ordered walk to the newest N
-            // commits, so an old stash's base falls outside the window until the
-            // user loads more. Once a bigger `limit` pulls the base into the
-            // window, the stash reappears attached to the tree. Hidden stashes
-            // stay accessible in the sidebar Stash view.
-            const parentIdx = commitHashIndex.get(sc.parents[0]);
-            if (parentIdx !== undefined) {
-              insertions.push({ idx: parentIdx, commit: sc });
-            }
-          }
-          // Sort descending so earlier splices don't shift later indices
-          insertions.sort((a, b) => b.idx - a.idx);
-          for (const { idx, commit } of insertions) {
-            commits.splice(idx, 0, commit);
-          }
-        } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
-      }
-    }
+    await this.insertStashRows(commits, stashes, remoteNames);
 
     // The UNCOMMITTED summary row belongs only at the very top of the graph.
     // Skip it on paginated (skip>0) pages, otherwise every page would prepend
@@ -647,6 +663,39 @@ export class GitService {
       }
     }
 
+    return commits;
+  }
+
+  /**
+   * Fetches one pinned slice of history starting at `hash` — the commit the
+   * user asked to reveal from the reflog. The hash is the sole walk start
+   * point (no `--all`, no ref globs), so this also works for dangling or
+   * otherwise unreachable commits: `git log <hash>` walks the object's
+   * ancestry regardless of which refs (if any) point at it.
+   */
+  async logPinnedCommit(
+    hash: string,
+    limit?: number,
+    options?: Pick<LogOptions, 'sortOrder' | 'includeSignature'>,
+  ): Promise<Commit[]> {
+    this.assertSafeRef(hash, 'logPinnedCommit');
+    if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
+      throw new GitError(`Invalid commit hash: ${hash}`, null, []);
+    }
+    // Same ordering and signature column as log(), so the pinned slice lays
+    // out and renders like the normal graph under the user's settings.
+    const format = GitService.BASE_LOG_FORMAT + (options?.includeSignature ? '%x00%G?' : '');
+    const args = [
+      'log',
+      `--format=${format}`,
+      GitService.sortOrderFlag(options?.sortOrder),
+      `--max-count=${limit ?? 200}`,
+      hash,
+    ];
+    const [raw, remoteNames, stashes] = await Promise.all([this.exec(args), this.getRemoteNames(), this.stashList()]);
+    const commits = parseLog(raw, remoteNames);
+    // Stashes based on commits in the slice show up attached, as in log().
+    await this.insertStashRows(commits, stashes, remoteNames);
     return commits;
   }
 

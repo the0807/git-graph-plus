@@ -22,6 +22,10 @@ import {
   assertSafeArgPath as assertSafeArgPathUtil,
 } from '../utils/path-validation';
 import { SequenceGuard } from '../utils/sequence-guard';
+import { loadFileIconTheme } from '../services/file-icon-theme';
+import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
+import { findColorTheme, loadColorTheme } from '../utils/color-theme';
+import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 
 export class MainPanel {
@@ -86,6 +90,16 @@ export class MainPanel {
   /** Directory for the persistent avatar cache (typically under globalStorage). */
   public static setAvatarCacheDir(dir: string): void {
     this.avatarCacheDir = dir;
+  }
+
+  private static globalState: vscode.Memento | undefined;
+  public static setGlobalState(memento: vscode.Memento): void {
+    MainPanel.globalState = memento;
+  }
+
+  private static readUiPrefs(): { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } {
+    const stored = MainPanel.globalState?.get<{ diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list'; fileSortKey?: 'path' | 'name' | 'status' }>('gitGraphPlus.uiPrefs') ?? {};
+    return { diffMode: stored.diffMode ?? 'inline', fileViewMode: stored.fileViewMode ?? 'tree', fileSortKey: stored.fileSortKey ?? 'path' };
   }
 
   private static getAvatarCache(): AvatarCache {
@@ -241,11 +255,24 @@ export class MainPanel {
         ) {
           void this.postCommitLinkRules();
         }
+        if (e.affectsConfiguration('workbench.tree.indent') || e.affectsConfiguration('workbench.tree.renderIndentGuides')) {
+          this.postTreeSettings();
+        }
+        if (e.affectsConfiguration('workbench.iconTheme')) {
+          void this.postFileIconTheme().catch(() => {});
+        }
         if (e.affectsConfiguration('gitGraphPlus.timeout')) {
           this.gitService.setDefaultTimeout(readTimeoutMs());
         }
       })
     );
+
+    // Light/high-contrast themes pick different icon variants; resend the kind.
+    const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
+      this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
+      void this.postSyntaxTheme().catch(() => {});
+    });
+    if (colorThemeSub) this.disposables.push(colorThemeSub);
 
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 
@@ -260,6 +287,10 @@ export class MainPanel {
     this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
     this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
+    this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
+    this.postTreeSettings();
+    void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
+    void this.postSyntaxTheme().catch(err => console.warn('Git Graph+: syntax theme load failed:', err));
     void this.postCommitLinkRules();
 
     this.panel.webview.onDidReceiveMessage(
@@ -314,10 +345,7 @@ export class MainPanel {
       {
         enableScripts: true,
         retainContextWhenHidden: true,
-        localResourceRoots: [
-          vscode.Uri.joinPath(extensionUri, 'webview-ui', 'dist'),
-          vscode.Uri.joinPath(extensionUri, 'node_modules', '@vscode', 'codicons', 'dist'),
-        ],
+        localResourceRoots: MainPanel.baseResourceRoots(extensionUri),
       }
     );
 
@@ -393,6 +421,122 @@ export class MainPanel {
     }
   }
 
+  private static baseResourceRoots(extensionUri: vscode.Uri): vscode.Uri[] {
+    return [
+      vscode.Uri.joinPath(extensionUri, 'webview-ui', 'dist'),
+      vscode.Uri.joinPath(extensionUri, 'node_modules', '@vscode', 'codicons', 'dist'),
+    ];
+  }
+
+  private fileIconTheme: FileIconTheme | null = null;
+
+  private postTreeSettings(): void {
+    const cfg = vscode.workspace.getConfiguration('workbench.tree');
+    const indent = cfg.get<number>('indent', 8);
+    const guides = cfg.get<string>('renderIndentGuides', 'onHover');
+    this.post({
+      type: 'setTreeSettings',
+      payload: {
+        // VS Code clamps the setting to 4..40.
+        indent: Math.min(40, Math.max(4, Number.isFinite(indent) ? indent : 8)),
+        renderIndentGuides: guides === 'none' || guides === 'always' ? guides : 'onHover',
+      },
+    });
+  }
+
+  private static colorThemeKind(): 'light' | 'dark' | 'highContrast' | 'highContrastLight' {
+    switch (vscode.window.activeColorTheme?.kind) {
+      case 1: return 'light';
+      case 3: return 'highContrast';
+      case 4: return 'highContrastLight';
+      default: return 'dark';
+    }
+  }
+
+  /**
+   * Load the file icon theme for the details file list (issue #60): the user's
+   * image-based theme, else the bundled Material Icon Theme. Its folder is
+   * added to localResourceRoots so the webview can load the SVGs.
+   */
+  private async postFileIconTheme(): Promise<void> {
+    const bundledRoot = path.join(this.extensionUri.fsPath, 'node_modules', 'material-icon-theme');
+    const loaded = await loadFileIconTheme({
+      iconThemeId: vscode.workspace.getConfiguration('workbench').get<string | null>('iconTheme'),
+      extensions: (vscode.extensions?.all ?? []) as never,
+      bundledRoot,
+      bundledManifest: path.join(bundledRoot, 'dist', 'material-icons.json'),
+      readFile: p => readFile(p, 'utf8'),
+      toUri: p => this.panel.webview.asWebviewUri(vscode.Uri.file(p)).toString(),
+    });
+    if (loaded) {
+      this.panel.webview.options = {
+        ...this.panel.webview.options,
+        localResourceRoots: [...MainPanel.baseResourceRoots(this.extensionUri), vscode.Uri.file(loaded.resourceRoot)],
+      };
+    }
+    this.fileIconTheme = loaded?.theme ?? null;
+    this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
+  }
+
+  private grammars: GrammarContribution[] | null = null;
+
+  /**
+   * Send the user's color theme and language maps so the diff view highlights
+   * code like the editor does (issue #60). A null theme means "use Dark+/Light+".
+   */
+  private async postSyntaxTheme(): Promise<void> {
+    const extensions = vscode.extensions?.all ?? [];
+    const themeId = vscode.workspace.getConfiguration('workbench').get<string>('colorTheme');
+    const located = findColorTheme(themeId, extensions);
+    const theme = located ? await loadColorTheme(located.manifest, located.type, p => readFile(p, 'utf8')) : null;
+    const languages = buildLanguageMaps(
+      extensions.flatMap(e => (e.packageJSON as { contributes?: { languages?: [] } })?.contributes?.languages ?? []),
+    );
+    this.post({ type: 'setSyntaxTheme', payload: { theme, languages } });
+  }
+
+  private async postGrammar(requestId: number, languageId: string): Promise<void> {
+    this.grammars ??= collectGrammars(vscode.extensions?.all ?? []);
+    const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch(() => null);
+    this.post({ type: 'grammarData', payload: { requestId, languageId, registrations } });
+  }
+
+  private static pendingReveal: string | null = null;
+
+  /**
+   * Show `hash` in the graph with the details panel on its Changes tab
+   * (sidebar stash click). An open panel on the same repo gets it right away;
+   * otherwise it is queued and sent once the (new or switched) webview has
+   * loaded, so the reveal can find the commit in the normal graph first.
+   */
+  public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string): void {
+    const current = MainPanel.currentPanel;
+    if (current && samePath(current.repoPath, repoPath)) {
+      current.panel.reveal(vscode.ViewColumn.One);
+      current.postRevealCommit(hash);
+      return;
+    }
+    if (current) {
+      current.panel.reveal(vscode.ViewColumn.One);
+      void current.switchRepo(repoPath).then(() => current.postRevealCommit(hash));
+      return;
+    }
+    MainPanel.pendingReveal = hash;
+    MainPanel.createOrShow(extensionUri, repoPath);
+  }
+
+  private postRevealCommit(hash: string): void {
+    this.post({ type: 'revealCommit', payload: { hash, detailsTab: 'changes' } });
+  }
+
+  private processPendingReveal(): void {
+    if (MainPanel.pendingReveal) {
+      const hash = MainPanel.pendingReveal;
+      MainPanel.pendingReveal = null;
+      this.postRevealCommit(hash);
+    }
+  }
+
   public processPendingModal(): void {
     if (MainPanel.pendingModal) {
       const payload = MainPanel.pendingModal;
@@ -450,6 +594,56 @@ export class MainPanel {
           });
           break;
         }
+        case 'revealCommitInGraph': {
+          // Reflog "Show in Graph" for a commit outside the loaded window
+          // (older or dangling). Resolve the hash first so an unknown/stale
+          // entry produces a clean error instead of a git failure, then walk
+          // history from that commit alone and pin the resulting slice.
+          const found = await this.gitService.searchByHash(message.payload.hash);
+          if (!found) {
+            this.post({ type: 'error', payload: { message: `Commit not found: ${message.payload.hash}` } });
+            break;
+          }
+          // A stash isn't reachable from its own ancestry walk the way the graph
+          // draws it, so pin from its base commit; insertStashRows then shows
+          // the stash attached right above that base.
+          const pinnedStash = (await this.gitService.stashList()).find(s => s.hash === found.hash);
+          const pinnedStart = pinnedStash?.parentHash ?? found.hash;
+          const pinnedLimit = readInitialCommitCount();
+          const pinnedCfg = vscode.workspace.getConfiguration('gitGraphPlus');
+          const pinnedOptions = {
+            sortOrder: pinnedCfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological'),
+            includeSignature: pinnedCfg.get<boolean>('showSignatureStatus', true),
+          };
+          // Share the log sequence guard: a normal getLog/refresh arriving
+          // while this fetch is in flight supersedes the pinned response.
+          const pinnedSeq = ++this.logSequence;
+          const [pinnedCommits, pinnedBranches] = await Promise.all([
+            this.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions),
+            this.gitService.branches(),
+          ]);
+          if (pinnedSeq !== this.logSequence) break;
+          const pinnedColorResolver = this.makeBranchColorResolver();
+          const pinnedGraph = pinnedCommits.length > 0
+            ? buildFullGraph(pinnedCommits, pinnedBranches, pinnedColorResolver)
+            : { paths: [], links: [], dots: [], commitLeftMargin: [] };
+          this.post({
+            type: 'logData',
+            payload: {
+              commits: pinnedCommits,
+              hasMore: false,
+              currentLimit: pinnedLimit,
+              // The webview renders from paths/links/dots; the legacy GraphNode[] is unused.
+              graph: [],
+              paths: pinnedGraph.paths,
+              links: pinnedGraph.links,
+              dots: pinnedGraph.dots,
+              commitLeftMargin: pinnedGraph.commitLeftMargin,
+              pinnedHash: found.hash,
+            },
+          });
+          break;
+        }
         case 'getBranches': {
           const [branches, tags, remotes, stashes, worktrees] = await Promise.all([
             this.gitService.branches(),
@@ -463,6 +657,7 @@ export class MainPanel {
             payload: { branches, tags, remotes, stashes, worktrees },
           });
           this.processPendingModal();
+          this.processPendingReveal();
           break;
         }
         case 'getRepoList': {
@@ -479,6 +674,10 @@ export class MainPanel {
             type: 'commitDiffData',
             payload: { hash: message.payload.hash, files: commitFiles },
           });
+          break;
+        }
+        case 'getGrammar': {
+          await this.postGrammar(message.payload.requestId, message.payload.languageId);
           break;
         }
         case 'getFileDiff': {
@@ -1575,6 +1774,11 @@ export class MainPanel {
           } catch {
             await vscode.window.showTextDocument(fileUri);
           }
+          break;
+        }
+        case 'setUiPref': {
+          const current = MainPanel.readUiPrefs();
+          void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', { ...current, ...message.payload });
           break;
         }
         default:

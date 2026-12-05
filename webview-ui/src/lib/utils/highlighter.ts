@@ -1,5 +1,21 @@
 import type { HighlighterCore, ThemedToken, LanguageRegistration } from 'shiki';
 
+/** Mirrors src/utils/color-theme.ts SyntaxTheme. */
+export interface SyntaxTheme {
+  name: string;
+  type: 'light' | 'dark';
+  colors: Record<string, string>;
+  tokenColors: unknown[];
+}
+
+/** VS Code language ids by file name / extension (from contributes.languages). */
+export interface LanguageMaps {
+  languageByFileName: Record<string, string>;
+  languageByExtension: Record<string, string>;
+}
+
+export type GrammarRequester = (languageId: string) => Promise<LanguageRegistration[] | null>;
+
 let highlighter: HighlighterCore | null = null;
 let loadingPromise: Promise<HighlighterCore> | null = null;
 
@@ -79,7 +95,9 @@ export async function getHighlighter(): Promise<HighlighterCore> {
     const { createHighlighterCore } = await import('shiki');
     const { createJavaScriptRegexEngine } = await import('shiki/engine/javascript');
 
-    const engine = createJavaScriptRegexEngine();
+    // forgiving: grammars from installed extensions may use Oniguruma features
+    // the JS engine can't express; skip those patterns instead of failing.
+    const engine = createJavaScriptRegexEngine({ forgiving: true });
 
     // Both VS Code themes are loaded so we can match the editor's light/dark
     // appearance (see activeShikiTheme). Grammars start empty and load lazily.
@@ -134,6 +152,106 @@ export async function ensureLanguage(h: HighlighterCore, lang: string): Promise<
   }
 }
 
+/** Dotted suffixes of a name, longest first: "a.d.ts" -> ["d.ts", "ts"]. */
+function extensionCandidates(name: string): string[] {
+  const out: string[] = [];
+  for (let i = name.indexOf('.'); i !== -1; i = name.indexOf('.', i + 1)) {
+    const ext = name.slice(i + 1);
+    if (ext) out.push(ext);
+  }
+  return out;
+}
+
+/** The VS Code language id the editor would assign to `path`. */
+export function vscodeLanguageId(path: string, maps: LanguageMaps | null): string | undefined {
+  if (!maps) return undefined;
+  const name = path.toLowerCase().split('/').pop() ?? '';
+  const byName = maps.languageByFileName[name];
+  if (byName) return byName;
+  for (const ext of extensionCandidates(name)) {
+    const id = maps.languageByExtension[ext];
+    if (id) return id;
+  }
+  return undefined;
+}
+
+// VS Code language ids whose bundled Shiki grammar has a different name.
+const BUILTIN_ALIASES: Record<string, string> = {
+  typescriptreact: 'tsx',
+  javascriptreact: 'jsx',
+  jsonc: 'json',
+  makefile: 'make',
+};
+
+// languageId -> Shiki name of the loaded extension grammar (null: none usable).
+const userLangPromises = new Map<string, Promise<string | null>>();
+
+async function loadUserGrammar(
+  h: HighlighterCore,
+  languageId: string,
+  request: GrammarRequester,
+): Promise<string | null> {
+  const regs = await request(languageId);
+  if (!regs) return null;
+  // Prefix names so extension grammars never shadow the bundled ones that are
+  // used as fallbacks; includes resolve by scopeName, so this is safe.
+  const named = regs.map((r, i) => ({ ...r, name: i === 0 ? `vsc-${languageId}` : `vsc-${r.name}` }));
+  try {
+    await h.loadLanguage(...named);
+  } catch {
+    return null;
+  }
+  return named[0].name;
+}
+
+/**
+ * Load a grammar for `path` and return the Shiki language name to highlight it
+ * with: the grammar an installed extension contributes for the file's VS Code
+ * language when there is one (what the editor uses), otherwise a bundled Shiki
+ * grammar. Null when nothing can highlight the file.
+ */
+export async function ensureFileLanguage(
+  h: HighlighterCore,
+  path: string,
+  maps: LanguageMaps | null,
+  request: GrammarRequester,
+): Promise<string | null> {
+  const languageId = vscodeLanguageId(path, maps);
+  if (languageId) {
+    let p = userLangPromises.get(languageId);
+    if (!p) {
+      p = loadUserGrammar(h, languageId, request).catch(() => null);
+      userLangPromises.set(languageId, p);
+    }
+    const name = await p;
+    if (name) return name;
+    const builtin = BUILTIN_ALIASES[languageId] ?? languageId;
+    if (LANG_LOADERS[builtin] && await ensureLanguage(h, builtin)) return builtin;
+  }
+  const fallback = detectLanguage(path);
+  return fallback && await ensureLanguage(h, fallback) ? fallback : null;
+}
+
+const loadedUserThemes = new WeakMap<SyntaxTheme, Promise<string | null>>();
+let userThemeCounter = 0;
+
+/**
+ * Load the user's color theme into Shiki and return its name; Dark+/Light+
+ * (matching the editor's light/dark kind) without one or if it fails to load.
+ */
+export async function ensureSyntaxTheme(h: HighlighterCore, theme: SyntaxTheme | null): Promise<string> {
+  if (!theme) return activeShikiTheme();
+  let p = loadedUserThemes.get(theme);
+  if (!p) {
+    const name = `vsc-theme-${++userThemeCounter}`;
+    p = h.loadTheme({ name, type: theme.type, colors: theme.colors, tokenColors: theme.tokenColors } as never)
+      .then(() => name)
+      .catch(() => null);
+    loadedUserThemes.set(theme, p);
+  }
+  return (await p) ?? activeShikiTheme();
+}
+
 /** Theme that matches the current VS Code color theme, so highlighted tokens
  *  sit correctly on the diff background (dark-plus on dark, light-plus on light). */
 export function activeShikiTheme(): 'dark-plus' | 'light-plus' {
@@ -154,7 +272,7 @@ export function highlightLineSync(
   h: HighlighterCore,
   content: string,
   lang: string,
-  theme: 'dark-plus' | 'light-plus' = activeShikiTheme(),
+  theme: string = activeShikiTheme(),
 ): string {
   if (!lang) return escapeHtml(content);
   try {

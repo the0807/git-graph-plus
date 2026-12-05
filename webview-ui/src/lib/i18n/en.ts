@@ -277,6 +277,13 @@ export const en: Record<string, string> = {
   'details.selectMoreCommits': 'Select more commits to compare',
   'details.fullscreen': 'Expand panel',
   'details.restore': 'Restore panel',
+  'details.files': 'Files',
+  'details.viewAsList': 'View as List',
+  'details.viewAsTree': 'View as Tree',
+  'details.sortBy': 'Sort By',
+  'details.sortByPath': 'Path',
+  'details.sortByName': 'Name',
+  'details.sortByStatus': 'Status',
 
   // Search bar
   'search.placeholder': 'Search commits (message, author, hash, branch, tag)',
@@ -311,6 +318,9 @@ export const en: Record<string, string> = {
   'reflog.elapsed': 'Elapsed',
   'reflog.subAction': 'Sub-action',
   'reflog.resetTo': "Reset to {selector}",
+  'reflog.showInGraph': 'Show in Graph',
+  'graph.pinnedBanner': 'Showing pinned commit {hash}',
+  'graph.clearPinned': 'Clear',
   'reflog.dangling': 'Dangling commit - not reachable from any branch',
   'reflog.danglingTooltip': 'Dangling commit - not reachable from any branch.\nRight-click → Reset to recover it.',
   'reflog.searchPlaceholder': 'Search reflog (message, hash)',

@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const H = vi.hoisted(() => {
   const git: Record<string, ReturnType<typeof vi.fn>> = {
     log: vi.fn(async () => []),
+    logPinnedCommit: vi.fn(async () => []),
+    searchByHash: vi.fn(async () => null),
     branches: vi.fn(async () => []),
     tags: vi.fn(async () => []),
     remotes: vi.fn(async () => []),
@@ -77,6 +79,7 @@ vi.mock('vscode', () => {
       fs: { writeFile: vi.fn(async () => {}) },
     },
     commands: { executeCommand: vi.fn() },
+    extensions: { all: [] },
     l10n: { t: (k: string) => k },
     env: { language: 'en', clipboard: { writeText: vi.fn() } },
     Uri: {
@@ -95,6 +98,9 @@ vi.mock('../../git/git-service', async (orig) => {
 vi.mock('../../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
 vi.mock('../../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => H.repos), clearCache: vi.fn() } }));
 vi.mock('../../git/vscode-git-bridge', () => ({ triggerVSCodeGitAuth: vi.fn(async () => false) }));
+vi.mock('../../services/file-icon-theme', () => ({
+  loadFileIconTheme: vi.fn(async () => ({ theme: { iconUris: { file: 'uri:file' } }, resourceRoot: '/icons' })),
+}));
 
 import { MainPanel } from '../MainPanel';
 import { GitError } from '../../git/git-service';
@@ -116,6 +122,8 @@ beforeEach(() => {
   // Reset default git behaviour after clearAllMocks wiped implementations.
   for (const k of Object.keys(H.git)) H.git[k].mockReset();
   H.git.log.mockResolvedValue([]);
+  H.git.logPinnedCommit.mockResolvedValue([]);
+  H.git.searchByHash.mockResolvedValue(null);
   H.git.branches.mockResolvedValue([]);
   H.git.tags.mockResolvedValue([]);
   H.git.remotes.mockResolvedValue([]);
@@ -439,5 +447,124 @@ describe('MainPanel orchestration logic', () => {
       M.savedRemoteFilter = prevRemote;
       M.savedBranchFilter = prevBranch;
     }
+  });
+});
+
+describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', () => {
+  it('pins from a stash\'s base commit so the stash row is shown above it', async () => {
+    const STASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const BASE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    H.git.searchByHash.mockResolvedValue(commit(STASH) as never);
+    H.git.stashList.mockResolvedValue([{ index: 0, message: 'WIP', date: '', hash: STASH, parentHash: BASE }] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit(STASH), commit(BASE)] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: STASH } });
+
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith(BASE, expect.any(Number), expect.any(Object));
+    expect(postedOfType('logData').at(-1)!.payload!.pinnedHash).toBe(STASH);
+  });
+
+  it('fetches a pinned slice and posts logData with pinnedHash and those commits', async () => {
+    H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
+
+    expect(H.git.searchByHash).toHaveBeenCalledWith('fullhash1');
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith('fullhash1', expect.any(Number), {
+      sortOrder: expect.any(String),
+      includeSignature: expect.any(Boolean),
+    });
+    // The pinned view replaces the graph: no regular log fetch.
+    expect(H.git.log).not.toHaveBeenCalled();
+    const data = postedOfType('logData').at(-1)!;
+    expect(data.payload!.pinnedHash).toBe('fullhash1');
+    expect((data.payload!.commits as Array<{ hash: string }>).map(c => c.hash))
+      .toEqual(['fullhash1', 'parent111']);
+    expect(data.payload!.hasMore).toBe(false);
+  });
+
+  it('resolves short reflog hashes to the full hash via searchByHash', async () => {
+    H.git.searchByHash.mockResolvedValue(commit('abcdef1234567890abcdef1234567890abcdef12') as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('abcdef1234567890abcdef1234567890abcdef12')] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'abcdef1' } });
+
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith(
+      'abcdef1234567890abcdef1234567890abcdef12',
+      expect.any(Number),
+      expect.objectContaining({ sortOrder: expect.any(String) }),
+    );
+    const data = postedOfType('logData').at(-1)!;
+    expect(data.payload!.pinnedHash).toBe('abcdef1234567890abcdef1234567890abcdef12');
+  });
+
+  it('posts an error instead of logData when the hash is unknown', async () => {
+    H.git.searchByHash.mockResolvedValue(null);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' } });
+
+    expect(postedOfType('logData').length).toBe(0);
+    expect(postedOfType('error').length).toBeGreaterThan(0);
+  });
+
+  it('a normal getLog posts no pinnedHash so the webview clears the pin', async () => {
+    H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
+
+    await dispatch({ type: 'getLog', payload: {} });
+
+    const data = postedOfType('logData').at(-1)!;
+    expect('pinnedHash' in data.payload!).toBe(false);
+  });
+});
+
+describe('MainPanel.revealInGraph (sidebar stash click)', () => {
+  it('posts revealCommit with the Changes tab to an open panel on the same repo', () => {
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    expect(postedOfType('revealCommit').at(-1)).toEqual({
+      type: 'revealCommit', payload: { hash: 'abc123', detailsTab: 'changes' },
+    });
+  });
+
+  it('queues the reveal for a new panel until the webview has asked for branches', async () => {
+    (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    expect(postedOfType('revealCommit')).toHaveLength(0);
+
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('revealCommit').at(-1)!.payload).toEqual({ hash: 'abc123', detailsTab: 'changes' });
+  });
+});
+
+describe('MainPanel file icon theme', () => {
+  it('posts the loaded file icon theme to the webview on open', async () => {
+    await vi.waitFor(() => expect(postedOfType('setFileIconTheme').length).toBeGreaterThan(0));
+    const msg = postedOfType('setFileIconTheme').at(-1)!;
+    expect(msg.payload!.theme).toEqual({ iconUris: { file: 'uri:file' } });
+    expect(msg.payload!.kind).toBe('dark');
+  });
+});
+
+describe('MainPanel tree settings', () => {
+  it('posts the workbench tree indent settings on open', () => {
+    expect(postedOfType('setTreeSettings').at(-1)!.payload).toEqual({ indent: 8, renderIndentGuides: 'onHover' });
+  });
+});
+
+
+describe('MainPanel syntax highlighting data', () => {
+  it('posts the syntax theme and language maps on open', async () => {
+    await vi.waitFor(() => expect(postedOfType('setSyntaxTheme').length).toBeGreaterThan(0));
+    expect(postedOfType('setSyntaxTheme').at(-1)!.payload).toEqual({
+      theme: null,
+      languages: { languageByFileName: {}, languageByExtension: {} },
+    });
+  });
+
+  it('answers getGrammar with grammarData for the same request id', async () => {
+    await dispatch({ type: 'getGrammar', payload: { requestId: 7, languageId: 'lua' } });
+    expect(postedOfType('grammarData').at(-1)!.payload).toEqual({ requestId: 7, languageId: 'lua', registrations: null });
   });
 });

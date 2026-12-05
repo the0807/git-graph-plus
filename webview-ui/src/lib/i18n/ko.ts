@@ -277,6 +277,13 @@ export const ko: Record<string, string> = {
   'details.selectMoreCommits': '비교할 커밋을 더 선택하세요',
   'details.fullscreen': '패널 확장',
   'details.restore': '패널 복원',
+  'details.files': '파일',
+  'details.viewAsList': '목록으로 보기',
+  'details.viewAsTree': '트리로 보기',
+  'details.sortBy': '정렬 기준',
+  'details.sortByPath': '경로순',
+  'details.sortByName': '이름순',
+  'details.sortByStatus': '상태순',
 
   // Search bar
   'search.placeholder': 'Commit 검색 (메시지, 작성자, 해시, 브랜치, 태그)',
@@ -311,6 +318,9 @@ export const ko: Record<string, string> = {
   'reflog.elapsed': '경과',
   'reflog.subAction': '상세 액션',
   'reflog.resetTo': "{selector}(으)로 Reset",
+  'reflog.showInGraph': '그래프에서 보기',
+  'graph.pinnedBanner': '고정된 커밋 {hash} 표시 중',
+  'graph.clearPinned': '해제',
   'reflog.dangling': 'Dangling 커밋 - 어떤 브랜치에서도 도달할 수 없음',
   'reflog.danglingTooltip': 'Dangling 커밋 - 어떤 브랜치에서도 도달할 수 없습니다.\n우클릭 → Reset으로 복원할 수 있습니다.',
   'reflog.searchPlaceholder': 'Reflog 검색 (메시지, 해시)',
