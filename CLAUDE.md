@@ -56,7 +56,7 @@ npm run package            # vsce package → .vsix file
 - **`services/file-watcher.ts`** — Watches `.git/` directory for changes and triggers auto-refresh (`file-watcher-helpers.ts` resolves git dirs / classifies paths).
 - **`services/repo-discovery.ts`** — Discovers git repos and submodules in the workspace.
 - **`services/avatar-cache.ts`** — Caches Gravatar avatars for commit authors.
-- **`views/`** — TreeDataProviders for the Activity Bar sidebar (branches, remotes, tags, stashes, worktrees).
+- **`views/`** — TreeDataProviders for the Source Control sidebar views (branches, remotes, tags, stashes, worktrees).
 
 ### Webview (Frontend) — `webview-ui/`
 - **Svelte 5** (runes) with Vite, outputs to `webview-ui/dist/`.

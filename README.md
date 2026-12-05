@@ -149,9 +149,10 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 - Auto-discovers submodules within the workspace
 - Switch between repositories via the toolbar dropdown
 
-### Activity Bar Sidebar
+### Source Control Sidebar
 
-- Tree views for **Branches**, **Remotes**, **Tags**, **Stashes**, and **Worktrees**
+- Tree views for **Branches**, **Remotes**, **Tags**, **Stashes**, and **Worktrees** in VS Code's Source Control panel
+- Prefer a dedicated sidebar? Drag any view header onto the Activity Bar to give it its own container
 - Click to open quick action menu, right-click for full context menu
 - Branches sorted: `main`/`master` first, then alphabetical
 
@@ -169,7 +170,6 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 2. Open a folder containing a Git repository
 3. Open Git Graph+ using any of:
    - **Command Palette** - `Git Graph+: Open`
-   - **Activity Bar** - Click the Git Graph+ icon
    - **SCM title bar**, **Status bar**, or **Editor title bar** - Click the git-merge icon
 
 > [!Tip]
