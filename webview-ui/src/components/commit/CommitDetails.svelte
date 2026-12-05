@@ -29,7 +29,7 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
-  import { toFlatFileList, ancestorDirs, type FileSortKey } from '../../lib/utils/fileList';
+  import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
   import FileIcon from '../common/FileIcon.svelte';
   import Markdown from '../common/Markdown.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
@@ -896,22 +896,24 @@
           class:guides-always={uiStore.treeIndentGuides === 'always'}
           class:guides-hover={uiStore.treeIndentGuides === 'onHover'}
         >
-          <!-- VS Code-style indent guides: one line per ancestor level, under that
-               level's chevron (twistie center = 8 + level * indent + 8). -->
-          {#snippet indentGuides(path: string)}
+          <!-- VS Code-style indent guides: one line per ancestor tree row, under
+               that row's chevron (twistie box center = 8 + level * indent + 8; the chevron is nudged 3px right, as in VS Code).
+               `ancestors` holds the paths of the folder rows above, not path
+               segments: a compacted chain (a/b/c) is one row, so one guide. -->
+          {#snippet indentGuides(ancestors: string[])}
             {#if !isListView && uiStore.treeIndentGuides !== 'none'}
-              {#each ancestorDirs(path) as dir, i (dir)}
+              {#each ancestors as dir, i (dir)}
                 <span class="indent-guide" class:active={dir === activeGuideDir} style="left: {16 + i * uiStore.treeIndent}px;" aria-hidden="true"></span>
               {/each}
             {/if}
           {/snippet}
           {#if activeHash === 'UNCOMMITTED' && uncommittedFiles}
-            {#snippet uncommittedFileRow(node: { path: string; name: string; status?: string }, depth: number, staged: boolean, dir: string | null)}
+            {#snippet uncommittedFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], staged: boolean, dir: string | null)}
               <button
                 class="file-item"
                 class:selected={selectedFile === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 class:context-active={contextMenuRowKey === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
-                style="padding-left: {8 + depth * uiStore.treeIndent}px;"
+                style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
                 onclick={() => {
                   const key = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
                   selectedFile = selectedFile === key ? null : key;
@@ -960,7 +962,7 @@
                   fileContextMenu = { x: e.clientX, y: e.clientY, items };
                 }}
               >
-                {@render indentGuides(node.path)}
+                {@render indentGuides(ancestors)}
                 <span class="twistie"></span>
                 <FileIcon path={node.path} />
                 <span class="file-name truncate">{node.name}</span>
@@ -972,23 +974,23 @@
                 {/if}
               </button>
             {/snippet}
-            {#snippet renderUncommittedTree(nodes: FileTreeNode[], depth: number, staged: boolean)}
+            {#snippet renderUncommittedTree(nodes: FileTreeNode[], ancestors: string[], staged: boolean)}
               {#each nodes as node}
                 {#if node.isFile}
-                  {@render uncommittedFileRow(node, depth, staged, null)}
+                  {@render uncommittedFileRow(node, ancestors, staged, null)}
                 {:else}
                   <button
                     class="dir-item"
-                    style="padding-left: {8 + depth * uiStore.treeIndent}px;"
+                    style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
                     onclick={() => toggleDir(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}
                   >
-                    {@render indentGuides(node.path)}
+                    {@render indentGuides(ancestors)}
                     <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} class:codicon-chevron-down={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}></i></span>
                     <FileIcon path={node.path} folder expanded={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} />
                     <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
                   </button>
                   {#if expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}
-                    {@render renderUncommittedTree(node.children, depth + 1, staged)}
+                    {@render renderUncommittedTree(node.children, [...ancestors, node.path], staged)}
                   {/if}
                 {/if}
               {/each}
@@ -997,10 +999,10 @@
               {#if uncommittedFiles.staged.length > 0}
                 {#if isListView}
                   {#each stagedList as f (f.path)}
-                    {@render uncommittedFileRow(f, 0, true, f.dir)}
+                    {@render uncommittedFileRow(f, [], true, f.dir)}
                   {/each}
                 {:else}
-                  {@render renderUncommittedTree(stagedTree, 0, true)}
+                  {@render renderUncommittedTree(stagedTree, [], true)}
                 {/if}
               {:else}
                 <div class="empty-state-text">No staged changes</div>
@@ -1009,22 +1011,22 @@
               {#if uncommittedFiles.unstaged.length > 0}
                 {#if isListView}
                   {#each unstagedList as f (f.path)}
-                    {@render uncommittedFileRow(f, 0, false, f.dir)}
+                    {@render uncommittedFileRow(f, [], false, f.dir)}
                   {/each}
                 {:else}
-                  {@render renderUncommittedTree(unstagedTree, 0, false)}
+                  {@render renderUncommittedTree(unstagedTree, [], false)}
                 {/if}
               {:else}
                 <div class="empty-state-text">No unstaged changes</div>
               {/if}
             {/if}
           {:else if activeHash !== 'UNCOMMITTED'}
-          {#snippet commitFileRow(node: { path: string; name: string; status?: string }, depth: number, dir: string | null)}
+          {#snippet commitFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
             <button
               class="file-item"
               class:selected={selectedPatchFiles.has(node.path)}
               class:context-active={contextMenuRowKey === node.path}
-              style="padding-left: {8 + depth * uiStore.treeIndent}px;"
+              style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
               onclick={(e) => {
                 if ((e.ctrlKey || e.metaKey) && commit) {
                   // Add/remove this file from the selection; reassign for reactivity.
@@ -1183,7 +1185,7 @@
                 fileContextMenu = { x: e.clientX, y: e.clientY, items };
               }}
             >
-              {@render indentGuides(node.path)}
+              {@render indentGuides(ancestors)}
                 <span class="twistie"></span>
                 <FileIcon path={node.path} />
               <span class="file-name truncate">{node.name}</span>
@@ -1201,16 +1203,16 @@
               {/if}
             </button>
           {/snippet}
-          {#snippet renderTree(nodes: FileTreeNode[], depth: number)}
+          {#snippet renderTree(nodes: FileTreeNode[], ancestors: string[])}
             {#each nodes as node}
               {#if node.isFile}
-                {@render commitFileRow(node, depth, null)}
+                {@render commitFileRow(node, ancestors, null)}
               {:else}
                 <button
                   class="dir-item"
                   class:selected={isFolderSelected(node)}
                   class:context-active={contextMenuRowKey === node.path}
-                  style="padding-left: {8 + depth * uiStore.treeIndent}px;"
+                  style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
                   onclick={(e) => {
                     if ((e.ctrlKey || e.metaKey) && commit) {
                       // Add/remove every changed file under this folder.
@@ -1257,23 +1259,23 @@
                     fileContextMenu = { x: e.clientX, y: e.clientY, items: folderItems };
                   }}
                 >
-                  {@render indentGuides(node.path)}
+                  {@render indentGuides(ancestors)}
                   <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(node.path)} class:codicon-chevron-down={expandedDirs.has(node.path)}></i></span>
                   <FileIcon path={node.path} folder expanded={expandedDirs.has(node.path)} />
                   <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
                 </button>
                 {#if expandedDirs.has(node.path)}
-                  {@render renderTree(node.children, depth + 1)}
+                  {@render renderTree(node.children, [...ancestors, node.path])}
                 {/if}
               {/if}
             {/each}
           {/snippet}
           {#if isListView}
             {#each fileList as f (f.path)}
-              {@render commitFileRow(f, 0, f.dir)}
+              {@render commitFileRow(f, [], f.dir)}
             {/each}
           {:else}
-            {@render renderTree(fileTree, 0)}
+            {@render renderTree(fileTree, [])}
           {/if}
           {/if}
         </div>
@@ -1844,6 +1846,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    /* VS Code's .monaco-tl-twistie nudges the chevron 3px right (visual only),
+       so the guide at 16 + level * indent sits just left of the chevron center. */
+    transform: translateX(3px);
   }
   /* Same rules as VS Code's tree: guides are transparent until the list is
      hovered ('onHover') or always ('always'), then use the inactive stroke; the

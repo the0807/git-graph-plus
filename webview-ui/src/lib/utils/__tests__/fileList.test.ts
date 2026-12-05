@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toFlatFileList, ancestorDirs } from '../fileList';
+import { toFlatFileList } from '../fileList';
 
 describe('toFlatFileList', () => {
   it('splits each path into file name and parent dir', () => {
@@ -59,12 +59,3 @@ describe('toFlatFileList', () => {
     expect(toFlatFileList(files)).toEqual(toFlatFileList(files, 'path'));
   });
 });
-
-describe('ancestorDirs', () => {
-  it('lists the folder path for each tree level above the row', () => {
-    expect(ancestorDirs('src/lib/a.ts')).toEqual(['src', 'src/lib']);
-    expect(ancestorDirs('src/lib')).toEqual(['src']);
-    expect(ancestorDirs('README.md')).toEqual([]);
-  });
-});
-
