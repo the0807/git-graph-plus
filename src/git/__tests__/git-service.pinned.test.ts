@@ -128,17 +128,17 @@ describe('GitService.logPinnedCommit', () => {
     expect(lastLog()).toContain('--date-order');
   });
 
-  it('requests signature status only when includeSignature is set, matching log()', async () => {
+  it('log() and logPinnedCommit() never include %G? in --format', async () => {
     mockExec(service, async (args) => { calls.push(args); return ''; });
 
-    await service.log({ branch: 'main', includeSignature: true });
+    await service.log({ branch: 'main' });
     const normalFormat = lastLog()!.find(a => a.startsWith('--format='));
 
-    await service.logPinnedCommit(HASH, 5, { includeSignature: true });
+    await service.logPinnedCommit(HASH, 5);
     const pinnedFormat = lastLog()!.find(a => a.startsWith('--format='));
 
     expect(pinnedFormat).toBe(normalFormat);
-    expect(pinnedFormat).toContain('%G?');
+    expect(normalFormat).not.toContain('%G?');
   });
 
   it('inserts stash rows whose base commit is in the pinned slice', async () => {
@@ -164,5 +164,42 @@ describe('GitService.logPinnedCommit', () => {
     expect(commits[0].refs).toEqual([{ type: 'stash', name: 'stash@{0}' }]);
     expect(commits[0].parents).toEqual([BASE]);
     expect(commits[0].subject).toBe('WIP on main');
+  });
+});
+
+describe('GitService.getSignatureStatuses', () => {
+  const hashOf = (i: number) => i.toString(16).padStart(40, '0');
+
+  it('splits >100 hashes into batches and merges the results', async () => {
+    const service = new GitService('/tmp/test-repo');
+    const calls: string[][] = [];
+    mockExec(service, async (args) => {
+      calls.push(args);
+      const hashes = args.filter(a => /^[0-9a-f]{40}$/.test(a));
+      return hashes.map(h => `${h}\x00N`).join('\n') + '\n';
+    });
+    const input = Array.from({ length: 150 }, (_, i) => hashOf(i + 1));
+    const result = await service.getSignatureStatuses(input);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].filter(a => /^[0-9a-f]{40}$/.test(a))).toHaveLength(100);
+    expect(calls[1].filter(a => /^[0-9a-f]{40}$/.test(a))).toHaveLength(50);
+    expect(Object.keys(result)).toHaveLength(150);
+    expect(result[hashOf(1)]).toBe('none');
+  });
+
+  it('maps %G? codes per hash', async () => {
+    const service = new GitService('/tmp/test-repo');
+    mockExec(service, async () => `${hashOf(1)}\x00G\n${hashOf(2)}\x00B\n`);
+    expect(await service.getSignatureStatuses([hashOf(1), hashOf(2)]))
+      .toEqual({ [hashOf(1)]: 'good', [hashOf(2)]: 'unverified' });
+  });
+
+  it('returns {} and does not throw or surface a warning when git fails', async () => {
+    const service = new GitService('/tmp/test-repo');
+    const shown: string[] = [];
+    service.setWarningHandler(m => shown.push(m));
+    mockExec(service, async () => { throw new Error('gpg failed'); });
+    await expect(service.getSignatureStatuses([hashOf(1)])).resolves.toEqual({});
+    expect(shown).toEqual([]);
   });
 });

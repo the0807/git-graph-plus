@@ -6,6 +6,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
+  import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
@@ -1415,10 +1416,11 @@
             <img class="avatar-sm" src={avatarStore.url(commit.author.email, 20)} alt="" />
             <span class="author-name truncate">{commit.author.name}</span>
           </span>
-          {#if commit.signatureStatus && commit.signatureStatus !== 'none'}
+          {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
+          {#if sig && sig !== 'none'}
             <i
-              class="codicon codicon-{commit.signatureStatus === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{commit.signatureStatus}"
-              use:tooltip={commit.signatureStatus === 'good' ? t('signature.verified') : t('signature.unverified')}
+              class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
+              use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
             ></i>
           {/if}
         {/if}
@@ -2351,8 +2353,8 @@
   }
 
   /* Signature status icon, shown right after the author name (with the
-     col-author flex gap as the single space) only when the graph is fetched
-     with verification on (gitGraphPlus.showSignatureStatus). */
+     col-author flex gap as the single space) when gitGraphPlus.showSignatureStatus
+     is on. Statuses load lazily per visible row via signatureStore (#73). */
   .sig-icon {
     flex-shrink: 0;
     font-size: 0.95em;

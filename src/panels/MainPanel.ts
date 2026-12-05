@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readCommitDetailsDefaultTab } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readCommitDetailsDefaultTab } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph } from '../git/git-graph-builder';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
@@ -287,6 +287,10 @@ export class MainPanel {
         if (e.affectsConfiguration('gitGraphPlus.commitDetails.defaultTab')) {
           this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
         }
+        if (e.affectsConfiguration('gitGraphPlus.showSignatureStatus')) {
+          // Icons are fetched lazily by the webview, so no log reload is needed.
+          this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
+        }
         if (e.affectsConfiguration('gitGraphPlus.showReflogCommits')) {
           this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
           this.refreshAll();
@@ -336,6 +340,7 @@ export class MainPanel {
     this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
     this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
     this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
+    this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.postTreeSettings();
@@ -611,7 +616,6 @@ export class MainPanel {
         case 'getLog': {
           const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
           const sortOrder = cfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological');
-          const includeSignature = cfg.get<boolean>('showSignatureStatus', true);
           const requestedLimit = message.payload.limit ?? readInitialCommitCount();
           this.currentLimit = requestedLimit;
           // On first load, apply saved filter if the webview didn't specify one.
@@ -624,7 +628,7 @@ export class MainPanel {
           this.isFirstGetLog = false;
           this.currentRemoteFilter = effectiveFilter;
           this.currentBranchFilter = effectiveBranchFilter;
-          const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeSignature, includeReflog: readShowReflogCommits() };
+          const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
           const seq = ++this.logSequence;
           const [allFetched, logBranches] = await Promise.all([
             this.gitService.log(logPayload),
@@ -673,7 +677,6 @@ export class MainPanel {
           const pinnedCfg = vscode.workspace.getConfiguration('gitGraphPlus');
           const pinnedOptions = {
             sortOrder: pinnedCfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological'),
-            includeSignature: pinnedCfg.get<boolean>('showSignatureStatus', true),
           };
           // Share the log sequence guard: a normal getLog/refresh arriving
           // while this fetch is in flight supersedes the pinned response.
@@ -1466,6 +1469,12 @@ export class MainPanel {
           }
           break;
         }
+        case 'getSignatureStatuses': {
+          // Visible graph rows, batched by the webview (issue #73).
+          const statuses = await this.gitService.getSignatureStatuses(message.payload.hashes);
+          this.post({ type: 'signatureStatuses', payload: { statuses } });
+          break;
+        }
         case 'getCommitSignature': {
           const signature = await this.gitService.getCommitSignature(message.payload.hash);
           this.post({ type: 'commitSignatureData', payload: { hash: message.payload.hash, signature } });
@@ -2094,7 +2103,6 @@ export class MainPanel {
     try {
       const refreshCfg = vscode.workspace.getConfiguration('gitGraphPlus');
       const sortOrder = refreshCfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological');
-      const includeSignature = refreshCfg.get<boolean>('showSignatureStatus', true);
       const refreshLimit = this.currentLimit || readInitialCommitCount();
       // Until the webview's first getLog establishes this session's filter,
       // mirror the saved filter that getLog will apply (same logic as the
@@ -2105,7 +2113,7 @@ export class MainPanel {
       // repo-unrelated "demo"-looking graph.
       const remoteFilter = this.isFirstGetLog ? MainPanel.savedRemoteFilter : this.currentRemoteFilter;
       const branchFilter = this.isFirstGetLog ? MainPanel.savedBranchFilter : this.currentBranchFilter;
-      const logArgs = { limit: refreshLimit + 1, sortOrder, remoteFilter, branches: branchFilter, includeSignature, includeReflog: readShowReflogCommits() };
+      const logArgs = { limit: refreshLimit + 1, sortOrder, remoteFilter, branches: branchFilter, includeReflog: readShowReflogCommits() };
 
       const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>) => {
         const hasMore = allFetched.length > refreshLimit;

@@ -610,17 +610,26 @@ describe('GitService integration — basic queries', () => {
       expect(sig.status).toBe('none');
     });
 
-    it('log without includeSignature omits signatureStatus', async () => {
-      commit(repo.path, 'c', { 'a.txt': '1\n' });
-      const commits = await svc.log();
-      expect(commits[0].signatureStatus).toBeUndefined();
+    it('getSignatureStatuses reports "none" for unsigned commits', async () => {
+      const h1 = commit(repo.path, 'c1', { 'a.txt': '1\n' });
+      const h2 = commit(repo.path, 'c2', { 'a.txt': '2\n' });
+      expect(await svc.getSignatureStatuses([h1, h2])).toEqual({ [h1]: 'none', [h2]: 'none' });
     });
 
-    it('log with includeSignature populates "none" for unsigned commits', async () => {
+    it('getSignatureStatuses skips a hash missing from the repo and keeps the rest', async () => {
+      const h1 = commit(repo.path, 'c1', { 'a.txt': '1\n' });
+      const missing = 'deadbeef'.repeat(5);
+      expect(await svc.getSignatureStatuses([h1, missing])).toEqual({ [h1]: 'none' });
+    });
+
+    it('getSignatureStatuses returns {} for an empty list', async () => {
+      expect(await svc.getSignatureStatuses([])).toEqual({});
+    });
+
+    it('log never carries signatureStatus', async () => {
       commit(repo.path, 'c', { 'a.txt': '1\n' });
-      const commits = await svc.log({ includeSignature: true });
-      const real = commits.find(c => c.hash !== 'UNCOMMITTED');
-      expect(real?.signatureStatus).toBe('none');
+      const commits = await svc.log();
+      expect('signatureStatus' in commits[0]).toBe(false);
     });
   });
 

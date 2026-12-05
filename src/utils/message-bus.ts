@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus } from '../git/types';
 
 export interface LinkRule {
   pattern: string;
@@ -38,6 +38,7 @@ export type WebviewMessage =
   | { type: 'getGrammar'; payload: { requestId: number; languageId: string } }
   | { type: 'getCommitData'; payload: { hash: string } }
   | { type: 'getCommitSignature'; payload: { hash: string } }
+  | { type: 'getSignatureStatuses'; payload: { hashes: string[] } }
   | { type: 'createBranch'; payload: { name: string; startPoint?: string; checkout?: boolean; publish?: boolean; stash?: boolean; stashUntracked?: boolean; force?: boolean; clean?: boolean; merge?: boolean } }
   | { type: 'deleteBranch'; payload: { name: string; force?: boolean; worktreePath?: string; deleteRemote?: boolean } }
   | { type: 'deleteRemoteBranch'; payload: { remote: string; name: string } }
@@ -144,6 +145,7 @@ export type ExtensionMessage =
   | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string }> } }
   | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
+  | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus> } }
   | { type: 'rebaseCommitsData'; payload: { base: string; commits: Commit[] } }
   | { type: 'searchResults'; payload: CommitGraphData }
   | { type: 'activityLogData'; payload: Array<{ command: string; timestamp: string; success: boolean; duration: number }> }
@@ -169,6 +171,7 @@ export type ExtensionMessage =
   | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
+  | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }
   | { type: 'setGraphColors'; payload: { colors: string[] } }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }

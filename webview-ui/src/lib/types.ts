@@ -9,8 +9,6 @@ export interface Commit {
   body: string;
   parents: string[];
   refs: Ref[];
-  /** Present only when the graph is fetched with signature verification on. */
-  signatureStatus?: SignatureStatus;
   /** Present (true) only when reflog commits are shown and nothing but the
    *  reflog reaches this commit (#64); the graph dims it. */
   unreachable?: boolean;

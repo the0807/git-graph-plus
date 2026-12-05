@@ -68,6 +68,11 @@ export function readCommitDetailsDefaultTab(): CommitDetailsTab {
  * commits only the HEAD/local-branch reflogs remember (issue #64). Off by
  * default; anything but a boolean `true` counts as off.
  */
+/** gitGraphPlus.showSignatureStatus: show signature icons in the graph (default on). */
+export function readShowSignatureStatus(): boolean {
+  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showSignatureStatus', true) !== false;
+}
+
 export function readShowReflogCommits(): boolean {
   return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showReflogCommits', false) === true;
 }

@@ -41,6 +41,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { commitLinkRulesStore } from './lib/stores/commit-link-rules.svelte';
   import { avatarStore } from './lib/stores/avatars.svelte';
+  import { signatureStore } from './lib/stores/signatures.svelte';
   import SetUpstreamModal from './components/modals/SetUpstreamModal.svelte';
   import FlowInitModal from './components/modals/FlowInitModal.svelte';
   import FlowStartModal from './components/modals/FlowStartModal.svelte';
@@ -119,6 +120,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           if (msg.payload.remoteFilter !== undefined) remoteFilter = msg.payload.remoteFilter;
           if (msg.payload.branches !== undefined) branchFilter = msg.payload.branches;
           commitStore.setData(msg.payload);
+          // Let a failed signature batch retry for rows still on screen.
+          signatureStore.retryMissing();
           if (msg.payload.pinnedHash) {
             // "Show in Graph" landed a pinned slice: select and scroll to the commit.
             uiStore.pinnedHash = msg.payload.pinnedHash;
@@ -144,6 +147,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           branchFilter = msg.payload.logData.branches ?? [];
           branchStore.setData(msg.payload.branchData);
           commitStore.setData(msg.payload.logData);
+          signatureStore.retryMissing();
           // A full refresh carries a normal (unpinned) graph, so end any
           // pinned view — otherwise the banner would outlive the pin.
           uiStore.pinnedHash = null;
@@ -170,6 +174,12 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setShowReflogCommits':
           uiStore.showReflogCommits = msg.payload.enabled;
           break;
+        case 'setShowSignatureStatus':
+          uiStore.showSignatureStatus = msg.payload.enabled;
+          break;
+        case 'signatureStatuses':
+          signatureStore.receive(msg.payload.statuses);
+          break;
         case 'setInteractiveRebaseMode':
           uiStore.interactiveRebaseMode = msg.payload.mode;
           break;
@@ -183,6 +193,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           avatarStore.receive(msg.payload.email, msg.payload.size, msg.payload.dataUri);
           break;
         case 'repoList':
+          // Signature cache is per repo; drop it when the active repo changes.
+          if (msg.payload.active !== uiStore.activeRepo) signatureStore.clear();
           uiStore.repos = msg.payload.repos;
           uiStore.activeRepo = msg.payload.active;
           commitStore.notGitRepo = false;

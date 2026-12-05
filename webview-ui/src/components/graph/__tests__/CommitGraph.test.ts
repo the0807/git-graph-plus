@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import CommitGraph from '../CommitGraph.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
+import { signatureStore } from '../../../lib/stores/signatures.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit, CommitGraphData } from '../../../lib/types';
@@ -283,10 +284,16 @@ describe('CommitGraph smoke', () => {
 });
 
 describe('CommitGraph signature icon', () => {
+  beforeEach(() => {
+    signatureStore.clear();
+    uiStore.showSignatureStatus = true;
+  });
+
   it('renders a signature icon for good/unverified commits', async () => {
+    signatureStore.receive({ h1: 'good', h2: 'unverified' });
     commitStore.setData(makeGraphData([
-      { ...makeCommit('h1', 'signed'), signatureStatus: 'good' },
-      { ...makeCommit('h2', 'tampered', ['h1']), signatureStatus: 'unverified' },
+      makeCommit('h1', 'signed'),
+      makeCommit('h2', 'tampered', ['h1']),
     ]));
     const { container } = render(CommitGraph, {});
     await tick();
@@ -294,14 +301,53 @@ describe('CommitGraph signature icon', () => {
     expect(container.querySelector('.sig-icon.sig-icon-unverified')).toBeTruthy();
   });
 
-  it('omits the icon for "none" and when signatureStatus is absent', async () => {
+  it('omits the icon for "none" and unknown hashes', async () => {
+    signatureStore.receive({ h1: 'none' });
     commitStore.setData(makeGraphData([
-      { ...makeCommit('h1', 'unsigned'), signatureStatus: 'none' },
-      makeCommit('h2', 'no field', ['h1']),
+      makeCommit('h1', 'unsigned'),
+      makeCommit('h2', 'not yet known', ['h1']),
     ]));
     const { container } = render(CommitGraph, {});
     await tick();
     expect(container.querySelector('.sig-icon')).toBeFalsy();
+  });
+
+  it('requests statuses for rendered rows in one batch', async () => {
+    vi.useFakeTimers();
+    try {
+      globalThis.__postedMessages = [];
+      commitStore.setData(makeGraphData([
+        makeCommit('h1', 'one'),
+        makeCommit('h2', 'two', ['h1']),
+      ]));
+      render(CommitGraph, {});
+      await tick();
+      vi.advanceTimersByTime(100);
+      const reqs = globalThis.__postedMessages
+        .map(m => m.data as { type: string; payload: { hashes: string[] } })
+        .filter(m => m.type === 'getSignatureStatuses');
+      expect(reqs).toHaveLength(1);
+      expect([...reqs[0].payload.hashes].sort()).toEqual(['h1', 'h2']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('renders no icon and requests nothing when the setting is off', async () => {
+    vi.useFakeTimers();
+    try {
+      uiStore.showSignatureStatus = false;
+      signatureStore.receive({ h1: 'good' });
+      globalThis.__postedMessages = [];
+      commitStore.setData(makeGraphData([makeCommit('h1', 'signed'), makeCommit('h2', 'x', ['h1'])]));
+      const { container } = render(CommitGraph, {});
+      await tick();
+      vi.advanceTimersByTime(100);
+      expect(container.querySelector('.sig-icon')).toBeFalsy();
+      expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'getSignatureStatuses')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows "Interactive Rebase selected commits" for a contiguous chain on a non-current branch', async () => {

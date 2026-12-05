@@ -20,7 +20,7 @@ export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
 import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo } from './types';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus } from './types';
 
 type GitFlowConfig = {
   productionBranch: string;
@@ -217,8 +217,9 @@ export class GitService {
   get rootPath(): string { return this.repoPath; }
 
   /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
-   *  pinned slice parses identically to a normal log. `%G?` is appended
-   *  per-call when signature verification is requested. */
+   *  pinned slice parses identically to a normal log. Signature status (`%G?`)
+   *  is deliberately absent: it forces GPG/SSH verification of every commit
+   *  (issue #73). The graph fetches it lazily via getSignatureStatuses(). */
   private static readonly BASE_LOG_FORMAT =
     '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b';
 
@@ -389,6 +390,43 @@ export class GitService {
       this.warn(`failed to get commit signature: ${err instanceof Error ? err.message : err}`);
       return { status: 'none' };
     }
+  }
+
+  /** Max hashes per `git log --no-walk` call, keeping the command line well
+   *  under Windows' length limit. */
+  private static readonly SIGNATURE_BATCH_SIZE = 100;
+
+  /**
+   * Verify the signatures of specific commits (the graph's visible rows) in
+   * batches. Only the given hashes are verified, so the cost is bounded by
+   * what the user is looking at, not by repo size (issue #73). A failing batch
+   * is logged and skipped: missing statuses just mean no icon.
+   */
+  async getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> {
+    const unique = [...new Set(hashes)];
+    for (const h of unique) this.assertSafeRef(h, 'getSignatureStatuses');
+    const result: Record<string, SignatureStatus> = {};
+    for (let i = 0; i < unique.length; i += GitService.SIGNATURE_BATCH_SIZE) {
+      const batch = unique.slice(i, i + GitService.SIGNATURE_BATCH_SIZE);
+      try {
+        const out = await this.exec(
+          // --ignore-missing: a hash gone from the repo (pruned reflog commit,
+          // a stale request right after a repo switch) is skipped instead of
+          // failing the whole batch with "bad object".
+          ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%H%x00%G?', ...batch],
+          { silent: true },
+        );
+        for (const line of out.split('\n')) {
+          const [hash, code = ''] = line.trim().split('\x00');
+          if (hash) result[hash] = mapSignatureStatus(code) ?? 'none';
+        }
+      } catch (err) {
+        // Console only, not warn(): that surfaces an error toast, and a missing
+        // status just means no icon. The webview retries on the next refresh.
+        console.warn('Git Graph+: failed to get signature statuses:', err instanceof Error ? err.message : err);
+      }
+    }
+    return result;
   }
 
   private exec(args: string[], options?: { stdin?: string; timeout?: number; silent?: boolean; maxBufferBytes?: number }): Promise<string> {
@@ -570,11 +608,7 @@ export class GitService {
   }
 
   async log(options?: LogOptions): Promise<Commit[]> {
-    // %G? is appended after %b only when signature verification is requested,
-    // since it forces GPG verification of every commit in the log (slow on
-    // large repos). %b never contains a NUL so the trailing column is unambiguous.
-    const format = GitService.BASE_LOG_FORMAT
-      + (options?.includeSignature ? '%x00%G?' : '');
+    const format = GitService.BASE_LOG_FORMAT;
     const args = [
       'log',
       `--format=${format}`,
@@ -733,15 +767,15 @@ export class GitService {
   async logPinnedCommit(
     hash: string,
     limit?: number,
-    options?: Pick<LogOptions, 'sortOrder' | 'includeSignature'>,
+    options?: Pick<LogOptions, 'sortOrder'>,
   ): Promise<Commit[]> {
     this.assertSafeRef(hash, 'logPinnedCommit');
     if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
       throw new GitError(`Invalid commit hash: ${hash}`, null, []);
     }
-    // Same ordering and signature column as log(), so the pinned slice lays
-    // out and renders like the normal graph under the user's settings.
-    const format = GitService.BASE_LOG_FORMAT + (options?.includeSignature ? '%x00%G?' : '');
+    // Same format and ordering as log(), so the pinned slice lays out and
+    // renders like the normal graph under the user's settings.
+    const format = GitService.BASE_LOG_FORMAT;
     const args = [
       'log',
       `--format=${format}`,

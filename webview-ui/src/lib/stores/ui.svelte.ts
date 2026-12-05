@@ -45,6 +45,9 @@ class UiStore {
   // Issue #64: graph also shows commits only the reflog remembers (dimmed).
   // Mirrors gitGraphPlus.showReflogCommits, which the extension posts.
   showReflogCommits = $state(false);
+  // Issue #73: mirrors gitGraphPlus.showSignatureStatus (default on); the graph
+  // fetches icons lazily through signatureStore only while this is true.
+  showSignatureStatus = $state(true);
   interactiveRebaseMode = $state<InteractiveRebaseMode>('ui');
   // True while a file is selected in the commit-details panel. Owned (synced)
   // by CommitDetails; read by the global Esc handler so the first Esc deselects

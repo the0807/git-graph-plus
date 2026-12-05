@@ -4,7 +4,7 @@ import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, Sta
  *  `G` = valid signature → good; `N` = no signature → none; everything else
  *  (`B` bad, `U` unknown validity, `X` expired sig, `Y` expired key, `R`
  *  revoked key, `E` cannot check) collapses to unverified. Returns undefined
- *  for an empty code (signature column not requested). */
+ *  for an empty code. */
 export function mapSignatureStatus(code: string): SignatureStatus | undefined {
   const c = code.trim();
   if (!c) return undefined;
@@ -47,10 +47,6 @@ function parseCommitRecord(record: string, remoteNames?: string[]): Commit {
   const parentStr = fields[9] ?? '';
   const refStr = fields[10]?.trim() ?? '';
   const body = (fields[11] ?? '').trim();
-  // Appended after %b only when the log was fetched with signature verification;
-  // absent (undefined) otherwise. Body never contains a NUL, so this column stays
-  // unambiguous even for multi-line bodies.
-  const signatureCode = fields[12];
 
   const parents = parentStr.trim() ? parentStr.trim().split(' ') : [];
   const refs = refStr ? parseRefs(refStr, remoteNames) : [];
@@ -65,11 +61,6 @@ function parseCommitRecord(record: string, remoteNames?: string[]): Commit {
     parents,
     refs,
   };
-
-  if (signatureCode !== undefined) {
-    const status = mapSignatureStatus(signatureCode);
-    if (status) commit.signatureStatus = status;
-  }
 
   return commit;
 }

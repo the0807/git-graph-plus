@@ -8,6 +8,7 @@ const H = vi.hoisted(() => {
   const git: Record<string, ReturnType<typeof vi.fn>> = {
     log: vi.fn(async () => []),
     logPinnedCommit: vi.fn(async () => []),
+    getSignatureStatuses: vi.fn(async (_h: string[]) => ({} as Record<string, string>)),
     searchByHash: vi.fn(async () => null),
     branches: vi.fn(async () => []),
     head: vi.fn(async () => ({ detached: false, hash: '' })),
@@ -709,7 +710,6 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect(H.git.searchByHash).toHaveBeenCalledWith('fullhash1');
     expect(H.git.logPinnedCommit).toHaveBeenCalledWith('fullhash1', expect.any(Number), {
       sortOrder: expect.any(String),
-      includeSignature: expect.any(Boolean),
     });
     // The pinned view replaces the graph: no regular log fetch.
     expect(H.git.log).not.toHaveBeenCalled();
@@ -838,5 +838,23 @@ describe('MainPanel show reflog commits (#64)', () => {
     H.configScopes.showReflogCommits = { workspaceValue: true };
     await dispatch({ type: 'toggleReflogCommits', payload: { enabled: false } });
     expect(H.configUpdate).toHaveBeenCalledWith('showReflogCommits', false, 2);
+  });
+});
+
+describe('MainPanel lazy signature status (#73)', () => {
+  it('never asks log() for signature verification', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(H.git.log.mock.calls.at(-1)![0]).not.toHaveProperty('includeSignature');
+  });
+
+  it('answers getSignatureStatuses with signatureStatuses', async () => {
+    H.git.getSignatureStatuses.mockResolvedValue({ abc: 'good' });
+    await dispatch({ type: 'getSignatureStatuses', payload: { hashes: ['abc'] } });
+    expect(H.git.getSignatureStatuses).toHaveBeenCalledWith(['abc']);
+    expect(postedOfType('signatureStatuses').at(-1)!.payload).toEqual({ statuses: { abc: 'good' } });
+  });
+
+  it('posts the showSignatureStatus setting on open (default true)', () => {
+    expect(postedOfType('setShowSignatureStatus').at(-1)!.payload).toEqual({ enabled: true });
   });
 });
