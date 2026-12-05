@@ -1078,9 +1078,7 @@ export class MainPanel {
           break;
         }
         case 'openFile': {
-          const fullPath = this.resolveRepoRelativePath(message.payload.file, 'openFile');
-          const fileUri = vscode.Uri.file(fullPath);
-          await vscode.window.showTextDocument(fileUri, { preview: false });
+          await this.openFileInEditor(message.payload.file, message.payload.ref);
           break;
         }
         case 'revealInExplorer': {
@@ -2105,6 +2103,37 @@ export class MainPanel {
     } catch {
       return this.toGitUri(fullPath, await this.gitService.getEmptyTreeRef());
     }
+  }
+
+  /**
+   * Open a repo file in the editor (#122). The working-tree copy is preferred;
+   * when it is gone (deleted or renamed since `ref`, or `ref` is on another
+   * branch) fall back to a read-only `git:` view of the file at `ref`, or at
+   * its parent when `ref` itself deleted the file.
+   */
+  private async openFileInEditor(file: string, ref?: string): Promise<void> {
+    const fullPath = this.resolveRepoRelativePath(file, 'openFile');
+    let uri: vscode.Uri | undefined;
+    try {
+      await access(fullPath);
+      uri = vscode.Uri.file(fullPath);
+    } catch {
+      if (ref) {
+        if (await this.gitService.fileExistsAtRef(ref, file)) {
+          uri = this.toGitUri(fullPath, ref);
+        } else {
+          const parentRef = await this.gitService.resolveDiffBaseRef(ref);
+          if (await this.gitService.fileExistsAtRef(parentRef, file)) {
+            uri = this.toGitUri(fullPath, parentRef);
+          }
+        }
+      }
+    }
+    if (!uri) {
+      vscode.window.showWarningMessage(vscode.l10n.t('fileNotFoundToOpen', file));
+      return;
+    }
+    await vscode.window.showTextDocument(uri, { preview: false });
   }
 
   private async openDiffInEditor(

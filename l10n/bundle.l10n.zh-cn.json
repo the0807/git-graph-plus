@@ -120,6 +120,7 @@
   "openRemoteRepositoryFailed": "无法从 URL 打开远程仓库：{0}",
   "externalDiffFailed": "打开外部 diff 工具失败：{0}",
   "externalDiffToolNotConfigured": "未配置外部 diff 工具。请使用以下命令设置：git config --global diff.tool <tool>（或 diff.guitool）",
+  "fileNotFoundToOpen": "Git Graph+: 无法打开 '{0}'：该文件在工作区和此提交中均不存在。",
   "worktreeRemoved": "工作树已移除",
   "gitNotFound": "Git Graph+: 未找到 Git。请安装 Git，或在 'git.path' 设置中指定 git 可执行文件的路径。",
   "downloadGit": "下载 Git",

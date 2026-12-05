@@ -1162,9 +1162,19 @@
                 const items: Array<{ label: string; action: () => void; danger?: boolean; separator?: boolean }> = [];
 
                 // Open file
+                // The ref lets the backend fall back to the file at this commit
+                // when it's no longer in the working tree (#122).
                 items.push({
                   label: t('file.open'),
-                  action: () => { vscode.postMessage({ type: 'openFile', payload: { file: node.path } }); fileContextMenu = null; },
+                  action: () => {
+                    const ref = commit
+                      ? commit.hash
+                      : uiStore.comparing
+                        ? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1)
+                        : undefined;
+                    vscode.postMessage({ type: 'openFile', payload: ref ? { file: node.path, ref } : { file: node.path } });
+                    fileContextMenu = null;
+                  },
                 });
 
                 // Open changes (diff)

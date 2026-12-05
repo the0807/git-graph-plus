@@ -120,6 +120,7 @@
   "openRemoteRepositoryFailed": "Unable to open remote repository from URL: {0}",
   "externalDiffFailed": "Failed to open external diff tool: {0}",
   "externalDiffToolNotConfigured": "No external diff tool is configured. Set one with: git config --global diff.tool <tool> (or diff.guitool)",
+  "fileNotFoundToOpen": "Git Graph+: Cannot open '{0}': the file does not exist in the working tree or at this commit.",
   "worktreeRemoved": "Worktree removed",
   "gitNotFound": "Git Graph+: Git was not found. Install Git, or set the path to the git executable in the 'git.path' setting.",
   "downloadGit": "Download Git",

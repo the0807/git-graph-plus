@@ -1246,7 +1246,7 @@ describe('CommitDetails — file context menu actions', () => {
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'openFile'
     );
-    expect((req!.data as { payload: { file: string } }).payload.file).toBe('src/a.ts');
+    expect((req!.data as { payload: { file: string; ref?: string } }).payload).toEqual({ file: 'src/a.ts', ref: 'h1' });
   });
 
   it('"Open changes" posts openDiff for the commit', async () => {
