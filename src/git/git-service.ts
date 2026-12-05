@@ -559,6 +559,9 @@ export class GitService {
       }
     }
 
+    // A selected branch can share its name with a working-tree path.
+    args.push('--');
+
     const [raw, remoteNames] = await Promise.all([
       this.exec(args),
       this.getRemoteNames(),
