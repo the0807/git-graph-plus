@@ -510,6 +510,16 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect(postedOfType('error').length).toBeGreaterThan(0);
   });
 
+  it('keeps the normal graph\'s loaded window as currentLimit so Clear restores it', async () => {
+    await dispatch({ type: 'getLog', payload: { limit: 350 } });
+    H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1')] as never);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
+
+    expect(postedOfType('logData').at(-1)!.payload!.currentLimit).toBe(350);
+  });
+
   it('a normal getLog posts no pinnedHash so the webview clears the pin', async () => {
     H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
 

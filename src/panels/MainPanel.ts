@@ -632,7 +632,10 @@ export class MainPanel {
             payload: {
               commits: pinnedCommits,
               hasMore: false,
-              currentLimit: pinnedLimit,
+              // Keep the normal graph's window size, not the slice's: Clear
+              // reloads with this limit, so history the user had loaded with
+              // "Load more" comes back instead of resetting to the default.
+              currentLimit: this.currentLimit || pinnedLimit,
               // The webview renders from paths/links/dots; the legacy GraphNode[] is unused.
               graph: [],
               paths: pinnedGraph.paths,
