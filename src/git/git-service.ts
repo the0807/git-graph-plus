@@ -1473,20 +1473,14 @@ export class GitService {
       return this.parseNameStatus(raw);
     }
 
-    if (parents.length === 1) {
-      const raw = await this.exec(['diff', '--name-status', `${hash}^..${hash}`]);
-      return this.parseNameStatus(raw);
-    }
-
-    // Merge commit: union of files changed vs each parent. Using `hash^..hash`
-    // would only show changes vs the first parent, hiding everything that
-    // came in from parent 2..N (silent data loss for every octopus merge).
-    const perParent = await Promise.all(parents.map(async parent => {
-      this.assertSafeRef(parent, 'diff');
-      const raw = await this.exec(['diff', '--name-status', `${parent}..${hash}`]);
-      return this.parseNameStatus(raw);
-    }));
-    return this.mergeNameStatus(perParent);
+    // Single-parent and merge commits alike: diff against the first parent.
+    // For a merge that is exactly what the merge brought into the branch it
+    // landed on (a PR merge shows the PR's changes), matching `git show
+    // --first-parent`, GitHub and other git GUIs. Diffing against every parent
+    // and unioning the results would also list everything the target branch
+    // gained since the fork point, none of which the merge introduced (#98).
+    const raw = await this.exec(['diff', '--name-status', `${hash}^..${hash}`]);
+    return this.parseNameStatus(raw);
   }
 
   /**
@@ -1546,7 +1540,7 @@ export class GitService {
    * as both the raw unified text and its parsed form. Centralising the parent
    * selection here guarantees the displayed diff ({@link showCommitDiff}) and the
    * patch we reverse ({@link reverseCommitChanges}) can never pick different
-   * parents — see the merge-commit case below.
+   * parents.
    */
   private async commitFileDiff(hash: string, file: string): Promise<CommitFileDiffResult> {
     this.assertSafeRef(hash, 'diff');
@@ -1559,23 +1553,9 @@ export class GitService {
       return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
-    if (parents.length > 1) {
-      // Octopus / regular merge: find the first parent whose diff for this file
-      // carries real content hunks. The first-parent-only default hides changes
-      // that came in from parent 2..N. We test on parsed hunks (not raw
-      // non-emptiness) so a mode-only / rename-only diff from an earlier parent
-      // doesn't shadow the later parent that actually holds the content.
-      for (const parent of parents) {
-        this.assertSafeRef(parent, 'diff');
-        const raw = await this.exec(['diff', '--no-color', `${parent}..${hash}`, '--', file]);
-        const parsed = parseDiff(raw);
-        if (parsed.length > 0 && parsed[0].hunks.length > 0) {
-          return { raw, parsed, oldSource: { kind: 'ref', ref: parent }, newSource: { kind: 'ref', ref: hash } };
-        }
-      }
-      return { raw: '', parsed: [], oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
-    }
-
+    // Merge commits use the first parent too, matching showCommitFiles and the
+    // whole-commit overview, so the file list, its diffs and the reverse patch
+    // all describe the same change (#98).
     const raw = await this.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file]);
     return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
   }
@@ -1667,8 +1647,8 @@ export class GitService {
       for (const f of cf) {
         let d = byFile.get(f.path);
         if (!d) {
-          // Merge commits: the whole-commit (first-parent) diff omits files changed
-          // only vs a non-first parent. Fall back to the merge-aware per-file diff.
+          // Safety net: a file in the list that the whole-commit diff parse did
+          // not key by the same path. Fetch that file's diff on its own.
           const perFile = await this.showCommitDiff(commit, f.path);
           d = perFile[0];
         }
