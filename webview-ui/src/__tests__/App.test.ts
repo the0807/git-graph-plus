@@ -1707,3 +1707,26 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
   });
 });
 
+describe('App — setFileIconTheme', () => {
+  it('stores the icon theme and color kind from the extension', async () => {
+    const { fileIconStore } = await import('../lib/stores/fileIcons.svelte');
+    render(App);
+    const theme = { iconUris: { file: 'u/file.svg' }, file: 'file', languageByFileName: {}, languageByExtension: {} };
+    postMsg('setFileIconTheme', { theme, kind: 'light' });
+    await waitFor(() => expect(fileIconStore.theme).toEqual(theme));
+    expect(fileIconStore.kind).toBe('light');
+    fileIconStore.set(null, 'dark');
+  });
+});
+
+describe('App — setTreeSettings', () => {
+  it('stores the tree indent and guide mode', async () => {
+    render(App);
+    postMsg('setTreeSettings', { indent: 14, renderIndentGuides: 'always' });
+    await waitFor(() => expect(uiStore.treeIndent).toBe(14));
+    expect(uiStore.treeIndentGuides).toBe('always');
+    uiStore.treeIndent = 8;
+    uiStore.treeIndentGuides = 'onHover';
+  });
+});
+

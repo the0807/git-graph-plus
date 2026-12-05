@@ -22,6 +22,8 @@ import {
   assertSafeArgPath as assertSafeArgPathUtil,
 } from '../utils/path-validation';
 import { SequenceGuard } from '../utils/sequence-guard';
+import { loadFileIconTheme } from '../services/file-icon-theme';
+import type { FileIconTheme } from '../utils/icon-theme';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 
 export class MainPanel {
@@ -248,11 +250,23 @@ export class MainPanel {
         ) {
           void this.postCommitLinkRules();
         }
+        if (e.affectsConfiguration('workbench.tree.indent') || e.affectsConfiguration('workbench.tree.renderIndentGuides')) {
+          this.postTreeSettings();
+        }
+        if (e.affectsConfiguration('workbench.iconTheme')) {
+          void this.postFileIconTheme().catch(() => {});
+        }
         if (e.affectsConfiguration('gitGraphPlus.timeout')) {
           this.gitService.setDefaultTimeout(readTimeoutMs());
         }
       })
     );
+
+    // Light/high-contrast themes pick different icon variants; resend the kind.
+    const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
+      this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
+    });
+    if (colorThemeSub) this.disposables.push(colorThemeSub);
 
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 
@@ -267,6 +281,8 @@ export class MainPanel {
     this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
+    this.postTreeSettings();
+    void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
     void this.postCommitLinkRules();
 
     this.panel.webview.onDidReceiveMessage(
@@ -321,10 +337,7 @@ export class MainPanel {
       {
         enableScripts: true,
         retainContextWhenHidden: true,
-        localResourceRoots: [
-          vscode.Uri.joinPath(extensionUri, 'webview-ui', 'dist'),
-          vscode.Uri.joinPath(extensionUri, 'node_modules', '@vscode', 'codicons', 'dist'),
-        ],
+        localResourceRoots: MainPanel.baseResourceRoots(extensionUri),
       }
     );
 
@@ -398,6 +411,63 @@ export class MainPanel {
       MainPanel.pendingModal = payload;
       MainPanel.createOrShow(extensionUri);
     }
+  }
+
+  private static baseResourceRoots(extensionUri: vscode.Uri): vscode.Uri[] {
+    return [
+      vscode.Uri.joinPath(extensionUri, 'webview-ui', 'dist'),
+      vscode.Uri.joinPath(extensionUri, 'node_modules', '@vscode', 'codicons', 'dist'),
+    ];
+  }
+
+  private fileIconTheme: FileIconTheme | null = null;
+
+  private postTreeSettings(): void {
+    const cfg = vscode.workspace.getConfiguration('workbench.tree');
+    const indent = cfg.get<number>('indent', 8);
+    const guides = cfg.get<string>('renderIndentGuides', 'onHover');
+    this.post({
+      type: 'setTreeSettings',
+      payload: {
+        // VS Code clamps the setting to 4..40.
+        indent: Math.min(40, Math.max(4, Number.isFinite(indent) ? indent : 8)),
+        renderIndentGuides: guides === 'none' || guides === 'always' ? guides : 'onHover',
+      },
+    });
+  }
+
+  private static colorThemeKind(): 'light' | 'dark' | 'highContrast' | 'highContrastLight' {
+    switch (vscode.window.activeColorTheme?.kind) {
+      case 1: return 'light';
+      case 3: return 'highContrast';
+      case 4: return 'highContrastLight';
+      default: return 'dark';
+    }
+  }
+
+  /**
+   * Load the file icon theme for the details file list (issue #60): the user's
+   * image-based theme, else the bundled Material Icon Theme. Its folder is
+   * added to localResourceRoots so the webview can load the SVGs.
+   */
+  private async postFileIconTheme(): Promise<void> {
+    const bundledRoot = path.join(this.extensionUri.fsPath, 'node_modules', 'material-icon-theme');
+    const loaded = await loadFileIconTheme({
+      iconThemeId: vscode.workspace.getConfiguration('workbench').get<string | null>('iconTheme'),
+      extensions: (vscode.extensions?.all ?? []) as never,
+      bundledRoot,
+      bundledManifest: path.join(bundledRoot, 'dist', 'material-icons.json'),
+      readFile: p => readFile(p, 'utf8'),
+      toUri: p => this.panel.webview.asWebviewUri(vscode.Uri.file(p)).toString(),
+    });
+    if (loaded) {
+      this.panel.webview.options = {
+        ...this.panel.webview.options,
+        localResourceRoots: [...MainPanel.baseResourceRoots(this.extensionUri), vscode.Uri.file(loaded.resourceRoot)],
+      };
+    }
+    this.fileIconTheme = loaded?.theme ?? null;
+    this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
   }
 
   private static pendingReveal: string | null = null;

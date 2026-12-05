@@ -13,6 +13,11 @@ webview-ui/svelte.config.js
 webview-ui/index.html
 node_modules/**
 !node_modules/@vscode/codicons/dist/**
+# Bundled fallback file icons for the commit details file list (#60). Keep the
+# icons, the theme manifest and the MIT LICENSE that must ship with them.
+!node_modules/material-icon-theme/icons/**
+!node_modules/material-icon-theme/dist/material-icons.json
+!node_modules/material-icon-theme/LICENSE
 test-repo/**
 esbuild.config.mjs
 tsconfig.json

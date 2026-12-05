@@ -39,3 +39,9 @@ export function toFlatFileList(
     })
     .sort(compare);
 }
+
+/** Folder path of each tree level above a row: "src/lib/a.ts" -> ["src", "src/lib"]. */
+export function ancestorDirs(path: string): string[] {
+  const parts = path.split('/');
+  return parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'));
+}

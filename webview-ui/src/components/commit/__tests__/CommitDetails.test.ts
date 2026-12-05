@@ -6,6 +6,7 @@ import { commitStore } from '../../../lib/stores/commits.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
+import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
 import type { Commit, DiffData } from '../../../lib/types';
 
 function commit(over: Partial<Commit> = {}): Commit {
@@ -1602,3 +1603,106 @@ describe('CommitDetails — details tab request', () => {
     expect(uiStore.detailsTabRequest).toBeNull();
   });
 });
+
+describe('CommitDetails — file icons', () => {
+  const iconTheme = {
+    iconUris: { file: 'u/file.svg', ts: 'u/ts.svg', folder: 'u/folder.svg', 'folder-open': 'u/folder-open.svg' },
+    file: 'file', folder: 'folder', folderExpanded: 'folder-open',
+    fileExtensions: { ts: 'ts' },
+    languageByFileName: {}, languageByExtension: {},
+  };
+
+  afterEach(() => fileIconStore.set(null, 'dark'));
+
+  async function openChanges(container: HTMLElement) {
+    const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(tab);
+  }
+
+  it('renders theme icons for files and expanded folders', async () => {
+    fileIconStore.set(iconTheme, 'dark');
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelector('.file-item img.file-icon')).not.toBeNull());
+    expect(container.querySelector('.file-item img.file-icon')!.getAttribute('src')).toBe('u/ts.svg');
+    expect(container.querySelector('.dir-item img.file-icon')!.getAttribute('src')).toBe('u/folder-open.svg');
+    expect(container.querySelector('.file-item .codicon-file')).toBeNull();
+  });
+
+  it('keeps the codicon when no icon theme is loaded', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
+    await openChanges(container);
+    await waitFor(() => expect(container.querySelector('.file-item .codicon-file')).not.toBeNull());
+    expect(container.querySelector('img.file-icon')).toBeNull();
+  });
+
+  it('uses theme icons in the uncommitted view too', async () => {
+    fileIconStore.set(iconTheme, 'dark');
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    deliverUncommittedDiff([{ path: 'lib/x.ts', status: 'M' }], []);
+    await waitFor(() => expect(container.querySelector('.file-item img.file-icon')?.getAttribute('src')).toBe('u/ts.svg'));
+  });
+});
+
+describe('CommitDetails — tree indentation and guides', () => {
+  afterEach(() => { uiStore.treeIndent = 8; uiStore.treeIndentGuides = 'onHover'; });
+
+  async function openTree(container: HTMLElement, files: Array<{ path: string; status: string }>) {
+    deliverCommitDiff('h1', files);
+    const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(tab);
+    await waitFor(() => expect(container.querySelector('.file-item')).not.toBeNull());
+  }
+
+  const rowFor = (container: HTMLElement, name: string) =>
+    Array.from(container.querySelectorAll<HTMLElement>('.file-item, .dir-item'))
+      .find(r => r.querySelector('.file-name, .dir-name')?.textContent === name)!;
+
+  it('indents each level by workbench.tree.indent like VS Code', async () => {
+    uiStore.treeIndent = 12;
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }]);
+    expect(rowFor(container, 'src').style.paddingLeft).toBe('8px');
+    expect(rowFor(container, 'lib').style.paddingLeft).toBe('20px');
+    expect(rowFor(container, 'a.ts').style.paddingLeft).toBe('32px');
+  });
+
+  it('draws one guide per ancestor level, under each parent chevron', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }]);
+    const guides = Array.from(rowFor(container, 'a.ts').querySelectorAll<HTMLElement>('.indent-guide'));
+    expect(guides.map(g => g.style.left)).toEqual(['16px', '24px']);
+    expect(rowFor(container, 'src').querySelectorAll('.indent-guide')).toHaveLength(0);
+  });
+
+  it('highlights the guide of the selected file\'s parent folder', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'M' }]);
+    await fireEvent.click(rowFor(container, 'a.ts'));
+    for (const name of ['a.ts', 'b.ts']) {
+      const guide = rowFor(container, name).querySelector('.indent-guide')!;
+      expect(guide.classList.contains('active')).toBe(true);
+    }
+  });
+
+  it('follows renderIndentGuides: none hides guides, always shows them', async () => {
+    uiStore.treeIndentGuides = 'none';
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/a.ts', status: 'M' }]);
+    expect(container.querySelector('.indent-guide')).toBeNull();
+    uiStore.treeIndentGuides = 'always';
+    await waitFor(() => expect(container.querySelector('.files-list.guides-always .indent-guide')).not.toBeNull());
+  });
+
+  it('draws no guides in list view', async () => {
+    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }]);
+    expect(container.querySelector('.indent-guide')).toBeNull();
+  });
+});
+

@@ -29,7 +29,8 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
-  import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
+  import { toFlatFileList, ancestorDirs, type FileSortKey } from '../../lib/utils/fileList';
+  import FileIcon from '../common/FileIcon.svelte';
   import Markdown from '../common/Markdown.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
 
@@ -517,6 +518,15 @@
   let stagedList = $derived(uncommittedFiles ? toFlatFileList(uncommittedFiles.staged, uiPrefs.fileSortKey) : []);
   let unstagedList = $derived(uncommittedFiles ? toFlatFileList(uncommittedFiles.unstaged, uiPrefs.fileSortKey) : []);
 
+  // Parent folder of the selected file: its children's guide at that level is
+  // drawn highlighted, as in VS Code trees.
+  let activeGuideDir = $derived.by(() => {
+    if (!selectedFile) return null;
+    const p = selectedFile.replace(/^(staged|unstaged):/, '');
+    const i = p.lastIndexOf('/');
+    return i >= 0 ? p.slice(0, i) : null;
+  });
+
   function toggleFileViewMode(): void {
     uiPrefs.setFileViewMode(isListView ? 'tree' : 'list');
   }
@@ -840,14 +850,27 @@
             <i class="codicon" class:codicon-list-flat={!isListView} class:codicon-list-tree={isListView}></i>
           </button>
         </div>
-        <div class="files-list">
+        <div
+          class="files-list"
+          class:guides-always={uiStore.treeIndentGuides === 'always'}
+          class:guides-hover={uiStore.treeIndentGuides === 'onHover'}
+        >
+          <!-- VS Code-style indent guides: one line per ancestor level, under that
+               level's chevron (twistie center = 8 + level * indent + 8). -->
+          {#snippet indentGuides(path: string)}
+            {#if !isListView && uiStore.treeIndentGuides !== 'none'}
+              {#each ancestorDirs(path) as dir, i (dir)}
+                <span class="indent-guide" class:active={dir === activeGuideDir} style="left: {16 + i * uiStore.treeIndent}px;" aria-hidden="true"></span>
+              {/each}
+            {/if}
+          {/snippet}
           {#if activeHash === 'UNCOMMITTED' && uncommittedFiles}
             {#snippet uncommittedFileRow(node: { path: string; name: string; status?: string }, depth: number, staged: boolean, dir: string | null)}
               <button
                 class="file-item"
                 class:selected={selectedFile === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 class:context-active={contextMenuRowKey === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
-                style="padding-left: {8 + depth * 16 + 18}px;"
+                style="padding-left: {8 + depth * uiStore.treeIndent}px;"
                 onclick={() => {
                   const key = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
                   selectedFile = selectedFile === key ? null : key;
@@ -896,7 +919,9 @@
                   fileContextMenu = { x: e.clientX, y: e.clientY, items };
                 }}
               >
-                <i class="codicon codicon-file"></i>
+                {@render indentGuides(node.path)}
+                <span class="twistie"></span>
+                <FileIcon path={node.path} />
                 <span class="file-name truncate">{node.name}</span>
                 {#if dir}
                   <span class="file-dir truncate" title={node.path}>{dir}</span>
@@ -913,11 +938,12 @@
                 {:else}
                   <button
                     class="dir-item"
-                    style="padding-left: {8 + depth * 16}px;"
+                    style="padding-left: {8 + depth * uiStore.treeIndent}px;"
                     onclick={() => toggleDir(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}
                   >
-                    <i class="codicon" class:codicon-chevron-right={!expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} class:codicon-chevron-down={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}></i>
-                    <i class="codicon codicon-folder"></i>
+                    {@render indentGuides(node.path)}
+                    <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} class:codicon-chevron-down={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}></i></span>
+                    <FileIcon path={node.path} folder expanded={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} />
                     <span class="dir-name">{node.name}</span>
                   </button>
                   {#if expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}
@@ -957,7 +983,7 @@
               class="file-item"
               class:selected={selectedPatchFiles.has(node.path)}
               class:context-active={contextMenuRowKey === node.path}
-              style="padding-left: {8 + depth * 16 + 18}px;"
+              style="padding-left: {8 + depth * uiStore.treeIndent}px;"
               onclick={(e) => {
                 if ((e.ctrlKey || e.metaKey) && commit) {
                   // Add/remove this file from the selection; reassign for reactivity.
@@ -1105,7 +1131,9 @@
                 fileContextMenu = { x: e.clientX, y: e.clientY, items };
               }}
             >
-              <i class="codicon codicon-file"></i>
+              {@render indentGuides(node.path)}
+                <span class="twistie"></span>
+                <FileIcon path={node.path} />
               <span class="file-name truncate">{node.name}</span>
               {#if dir}
                 <span class="file-dir truncate" title={node.path}>{dir}</span>
@@ -1130,7 +1158,7 @@
                   class="dir-item"
                   class:selected={isFolderSelected(node)}
                   class:context-active={contextMenuRowKey === node.path}
-                  style="padding-left: {8 + depth * 16}px;"
+                  style="padding-left: {8 + depth * uiStore.treeIndent}px;"
                   onclick={(e) => {
                     if ((e.ctrlKey || e.metaKey) && commit) {
                       // Add/remove every changed file under this folder.
@@ -1177,8 +1205,9 @@
                     fileContextMenu = { x: e.clientX, y: e.clientY, items: folderItems };
                   }}
                 >
-                  <i class="codicon" class:codicon-chevron-right={!expandedDirs.has(node.path)} class:codicon-chevron-down={expandedDirs.has(node.path)}></i>
-                  <i class="codicon codicon-folder"></i>
+                  {@render indentGuides(node.path)}
+                  <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(node.path)} class:codicon-chevron-down={expandedDirs.has(node.path)}></i></span>
+                  <FileIcon path={node.path} folder expanded={expandedDirs.has(node.path)} />
                   <span class="dir-name">{node.name}</span>
                 </button>
                 {#if expandedDirs.has(node.path)}
@@ -1721,9 +1750,11 @@
   }
 
   .file-item, .dir-item {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 4px;
+    /* VS Code tree geometry: 16px twistie + 6px, 16px icon + 6px. */
+    gap: 6px;
     width: 100%;
     padding: 3px 12px;
     text-align: left;
@@ -1751,6 +1782,32 @@
   }
 
   .file-name { font-weight: normal; min-width: 0; }
+  .twistie {
+    width: 16px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Same rules as VS Code's tree: guides are transparent until the list is
+     hovered ('onHover') or always ('always'), then use the inactive stroke; the
+     selected file's parent guide always shows in the full stroke. */
+  .indent-guide {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1px solid transparent;
+    transition: border-color 0.1s linear;
+    pointer-events: none;
+  }
+  .files-list.guides-hover:hover .indent-guide,
+  .files-list.guides-always .indent-guide {
+    border-color: var(--vscode-tree-inactiveIndentGuidesStroke, rgba(88, 88, 88, 0.4));
+  }
+  .files-list .indent-guide.active {
+    border-color: var(--vscode-tree-indentGuidesStroke, #585858);
+  }
   .file-dir {
     min-width: 0;
     font-size: 0.9em;

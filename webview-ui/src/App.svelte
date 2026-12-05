@@ -50,6 +50,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import DirtyActionModal from './components/modals/DirtyActionModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
   import { uiPrefs } from './lib/stores/uiPrefs.svelte';
+  import { fileIconStore } from './lib/stores/fileIcons.svelte';
 
   const vscode = getVsCodeApi();
 
@@ -241,6 +242,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
           } else if (msg.payload.modal === 'push') {
             modalStore.openPush();
           }
+          break;
+        case 'setTreeSettings':
+          uiStore.treeIndent = msg.payload.indent;
+          uiStore.treeIndentGuides = msg.payload.renderIndentGuides;
+          break;
+        case 'setFileIconTheme':
+          fileIconStore.set(msg.payload.theme, msg.payload.kind);
           break;
         case 'revealCommit':
           if (msg.payload.detailsTab) uiStore.detailsTabRequest = msg.payload.detailsTab;

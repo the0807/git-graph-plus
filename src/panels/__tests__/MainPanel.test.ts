@@ -79,6 +79,7 @@ vi.mock('vscode', () => {
       fs: { writeFile: vi.fn(async () => {}) },
     },
     commands: { executeCommand: vi.fn() },
+    extensions: { all: [] },
     l10n: { t: (k: string) => k },
     env: { language: 'en', clipboard: { writeText: vi.fn() } },
     Uri: {
@@ -97,6 +98,9 @@ vi.mock('../../git/git-service', async (orig) => {
 vi.mock('../../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
 vi.mock('../../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => H.repos), clearCache: vi.fn() } }));
 vi.mock('../../git/vscode-git-bridge', () => ({ triggerVSCodeGitAuth: vi.fn(async () => false) }));
+vi.mock('../../services/file-icon-theme', () => ({
+  loadFileIconTheme: vi.fn(async () => ({ theme: { iconUris: { file: 'uri:file' } }, resourceRoot: '/icons' })),
+}));
 
 import { MainPanel } from '../MainPanel';
 import { GitError } from '../../git/git-service';
@@ -527,6 +531,21 @@ describe('MainPanel.revealInGraph (sidebar stash click)', () => {
 
     await dispatch({ type: 'getBranches' });
     expect(postedOfType('revealCommit').at(-1)!.payload).toEqual({ hash: 'abc123', detailsTab: 'changes' });
+  });
+});
+
+describe('MainPanel file icon theme', () => {
+  it('posts the loaded file icon theme to the webview on open', async () => {
+    await vi.waitFor(() => expect(postedOfType('setFileIconTheme').length).toBeGreaterThan(0));
+    const msg = postedOfType('setFileIconTheme').at(-1)!;
+    expect(msg.payload!.theme).toEqual({ iconUris: { file: 'uri:file' } });
+    expect(msg.payload!.kind).toBe('dark');
+  });
+});
+
+describe('MainPanel tree settings', () => {
+  it('posts the workbench tree indent settings on open', () => {
+    expect(postedOfType('setTreeSettings').at(-1)!.payload).toEqual({ indent: 8, renderIndentGuides: 'onHover' });
   });
 });
 
