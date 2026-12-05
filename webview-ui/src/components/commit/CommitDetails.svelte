@@ -599,6 +599,83 @@
     return () => { uiStore.commitFileSelected = false; };
   });
 
+  // Keyboard navigation while a file is selected (CommitGraph leaves plain arrows
+  // alone while uiStore.commitFileSelected is set):
+  //   ↑/↓ step through the visible file rows (tree or list order) instead of
+  //       changing the commit.
+  //   ←/→ fold/unfold the folders holding the selected file, like the graph's
+  //       merge folding (#95): ← collapses the innermost visible ancestor folder,
+  //       → expands the outermost collapsed one.
+  let filesListEl = $state<HTMLElement | null>(null);
+
+  // expandedDirs keys of the folder rows above the selected file, outermost
+  // first. Compacted chains (a/b/c) are a single row, so a single key.
+  function selectedFileAncestorKeys(): string[] {
+    if (!selectedFile || isListView) return [];
+    let nodes: FileTreeNode[];
+    let prefix = '';
+    let filePath = selectedFile;
+    if (activeHash === 'UNCOMMITTED') {
+      const m = /^(staged|unstaged):(.*)$/.exec(selectedFile);
+      if (!m) return [];
+      prefix = `${m[1]}:`;
+      filePath = m[2];
+      nodes = m[1] === 'staged' ? stagedTree : unstagedTree;
+    } else {
+      nodes = fileTree;
+    }
+    const keys: string[] = [];
+    for (;;) {
+      const dir = nodes.find(n => !n.isFile && filePath.startsWith(n.path + '/'));
+      if (!dir) break;
+      keys.push(prefix + dir.path);
+      nodes = dir.children;
+    }
+    return keys;
+  }
+
+  function handleFileNavKey(e: KeyboardEvent) {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (!selectedFile || !filesListEl) return;
+    if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const el = document.activeElement as HTMLElement | null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
+               el.tagName === 'SELECT' || el.isContentEditable)) return;
+
+    const ancestors = selectedFileAncestorKeys();
+    const firstCollapsed = ancestors.findIndex(k => !expandedDirs.has(k));
+
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (e.key === 'ArrowRight') {
+        if (firstCollapsed >= 0) toggleDir(ancestors[firstCollapsed]);
+      } else {
+        const innermostVisible = (firstCollapsed >= 0 ? firstCollapsed : ancestors.length) - 1;
+        if (innermostVisible >= 0) toggleDir(ancestors[innermostVisible]);
+      }
+      return;
+    }
+
+    // The selected row may be hidden in a collapsed folder: step from that
+    // folder's row instead.
+    const rows = Array.from(filesListEl.querySelectorAll<HTMLElement>('[data-file-key], [data-dir-key]'));
+    let idx = rows.findIndex(r => r.dataset.fileKey === selectedFile);
+    if (idx < 0 && firstCollapsed >= 0) {
+      idx = rows.findIndex(r => r.dataset.dirKey === ancestors[firstCollapsed]);
+    }
+    e.preventDefault();
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    let next: HTMLElement | undefined;
+    for (let i = idx < 0 ? 0 : idx + step; i >= 0 && i < rows.length; i += step) {
+      if (rows[i].dataset.fileKey !== undefined) { next = rows[i]; break; }
+    }
+    if (!next) return;
+    // Reuse the row's click handler so selection and diff loading stay in one place.
+    next.click();
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest' });
+  }
+
   // When Esc asks to clear the selection (via the store signal), drop the local
   // selection. The panel stays open; only the file/preview is deselected.
   let lastClearSignal = uiStore.clearCommitFileSelectionSignal;
@@ -666,6 +743,8 @@
   }
 
 </script>
+
+<svelte:window onkeydown={handleFileNavKey} />
 
 <div class="commit-details">
   <!-- Top tabs -->
@@ -896,6 +975,7 @@
         </div>
         <div
           class="files-list"
+          bind:this={filesListEl}
           class:guides-always={uiStore.treeIndentGuides === 'always'}
           class:guides-hover={uiStore.treeIndentGuides === 'onHover'}
         >
@@ -914,6 +994,7 @@
             {#snippet uncommittedFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], staged: boolean, dir: string | null)}
               <button
                 class="file-item"
+                data-file-key={`${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 class:selected={selectedFile === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 class:context-active={contextMenuRowKey === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
@@ -984,6 +1065,7 @@
                 {:else}
                   <button
                     class="dir-item"
+                    data-dir-key={`${staged ? 'staged' : 'unstaged'}:${node.path}`}
                     style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
                     onclick={() => toggleDir(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}
                   >
@@ -1027,6 +1109,7 @@
           {#snippet commitFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
             <button
               class="file-item"
+              data-file-key={node.path}
               class:selected={selectedPatchFiles.has(node.path)}
               class:context-active={contextMenuRowKey === node.path}
               style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
@@ -1213,6 +1296,7 @@
               {:else}
                 <button
                   class="dir-item"
+                  data-dir-key={node.path}
                   class:selected={isFolderSelected(node)}
                   class:context-active={contextMenuRowKey === node.path}
                   style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"

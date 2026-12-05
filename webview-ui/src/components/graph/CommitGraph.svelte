@@ -1406,6 +1406,8 @@
   // ←/→ fold and unfold the selected merge (#95), like a tree view.
   function handleFoldKey(e: KeyboardEvent) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    // A file selected in the commit details takes ←/→ (folder folding).
+    if (uiStore.commitFileSelected) return;
     if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = document.activeElement as HTMLElement | null;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
@@ -1423,6 +1425,8 @@
     // Ignore while a modal is open, a multi-select range is armed, or the user
     // is typing in an input (e.g. the search box).
     if (modalStore.anyOpen || uiStore.multiSelectArmed) return;
+    // A file selected in the commit details takes plain ↑/↓ (file navigation).
+    if (uiStore.commitFileSelected && !(e.ctrlKey || e.metaKey)) return;
     const el = document.activeElement as HTMLElement | null;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
                el.tagName === 'SELECT' || el.isContentEditable)) return;

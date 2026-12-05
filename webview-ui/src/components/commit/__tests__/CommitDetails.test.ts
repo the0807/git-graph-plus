@@ -1156,6 +1156,72 @@ describe('CommitDetails — Esc-driven file deselection', () => {
   });
 });
 
+describe('CommitDetails — keyboard file navigation', () => {
+  const tree = [
+    { path: 'src/a.ts', status: 'M' },
+    { path: 'src/b.ts', status: 'A' },
+    { path: 'z.ts', status: 'M' },
+  ];
+
+  beforeEach(() => { uiPrefs.setFileViewMode('tree'); });
+
+  async function setup() {
+    const r = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', tree);
+    const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => r.container.querySelector('[data-file-key="src/a.ts"]'));
+    return r.container;
+  }
+  const selectedKeys = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll<HTMLElement>('.file-item.selected')).map(el => el.dataset.fileKey);
+  const key = (k: string) => fireEvent.keyDown(window, { key: k });
+
+  it('does nothing without a selected file', async () => {
+    const c = await setup();
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual([]);
+  });
+
+  it('↑/↓ move the selection through the visible files', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual(['src/b.ts']);
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual(['z.ts']);
+    await key('ArrowDown'); // stays on the last file
+    expect(selectedKeys(c)).toEqual(['z.ts']);
+    await key('ArrowUp');
+    expect(selectedKeys(c)).toEqual(['src/b.ts']);
+  });
+
+  it('← collapses the selected file\'s folder, → expands it again', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/b.ts"]')!);
+    await key('ArrowLeft');
+    expect(c.querySelector('[data-file-key="src/b.ts"]')).toBeNull();
+    await key('ArrowRight');
+    expect(c.querySelector('[data-file-key="src/b.ts"]')).not.toBeNull();
+  });
+
+  it('↓ from a file hidden in a collapsed folder steps past that folder', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
+    await key('ArrowLeft');
+    await key('ArrowDown');
+    expect(selectedKeys(c)).toEqual(['z.ts']);
+  });
+
+  it('ignores modified arrows (left to the graph)', async () => {
+    const c = await setup();
+    await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
+    await fireEvent.keyDown(window, { key: 'ArrowDown', metaKey: true });
+    expect(selectedKeys(c)).toEqual(['src/a.ts']);
+  });
+});
+
 describe('CommitDetails — file context menu actions', () => {
   async function openMenu(container: HTMLElement) {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))

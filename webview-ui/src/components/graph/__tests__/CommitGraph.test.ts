@@ -906,6 +906,22 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     expect(posted('setMergeCollapsed').at(-1)!.payload).toEqual({ hash: M, collapsed: false });
   });
 
+  it('leaves plain arrows to the commit details while a file is selected there', async () => {
+    setupMerge('expanded');
+    render(CommitGraph, {});
+    uiStore.selectedCommitHash = M;
+    uiStore.commitFileSelected = true;
+    await tick();
+    try {
+      await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(posted('setMergeCollapsed')).toHaveLength(0);
+      await fireEvent.keyDown(window, { key: 'ArrowDown' });
+      expect(uiStore.selectedCommitHash).toBe(M);
+    } finally {
+      uiStore.commitFileSelected = false;
+    }
+  });
+
   it('hides the fold menu items while a Show in Graph slice is pinned', async () => {
     setupMerge('expanded');
     uiStore.pinnedHash = M;
