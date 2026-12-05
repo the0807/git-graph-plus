@@ -468,11 +468,16 @@ export class MainPanel {
             break;
           }
           const pinnedLimit = readInitialCommitCount();
+          const pinnedCfg = vscode.workspace.getConfiguration('gitGraphPlus');
+          const pinnedOptions = {
+            sortOrder: pinnedCfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological'),
+            includeSignature: pinnedCfg.get<boolean>('showSignatureStatus', true),
+          };
           // Share the log sequence guard: a normal getLog/refresh arriving
           // while this fetch is in flight supersedes the pinned response.
           const pinnedSeq = ++this.logSequence;
           const [pinnedCommits, pinnedBranches] = await Promise.all([
-            this.gitService.logPinnedCommit(found.hash, pinnedLimit),
+            this.gitService.logPinnedCommit(found.hash, pinnedLimit, pinnedOptions),
             this.gitService.branches(),
           ]);
           if (pinnedSeq !== this.logSequence) break;

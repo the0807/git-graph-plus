@@ -480,6 +480,12 @@ export class GitService {
     });
   }
 
+  private static sortOrderFlag(sortOrder: LogOptions['sortOrder']): string {
+    return sortOrder === 'topological' ? '--topo-order'
+      : sortOrder === 'date' ? '--date-order'
+      : '--author-date-order';
+  }
+
   async log(options?: LogOptions): Promise<Commit[]> {
     // %G? is appended after %b only when signature verification is requested,
     // since it forces GPG verification of every commit in the log (slow on
@@ -510,11 +516,7 @@ export class GitService {
       // but tag-only commits outside the selected scope are correctly excluded.
     }
 
-    args.push(
-      options?.sortOrder === 'topological' ? '--topo-order' :
-      options?.sortOrder === 'date' ? '--date-order' :
-      '--author-date-order'
-    );
+    args.push(GitService.sortOrderFlag(options?.sortOrder));
 
     if (options?.limit) {
       args.push(`--max-count=${options.limit}`);
@@ -663,14 +665,22 @@ export class GitService {
    * otherwise unreachable commits: `git log <hash>` walks the object's
    * ancestry regardless of which refs (if any) point at it.
    */
-  async logPinnedCommit(hash: string, limit?: number): Promise<Commit[]> {
+  async logPinnedCommit(
+    hash: string,
+    limit?: number,
+    options?: Pick<LogOptions, 'sortOrder' | 'includeSignature'>,
+  ): Promise<Commit[]> {
     this.assertSafeRef(hash, 'logPinnedCommit');
     if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
       throw new GitError(`Invalid commit hash: ${hash}`, null, []);
     }
+    // Same ordering and signature column as log(), so the pinned slice lays
+    // out and renders like the normal graph under the user's settings.
+    const format = GitService.BASE_LOG_FORMAT + (options?.includeSignature ? '%x00%G?' : '');
     const args = [
       'log',
-      `--format=${GitService.BASE_LOG_FORMAT}`,
+      `--format=${format}`,
+      GitService.sortOrderFlag(options?.sortOrder),
       `--max-count=${limit ?? 200}`,
       hash,
     ];

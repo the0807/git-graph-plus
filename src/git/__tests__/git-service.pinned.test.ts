@@ -74,7 +74,7 @@ describe('GitService.logPinnedCommit', () => {
     expect(logCall.some(a => a.startsWith('--glob='))).toBe(false);
     // Apart from the format/max-count options, the hash is the only revision.
     const revs = logCall.filter(a =>
-      a !== 'log' && !a.startsWith('--format=') && !a.startsWith('--max-count='));
+      a !== 'log' && !a.startsWith('--format=') && !a.startsWith('--max-count=') && !a.endsWith('-order'));
     expect(revs).toEqual([HASH]);
   });
 
@@ -112,5 +112,31 @@ describe('GitService.logPinnedCommit', () => {
   it('returns an empty result when git produces no output', async () => {
     mockExec(service, async () => '');
     await expect(service.logPinnedCommit(HASH, 5)).resolves.toEqual([]);
+  });
+
+  it('applies the same sort order flag as log()', async () => {
+    mockExec(service, async (args) => { calls.push(args); return ''; });
+
+    await service.logPinnedCommit(HASH, 5);
+    expect(calls.at(-1)).toContain('--author-date-order');
+
+    await service.logPinnedCommit(HASH, 5, { sortOrder: 'topological' });
+    expect(calls.at(-1)).toContain('--topo-order');
+
+    await service.logPinnedCommit(HASH, 5, { sortOrder: 'date' });
+    expect(calls.at(-1)).toContain('--date-order');
+  });
+
+  it('requests signature status only when includeSignature is set, matching log()', async () => {
+    mockExec(service, async (args) => { calls.push(args); return ''; });
+
+    await service.log({ branch: 'main', includeSignature: true });
+    const normalFormat = calls.at(-1)!.find(a => a.startsWith('--format='));
+
+    await service.logPinnedCommit(HASH, 5, { includeSignature: true });
+    const pinnedFormat = calls.at(-1)!.find(a => a.startsWith('--format='));
+
+    expect(pinnedFormat).toBe(normalFormat);
+    expect(pinnedFormat).toContain('%G?');
   });
 });

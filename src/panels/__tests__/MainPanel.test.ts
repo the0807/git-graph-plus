@@ -450,7 +450,10 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
 
     expect(H.git.searchByHash).toHaveBeenCalledWith('fullhash1');
-    expect(H.git.logPinnedCommit).toHaveBeenCalledWith('fullhash1', expect.any(Number));
+    expect(H.git.logPinnedCommit).toHaveBeenCalledWith('fullhash1', expect.any(Number), {
+      sortOrder: expect.any(String),
+      includeSignature: expect.any(Boolean),
+    });
     // The pinned view replaces the graph: no regular log fetch.
     expect(H.git.log).not.toHaveBeenCalled();
     const data = postedOfType('logData').at(-1)!;
@@ -469,6 +472,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect(H.git.logPinnedCommit).toHaveBeenCalledWith(
       'abcdef1234567890abcdef1234567890abcdef12',
       expect.any(Number),
+      expect.objectContaining({ sortOrder: expect.any(String) }),
     );
     const data = postedOfType('logData').at(-1)!;
     expect(data.payload!.pinnedHash).toBe('abcdef1234567890abcdef1234567890abcdef12');
