@@ -146,7 +146,6 @@
     color: var(--text-secondary);
     margin-bottom: 14px;
     line-height: 1.6;
-    word-break: keep-all;
     overflow-wrap: anywhere;
   }
 

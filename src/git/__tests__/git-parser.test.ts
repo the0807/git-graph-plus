@@ -150,7 +150,7 @@ describe('parseBranches', () => {
   });
 
   it('should parse current branch', () => {
-    const raw = '*main\x00abc1234\x00origin/main\x00ahead 2, behind 1';
+    const raw = '*main\x00abc1234\x00origin/main\x00ahead 2, behind 1\x00refs/heads/main';
     const result = parseBranches(raw);
 
     expect(result).toHaveLength(1);
@@ -179,7 +179,7 @@ describe('parseBranches', () => {
   });
 
   it('should parse non-current branch', () => {
-    const raw = ' feature\x00def5678\x00\x00';
+    const raw = ' feature\x00def5678\x00\x00\x00refs/heads/feature';
     const result = parseBranches(raw);
 
     expect(result).toHaveLength(1);

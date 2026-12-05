@@ -258,4 +258,12 @@ describe('ContextMenu', () => {
     expect(childAction).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('adds the compact class only when compact is set', () => {
+    const items = [{ label: 'A', action: vi.fn() }];
+    const normal = render(ContextMenu, { x: 0, y: 0, onClose: vi.fn(), items });
+    expect(normal.container.querySelector('.context-menu')!.classList.contains('compact')).toBe(false);
+    const compact = render(ContextMenu, { x: 0, y: 0, onClose: vi.fn(), items, compact: true });
+    expect(compact.container.querySelector('.context-menu')!.classList.contains('compact')).toBe(true);
+  });
 });

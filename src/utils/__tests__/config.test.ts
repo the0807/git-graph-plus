@@ -13,7 +13,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -99,5 +99,46 @@ describe('readLoadMoreCommitCount', () => {
     expect(readLoadMoreCommitCount()).toBe(50);
     h.values.loadMoreCommitCount = Infinity;
     expect(readLoadMoreCommitCount()).toBe(50);
+  });
+});
+
+describe('readAutoLoadHistory', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it('defaults to true when unset', () => {
+    expect(readAutoLoadHistory()).toBe(true);
+  });
+
+  it('returns true when explicitly enabled', () => {
+    h.values.autoLoadHistory = true;
+    expect(readAutoLoadHistory()).toBe(true);
+  });
+
+  it('returns false when explicitly disabled', () => {
+    h.values.autoLoadHistory = false;
+    expect(readAutoLoadHistory()).toBe(false);
+  });
+
+  it('falls back to the default (true) for a non-boolean value', () => {
+    h.values.autoLoadHistory = 'no';
+    expect(readAutoLoadHistory()).toBe(true);
+  });
+});
+
+describe('readCommitDetailsDefaultTab', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it('defaults to commit when unset', () => {
+    expect(readCommitDetailsDefaultTab()).toBe('commit');
+  });
+
+  it('returns changes when configured', () => {
+    h.values['commitDetails.defaultTab'] = 'changes';
+    expect(readCommitDetailsDefaultTab()).toBe('changes');
+  });
+
+  it('falls back to commit for an unknown value', () => {
+    h.values['commitDetails.defaultTab'] = 'diff';
+    expect(readCommitDetailsDefaultTab()).toBe('commit');
   });
 });

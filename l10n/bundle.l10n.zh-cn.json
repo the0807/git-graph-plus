@@ -99,6 +99,7 @@
   "reverted": "已还原 {0}",
   "committedFixup": "已为 {0} 创建 fixup 提交",
   "committedSquash": "已为 {0} 创建 squash 提交",
+  "committedAmendFixup": "已为 {0} 创建 amend 提交",
   "reversedFileChange": "已还原对 {0} 的更改",
   "revertedAndPushed": "已还原 {0} 并完成 push",
   "pushAfterRevertFailed": "还原成功，但后续 push 失败：{0}",
@@ -113,5 +114,9 @@
   "remoteBranchDeleted": "远程分支 '{0}/{1}' 已删除",
   "remoteAdded": "远程 '{0}' 已添加",
   "remoteRemoved": "远程 '{0}' 已移除",
+  "remoteUrlChanged": "远程 '{0}' 的 URL 已更新",
+  "confirmRemoveRemote": "移除远程仓库 '{0}'？此仓库中该远程的跟踪分支也会被删除。",
+  "removeRemoteButton": "移除",
+  "openRemoteRepositoryFailed": "无法从 URL 打开远程仓库：{0}",
   "worktreeRemoved": "工作树已移除"
 }

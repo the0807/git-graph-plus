@@ -11,6 +11,9 @@ const ctx = await esbuild.context({
   platform: 'node',
   sourcemap: true,
   target: 'node18',
+  // Prefer ESM builds: jsonc-parser's UMD entry loads its modules with runtime
+  // require('./impl/...') calls that esbuild can't bundle.
+  mainFields: ['module', 'main'],
 });
 
 if (isWatch) {

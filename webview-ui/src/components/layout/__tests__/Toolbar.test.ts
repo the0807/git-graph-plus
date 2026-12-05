@@ -21,6 +21,7 @@ const getFlow = (c: HTMLElement) =>
   c.querySelector<HTMLButtonElement>('.flow-wrapper .split-chevron')!;
 
 function resetStores() {
+  branchStore.head = { detached: false, hash: '' };
   branchStore.branches = [];
   branchStore.tags = [];
   branchStore.remotes = [];
@@ -207,24 +208,19 @@ describe('Toolbar — branch badges', () => {
   });
 
   it('shows only the short SHA with a commit icon when HEAD is detached', () => {
-    branchStore.branches = [
-      { name: '(HEAD detached at abc1234)', current: true, ahead: 0, behind: 0, hash: 'abc1234def567' },
-    ];
+    branchStore.branches = [{ name: 'main', current: false, ahead: 0, behind: 0, hash: 'h' }];
+    branchStore.head = { detached: true, hash: 'abc1234def567' };
     const { container } = render(Toolbar);
     const text = container.querySelector('.branch-name')?.textContent?.trim() ?? '';
     expect(text).toBe('abc1234');
     expect(container.querySelector('.branch-icon')?.classList).toContain('codicon-git-commit');
   });
 
-  it('shows only the short SHA for non-branch HEAD states (rebasing, bisect)', () => {
-    for (const name of ['(no branch, rebasing main)', '(no branch, bisect started on main)']) {
-      branchStore.branches = [{ name, current: true, ahead: 0, behind: 0, hash: 'abc1234def567' }];
-      const { container, unmount } = render(Toolbar);
-      const text = container.querySelector('.branch-name')?.textContent?.trim() ?? '';
-      expect(text).toBe('abc1234');
-      expect(text).not.toContain('no branch');
-      unmount();
-    }
+  it('does not show the unpublished icon while HEAD is detached', () => {
+    branchStore.branches = [];
+    branchStore.head = { detached: true, hash: 'abc1234def567' };
+    const { container } = render(Toolbar);
+    expect(container.querySelector('.unpublished-icon')).toBeNull();
   });
 });
 
