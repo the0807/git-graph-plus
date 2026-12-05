@@ -47,7 +47,7 @@
 
   const localBranches = $derived(
     (remoteFilter.length === 0 || remoteFilter.includes('local'))
-      ? branches.filter(b => !b.remote)
+      ? branches.filter(b => !b.remote && !b.name.startsWith('('))
       : []
   );
 

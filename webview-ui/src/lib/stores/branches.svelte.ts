@@ -11,7 +11,11 @@ class BranchStore {
   // access. currentBranch in particular is read many times while building a
   // single context menu, where the old plain-getter Array.find() re-ran each
   // time.
-  private _localBranches = $derived(this.branches.filter((b) => !b.remote));
+  // git lists non-branch HEAD states as parenthesized pseudo-entries
+  // ("(HEAD detached at …)", "(no branch, rebasing main)"). They are not real
+  // refs, so keep them out of branch pickers (#65); currentBranch still sees
+  // them so the toolbar can show the detached SHA badge.
+  private _localBranches = $derived(this.branches.filter((b) => !b.remote && !b.name.startsWith('(')));
   private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
   private _currentBranch = $derived(this.branches.find((b) => b.current));
 
