@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readCommitDetailsDefaultTab, readDiffEncoding } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
@@ -295,6 +295,9 @@ export class MainPanel {
         if (e.affectsConfiguration('gitGraphPlus.loadMoreCommitCount')) {
           this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
         }
+        if (e.affectsConfiguration('gitGraphPlus.graphStyle')) {
+          this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
+        }
         if (e.affectsConfiguration('gitGraphPlus.autoLoadHistory')) {
           this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
         }
@@ -355,6 +358,7 @@ export class MainPanel {
     this.post({ type: 'setBadgeBarThickness', payload: { width: this.readBadgeBarWidth() } });
     this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
     this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
+    this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
     this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
     this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
     this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });

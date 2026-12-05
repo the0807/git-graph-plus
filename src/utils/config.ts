@@ -88,6 +88,28 @@ export function readInteractiveRebaseMode(): InteractiveRebaseMode {
   );
 }
 
+/** Line style used when drawing the commit graph. */
+export type GraphStyle = 'rounded' | 'angular';
+
+/** Default value of `gitGraphPlus.graphStyle`. */
+export const DEFAULT_GRAPH_STYLE: GraphStyle = 'rounded';
+
+/** Maps any raw setting value to a supported graph style (`rounded` fallback). */
+export function normalizeGraphStyle(value: unknown): GraphStyle {
+  return value === 'angular' ? 'angular' : 'rounded';
+}
+
+/**
+ * Reads `gitGraphPlus.graphStyle` — `rounded` (default) draws smooth curves,
+ * `angular` draws straight lines with right-angled elbows. Falls back to
+ * `rounded` when unset or invalid.
+ */
+export function readGraphStyle(): GraphStyle {
+  return normalizeGraphStyle(
+    vscode.workspace.getConfiguration('gitGraphPlus').get<string>('graphStyle', DEFAULT_GRAPH_STYLE),
+  );
+}
+
 /**
  * Reads `gitGraphPlus.diffEncoding` for a repository — the encoding used to
  * decode diff/file content that is not valid UTF-8 (issue #101). `auto` (the

@@ -202,6 +202,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setLoadMoreCount':
           uiStore.loadMoreCount = msg.payload.count;
           break;
+        case 'setGraphStyle':
+          uiStore.graphStyle = msg.payload.style;
+          break;
         case 'setAutoLoadHistory':
           uiStore.autoLoadHistory = msg.payload.enabled;
           break;

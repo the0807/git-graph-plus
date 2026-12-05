@@ -1,4 +1,4 @@
-import type { InteractiveRebaseMode } from '../types';
+import type { InteractiveRebaseMode, GraphStyle } from '../types';
 
 export const BOTTOM_PANEL_DEFAULT_RATIO = 0.5;
 export const BOTTOM_PANEL_MIN_RATIO = 0.2;
@@ -37,6 +37,7 @@ class UiStore {
   operating = $state<string | null>(null);
   badgeBarWidth = $state(4);
   loadMoreCount = $state(50);
+  graphStyle = $state<GraphStyle>('rounded');
   // Issue #61: when true, scrolling near the bottom of the graph fetches the
   // next chunk automatically. On by default; the extension posts the setting.
   autoLoadHistory = $state(true);

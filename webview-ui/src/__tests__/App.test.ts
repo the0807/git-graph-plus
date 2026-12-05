@@ -34,6 +34,7 @@ function resetStores() {
   uiStore.activeRepo = '';
   uiStore.operating = null;
   uiStore.badgeBarWidth = 4;
+  uiStore.graphStyle = 'rounded';
   uiStore.autoLoadHistory = false;
   uiStore.setError(null);
   // modalStore is a singleton across tests; one stuck open modal will render
@@ -149,6 +150,14 @@ describe('App — message handling', () => {
     await waitFor(() => {
       expect(uiStore.badgeBarWidth).toBe(6);
       expect(document.documentElement.style.getPropertyValue('--badge-bar-width')).toBe('6px');
+    });
+  });
+
+  it('setGraphStyle updates uiStore.graphStyle', async () => {
+    render(App);
+    postMsg('setGraphStyle', { style: 'angular' });
+    await waitFor(() => {
+      expect(uiStore.graphStyle).toBe('angular');
     });
   });
 
@@ -1879,4 +1888,3 @@ describe('App — setTreeSettings', () => {
     uiStore.treeIndentGuides = 'onHover';
   });
 });
-

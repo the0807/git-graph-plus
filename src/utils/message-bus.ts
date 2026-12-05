@@ -174,6 +174,7 @@ export type ExtensionMessage =
   | { type: 'setInteractiveRebaseMode'; payload: { mode: 'ui' | 'classic' } }
   | { type: 'setDefaults'; payload: ModalDefaults }
   | { type: 'setLoadMoreCount'; payload: { count: number } }
+  | { type: 'setGraphStyle'; payload: { style: 'rounded' | 'angular' } }
   | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
