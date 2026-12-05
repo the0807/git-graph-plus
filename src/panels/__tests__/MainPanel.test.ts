@@ -40,6 +40,11 @@ const H = vi.hoisted(() => {
     messageHandler: null as null | ((m: unknown) => unknown),
     panel: null as null | { webview: { postMessage: ReturnType<typeof vi.fn> } },
     repos: [] as Array<{ path: string; name: string; type: string }>,
+    // gitGraphPlus.* values the mocked getConfiguration returns (default otherwise).
+    config: {} as Record<string, unknown>,
+    // Scopes reported by inspect(): which levels define a key.
+    configScopes: {} as Record<string, { workspaceValue?: unknown; workspaceFolderValue?: unknown }>,
+    configUpdate: vi.fn(async (_k: string, _v: unknown, _t: unknown) => {}),
   };
 });
 
@@ -73,7 +78,11 @@ vi.mock('vscode', () => {
       showSaveDialog: vi.fn(async () => undefined),
     },
     workspace: {
-      getConfiguration: () => ({ get: (_k: string, d?: unknown) => d }),
+      getConfiguration: () => ({
+        get: (k: string, d?: unknown) => (k in H.config ? H.config[k] : d),
+        inspect: (k: string) => H.configScopes[k] ?? {},
+        update: (k: string, v: unknown, t: unknown) => H.configUpdate(k, v, t),
+      }),
       getWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }),
       workspaceFolders: [{ uri: { fsPath: '/repo' } }],
       onDidChangeConfiguration: () => ({ dispose() {} }),
@@ -89,6 +98,7 @@ vi.mock('vscode', () => {
       parse: () => ({ with: () => ({}) }),
     },
     ViewColumn: { One: 1 },
+    ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
   };
 });
 
@@ -137,6 +147,8 @@ beforeEach(() => {
   H.git.fileExistsAtRef.mockResolvedValue(true);
   H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
+  H.config = {};
+  H.configScopes = {};
   (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
   MainPanel.createOrShow(extUri, '/repo');
 });
@@ -578,5 +590,31 @@ describe('MainPanel syntax highlighting data', () => {
   it('answers getGrammar with grammarData for the same request id', async () => {
     await dispatch({ type: 'getGrammar', payload: { requestId: 7, languageId: 'lua' } });
     expect(postedOfType('grammarData').at(-1)!.payload).toEqual({ requestId: 7, languageId: 'lua', registrations: null });
+  });
+});
+
+describe('MainPanel show reflog commits (#64)', () => {
+  it('posts the setting to the webview on open', () => {
+    expect(postedOfType('setShowReflogCommits').at(-1)!.payload).toEqual({ enabled: false });
+  });
+
+  it('passes includeReflog from the setting to log()', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(H.git.log.mock.calls.at(-1)![0]).toMatchObject({ includeReflog: false });
+
+    H.config.showReflogCommits = true;
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(H.git.log.mock.calls.at(-1)![0]).toMatchObject({ includeReflog: true });
+  });
+
+  it('toggle writes the user setting globally by default', async () => {
+    await dispatch({ type: 'toggleReflogCommits', payload: { enabled: true } });
+    expect(H.configUpdate).toHaveBeenCalledWith('showReflogCommits', true, 1);
+  });
+
+  it('toggle writes the workspace value when the workspace defines one', async () => {
+    H.configScopes.showReflogCommits = { workspaceValue: true };
+    await dispatch({ type: 'toggleReflogCommits', payload: { enabled: false } });
+    expect(H.configUpdate).toHaveBeenCalledWith('showReflogCommits', false, 2);
   });
 });

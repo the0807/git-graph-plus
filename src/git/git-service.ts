@@ -15,6 +15,7 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
+import { markUnreachable } from './reachability';
 import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo } from './types';
 
 export class GitError extends Error {
@@ -600,12 +601,12 @@ export class GitService {
     // instead of attaching to the tree (#52). Restrict this to the unfiltered
     // first page: with branch/remote filters or pagination the extra ancestry
     // would leak commits outside the requested scope.
-    if (
+    const unfiltered =
       !options?.skip &&
       !options?.branch &&
       (!options?.branches || options.branches.length === 0) &&
-      (!options?.remoteFilter || options.remoteFilter.length === 0)
-    ) {
+      (!options?.remoteFilter || options.remoteFilter.length === 0);
+    if (unfiltered) {
       const seen = new Set<string>();
       for (const s of stashes) {
         const base = s.parentHash;
@@ -616,14 +617,23 @@ export class GitService {
       }
     }
 
+    // "Show reflog commits" (#64): every commit the HEAD/local-branch reflogs
+    // remember becomes an extra start point, so pre-rebase/amend/reset copies
+    // show up. Fed through --stdin: a long reflog would overflow the Windows
+    // command-line limit as arguments.
+    const reflogTips = unfiltered && options?.includeReflog ? await this.reflogTips() : [];
+    if (reflogTips.length > 0) args.push('--stdin');
+
     const [raw, remoteNames] = await Promise.all([
-      this.exec(args),
+      reflogTips.length > 0 ? this.exec(args, { stdin: reflogTips.join('\n') + '\n' }) : this.exec(args),
       this.getRemoteNames(),
     ]);
     const commits = parseLog(raw, remoteNames);
 
     // Insert stash commits into the graph as separate rows
     await this.insertStashRows(commits, stashes, remoteNames);
+
+    if (reflogTips.length > 0) markUnreachable(commits);
 
     // The UNCOMMITTED summary row belongs only at the very top of the graph.
     // Skip it on paginated (skip>0) pages, otherwise every page would prepend
@@ -667,6 +677,22 @@ export class GitService {
     }
 
     return commits;
+  }
+
+  /**
+   * Unique commits recorded in the HEAD and local-branch reflogs. `refs/stash`
+   * is deliberately left out (its WIP/index/untracked commits already render
+   * as stash rows), which is why this isn't `git log --reflog`: `--exclude`
+   * doesn't apply to `--reflog`. Empty when there is no reflog to read
+   * (e.g. an unborn branch), so the graph falls back to its normal content.
+   */
+  private async reflogTips(): Promise<string[]> {
+    try {
+      const raw = await this.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads'], { silent: true });
+      return [...new Set(raw.split('\n').map(l => l.trim()).filter(l => /^[0-9a-f]{40,64}$/i.test(l)))];
+    } catch {
+      return [];
+    }
   }
 
   /**

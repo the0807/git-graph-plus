@@ -11,6 +11,9 @@ export interface Commit {
    *  fetched with signature verification enabled (the graph setting); absent
    *  otherwise so the graph icon stays hidden and there is no perf cost. */
   signatureStatus?: SignatureStatus;
+  /** Set only when the log pulled in reflog commits (`includeReflog`): no
+   *  branch, remote branch, tag, HEAD or stash reaches this commit. */
+  unreachable?: boolean;
 }
 
 /** Simplified 3-state mapping of git's `%G?` verification codes. */
@@ -183,4 +186,8 @@ export interface LogOptions {
    *  signatureStatus. Off by default — it forces GPG verification of every
    *  commit in the log, which is slow on large repos. */
   includeSignature?: boolean;
+  /** When true (and the log is unfiltered), also walk from every commit in
+   *  the HEAD and local-branch reflogs, so otherwise-unreachable commits
+   *  (e.g. pre-rebase copies) appear in the graph, flagged `unreachable`. */
+  includeReflog?: boolean;
 }

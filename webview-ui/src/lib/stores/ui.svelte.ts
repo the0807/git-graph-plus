@@ -38,6 +38,9 @@ class UiStore {
   // Issue #61: when true, scrolling near the bottom of the graph fetches the
   // next chunk automatically. On by default; the extension posts the setting.
   autoLoadHistory = $state(true);
+  // Issue #64: graph also shows commits only the reflog remembers (dimmed).
+  // Mirrors gitGraphPlus.showReflogCommits, which the extension posts.
+  showReflogCommits = $state(false);
   interactiveRebaseMode = $state<InteractiveRebaseMode>('ui');
   // True while a file is selected in the commit-details panel. Owned (synced)
   // by CommitDetails; read by the global Esc handler so the first Esc deselects

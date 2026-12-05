@@ -150,6 +150,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setAutoLoadHistory':
           uiStore.autoLoadHistory = msg.payload.enabled;
           break;
+        case 'setShowReflogCommits':
+          uiStore.showReflogCommits = msg.payload.enabled;
+          break;
         case 'setInteractiveRebaseMode':
           uiStore.interactiveRebaseMode = msg.payload.mode;
           break;
@@ -380,6 +383,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
     }});
   }
 
+  // Search-bar toggle (#64): the extension persists the setting, then posts
+  // the new state and refreshes the graph with or without reflog commits.
+  function toggleReflogCommits() {
+    commitStore.setLoading(true);
+    vscode.postMessage({ type: 'toggleReflogCommits', payload: { enabled: !uiStore.showReflogCommits } });
+  }
+
   function handleJumpToHead() {
     headJumpNonce++;
   }
@@ -562,6 +572,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           onBranchFilterChange={handleBranchFilterChange}
           {headOffscreen}
           onJumpToHead={handleJumpToHead}
+          showReflogCommits={uiStore.showReflogCommits}
+          onToggleReflogCommits={toggleReflogCommits}
         />
       {/if}
       {#if bisectMessage}

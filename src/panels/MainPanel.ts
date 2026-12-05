@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph } from '../git/git-graph-builder';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
@@ -243,6 +243,10 @@ export class MainPanel {
         if (e.affectsConfiguration('gitGraphPlus.autoLoadHistory')) {
           this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
         }
+        if (e.affectsConfiguration('gitGraphPlus.showReflogCommits')) {
+          this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
+          this.refreshAll();
+        }
         if (e.affectsConfiguration('gitGraphPlus.branchColors')) {
           this.refreshAll();
         }
@@ -286,6 +290,7 @@ export class MainPanel {
     this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
     this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
     this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
+    this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.postTreeSettings();
@@ -564,7 +569,7 @@ export class MainPanel {
           this.isFirstGetLog = false;
           this.currentRemoteFilter = effectiveFilter;
           this.currentBranchFilter = effectiveBranchFilter;
-          const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeSignature };
+          const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeSignature, includeReflog: readShowReflogCommits() };
           const seq = ++this.logSequence;
           const [allFetched, logBranches] = await Promise.all([
             this.gitService.log(logPayload),
@@ -975,6 +980,21 @@ export class MainPanel {
           if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
             await vscode.env.openExternal(vscode.Uri.parse(url));
           }
+          break;
+        }
+        case 'toggleReflogCommits': {
+          // Search-bar toggle (#64). Persist it as a setting, in the most
+          // specific scope that already defines it (otherwise a workspace value
+          // would silently override a global write); the configuration
+          // listener then re-posts the state and refreshes the graph.
+          const reflogCfg = vscode.workspace.getConfiguration('gitGraphPlus');
+          const scope = reflogCfg.inspect<boolean>('showReflogCommits');
+          const target = scope?.workspaceFolderValue !== undefined
+            ? vscode.ConfigurationTarget.WorkspaceFolder
+            : scope?.workspaceValue !== undefined
+              ? vscode.ConfigurationTarget.Workspace
+              : vscode.ConfigurationTarget.Global;
+          await reflogCfg.update('showReflogCommits', message.payload.enabled === true, target);
           break;
         }
         case 'openExtensionSettings': {
@@ -2009,7 +2029,7 @@ export class MainPanel {
       // repo-unrelated "demo"-looking graph.
       const remoteFilter = this.isFirstGetLog ? MainPanel.savedRemoteFilter : this.currentRemoteFilter;
       const branchFilter = this.isFirstGetLog ? MainPanel.savedBranchFilter : this.currentBranchFilter;
-      const logArgs = { limit: refreshLimit + 1, sortOrder, remoteFilter, branches: branchFilter, includeSignature };
+      const logArgs = { limit: refreshLimit + 1, sortOrder, remoteFilter, branches: branchFilter, includeSignature, includeReflog: readShowReflogCommits() };
 
       const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>) => {
         const hasMore = allFetched.length > refreshLimit;

@@ -52,6 +52,15 @@ export function readAutoLoadHistory(): boolean {
 }
 
 /**
+ * Reads `gitGraphPlus.showReflogCommits` — whether the graph also shows
+ * commits only the HEAD/local-branch reflogs remember (issue #64). Off by
+ * default; anything but a boolean `true` counts as off.
+ */
+export function readShowReflogCommits(): boolean {
+  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showReflogCommits', false) === true;
+}
+
+/**
  * Reads `gitGraphPlus.interactiveRebase.mode` — whether interactive rebase
  * opens the GUI editor (`ui`, default) or runs classic `git rebase -i` in the
  * integrated terminal (`classic`).

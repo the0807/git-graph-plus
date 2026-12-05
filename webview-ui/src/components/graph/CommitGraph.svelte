@@ -1519,6 +1519,7 @@
             class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
             class:search-current={searchNavigateHash === commit.hash}
             class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+            class:unreachable={commit.unreachable === true}
             class:compare-mode={uiStore.multiSelectArmed && !uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
@@ -1720,6 +1721,7 @@
               class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
               class:search-current={searchNavigateHash === commit.hash}
               class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+              class:unreachable={commit.unreachable === true}
               class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
               class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
               class:bisect-bad={bisectBadCommit === commit.hash}
@@ -2121,6 +2123,17 @@
 
   .commit-row.search-dim {
     opacity: 0.3;
+  }
+
+  /* Reflog-only commits (#64): nothing but the reflog reaches them. Italic +
+     faded so they read as "history that no longer exists on any ref". */
+  .commit-row.unreachable .commit-subject,
+  .commit-row.unreachable .col-author,
+  .commit-row.unreachable .col-hash,
+  .commit-row.unreachable .col-date,
+  .meta-row.unreachable {
+    opacity: 0.45;
+    font-style: italic;
   }
 
   .commit-row.search-match {
