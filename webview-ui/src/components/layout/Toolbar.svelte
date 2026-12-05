@@ -69,6 +69,53 @@
     vscode.postMessage({ type: 'switchRepo', payload: { path: repoPath } });
   }
 
+  // Workspaces with many repos (issue #121) get a type-to-filter input at the
+  // top of the dropdown; short lists stay a plain menu.
+  const REPO_FILTER_THRESHOLD = 8;
+  let repoQuery = $state('');
+  let repoHighlight = $state(0);
+  let repoListEl = $state<HTMLDivElement | undefined>();
+  const showRepoFilter = $derived(uiStore.repos.length > REPO_FILTER_THRESHOLD);
+  const filteredRepos = $derived.by(() => {
+    const q = repoQuery.trim().toLowerCase();
+    return q ? uiStore.repos.filter(r => r.name.toLowerCase().includes(q)) : uiStore.repos;
+  });
+
+  function toggleRepoDropdown() {
+    if (uiStore.repos.length <= 1) return;
+    showRepoDropdown = !showRepoDropdown;
+    repoQuery = '';
+    repoHighlight = 0;
+  }
+
+  function pickRepo(repoPath: string) {
+    showRepoDropdown = false;
+    switchRepo(repoPath);
+  }
+
+  function onRepoFilterInput() {
+    repoHighlight = 0;
+  }
+
+  function onRepoFilterKeydown(e: KeyboardEvent) {
+    const n = filteredRepos.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (n === 0) return;
+      repoHighlight = (repoHighlight + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+      const el = repoListEl?.querySelectorAll<HTMLElement>('.repo-dropdown-item')[repoHighlight];
+      el?.scrollIntoView?.({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const repo = filteredRepos[repoHighlight];
+      if (repo) pickRepo(repo.path);
+    }
+  }
+
+  function focusOnMount(node: HTMLInputElement) {
+    node.focus();
+  }
+
   onMount(() => {
     // Note: App.svelte also listens for `message` events. The two handlers write to
     // disjoint state (App: rebasePaused/conflict, this: uiStore.operating) and read
@@ -165,7 +212,7 @@
       <button
         class="repo-pill"
         class:clickable={uiStore.repos.length > 1}
-        onclick={() => { if (uiStore.repos.length > 1) showRepoDropdown = !showRepoDropdown; }}
+        onclick={toggleRepoDropdown}
         use:tooltip={activeRepoInfo?.name}
       >
         <i class="codicon {
@@ -185,21 +232,42 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div class="repo-dropdown-backdrop" onclick={() => { showRepoDropdown = false; }}></div>
         <div class="repo-dropdown">
-          {#each uiStore.repos as repo}
-            <button
-              class="repo-dropdown-item"
-              class:active={samePath(repo.path, uiStore.activeRepo)}
-              onclick={() => { showRepoDropdown = false; switchRepo(repo.path); }}
-            >
-              <i class="codicon {
-                samePath(repo.path, uiStore.activeRepo) ? 'codicon-check' :
-                repo.type === 'submodule' ? 'codicon-archive' : 
-                repo.type === 'nested' ? 'codicon-folder-library' :
-                'codicon-repo'
-              }"></i>
-              <span class="repo-dropdown-item-name">{repo.name}</span>
-            </button>
-          {/each}
+          {#if showRepoFilter}
+            <div class="repo-filter-wrap">
+              <input
+                class="repo-filter-input"
+                type="text"
+                bind:value={repoQuery}
+                oninput={onRepoFilterInput}
+                onkeydown={onRepoFilterKeydown}
+                placeholder={t('toolbar.filterRepos')}
+                autocomplete="off"
+                spellcheck="false"
+                use:focusOnMount
+              />
+            </div>
+          {/if}
+          <div class="repo-dropdown-list" bind:this={repoListEl}>
+            {#each filteredRepos as repo, i (repo.path)}
+              <button
+                class="repo-dropdown-item"
+                class:active={samePath(repo.path, uiStore.activeRepo)}
+                class:highlighted={showRepoFilter && i === repoHighlight}
+                onclick={() => pickRepo(repo.path)}
+                onmouseenter={() => { repoHighlight = i; }}
+              >
+                <i class="codicon {
+                  samePath(repo.path, uiStore.activeRepo) ? 'codicon-check' :
+                  repo.type === 'submodule' ? 'codicon-archive' : 
+                  repo.type === 'nested' ? 'codicon-folder-library' :
+                  'codicon-repo'
+                }"></i>
+                <span class="repo-dropdown-item-name">{repo.name}</span>
+              </button>
+            {:else}
+              <div class="repo-dropdown-empty">{t('toolbar.noMatchingRepos')}</div>
+            {/each}
+          </div>
         </div>
       {/if}
     </div>
@@ -502,6 +570,10 @@
     font-size: 10px;
     opacity: 0.6;
     margin-left: -2px;
+    /* The glyph is box-centred, but next to lowercase text the eye centres on
+       the x-height, which sits lower, so the chevron reads as floating high.
+       Nudge it down to line up with the name. */
+    transform: translateY(1px);
   }
 
   .repo-dropdown-backdrop {
@@ -522,10 +594,50 @@
     padding: 4px;
     z-index: 100;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    /* Cap the height so long repo lists scroll instead of running off the
+       webview (issue #121); only the list scrolls, the filter stays pinned. */
+    display: flex;
+    flex-direction: column;
+    max-height: min(400px, calc(100vh - 60px));
   }
 
   :global(body.vscode-light) .repo-dropdown {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  }
+
+  .repo-dropdown-list {
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .repo-filter-wrap {
+    padding: 2px 2px 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .repo-filter-input {
+    width: 100%;
+    background: var(--input-bg, transparent);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-size: inherit;
+    font-family: inherit;
+    padding: 3px 6px;
+    outline: none;
+    box-sizing: border-box;
+  }
+
+  .repo-filter-input:focus {
+    border-color: var(--vscode-focusBorder, #007fd4);
+  }
+
+  .repo-dropdown-empty {
+    padding: 5px 10px;
+    color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   .repo-dropdown-item {
@@ -543,7 +655,8 @@
     cursor: pointer;
   }
 
-  .repo-dropdown-item:hover {
+  .repo-dropdown-item:hover,
+  .repo-dropdown-item.highlighted {
     background: var(--vscode-menu-selectionBackground, rgba(128, 128, 128, 0.2));
     color: var(--vscode-menu-selectionForeground, var(--text-primary));
   }

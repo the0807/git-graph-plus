@@ -16,6 +16,8 @@ export const zh: Record<string, string> = {
   'toolbar.noRemotes': '未配置远程仓库。请先添加一个远程仓库。',
   'toolbar.addRemote': '添加远程仓库',
   'toolbar.detachedHead': '（分离头指针）',
+  'toolbar.filterRepos': '筛选仓库',
+  'toolbar.noMatchingRepos': '没有匹配的仓库',
 
   // Push modal
   'push.title': '推送',

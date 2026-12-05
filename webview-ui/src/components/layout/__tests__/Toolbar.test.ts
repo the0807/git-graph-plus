@@ -279,6 +279,94 @@ describe('Toolbar — repo dropdown', () => {
   });
 });
 
+describe('Toolbar — repo dropdown filter (issue #121)', () => {
+  const manyRepos = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      path: `/r/repo-${String(i).padStart(2, '0')}`,
+      name: `repo-${String(i).padStart(2, '0')}`,
+      type: 'root' as const,
+    }));
+  const openDropdown = async (c: HTMLElement) =>
+    fireEvent.click(c.querySelector<HTMLButtonElement>('.repo-pill')!);
+  const itemNames = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll('.repo-dropdown-item-name')).map(e => e.textContent?.trim());
+  const lastSwitchPath = () => {
+    const req = globalThis.__postedMessages.filter(
+      (m) => (m.data as { type?: string }).type === 'switchRepo'
+    ).at(-1);
+    return (req?.data as { payload: { path: string } } | undefined)?.payload.path;
+  };
+
+  it('hides the filter input for a short repo list', async () => {
+    uiStore.repos = manyRepos(3);
+    uiStore.activeRepo = '/r/repo-00';
+    const { container } = render(Toolbar);
+    await openDropdown(container);
+    expect(container.querySelector('.repo-filter-input')).toBeNull();
+  });
+
+  it('shows a focused filter input for a long repo list', async () => {
+    uiStore.repos = manyRepos(20);
+    uiStore.activeRepo = '/r/repo-00';
+    const { container } = render(Toolbar);
+    await openDropdown(container);
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-input');
+    expect(input).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it('filters repos by name, case-insensitively', async () => {
+    uiStore.repos = manyRepos(20);
+    uiStore.activeRepo = '/r/repo-00';
+    const { container } = render(Toolbar);
+    await openDropdown(container);
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-input')!;
+    await fireEvent.input(input, { target: { value: 'REPO-1' } });
+    expect(itemNames(container)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `repo-1${i}`)
+    );
+  });
+
+  it('shows an empty-state message when nothing matches', async () => {
+    uiStore.repos = manyRepos(20);
+    uiStore.activeRepo = '/r/repo-00';
+    const { container } = render(Toolbar);
+    await openDropdown(container);
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-input')!;
+    await fireEvent.input(input, { target: { value: 'zzz' } });
+    expect(itemNames(container)).toEqual([]);
+    expect(container.querySelector('.repo-dropdown-empty')).not.toBeNull();
+  });
+
+  it('Enter switches to the first match; arrow keys move the highlight', async () => {
+    uiStore.repos = manyRepos(20);
+    uiStore.activeRepo = '/r/repo-00';
+    const { container } = render(Toolbar);
+    await openDropdown(container);
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-input')!;
+    await fireEvent.input(input, { target: { value: 'repo-1' } });
+    globalThis.__postedMessages = [];
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'ArrowUp' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(lastSwitchPath()).toBe('/r/repo-11');
+    expect(container.querySelector('.repo-dropdown')).toBeNull();
+  });
+
+  it('clears the filter when the dropdown is reopened', async () => {
+    uiStore.repos = manyRepos(20);
+    uiStore.activeRepo = '/r/repo-00';
+    const { container } = render(Toolbar);
+    await openDropdown(container);
+    await fireEvent.input(container.querySelector<HTMLInputElement>('.repo-filter-input')!, { target: { value: 'repo-1' } });
+    await fireEvent.click(container.querySelector<HTMLDivElement>('.repo-dropdown-backdrop')!);
+    await openDropdown(container);
+    expect(container.querySelector<HTMLInputElement>('.repo-filter-input')!.value).toBe('');
+    expect(itemNames(container)).toHaveLength(20);
+  });
+});
+
 describe('Toolbar — flow dropdown', () => {
   it('opening the flow dropdown posts checkFlowStatus and getFlowBranches', async () => {
     const { container } = render(Toolbar);

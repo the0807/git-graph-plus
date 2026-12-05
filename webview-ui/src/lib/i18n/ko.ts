@@ -16,6 +16,8 @@ export const ko: Record<string, string> = {
   'toolbar.noRemotes': '설정된 리모트가 없습니다. 먼저 리모트를 추가하세요.',
   'toolbar.addRemote': '리모트 추가',
   'toolbar.detachedHead': '(Detached HEAD)',
+  'toolbar.filterRepos': '저장소 검색',
+  'toolbar.noMatchingRepos': '일치하는 저장소 없음',
 
   // Push modal
   'push.title': 'Push',

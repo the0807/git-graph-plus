@@ -16,6 +16,8 @@ export const en: Record<string, string> = {
   'toolbar.noRemotes': 'No remotes configured. Add a remote first.',
   'toolbar.addRemote': 'Add Remote',
   'toolbar.detachedHead': '(Detached HEAD)',
+  'toolbar.filterRepos': 'Filter repositories',
+  'toolbar.noMatchingRepos': 'No matching repositories',
 
   // Push modal
   'push.title': 'Push',
