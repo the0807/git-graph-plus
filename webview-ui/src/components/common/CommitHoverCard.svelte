@@ -55,7 +55,9 @@
 >
   <div class="card-header">
     <div class="author-row">
-      <img class="avatar" src={avatarStore.url(commit.author.email)} alt="" />
+      {#if avatarStore.enabled}
+        <img class="avatar" src={avatarStore.url(commit.author.email)} alt="" />
+      {/if}
       <div class="author-meta">
         <div class="name-line">
           <span class="author-name">{displayName(commit.author.name, commit.author.email)}</span>

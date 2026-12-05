@@ -75,7 +75,9 @@
         {#each byAuthor as author, i}
           <div class="author-row">
             <span class="author-rank">#{i + 1}</span>
-            <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
+            {#if avatarStore.enabled}
+              <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
+            {/if}
             <div class="author-info">
               <span class="author-name truncate">{displayName(author.author, author.email)}</span>
               <div class="author-bar-container">

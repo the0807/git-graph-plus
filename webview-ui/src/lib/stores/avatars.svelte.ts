@@ -25,11 +25,20 @@ class AvatarStore {
   private cache = new SvelteMap<string, string>();
   private requested = new Set<string>();
 
+  /** Mirrors `gitGraphPlus.showAvatars`; when false no avatar is requested
+   *  and `url()` hands back the transparent pixel for every key. */
+  enabled = $state(true);
+
+  setEnabled(value: boolean): void {
+    this.enabled = value;
+  }
+
   private key(email: string): string {
     return email.trim().toLowerCase();
   }
 
   url(email: string): string {
+    if (!this.enabled) return TRANSPARENT_PIXEL;
     const key = this.key(email);
     const hit = this.cache.get(key);
     if (hit === undefined && !this.requested.has(key)) {

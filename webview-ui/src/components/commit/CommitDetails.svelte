@@ -786,7 +786,9 @@
           <div class="info-column">
             <div class="info-label">{t('details.author')}</div>
             <div class="person-info">
-              <img class="avatar-lg" src={avatarStore.url(commit.author.email)} alt="" />
+              {#if avatarStore.enabled}
+                <img class="avatar-lg" src={avatarStore.url(commit.author.email)} alt="" />
+              {/if}
               <div class="person-details">
                 <div class="person-name">
                   {displayName(commit.author.name, commit.author.email)}
@@ -807,7 +809,9 @@
             <div class="info-column">
               <div class="info-label">{t('details.committer')}</div>
               <div class="person-info">
-                <img class="avatar-lg" src={avatarStore.url(commit.committer.email)} alt="" />
+                {#if avatarStore.enabled}
+                  <img class="avatar-lg" src={avatarStore.url(commit.committer.email)} alt="" />
+                {/if}
                 <div class="person-details">
                   <div class="person-name">
                     {displayName(commit.committer.name, commit.committer.email)}

@@ -519,6 +519,11 @@
           "default": "rounded",
           "markdownDescription": "Line style of the commit graph: `rounded` draws smooth `Q`/`C` beziers, `angular` draws straight lines with right-angled elbows."
         },
+        "gitGraphPlus.showAvatars": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show author/committer avatars in the graph, hover cards, commit details, and stats view. When off, only names are shown and avatars are not requested or fetched."
+        },
         "gitGraphPlus.showSignatureStatus": {
           "type": "boolean",
           "default": true,
