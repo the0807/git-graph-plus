@@ -1172,7 +1172,17 @@
       // ── Reset ──
       const isHead = commit.refs.some(r => r.type === 'head');
       if (!isHead) {
-        groups.push([{ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } }]);
+        const resetGroup: any[] = [];
+        // Push up to here: an unpushed commit below HEAD (HEAD itself is a plain push).
+        // The modal preselects the upstream's remote, as the toolbar Push does.
+        if (currentBranchLocalOnly.has(commit.hash) && branchStore.remotes.length > 0) {
+          resetGroup.push({
+            label: t('graph.pushUpToHere', { branch: currentBranch }),
+            action: () => modalStore.openPush(branchStore.remotes[0].name, { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject }),
+          });
+        }
+        resetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } });
+        groups.push(resetGroup);
       }
 
       // ── Modify commit with staged changes (amend / fixup) ──

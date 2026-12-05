@@ -17,11 +17,13 @@
      *  an update of an existing remote branch from a brand-new one. */
     remoteBranches?: string[];
     initialRemote: string;
+    /** "Push up to here": push only up to this commit; later commits stay local. */
+    commit?: { hash: string; abbreviatedHash: string; subject: string } | null;
     onClose: () => void;
     onPush: (options: { forceMode: ForceMode; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
-  let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, onClose, onPush }: Props = $props();
+  let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, commit = null, onClose, onPush }: Props = $props();
 
   /** The remote part of `upstream`. Remote names may contain '/', so match
    *  against the configured remotes (longest wins) instead of splitting. */
@@ -68,9 +70,13 @@
 </script>
 
 <Modal title={t('push.title')} {onClose}>
-  <p class="modal-desc">{t('push.desc')}</p>
+  <p class="modal-desc">{commit ? t('push.descUpToCommit', { commit: commit.abbreviatedHash }) : t('push.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+    {#if commit}
+      <span use:tooltip={`${commit.abbreviatedHash} ${commit.subject}`} class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commit.abbreviatedHash}</span></span>
+    {:else}
+      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+    {/if}
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{targetLabel(selectedRemote)}</span></span>
   </div>
@@ -85,7 +91,9 @@
       />
     </div>
   {/if}
-  {#if !toUpstream}
+  <!-- A commit source can't set an upstream, and "all tags" could carry the
+       later (still local) commits along, so neither applies to Push up to here. -->
+  {#if !toUpstream && !commit}
     <div class="modal-form-group">
       <label class="modal-checkbox">
         <input type="checkbox" bind:checked={setUpstream} />
@@ -93,12 +101,14 @@
       </label>
     </div>
   {/if}
-  <div class="modal-form-group">
-    <label class="modal-checkbox">
-      <input type="checkbox" bind:checked={allTags} />
-      <span>{t('push.pushAllTags')}</span>
-    </label>
-  </div>
+  {#if !commit}
+    <div class="modal-form-group">
+      <label class="modal-checkbox">
+        <input type="checkbox" bind:checked={allTags} />
+        <span>{t('push.pushAllTags')}</span>
+      </label>
+    </div>
+  {/if}
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox"
@@ -124,6 +134,6 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={() => onPush({ forceMode, setUpstream: !toUpstream && setUpstream, remote: selectedRemote, allTags, toUpstream })}>{t('push.push')}</button>
+    <button class="primary" onclick={() => onPush({ forceMode, setUpstream: !commit && !toUpstream && setUpstream, remote: selectedRemote, allTags: !commit && allTags, toUpstream })}>{t('push.push')}</button>
   </div>
 </Modal>

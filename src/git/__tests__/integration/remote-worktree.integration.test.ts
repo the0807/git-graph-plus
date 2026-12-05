@@ -99,6 +99,21 @@ describe('GitService integration — remote operations (local bare)', () => {
     });
   });
 
+  describe('pushCommit (push up to a commit)', () => {
+    it('pushes only up to the given commit, leaving later commits local', async () => {
+      await svc.push('origin', 'main', { setUpstream: true });
+      commit(workRepo.path, 'second', { 'b.txt': 'b\n' });
+      const second = head(workRepo.path);
+      commit(workRepo.path, 'third', { 'c.txt': 'c\n' });
+
+      await svc.pushCommit(second);
+
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/main']).trim()).toBe(second);
+      // Tracking ref follows, so the branch is now 1 ahead.
+      expect(runGit(workRepo.path, ['rev-list', '--count', '@{upstream}..HEAD']).trim()).toBe('1');
+    });
+  });
+
   describe('pushCurrentBranch after a rename (#97)', () => {
     function publishAndRename(remote: string, oldName: string, newName: string): void {
       runGit(workRepo.path, ['config', 'push.default', 'simple']);

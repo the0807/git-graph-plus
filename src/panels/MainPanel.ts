@@ -1176,7 +1176,10 @@ export class MainPanel {
           break;
         }
         case 'push': {
-          if (!message.payload.remote && !message.payload.branch) {
+          if (message.payload.commit) {
+            // "Push up to here": only the commits up to this one leave.
+            await this.gitService.pushCommit(message.payload.commit, message.payload.remote, { force: message.payload.force });
+          } else if (!message.payload.remote && !message.payload.branch) {
             // The webview omits remote/branch when it detects an upstream.
             // Route through the branch-aware helper so a branch renamed since
             // the upstream was configured is published under its real name

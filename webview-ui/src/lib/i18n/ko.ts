@@ -175,6 +175,7 @@ export const ko: Record<string, string> = {
   'graph.rebaseTo': "'{branch}'을(를) 여기로 Rebase",
   'graph.interactiveRebaseTo': "'{branch}'을(를) 여기로 Interactive Rebase",
   'graph.resetBranchToHere': "'{branch}'을(를) 여기로 Reset",
+  'graph.pushUpToHere': "'{branch}'을(를) 여기까지 Push",
   'graph.checkoutCommit': 'Checkout Commit',
   'graph.cherryPickCommit': 'Cherry-Pick Commit',
   'graph.revertCommit': 'Revert Commit',
@@ -418,6 +419,7 @@ export const ko: Record<string, string> = {
 
   // Push modal (inline)
   'push.desc': '로컬 commit을 리모트 저장소에 push합니다.',
+  'push.descUpToCommit': '{commit}까지의 commit만 리모트에 push합니다. 이후 commit은 로컬에 남습니다.',
   'push.forcePushOption': 'Force push',
 
   // Pull modal

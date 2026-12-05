@@ -36,6 +36,7 @@ const H = vi.hoisted(() => {
     pull: vi.fn(async () => {}),
     push: vi.fn(async () => ''),
     pushCurrentBranch: vi.fn(async () => ({ pushed: true })),
+    pushCommit: vi.fn(async () => ({ pushed: true })),
     clean: vi.fn(async () => {}),
     setRemoteUrl: vi.fn(async () => {}),
     setWarningHandler: vi.fn(),
@@ -467,6 +468,13 @@ it('getLog fetches log + branches and posts logData', async () => {
     await dispatch({ type: 'push', payload: { remote: 'origin', branch: 'feature', setUpstream: true } });
     expect(H.git.pushCurrentBranch).not.toHaveBeenCalled();
     expect(H.git.push).toHaveBeenCalledWith('origin', 'feature', { force: undefined, setUpstream: true });
+  });
+
+  it('push with a commit pushes only up to that commit', async () => {
+    await dispatch({ type: 'push', payload: { commit: 'abc123', remote: 'fork', force: 'with-lease' } });
+    expect(H.git.push).not.toHaveBeenCalled();
+    expect(H.git.pushCurrentBranch).not.toHaveBeenCalled();
+    expect(H.git.pushCommit).toHaveBeenCalledWith('abc123', 'fork', { force: 'with-lease' });
   });
 
   it('checkout with stash stashes before checking out', async () => {

@@ -141,6 +141,45 @@ describe('CommitGraph smoke', () => {
     modalStore.closeAmend();
   });
 
+  describe('Push up to here', () => {
+    // h3 (HEAD) → h2 → h1 (origin/main): h3 and h2 are unpushed.
+    function setupAhead() {
+      const h3 = makeCommit('h3', 'third', ['h2']);
+      h3.refs = [{ type: 'head', name: 'main' }];
+      const h1 = makeCommit('h1', 'first');
+      h1.refs = [{ type: 'remote-branch', name: 'main', remote: 'origin' }];
+      commitStore.setData(makeGraphData([h3, makeCommit('h2', 'second', ['h1']), h1]));
+      branchStore.branches = [{ name: 'main', current: true, upstream: 'origin/main', ahead: 2, behind: 0, hash: 'h3' }];
+      branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    }
+    async function menuItem(container: HTMLElement, rowIndex: number) {
+      await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[rowIndex], { clientX: 10, clientY: 10 });
+      await tick();
+      return Array.from(container.querySelectorAll<HTMLElement>('*'))
+        .find(el => el.children.length === 0 && /^push 'main' up to here$/i.test((el.textContent ?? '').trim()));
+    }
+    afterEach(() => { branchStore.remotes = []; });
+
+    it('on an unpushed commit below HEAD, opens the push modal for that commit', async () => {
+      setupAhead();
+      const { container } = render(CommitGraph, {});
+      await tick();
+      const item = await menuItem(container, 1);
+      expect(item).toBeTruthy();
+      await fireEvent.click(item!);
+      expect(modalStore.push.show).toBe(true);
+      expect(modalStore.push.commit).toEqual({ hash: 'h2', abbreviatedHash: 'h2', subject: 'second' });
+    });
+
+    it('is not offered on HEAD or on an already pushed commit', async () => {
+      setupAhead();
+      const { container } = render(CommitGraph, {});
+      await tick();
+      expect(await menuItem(container, 0)).toBeUndefined();
+      expect(await menuItem(container, 2)).toBeUndefined();
+    });
+  });
+
   it('right-clicking the HEAD commit opens the amend modal + SCM', async () => {
     const { modalStore } = await import('../../../lib/stores/modals.svelte');
     const head = makeCommit('h2', 'latest', ['h1']);

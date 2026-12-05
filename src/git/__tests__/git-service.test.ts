@@ -726,6 +726,77 @@ describe('GitService', () => {
     });
   });
 
+  describe('pushCommit', () => {
+    let calls: string[][];
+    let pushDefault: string | null;
+    let upstreamRef: string;
+    const pushCalls = () => calls.filter(a => a[0] === 'push');
+    beforeEach(() => {
+      calls = [];
+      pushDefault = null;
+      upstreamRef = '';
+      mockExec(service, async (args) => {
+        calls.push(args);
+        if (args[0] === 'config' && args.includes('push.default')) {
+          if (pushDefault === null) throw new Error('unset');
+          return `${pushDefault}\n`;
+        }
+        if (args[0] === 'for-each-ref') return `${upstreamRef}\n`;
+        return '';
+      });
+    });
+    const onBranch = (name: string, upstream?: string) => {
+      (service as any).branches = async () => [{ name, current: true, upstream, ahead: 2, behind: 0, hash: 'abc' }];
+    };
+
+    it('pushes the commit to the upstream ref', async () => {
+      onBranch('feature', 'origin/feature');
+      upstreamRef = 'origin\0refs/heads/feature';
+      await service.pushCommit('c0ffee', undefined, { force: 'with-lease' });
+      expect(pushCalls()).toEqual([['push', '--force-with-lease', 'origin', 'c0ffee:refs/heads/feature']]);
+    });
+
+    it('follows a differently named upstream when push.default=upstream', async () => {
+      onBranch('local', 'origin/remote-name');
+      pushDefault = 'upstream';
+      upstreamRef = 'origin\0refs/heads/remote-name';
+      await service.pushCommit('c0ffee');
+      expect(pushCalls()).toEqual([['push', 'origin', 'c0ffee:refs/heads/remote-name']]);
+    });
+
+    it('pushes a renamed branch under its own name (#97)', async () => {
+      onBranch('renamed', 'team/fork/feature');
+      upstreamRef = 'team/fork\0refs/heads/feature';
+      await service.pushCommit('c0ffee');
+      expect(pushCalls()).toEqual([['push', 'team/fork', 'c0ffee:refs/heads/renamed']]);
+    });
+
+    it('pushes to <remote>/<branch> when a remote is given', async () => {
+      onBranch('feature', 'origin/feature');
+      await service.pushCommit('c0ffee', 'fork');
+      expect(pushCalls()).toEqual([['push', 'fork', 'c0ffee:refs/heads/feature']]);
+    });
+
+    it('falls back to the default remote without an upstream, and skips with none', async () => {
+      onBranch('feature');
+      (service as any).cachedRemoteNames = ['upstream', 'origin'];
+      (service as any).remoteNamesCacheTime = Date.now();
+      await service.pushCommit('c0ffee');
+      expect(pushCalls()).toEqual([['push', 'origin', 'c0ffee:refs/heads/feature']]);
+
+      (service as any).cachedRemoteNames = [];
+      expect(await service.pushCommit('c0ffee')).toEqual({ pushed: false, reason: 'no-remote' });
+    });
+
+    it('rejects a flag-like hash and a detached HEAD', async () => {
+      onBranch('feature', 'origin/feature');
+      await expect(service.pushCommit('--delete')).rejects.toThrow();
+      (service as any).branches = async () => [];
+      await expect(service.pushCommit('c0ffee')).rejects.toThrow(/detached/);
+      expect(pushCalls()).toHaveLength(0);
+    });
+  });
+
   describe('pushCurrentBranch', () => {
     let calls: string[][];
     // Responses for the upstream probes in renamedUpstreamRemote.

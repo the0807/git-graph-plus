@@ -19,6 +19,30 @@ beforeEach(() => {
   i18n.setLocale('en');
 });
 
+describe('PushModal — push up to a commit', () => {
+  const commit = { hash: 'c0ffee1234', abbreviatedHash: 'c0ffee1', subject: 'second' };
+
+  it('shows the commit as the source and hides upstream / all-tags options', () => {
+    const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit });
+    expect(container.querySelector('.modal-pill--source')!.textContent).toContain('c0ffee1');
+    expect(container.querySelector('.modal-desc')!.textContent).toContain('c0ffee1');
+    expect(container.textContent).not.toContain('Create tracking reference');
+    expect(container.textContent).not.toContain('Push all tags');
+  });
+
+  it('never asks for -u or all tags, even when the saved defaults do', async () => {
+    defaultsStore.current.push = { force: 'none', setUpstream: true, allTags: true };
+    try {
+      const onPush = vi.fn();
+      const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit, onPush });
+      await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+      expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ setUpstream: false, allTags: false }));
+    } finally {
+      defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS);
+    }
+  });
+});
+
 describe('PushModal — payload composition', () => {
   it('default click on a tracked branch pushes to its upstream (bare push, no -u)', async () => {
     const onPush = vi.fn();

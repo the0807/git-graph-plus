@@ -175,6 +175,7 @@ export const zh: Record<string, string> = {
   'graph.rebaseTo': "将 '{branch}' 变基到此处",
   'graph.interactiveRebaseTo': "将 '{branch}' 交互式变基到此处",
   'graph.resetBranchToHere': "将 '{branch}' 重置到此处",
+  'graph.pushUpToHere': "将 '{branch}' 推送到此处",
   'graph.checkoutCommit': '检出提交',
   'graph.cherryPickCommit': '遴选提交',
   'graph.revertCommit': '还原提交',
@@ -418,6 +419,7 @@ export const zh: Record<string, string> = {
 
   // Push modal (inline)
   'push.desc': '将本地提交推送到远程仓库。',
+  'push.descUpToCommit': '仅将截至 {commit} 的提交推送到远程仓库，之后的提交保留在本地。',
   'push.forcePushOption': '强制推送',
 
   // Pull modal

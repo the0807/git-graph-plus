@@ -175,6 +175,7 @@ export const en: Record<string, string> = {
   'graph.rebaseTo': "Rebase '{branch}' to Here",
   'graph.interactiveRebaseTo': "Interactively Rebase '{branch}' to Here",
   'graph.resetBranchToHere': "Reset '{branch}' to Here",
+  'graph.pushUpToHere': "Push '{branch}' up to Here",
   'graph.checkoutCommit': 'Checkout Commit',
   'graph.cherryPickCommit': 'Cherry-Pick Commit',
   'graph.revertCommit': 'Revert Commit',
@@ -418,6 +419,7 @@ export const en: Record<string, string> = {
 
   // Push modal (inline)
   'push.desc': 'Push local commits to the remote repository.',
+  'push.descUpToCommit': 'Push commits up to {commit} to the remote. Later commits stay local.',
   'push.forcePushOption': 'Force push',
 
   // Pull modal

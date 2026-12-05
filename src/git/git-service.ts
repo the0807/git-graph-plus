@@ -1760,13 +1760,57 @@ export class GitService {
   private async renamedUpstreamRemote(branch: string): Promise<string | null> {
     const pushDefault = (await this.exec(['config', '--get', 'push.default'], { silent: true }).catch(() => '')).trim();
     if (pushDefault && pushDefault !== 'simple') return null;
+    const up = await this.upstreamOf(branch);
+    if (!up || up.remote === '.') return null;
+    return up.remoteRef === `refs/heads/${branch}` ? null : up.remote;
+  }
+
+  /** The upstream remote and ref of a local branch, or null when it has none. */
+  private async upstreamOf(branch: string): Promise<{ remote: string; remoteRef: string } | null> {
     const out = (await this.exec(
       ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', `refs/heads/${branch}`],
       { silent: true },
     ).catch(() => '')).trim();
     const [remote, remoteRef] = out.split('\0');
-    if (!remote || remote === '.' || !remoteRef) return null;
-    return remoteRef === `refs/heads/${branch}` ? null : remote;
+    return remote && remoteRef ? { remote, remoteRef } : null;
+  }
+
+  /**
+   * Pushes the current branch only up to `hash` (an ancestor of HEAD), leaving
+   * the later commits local: `git push <remote> <hash>:<ref>`.
+   * With `remote` the target is `<remote>/<current branch>`. Without it the
+   * target is the upstream, the way a plain push of the branch would resolve it
+   * (a renamed branch goes to its own name, see renamedUpstreamRemote), or the
+   * default remote when there is no upstream.
+   * A commit source can't set an upstream, so there is no -u here.
+   */
+  async pushCommit(hash: string, remote?: string, options?: { force?: 'with-lease' | 'force' }): Promise<{ pushed: boolean; reason?: 'no-remote' }> {
+    this.assertSafeRef(hash, 'push');
+    const current = (await this.branches()).find(b => b.current);
+    if (!current) {
+      throw new GitError('No current branch to push (detached HEAD)', null, []);
+    }
+    let targetRemote = remote;
+    let targetRef = `refs/heads/${current.name}`;
+    if (!targetRemote && current.upstream) {
+      const up = await this.upstreamOf(current.name);
+      if (up) {
+        targetRemote = up.remote;
+        if (!(await this.renamedUpstreamRemote(current.name))) targetRef = up.remoteRef;
+      }
+    }
+    if (!targetRemote) {
+      const fallback = await this.defaultPushRemote();
+      if (!fallback) return { pushed: false, reason: 'no-remote' };
+      targetRemote = fallback;
+    }
+    this.assertSafeRef(targetRemote, 'push');
+    const args = ['push'];
+    if (options?.force === 'force') args.push('--force');
+    else if (options?.force === 'with-lease') args.push('--force-with-lease');
+    args.push(targetRemote, `${hash}:${targetRef}`);
+    await this.execWithAuthRetry(args, targetRemote);
+    return { pushed: true };
   }
 
   /**

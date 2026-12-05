@@ -979,6 +979,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
     remotes={branchStore.remotes}
     remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
+    commit={modalStore.push.commit}
     onClose={() => { modalStore.closePush(); }}
     onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {
       const force = forceMode === 'none' ? undefined : forceMode;
@@ -986,9 +987,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
       // the target); any other remote gets an explicit remote + refspec (#68).
       const remoteArg = toUpstream ? undefined : remote;
       const branchArg = toUpstream ? undefined : pushBranchName;
+      const commitArg = modalStore.push.commit?.hash;
       modalStore.closePush();
       uiStore.operating = 'push';
-      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream } });
+      vscode.postMessage({ type: 'push', payload: commitArg
+        // Push up to here: only the remote matters; the backend targets the current branch.
+        ? { commit: commitArg, remote: remoteArg, force }
+        : { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream } });
       if (allTags) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
     }}
   />
