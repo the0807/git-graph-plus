@@ -465,8 +465,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
 
   // Search-bar toggle (#64): the extension persists the setting, then posts
   // the new state and refreshes the graph with or without reflog commits.
+  // No loading state: swapping the graph for the spinner and back made the
+  // toggle flash; the current graph stays until the refreshed one arrives.
   function toggleReflogCommits() {
-    commitStore.setLoading(true);
     vscode.postMessage({ type: 'toggleReflogCommits', payload: { enabled: !uiStore.showReflogCommits } });
   }
 
