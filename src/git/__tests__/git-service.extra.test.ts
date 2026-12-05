@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { GitService, GitError } from '../git-service';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { GitService, GitError, LFS_LOCKS_RETRY_MS } from '../git-service';
 
 function mockExec(service: GitService, fn: (args: string[]) => Promise<string>) {
   (service as unknown as { exec: (args: string[]) => Promise<string> }).exec = fn;
@@ -141,24 +141,81 @@ describe('GitService — LFS', () => {
     expect(await service.lfsLocks()).toEqual([]);
   });
 
-  it('lfsLocks stays silent when git-lfs is not a git command (exit 1)', async () => {
+  it('lfsLocks never warns, whatever the failure (background data, issue #70)', async () => {
     const warn = vi.fn();
     service.setWarningHandler(warn);
-    mockExec(service, async (args) => { throw new GitError("git: 'lfs' is not a git command. See 'git --help'.", 1, args); });
-    expect(await service.lfsLocks()).toEqual([]);
+    const failures = [
+      "git: 'lfs' is not a git command. See 'git --help'.",
+      'lfs.url not configured',
+      'Error while retrieving locks: Not Implemented: http://host/repo.git/info/lfs/locks',
+      'unexpected error condition',
+    ];
+    for (const msg of failures) {
+      service.resetLfsLocksBackoff();
+      mockExec(service, async (args) => { throw new GitError(msg, 1, args); });
+      expect(await service.lfsLocks()).toEqual([]);
+    }
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('lfsLocks swallows known expected errors and surfaces unexpected ones', async () => {
-    const warn = vi.fn();
-    service.setWarningHandler(warn);
-    mockExec(service, async (args) => { throw new GitError('lfs.url not configured', 1, args); });
-    expect(await service.lfsLocks()).toEqual([]);
-    expect(warn).not.toHaveBeenCalled();
+  describe('lfsLocks backoff after a failure', () => {
+    afterEach(() => { vi.useRealTimers(); });
 
-    mockExec(service, async (args) => { throw new GitError('unexpected error condition', 1, args); });
-    expect(await service.lfsLocks()).toEqual([]);
-    expect(warn).toHaveBeenCalled();
+    function failingThenOk() {
+      const calls: string[][] = [];
+      let fail = true;
+      mockExec(service, async (args) => {
+        calls.push(args);
+        if (args[1] === 'locks' && fail) { throw new GitError('Not Implemented', 2, args); }
+        return args[1] === 'locks' ? 'logo.png\talice\tID:1\n' : '';
+      });
+      return { calls, succeedFromNowOn: () => { fail = false; } };
+    }
+
+    const lockCalls = (calls: string[][]) => calls.filter(a => a[1] === 'locks').length;
+
+    it('skips the server on later calls instead of asking on every selection', async () => {
+      const { calls } = failingThenOk();
+      await service.lfsLocks();
+      await service.lfsLocks();
+      await service.lfsLocks();
+      expect(lockCalls(calls)).toBe(1);
+    });
+
+    it('asks again once the retry window has passed', async () => {
+      vi.useFakeTimers();
+      const { calls, succeedFromNowOn } = failingThenOk();
+      await service.lfsLocks();
+      succeedFromNowOn();
+
+      vi.advanceTimersByTime(LFS_LOCKS_RETRY_MS - 1000);
+      expect(await service.lfsLocks()).toEqual([]);
+      expect(lockCalls(calls)).toBe(1);
+
+      vi.advanceTimersByTime(2000);
+      expect(await service.lfsLocks()).toEqual([{ path: 'logo.png', owner: 'alice', id: 'ID:1' }]);
+      expect(lockCalls(calls)).toBe(2);
+    });
+
+    it('resetLfsLocksBackoff makes the next call ask the server again', async () => {
+      const { calls, succeedFromNowOn } = failingThenOk();
+      await service.lfsLocks();
+      succeedFromNowOn();
+      service.resetLfsLocksBackoff();
+      expect(await service.lfsLocks()).toHaveLength(1);
+      expect(lockCalls(calls)).toBe(2);
+    });
+
+    it('a successful lfsLock / lfsUnlock clears the backoff', async () => {
+      for (const op of [() => service.lfsLock('a.bin'), () => service.lfsUnlock('a.bin')]) {
+        const { calls, succeedFromNowOn } = failingThenOk();
+        await service.lfsLocks();
+        succeedFromNowOn();
+        await op();
+        await service.lfsLocks();
+        expect(lockCalls(calls)).toBe(2);
+      }
+    });
   });
 
   it('lfsLsFiles recognises additional expected error patterns', async () => {

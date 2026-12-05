@@ -80,6 +80,17 @@ export class MainPanel {
     }
   }
 
+  /**
+   * Posts LFS file status (local) and lock status (lock server). Locks are only
+   * requested when the repo actually tracks LFS files, so repos without LFS
+   * never touch the lock server (issue #70).
+   */
+  private async postLfsData(): Promise<void> {
+    const files = await this.gitService.lfsLsFiles();
+    const locks = files.length > 0 ? await this.gitService.lfsLocks() : [];
+    this.post({ type: 'lfsData', payload: { files, locks } });
+  }
+
   public static setExtraEnv(env: Record<string, string>): void {
     this.extraEnv = env;
     if (this.currentPanel) {
@@ -1623,27 +1634,22 @@ export class MainPanel {
         }
         // --- LFS ---
         case 'getLfsFiles': {
-          const lfsFiles = await this.gitService.lfsLsFiles();
-          const lfsLocks = await this.gitService.lfsLocks();
-          this.post({ type: 'lfsData', payload: { files: lfsFiles, locks: lfsLocks } });
+          if (message.payload?.recheckLocks) { this.gitService.resetLfsLocksBackoff(); }
+          await this.postLfsData();
           break;
         }
         case 'lfsLock': {
           await this.gitService.lfsLock(message.payload.file);
           this.post({ type: 'operationComplete', payload: { operation: 'lfsLock', success: true } });
           // Refresh LFS data
-          const lfsFiles = await this.gitService.lfsLsFiles();
-          const lfsLocks = await this.gitService.lfsLocks();
-          this.post({ type: 'lfsData', payload: { files: lfsFiles, locks: lfsLocks } });
+          await this.postLfsData();
           break;
         }
         case 'lfsUnlock': {
           await this.gitService.lfsUnlock(message.payload.file, message.payload.force);
           this.post({ type: 'operationComplete', payload: { operation: 'lfsUnlock', success: true } });
           // Refresh LFS data
-          const lfsFiles2 = await this.gitService.lfsLsFiles();
-          const lfsLocks2 = await this.gitService.lfsLocks();
-          this.post({ type: 'lfsData', payload: { files: lfsFiles2, locks: lfsLocks2 } });
+          await this.postLfsData();
           break;
         }
         // --- Worktree ---

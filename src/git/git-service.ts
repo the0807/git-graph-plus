@@ -13,6 +13,10 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
  *  preventing a pathological --no-pager binary blob from eating the whole
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
+
+/** How long {@link GitService.lfsLocks} stays quiet after the lock server
+ *  failed (e.g. a host without the LFS locking API) before asking again. */
+export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
 import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
@@ -65,6 +69,8 @@ export class GitService {
   // via the `gitGraphPlus.timeout` setting so large repos can extend it.
   private defaultTimeoutMs = 60000;
   private warningHandler: ((message: string) => void) | null = null;
+  /** Epoch ms before which `lfsLocks` skips the server; 0 = ask now. */
+  private lfsLocksRetryAt = 0;
   private authRetryHandler: ((remote?: string) => Promise<boolean>) | null = null;
   // In-flight read-only operations, keyed by op name. Lets two callers (e.g.
   // a tree-view sidebar refresh and the webview panel refresh kicked off in
@@ -2225,7 +2231,9 @@ export class GitService {
 
   async lfsLock(file: string): Promise<string> {
     this.assertSafePath(file, 'lfs lock');
-    return this.exec(['lfs', 'lock', '--', file]);
+    const out = await this.exec(['lfs', 'lock', '--', file]);
+    this.resetLfsLocksBackoff(); // the server evidently supports locking now
+    return out;
   }
 
   async lfsUnlock(file: string, force?: boolean): Promise<string> {
@@ -2233,18 +2241,36 @@ export class GitService {
     const args = ['lfs', 'unlock'];
     if (force) { args.push('--force'); }
     args.push('--', file);
-    return this.exec(args);
+    const out = await this.exec(args);
+    this.resetLfsLocksBackoff();
+    return out;
   }
 
+  /**
+   * Forget a previous `lfs locks` failure so the next {@link lfsLocks} call asks
+   * the server again. Called on a manual refresh and after a successful
+   * lock/unlock, so a server that gains lock support is picked up right away.
+   */
+  resetLfsLocksBackoff(): void {
+    this.lfsLocksRetryAt = 0;
+  }
+
+  /**
+   * Lists LFS locks from the remote's lock server. This is background, best-
+   * effort data (lock badges in the file list), so a failure never surfaces as
+   * a warning: many hosts serve LFS objects but not the optional locking API
+   * (e.g. Bitbucket Server answers 501 Not Implemented, issue #70). After a
+   * failure the call is skipped for {@link LFS_LOCKS_RETRY_MS} instead of
+   * hitting the server on every commit selection.
+   */
   async lfsLocks(): Promise<Array<{ path: string; owner: string; id: string }>> {
+    if (Date.now() < this.lfsLocksRetryAt) { return []; }
     try {
       const raw = await this.exec(['lfs', 'locks']);
       return parseLfsLocks(raw);
     } catch (err) {
-      if (err instanceof GitError && err.exitCode !== null && !this.isExpectedLfsFailure(err.stderr)) {
-        this.warn(`LFS locks failed: ${err.stderr || err.message}`);
-      }
-      console.warn('Git Graph+: LFS locks failed:', err instanceof Error ? err.message : err);
+      this.lfsLocksRetryAt = Date.now() + LFS_LOCKS_RETRY_MS;
+      console.warn('Git Graph+: LFS locks unavailable, retrying later:', err instanceof Error ? err.message : err);
       return [];
     }
   }

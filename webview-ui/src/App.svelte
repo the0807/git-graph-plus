@@ -469,6 +469,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
     }});
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList' });
+    // A manual refresh also re-asks the LFS lock server, in case it failed earlier
+    // and has since gained lock support (issue #70).
+    vscode.postMessage({ type: 'getLfsFiles', payload: { recheckLocks: true } });
   }} />
 
   {#if conflict}

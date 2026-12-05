@@ -102,7 +102,7 @@ export type WebviewMessage =
   | { type: 'getDefaultBranch' }
   | { type: 'getSubmodules' }
   | { type: 'submoduleUpdate' }
-  | { type: 'getLfsFiles' }
+  | { type: 'getLfsFiles'; payload?: { recheckLocks?: boolean } }
   | { type: 'lfsLock'; payload: { file: string } }
   | { type: 'lfsUnlock'; payload: { file: string; force?: boolean } }
   | { type: 'switchRepo'; payload: { path: string } }

@@ -35,6 +35,11 @@ const H = vi.hoisted(() => {
     setAuthRetryHandler: vi.fn(),
     setExtraEnv: vi.fn(),
     setDefaultTimeout: vi.fn(),
+    lfsLsFiles: vi.fn(async () => []),
+    lfsLocks: vi.fn(async () => []),
+    lfsLock: vi.fn(async () => ''),
+    lfsUnlock: vi.fn(async () => ''),
+    resetLfsLocksBackoff: vi.fn(),
   };
   return {
     git,
@@ -152,6 +157,8 @@ beforeEach(() => {
   H.git.showCommitDiff.mockResolvedValue([]);
   H.git.fileExistsAtRef.mockResolvedValue(true);
   H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
+  H.git.lfsLsFiles.mockResolvedValue([]);
+  H.git.lfsLocks.mockResolvedValue([]);
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   H.config = {};
   H.configScopes = {};
@@ -184,6 +191,48 @@ describe('MainPanel construction', () => {
 
   it('posts the auto-load-history setting on init (default on)', () => {
     expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
+  });
+});
+
+describe('MainPanel LFS data (issue #70)', () => {
+  const lfsFile = { oid: 'o1', path: 'a.bin' };
+  const lock = { path: 'a.bin', owner: 'alice', id: 'L1' };
+
+  it('posts files and locks when the repo tracks LFS files', async () => {
+    H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
+    H.git.lfsLocks.mockResolvedValue([lock]);
+
+    await dispatch({ type: 'getLfsFiles' });
+
+    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [lock] });
+    expect(H.git.resetLfsLocksBackoff).not.toHaveBeenCalled();
+  });
+
+  it('never asks the lock server when the repo has no LFS files', async () => {
+    await dispatch({ type: 'getLfsFiles' });
+
+    expect(H.git.lfsLocks).not.toHaveBeenCalled();
+    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [], locks: [] });
+  });
+
+  it('a manual refresh (recheckLocks) clears the lock backoff before asking', async () => {
+    H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
+
+    await dispatch({ type: 'getLfsFiles', payload: { recheckLocks: true } });
+
+    expect(H.git.resetLfsLocksBackoff).toHaveBeenCalled();
+    expect(H.git.resetLfsLocksBackoff.mock.invocationCallOrder[0])
+      .toBeLessThan(H.git.lfsLocks.mock.invocationCallOrder[0]);
+  });
+
+  it.each(['lfsLock', 'lfsUnlock'])('%s reports success and re-posts LFS data', async (type) => {
+    H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
+    H.git.lfsLocks.mockResolvedValue([lock]);
+
+    await dispatch({ type, payload: { file: 'a.bin' } });
+
+    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: type, success: true });
+    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [lock] });
   });
 });
 
