@@ -12,7 +12,10 @@ const TRANSPARENT_PIXEL =
  * to gravatar.com on every render/scroll/window — the socket exhaustion in
  * issue #38.
  *
- * `url(email, size)` is meant to be read directly in markup: it returns the
+ * One image per person (fetched at a fixed size and scaled down by CSS), so
+ * every avatar slot shares the same cache entry.
+ *
+ * `url(email)` is meant to be read directly in markup: it returns the
  * cached data URI (reactively, via SvelteMap) and, on the first read for a
  * given key, asks the extension to resolve it. While pending or unavailable it
  * returns a transparent pixel so callers can use it as a drop-in `src`.
@@ -22,22 +25,22 @@ class AvatarStore {
   private cache = new SvelteMap<string, string>();
   private requested = new Set<string>();
 
-  private key(email: string, size: number): string {
-    return `${email.trim().toLowerCase()}:${size}`;
+  private key(email: string): string {
+    return email.trim().toLowerCase();
   }
 
-  url(email: string, size: number): string {
-    const key = this.key(email, size);
+  url(email: string): string {
+    const key = this.key(email);
     const hit = this.cache.get(key);
     if (hit === undefined && !this.requested.has(key)) {
       this.requested.add(key);
-      getVsCodeApi().postMessage({ type: 'getAvatar', payload: { email, size } });
+      getVsCodeApi().postMessage({ type: 'getAvatar', payload: { email } });
     }
     return hit || TRANSPARENT_PIXEL;
   }
 
-  receive(email: string, size: number, dataUri: string | null): void {
-    this.cache.set(this.key(email, size), dataUri ?? '');
+  receive(email: string, dataUri: string | null): void {
+    this.cache.set(this.key(email), dataUri ?? '');
   }
 }
 

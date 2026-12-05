@@ -131,7 +131,7 @@ export type WebviewMessage =
   | { type: 'getUncommittedDiff' }
   | { type: 'getUncommittedFileDiff'; payload: { file: string; staged: boolean } }
   | { type: 'getMultiCommitSections'; payload: { hashes: string[] } }
-  | { type: 'getAvatar'; payload: { email: string; size: number } }
+  | { type: 'getAvatar'; payload: { email: string } }
   | { type: 'openRemoteInBrowser'; payload: { remote: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }
@@ -185,7 +185,7 @@ export type ExtensionMessage =
   | { type: 'uncommittedDiffData'; payload: { staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> } }
   | { type: 'multiCommitSectionsData'; payload: { files: Array<{ path: string; status: string }>; sections: Array<{ file: string; commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
-  | { type: 'avatarData'; payload: { email: string; size: number; dataUri: string | null } }
+  | { type: 'avatarData'; payload: { email: string; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: string; files: Array<{ path: string; resolved: boolean }> } }
   | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: 'none' | 'onHover' | 'always' } }
   | { type: 'setFileIconTheme'; payload: { theme: import('./icon-theme').FileIconTheme | null; kind: 'light' | 'dark' | 'highContrast' | 'highContrastLight' } }

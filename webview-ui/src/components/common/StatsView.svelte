@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -74,9 +75,9 @@
         {#each byAuthor as author, i}
           <div class="author-row">
             <span class="author-rank">#{i + 1}</span>
-            <img class="author-avatar" src={avatarStore.url(author.email, 24)} alt="" />
+            <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
             <div class="author-info">
-              <span class="author-name truncate">{author.author}</span>
+              <span class="author-name truncate">{displayName(author.author, author.email)}</span>
               <div class="author-bar-container">
                 <div class="author-bar" style="width: {(author.count / maxCount) * 100}%"></div>
               </div>

@@ -20,6 +20,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import FileDiffView from './FileDiffView.svelte';
   import type { ReverseTarget } from './FileDiffView.svelte';
@@ -415,7 +416,7 @@
         const c = msg.payload.commit;
         previewCacheSet(c.hash, c);
         // Warm the cached avatar (resolved by the extension host).
-        avatarStore.url(c.author.email, 32);
+        avatarStore.url(c.author.email);
 
         // Only show if still hovering and this is the right hash
         if (hoveredHash === c.hash && previewPos && !previewCommit) {
@@ -442,7 +443,7 @@
       const cached = previewCacheGet(hash) || commitStore.getCommit(hash);
       if (cached) {
         // Warm the cached avatar (resolved by the extension host).
-        avatarStore.url(cached.author.email, 32);
+        avatarStore.url(cached.author.email);
 
         previewCommit = cached;
         previewPos = { x, y };
@@ -785,10 +786,10 @@
           <div class="info-column">
             <div class="info-label">{t('details.author')}</div>
             <div class="person-info">
-              <img class="avatar-lg" src={avatarStore.url(commit.author.email, 48)} alt="" />
+              <img class="avatar-lg" src={avatarStore.url(commit.author.email)} alt="" />
               <div class="person-details">
                 <div class="person-name">
-                  {commit.author.name}
+                  {displayName(commit.author.name, commit.author.email)}
                   <span class="person-email">&lt;{commit.author.email}&gt;</span>
                   {#if signature && signature.status !== 'none'}
                     <i
@@ -806,10 +807,10 @@
             <div class="info-column">
               <div class="info-label">{t('details.committer')}</div>
               <div class="person-info">
-                <img class="avatar-lg" src={avatarStore.url(commit.committer.email, 48)} alt="" />
+                <img class="avatar-lg" src={avatarStore.url(commit.committer.email)} alt="" />
                 <div class="person-details">
                   <div class="person-name">
-                    {commit.committer.name}
+                    {displayName(commit.committer.name, commit.committer.email)}
                     <span class="person-email">&lt;{commit.committer.email}&gt;</span>
                   </div>
                   <div class="person-date">{formatFullDate(commit.committer.date)}</div>

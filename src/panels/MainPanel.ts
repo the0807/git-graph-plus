@@ -1818,9 +1818,9 @@ export class MainPanel {
         }
         // --- Avatar (cached in the extension host; see AvatarCache) ---
         case 'getAvatar': {
-          const { email, size } = message.payload;
-          const dataUri = await MainPanel.getAvatarCache().get(email, size);
-          this.post({ type: 'avatarData', payload: { email, size, dataUri } });
+          const { email } = message.payload;
+          const dataUri = await MainPanel.getAvatarCache().get(email);
+          this.post({ type: 'avatarData', payload: { email, dataUri } });
           break;
         }
         // --- Image Diff ---

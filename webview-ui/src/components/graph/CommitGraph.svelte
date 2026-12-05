@@ -5,6 +5,7 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
+  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
@@ -1516,9 +1517,9 @@
     {#snippet metaCells(commit: typeof displayCommits[0])}
       <div class="col-author">
         {#if commit.hash !== 'UNCOMMITTED'}
-          <span class="author-id" use:tooltip={commit.author.email ? `${commit.author.name} <${commit.author.email}>` : commit.author.name}>
-            <img class="avatar-sm" src={avatarStore.url(commit.author.email, 20)} alt="" />
-            <span class="author-name truncate">{commit.author.name}</span>
+          <span class="author-id" use:tooltip={commit.author.email ? `${displayName(commit.author.name, commit.author.email)} <${commit.author.email}>` : commit.author.name}>
+            <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
+            <span class="author-name truncate">{displayName(commit.author.name, commit.author.email)}</span>
           </span>
           {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
           {#if sig && sig !== 'none'}

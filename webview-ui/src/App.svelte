@@ -227,7 +227,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           commitLinkRulesStore.set(msg.payload.rules);
           break;
         case 'avatarData':
-          avatarStore.receive(msg.payload.email, msg.payload.size, msg.payload.dataUri);
+          avatarStore.receive(msg.payload.email, msg.payload.dataUri);
           break;
         case 'repoList':
           // Signature cache is per repo; drop it when the active repo changes.
