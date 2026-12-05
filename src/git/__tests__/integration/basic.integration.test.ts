@@ -83,9 +83,37 @@ describe('GitService integration — basic queries', () => {
       expect(subjects).toContain('init');
       expect(subjects).not.toContain('m2');
     });
+
+    it('includes a commit reachable only from a detached HEAD', async () => {
+      const base = commit(repo.path, 'base', { 'a.txt': '1\n' });
+      runGit(repo.path, ['checkout', '--detach', base]);
+      const detached = commit(repo.path, 'detached', { 'a.txt': '2\n' });
+
+      const commits = await svc.log();
+      expect(commits.map((c) => c.hash)).toContain(detached);
+    });
   });
 
   describe('branches', () => {
+    it('does not list a pseudo-branch when HEAD is detached', async () => {
+      const base = commit(repo.path, 'base');
+      runGit(repo.path, ['checkout', '--detach', base]);
+      const branches = await svc.branches();
+      expect(branches.some(b => b.name.startsWith('('))).toBe(false);
+      expect(branches.some(b => b.current)).toBe(false);
+    });
+
+    it('head() reports detached state and the full hash', async () => {
+      const base = commit(repo.path, 'base');
+      expect(await svc.head()).toEqual({ detached: false, hash: base });
+      runGit(repo.path, ['checkout', '--detach', base]);
+      expect(await svc.head()).toEqual({ detached: true, hash: base });
+    });
+
+    it('head() on an unborn repo returns an empty hash', async () => {
+      expect(await svc.head()).toEqual({ detached: false, hash: '' });
+    });
+
     it('reports the initial branch with HEAD marker', async () => {
       commit(repo.path, 'init');
       const branches = await svc.branches();
@@ -297,10 +325,10 @@ describe('GitService integration — basic queries', () => {
       expect(renamed!.oldPath).toBe('old.txt');
     });
 
-    it('unions files across all parents of an octopus (3-parent) merge', async () => {
-      // hash^..hash only diffs against the first parent, so an octopus merge
-      // would hide everything from parents 2..N. showCommitFiles must diff
-      // against every parent and union the results.
+    it('lists what an octopus (3-parent) merge brought in vs its first parent', async () => {
+      // The first-parent diff of an octopus merge already contains every side
+      // branch's changes. Work done on main after the fork must not appear:
+      // the merge did not introduce it (#98).
       const { runGit, head } = await import('./helpers');
       commit(repo.path, 'init', { 'shared.txt': 'one\n' });
       runGit(repo.path, ['checkout', '-b', 'side1']);
@@ -318,6 +346,7 @@ describe('GitService integration — basic queries', () => {
       // Files introduced via the 2nd and 3rd parents must both appear.
       expect(paths).toContain('from-side1.txt');
       expect(paths).toContain('from-side2.txt');
+      expect(paths).not.toContain('from-main.txt');
     });
   });
 
@@ -358,29 +387,32 @@ describe('GitService integration — basic queries', () => {
       expect(diffs[0].file).toBe('a.txt');
     });
 
-    it('surfaces files from non-first parents on a merge commit', async () => {
-      // Build a Y-shaped history:
+    it('shows only what a merge brought in, not the target branch\'s own work (#98)', async () => {
+      // Y-shaped history, like a PR merge:
       //   main: init -> only-on-main
       //   side: side-only (forked from init)
-      // Then merge side into main. The merge commit's first parent is the
-      // tip of main, so `hash^..hash` only shows changes from `side-only`
-      // (which came in via the second parent). The fix must surface them.
+      // Merging side into main introduces from-side.txt. from-main.txt was
+      // already on main (the first parent), so the merge did not change it,
+      // even though it differs from the second parent.
       commit(repo.path, 'init', { 'shared.txt': 'one\n' });
-      const { runGit } = await import('./helpers');
+      const { runGit, head } = await import('./helpers');
       runGit(repo.path, ['checkout', '-b', 'side']);
       commit(repo.path, 'side-only', { 'from-side.txt': 'side\n' });
       runGit(repo.path, ['checkout', 'main']);
       commit(repo.path, 'only-on-main', { 'from-main.txt': 'main\n' });
       runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
-      const mergeHash = (await import('./helpers')).head(repo.path);
+      const mergeHash = head(repo.path);
 
-      const files = await svc.showCommitFiles(mergeHash);
-      const paths = files.map(f => f.path);
-      expect(paths).toContain('from-side.txt');
+      const paths = (await svc.showCommitFiles(mergeHash)).map(f => f.path);
+      expect(paths).toEqual(['from-side.txt']);
 
-      const diffs = await svc.showCommitDiff(mergeHash, 'from-side.txt');
-      expect(diffs.length).toBeGreaterThan(0);
-      expect(diffs[0].hunks.length).toBeGreaterThan(0);
+      const sideDiff = await svc.showCommitDiff(mergeHash, 'from-side.txt');
+      expect(sideDiff.length).toBeGreaterThan(0);
+      expect(sideDiff[0].hunks.length).toBeGreaterThan(0);
+
+      // Asking for a file the merge did not touch yields no diff, rather than
+      // the file's difference against the second parent.
+      expect(await svc.showCommitDiff(mergeHash, 'from-main.txt')).toEqual([]);
     });
 
     it('flags a binary file with isBinary and no hunks', async () => {
@@ -582,17 +614,26 @@ describe('GitService integration — basic queries', () => {
       expect(sig.status).toBe('none');
     });
 
-    it('log without includeSignature omits signatureStatus', async () => {
-      commit(repo.path, 'c', { 'a.txt': '1\n' });
-      const commits = await svc.log();
-      expect(commits[0].signatureStatus).toBeUndefined();
+    it('getSignatureStatuses reports "none" for unsigned commits', async () => {
+      const h1 = commit(repo.path, 'c1', { 'a.txt': '1\n' });
+      const h2 = commit(repo.path, 'c2', { 'a.txt': '2\n' });
+      expect(await svc.getSignatureStatuses([h1, h2])).toEqual({ [h1]: 'none', [h2]: 'none' });
     });
 
-    it('log with includeSignature populates "none" for unsigned commits', async () => {
+    it('getSignatureStatuses skips a hash missing from the repo and keeps the rest', async () => {
+      const h1 = commit(repo.path, 'c1', { 'a.txt': '1\n' });
+      const missing = 'deadbeef'.repeat(5);
+      expect(await svc.getSignatureStatuses([h1, missing])).toEqual({ [h1]: 'none' });
+    });
+
+    it('getSignatureStatuses returns {} for an empty list', async () => {
+      expect(await svc.getSignatureStatuses([])).toEqual({});
+    });
+
+    it('log never carries signatureStatus', async () => {
       commit(repo.path, 'c', { 'a.txt': '1\n' });
-      const commits = await svc.log({ includeSignature: true });
-      const real = commits.find(c => c.hash !== 'UNCOMMITTED');
-      expect(real?.signatureStatus).toBe('none');
+      const commits = await svc.log();
+      expect('signatureStatus' in commits[0]).toBe(false);
     });
   });
 

@@ -7,6 +7,8 @@
 import { getVsCodeApi } from '../vscode-api';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 
+export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
+
 class ModalStore {
   // ── Delete Branch ──
   deleteBranch = $state({ show: false, name: '' });
@@ -63,6 +65,11 @@ class ModalStore {
   openStashRename(index: number, message: string) { this.stashRename = { show: true, index, message }; }
   closeStashRename() { this.stashRename = { show: false, index: 0, message: '' }; }
 
+  // ── Manage Remotes ──
+  manageRemotes = $state({ show: false });
+  openManageRemotes() { this.manageRemotes = { show: true }; }
+  closeManageRemotes() { this.manageRemotes = { show: false }; }
+
   // ── Stash Save ──
   stashSave = $state({ show: false });
   openStashSave() { this.stashSave = { show: true }; }
@@ -94,9 +101,10 @@ class ModalStore {
   closePull() { this.pull = { show: false, rebase: true, stash: false }; }
 
   // ── Push ──
-  push = $state({ show: false, forceMode: 'none' as 'none' | 'with-lease' | 'force', setUpstream: true, remote: 'origin', allTags: false });
-  openPush(remote = 'origin') { this.push = { show: true, forceMode: 'none', setUpstream: true, remote, allTags: false }; }
-  closePush() { this.push = { show: false, forceMode: 'none', setUpstream: true, remote: 'origin', allTags: false }; }
+  /** `commit` set: "Push up to here", push the current branch only up to it. */
+  push = $state({ show: false, forceMode: 'none' as 'none' | 'with-lease' | 'force', setUpstream: true, remote: 'origin', allTags: false, commit: null as PushUpToCommit | null });
+  openPush(remote = 'origin', commit: PushUpToCommit | null = null) { this.push = { show: true, forceMode: 'none', setUpstream: true, remote, allTags: false, commit }; }
+  closePush() { this.push = { show: false, forceMode: 'none', setUpstream: true, remote: 'origin', allTags: false, commit: null }; }
 
   // ── Flow Init ──
   flowInit = $state({ show: false });
@@ -149,7 +157,7 @@ class ModalStore {
     'deleteBranch', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
-    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'interactiveRebase',
+    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'interactiveRebase', 'manageRemotes',
   ] as const;
 
   get anyOpen(): boolean {
@@ -226,6 +234,7 @@ class ModalStore {
     this.closeFlowFinish();
     this.closePushTag();
     this.closeInteractiveRebase();
+    this.closeManageRemotes();
     this.closeDragAction();
   }
 }

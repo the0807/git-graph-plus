@@ -11,6 +11,7 @@ const H = vi.hoisted(() => ({
   workspaceFolders: undefined as Array<{ uri: { fsPath: string } }> | undefined,
   gitPathConfig: null as string | string[] | null,
   worktreeList: [] as Array<{ path: string; isMain: boolean }>,
+  gitAvailable: true,
 }));
 
 vi.mock('vscode', () => ({
@@ -40,6 +41,7 @@ vi.mock('vscode', () => ({
     registerCommand: (id: string, cb: (...args: unknown[]) => unknown) => { H.registeredCommands.push(id); H.commandHandlers[id] = cb; return { dispose() {} }; },
     executeCommand: vi.fn(),
   },
+  env: { openExternal: vi.fn() },
   extensions: { getExtension: () => undefined },
   l10n: { t: (s: string) => s },
   Uri: { joinPath: () => ({}), file: (p: string) => ({ fsPath: p }), parse: () => ({}) },
@@ -47,14 +49,16 @@ vi.mock('vscode', () => ({
 }));
 
 vi.mock('fs', () => ({ existsSync: vi.fn(() => true) }));
-vi.mock('../git/git-binary', () => ({ setGitBinaryPath: vi.fn() }));
+vi.mock('../git/git-binary', () => ({ setGitBinaryPath: vi.fn(), isGitAvailable: vi.fn(async () => H.gitAvailable) }));
 vi.mock('../panels/MainPanel', () => ({
   MainPanel: class {
     static currentPanel: unknown = undefined;
     static setExtraEnv = vi.fn();
     static setAvatarCacheDir = vi.fn();
+    static setGlobalState = vi.fn();
     static createOrShow = vi.fn();
     static showModalWithPanel = vi.fn();
+    static revealInGraph = vi.fn();
     static onSidebarRefresh: unknown = null;
     static onRepoChange: unknown = null;
   },
@@ -71,8 +75,10 @@ vi.mock('../views/status-bar', () => ({ StatusBarManager: class { dispose() {} }
 vi.mock('../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => []), clearCache: vi.fn() } }));
 void viewStub;
 
-import { activate, resolveConfiguredGitPath } from '../extension';
+import { activate, resolveConfiguredGitPath, isInsideGitCheckout } from '../extension';
 import { existsSync } from 'fs';
+import * as vscode from 'vscode';
+import * as nodePath from 'path';
 
 function makeContext() {
   return { subscriptions: [] as Array<{ dispose(): void }>, extensionUri: {} } as unknown as import('vscode').ExtensionContext;
@@ -85,7 +91,9 @@ beforeEach(() => {
   H.workspaceFolders = undefined;
   H.gitPathConfig = null;
   H.worktreeList = [];
+  H.gitAvailable = true;
   vi.mocked(existsSync).mockReturnValue(true);
+  vi.mocked(vscode.window.showWarningMessage).mockReset();
 });
 
 describe('resolveConfiguredGitPath', () => {
@@ -143,10 +151,10 @@ describe('activate', () => {
   });
 
   it('addWorktree defaults beside the main worktree even when active repo is linked worktree', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repos/project.worktrees/custom.worktrees' } }];
+    H.workspaceFolders = [{ uri: { fsPath: '/repos/project-worktrees/custom.worktrees' } }];
     H.worktreeList = [
       { path: '/repos/project', isMain: true },
-      { path: '/repos/project.worktrees/custom.worktrees', isMain: false },
+      { path: '/repos/project-worktrees/custom.worktrees', isMain: false },
     ];
     const ctx = makeContext();
     activate(ctx);
@@ -156,7 +164,98 @@ describe('activate', () => {
     const { MainPanel } = await import('../panels/MainPanel');
     expect(MainPanel.showModalWithPanel).toHaveBeenCalledWith(ctx.extensionUri, {
       modal: 'addWorktree',
-      defaultPath: '/repos/project.worktrees',
+      defaultPath: '/repos/project-worktrees',
     });
+  });
+});
+
+describe('git not found', () => {
+  const flush = () => new Promise(r => setTimeout(r, 0));
+  const warnedGitMissing = () => vi.mocked(vscode.window.showWarningMessage).mock.calls.some(c => c[0] === 'gitNotFound');
+
+  it('warns on activation in a git checkout when git cannot be run', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    H.gitAvailable = false;
+    activate(makeContext());
+    await flush();
+    expect(warnedGitMissing()).toBe(true);
+  });
+
+  it('stays quiet on activation outside a git checkout', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/notes' } }];
+    H.gitAvailable = false;
+    vi.mocked(existsSync).mockReturnValue(false);
+    activate(makeContext());
+    await flush();
+    expect(warnedGitMissing()).toBe(false);
+  });
+
+  it('stays quiet when git is available', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    activate(makeContext());
+    await flush();
+    expect(warnedGitMissing()).toBe(false);
+  });
+
+  it('open explains instead of opening the graph when git is missing', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    activate(makeContext());
+    const { MainPanel } = await import('../panels/MainPanel');
+    vi.mocked(MainPanel.createOrShow).mockClear();
+    H.gitAvailable = false;
+
+    await H.commandHandlers['gitGraphPlus.open']();
+
+    expect(MainPanel.createOrShow).not.toHaveBeenCalled();
+    expect(warnedGitMissing()).toBe(true);
+  });
+
+  it('the buttons open the download page and the git.path setting', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    activate(makeContext());
+    H.gitAvailable = false;
+    vi.mocked(vscode.window.showWarningMessage).mockResolvedValueOnce('downloadGit' as never);
+    await H.commandHandlers['gitGraphPlus.open']();
+    await flush();
+    expect(vscode.env.openExternal).toHaveBeenCalled();
+
+    vi.mocked(vscode.window.showWarningMessage).mockResolvedValueOnce('openGitPathSetting' as never);
+    await H.commandHandlers['gitGraphPlus.open']();
+    await flush();
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('workbench.action.openSettings', 'git.path');
+  });
+});
+
+describe('isInsideGitCheckout', () => {
+  it('finds .git in the folder or an ancestor', () => {
+    const root = nodePath.resolve('/work/repo');
+    vi.mocked(existsSync).mockImplementation(p => p === nodePath.join(root, '.git'));
+    expect(isInsideGitCheckout(root)).toBe(true);
+    expect(isInsideGitCheckout(nodePath.join(root, 'src', 'deep'))).toBe(true);
+    expect(isInsideGitCheckout(nodePath.resolve('/work/other'))).toBe(false);
+  });
+});
+
+describe('gitGraphPlus.showStashInGraph', () => {
+  it('reveals the clicked stash in the graph for the active repo', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    const ctx = makeContext();
+    activate(ctx);
+
+    await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0, hash: 'abc123' }, index: 0 });
+
+    const { MainPanel } = await import('../panels/MainPanel');
+    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'abc123');
+  });
+
+  it('does nothing for a stash without a hash', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    activate(makeContext());
+    const { MainPanel } = await import('../panels/MainPanel');
+    vi.mocked(MainPanel.revealInGraph).mockClear();
+
+    await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0 }, index: 0 });
+
+    expect(MainPanel.revealInGraph).not.toHaveBeenCalled();
   });
 });

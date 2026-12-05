@@ -59,7 +59,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBe(`data:image/jpeg;base64,${body.toString('base64')}`);
   });
@@ -76,7 +76,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
   });
@@ -89,7 +89,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBeNull();
     expect(res.resume).toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBeNull();
     expect(req.destroy).toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBeNull();
     expect(req.destroy).toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBeNull();
   });
@@ -149,7 +149,7 @@ describe('AvatarCache default https fetcher', () => {
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com', 32);
+    const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBeNull();
   });

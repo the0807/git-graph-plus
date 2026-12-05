@@ -23,5 +23,8 @@
   "command.openWorktreeInFileExplorer": "在文件资源管理器中打开",
   "command.removeWorktree": "移除工作树",
   "command.addWorktree": "添加工作树",
-  "command.pruneWorktrees": "修剪工作树"
+  "command.pruneWorktrees": "修剪工作树",
+  "command.manageRemotes": "管理远程仓库",
+  "command.removeRemote": "移除远程仓库",
+  "command.openRemoteInBrowser": "在浏览器中打开"
 }

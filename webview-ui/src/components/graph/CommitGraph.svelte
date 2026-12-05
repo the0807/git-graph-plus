@@ -5,7 +5,9 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
+  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
+  import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
@@ -18,10 +20,10 @@
   import CherryPickModal from '../modals/CherryPickModal.svelte';
   import RevertModal from '../modals/RevertModal.svelte';
   import AutosquashCommitModal from '../modals/AutosquashCommitModal.svelte';
+  import { amendPrefillMessage } from '../../lib/autosquash';
   import ResetModal from '../modals/ResetModal.svelte';
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
-  import MultiCherryPickModal from '../modals/MultiCherryPickModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import type { Commit, CommitGraphData } from '../../lib/types';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -32,6 +34,7 @@
   import type { DirtyPayload } from '../../lib/utils/dirty-payload';
   import { resolveDrop } from '../../lib/utils/dragDrop';
   import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
+  import { isNearBottom } from '../../lib/utils/auto-load';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
 
@@ -76,6 +79,8 @@
   interface Props {
     searchMatchedHashes?: Set<string> | null;
     searchNavigateHash?: string | null;
+    /** Scroll a row into view without the search highlight (Show in Graph). */
+    revealRequest?: { hash: string; nonce: number } | null;
     bisectActive?: boolean;
     bisectCulpritHash?: string | null;
     remoteFilter?: string[];
@@ -83,7 +88,7 @@
     onHeadOffscreenChange?: (offscreen: boolean) => void;
   }
 
-  let { searchMatchedHashes = null, searchNavigateHash = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
+  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
 
@@ -110,12 +115,13 @@
 
   // Single pass: build hashIndex once, run all BFS traversals together
   const branchSets = $derived.by<BranchSets>(() => {
-    const commits = commitStore.commits;
+    // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
+    const commits = commitStore.graphCommits;
     const empty: BranchSets = { currentBranchCommits: new Set(), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
     if (commits.length === 0) return empty;
 
     const current = branchStore.currentBranch;
-    const fp = `${commits.length}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
+    const fp = `${commits.length}|${commitStore.hiddenHashes.size}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
     if (branchSetsCache && branchSetsCache.fp === fp) return branchSetsCache.value;
 
     const hashIndex = new Map<string, number>();
@@ -224,19 +230,20 @@
   let showRebaseModal = $state(false);
   let rebaseTarget = $state('');
 
-  let showCherryPickModal = $state(false);
-  let cherryPickTarget = $state('');
+  // Commits to cherry-pick (oldest→newest): one from the commit menu, or the
+  // multi-selection. Both open the same modal.
+  let cherryPickTargets = $state<string[] | null>(null);
 
   let showRevertModal = $state(false);
   let revertTarget = $state('');
 
-  // Single target for the shared fixup/squash modal; null when closed.
-  let autosquashTarget = $state<{ hash: string; subject: string; mode: 'fixup' | 'squash' } | null>(null);
+  // Single target for the shared fixup/squash/amend! modal; null when closed.
+  // `message` is the target's full message (prefills the amend! textarea).
+  let autosquashTarget = $state<{ hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' } | null>(null);
 
   // Squash selected commits: the validated chain (oldest→newest) when open.
   let squashChain = $state<Commit[] | null>(null);
   // Multi cherry-pick: the selected hashes (oldest→newest) when the modal is open.
-  let multiCherryPickTargets = $state<string[] | null>(null);
 
   // Interactive-rebase-from-selection state.
   // rebaseTargetBranches: candidates for the branch+dirty modal (branch pick needed).
@@ -247,10 +254,25 @@
   let pendingRebaseBase = $state<string | null>(null);
   let showCheckoutCommitModal = $state(false);
   let checkoutCommitHash = $state('');
+  // True when the modal checks out the commit itself (detached HEAD), so the
+  // branches at it are not offered.
+  let checkoutCommitDetached = $state(false);
 
-  function openCheckoutCommitModal(hash: string) {
+  function openCheckoutCommitModal(hash: string, detached = false) {
     checkoutCommitHash = hash;
+    checkoutCommitDetached = detached;
     showCheckoutCommitModal = true;
+  }
+
+  // "Checkout Commit" checks out the commit itself (detached HEAD) even when
+  // branches point at it; branch checkout lives in each branch's submenu and on
+  // label double-click. A clean tree checks out at once; a dirty one asks how to
+  // handle the local changes.
+  function checkoutCommitDetachedHead(hash: string) {
+    requestDirtyState().then(dirty => {
+      if (dirty) { openCheckoutCommitModal(hash, true); }
+      else       { vscode.postMessage({ type: 'checkout', payload: { ref: hash, pullAfter: false } }); }
+    }).catch(() => {});
   }
 
   let showPullAfterCheckoutModal = $state(false);
@@ -277,9 +299,9 @@
   // after the synchronous menu onClose), so it must be ORed in directly here.
   const anyModalOpen = $derived(
     modalStore.anyOpen
-    || showResetModal || showRebaseModal || showCherryPickModal || showRevertModal || !!autosquashTarget
+    || showResetModal || showRebaseModal || !!cherryPickTargets || showRevertModal || !!autosquashTarget
     || showCheckoutCommitModal || showFastForwardModal || showPullAfterCheckoutModal || showWorktreeBlockedModal
-    || !!squashChain || !!multiCherryPickTargets || !!interactiveRebaseBase
+    || !!squashChain || !!interactiveRebaseBase
     || !!rebaseTargetBranches || !!rebaseDirtyBranch,
   );
   $effect(() => {
@@ -352,6 +374,10 @@
 
 
   const ROW_HEIGHT = 30;
+  // Reflog-only commits (#64): gray rails and the uncommitted node's dashed
+  // gray ring, so they read as history no ref holds any more.
+  const UNREACHABLE_COLOR = '#888888';
+  const UNREACHABLE_DASH = '3 2';
   // Rows of breathing room kept between the selection and the viewport edge when
   // stepping with the arrow keys, so context above/below the selection stays visible.
   const KEYBOARD_NAV_SCROLL_MARGIN_ROWS = 3;
@@ -402,6 +428,28 @@
       navPath = [];
       scrollHashIntoView(searchNavigateHash, 'center');
     }
+  });
+
+  // Scroll to a revealed commit (Show in Graph / sidebar stash). Keyed on the
+  // nonce so repeating the same reveal re-scrolls; displayCommits is read so a
+  // reveal that lands with a new (pinned) commit set scrolls once rows exist.
+  let lastRevealNonce = 0;
+  $effect(() => {
+    const req = revealRequest;
+    // Re-run on resize so a reveal that arrived while hidden still lands.
+    void viewportHeight;
+    if (!req || !container || req.nonce === lastRevealNonce) return;
+    if (displayCommits.findIndex(c => c.hash === req.hash) === -1) return;
+    // A webview behind another tab has no layout yet (height 0) and ignores
+    // scrollTop; wait for the resize that comes when it becomes visible.
+    const height = container.clientHeight;
+    if (height === 0) return;
+    lastRevealNonce = req.nonce;
+    navPath = [];
+    // The reveal also opens the bottom panel, shrinking the graph before the
+    // ResizeObserver reports it; center against the real height, not a stale one.
+    viewportHeight = height;
+    scrollHashIntoView(req.hash, 'center');
   });
 
   // HEAD's row index, recomputed only when the commit set or HEAD changes - not
@@ -518,11 +566,12 @@
   let pathDs = $derived(displayPaths.map(p => buildPathD(p.points)));
 
   let visiblePaths = $derived.by(() => {
-    const out: Array<{ color: number; colorOverride?: string; d: string }> = [];
+    const out: Array<{ color: number; colorOverride?: string; unreachable?: boolean; d: string }> = [];
     for (let i = 0; i < displayPaths.length; i++) {
       const b = pathBounds[i];
       if (b.maxY >= startIndex && b.minY <= endIndex) {
-        out.push({ color: displayPaths[i].color, colorOverride: displayPaths[i].colorOverride, d: pathDs[i] });
+        const p = displayPaths[i];
+        out.push({ color: p.color, colorOverride: p.colorOverride, unreachable: p.unreachable, d: pathDs[i] });
       }
     }
     return out;
@@ -537,8 +586,67 @@
   // so slicing by [startIndex, endIndex) is equivalent to the previous y-range filter.
   let visibleDots = $derived(displayDots.slice(startIndex, endIndex));
 
+  function setMergeCollapsed(hash: string, collapsed: boolean) {
+    vscode.postMessage({ type: 'setMergeCollapsed', payload: { hash, collapsed } });
+  }
+
+  // Which shown merges are open / folded, for the "Collapse/Expand all merges"
+  // menu items: all open → Collapse all only, all folded → Expand all only,
+  // a mix → both.
+  const mergeFoldState = $derived.by(() => {
+    let anyExpanded = false, anyCollapsed = false;
+    for (const d of displayDots) {
+      if (d.fold === 'expanded') anyExpanded = true;
+      else if (d.fold === 'collapsed') anyCollapsed = true;
+      if (anyExpanded && anyCollapsed) break;
+    }
+    return { anyExpanded, anyCollapsed };
+  });
+
+  function foldOf(hash: string): 'collapsed' | 'expanded' | undefined {
+    const i = displayCommits.findIndex(c => c.hash === hash);
+    return i >= 0 ? displayDots[i]?.fold : undefined;
+  }
+
+  // Commits hidden beneath a row: folded under a collapsed merge plus any
+  // Simplify-hidden run right below it, shown as one +N badge (#95).
+  function hiddenTotal(hash: string): number {
+    return (commitStore.collapsedCount[hash] ?? 0) + (commitStore.simplifiedCount[hash] ?? 0);
+  }
+
+  function hiddenLabel(hash: string): string {
+    const merge = commitStore.collapsedCount[hash] ?? 0;
+    const simplify = commitStore.simplifiedCount[hash] ?? 0;
+    const count = String(merge + simplify);
+    return merge > 0 && simplify > 0
+      ? t('graph.hiddenCommitsSplit', { count, merge: String(merge), simplify: String(simplify) })
+      : t('graph.hiddenCommits', { count });
+  }
+
   function laneX(col: number): number {
     return col * X_SCALE;
+  }
+
+  // Same action as the "Load more commits" button, shared so auto-load sends an
+  // identical request. The guards make it a no-op when there is nothing to load
+  // or a request is already in flight; `loadingMore` is cleared by `setData`
+  // when the response arrives, so it doubles as the in-flight flag.
+  function loadMore() {
+    if (!commitStore.hasMore || commitStore.loadingMore) return;
+    commitStore.setLoadingMore(true);
+    vscode.postMessage({ type: 'getLog', payload: { limit: commitStore.currentLimit + uiStore.loadMoreCount } });
+  }
+
+  // Issue #61: with the opt-in setting on, fetch the next chunk as soon as the
+  // user scrolls near the bottom. The check is O(1) per scroll event and always
+  // a no-op when the setting is off, so the default stays button-only. Skipped
+  // for search results (a fixed, non-paginated set) and while the graph is
+  // still loading its first page.
+  function maybeAutoLoadMore() {
+    if (!container || !uiStore.autoLoadHistory) return;
+    if (!commitStore.hasMore || commitStore.loadingMore || commitStore.loading) return;
+    if (isSearchActive) return;
+    if (isNearBottom(container.scrollTop, container.clientHeight, container.scrollHeight)) loadMore();
   }
 
   // Coalesce scroll events into one update per animation frame. High-refresh
@@ -548,6 +656,7 @@
   // screen can repaint.
   let scrollRaf: number | null = null;
   function handleScroll() {
+    maybeAutoLoadMore();
     if (scrollRaf !== null) return;
     scrollRaf = requestAnimationFrame(() => {
       scrollRaf = null;
@@ -660,7 +769,7 @@
       if (remoteRef) {
         doCheckoutRemote(`${remoteRef.remote}/${remoteRef.name}`, remoteRef.name);
       } else {
-        openCheckoutCommitModal(commit.hash);
+        checkoutCommitDetachedHead(commit.hash);
       }
     }
   }
@@ -766,13 +875,12 @@
   function onCommitContextMenu(e: MouseEvent, commit: Commit) {
     e.preventDefault();
     contextMenuHash = commit.hash;
-    // git reports non-branch HEAD states as parenthesized pseudo-labels
-    // ("(no branch, rebasing main)", "(HEAD detached at …)"); none are real
-    // branch names, so menu labels fall back to the short HEAD SHA.
-    const head = branchStore.currentBranch;
-    const currentBranch = head?.name?.startsWith('(')
-      ? (head.hash?.slice(0, 7) || 'HEAD')
-      : (head?.name ?? 'HEAD');
+    // With a detached HEAD (also mid-rebase / bisect) there is no branch name,
+    // so menu labels fall back to the short HEAD SHA.
+    const head = branchStore.head;
+    const currentBranch = head.detached
+      ? (head.hash.slice(0, 7) || 'HEAD')
+      : (branchStore.currentBranch?.name ?? 'HEAD');
 
     // ── Dedicated multi-select menu ──
     // When 2+ commits are selected and the right-clicked commit is part of the
@@ -827,7 +935,7 @@
       }
       multiItems.push({
         label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-        action: () => { multiCherryPickTargets = orderedOldestFirst; },
+        action: () => { cherryPickTargets = orderedOldestFirst; },
       });
       multiItems.push({ separator: true, label: '', action: () => {} });
       multiItems.push({
@@ -1074,11 +1182,26 @@
       branchOps.push({ label: t('graph.interactiveRebaseTo', { branch: currentBranch }), action: () => { openInteractiveRebase(commit.hash); } });
       groups.push(branchOps);
 
-      // ── Reset ──
+      // ── Push up to here / Reset ──
       const isHead = commit.refs.some(r => r.type === 'head');
-      if (!isHead) {
-        groups.push([{ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } }]);
+      const pushResetGroup: any[] = [];
+      // Push up to here: any unpushed commit of the current branch. On HEAD that
+      // is the whole branch, so it opens the plain Push (upstream/tags options
+      // included); below HEAD it pushes only up to the commit. The modal
+      // preselects the upstream's remote, as the toolbar Push does.
+      if (currentBranchLocalOnly.has(commit.hash) && branchStore.remotes.length > 0) {
+        pushResetGroup.push({
+          label: t('graph.pushUpToHere', { branch: currentBranch }),
+          action: () => modalStore.openPush(
+            branchStore.remotes[0].name,
+            isHead ? null : { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject },
+          ),
+        });
       }
+      if (!isHead) {
+        pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } });
+      }
+      if (pushResetGroup.length > 0) groups.push(pushResetGroup);
 
       // ── Modify commit with staged changes (amend / fixup) ──
       // Amend rewrites HEAD; fixup records a `fixup!` commit against any commit.
@@ -1099,8 +1222,8 @@
       }
       // Open the SCM view so the user can stage changes before committing the
       // marker; the modal tracks the staged count live.
-      const openAutosquash = (mode: 'fixup' | 'squash') => {
-        autosquashTarget = { hash: commit.hash, subject: commit.subject, mode };
+      const openAutosquash = (mode: 'fixup' | 'squash' | 'amend') => {
+        autosquashTarget = { hash: commit.hash, subject: commit.subject, message: amendPrefillMessage(commit.subject, commit.body), mode };
         vscode.postMessage({ type: 'openScmView', payload: { returnFocus: true } });
       };
       // fixup!/squash! markers are committed on top of HEAD and only fold into
@@ -1110,6 +1233,7 @@
       if (isOnCurrentBranch) {
         modifyOps.push({ label: t('graph.commitFixup'),  action: () => openAutosquash('fixup') });
         modifyOps.push({ label: t('graph.commitSquash'), action: () => openAutosquash('squash') });
+        modifyOps.push({ label: t('graph.commitAmendFixup'), action: () => openAutosquash('amend') });
       }
       if (modifyOps.length > 0) groups.push(modifyOps);
 
@@ -1117,20 +1241,9 @@
       groups.push([
         {
           label: t('graph.checkoutCommit'),
-          action: () => {
-            const localRefs = commit.refs.filter(r => r.type === 'head' || r.type === 'branch');
-            if (localRefs.length === 1) {
-              doCheckout(localRefs[0].name);
-            } else if (localRefs.length > 1) {
-              openCheckoutCommitModal(commit.hash);
-            } else {
-              const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && r.name !== 'HEAD');
-              if (remoteRef) { doCheckoutRemote(`${remoteRef.remote}/${remoteRef.name}`, remoteRef.name); }
-              else            { openCheckoutCommitModal(commit.hash); }
-            }
-          },
+          action: () => checkoutCommitDetachedHead(commit.hash),
         },
-        { label: t('graph.cherryPickCommit'), action: () => { cherryPickTarget = commit.hash; showCherryPickModal = true; } },
+        { label: t('graph.cherryPickCommit'), action: () => { cherryPickTargets = [commit.hash]; } },
         { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
       ]);
 
@@ -1179,6 +1292,28 @@
       }]);
     }
 
+    // ── Merge folding (#95) ── this merge, then all merges. A pinned Show in Graph slice has no
+    // folds, and these would replace it with the normal log, so offer them only
+    // unpinned.
+    if (!uiStore.pinnedHash) {
+      const foldGroup: any[] = [];
+      const fold = foldOf(commit.hash);
+      if (fold) {
+        foldGroup.push({
+          label: fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge'),
+          action: () => setMergeCollapsed(commit.hash, fold !== 'collapsed'),
+        });
+      }
+      const { anyExpanded, anyCollapsed } = mergeFoldState;
+      if (anyExpanded) {
+        foldGroup.push({ label: t('graph.collapseAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: true } }) });
+      }
+      if (anyCollapsed) {
+        foldGroup.push({ label: t('graph.expandAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: false } }) });
+      }
+      if (foldGroup.length > 0) groups.push(foldGroup);
+    }
+
     // ── Export / Copy ──
     // Read-only ways to get this commit's content out: copy identifiers to the
     // clipboard, or export the diff as a `.patch` file. Save Patch is offered
@@ -1193,6 +1328,7 @@
       { label: t('graph.copyCommitInfo'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: `${commit.abbreviatedHash} - ${commit.subject}` } }) },
     );
     groups.push(copyGroup);
+
 
     // Flatten groups with separators between them, preceded by a separator if there were refs
     if (refs.length > 0) items.push(sep);
@@ -1300,16 +1436,35 @@
     }
   });
 
+  // ←/→ fold and unfold the selected merge (#95), like a tree view.
+  function handleFoldKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    // A file selected in the commit details takes ←/→ (folder folding).
+    if (uiStore.commitFileSelected) return;
+    if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = document.activeElement as HTMLElement | null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
+               el.tagName === 'SELECT' || el.isContentEditable)) return;
+    const hash = uiStore.selectedCommitHash;
+    if (!hash) return;
+    const fold = foldOf(hash);
+    if (e.key === 'ArrowLeft' && fold === 'expanded') { e.preventDefault(); setMergeCollapsed(hash, true); }
+    else if (e.key === 'ArrowRight' && fold === 'collapsed') { e.preventDefault(); setMergeCollapsed(hash, false); }
+  }
+
   function handleGraphNavKey(e: KeyboardEvent) {
+    handleFoldKey(e);
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     // Ignore while a modal is open, a multi-select range is armed, or the user
     // is typing in an input (e.g. the search box).
     if (modalStore.anyOpen || uiStore.multiSelectArmed) return;
+    // A file selected in the commit details takes plain ↑/↓ (file navigation).
+    if (uiStore.commitFileSelected && !(e.ctrlKey || e.metaKey)) return;
     const el = document.activeElement as HTMLElement | null;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
                el.tagName === 'SELECT' || el.isContentEditable)) return;
 
-    const navCommits = displayCommits.filter(c => c.hash !== 'UNCOMMITTED');
+    const navCommits = commitStore.graphCommits.filter(c => c.hash !== 'UNCOMMITTED');
     const dir = e.key === 'ArrowDown' ? 'down' : 'up';
     e.preventDefault();
 
@@ -1361,14 +1516,15 @@
     {#snippet metaCells(commit: typeof displayCommits[0])}
       <div class="col-author">
         {#if commit.hash !== 'UNCOMMITTED'}
-          <span class="author-id" use:tooltip={commit.author.name}>
-            <img class="avatar-sm" src={avatarStore.url(commit.author.email, 20)} alt="" />
-            <span class="author-name truncate">{commit.author.name}</span>
+          <span class="author-id" use:tooltip={commit.author.email ? `${displayName(commit.author.name, commit.author.email)} <${commit.author.email}>` : commit.author.name}>
+            <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
+            <span class="author-name truncate">{displayName(commit.author.name, commit.author.email)}</span>
           </span>
-          {#if commit.signatureStatus && commit.signatureStatus !== 'none'}
+          {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
+          {#if sig && sig !== 'none'}
             <i
-              class="codicon codicon-{commit.signatureStatus === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{commit.signatureStatus}"
-              use:tooltip={commit.signatureStatus === 'good' ? t('signature.verified') : t('signature.unverified')}
+              class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
+              use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
             ></i>
           {/if}
         {/if}
@@ -1404,7 +1560,10 @@
         <!-- Paths: continuous branch lines -->
         {#each visiblePaths as path}
           {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
-          {#if path.d}
+          {#if path.d && path.unreachable}
+            <!-- Reflog-only stretch (#64): gray, no glow -->
+            <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" />
+          {:else if path.d}
             <path d={path.d} fill="none" stroke={pathColor} stroke-width="5" opacity="0.07" stroke-linecap="round" />
             <path d={path.d} fill="none" stroke={pathColor} stroke-width="2" opacity="0.85" stroke-linecap="round" />
           {/if}
@@ -1419,24 +1578,44 @@
           {@const cy = link.control.y * ROW_HEIGHT}
           {@const ex = laneX(link.end.x)}
           {@const ey = link.end.y * ROW_HEIGHT}
-          <path
-            d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
-            fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round"
-          />
-          <path
-            d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
-            fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round"
-          />
+          {#if link.unreachable}
+            <path
+              d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
+              fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round"
+            />
+          {:else}
+            <path
+              d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
+              fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round"
+            />
+            <path
+              d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
+              fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round"
+            />
+          {/if}
         {/each}
 
         <!-- Dots: commit nodes -->
         {#each visibleDots as dot, i}
-          {@const dotColor = resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
+          {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
           {@const dx = laneX(dot.center.x)}
           {@const dy = dot.center.y * ROW_HEIGHT}
           {@const dotCommit = displayCommits[startIndex + i]}
           {#if dotCommit?.hash === 'UNCOMMITTED'}
-            <circle cx={dx} cy={dy} r={5} fill="none" stroke="#888888" stroke-width="1.5" stroke-dasharray="3 2" />
+            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
+          {:else if dot.fold}
+            <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
+            <circle cx={dx} cy={dy} r={5.5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
+            <path
+              class="fold-chevron"
+              d={dot.fold === 'collapsed'
+                ? `M ${dx - 1.25} ${dy - 2.5} L ${dx + 1.25} ${dy} L ${dx - 1.25} ${dy + 2.5}`
+                : `M ${dx - 2.5} ${dy - 1.25} L ${dx} ${dy + 1.25} L ${dx + 2.5} ${dy - 1.25}`}
+              fill="none" stroke={dotColor} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+            />
+          {:else if dot.unreachable}
+            <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
+            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
           {:else if dot.type === 'head'}
             <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="2" />
           {:else if dot.type === 'merge'}
@@ -1447,6 +1626,26 @@
           {/if}
         {/each}
       </svg>
+
+      <!-- Fold hit targets: the SVG ignores pointer events (rows sit beneath it),
+           so foldable merge dots get their own small buttons on top. -->
+      <div class="fold-hits" style="width: {graphWidth}px; height: {totalHeight}px;">
+        {#each visibleDots as dot, i}
+          {@const hitCommit = displayCommits[startIndex + i]}
+          {#if dot.fold && hitCommit}
+            <button
+              class="fold-hit"
+              style="left: {laneX(dot.center.x) - 7}px; top: {dot.center.y * ROW_HEIGHT - 7}px;"
+              aria-label={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
+              use:tooltip={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
+              onpointerdown={(e) => e.stopPropagation()}
+              onmousedown={(e) => e.stopPropagation()}
+              onclick={(e) => { e.stopPropagation(); setMergeCollapsed(hitCommit.hash, dot.fold !== 'collapsed'); }}
+              oncontextmenu={(e) => { e.stopPropagation(); onCommitContextMenu(e, hitCommit); }}
+            ></button>
+          {/if}
+        {/each}
+      </div>
 
       <!-- Commit rows -->
       <div
@@ -1469,6 +1668,7 @@
             class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
             class:search-current={searchNavigateHash === commit.hash}
             class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+            class:unreachable={commit.unreachable === true}
             class:compare-mode={uiStore.multiSelectArmed && !uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
@@ -1589,7 +1789,7 @@
                           doCheckoutRemote(`${ref.remote}/${ref.name}`, ref.name);
                         }
                       } else if (ref.type === 'tag' || ref.type === 'stash') {
-                        openCheckoutCommitModal(ref.type === 'stash' ? commit.hash : ref.name);
+                        checkoutCommitDetachedHead(ref.type === 'stash' ? commit.hash : ref.name);
                       } else {
                         doCheckout(ref.name, false, {}, true);
                       }
@@ -1608,7 +1808,7 @@
                             doCheckoutRemote(`${ref.remote}/${ref.name}`, ref.name);
                           }
                         } else if (ref.type === 'tag' || ref.type === 'stash') {
-                          openCheckoutCommitModal(ref.type === 'stash' ? commit.hash : ref.name);
+                          checkoutCommitDetachedHead(ref.type === 'stash' ? commit.hash : ref.name);
                         } else {
                           doCheckout(ref.name, false, {}, true);
                         }
@@ -1640,6 +1840,10 @@
                   <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
                 {:else}
                   <span class="commit-subject truncate" use:tooltip={commit.subject}><LinkifiedText text={commit.subject} /></span>
+                  {#if hiddenTotal(commit.hash) > 0}
+                    {@const foldLabel = hiddenLabel(commit.hash)}
+                    <span class="fold-count" aria-label={foldLabel} use:tooltip={foldLabel}>+{hiddenTotal(commit.hash)}</span>
+                  {/if}
                 {/if}
             </div>
               {#if horizontalScroll}
@@ -1670,6 +1874,7 @@
               class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
               class:search-current={searchNavigateHash === commit.hash}
               class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+              class:unreachable={commit.unreachable === true}
               class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
               class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
               class:bisect-bad={bisectBadCommit === commit.hash}
@@ -1698,10 +1903,7 @@
         <button
           class="load-more-btn"
           disabled={commitStore.loadingMore}
-          onclick={() => {
-            commitStore.setLoadingMore(true);
-            vscode.postMessage({ type: 'getLog', payload: { limit: commitStore.currentLimit + uiStore.loadMoreCount } });
-          }}
+          onclick={loadMore}
         >
           {#if commitStore.loadingMore}
             <span class="spinner"></span>
@@ -1802,12 +2004,27 @@
   />
 {/if}
 
-{#if showCherryPickModal}
+{#if cherryPickTargets}
   <CherryPickModal
-    commit={cherryPickTarget}
+    commits={cherryPickTargets.map(hash => {
+      const c = commitStore.getCommit(hash);
+      return { hash, abbreviatedHash: c?.abbreviatedHash ?? hash.slice(0, 7), subject: c?.subject ?? '' };
+    })}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onClose={() => { showCherryPickModal = false; contextMenuHash = null; }}
-    onCherryPick={({ noCommit, pushAfter }) => { showCherryPickModal = false; contextMenuHash = null; vscode.postMessage({ type: 'cherryPick', payload: { commit: cherryPickTarget, noCommit, pushAfter } }); }}
+    onClose={() => { cherryPickTargets = null; contextMenuHash = null; }}
+    onCherryPick={({ noCommit, pushAfter }) => {
+      // Snapshot the $state proxy into a plain array — posting the proxy
+      // directly throws DataCloneError and the message silently never sends.
+      const commits = [...cherryPickTargets!];
+      cherryPickTargets = null;
+      contextMenuHash = null;
+      if (commits.length > 1) {
+        uiStore.exitMultiSelect();
+        vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], commits, noCommit, pushAfter } });
+      } else {
+        vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], noCommit, pushAfter } });
+      }
+    }}
   />
 {/if}
 
@@ -1825,12 +2042,17 @@
     mode={autosquashTarget.mode}
     commit={autosquashTarget.hash}
     subject={autosquashTarget.subject}
+    message={autosquashTarget.message}
     onClose={() => { autosquashTarget = null; contextMenuHash = null; }}
-    onConfirm={() => {
+    onConfirm={(message) => {
       const target = autosquashTarget!;
       autosquashTarget = null;
       contextMenuHash = null;
-      vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+      if (target.mode === 'amend') {
+        vscode.postMessage({ type: 'commitAmendFixup', payload: { commit: target.hash, message: message ?? '' } });
+      } else {
+        vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+      }
     }}
   />
 {/if}
@@ -1845,27 +2067,10 @@
   />
 {/if}
 
-{#if multiCherryPickTargets}
-  <MultiCherryPickModal
-    commits={multiCherryPickTargets}
-    branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onClose={() => { multiCherryPickTargets = null; contextMenuHash = null; }}
-    onCherryPick={({ noCommit, pushAfter }) => {
-      // Snapshot the $state proxy into a plain array — posting the proxy
-      // directly throws DataCloneError and the message silently never sends.
-      const commits = [...multiCherryPickTargets!];
-      multiCherryPickTargets = null;
-      contextMenuHash = null;
-      uiStore.exitMultiSelect();
-      vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], commits, noCommit, pushAfter } });
-    }}
-  />
-{/if}
-
 {#if showCheckoutCommitModal}
   {@const commitForHash = commitStore.getCommit(checkoutCommitHash)}
-  {@const linkedBranches = commitForHash ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
-  {@const linkedRemoteBranches = commitForHash ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
+  {@const linkedBranches = commitForHash && !checkoutCommitDetached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
+  {@const linkedRemoteBranches = commitForHash && !checkoutCommitDetached ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
   <CheckoutCommitModal
     hash={checkoutCommitHash}
     {linkedBranches}
@@ -2002,6 +2207,44 @@
     z-index: 3;
   }
 
+  .fold-hits {
+    position: absolute;
+    top: 0;
+    /* Clip like the SVG so a marker on a clipped lane can't cover the message column. */
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .fold-hit {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .fold-hit:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  }
+
+  /* Sits after the subject in .col-message (a flex row with a 5px gap): the
+     subject shrinks with an ellipsis, the badge never does, so long messages
+     can't cover it. */
+  .fold-count {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 0.85em;
+    opacity: 0.8;
+    background: var(--vscode-badge-background, #4d4d4d);
+    color: var(--vscode-badge-foreground, #fff);
+  }
+
   .visible-rows {
     z-index: 1;
   }
@@ -2069,6 +2312,17 @@
 
   .commit-row.search-dim {
     opacity: 0.3;
+  }
+
+  /* Reflog-only commits (#64): nothing but the reflog reaches them. Italic +
+     faded so they read as "history that no longer exists on any ref". */
+  .commit-row.unreachable .commit-subject,
+  .commit-row.unreachable .col-author,
+  .commit-row.unreachable .col-hash,
+  .commit-row.unreachable .col-date,
+  .meta-row.unreachable {
+    opacity: 0.45;
+    font-style: italic;
   }
 
   .commit-row.search-match {
@@ -2286,8 +2540,8 @@
   }
 
   /* Signature status icon, shown right after the author name (with the
-     col-author flex gap as the single space) only when the graph is fetched
-     with verification on (gitGraphPlus.showSignatureStatus). */
+     col-author flex gap as the single space) when gitGraphPlus.showSignatureStatus
+     is on. Statuses load lazily per visible row via signatureStore (#73). */
   .sig-icon {
     flex-shrink: 0;
     font-size: 0.95em;
@@ -2400,10 +2654,14 @@
     color: #000;
   }
 
-  /* High contrast overrides */
+  /* High contrast overrides. HC light themes put both vscode-light and
+     vscode-high-contrast on <body>, so this rule supplies the text color while
+     the light rules above supply pale fills — a hardcoded white was unreadable
+     there (#80). strongForeground is white in HC dark and black in HC light;
+     the foreground fallback covers VS Code builds without strongForeground. */
   :global(body.vscode-high-contrast) .ref-badge {
     background: transparent;
-    color: #fff;
+    color: var(--vscode-strongForeground, var(--vscode-foreground, #fff));
     border: 1px solid var(--badge-color);
   }
 

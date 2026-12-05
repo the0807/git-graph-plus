@@ -2,6 +2,7 @@
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
 import type { BranchInfo, Commit, GraphNode, ParentConnection } from './types';
+import type { FoldState } from './commit-filter';
 
 const COLOR_PALETTE = [
   '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
@@ -15,6 +16,8 @@ export interface GraphPath {
   points: Array<{ x: number; y: number }>;
   color: number;
   colorOverride?: string;
+  /** Reflog-only segment (#64): drawn as a gray line. */
+  unreachable?: boolean;
 }
 
 export interface GraphLink {
@@ -23,6 +26,8 @@ export interface GraphLink {
   end: { x: number; y: number };
   color: number;
   colorOverride?: string;
+  /** Leaves a reflog-only commit (#64). */
+  unreachable?: boolean;
 }
 
 export interface GraphDot {
@@ -32,6 +37,14 @@ export interface GraphDot {
   type: 'default' | 'head' | 'merge';
   localOnly: boolean;
   remoteTip: boolean;
+  /** Set on merges that can be folded. */
+  fold?: FoldState;
+  /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
+  unreachable?: boolean;
+}
+
+export interface BuildGraphOptions {
+  foldState?: ReadonlyMap<string, FoldState>;
 }
 
 export interface FullGraphData {
@@ -50,6 +63,8 @@ class PathHelper {
   lastX: number;
   private lastY: number;
   private endY: number = 0;
+  /** Last point of the most recent left slide made by pass(). */
+  private slideEnd: { x: number; y: number } | null = null;
 
   get isMerged(): boolean { return false; } // simplified
 
@@ -75,9 +90,20 @@ class PathHelper {
       this.add(this.lastX, this.lastY);
       this.add(x, y - halfH);
     } else if (x < this.lastX) {
-      this.add(this.lastX, y - halfH);
+      const points = this.path.points;
+      const tail = points[points.length - 1];
+      if (tail === this.slideEnd && points.length > 1 && tail.y === y - halfH) {
+        // Still sliding left from the row above: stretch that slide instead of
+        // starting a new one, so a multi-row slide is one smooth curve rather
+        // than a wiggle per row (#84).
+        points.pop();
+        this.endY = points[points.length - 1].y;
+      } else {
+        this.add(this.lastX, y - halfH);
+      }
       y += halfH;
       this.add(x, y);
+      this.slideEnd = points[points.length - 1];
     }
     this.lastX = x;
     this.lastY = y;
@@ -96,6 +122,22 @@ class PathHelper {
     }
     this.lastX = x;
     this.lastY = y;
+  }
+
+  /**
+   * Continue the rail as a fresh path from its current point. Used where a
+   * reflog-only rail (#64) reaches its first reachable commit: the part above
+   * is drawn gray, the rest like any other rail.
+   */
+  restart(): GraphPath {
+    // A straight run leaves no point behind, so close the old path here first.
+    this.add(this.lastX, this.lastY);
+    const { color, colorOverride } = this.path;
+    this.path = { points: [{ x: this.lastX, y: this.lastY }], color };
+    if (colorOverride !== undefined) this.path.colorOverride = colorOverride;
+    this.endY = this.lastY;
+    this.slideEnd = null;
+    return this.path;
   }
 
   /** Path ends at this row */
@@ -269,6 +311,7 @@ export function buildFullGraph(
   commits: Commit[],
   branches: BranchInfo[] = [],
   resolveBranchColor?: (refName: string) => string | undefined,
+  options: BuildGraphOptions = {},
 ): FullGraphData {
   const UNIT_W = 12;
   const HALF_W = 6;
@@ -322,6 +365,13 @@ export function buildFullGraph(
     }
   }
 
+  // Next lane slot for an existing rail. When rails to its left end, a rail
+  // slides left at most one lane per row instead of jumping the whole gap in a
+  // single row: a multi-lane jump squeezes the curve almost flat, and every
+  // rail jumping in the same row piles into one horizontal band (#84).
+  const nextLaneX = (offsetX: number, l: PathHelper) =>
+    Math.max(offsetX + UNIT_W, l.lastX - UNIT_W);
+
   for (const commit of commits) {
     let major: PathHelper | null = null;
     offsetY += UNIT_H;
@@ -332,13 +382,16 @@ export function buildFullGraph(
     for (const l of unsolved) {
       if (l.next === commit.hash) {
         if (major === null) {
-          offsetX += UNIT_W;
+          offsetX = nextLaneX(offsetX, l);
           major = l;
           if (commit.parents.length > 0) {
             untrackNext(major);
             major.next = commit.parents[0];
             trackNext(major);
             major.goto(offsetX, offsetY, HALF_H);
+            // Nothing reachable has a reflog-only parent, so a rail only ever
+            // turns from reflog-only to reachable, at its first reachable commit.
+            if (major.path.unreachable && !commit.unreachable) result.paths.push(major.restart());
           } else {
             major.end(offsetX, offsetY, HALF_H);
             ended.push(l);
@@ -348,7 +401,7 @@ export function buildFullGraph(
           ended.push(l);
         }
       } else {
-        offsetX += UNIT_W;
+        offsetX = nextLaneX(offsetX, l);
         l.pass(offsetX, offsetY, HALF_H);
       }
     }
@@ -370,6 +423,7 @@ export function buildFullGraph(
       offsetX += UNIT_W;
       if (commit.parents.length > 0) {
         major = new PathHelper(commit.parents[0], pickColor(unsolved, colorOverflow), { x: offsetX, y: offsetY });
+        if (commit.unreachable) major.path.unreachable = true;
         unsolved.push(major);
         trackNext(major);
         result.paths.push(major.path);
@@ -393,7 +447,11 @@ export function buildFullGraph(
     let dotType: GraphDot['type'] = 'default';
     if (commit.refs.some(r => r.type === 'head')) dotType = 'head';
     else if (commit.parents.length > 1) dotType = 'merge';
-    result.dots.push({ center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType, localOnly: isLocalOnly, remoteTip: isRemoteOnly });
+    const dot: GraphDot = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType, localOnly: isLocalOnly, remoteTip: isRemoteOnly };
+    const fold = options.foldState?.get(commit.hash);
+    if (fold) dot.fold = fold;
+    if (commit.unreachable) dot.unreachable = true;
+    result.dots.push(dot);
     dotPaths.push(major);
 
     // Merge parents - skip for remote-tip commits unless they are merge commits
@@ -404,17 +462,20 @@ export function buildFullGraph(
 
         if (parent) {
           // Existing path → create link
-          result.links.push({
+          const link: GraphLink = {
             start: position,
             end: { x: parent.lastX, y: offsetY + HALF_H },
             control: { x: parent.lastX, y: position.y },
             color: parent.path.color,
             colorOverride: parent.path.colorOverride,
-          });
+          };
+          if (commit.unreachable) link.unreachable = true;
+          result.links.push(link);
         } else {
           // New path for merge parent
           offsetX += UNIT_W;
           const l = new PathHelper(parentHash, pickColor(unsolved, colorOverflow), position, { x: offsetX, y: position.y + HALF_H });
+          if (commit.unreachable) l.path.unreachable = true;
           unsolved.push(l);
           trackNext(l);
           result.paths.push(l.path);

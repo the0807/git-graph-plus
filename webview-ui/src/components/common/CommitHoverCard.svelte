@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Commit } from '../../lib/types';
+  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { onMount } from 'svelte';
 
@@ -54,10 +55,10 @@
 >
   <div class="card-header">
     <div class="author-row">
-      <img class="avatar" src={avatarStore.url(commit.author.email, 32)} alt="" />
+      <img class="avatar" src={avatarStore.url(commit.author.email)} alt="" />
       <div class="author-meta">
         <div class="name-line">
-          <span class="author-name">{commit.author.name}</span>
+          <span class="author-name">{displayName(commit.author.name, commit.author.email)}</span>
           <span class="author-email">&lt;{commit.author.email}&gt;</span>
         </div>
         <div class="date-line">

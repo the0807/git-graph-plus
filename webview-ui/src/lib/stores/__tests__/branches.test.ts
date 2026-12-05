@@ -36,6 +36,17 @@ describe('branchStore.setData', () => {
     expect(branchStore.stashes).toHaveLength(1);
   });
 
+  it('setData stores head', () => {
+    branchStore.setData({ ...emptyData, head: { detached: true, hash: 'abc' } });
+    expect(branchStore.head).toEqual({ detached: true, hash: 'abc' });
+  });
+
+  it('setData defaults head when payload omits it', () => {
+    branchStore.setData({ ...emptyData, head: { detached: true, hash: 'abc' } });
+    branchStore.setData(emptyData);
+    expect(branchStore.head).toEqual({ detached: false, hash: '' });
+  });
+
   it('defaults worktrees to [] when payload omits it', () => {
     branchStore.setData({ ...emptyData, worktrees: undefined as unknown as [] });
     expect(branchStore.worktrees).toEqual([]);

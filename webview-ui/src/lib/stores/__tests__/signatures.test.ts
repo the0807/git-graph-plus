@@ -1,0 +1,71 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { signatureStore } from '../signatures.svelte';
+
+function requests(): string[][] {
+  return globalThis.__postedMessages
+    .map((m) => m.data as { type: string; payload: { hashes: string[] } })
+    .filter((m) => m.type === 'getSignatureStatuses')
+    .map((m) => m.payload.hashes);
+}
+
+describe('signatureStore', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    signatureStore.clear();
+    globalThis.__postedMessages = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('batches reads within 100ms into one request', () => {
+    signatureStore.status('a');
+    signatureStore.status('b');
+    signatureStore.status('a');
+    expect(requests()).toEqual([]);
+    vi.advanceTimersByTime(100);
+    expect(requests()).toEqual([['a', 'b']]);
+  });
+
+  it('does not re-request a hash already requested or cached', () => {
+    signatureStore.status('a');
+    vi.advanceTimersByTime(100);
+    signatureStore.status('a');
+    vi.advanceTimersByTime(100);
+    expect(requests()).toHaveLength(1);
+    signatureStore.receive({ a: 'good' });
+    expect(signatureStore.status('a')).toBe('good');
+    vi.advanceTimersByTime(100);
+    expect(requests()).toHaveLength(1);
+  });
+
+  it('retryMissing re-queues hashes that never resolved', () => {
+    signatureStore.status('a');
+    signatureStore.status('b');
+    vi.advanceTimersByTime(100);
+    signatureStore.receive({ a: 'good' });
+    signatureStore.retryMissing();
+    signatureStore.status('a');
+    signatureStore.status('b');
+    vi.advanceTimersByTime(100);
+    expect(requests().at(-1)).toEqual(['b']);
+  });
+
+  it('clear drops cache and pending queue', () => {
+    signatureStore.status('a');
+    signatureStore.clear();
+    vi.advanceTimersByTime(100);
+    expect(requests()).toEqual([]);
+    signatureStore.receive({ b: 'good' });
+    signatureStore.clear();
+    expect(signatureStore.status('b')).toBeUndefined();
+  });
+
+  it('splits nothing itself but posts a plain array (cloneable)', () => {
+    signatureStore.status('a');
+    vi.advanceTimersByTime(100);
+    const hashes = requests()[0];
+    expect(Array.isArray(hashes)).toBe(true);
+    expect(() => structuredClone(hashes)).not.toThrow();
+  });
+});

@@ -9,7 +9,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
-  import { samePath } from '../../lib/utils/path';
+  import { samePath, repoNameFromPath } from '../../lib/utils/path';
   import type { FlowStatus, FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
@@ -96,20 +96,28 @@
   const hasUpstream = $derived(!!branchStore.currentBranch?.upstream && !branchStore.currentBranch?.upstreamGone);
   let ahead = $derived(branchStore.currentBranch?.ahead ?? 0);
   let behind = $derived(branchStore.currentBranch?.behind ?? 0);
-  let activeRepoInfo = $derived(uiStore.repos.find(r => samePath(r.path, uiStore.activeRepo)) ?? uiStore.repos[0]);
+  // The repo list can lag behind the active repo — e.g. VS Code's SCM switches
+  // focus to a repo the extension's discovery did not surface. Resolve the
+  // active path directly in that case: falling back to `repos[0]` would keep
+  // showing the previously active (main) repo while the graph already switched.
+  // See issue #96.
+  let activeRepoInfo = $derived(
+    uiStore.repos.find(r => samePath(r.path, uiStore.activeRepo))
+      ?? (uiStore.activeRepo
+        ? { path: uiStore.activeRepo, name: repoNameFromPath(uiStore.activeRepo), type: 'root' as const }
+        : uiStore.repos[0]),
+  );
 
   const currentBranchName = $derived(branchStore.currentBranch?.name ?? null);
-  // git reports non-branch HEAD states as parenthesized pseudo-labels
-  // ("(HEAD detached at …)", "(no branch, rebasing main)", "(no branch, bisect …)").
-  // None of these are checkout-able start points, so fall back to the SHA.
-  const isDetached = $derived(!!currentBranchName?.startsWith('('));
-  // While detached/rebasing/bisecting there's no branch name to show, so the
-  // badge falls back to the short HEAD SHA (matching git's "detached at <sha>").
+  // Detached HEAD (also while rebasing or bisecting): there is no branch name
+  // to show, so the badge falls back to the short HEAD SHA (matching git's
+  // "detached at <sha>").
+  const isDetached = $derived(branchStore.head.detached);
   const detachedSha = $derived(
-    branchStore.currentBranch?.hash?.slice(0, 7) || t('toolbar.detachedHead'),
+    branchStore.head.hash.slice(0, 7) || t('toolbar.detachedHead'),
   );
   const createStartPoint = $derived(
-    isDetached || !currentBranchName ? (branchStore.currentBranch?.hash ?? 'HEAD') : currentBranchName,
+    isDetached || !currentBranchName ? (branchStore.head.hash || 'HEAD') : currentBranchName,
   );
   const hasUncommitted = $derived(commitStore.commits.some(c => c.hash === 'UNCOMMITTED'));
   // Lean Sync/Finish need a real default branch that isn't the current one.
@@ -195,12 +203,15 @@
         </div>
       {/if}
     </div>
-    {#if branchStore.currentBranch}
-      <span class="current-branch" use:tooltip={isDetached ? (branchStore.currentBranch.hash || branchStore.currentBranch.name) : branchStore.currentBranch.name}>
-        <i class="codicon {isDetached ? 'codicon-git-commit' : 'codicon-git-branch'} branch-icon"></i>
-        <span class="branch-name">
-          {isDetached ? detachedSha : branchStore.currentBranch.name}
-        </span>
+    {#if isDetached}
+      <span class="current-branch" use:tooltip={branchStore.head.hash || detachedSha}>
+        <i class="codicon codicon-git-commit branch-icon"></i>
+        <span class="branch-name">{detachedSha}</span>
+      </span>
+    {:else if branchStore.currentBranch}
+      <span class="current-branch" use:tooltip={branchStore.currentBranch.name}>
+        <i class="codicon codicon-git-branch branch-icon"></i>
+        <span class="branch-name">{branchStore.currentBranch.name}</span>
       </span>
     {/if}
   </div>
@@ -393,6 +404,15 @@
       use:tooltip={t('toolbar.refresh')}
     >
       {#if uiStore.operating === 'refresh'}<span class="spinner"></span>{:else}<i class="codicon codicon-refresh"></i>{/if}
+    </button>
+    <button
+      class="toolbar-btn"
+      onclick={() => { modalStore.openManageRemotes(); }}
+      disabled={uiStore.operating !== null}
+      aria-label={t('toolbar.manageRemotes')}
+      use:tooltip={t('toolbar.manageRemotes')}
+    >
+      <i class="codicon codicon-cloud"></i>
     </button>
     <button
       class="toolbar-btn"

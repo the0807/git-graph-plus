@@ -4,7 +4,7 @@ import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, Sta
  *  `G` = valid signature → good; `N` = no signature → none; everything else
  *  (`B` bad, `U` unknown validity, `X` expired sig, `Y` expired key, `R`
  *  revoked key, `E` cannot check) collapses to unverified. Returns undefined
- *  for an empty code (signature column not requested). */
+ *  for an empty code. */
 export function mapSignatureStatus(code: string): SignatureStatus | undefined {
   const c = code.trim();
   if (!c) return undefined;
@@ -47,10 +47,6 @@ function parseCommitRecord(record: string, remoteNames?: string[]): Commit {
   const parentStr = fields[9] ?? '';
   const refStr = fields[10]?.trim() ?? '';
   const body = (fields[11] ?? '').trim();
-  // Appended after %b only when the log was fetched with signature verification;
-  // absent (undefined) otherwise. Body never contains a NUL, so this column stays
-  // unambiguous even for multi-line bodies.
-  const signatureCode = fields[12];
 
   const parents = parentStr.trim() ? parentStr.trim().split(' ') : [];
   const refs = refStr ? parseRefs(refStr, remoteNames) : [];
@@ -65,11 +61,6 @@ function parseCommitRecord(record: string, remoteNames?: string[]): Commit {
     parents,
     refs,
   };
-
-  if (signatureCode !== undefined) {
-    const status = mapSignatureStatus(signatureCode);
-    if (status) commit.signatureStatus = status;
-  }
 
   return commit;
 }
@@ -229,7 +220,10 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
     // Prefer the +++/--- header lines: they each carry the full path on their
     // own line, so they stay unambiguous even when the path contains spaces or
     // a literal " b/" substring that would mis-split the "diff --git" header.
-    let filePath = resolveDiffPathFromBody(lines) ?? '';
+    const bodyPaths = resolveDiffPathsFromBody(lines);
+    let oldFile = bodyPaths.oldPath;
+    let newFile = bodyPaths.newPath;
+    let filePath = newFile ?? oldFile ?? '';
     if (!filePath) {
       // Fallback for diffs without +++/--- lines (e.g. pure mode/rename headers):
       // parse "a/path b/path" or quoted paths like "\"a/path\" \"b/path\"".
@@ -237,10 +231,20 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
       const quotedMatch = header.match(/^"?a\/(.+?)"?\s+"?b\/(.+?)"?\s*$/);
       if (quotedMatch) {
         // Unescape git's quoted path encoding (e.g. \t, \n, octal \NNN)
-        filePath = unescapeGitPath(quotedMatch[2]);
+        oldFile = unescapeGitPath(quotedMatch[1]);
+        newFile = unescapeGitPath(quotedMatch[2]);
+        filePath = newFile;
       } else {
         const headerMatch = header.match(/a\/(.+?) b\/(.+)/);
-        filePath = headerMatch ? headerMatch[2] : file ?? 'unknown';
+        if (headerMatch) {
+          oldFile = headerMatch[1];
+          newFile = headerMatch[2];
+          filePath = newFile;
+        } else {
+          filePath = file ?? 'unknown';
+          oldFile = filePath;
+          newFile = filePath;
+        }
       }
     }
 
@@ -249,7 +253,10 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
     const isImage = /\.(png|jpg|jpeg|gif|bmp|svg|webp|ico)$/i.test(filePath);
 
     if (isBinary) {
-      results.push({ file: filePath, hunks: [], isBinary: true, isImage });
+      const diff: DiffData = { file: filePath, hunks: [], isBinary: true, isImage };
+      if (oldFile && oldFile !== filePath) diff.oldFile = oldFile;
+      if (newFile && newFile !== filePath) diff.newFile = newFile;
+      results.push(diff);
       continue;
     }
 
@@ -316,7 +323,10 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
       }
     }
 
-    results.push({ file: filePath, hunks, isBinary: false, isImage });
+    const diff: DiffData = { file: filePath, hunks, isBinary: false, isImage };
+    if (oldFile && oldFile !== filePath) diff.oldFile = oldFile;
+    if (newFile && newFile !== filePath) diff.newFile = newFile;
+    results.push(diff);
   }
 
   return results;
@@ -414,11 +424,10 @@ export function parseLfsLocks(raw: string): Array<{ path: string; owner: string;
   });
 }
 
-/** Resolve a file path from the +++/--- header lines of a single file diff.
- *  Prefers the post-image (+++) path; falls back to the pre-image (---) path
- *  for deletions where +++ is /dev/null. Returns null when neither is usable
- *  (e.g. a rename/mode-only diff with no +++/--- lines). */
-function resolveDiffPathFromBody(lines: string[]): string | null {
+/** Resolve pre/post image paths from the +++/--- header lines of a single file
+ *  diff. /dev/null is omitted so additions/deletions naturally have only one
+ *  populated side. */
+function resolveDiffPathsFromBody(lines: string[]): { oldPath?: string; newPath?: string } {
   let plusPath: string | null = null;
   let minusPath: string | null = null;
   for (let i = 1; i < lines.length; i++) {
@@ -429,7 +438,10 @@ function resolveDiffPathFromBody(lines: string[]): string | null {
     if (line.startsWith('+++ ')) plusPath = stripDiffPathPrefix(line.slice(4));
     else if (line.startsWith('--- ')) minusPath = stripDiffPathPrefix(line.slice(4));
   }
-  return plusPath ?? minusPath;
+  return {
+    oldPath: minusPath ?? undefined,
+    newPath: plusPath ?? undefined,
+  };
 }
 
 /** Strip the leading `a/` or `b/` from a +++/--- path, unescape git quoting,

@@ -1,4 +1,5 @@
 import type { Commit, GraphNode, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
+import { getVsCodeApi } from '../vscode-api';
 
 class CommitStore {
   commits = $state<Commit[]>([]);
@@ -12,6 +13,20 @@ class CommitStore {
   hasMore = $state(false);
   currentLimit = $state(0);
   notGitRepo = $state(false);
+  // Graph view state (#95 Simplify + collapsed merges), owned by the extension.
+  simplifyGraph = $state(false);
+  collapsedCount = $state<Record<string, number>>({});
+  simplifiedCount = $state<Record<string, number>>({});
+  hiddenHashes = $state<Set<string>>(new Set());
+  graphParents = $state<Record<string, string[]>>({});
+
+  /** Commits with parents as the graph draws them (across hidden commits).
+   *  For topology walks only; git actions and details use `commits`. */
+  graphCommits = $derived.by<Commit[]>(() => {
+    const overrides = this.graphParents;
+    if (Object.keys(overrides).length === 0) return this.commits;
+    return this.commits.map(c => (overrides[c.hash] ? { ...c, parents: overrides[c.hash] } : c));
+  });
 
   // Hash → entry maps derived from the arrays so they auto-rebuild whether
   // callers replace via setData() or assign `commits` / `graphNodes`
@@ -38,9 +53,35 @@ class CommitStore {
     this.commitLeftMargin = data.commitLeftMargin ?? [];
     this.hasMore = data.hasMore ?? false;
     if (data.currentLimit) this.currentLimit = data.currentLimit;
-    this.loading = false;
-    this.loadingMore = false;
+    if (data.simplifyGraph !== undefined) this.simplifyGraph = data.simplifyGraph;
+    this.collapsedCount = data.collapsedCount ?? {};
+    this.simplifiedCount = data.simplifiedCount ?? {};
+    this.hiddenHashes = new Set(data.hiddenHashes ?? []);
+    this.graphParents = data.graphParents ?? {};
+    if (!data.viewOnly) {
+      this.loading = false;
+      this.loadingMore = false;
+    }
     this.notGitRepo = false;
+    this.settlePendingUnhide();
+  }
+
+  // A jump whose target is hidden by Simplify or a collapsed merge (#95): the
+  // extension is asked to unhide it, and the jump runs on the next payload if
+  // that shows the commit. Any next payload settles it, so it never fires late.
+  private pendingUnhide: { hash: string; run: () => void } | null = null;
+
+  ensureVisible(hash: string, run: () => void) {
+    if (!this.hiddenHashes.has(hash)) { run(); return; }
+    this.pendingUnhide = { hash, run };
+    getVsCodeApi().postMessage({ type: 'revealHidden', payload: { hash } });
+  }
+
+  private settlePendingUnhide() {
+    const pending = this.pendingUnhide;
+    if (!pending) return;
+    this.pendingUnhide = null;
+    if (!this.hiddenHashes.has(pending.hash) && this.getCommit(pending.hash)) pending.run();
   }
 
   setLoading(value: boolean) {
