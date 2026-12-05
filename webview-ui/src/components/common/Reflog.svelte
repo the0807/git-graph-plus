@@ -28,7 +28,10 @@
     separator?: boolean;
   }
 
-  let { active = false }: { active?: boolean } = $props();
+  let { active = false, onShowInGraph = (_hash: string) => {} }: {
+    active?: boolean;
+    onShowInGraph?: (hash: string) => void;
+  } = $props();
 
   // ── 데이터 ──────────────────────────────────────────────
   let entries       = $state<ReflogEntry[]>([]);
@@ -144,6 +147,21 @@
     vscode.postMessage({ type: 'getReflog', payload: { ref: selectedRef, limit: currentLimit } });
   }
 
+  function reloadForRepoSwitch() {
+    selectedRef = 'HEAD';
+    currentLimit = 200;
+    entries = [];
+    hasMore = false;
+    loading = true;
+    loadingMore = false;
+    query = '';
+    refOpen = false;
+    actionOpen = false;
+    activeActions = new Set();
+    danglingOnly = false;
+    vscode.postMessage({ type: 'getReflog', payload: { ref: selectedRef, limit: currentLimit } });
+  }
+
   function changeRef(ref: string) {
     selectedRef = ref;
     currentLimit = 200;
@@ -172,7 +190,12 @@
         hasMore = msg.payload.hasMore;
         loading = false;
         loadingMore = false;
-      } else if (msg.type === 'repoChanged' || msg.type === 'operationComplete') {
+      } else if (msg.type === 'repoChanged') {
+        if (active) {
+          if (msg.payload?.what === 'repo') reloadForRepoSwitch();
+          else load();
+        }
+      } else if (msg.type === 'operationComplete') {
         if (active) load();
       }
     }
@@ -210,6 +233,8 @@
     const items: MenuItem[] = [];
 
     items.push(
+      { label: t('reflog.showInGraph'), action: () => { onShowInGraph(entry.hash); } },
+      sep,
       { label: t('reflog.resetTo', { selector: entry.selector }), action: () => { resetTarget = entry.hash; showResetModal = true; } },
       sep,
       { label: t('graph.checkoutCommit'), action: () => { checkoutTarget = entry.hash; showCheckoutModal = true; } },

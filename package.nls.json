@@ -23,5 +23,8 @@
   "command.openWorktreeInFileExplorer": "Open in File Explorer",
   "command.removeWorktree": "Remove Worktree",
   "command.addWorktree": "Add Worktree",
-  "command.pruneWorktrees": "Prune Worktrees"
+  "command.pruneWorktrees": "Prune Worktrees",
+  "command.manageRemotes": "Manage Remotes",
+  "command.removeRemote": "Remove Remote",
+  "command.openRemoteInBrowser": "Open in Browser"
 }

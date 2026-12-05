@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
+  import { branchStore } from '../../lib/stores/branches.svelte';
+  import { uiStore } from '../../lib/stores/ui.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { BranchInfo } from '../../lib/types';
@@ -16,6 +18,10 @@
     onBranchFilterChange?: (filter: string[]) => void;
     headOffscreen?: boolean;
     onJumpToHead?: () => void;
+    showReflogCommits?: boolean;
+    onToggleReflogCommits?: () => void;
+    simplifyGraph?: boolean;
+    onToggleSimplifyGraph?: () => void;
   }
 
   let {
@@ -29,6 +35,10 @@
     onBranchFilterChange = () => {},
     headOffscreen = false,
     onJumpToHead = () => {},
+    showReflogCommits = false,
+    onToggleReflogCommits = () => {},
+    simplifyGraph = false,
+    onToggleSimplifyGraph = () => {},
   }: Props = $props();
 
   let query = $state('');
@@ -43,7 +53,15 @@
 
   const branchFilterActive = $derived(branchFilter.length > 0);
 
-  const hasHead = $derived(commitStore.headHash !== null);
+  // Reflog commits are only added to the unfiltered graph (#64), so while a
+  // filter is on the tooltip says why the toggle has no visible effect.
+  const reflogTooltip = $derived(
+    (showReflogCommits ? t('search.hideReflogCommits') : t('search.showReflogCommits'))
+      + (showReflogCommits && (filterActive || branchFilterActive) ? ` (${t('search.reflogFiltered')})` : ''),
+  );
+
+  // A HEAD folded away (#95) still counts: the jump unhides it first.
+  const hasHead = $derived(commitStore.headHash !== null || commitStore.hiddenHashes.has(branchStore.head.hash));
 
   const localBranches = $derived(
     (remoteFilter.length === 0 || remoteFilter.includes('local'))
@@ -250,6 +268,29 @@
     use:tooltip={t('search.jumpToHead')}
   >
     <i class="codicon codicon-location"></i>
+  </button>
+
+  <button
+    class="head-btn reflog-btn"
+    class:active={showReflogCommits}
+    aria-pressed={showReflogCommits}
+    onclick={() => onToggleReflogCommits()}
+    aria-label={reflogTooltip}
+    use:tooltip={reflogTooltip}
+  >
+    <i class="codicon codicon-history"></i>
+  </button>
+
+  <button
+    class="head-btn simplify-btn"
+    class:active={simplifyGraph}
+    aria-pressed={simplifyGraph}
+    disabled={uiStore.pinnedHash !== null}
+    onclick={() => onToggleSimplifyGraph()}
+    aria-label={simplifyGraph ? t('search.showFullGraph') : t('search.simplifyGraph')}
+    use:tooltip={simplifyGraph ? t('search.showFullGraph') : t('search.simplifyGraph')}
+  >
+    <i class="codicon {simplifyGraph ? 'codicon-unfold' : 'codicon-fold'}"></i>
   </button>
 
   <div class="filter-wrap">

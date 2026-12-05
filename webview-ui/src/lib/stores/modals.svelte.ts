@@ -63,6 +63,11 @@ class ModalStore {
   openStashRename(index: number, message: string) { this.stashRename = { show: true, index, message }; }
   closeStashRename() { this.stashRename = { show: false, index: 0, message: '' }; }
 
+  // ── Manage Remotes ──
+  manageRemotes = $state({ show: false });
+  openManageRemotes() { this.manageRemotes = { show: true }; }
+  closeManageRemotes() { this.manageRemotes = { show: false }; }
+
   // ── Stash Save ──
   stashSave = $state({ show: false });
   openStashSave() { this.stashSave = { show: true }; }
@@ -149,7 +154,7 @@ class ModalStore {
     'deleteBranch', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
-    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'interactiveRebase',
+    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'interactiveRebase', 'manageRemotes',
   ] as const;
 
   get anyOpen(): boolean {
@@ -226,6 +231,7 @@ class ModalStore {
     this.closeFlowFinish();
     this.closePushTag();
     this.closeInteractiveRebase();
+    this.closeManageRemotes();
     this.closeDragAction();
   }
 }

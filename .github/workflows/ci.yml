@@ -14,12 +14,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node-version: [20, 22]
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # git-flow is required for the Git Flow integration tests
       # (submodule-lfs-flow.integration.test.ts). Without it those tests
@@ -28,10 +24,13 @@ jobs:
       - name: Install git-flow
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends git-flow
 
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      # The extension runs on VS Code's bundled Node (esbuild targets node18 for
+      # older VS Code), so CI Node only hosts the toolchain and tests: use the
+      # version current VS Code ships.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -53,8 +52,7 @@ jobs:
         run: npx vitest run --coverage
 
       - name: Upload coverage to Codecov
-        if: matrix.node-version == 22
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: ./coverage/lcov.info
           fail_ci_if_error: false
@@ -64,9 +62,10 @@ jobs:
       # history. `if: always()` so failed runs still upload (the failures are
       # the most interesting data points).
       - name: Upload test results to Codecov
-        if: always() && matrix.node-version == 22
-        uses: codecov/test-results-action@v1
+        if: always()
+        uses: codecov/codecov-action@v7
         with:
+          report_type: test_results
           files: ./test-results.xml
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}

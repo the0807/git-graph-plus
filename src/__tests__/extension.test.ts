@@ -53,8 +53,10 @@ vi.mock('../panels/MainPanel', () => ({
     static currentPanel: unknown = undefined;
     static setExtraEnv = vi.fn();
     static setAvatarCacheDir = vi.fn();
+    static setGlobalState = vi.fn();
     static createOrShow = vi.fn();
     static showModalWithPanel = vi.fn();
+    static revealInGraph = vi.fn();
     static onSidebarRefresh: unknown = null;
     static onRepoChange: unknown = null;
   },
@@ -158,5 +160,29 @@ describe('activate', () => {
       modal: 'addWorktree',
       defaultPath: '/repos/project.worktrees',
     });
+  });
+});
+
+describe('gitGraphPlus.showStashInGraph', () => {
+  it('reveals the clicked stash in the graph for the active repo', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    const ctx = makeContext();
+    activate(ctx);
+
+    await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0, hash: 'abc123' }, index: 0 });
+
+    const { MainPanel } = await import('../panels/MainPanel');
+    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'abc123');
+  });
+
+  it('does nothing for a stash without a hash', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    activate(makeContext());
+    const { MainPanel } = await import('../panels/MainPanel');
+    vi.mocked(MainPanel.revealInGraph).mockClear();
+
+    await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0 }, index: 0 });
+
+    expect(MainPanel.revealInGraph).not.toHaveBeenCalled();
   });
 });

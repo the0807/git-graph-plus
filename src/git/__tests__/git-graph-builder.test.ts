@@ -428,3 +428,114 @@ describe('buildFullGraph branch color override', () => {
     expect(full.paths.some(p => p.colorOverride === '#00FF00')).toBe(true);
   });
 });
+
+describe('buildFullGraph lane sliding (#84)', () => {
+  // s1..s3 open three lanes that all end at x; the long rail (l) sits to their
+  // right and keeps running down to p, so it must slide left once they end.
+  const commits = [
+    makeCommit('s1', ['x']),
+    makeCommit('s2', ['x']),
+    makeCommit('s3', ['x']),
+    makeCommit('l', ['p']),
+    makeCommit('x', ['c1']),
+    makeCommit('c1', ['c2']),
+    makeCommit('c2', ['p']),
+    makeCommit('p', []),
+  ];
+
+  it('slides a passing rail left at most one lane per row', () => {
+    const full = buildFullGraph(commits);
+    const rail = full.paths[3].points;
+    // The final segment is the rail ending into p, not a slide: skip it.
+    for (let i = 1; i < rail.length - 1; i++) {
+      const dx = rail[i - 1].x - rail[i].x;
+      const dy = rail[i].y - rail[i - 1].y;
+      expect(dx).toBeLessThanOrEqual(12 * dy);
+    }
+    expect(rail[0].x).toBe(46);
+    expect(rail[rail.length - 2].x).toBe(22);
+  });
+
+  it('draws a multi-row slide as a single segment', () => {
+    const full = buildFullGraph(commits);
+    const rail = full.paths[3].points;
+    // Slides 46 → 34 → 22 over rows 4-5, kept as one segment (no midpoint at 34).
+    expect(rail.some(p => p.x === 34)).toBe(false);
+    const start = rail.findIndex(p => p.x === 46 && p.y === 4);
+    expect(rail[start + 1]).toEqual({ x: 22, y: 6 });
+  });
+});
+
+describe('buildFullGraph fold flags', () => {
+  it('sets dot.fold from foldState', () => {
+    const commits = [makeCommit('M', ['m1']), makeCommit('m1')];
+    const full = buildFullGraph(commits, [], undefined, { foldState: new Map([['M', 'collapsed' as const]]) });
+    expect(full.dots[0].fold).toBe('collapsed');
+    expect(full.dots[1].fold).toBeUndefined();
+  });
+
+  it('output is unchanged when options are omitted', () => {
+    const commits = [makeCommit('M', ['m1', 'f1']), makeCommit('f1', ['m1']), makeCommit('m1')];
+    expect(buildFullGraph(commits, [], undefined, {})).toEqual(buildFullGraph(commits, []));
+  });
+
+  it('never emits dashed segments', () => {
+    const commits = [makeCommit('a', ['c']), makeCommit('c', ['d']), makeCommit('d')];
+    const full = buildFullGraph(commits, [], undefined, {});
+    expect(full.paths).toHaveLength(1);
+    expect(JSON.stringify(full)).not.toContain('dashed');
+  });
+});
+
+describe('buildFullGraph reflog-only commits (#64)', () => {
+  const ghost = (hash: string, parents: string[]): Commit => ({ ...makeCommit(hash, parents), unreachable: true });
+
+  it('flags reflog-only dots and leaves the rest alone', () => {
+    const commits = [ghost('x2', ['x1']), ghost('x1', ['b']), makeCommit('a', ['b']), makeCommit('b', [])];
+    const full = buildFullGraph(commits);
+    expect(full.dots.map(d => d.unreachable === true)).toEqual([true, true, false, false]);
+  });
+
+  it('splits a rail at its first reachable commit', () => {
+    // x is newest, so its rail owns lane 0 and carries on into b once it gets
+    // there; a's rail joins it. Only the x → b stretch is reflog-only.
+    const commits = [ghost('x', ['b']), makeCommit('a', ['b']), makeCommit('b', ['c']), makeCommit('c', [])];
+    const full = buildFullGraph(commits);
+    const gray = full.paths.filter(p => p.unreachable);
+    expect(gray).toHaveLength(1);
+    const ys = gray[0].points.map(p => p.y);
+    expect(Math.min(...ys)).toBe(0.5);
+    expect(Math.max(...ys)).toBe(2.5);
+    // The rail continues from b's row as a normal path, same color.
+    const cont = full.paths.find(p => !p.unreachable && p.points[0].y === 2.5);
+    expect(cont).toBeDefined();
+    expect(cont!.color).toBe(gray[0].color);
+    expect(cont!.points[0]).toEqual(gray[0].points[gray[0].points.length - 1]);
+  });
+
+  it('keeps a reflog-only rail that ends into another rail gray to the end', () => {
+    const commits = [makeCommit('a', ['b']), ghost('x', ['b']), makeCommit('b', [])];
+    const full = buildFullGraph(commits);
+    expect(full.paths.filter(p => p.unreachable)).toHaveLength(1);
+    expect(full.paths.filter(p => !p.unreachable)).toHaveLength(1);
+  });
+
+  it('flags merge links and merge-parent rails of reflog-only merges', () => {
+    const commits = [
+      makeCommit('m', ['b', 'f']),
+      ghost('xm', ['b', 'f']),
+      makeCommit('b', ['r']),
+      makeCommit('f', ['r']),
+      makeCommit('r', []),
+    ];
+    const full = buildFullGraph(commits);
+    // xm's second parent f already has m's rail, so it links in: gray.
+    expect(full.links).toHaveLength(1);
+    expect(full.links[0].unreachable).toBe(true);
+  });
+
+  it('marks nothing when there are no reflog-only commits', () => {
+    const commits = [makeCommit('a', ['b']), makeCommit('b', [])];
+    expect(JSON.stringify(buildFullGraph(commits))).not.toContain('unreachable');
+  });
+});

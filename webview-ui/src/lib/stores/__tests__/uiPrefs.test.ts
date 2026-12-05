@@ -1,0 +1,87 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+// Hoist the postMessage spy so the vi.mock factory can reference it.
+const { postMessageMock } = vi.hoisted(() => ({ postMessageMock: vi.fn() }));
+
+// Mock the vscode-api module so getState/setState hit an in-memory store.
+let state: Record<string, unknown> = {};
+vi.mock('../../vscode-api', () => ({
+  getVsCodeApi: () => ({
+    postMessage: postMessageMock,
+    getState: () => state,
+    setState: (s: Record<string, unknown>) => { state = s; },
+  }),
+}));
+
+describe('uiPrefs', () => {
+  beforeEach(() => {
+    state = {};
+    postMessageMock.mockClear();
+    vi.resetModules();
+  });
+
+  it('defaults to inline diff mode and tree view', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    expect(p.diffMode).toBe('inline');
+    expect(p.fileViewMode).toBe('tree');
+    expect(p.fileSortKey).toBe('path');
+  });
+
+  it('setFileSortKey persists and posts setUiPref', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.setFileSortKey('status');
+    expect(p.fileSortKey).toBe('status');
+    expect(state).toMatchObject({ uiPrefs: { fileSortKey: 'status' } });
+    expect(postMessageMock).toHaveBeenCalledWith({ type: 'setUiPref', payload: { fileSortKey: 'status' } });
+  });
+
+  it('hydrate applies fileSortKey and falls back to path when absent', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'name' });
+    expect(p.fileSortKey).toBe('name');
+    p.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
+    expect(p.fileSortKey).toBe('path');
+  });
+
+  it('persists diffMode to vscode state', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.setDiffMode('side-by-side');
+    expect(state).toMatchObject({ uiPrefs: { diffMode: 'side-by-side' } });
+  });
+
+  it('restores persisted values on init', async () => {
+    state = { uiPrefs: { diffMode: 'side-by-side', fileViewMode: 'list' } };
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    expect(p.diffMode).toBe('side-by-side');
+    expect(p.fileViewMode).toBe('list');
+  });
+
+  it('merges without clobbering other state keys', async () => {
+    state = { someOther: 42 };
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.setFileViewMode('list');
+    expect(state).toMatchObject({ someOther: 42, uiPrefs: { fileViewMode: 'list' } });
+  });
+
+  it('setDiffMode posts setUiPref to extension', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.setDiffMode('side-by-side');
+    expect(postMessageMock).toHaveBeenCalledWith({ type: 'setUiPref', payload: { diffMode: 'side-by-side' } });
+  });
+
+  it('hydrate updates state without posting to extension', async () => {
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    p.hydrate({ diffMode: 'side-by-side', fileViewMode: 'list' });
+    expect(p.diffMode).toBe('side-by-side');
+    expect(p.fileViewMode).toBe('list');
+    expect(postMessageMock).not.toHaveBeenCalled();
+  });
+});

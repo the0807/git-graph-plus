@@ -42,3 +42,10 @@ export const i18n = new I18n();
 export function t(key: string, params?: Record<string, string | number>): string {
   return i18n.t(key, params);
 }
+
+/** Apply the locale the extension baked into `<html lang>` before the first
+ *  render, so the UI doesn't flash English until the setLocale message lands. */
+export function initLocaleFromDocument(doc: Document = document): void {
+  const lang = doc.documentElement.lang;
+  if (lang) i18n.setLocale(lang);
+}

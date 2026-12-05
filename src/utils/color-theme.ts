@@ -1,0 +1,100 @@
+import * as path from 'path';
+import { parse as parseJsonc } from 'jsonc-parser';
+
+// Read the user's VS Code color theme so the diff view highlights code with the
+// same token colors as the editor (issue #60). Pure: no vscode import; the
+// caller injects the extension list and a file reader.
+
+export interface SyntaxTheme {
+  name: string;
+  type: 'light' | 'dark';
+  colors: Record<string, string>;
+  tokenColors: unknown[];
+}
+
+type ThemeContribution = { id?: string; label?: string; uiTheme?: string; path: string };
+/** vscode.Extension's packageJSON is untyped; we read contributes.themes. */
+interface ThemeExtension { extensionPath: string; packageJSON: unknown }
+
+function themeType(uiTheme: string | undefined): 'light' | 'dark' {
+  return uiTheme === 'vs' || uiTheme === 'hc-light' ? 'light' : 'dark';
+}
+
+/** Locate `workbench.colorTheme` (matched by contribution id, then label). */
+export function findColorTheme(
+  themeId: string | undefined,
+  extensions: readonly ThemeExtension[],
+): { manifest: string; type: 'light' | 'dark' } | null {
+  if (!themeId) return null;
+  // Older settings hold built-in themes as "Default Dark Modern"; their ids are
+  // now "Dark Modern".
+  const wanted = [themeId, themeId.replace(/^Default /, '')];
+  for (const name of wanted) {
+    for (const key of ['id', 'label'] as const) {
+      for (const ext of extensions) {
+        const themes = (ext.packageJSON as { contributes?: { themes?: ThemeContribution[] } } | undefined)?.contributes?.themes;
+        const t = Array.isArray(themes) ? themes.find(c => c?.[key] === name && typeof c.path === 'string') : undefined;
+        if (t) return { manifest: path.join(ext.extensionPath, t.path), type: themeType(t.uiTheme) };
+      }
+    }
+  }
+  return null;
+}
+
+type ThemeDoc = { name?: string; include?: string; colors?: Record<string, string>; tokenColors?: unknown };
+
+async function readJsonc(file: string, readFile: (p: string) => Promise<string>): Promise<unknown> {
+  return parseJsonc(await readFile(file), [], { allowTrailingComma: true });
+}
+
+async function readTokenColors(
+  value: unknown,
+  dir: string,
+  readFile: (p: string) => Promise<string>,
+): Promise<unknown[] | null> {
+  if (value === undefined) return [];
+  if (Array.isArray(value)) return value;
+  // A path: JSON is supported; a .tmTheme plist is not.
+  if (typeof value === 'string' && value.toLowerCase().endsWith('.json')) {
+    const doc = await readJsonc(path.resolve(dir, value), readFile) as { tokenColors?: unknown } | unknown[];
+    if (Array.isArray(doc)) return doc;
+    return Array.isArray(doc?.tokenColors) ? doc.tokenColors : null;
+  }
+  return null;
+}
+
+async function loadMerged(
+  file: string,
+  readFile: (p: string) => Promise<string>,
+  depth: number,
+): Promise<{ name?: string; colors: Record<string, string>; tokenColors: unknown[] } | null> {
+  if (depth > 10) return null;
+  const doc = await readJsonc(file, readFile) as ThemeDoc | undefined;
+  if (!doc || typeof doc !== 'object') return null;
+  const dir = path.dirname(file);
+  const base = doc.include ? await loadMerged(path.resolve(dir, doc.include), readFile, depth + 1) : null;
+  if (doc.include && !base) return null;
+  const own = await readTokenColors(doc.tokenColors, dir, readFile);
+  if (!own) return null;
+  return {
+    name: doc.name ?? base?.name,
+    colors: { ...(base?.colors ?? {}), ...(doc.colors ?? {}) },
+    tokenColors: [...(base?.tokenColors ?? []), ...own],
+  };
+}
+
+/** Load a theme with its `include` chain merged (parent first). Null when any
+ *  part is missing or uses an unsupported format, so callers can fall back. */
+export async function loadColorTheme(
+  manifest: string,
+  type: 'light' | 'dark',
+  readFile: (p: string) => Promise<string>,
+): Promise<SyntaxTheme | null> {
+  try {
+    const merged = await loadMerged(manifest, readFile, 0);
+    if (!merged) return null;
+    return { name: merged.name ?? path.basename(manifest), type, colors: merged.colors, tokenColors: merged.tokenColors };
+  } catch {
+    return null;
+  }
+}

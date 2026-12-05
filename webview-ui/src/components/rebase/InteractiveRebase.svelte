@@ -24,6 +24,8 @@
     subject: string;
     body: string;
     newMessage?: string;
+    /** From an `amend!` commit: replaces the group's message (git `fixup -C`). */
+    amendMessage?: string;
   }
 
   let todos = $state<TodoEntry[]>([]);
@@ -93,13 +95,16 @@
   }
 
   function squashGroupMessage(startIndex: number): string {
-    const parts: string[] = [];
+    let parts: string[] = [];
     let i = startIndex;
     parts.push(fullMessage(todos[i]));
     i++;
     while (i < todos.length && (todos[i].action === 'squash' || todos[i].action === 'fixup')) {
       if (todos[i].action === 'squash') {
         parts.push(fullMessage(todos[i]));
+      } else if (todos[i].amendMessage) {
+        // amend! (git `fixup -C`): its message replaces everything so far.
+        parts = [todos[i].amendMessage!];
       }
       i++;
     }

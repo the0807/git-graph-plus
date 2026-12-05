@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   parseRemoteHost,
+  remoteUrlToRepositoryWebUrl,
   buildBuiltinRules,
   resolveCommitLinkRules,
   type LinkRule,
@@ -33,6 +34,25 @@ describe('parseRemoteHost', () => {
   });
 });
 
+describe('remoteUrlToRepositoryWebUrl', () => {
+  it('converts ssh shorthand to an https repository URL', () => {
+    expect(remoteUrlToRepositoryWebUrl('git@github.com:owner/repo.git')).toBe('https://github.com/owner/repo');
+  });
+
+  it('converts https remote URLs and strips the trailing .git suffix', () => {
+    expect(remoteUrlToRepositoryWebUrl('https://github.com/owner/repo.git')).toBe('https://github.com/owner/repo');
+  });
+
+  it('keeps nested owner/group paths', () => {
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@gitlab.com/group/subgroup/repo.git')).toBe('https://gitlab.com/group/subgroup/repo');
+  });
+
+  it('returns null for an unparseable remote URL', () => {
+    expect(remoteUrlToRepositoryWebUrl('not a url')).toBeNull();
+    expect(remoteUrlToRepositoryWebUrl(null)).toBeNull();
+  });
+});
+
 describe('buildBuiltinRules', () => {
   it('builds github issue rule plus the always-on MR rule', () => {
     expect(buildBuiltinRules('git@github.com:owner/repo.git')).toEqual<LinkRule[]>([
@@ -45,6 +65,15 @@ describe('buildBuiltinRules', () => {
       { pattern: '!(\\d+)', url: 'https://gitlab.com/grp/proj/-/merge_requests/$1' },
       { pattern: '#(\\d+)', url: 'https://gitlab.com/grp/proj/-/issues/$1' },
     ]);
+  });
+  it('builds gitlab issue + MR rules for a self-hosted host named gitlab', () => {
+    expect(buildBuiltinRules('git@gitlab.company.com:grp/sub/proj.git')).toEqual<LinkRule[]>([
+      { pattern: '!(\\d+)', url: 'https://gitlab.company.com/grp/sub/proj/-/merge_requests/$1' },
+      { pattern: '#(\\d+)', url: 'https://gitlab.company.com/grp/sub/proj/-/issues/$1' },
+    ]);
+    expect(buildBuiltinRules('https://code.GitLab.example.org/grp/proj.git')).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://code.GitLab.example.org/grp/proj/-/issues/$1' },
+    );
   });
   it('builds only the MR rule for a self-hosted host (! is GitLab-only)', () => {
     expect(buildBuiltinRules('git@git.company.com:owner/repo.git')).toEqual<LinkRule[]>([
