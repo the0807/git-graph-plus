@@ -92,18 +92,20 @@ describe('applyAutosquash', () => {
     expect(result[0].action).toBe('pick');
   });
 
-  it('folds an amend! commit in as fixup and rewords the target with its body', () => {
+  it('folds an amend! commit in as fixup carrying its body as the amend message', () => {
     const todos = [
       pick('a', 'Add feature'),
+      pick('c', 'Unrelated'),
       pick('b', 'amend! Add feature', 'Rewritten feature message'),
     ];
     const result = applyAutosquash(todos);
 
-    expect(view(result)).toEqual(['reword:a', 'fixup:b']);
-    expect(result[0].newMessage).toBe('Rewritten feature message');
+    expect(view(result)).toEqual(['pick:a', 'fixup:b', 'pick:c']);
+    expect(result[1].amendMessage).toBe('Rewritten feature message');
+    expect(result[0].newMessage).toBeUndefined();
   });
 
-  it('folds an amend! commit with an empty body in as a plain fixup (no reword)', () => {
+  it('folds an amend! commit with an empty body in as a plain fixup', () => {
     const todos = [
       pick('a', 'Add feature'),
       pick('b', 'amend! Add feature'),
@@ -111,6 +113,6 @@ describe('applyAutosquash', () => {
     const result = applyAutosquash(todos);
 
     expect(view(result)).toEqual(['pick:a', 'fixup:b']);
-    expect(result[0].newMessage).toBeUndefined();
+    expect(result[1].amendMessage).toBeUndefined();
   });
 });
