@@ -156,6 +156,10 @@ describe('MainPanel construction', () => {
     expect(H.panel!.webview).toBeDefined();
     expect(postedOfType('setLocale').length).toBeGreaterThan(0);
   });
+
+  it('posts the auto-load-history setting on init (default on)', () => {
+    expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
+  });
 });
 
 describe('MainPanel message routing', () => {
