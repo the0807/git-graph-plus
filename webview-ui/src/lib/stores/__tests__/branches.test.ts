@@ -59,6 +59,19 @@ describe('branchStore derived getters', () => {
     expect(branchStore.localBranches.map(b => b.name)).toEqual(['main', 'feature/login']);
   });
 
+  it('localBranches excludes git pseudo-branch entries like "(HEAD detached from …)" (#65)', () => {
+    branchStore.setData({
+      ...emptyData,
+      branches: [
+        makeBranch({ name: '(HEAD detached from 7e212fc)', current: true }),
+        makeBranch({ name: 'main' }),
+      ],
+    });
+    expect(branchStore.localBranches.map(b => b.name)).toEqual(['main']);
+    // The toolbar still reads the pseudo entry to render the detached state.
+    expect(branchStore.currentBranch?.name).toBe('(HEAD detached from 7e212fc)');
+  });
+
   it('remoteBranches includes only refs with a remote', () => {
     expect(branchStore.remoteBranches.map(b => b.remote)).toEqual(['origin', 'upstream']);
   });

@@ -297,6 +297,18 @@ describe('SearchBar — branch filter', () => {
     expect(items.some(t => t === 'origin/HEAD')).toBe(false);
   });
 
+  it('omits the detached-HEAD pseudo-branch from the branch list (#65)', async () => {
+    const detached: BranchInfo[] = [
+      { name: '(HEAD detached from 7e212fc)', current: true, ahead: 0, behind: 0, hash: 'h' },
+      ...branches.filter(b => !b.current),
+    ];
+    const { container } = render(SearchBar, { ...baseProps, branches: detached, remotes: ['origin'] });
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
+    const items = Array.from(container.querySelectorAll('.dd-item')).map(el => el.textContent?.trim());
+    expect(items.some(t => t?.includes('feature/login'))).toBe(true);
+    expect(items.some(t => t?.includes('HEAD detached'))).toBe(false);
+  });
+
   it('clicking a branch fires onBranchFilterChange', async () => {
     const onBranchFilterChange = vi.fn();
     const { container } = render(SearchBar, { ...baseProps, branches, onBranchFilterChange });
