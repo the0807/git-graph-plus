@@ -89,6 +89,36 @@ describe('App — message handling', () => {
     await waitFor(() => expect(uiStore.selectedCommitHash).toBeNull());
   });
 
+  it('exits fullscreen when a refresh drops the selected commit (issue #74)', async () => {
+    render(App);
+    uiStore.selectCommit('deadbeef');
+    uiStore.commitDetailFullscreen = true;
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('deadbeef'));
+
+    postMsg('logData', { commits: [], graph: [], hasMore: false, currentLimit: 100 });
+
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBeNull());
+    expect(uiStore.commitDetailFullscreen).toBe(false);
+  });
+
+  it('keeps the detail panel closed while the selected commit is not loaded (issue #74)', async () => {
+    // e.g. a parent link pointing outside the loaded range: the hash is
+    // selected but no commit for it exists in the store.
+    uiStore.selectCommit('notloaded');
+    const { container } = render(App);
+    await waitFor(() => expect(container.querySelector('.graph-area')).not.toBeNull());
+    expect(container.querySelector('.bottom-area')).toBeNull();
+    expect(container.querySelector('.resize-handle-h')).toBeNull();
+  });
+
+  it('shows the graph instead of a blank fullscreen pane when the selected commit is not loaded (issue #74)', async () => {
+    uiStore.selectCommit('notloaded');
+    uiStore.commitDetailFullscreen = true;
+    const { container } = render(App);
+    await waitFor(() => expect(container.querySelector('.graph-area')).not.toBeNull());
+    expect(container.querySelector('.bottom-area')).toBeNull();
+  });
+
   it('branchData updates branchStore', async () => {
     render(App);
     postMsg('branchData', {

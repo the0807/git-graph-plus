@@ -112,6 +112,15 @@ import AmendModal from './components/modals/AmendModal.svelte';
     document.documentElement.style.setProperty('--badge-bar-width', `${uiStore.badgeBarWidth}px`);
   });
 
+  // The detail panel opens only for a commit that is actually loaded. A hash
+  // can be selected before (or without) its commit being in the store, e.g. a
+  // parent link outside the loaded range; rendering the panel then would show
+  // an empty pane with no close button (issue #74).
+  let detailPanelOpen = $derived(
+    uiStore.showBottomPanel
+      && (uiStore.comparing || (!!uiStore.selectedCommitHash && !!commitStore.getCommit(uiStore.selectedCommitHash)))
+  );
+
   // After the graph is replaced (refresh, rebase, amend, filter change), the
   // previously selected commit may no longer exist in the new list. Clear such
   // stale selections so the bottom panel closes instead of staying open, empty,
@@ -120,13 +129,20 @@ import AmendModal from './components/modals/AmendModal.svelte';
     if (uiStore.multiSelectArmed) {
       const valid = uiStore.selectedCommitHashes.filter((h) => commitStore.getCommit(h));
       if (valid.length !== uiStore.selectedCommitHashes.length) {
-        if (valid.length === 0) uiStore.exitMultiSelect();
-        else uiStore.selectedCommitHashes = valid;
+        if (valid.length === 0) {
+          uiStore.exitMultiSelect();
+          uiStore.commitDetailFullscreen = false;
+        } else {
+          uiStore.selectedCommitHashes = valid;
+        }
       }
       return;
     }
     if (uiStore.selectedCommitHash && !commitStore.getCommit(uiStore.selectedCommitHash)) {
       uiStore.selectCommit(null);
+      // Like the close button / Esc: don't let the next selection reopen the
+      // panel straight into fullscreen.
+      uiStore.commitDetailFullscreen = false;
     }
   }
 
@@ -644,12 +660,12 @@ import AmendModal from './components/modals/AmendModal.svelte';
           }}
         />
       {/if}
-      {#if !uiStore.commitDetailFullscreen}
+      {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
           <CommitGraph {searchMatchedHashes} {searchNavigateHash} {revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
         </div>
       {/if}
-      {#if uiStore.showBottomPanel && (uiStore.selectedCommitHash || uiStore.comparing)}
+      {#if detailPanelOpen}
         {#if !uiStore.commitDetailFullscreen}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <div
