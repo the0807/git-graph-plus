@@ -486,3 +486,56 @@ describe('buildFullGraph fold flags', () => {
     expect(JSON.stringify(full)).not.toContain('dashed');
   });
 });
+
+describe('buildFullGraph reflog-only commits (#64)', () => {
+  const ghost = (hash: string, parents: string[]): Commit => ({ ...makeCommit(hash, parents), unreachable: true });
+
+  it('flags reflog-only dots and leaves the rest alone', () => {
+    const commits = [ghost('x2', ['x1']), ghost('x1', ['b']), makeCommit('a', ['b']), makeCommit('b', [])];
+    const full = buildFullGraph(commits);
+    expect(full.dots.map(d => d.unreachable === true)).toEqual([true, true, false, false]);
+  });
+
+  it('splits a rail at its first reachable commit', () => {
+    // x is newest, so its rail owns lane 0 and carries on into b once it gets
+    // there; a's rail joins it. Only the x → b stretch is reflog-only.
+    const commits = [ghost('x', ['b']), makeCommit('a', ['b']), makeCommit('b', ['c']), makeCommit('c', [])];
+    const full = buildFullGraph(commits);
+    const gray = full.paths.filter(p => p.unreachable);
+    expect(gray).toHaveLength(1);
+    const ys = gray[0].points.map(p => p.y);
+    expect(Math.min(...ys)).toBe(0.5);
+    expect(Math.max(...ys)).toBe(2.5);
+    // The rail continues from b's row as a normal path, same color.
+    const cont = full.paths.find(p => !p.unreachable && p.points[0].y === 2.5);
+    expect(cont).toBeDefined();
+    expect(cont!.color).toBe(gray[0].color);
+    expect(cont!.points[0]).toEqual(gray[0].points[gray[0].points.length - 1]);
+  });
+
+  it('keeps a reflog-only rail that ends into another rail gray to the end', () => {
+    const commits = [makeCommit('a', ['b']), ghost('x', ['b']), makeCommit('b', [])];
+    const full = buildFullGraph(commits);
+    expect(full.paths.filter(p => p.unreachable)).toHaveLength(1);
+    expect(full.paths.filter(p => !p.unreachable)).toHaveLength(1);
+  });
+
+  it('flags merge links and merge-parent rails of reflog-only merges', () => {
+    const commits = [
+      makeCommit('m', ['b', 'f']),
+      ghost('xm', ['b', 'f']),
+      makeCommit('b', ['r']),
+      makeCommit('f', ['r']),
+      makeCommit('r', []),
+    ];
+    const full = buildFullGraph(commits);
+    // xm's second parent f already has m's rail, so it links in: gray.
+    expect(full.links).toHaveLength(1);
+    expect(full.links[0].unreachable).toBe(true);
+  });
+
+  it('marks nothing when there are no reflog-only commits', () => {
+    const commits = [makeCommit('a', ['b']), makeCommit('b', [])];
+    expect(JSON.stringify(buildFullGraph(commits))).not.toContain('unreachable');
+  });
+});

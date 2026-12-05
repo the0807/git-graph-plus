@@ -53,6 +53,7 @@ export interface GraphPathData {
   points: Array<{ x: number; y: number }>;
   color: number;
   colorOverride?: string;
+  unreachable?: boolean;
 }
 
 export interface GraphLinkData {
@@ -61,6 +62,7 @@ export interface GraphLinkData {
   end: { x: number; y: number };
   color: number;
   colorOverride?: string;
+  unreachable?: boolean;
 }
 
 export interface GraphDotData {
@@ -68,6 +70,7 @@ export interface GraphDotData {
   color: number;
   colorOverride?: string;
   type: 'default' | 'head' | 'merge' | 'remote-tip';
+  unreachable?: boolean;
 }
 
 export interface CommitGraphData {

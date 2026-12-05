@@ -16,6 +16,8 @@ export interface GraphPath {
   points: Array<{ x: number; y: number }>;
   color: number;
   colorOverride?: string;
+  /** Reflog-only segment (#64): drawn as a gray line. */
+  unreachable?: boolean;
 }
 
 export interface GraphLink {
@@ -24,6 +26,8 @@ export interface GraphLink {
   end: { x: number; y: number };
   color: number;
   colorOverride?: string;
+  /** Leaves a reflog-only commit (#64). */
+  unreachable?: boolean;
 }
 
 export interface GraphDot {
@@ -35,6 +39,8 @@ export interface GraphDot {
   remoteTip: boolean;
   /** Set on merges that can be folded. */
   fold?: FoldState;
+  /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
+  unreachable?: boolean;
 }
 
 export interface BuildGraphOptions {
@@ -116,6 +122,22 @@ class PathHelper {
     }
     this.lastX = x;
     this.lastY = y;
+  }
+
+  /**
+   * Continue the rail as a fresh path from its current point. Used where a
+   * reflog-only rail (#64) reaches its first reachable commit: the part above
+   * is drawn gray, the rest like any other rail.
+   */
+  restart(): GraphPath {
+    // A straight run leaves no point behind, so close the old path here first.
+    this.add(this.lastX, this.lastY);
+    const { color, colorOverride } = this.path;
+    this.path = { points: [{ x: this.lastX, y: this.lastY }], color };
+    if (colorOverride !== undefined) this.path.colorOverride = colorOverride;
+    this.endY = this.lastY;
+    this.slideEnd = null;
+    return this.path;
   }
 
   /** Path ends at this row */
@@ -367,6 +389,9 @@ export function buildFullGraph(
             major.next = commit.parents[0];
             trackNext(major);
             major.goto(offsetX, offsetY, HALF_H);
+            // Nothing reachable has a reflog-only parent, so a rail only ever
+            // turns from reflog-only to reachable, at its first reachable commit.
+            if (major.path.unreachable && !commit.unreachable) result.paths.push(major.restart());
           } else {
             major.end(offsetX, offsetY, HALF_H);
             ended.push(l);
@@ -398,6 +423,7 @@ export function buildFullGraph(
       offsetX += UNIT_W;
       if (commit.parents.length > 0) {
         major = new PathHelper(commit.parents[0], pickColor(unsolved, colorOverflow), { x: offsetX, y: offsetY });
+        if (commit.unreachable) major.path.unreachable = true;
         unsolved.push(major);
         trackNext(major);
         result.paths.push(major.path);
@@ -424,6 +450,7 @@ export function buildFullGraph(
     const dot: GraphDot = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType, localOnly: isLocalOnly, remoteTip: isRemoteOnly };
     const fold = options.foldState?.get(commit.hash);
     if (fold) dot.fold = fold;
+    if (commit.unreachable) dot.unreachable = true;
     result.dots.push(dot);
     dotPaths.push(major);
 
@@ -435,17 +462,20 @@ export function buildFullGraph(
 
         if (parent) {
           // Existing path → create link
-          result.links.push({
+          const link: GraphLink = {
             start: position,
             end: { x: parent.lastX, y: offsetY + HALF_H },
             control: { x: parent.lastX, y: position.y },
             color: parent.path.color,
             colorOverride: parent.path.colorOverride,
-          });
+          };
+          if (commit.unreachable) link.unreachable = true;
+          result.links.push(link);
         } else {
           // New path for merge parent
           offsetX += UNIT_W;
           const l = new PathHelper(parentHash, pickColor(unsolved, colorOverflow), position, { x: offsetX, y: position.y + HALF_H });
+          if (commit.unreachable) l.path.unreachable = true;
           unsolved.push(l);
           trackNext(l);
           result.paths.push(l.path);

@@ -54,6 +54,8 @@ export interface GraphPathData {
   points: Array<{ x: number; y: number }>;
   color: number;
   colorOverride?: string;
+  /** Reflog-only segment (#64): drawn as a gray line. */
+  unreachable?: boolean;
 }
 
 export interface GraphLinkData {
@@ -62,6 +64,8 @@ export interface GraphLinkData {
   end: { x: number; y: number };
   color: number;
   colorOverride?: string;
+  /** Leaves a reflog-only commit (#64). */
+  unreachable?: boolean;
 }
 
 export interface GraphDotData {
@@ -73,6 +77,8 @@ export interface GraphDotData {
   remoteTip: boolean;
   /** Set on merges that can be folded. */
   fold?: 'collapsed' | 'expanded';
+  /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
+  unreachable?: boolean;
 }
 
 export interface CommitGraphData {

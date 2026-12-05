@@ -374,6 +374,10 @@
 
 
   const ROW_HEIGHT = 30;
+  // Reflog-only commits (#64): gray rails and the uncommitted node's dashed
+  // gray ring, so they read as history no ref holds any more.
+  const UNREACHABLE_COLOR = '#888888';
+  const UNREACHABLE_DASH = '3 2';
   // Rows of breathing room kept between the selection and the viewport edge when
   // stepping with the arrow keys, so context above/below the selection stays visible.
   const KEYBOARD_NAV_SCROLL_MARGIN_ROWS = 3;
@@ -562,11 +566,12 @@
   let pathDs = $derived(displayPaths.map(p => buildPathD(p.points)));
 
   let visiblePaths = $derived.by(() => {
-    const out: Array<{ color: number; colorOverride?: string; d: string }> = [];
+    const out: Array<{ color: number; colorOverride?: string; unreachable?: boolean; d: string }> = [];
     for (let i = 0; i < displayPaths.length; i++) {
       const b = pathBounds[i];
       if (b.maxY >= startIndex && b.minY <= endIndex) {
-        out.push({ color: displayPaths[i].color, colorOverride: displayPaths[i].colorOverride, d: pathDs[i] });
+        const p = displayPaths[i];
+        out.push({ color: p.color, colorOverride: p.colorOverride, unreachable: p.unreachable, d: pathDs[i] });
       }
     }
     return out;
@@ -1518,7 +1523,10 @@
         <!-- Paths: continuous branch lines -->
         {#each visiblePaths as path}
           {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
-          {#if path.d}
+          {#if path.d && path.unreachable}
+            <!-- Reflog-only stretch (#64): gray, no glow -->
+            <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" />
+          {:else if path.d}
             <path d={path.d} fill="none" stroke={pathColor} stroke-width="5" opacity="0.07" stroke-linecap="round" />
             <path d={path.d} fill="none" stroke={pathColor} stroke-width="2" opacity="0.85" stroke-linecap="round" />
           {/if}
@@ -1533,24 +1541,31 @@
           {@const cy = link.control.y * ROW_HEIGHT}
           {@const ex = laneX(link.end.x)}
           {@const ey = link.end.y * ROW_HEIGHT}
-          <path
-            d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
-            fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round"
-          />
-          <path
-            d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
-            fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round"
-          />
+          {#if link.unreachable}
+            <path
+              d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
+              fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round"
+            />
+          {:else}
+            <path
+              d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
+              fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round"
+            />
+            <path
+              d="M {sx} {sy} Q {cx} {cy}, {ex} {ey}"
+              fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round"
+            />
+          {/if}
         {/each}
 
         <!-- Dots: commit nodes -->
         {#each visibleDots as dot, i}
-          {@const dotColor = resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
+          {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
           {@const dx = laneX(dot.center.x)}
           {@const dy = dot.center.y * ROW_HEIGHT}
           {@const dotCommit = displayCommits[startIndex + i]}
           {#if dotCommit?.hash === 'UNCOMMITTED'}
-            <circle cx={dx} cy={dy} r={5} fill="none" stroke="#888888" stroke-width="1.5" stroke-dasharray="3 2" />
+            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
           {:else if dot.fold}
             <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
             <circle cx={dx} cy={dy} r={5.5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
@@ -1561,6 +1576,9 @@
                 : `M ${dx - 2.5} ${dy - 1.25} L ${dx} ${dy + 1.25} L ${dx + 2.5} ${dy - 1.25}`}
               fill="none" stroke={dotColor} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
             />
+          {:else if dot.unreachable}
+            <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
+            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
           {:else if dot.type === 'head'}
             <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="2" />
           {:else if dot.type === 'merge'}
