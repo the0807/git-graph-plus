@@ -4,7 +4,7 @@ import App from '../App.svelte';
 import { i18n } from '../lib/i18n/index.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
-import { uiStore } from '../lib/stores/ui.svelte';
+import { uiStore, BOTTOM_PANEL_DEFAULT_RATIO } from '../lib/stores/ui.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 
 function postMsg(type: string, payload?: unknown) {
@@ -22,14 +22,18 @@ function resetStores() {
   branchStore.worktrees = [];
   uiStore.viewMode = 'graph';
   uiStore.selectedCommitHash = null;
+  uiStore.pinnedHash = null;
+  uiStore.detailsTabRequest = null;
   uiStore.comparing = false;
   uiStore.commitDetailFullscreen = false;
   uiStore.showBottomPanel = true;
+  uiStore.bottomPanelRatio = BOTTOM_PANEL_DEFAULT_RATIO;
   uiStore.commitFileSelected = false;
   uiStore.repos = [];
   uiStore.activeRepo = '';
   uiStore.operating = null;
   uiStore.badgeBarWidth = 4;
+  uiStore.autoLoadHistory = false;
   uiStore.setError(null);
   // modalStore is a singleton across tests; one stuck open modal will render
   // through every subsequent App mount and break unrelated assertions.
@@ -51,12 +55,13 @@ afterEach(() => {
 });
 
 describe('App — initial requests', () => {
-  it('posts getLog, getBranches, and checkFlowStatus on mount', async () => {
+  it('posts getLog, getBranches, getRepoList, and checkFlowStatus on mount', async () => {
     render(App);
     await waitFor(() => {
       const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
       expect(types).toContain('getLog');
       expect(types).toContain('getBranches');
+      expect(types).toContain('getRepoList');
       expect(types).toContain('checkFlowStatus');
     });
   });
@@ -116,6 +121,18 @@ describe('App — message handling', () => {
     });
   });
 
+  it('setAutoLoadHistory updates uiStore.autoLoadHistory', async () => {
+    render(App);
+    postMsg('setAutoLoadHistory', { enabled: true });
+    await waitFor(() => {
+      expect(uiStore.autoLoadHistory).toBe(true);
+    });
+    postMsg('setAutoLoadHistory', { enabled: false });
+    await waitFor(() => {
+      expect(uiStore.autoLoadHistory).toBe(false);
+    });
+  });
+
   it('repoList populates uiStore.repos and activeRepo', async () => {
     render(App);
     postMsg('repoList', {
@@ -170,6 +187,19 @@ describe('App — message handling', () => {
     });
     await waitFor(() => {
       expect(container.querySelector('.conflict-banner')).not.toBeNull();
+    });
+  });
+
+  it('conflict keeps the search bar visible (issue #69)', async () => {
+    const { container } = render(App);
+    await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
+    postMsg('conflictData', {
+      operation: 'rebase',
+      files: [{ path: 'a.ts', resolved: false }],
+    });
+    await waitFor(() => {
+      expect(container.querySelector('.conflict-banner')).not.toBeNull();
+      expect(container.querySelector('.search-input')).not.toBeNull();
     });
   });
 
@@ -460,6 +490,128 @@ describe('App — view mode rendering', () => {
     uiStore.viewMode = 'stats';
     await waitFor(() => {
       expect(container.querySelector('.stats-container')).not.toBeNull();
+    });
+  });
+});
+
+describe('App — reflog Show in Graph', () => {
+  function commitRow(hash: string) {
+    return {
+      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [], refs: [],
+      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
+    };
+  }
+
+  function deliverReflog(hash: string) {
+    postMsg('reflogData', {
+      entries: [{
+        hash,
+        shortHash: hash.slice(0, 7),
+        selector: 'HEAD@{0}',
+        message: 'commit: x',
+        date: new Date().toISOString(),
+        dangling: false,
+      }],
+      hasMore: false,
+    });
+  }
+
+  async function clickShowInGraph(container: HTMLElement) {
+    await waitFor(() => expect(container.querySelector('.reflog-row')).not.toBeNull());
+    await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
+    const item = await waitFor(() => {
+      const el = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
+        .find(b => /show in graph/i.test(b.textContent ?? ''));
+      expect(el).toBeDefined();
+      return el!;
+    });
+    await fireEvent.click(item);
+  }
+
+  it('loaded commit: switches to graph and selects it without posting revealCommitInGraph', async () => {
+    const { container } = render(App);
+    commitStore.commits = [commitRow('aaaaaaa1')] as never;
+    uiStore.viewMode = 'log';
+    await waitFor(() => expect(container.querySelector('.log-container')).not.toBeNull());
+    deliverReflog('aaaaaaa1');
+
+    globalThis.__postedMessages = [];
+    await clickShowInGraph(container);
+
+    await waitFor(() => {
+      expect(uiStore.viewMode).toBe('graph');
+      expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+    });
+    expect(globalThis.__postedMessages.some(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    )).toBe(false);
+  });
+
+  it('unloaded commit: switches to graph and posts revealCommitInGraph with the hash', async () => {
+    const { container } = render(App);
+    uiStore.viewMode = 'log';
+    await waitFor(() => expect(container.querySelector('.log-container')).not.toBeNull());
+    deliverReflog('deadbeef1234');
+
+    globalThis.__postedMessages = [];
+    await clickShowInGraph(container);
+
+    expect(uiStore.viewMode).toBe('graph');
+    const msg = globalThis.__postedMessages.find(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    ) as { data: { payload: { hash: string } } } | undefined;
+    expect(msg).toBeDefined();
+    expect(msg!.data.payload.hash).toBe('deadbeef1234');
+  });
+
+  it('logData with pinnedHash stores the pin, selects the commit, and shows the banner', async () => {
+    const { container } = render(App);
+    postMsg('logData', {
+      commits: [commitRow('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100,
+      pinnedHash: 'aaaaaaa1',
+    });
+    await waitFor(() => {
+      expect(uiStore.pinnedHash).toBe('aaaaaaa1');
+      expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+      expect(container.querySelector('.pinned-banner')).not.toBeNull();
+    });
+    expect(container.querySelector('.pinned-banner')!.textContent ?? '').toContain('aaaaaaa');
+  });
+
+  it('a later logData without pinnedHash clears the pin', async () => {
+    render(App);
+    postMsg('logData', { commits: [], graph: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
+    await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
+    postMsg('logData', { commits: [], graph: [], hasMore: false });
+    await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
+  });
+
+  it('a fullRefresh also clears the pin (refreshAll restores the normal graph)', async () => {
+    render(App);
+    postMsg('logData', { commits: [], graph: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
+    await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
+    postMsg('fullRefresh', {
+      logData: { commits: [], graph: [], hasMore: false, currentLimit: 50 },
+      branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [] },
+    });
+    await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
+  });
+
+  it('Clear dismisses the banner and posts getLog to restore the normal graph', async () => {
+    const { container } = render(App);
+    postMsg('logData', {
+      commits: [], graph: [], hasMore: false, currentLimit: 100, pinnedHash: 'aaaaaaa1',
+    });
+    await waitFor(() => expect(container.querySelector('.pinned-banner')).not.toBeNull());
+
+    globalThis.__postedMessages = [];
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.pinned-banner .banner-btn')!);
+
+    expect(uiStore.pinnedHash).toBeNull();
+    await waitFor(() => {
+      expect(globalThis.__postedMessages.some(
+        m => (m.data as { type?: string }).type === 'getLog'
+      )).toBe(true);
     });
   });
 });
@@ -1089,11 +1241,11 @@ describe('App — bottom panel resize handle', () => {
     const { container } = render(App);
     await waitFor(() => container.querySelector('.resize-handle-h'));
     const handle = container.querySelector<HTMLDivElement>('.resize-handle-h')!;
-    const startHeight = uiStore.bottomPanelHeight;
+    const startRatio = uiStore.bottomPanelRatio;
     await fireEvent.mouseDown(handle, { clientY: 500 });
-    // Move up → height increases (deltaY negative from window.innerHeight - clientY)
+    // Move up → bottom panel ratio increases.
     await fireEvent.mouseMove(window, { clientY: 400 });
-    expect(uiStore.bottomPanelHeight).not.toBe(startHeight);
+    expect(uiStore.bottomPanelRatio).toBeGreaterThan(startRatio);
     await fireEvent.mouseUp(window);
   });
 });
@@ -1513,3 +1665,109 @@ describe('App — search result highlighting', () => {
     expect(container.querySelector('.commit-row.search-dim')).not.toBeNull();
   });
 });
+
+describe('App — revealCommit from the extension (sidebar stash click)', () => {
+  function row(hash: string) {
+    return {
+      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [], refs: [],
+      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
+    };
+  }
+
+  it('selects a loaded commit, switches to the graph, and requests the Changes tab', async () => {
+    render(App);
+    commitStore.commits = [row('aaaaaaa1')] as never;
+    uiStore.viewMode = 'stats';
+    globalThis.__postedMessages = [];
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+
+    await waitFor(() => {
+      expect(uiStore.viewMode).toBe('graph');
+      expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+      expect(uiStore.detailsTabRequest).toEqual({ hash: 'aaaaaaa1', tab: 'changes' });
+    });
+    expect(globalThis.__postedMessages.some(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    )).toBe(false);
+  });
+
+  it('keeps an already-selected commit selected instead of toggling it off', async () => {
+    render(App);
+    commitStore.commits = [row('aaaaaaa1')] as never;
+    uiStore.selectCommit('aaaaaaa1');
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+
+    await waitFor(() => expect(uiStore.detailsTabRequest).toEqual({ hash: 'aaaaaaa1', tab: 'changes' }));
+    expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+  });
+
+  it('waits for the first logData when the graph has not loaded yet', async () => {
+    render(App);
+    globalThis.__postedMessages = [];
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    await new Promise(r => setTimeout(r, 10));
+    expect(globalThis.__postedMessages.some(
+      m => (m.data as { type?: string }).type === 'revealCommitInGraph'
+    )).toBe(false);
+
+    postMsg('logData', { commits: [row('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100 });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+  });
+
+  it('marks the revealed row only as selected, not with the search highlight', async () => {
+    const { container } = render(App);
+    postMsg('logData', {
+      commits: [row('aaaaaaa1'), row('bbbbbbb2')],
+      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+    });
+    await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
+
+    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+    expect(container.querySelector('.commit-row.search-current')).toBeNull();
+
+    // Selecting another commit leaves nothing marked on the revealed row.
+    uiStore.selectCommit('bbbbbbb2');
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('bbbbbbb2'));
+    expect(container.querySelector('.commit-row.search-current')).toBeNull();
+  });
+
+  it('does not leave a search highlight after a pinned reveal', async () => {
+    const { container } = render(App);
+    postMsg('logData', {
+      commits: [row('aaaaaaa1')],
+      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+      pinnedHash: 'aaaaaaa1',
+    });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+    await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
+    expect(container.querySelector('.commit-row.search-current')).toBeNull();
+  });
+});
+
+describe('App — setFileIconTheme', () => {
+  it('stores the icon theme and color kind from the extension', async () => {
+    const { fileIconStore } = await import('../lib/stores/fileIcons.svelte');
+    render(App);
+    const theme = { iconUris: { file: 'u/file.svg' }, file: 'file', languageByFileName: {}, languageByExtension: {} };
+    postMsg('setFileIconTheme', { theme, kind: 'light' });
+    await waitFor(() => expect(fileIconStore.theme).toEqual(theme));
+    expect(fileIconStore.kind).toBe('light');
+    fileIconStore.set(null, 'dark');
+  });
+});
+
+describe('App — setTreeSettings', () => {
+  it('stores the tree indent and guide mode', async () => {
+    render(App);
+    postMsg('setTreeSettings', { indent: 14, renderIndentGuides: 'always' });
+    await waitFor(() => expect(uiStore.treeIndent).toBe(14));
+    expect(uiStore.treeIndentGuides).toBe('always');
+    uiStore.treeIndent = 8;
+    uiStore.treeIndentGuides = 'onHover';
+  });
+});
+

@@ -16,6 +16,8 @@
     onBranchFilterChange?: (filter: string[]) => void;
     headOffscreen?: boolean;
     onJumpToHead?: () => void;
+    showReflogCommits?: boolean;
+    onToggleReflogCommits?: () => void;
   }
 
   let {
@@ -29,6 +31,8 @@
     onBranchFilterChange = () => {},
     headOffscreen = false,
     onJumpToHead = () => {},
+    showReflogCommits = false,
+    onToggleReflogCommits = () => {},
   }: Props = $props();
 
   let query = $state('');
@@ -42,6 +46,13 @@
   const filterActive = $derived(remoteFilter.length > 0);
 
   const branchFilterActive = $derived(branchFilter.length > 0);
+
+  // Reflog commits are only added to the unfiltered graph (#64), so while a
+  // filter is on the tooltip says why the toggle has no visible effect.
+  const reflogTooltip = $derived(
+    (showReflogCommits ? t('search.hideReflogCommits') : t('search.showReflogCommits'))
+      + (showReflogCommits && (filterActive || branchFilterActive) ? ` (${t('search.reflogFiltered')})` : ''),
+  );
 
   const hasHead = $derived(commitStore.headHash !== null);
 
@@ -250,6 +261,17 @@
     use:tooltip={t('search.jumpToHead')}
   >
     <i class="codicon codicon-location"></i>
+  </button>
+
+  <button
+    class="head-btn reflog-btn"
+    class:active={showReflogCommits}
+    aria-pressed={showReflogCommits}
+    onclick={() => onToggleReflogCommits()}
+    aria-label={reflogTooltip}
+    use:tooltip={reflogTooltip}
+  >
+    <i class="codicon codicon-history"></i>
   </button>
 
   <div class="filter-wrap">

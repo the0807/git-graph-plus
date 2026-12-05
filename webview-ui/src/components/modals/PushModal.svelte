@@ -13,18 +13,55 @@
     hasUpstream: boolean;
     upstream: string;
     remotes: Array<{ name: string }>;
+    /** Existing remote-tracking branch names (e.g. `origin/main`), used to tell
+     *  an update of an existing remote branch from a brand-new one. */
+    remoteBranches?: string[];
     initialRemote: string;
     onClose: () => void;
-    onPush: (options: { forceMode: ForceMode; setUpstream: boolean; remote: string; allTags: boolean }) => void;
+    onPush: (options: { forceMode: ForceMode; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
-  let { branchName, hasUpstream, upstream, remotes, initialRemote, onClose, onPush }: Props = $props();
-  let selectedRemote = $state(untrack(() => initialRemote));
+  let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, onClose, onPush }: Props = $props();
+
+  /** The remote part of `upstream`. Remote names may contain '/', so match
+   *  against the configured remotes (longest wins) instead of splitting. */
+  function upstreamRemoteOf(up: string, list: Array<{ name: string }>): string {
+    let best = '';
+    for (const r of list) {
+      if (up.startsWith(r.name + '/') && r.name.length > best.length) best = r.name;
+    }
+    if (best) return best;
+    const slash = up.indexOf('/');
+    return slash > 0 ? up.slice(0, slash) : '';
+  }
+
+  const upstreamRemote = $derived(hasUpstream ? upstreamRemoteOf(upstream, remotes) : '');
+
+  let selectedRemote = $state(untrack(() => {
+    if (hasUpstream) {
+      const up = upstreamRemoteOf(upstream, remotes);
+      if (up) return up;
+    }
+    if (remotes.some(r => r.name === initialRemote)) return initialRemote;
+    return remotes[0]?.name ?? initialRemote;
+  }));
   let forceMode = $state<ForceMode>(defaultsStore.current.push.force);
-  let setUpstream = $state(defaultsStore.current.push.setUpstream);
+  // No upstream yet: honour the saved default for "create tracking reference".
+  // Pushing an already-tracked branch to another remote: never retarget the
+  // upstream unless the user opts in.
+  let setUpstream = $state(untrack(() => hasUpstream ? false : defaultsStore.current.push.setUpstream));
   let allTags = $state(defaultsStore.current.push.allTags);
 
-  const pushTarget = $derived(hasUpstream ? upstream : `${selectedRemote}/${branchName}`);
+  // Pushing to the tracked upstream stays a bare `git push`; any other remote
+  // is an explicit `git push <remote> refs/heads/<branch>` (#68).
+  const toUpstream = $derived(hasUpstream && !!upstreamRemote && selectedRemote === upstreamRemote);
+  const pushTarget = $derived(toUpstream ? upstream : `${selectedRemote}/${branchName}`);
+
+  function targetLabel(remote: string): string {
+    if (hasUpstream && remote === upstreamRemote) return `${upstream} (${t('push.upstreamTag')})`;
+    const target = `${remote}/${branchName}`;
+    return remoteBranches.includes(target) ? target : t('push.new', { target });
+  }
 </script>
 
 <Modal title={t('push.title')} {onClose}>
@@ -32,25 +69,24 @@
   <div class="modal-context-card">
     <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-    {#if hasUpstream}
-      <span use:tooltip={pushTarget} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{pushTarget}</span></span>
-    {:else if remotes.length > 1}
-      <i class="codicon codicon-cloud" style="color: var(--text-secondary);"></i>
+    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{targetLabel(selectedRemote)}</span></span>
+  </div>
+  {#if remotes.length > 1}
+    <div class="modal-form-group">
+      <div class="modal-field-label">{t('push.remote')}</div>
       <ColorSelect
-        options={remotes.map(r => ({ value: r.name, label: `new (${r.name}/${branchName})`, color: '' }))}
+        options={remotes.map(r => ({ value: r.name, label: r.name, color: '', flag: hasUpstream && r.name === upstreamRemote ? t('push.upstreamTag') : undefined }))}
         value={selectedRemote}
         onChange={(v) => { selectedRemote = v; }}
         showDot={false}
       />
-    {:else}
-      <span use:tooltip={t('push.new', { target: pushTarget })} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{t('push.new', { target: pushTarget })}</span></span>
-    {/if}
-  </div>
-  {#if !hasUpstream}
+    </div>
+  {/if}
+  {#if !toUpstream}
     <div class="modal-form-group">
       <label class="modal-checkbox">
         <input type="checkbox" bind:checked={setUpstream} />
-        <span>{t('push.createTracking')}</span>
+        <span>{hasUpstream ? t('push.setUpstreamTo', { target: pushTarget }) : t('push.createTracking')}</span>
       </label>
     </div>
   {/if}
@@ -85,6 +121,6 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={() => onPush({ forceMode, setUpstream, remote: selectedRemote, allTags })}>{t('push.push')}</button>
+    <button class="primary" onclick={() => onPush({ forceMode, setUpstream: !toUpstream && setUpstream, remote: selectedRemote, allTags, toUpstream })}>{t('push.push')}</button>
   </div>
 </Modal>

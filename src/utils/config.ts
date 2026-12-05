@@ -15,6 +15,8 @@ export function readTimeoutMs(): number {
 export const DEFAULT_INITIAL_COMMIT_COUNT = 200;
 /** Default number of extra commits fetched each time "Load more" is clicked. */
 export const DEFAULT_LOAD_MORE_COMMIT_COUNT = 50;
+/** Default for `gitGraphPlus.autoLoadHistory`: on, so scrolling loads history. */
+export const DEFAULT_AUTO_LOAD_HISTORY = true;
 
 function readPositiveIntSetting(key: string, fallback: number): number {
   const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<number>(key, fallback);
@@ -35,6 +37,44 @@ export function readInitialCommitCount(): number {
  */
 export function readLoadMoreCommitCount(): number {
   return readPositiveIntSetting('loadMoreCommitCount', DEFAULT_LOAD_MORE_COMMIT_COUNT);
+}
+
+/**
+ * Reads `gitGraphPlus.autoLoadHistory` — whether scrolling near the bottom of
+ * the graph automatically fetches the next chunk (issue #61). Falls back to
+ * the default (on) when unset or not a boolean.
+ */
+export function readAutoLoadHistory(): boolean {
+  const raw = vscode.workspace
+    .getConfiguration('gitGraphPlus')
+    .get<boolean>('autoLoadHistory', DEFAULT_AUTO_LOAD_HISTORY);
+  return typeof raw === 'boolean' ? raw : DEFAULT_AUTO_LOAD_HISTORY;
+}
+
+export type CommitDetailsTab = 'commit' | 'changes';
+
+/**
+ * Reads `gitGraphPlus.commitDetails.defaultTab` — the tab the details panel
+ * opens on when a commit is selected (issue #72). Anything but `'changes'`
+ * falls back to the default, `'commit'`.
+ */
+export function readCommitDetailsDefaultTab(): CommitDetailsTab {
+  const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('commitDetails.defaultTab', 'commit');
+  return raw === 'changes' ? 'changes' : 'commit';
+}
+
+/**
+ * Reads `gitGraphPlus.showReflogCommits` — whether the graph also shows
+ * commits only the HEAD/local-branch reflogs remember (issue #64). Off by
+ * default; anything but a boolean `true` counts as off.
+ */
+/** gitGraphPlus.showSignatureStatus: show signature icons in the graph (default on). */
+export function readShowSignatureStatus(): boolean {
+  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showSignatureStatus', true) !== false;
+}
+
+export function readShowReflogCommits(): boolean {
+  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showReflogCommits', false) === true;
 }
 
 /**

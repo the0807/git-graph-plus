@@ -6,6 +6,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
+  import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
@@ -18,6 +19,7 @@
   import CherryPickModal from '../modals/CherryPickModal.svelte';
   import RevertModal from '../modals/RevertModal.svelte';
   import AutosquashCommitModal from '../modals/AutosquashCommitModal.svelte';
+  import { amendPrefillMessage } from '../../lib/autosquash';
   import ResetModal from '../modals/ResetModal.svelte';
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
@@ -32,6 +34,7 @@
   import type { DirtyPayload } from '../../lib/utils/dirty-payload';
   import { resolveDrop } from '../../lib/utils/dragDrop';
   import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
+  import { isNearBottom } from '../../lib/utils/auto-load';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
 
@@ -76,6 +79,8 @@
   interface Props {
     searchMatchedHashes?: Set<string> | null;
     searchNavigateHash?: string | null;
+    /** Scroll a row into view without the search highlight (Show in Graph). */
+    revealRequest?: { hash: string; nonce: number } | null;
     bisectActive?: boolean;
     bisectCulpritHash?: string | null;
     remoteFilter?: string[];
@@ -83,7 +88,7 @@
     onHeadOffscreenChange?: (offscreen: boolean) => void;
   }
 
-  let { searchMatchedHashes = null, searchNavigateHash = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
+  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
 
@@ -230,8 +235,9 @@
   let showRevertModal = $state(false);
   let revertTarget = $state('');
 
-  // Single target for the shared fixup/squash modal; null when closed.
-  let autosquashTarget = $state<{ hash: string; subject: string; mode: 'fixup' | 'squash' } | null>(null);
+  // Single target for the shared fixup/squash/amend! modal; null when closed.
+  // `message` is the target's full message (prefills the amend! textarea).
+  let autosquashTarget = $state<{ hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' } | null>(null);
 
   // Squash selected commits: the validated chain (oldest→newest) when open.
   let squashChain = $state<Commit[] | null>(null);
@@ -404,6 +410,28 @@
     }
   });
 
+  // Scroll to a revealed commit (Show in Graph / sidebar stash). Keyed on the
+  // nonce so repeating the same reveal re-scrolls; displayCommits is read so a
+  // reveal that lands with a new (pinned) commit set scrolls once rows exist.
+  let lastRevealNonce = 0;
+  $effect(() => {
+    const req = revealRequest;
+    // Re-run on resize so a reveal that arrived while hidden still lands.
+    void viewportHeight;
+    if (!req || !container || req.nonce === lastRevealNonce) return;
+    if (displayCommits.findIndex(c => c.hash === req.hash) === -1) return;
+    // A webview behind another tab has no layout yet (height 0) and ignores
+    // scrollTop; wait for the resize that comes when it becomes visible.
+    const height = container.clientHeight;
+    if (height === 0) return;
+    lastRevealNonce = req.nonce;
+    navPath = [];
+    // The reveal also opens the bottom panel, shrinking the graph before the
+    // ResizeObserver reports it; center against the real height, not a stale one.
+    viewportHeight = height;
+    scrollHashIntoView(req.hash, 'center');
+  });
+
   // HEAD's row index, recomputed only when the commit set or HEAD changes - not
   // on every scroll - so the offscreen check below stays O(1) per scroll frame
   // instead of re-scanning displayCommits each time scrollTop updates.
@@ -541,6 +569,28 @@
     return col * X_SCALE;
   }
 
+  // Same action as the "Load more commits" button, shared so auto-load sends an
+  // identical request. The guards make it a no-op when there is nothing to load
+  // or a request is already in flight; `loadingMore` is cleared by `setData`
+  // when the response arrives, so it doubles as the in-flight flag.
+  function loadMore() {
+    if (!commitStore.hasMore || commitStore.loadingMore) return;
+    commitStore.setLoadingMore(true);
+    vscode.postMessage({ type: 'getLog', payload: { limit: commitStore.currentLimit + uiStore.loadMoreCount } });
+  }
+
+  // Issue #61: with the opt-in setting on, fetch the next chunk as soon as the
+  // user scrolls near the bottom. The check is O(1) per scroll event and always
+  // a no-op when the setting is off, so the default stays button-only. Skipped
+  // for search results (a fixed, non-paginated set) and while the graph is
+  // still loading its first page.
+  function maybeAutoLoadMore() {
+    if (!container || !uiStore.autoLoadHistory) return;
+    if (!commitStore.hasMore || commitStore.loadingMore || commitStore.loading) return;
+    if (isSearchActive) return;
+    if (isNearBottom(container.scrollTop, container.clientHeight, container.scrollHeight)) loadMore();
+  }
+
   // Coalesce scroll events into one update per animation frame. High-refresh
   // displays fire scroll 100+ times/sec; without this every event synchronously
   // pushed a new scrollTop, re-running the headOffscreen effect and the visible
@@ -548,6 +598,7 @@
   // screen can repaint.
   let scrollRaf: number | null = null;
   function handleScroll() {
+    maybeAutoLoadMore();
     if (scrollRaf !== null) return;
     scrollRaf = requestAnimationFrame(() => {
       scrollRaf = null;
@@ -766,13 +817,12 @@
   function onCommitContextMenu(e: MouseEvent, commit: Commit) {
     e.preventDefault();
     contextMenuHash = commit.hash;
-    // git reports non-branch HEAD states as parenthesized pseudo-labels
-    // ("(no branch, rebasing main)", "(HEAD detached at …)"); none are real
-    // branch names, so menu labels fall back to the short HEAD SHA.
-    const head = branchStore.currentBranch;
-    const currentBranch = head?.name?.startsWith('(')
-      ? (head.hash?.slice(0, 7) || 'HEAD')
-      : (head?.name ?? 'HEAD');
+    // With a detached HEAD (also mid-rebase / bisect) there is no branch name,
+    // so menu labels fall back to the short HEAD SHA.
+    const head = branchStore.head;
+    const currentBranch = head.detached
+      ? (head.hash.slice(0, 7) || 'HEAD')
+      : (branchStore.currentBranch?.name ?? 'HEAD');
 
     // ── Dedicated multi-select menu ──
     // When 2+ commits are selected and the right-clicked commit is part of the
@@ -1099,8 +1149,8 @@
       }
       // Open the SCM view so the user can stage changes before committing the
       // marker; the modal tracks the staged count live.
-      const openAutosquash = (mode: 'fixup' | 'squash') => {
-        autosquashTarget = { hash: commit.hash, subject: commit.subject, mode };
+      const openAutosquash = (mode: 'fixup' | 'squash' | 'amend') => {
+        autosquashTarget = { hash: commit.hash, subject: commit.subject, message: amendPrefillMessage(commit.subject, commit.body), mode };
         vscode.postMessage({ type: 'openScmView', payload: { returnFocus: true } });
       };
       // fixup!/squash! markers are committed on top of HEAD and only fold into
@@ -1110,6 +1160,7 @@
       if (isOnCurrentBranch) {
         modifyOps.push({ label: t('graph.commitFixup'),  action: () => openAutosquash('fixup') });
         modifyOps.push({ label: t('graph.commitSquash'), action: () => openAutosquash('squash') });
+        modifyOps.push({ label: t('graph.commitAmendFixup'), action: () => openAutosquash('amend') });
       }
       if (modifyOps.length > 0) groups.push(modifyOps);
 
@@ -1365,10 +1416,11 @@
             <img class="avatar-sm" src={avatarStore.url(commit.author.email, 20)} alt="" />
             <span class="author-name truncate">{commit.author.name}</span>
           </span>
-          {#if commit.signatureStatus && commit.signatureStatus !== 'none'}
+          {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
+          {#if sig && sig !== 'none'}
             <i
-              class="codicon codicon-{commit.signatureStatus === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{commit.signatureStatus}"
-              use:tooltip={commit.signatureStatus === 'good' ? t('signature.verified') : t('signature.unverified')}
+              class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
+              use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
             ></i>
           {/if}
         {/if}
@@ -1469,6 +1521,7 @@
             class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
             class:search-current={searchNavigateHash === commit.hash}
             class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+            class:unreachable={commit.unreachable === true}
             class:compare-mode={uiStore.multiSelectArmed && !uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
@@ -1670,6 +1723,7 @@
               class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
               class:search-current={searchNavigateHash === commit.hash}
               class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+              class:unreachable={commit.unreachable === true}
               class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
               class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
               class:bisect-bad={bisectBadCommit === commit.hash}
@@ -1698,10 +1752,7 @@
         <button
           class="load-more-btn"
           disabled={commitStore.loadingMore}
-          onclick={() => {
-            commitStore.setLoadingMore(true);
-            vscode.postMessage({ type: 'getLog', payload: { limit: commitStore.currentLimit + uiStore.loadMoreCount } });
-          }}
+          onclick={loadMore}
         >
           {#if commitStore.loadingMore}
             <span class="spinner"></span>
@@ -1825,12 +1876,17 @@
     mode={autosquashTarget.mode}
     commit={autosquashTarget.hash}
     subject={autosquashTarget.subject}
+    message={autosquashTarget.message}
     onClose={() => { autosquashTarget = null; contextMenuHash = null; }}
-    onConfirm={() => {
+    onConfirm={(message) => {
       const target = autosquashTarget!;
       autosquashTarget = null;
       contextMenuHash = null;
-      vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+      if (target.mode === 'amend') {
+        vscode.postMessage({ type: 'commitAmendFixup', payload: { commit: target.hash, message: message ?? '' } });
+      } else {
+        vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+      }
     }}
   />
 {/if}
@@ -2071,6 +2127,17 @@
     opacity: 0.3;
   }
 
+  /* Reflog-only commits (#64): nothing but the reflog reaches them. Italic +
+     faded so they read as "history that no longer exists on any ref". */
+  .commit-row.unreachable .commit-subject,
+  .commit-row.unreachable .col-author,
+  .commit-row.unreachable .col-hash,
+  .commit-row.unreachable .col-date,
+  .meta-row.unreachable {
+    opacity: 0.45;
+    font-style: italic;
+  }
+
   .commit-row.search-match {
     opacity: 1;
   }
@@ -2286,8 +2353,8 @@
   }
 
   /* Signature status icon, shown right after the author name (with the
-     col-author flex gap as the single space) only when the graph is fetched
-     with verification on (gitGraphPlus.showSignatureStatus). */
+     col-author flex gap as the single space) when gitGraphPlus.showSignatureStatus
+     is on. Statuses load lazily per visible row via signatureStore (#73). */
   .sig-icon {
     flex-shrink: 0;
     font-size: 0.95em;

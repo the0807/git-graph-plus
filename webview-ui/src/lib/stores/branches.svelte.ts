@@ -1,6 +1,9 @@
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData } from '../types';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
+
+const UNKNOWN_HEAD: HeadInfo = { detached: false, hash: '' };
 
 class BranchStore {
+  head = $state<HeadInfo>(UNKNOWN_HEAD);
   branches = $state<BranchInfo[]>([]);
   tags = $state<TagInfo[]>([]);
   remotes = $state<RemoteInfo[]>([]);
@@ -28,6 +31,7 @@ class BranchStore {
   }
 
   setData(data: BranchData) {
+    this.head = data.head ?? UNKNOWN_HEAD;
     this.branches = data.branches;
     this.tags = data.tags;
     this.remotes = data.remotes;

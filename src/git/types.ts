@@ -7,10 +7,9 @@ export interface Commit {
   body: string;
   parents: string[];
   refs: Ref[];
-  /** GPG/SSH signature verification status. Present only when the log was
-   *  fetched with signature verification enabled (the graph setting); absent
-   *  otherwise so the graph icon stays hidden and there is no perf cost. */
-  signatureStatus?: SignatureStatus;
+  /** Set only when the log pulled in reflog commits (`includeReflog`): no
+   *  branch, remote branch, tag, HEAD or stash reaches this commit. */
+  unreachable?: boolean;
 }
 
 /** Simplified 3-state mapping of git's `%G?` verification codes. */
@@ -82,6 +81,10 @@ export interface CommitGraphData {
   currentLimit?: number;
   remoteFilter?: string[];
   branches?: string[];
+  /** Full hash of the commit the graph is pinned to (reflog "Show in Graph" on
+   *  a commit outside the loaded window). Absent on normal log payloads, which
+   *  tells the webview to clear any pin. */
+  pinnedHash?: string;
 }
 
 export interface BranchInfo {
@@ -120,9 +123,19 @@ export interface StashEntry {
 
 export interface DiffData {
   file: string;
+  oldFile?: string;
+  newFile?: string;
+  content?: DiffFileContent;
   hunks: DiffHunk[];
   isBinary: boolean;
   isImage: boolean;
+}
+
+export interface DiffFileContent {
+  oldText: string;
+  newText: string;
+  oldPath: string;
+  newPath: string;
 }
 
 export interface DiffHunk {
@@ -141,7 +154,15 @@ export interface DiffLine {
   newLineNumber?: number;
 }
 
+export interface HeadInfo {
+  /** True when HEAD is not on a branch (detached, or mid-rebase / bisect). */
+  detached: boolean;
+  /** Full commit hash HEAD points at; empty when HEAD is unborn. */
+  hash: string;
+}
+
 export interface BranchData {
+  head: HeadInfo;
   branches: BranchInfo[];
   tags: TagInfo[];
   remotes: RemoteInfo[];
@@ -167,8 +188,8 @@ export interface LogOptions {
   skip?: number;
   sortOrder?: 'author-date' | 'date' | 'topological';
   remoteFilter?: string[]; // undefined = all; ['local'] = local only; ['origin'] = origin only; etc.
-  /** When true, include `%G?` in the log format so each commit carries a
-   *  signatureStatus. Off by default — it forces GPG verification of every
-   *  commit in the log, which is slow on large repos. */
-  includeSignature?: boolean;
+  /** When true (and the log is unfiltered), also walk from every commit in
+   *  the HEAD and local-branch reflogs, so otherwise-unreachable commits
+   *  (e.g. pre-rebase copies) appear in the graph, flagged `unreachable`. */
+  includeReflog?: boolean;
 }

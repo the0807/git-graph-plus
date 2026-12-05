@@ -4,7 +4,7 @@
   import { getVsCodeApi } from './lib/vscode-api';
   import { commitStore } from './lib/stores/commits.svelte';
   import { branchStore } from './lib/stores/branches.svelte';
-  import { uiStore, BOTTOM_PANEL_DEFAULT_RATIO, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
+  import { uiStore, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
   import { i18n, t } from './lib/i18n/index.svelte';
   import CommitGraph from './components/graph/CommitGraph.svelte';
   import BottomPanel from './components/layout/BottomPanel.svelte';
@@ -35,11 +35,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import FetchModal from './components/modals/FetchModal.svelte';
   import PullModal from './components/modals/PullModal.svelte';
   import PushModal from './components/modals/PushModal.svelte';
+  import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
   import { defaultsStore } from './lib/stores/defaults.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { commitLinkRulesStore } from './lib/stores/commit-link-rules.svelte';
   import { avatarStore } from './lib/stores/avatars.svelte';
+  import { signatureStore } from './lib/stores/signatures.svelte';
   import SetUpstreamModal from './components/modals/SetUpstreamModal.svelte';
   import FlowInitModal from './components/modals/FlowInitModal.svelte';
   import FlowStartModal from './components/modals/FlowStartModal.svelte';
@@ -49,6 +51,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { tooltip } from './lib/actions/tooltip';
   import DirtyActionModal from './components/modals/DirtyActionModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
+  import { uiPrefs } from './lib/stores/uiPrefs.svelte';
+  import { fileIconStore } from './lib/stores/fileIcons.svelte';
+  import { syntaxStore } from './lib/stores/syntax.svelte';
+  import { warmHighlighterLanguages } from './lib/utils/highlighter';
 
   const vscode = getVsCodeApi();
 
@@ -56,6 +62,16 @@ import AmendModal from './components/modals/AmendModal.svelte';
   let bisectMessage = $state<string | null>(null);
   let searchMatchedHashes = $state<Set<string> | null>(null);
   let searchNavigateHash = $state<string | null>(null);
+  // A reveal (sidebar stash click) that arrived before the first graph load;
+  // replayed after the next normal logData so it can find the commit in place.
+  let pendingRevealHash: string | null = null;
+  // Scroll-only request for CommitGraph (Show in Graph / stash reveal). Kept
+  // apart from searchNavigateHash, which also paints the search highlight that
+  // would otherwise linger on the revealed row. The nonce re-scrolls on repeats.
+  let revealRequest = $state<{ hash: string; nonce: number } | null>(null);
+  function requestReveal(hash: string) {
+    revealRequest = { hash, nonce: (revealRequest?.nonce ?? 0) + 1 };
+  }
   let headOffscreen = $state(false);
   let headJumpNonce = $state(0);
   let remoteFilter = $state<string[]>([]);
@@ -64,6 +80,20 @@ import AmendModal from './components/modals/AmendModal.svelte';
   let conflict = $state<{ operation: string; files: Array<{ path: string; resolved: boolean }> } | null>(null);
   let rebasePaused = $state(false);
   let showAbortConfirmModal = $state(false);
+
+  function scheduleHighlighterWarmup(): () => void {
+    const run = () => warmHighlighterLanguages(['vue', 'svelte', 'astro']);
+    const win = window as Window & {
+      requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (win.requestIdleCallback) {
+      const handle = win.requestIdleCallback(run, { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(handle);
+    }
+    const handle = window.setTimeout(run, 1000);
+    return () => window.clearTimeout(handle);
+  }
 
   // Non-shared modals (unique to Activity Bar)
   let showStashDropModal = $state(false);
@@ -101,8 +131,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   onMount(() => {
-    uiStore.bottomPanelHeight = Math.round(window.innerHeight * BOTTOM_PANEL_DEFAULT_RATIO);
-
     function handleMessage(event: MessageEvent) {
       const msg = event.data;
       switch (msg.type) {
@@ -111,6 +139,24 @@ import AmendModal from './components/modals/AmendModal.svelte';
           if (msg.payload.branches !== undefined) branchFilter = msg.payload.branches;
           commitStore.setData(msg.payload);
           pruneInvalidSelection();
+          // Let a failed signature batch retry for rows still on screen.
+          signatureStore.retryMissing();
+          if (msg.payload.pinnedHash) {
+            // "Show in Graph" landed a pinned slice: select and scroll to the commit.
+            uiStore.pinnedHash = msg.payload.pinnedHash;
+            // selectCommit, not selectSingle: a reveal must never toggle the
+            // selection off when the commit is already selected.
+            uiStore.selectCommit(msg.payload.pinnedHash);
+            requestReveal(msg.payload.pinnedHash);
+          } else {
+            // A normal payload ends any pinned view.
+            uiStore.pinnedHash = null;
+            if (pendingRevealHash) {
+              const hash = pendingRevealHash;
+              pendingRevealHash = null;
+              handleShowInGraph(hash);
+            }
+          }
           break;
         case 'branchData':
           branchStore.setData(msg.payload);
@@ -121,6 +167,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
           branchStore.setData(msg.payload.branchData);
           commitStore.setData(msg.payload.logData);
           pruneInvalidSelection();
+          signatureStore.retryMissing();
+          // A full refresh carries a normal (unpinned) graph, so end any
+          // pinned view — otherwise the banner would outlive the pin.
+          uiStore.pinnedHash = null;
           break;
         case 'setLocale':
           i18n.setLocale(msg.payload.locale);
@@ -135,6 +185,21 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setLoadMoreCount':
           uiStore.loadMoreCount = msg.payload.count;
           break;
+        case 'setAutoLoadHistory':
+          uiStore.autoLoadHistory = msg.payload.enabled;
+          break;
+        case 'setCommitDetailsDefaultTab':
+          uiStore.commitDetailsDefaultTab = msg.payload.tab;
+          break;
+        case 'setShowReflogCommits':
+          uiStore.showReflogCommits = msg.payload.enabled;
+          break;
+        case 'setShowSignatureStatus':
+          uiStore.showSignatureStatus = msg.payload.enabled;
+          break;
+        case 'signatureStatuses':
+          signatureStore.receive(msg.payload.statuses);
+          break;
         case 'setInteractiveRebaseMode':
           uiStore.interactiveRebaseMode = msg.payload.mode;
           break;
@@ -148,6 +213,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           avatarStore.receive(msg.payload.email, msg.payload.size, msg.payload.dataUri);
           break;
         case 'repoList':
+          // Signature cache is per repo; drop it when the active repo changes.
+          if (msg.payload.active !== uiStore.activeRepo) signatureStore.clear();
           uiStore.repos = msg.payload.repos;
           uiStore.activeRepo = msg.payload.active;
           commitStore.notGitRepo = false;
@@ -230,17 +297,42 @@ import AmendModal from './components/modals/AmendModal.svelte';
             modalStore.openPull();
           } else if (msg.payload.modal === 'push') {
             modalStore.openPush();
+          } else if (msg.payload.modal === 'manageRemotes') {
+            modalStore.openManageRemotes();
           }
+          break;
+        case 'setTreeSettings':
+          uiStore.treeIndent = msg.payload.indent;
+          uiStore.treeIndentGuides = msg.payload.renderIndentGuides;
+          break;
+        case 'setFileIconTheme':
+          fileIconStore.set(msg.payload.theme, msg.payload.kind);
+          break;
+        case 'setSyntaxTheme':
+          syntaxStore.set(msg.payload.theme, msg.payload.languages);
+          break;
+        case 'revealCommit':
+          if (msg.payload.detailsTab) uiStore.detailsTabRequest = { hash: msg.payload.hash, tab: msg.payload.detailsTab };
+          if (commitStore.commits.length === 0) {
+            pendingRevealHash = msg.payload.hash;
+          } else {
+            handleShowInGraph(msg.payload.hash);
+          }
+          break;
+        case 'setUiPrefs':
+          uiPrefs.hydrate(msg.payload);
           break;
       }
     }
 
     window.addEventListener('message', handleMessage);
+    const cancelHighlighterWarmup = scheduleHighlighterWarmup();
 
     // Request initial data
     commitStore.setLoading(true);
     vscode.postMessage({ type: 'getLog', payload: {} });
     vscode.postMessage({ type: 'getBranches' });
+    vscode.postMessage({ type: 'getRepoList' });
     vscode.postMessage({ type: 'checkFlowStatus' });
 
     // Refresh conflict status when webview becomes visible
@@ -259,6 +351,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       window.removeEventListener('keydown', handleGlobalKeydown);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleVisibility);
+      cancelHighlighterWarmup();
     };
   });
 
@@ -317,6 +410,40 @@ import AmendModal from './components/modals/AmendModal.svelte';
     searchNavigateHash = hash;
   }
 
+  // Reflog context menu → "Show in Graph". v1: the commit is already in the
+  // loaded window, so switch views and select/scroll to it in place. v2: it is
+  // not loaded (older than the window, or dangling) — ask the extension for a
+  // pinned slice starting at that commit; the resulting logData carries
+  // pinnedHash and the logData handler above finishes the jump.
+  function handleShowInGraph(hash: string) {
+    uiStore.viewMode = 'graph';
+    const commit = commitStore.getCommit(hash);
+    if (commit) {
+      uiStore.selectCommit(commit.hash);
+      requestReveal(commit.hash);
+    } else {
+      vscode.postMessage({ type: 'revealCommitInGraph', payload: { hash } });
+    }
+  }
+
+  // Banner Clear: drop the pin and reload the normal (unpinned) graph.
+  function clearPinnedGraph() {
+    uiStore.pinnedHash = null;
+    commitStore.setLoading(true);
+    vscode.postMessage({ type: 'getLog', payload: {
+      limit: commitStore.currentLimit || undefined,
+      branches: branchFilter.length > 0 ? [...branchFilter] : undefined,
+      remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
+    }});
+  }
+
+  // Search-bar toggle (#64): the extension persists the setting, then posts
+  // the new state and refreshes the graph with or without reflog commits.
+  function toggleReflogCommits() {
+    commitStore.setLoading(true);
+    vscode.postMessage({ type: 'toggleReflogCommits', payload: { enabled: !uiStore.showReflogCommits } });
+  }
+
   function handleJumpToHead() {
     headJumpNonce++;
   }
@@ -361,11 +488,14 @@ import AmendModal from './components/modals/AmendModal.svelte';
     e.preventDefault();
     resizing = true;
     const startY = e.clientY;
-    const startHeight = uiStore.bottomPanelHeight;
+    const startRatio = uiStore.bottomPanelRatio;
+    const container = (e.currentTarget as HTMLElement).parentElement;
+    const containerHeight = container?.clientHeight || window.innerHeight;
 
     function onMouseMove(e: MouseEvent) {
       const delta = startY - e.clientY;
-      uiStore.bottomPanelHeight = Math.max(window.innerHeight * BOTTOM_PANEL_MIN_RATIO, Math.min(window.innerHeight * BOTTOM_PANEL_MAX_RATIO, startHeight + delta));
+      const nextRatio = startRatio + delta / containerHeight;
+      uiStore.bottomPanelRatio = Math.max(BOTTOM_PANEL_MIN_RATIO, Math.min(BOTTOM_PANEL_MAX_RATIO, nextRatio));
     }
 
     function onMouseUp() {
@@ -393,6 +523,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
     }});
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList' });
+    // A manual refresh also re-asks the LFS lock server, in case it failed earlier
+    // and has since gained lock support (issue #70).
+    vscode.postMessage({ type: 'getLfsFiles', payload: { recheckLocks: true } });
   }} />
 
   {#if conflict}
@@ -480,7 +613,14 @@ import AmendModal from './components/modals/AmendModal.svelte';
 
   <div class="content-area">
     {#if uiStore.viewMode === 'graph'}
-      {#if !bisectMessage && !conflict && !rebasePaused}
+      {#if uiStore.pinnedHash}
+        <div class="pinned-banner banner-card" transition:slide={{ duration: 150 }}>
+          <i class="codicon codicon-pin pinned-icon"></i>
+          <span class="pinned-text">{t('graph.pinnedBanner', { hash: uiStore.pinnedHash.slice(0, 7) })}</span>
+          <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('graph.clearPinned')}</button>
+        </div>
+      {/if}
+      {#if !bisectMessage}
         <SearchBar
           onResults={handleSearchResults}
           onNavigate={handleSearchNavigate}
@@ -492,6 +632,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
           onBranchFilterChange={handleBranchFilterChange}
           {headOffscreen}
           onJumpToHead={handleJumpToHead}
+          showReflogCommits={uiStore.showReflogCommits}
+          onToggleReflogCommits={toggleReflogCommits}
         />
       {/if}
       {#if bisectMessage}
@@ -504,7 +646,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       {/if}
       {#if !uiStore.commitDetailFullscreen}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} {revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
         </div>
       {/if}
       {#if uiStore.showBottomPanel && (uiStore.selectedCommitHash || uiStore.comparing)}
@@ -518,13 +660,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
             <div class="resize-handle-line"></div>
           </div>
         {/if}
-        <div class="bottom-area" class:fullscreen={uiStore.commitDetailFullscreen} style={uiStore.commitDetailFullscreen ? '' : `height: ${uiStore.bottomPanelHeight}px;`}>
+        <div class="bottom-area" class:fullscreen={uiStore.commitDetailFullscreen} style={uiStore.commitDetailFullscreen ? '' : `height: ${uiStore.bottomPanelRatio * 100}%;`}>
           <BottomPanel />
         </div>
       {/if}
     {:else if uiStore.viewMode === 'log'}
       <div class="log-container">
-        <Reflog active={uiStore.viewMode === 'log'} />
+        <Reflog active={uiStore.viewMode === 'log'} onShowInGraph={handleShowInGraph} />
       </div>
     {:else if uiStore.viewMode === 'stats'}
       <div class="stats-container">
@@ -804,17 +946,31 @@ import AmendModal from './components/modals/AmendModal.svelte';
     {hasUpstream}
     upstream={branchStore.currentBranch?.upstream ?? ''}
     remotes={branchStore.remotes}
+    remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
     onClose={() => { modalStore.closePush(); }}
-    onPush={({ forceMode, setUpstream, remote, allTags }) => {
+    onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {
       const force = forceMode === 'none' ? undefined : forceMode;
-      const remoteArg = hasUpstream ? undefined : remote;
-      const branchArg = hasUpstream ? undefined : pushBranchName;
+      // Pushing to the tracked upstream stays a bare `git push` (git resolves
+      // the target); any other remote gets an explicit remote + refspec (#68).
+      const remoteArg = toUpstream ? undefined : remote;
+      const branchArg = toUpstream ? undefined : pushBranchName;
       modalStore.closePush();
       uiStore.operating = 'push';
-      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !hasUpstream && setUpstream } });
+      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream } });
       if (allTags) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
     }}
+  />
+{/if}
+
+{#if modalStore.manageRemotes.show}
+  <ManageRemotesModal
+    remotes={branchStore.remotes}
+    onClose={() => { modalStore.closeManageRemotes(); }}
+    onAdd={(name, url) => { vscode.postMessage({ type: 'addRemote', payload: { name, url } }); }}
+    onRemove={(name) => { vscode.postMessage({ type: 'removeRemote', payload: { name } }); }}
+    onSetUrl={(name, url) => { vscode.postMessage({ type: 'setRemoteUrl', payload: { name, url } }); }}
+    onOpenInBrowser={(name) => { vscode.postMessage({ type: 'openRemoteInBrowser', payload: { remote: name } }); }}
   />
 {/if}
 
@@ -915,6 +1071,35 @@ import AmendModal from './components/modals/AmendModal.svelte';
     background: rgba(123, 31, 162, 0.07);
     border-color: rgba(123, 31, 162, 0.3);
     color: #7b1fa2;
+  }
+
+  /* ---- Pinned-commit banner (reflog "Show in Graph") ---- */
+  .pinned-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 30%, transparent);
+    color: var(--text-primary);
+  }
+
+  .pinned-icon {
+    color: var(--vscode-focusBorder, #007fd4);
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .pinned-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pinned-clear {
+    flex-shrink: 0;
   }
 
   /* ---- Conflict banner ---- */
@@ -1139,11 +1324,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
   .bottom-area {
     overflow: hidden;
     flex-shrink: 0;
-    /* bottomPanelHeight is a fixed px value that isn't recomputed when the
-       viewport shrinks (e.g. opening the terminal). Cap the panel to the
-       available area so it can never overflow .content-area and get clipped;
-       BottomPanel then scrolls internally instead of becoming unreachable. */
-    max-height: 80%;
     border-top: 1px solid var(--border-color);
   }
 
