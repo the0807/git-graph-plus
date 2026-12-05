@@ -56,9 +56,12 @@
   // is an explicit `git push <remote> refs/heads/<branch>` (#68).
   const toUpstream = $derived(hasUpstream && !!upstreamRemote && selectedRemote === upstreamRemote);
   const pushTarget = $derived(toUpstream ? upstream : `${selectedRemote}/${branchName}`);
+  // Renamed since the upstream was set (#97): the backend publishes under the
+  // new name and retargets the upstream, so show that target, not the old one.
+  const upstreamRenamed = $derived(hasUpstream && !!upstreamRemote && upstream !== `${upstreamRemote}/${branchName}`);
 
   function targetLabel(remote: string): string {
-    if (hasUpstream && remote === upstreamRemote) return `${upstream} (${t('push.upstreamTag')})`;
+    if (hasUpstream && remote === upstreamRemote && !upstreamRenamed) return `${upstream} (${t('push.upstreamTag')})`;
     const target = `${remote}/${branchName}`;
     return remoteBranches.includes(target) ? target : t('push.new', { target });
   }

@@ -731,21 +731,35 @@ describe('GitService', () => {
 
   describe('pushCurrentBranch', () => {
     let calls: string[][];
+    // Responses for the upstream probes in renamedUpstreamRemote.
+    let pushDefault: string | null;
+    let upstreamRef: string;
+    const pushCalls = () => calls.filter(a => a[0] === 'push');
     beforeEach(() => {
       calls = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
+      pushDefault = null;
+      upstreamRef = '';
+      mockExec(service, async (args) => {
+        calls.push(args);
+        if (args[0] === 'config' && args.includes('push.default')) {
+          if (pushDefault === null) throw new Error('unset');
+          return `${pushDefault}\n`;
+        }
+        if (args[0] === 'for-each-ref') return `${upstreamRef}\n`;
+        return '';
+      });
     });
 
     it('pushes to upstream with no remote/branch args when upstream exists', async () => {
       (service as any).branches = async () => [
         { name: 'feature', current: true, upstream: 'origin/feature', ahead: 1, behind: 0, hash: 'abc' },
       ];
+      upstreamRef = 'origin\0refs/heads/feature';
       await service.pushCurrentBranch({ force: 'with-lease' });
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain('push');
-      expect(calls[0]).toContain('--force-with-lease');
+      expect(pushCalls()).toHaveLength(1);
+      expect(pushCalls()[0]).toContain('--force-with-lease');
       // upstream case mirrors PushModal: no explicit remote/refspec
-      expect(calls[0].some(a => a.startsWith('refs/heads/'))).toBe(false);
+      expect(pushCalls()[0].some(a => a.startsWith('refs/heads/'))).toBe(false);
     });
 
     it('publishes the renamed branch and retargets upstream when the upstream ref name differs', async () => {
@@ -756,13 +770,49 @@ describe('GitService', () => {
       (service as any).branches = async () => [
         { name: 'feature-renamed', current: true, upstream: 'origin/feature', ahead: 1, behind: 0, hash: 'abc' },
       ];
+      upstreamRef = 'origin\0refs/heads/feature';
       await service.pushCurrentBranch({ force: 'with-lease' });
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain('-u');
-      expect(calls[0]).toContain('origin');
-      expect(calls[0]).toContain('refs/heads/feature-renamed');
-      expect(calls[0]).toContain('--force-with-lease');
-      expect(calls[0]).not.toContain('refs/heads/feature');
+      expect(pushCalls()).toHaveLength(1);
+      expect(pushCalls()[0]).toEqual(['push', '--force-with-lease', '-u', 'origin', 'refs/heads/feature-renamed']);
+    });
+
+    it('uses the remote name from git when it contains a slash', async () => {
+      (service as any).branches = async () => [
+        { name: 'renamed', current: true, upstream: 'team/fork/feature', ahead: 1, behind: 0, hash: 'abc' },
+      ];
+      upstreamRef = 'team/fork\0refs/heads/feature';
+      await service.pushCurrentBranch();
+      expect(pushCalls()[0]).toEqual(['push', '-u', 'team/fork', 'refs/heads/renamed']);
+    });
+
+    it('treats push.default=simple like unset', async () => {
+      (service as any).branches = async () => [
+        { name: 'renamed', current: true, upstream: 'origin/feature', ahead: 1, behind: 0, hash: 'abc' },
+      ];
+      pushDefault = 'simple';
+      upstreamRef = 'origin\0refs/heads/feature';
+      await service.pushCurrentBranch();
+      expect(pushCalls()[0]).toEqual(['push', '-u', 'origin', 'refs/heads/renamed']);
+    });
+
+    it('keeps a bare push when push.default is not simple', async () => {
+      // push.default=upstream intentionally pushes to a differently named upstream.
+      (service as any).branches = async () => [
+        { name: 'renamed', current: true, upstream: 'origin/feature', ahead: 1, behind: 0, hash: 'abc' },
+      ];
+      pushDefault = 'upstream';
+      upstreamRef = 'origin\0refs/heads/feature';
+      await service.pushCurrentBranch();
+      expect(pushCalls()[0]).toEqual(['push']);
+    });
+
+    it('keeps a bare push when the upstream is a local branch', async () => {
+      (service as any).branches = async () => [
+        { name: 'topic', current: true, upstream: 'main', ahead: 1, behind: 0, hash: 'abc' },
+      ];
+      upstreamRef = '.\0refs/heads/main';
+      await service.pushCurrentBranch();
+      expect(pushCalls()[0]).toEqual(['push']);
     });
 
     it('sets upstream and pushes to default remote when no upstream', async () => {

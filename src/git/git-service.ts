@@ -1749,14 +1749,10 @@ export class GitService {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
     }
     if (current.upstream) {
-      const slash = current.upstream.indexOf('/');
-      if (slash > 0) {
-        const remote = current.upstream.substring(0, slash);
-        const upstreamBranch = current.upstream.substring(slash + 1);
-        if (upstreamBranch !== current.name) {
-          await this.push(remote, current.name, { force: options?.force, setUpstream: true });
-          return { pushed: true };
-        }
+      const renamedRemote = await this.renamedUpstreamRemote(current.name);
+      if (renamedRemote) {
+        await this.push(renamedRemote, current.name, { force: options?.force, setUpstream: true });
+        return { pushed: true };
       }
       await this.push(undefined, undefined, { force: options?.force });
       return { pushed: true };
@@ -1767,6 +1763,30 @@ export class GitService {
     }
     await this.push(remote, current.name, { force: options?.force, setUpstream: true });
     return { pushed: true };
+  }
+
+  /**
+   * When a bare `git push` of `branch` would be refused because its upstream
+   * ref is named differently (e.g. after `git branch -m`, #97), returns the
+   * upstream's remote so the caller can publish under the local name instead.
+   * Returns null when a bare push is fine:
+   * - the upstream ref has the same name, or the upstream is a local branch;
+   * - `push.default` is anything but `simple` (or unset): `upstream`/`tracking`
+   *   push to the differently named upstream on purpose, and the rest
+   *   (`current`/`matching`/`nothing`) never check the upstream name.
+   * Remote and ref come from git (`%(upstream:remotename)`/`remoteref`), not
+   * from splitting `origin/x`, since remote names may contain '/'.
+   */
+  private async renamedUpstreamRemote(branch: string): Promise<string | null> {
+    const pushDefault = (await this.exec(['config', '--get', 'push.default'], { silent: true }).catch(() => '')).trim();
+    if (pushDefault && pushDefault !== 'simple') return null;
+    const out = (await this.exec(
+      ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', `refs/heads/${branch}`],
+      { silent: true },
+    ).catch(() => '')).trim();
+    const [remote, remoteRef] = out.split('\0');
+    if (!remote || remote === '.' || !remoteRef) return null;
+    return remoteRef === `refs/heads/${branch}` ? null : remote;
   }
 
   /**

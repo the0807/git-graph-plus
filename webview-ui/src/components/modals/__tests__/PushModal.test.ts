@@ -236,3 +236,19 @@ describe('PushModal — choosing a remote (#68)', () => {
     expect(onPush.mock.calls[0][0].remote).toBe('gitlab');
   });
 });
+
+describe('PushModal — renamed branch (#97)', () => {
+  it('shows the new-name target instead of the stale upstream', () => {
+    const { container } = render(PushModal, { ...baseProps, branchName: 'renamed', upstream: 'origin/main' });
+    const pill = container.querySelector('.modal-pill--target')!.textContent ?? '';
+    expect(pill).toContain('origin/renamed');
+    expect(pill).not.toContain('origin/main');
+  });
+
+  it('still sends a bare upstream push (the backend publishes under the new name)', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...baseProps, branchName: 'renamed', upstream: 'origin/main', onPush });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'origin', toUpstream: true });
+  });
+});
