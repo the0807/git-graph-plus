@@ -263,26 +263,33 @@ export class GitService {
 
   /**
    * Hand a single file's change in a commit to git's configured external diff
-   * tool (#83) — the built-in editor can't render binary files. The base is the
+   * tool (#83) - the built-in editor can't render binary files. The base is the
    * same one the built-in diff uses ({@link resolveDiffBaseRef}: first parent,
    * empty tree for a root commit).
    *
+   * Resolves `false` without launching anything when no difftool is configured
+   * (none of diff.tool / merge.tool / diff.guitool / merge.guitool): git would
+   * otherwise guess a tool, typically a terminal one like vimdiff, which hangs
+   * invisibly with no TTY in a detached, stdio-less process.
+   *
    * `git difftool` opens a GUI and stays alive until the user closes it, so
-   * the process is spawned detached and this method resolves as soon as the
-   * launch succeeds — callers must not wait for the tool to exit. Spawn
-   * failures reject so the caller can report them.
+   * the process is spawned detached and this method resolves `true` as soon
+   * as the launch succeeds - callers must not wait for the tool to exit.
+   * Spawn failures reject so the caller can report them.
    */
-  async openExternalDiff(hash: string, file: string): Promise<void> {
+  async openExternalDiff(hash: string, file: string): Promise<boolean> {
     this.assertSafeRef(hash, 'openExternalDiff');
     this.assertSafePath(file, 'openExternalDiff');
+
+    const tools = await this.getConfiguredDiffTools();
+    if (!tools.tool && !tools.guiTool) return false;
 
     const base = await this.resolveDiffBaseRef(hash);
     this.assertSafeRef(base, 'openExternalDiff');
 
-    // `--no-prompt` keeps git from stopping to ask which tool to use; the
-    // user's diff.tool / GIT_EXTERNAL_DIFF configuration decides the tool. A
-    // user without a difftool configured gets git's own fallback.
-    const args = ['difftool', '--no-prompt', base, hash, '--', file];
+    // `--no-prompt` keeps git from stopping to ask before launching. Prefer the
+    // GUI tool (`--gui`) when one is configured, since the process has no TTY.
+    const args = ['difftool', '--no-prompt', ...(tools.guiTool ? ['--gui'] : []), base, hash, '--', file];
 
     const proc = spawn(getGitBinaryPath(), ['-c', 'core.quotePath=false', ...args], {
       cwd: this.repoPath,
@@ -296,20 +303,37 @@ export class GitService {
     });
 
     await new Promise<void>((resolve, reject) => {
-      let launched = false;
-      proc.once('spawn', () => { launched = true; resolve(); });
-      proc.on('error', (err: Error) => {
-        if (launched) {
-          // Nothing awaits the process after launch; surface late failures
-          // (git exiting non-zero once the tool closes) as a warning.
-          this.warn(`external difftool failed: ${err.message}`);
-          return;
-        }
-        reject(new GitError(err.message, null, args));
-      });
+      proc.once('spawn', () => resolve());
+      proc.once('error', (err: Error) => reject(new GitError(err.message, null, args)));
     });
 
+    // Nothing awaits the tool after launch, but a non-zero exit (e.g. the
+    // configured tool isn't installed) is worth a log line. The listener does
+    // not keep the event loop alive once the child is unref'd.
+    proc.once('exit', (code: number | null) => {
+      if (code) this.warn(`external difftool exited with code ${code}`);
+    });
     proc.unref();
+    return true;
+  }
+
+  /**
+   * The difftool settings `git difftool` falls back through: diff.tool then
+   * merge.tool, and diff.guitool then merge.guitool for `--gui`.
+   */
+  private async getConfiguredDiffTools(): Promise<{ tool: string | null; guiTool: string | null }> {
+    const get = async (key: string): Promise<string | null> => {
+      try {
+        const v = (await this.exec(['config', '--get', key], { silent: true })).trim();
+        return v || null;
+      } catch {
+        return null; // exit 1: key not set
+      }
+    };
+    const [diffTool, mergeTool, diffGui, mergeGui] = await Promise.all([
+      get('diff.tool'), get('merge.tool'), get('diff.guitool'), get('merge.guitool'),
+    ]);
+    return { tool: diffTool ?? mergeTool, guiTool: diffGui ?? mergeGui };
   }
 
   /**

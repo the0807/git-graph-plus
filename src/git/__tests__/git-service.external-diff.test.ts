@@ -51,13 +51,31 @@ describe('GitService.openExternalDiff', () => {
     vi.clearAllMocks();
   });
 
+  // Stub GitService.exec: `config --get <key>` answers from `config` (unset
+  // keys exit 1 like real git), everything else goes to `rest`.
+  function mockExec(
+    config: Record<string, string>,
+    rest: (args: string[]) => Promise<string> = async () => 'parentsha\n',
+  ) {
+    const exec = vi.fn(async (args: string[]) => {
+      if (args[0] === 'config' && args[1] === '--get') {
+        const v = config[args[2]];
+        if (v === undefined) throw new GitError('', 1, args);
+        return `${v}\n`;
+      }
+      return rest(args);
+    });
+    (service as any).exec = exec;
+    return exec;
+  }
+
   it('spawns git difftool detached against the resolved first parent', async () => {
-    (service as any).exec = vi.fn(async (args: string[]) => {
+    mockExec({ 'diff.tool': 'bc' }, async (args) => {
       if (args[0] === 'rev-parse' && args.includes('--verify')) return 'parentsha\n';
       throw new Error(`unexpected git call: ${args.join(' ')}`);
     });
 
-    await service.openExternalDiff('abc123', 'assets/logo.bin');
+    await expect(service.openExternalDiff('abc123', 'assets/logo.bin')).resolves.toBe(true);
 
     expect(spawnArgs).toEqual([
       '-c', 'core.quotePath=false',
@@ -72,15 +90,63 @@ describe('GitService.openExternalDiff', () => {
   });
 
   it('does not wait for the GUI tool to exit (resolves while the process is still running)', async () => {
-    (service as any).exec = vi.fn(async () => 'parentsha\n');
+    mockExec({ 'diff.tool': 'bc' });
 
     // No 'close' is ever emitted by the mock, yet the call must resolve.
-    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBeUndefined();
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe(true);
     expect(proc.unref).toHaveBeenCalledTimes(1);
   });
 
+  it('launches nothing and resolves false when no difftool is configured', async () => {
+    const exec = mockExec({});
+
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe(false);
+
+    expect(spawnMock).not.toHaveBeenCalled();
+    const keys = exec.mock.calls.filter(([a]) => a[0] === 'config').map(([a]) => a[2]).sort();
+    expect(keys).toEqual(['diff.guitool', 'diff.tool', 'merge.guitool', 'merge.tool']);
+  });
+
+  it('accepts merge.tool as the fallback git difftool uses', async () => {
+    mockExec({ 'merge.tool': 'meld' });
+
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe(true);
+    expect(spawnArgs).not.toContain('--gui');
+  });
+
+  it('passes --gui when a GUI difftool is configured', async () => {
+    mockExec({ 'diff.tool': 'vimdiff', 'diff.guitool': 'meld' });
+
+    await service.openExternalDiff('abc123', 'file.bin');
+
+    expect(spawnArgs).toEqual([
+      '-c', 'core.quotePath=false',
+      'difftool', '--no-prompt', '--gui', 'parentsha', 'abc123', '--', 'file.bin',
+    ]);
+  });
+
+  it('warns when the difftool exits non-zero after launch', async () => {
+    mockExec({ 'diff.tool': 'bc' });
+    const warnings: string[] = [];
+    service.setWarningHandler((m) => warnings.push(m));
+
+    await service.openExternalDiff('abc123', 'file.bin');
+    proc.emit('exit', 1);
+    expect(warnings).toEqual(['external difftool exited with code 1']);
+  });
+
+  it('stays quiet when the difftool exits cleanly', async () => {
+    mockExec({ 'diff.tool': 'bc' });
+    const warnings: string[] = [];
+    service.setWarningHandler((m) => warnings.push(m));
+
+    await service.openExternalDiff('abc123', 'file.bin');
+    proc.emit('exit', 0);
+    expect(warnings).toEqual([]);
+  });
+
   it('falls back to the empty tree for a root commit (no parent)', async () => {
-    (service as any).exec = vi.fn(async (args: string[]) => {
+    mockExec({ 'diff.tool': 'bc' }, async (args) => {
       if (args[0] === 'rev-parse' && args.includes('--show-object-format')) return 'sha1\n';
       // The parent probe (`--verify --quiet`) exits non-zero for a root commit.
       throw new GitError('', 1, args);
@@ -93,7 +159,7 @@ describe('GitService.openExternalDiff', () => {
   });
 
   it('rejects when the process cannot be spawned (git missing)', async () => {
-    (service as any).exec = vi.fn(async () => 'parentsha\n');
+    mockExec({ 'diff.tool': 'bc' });
     spawnMock.mockImplementationOnce((_bin: string, args: readonly string[]) => {
       spawnArgs = [...args];
       queueMicrotask(() => proc.emit('error', new Error('spawn git ENOENT')));
