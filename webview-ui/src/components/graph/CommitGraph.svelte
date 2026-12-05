@@ -55,9 +55,19 @@
       const cur = { x: laneX(points[i].x), y: points[i].y * ROW_HEIGHT };
 
       if (style === 'angular') {
-        if (cur.x !== last.x) {
-          // Elbow: horizontal to the target lane, then vertical to the row.
+        // Elbows sit where the rounded curves bend, so both styles trace the
+        // same route: right turns at the start row, a final left turn at the
+        // end row (vertical first, so it never runs along the target lane's
+        // line), and a mid-path lane shift as a step between the two rows.
+        if (cur.x > last.x) {
           parts.push(`L ${cur.x} ${last.y} L ${cur.x} ${cur.y}`);
+        } else if (cur.x < last.x) {
+          if (i < points.length - 1) {
+            const midY = (last.y + cur.y) / 2;
+            parts.push(`L ${last.x} ${midY} L ${cur.x} ${midY} L ${cur.x} ${cur.y}`);
+          } else {
+            parts.push(`L ${last.x} ${cur.y} L ${cur.x} ${cur.y}`);
+          }
         } else {
           // Same X: straight line
           parts.push(`L ${cur.x} ${cur.y}`);

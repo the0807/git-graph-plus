@@ -37,7 +37,8 @@ function makeGraphData(commits: Commit[]): CommitGraphData {
 }
 
 // Multi-lane data: one path that moves right, back left (cubic), then straight,
-// plus one merge link. Exercises every branch of the geometry builder.
+// one path whose final turn is left (quadratic), plus one merge link. Exercises
+// every branch of the geometry builder.
 function makeStyledGraphData(): CommitGraphData {
   const commits = [
     makeCommit('h1', 'first'),
@@ -49,6 +50,7 @@ function makeStyledGraphData(): CommitGraphData {
     graph: commits.map((c, i) => ({ commit: c.hash, column: i, color: '#63b0f4', parents: [] })),
     paths: [
       { points: [{ x: 0, y: 0 }, { x: 2, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 }], color: 0 },
+      { points: [{ x: 1, y: 0 }, { x: 0, y: 1 }], color: 0 },
     ],
     links: [
       { start: { x: 0, y: 0 }, control: { x: 1, y: 0 }, end: { x: 1, y: 1 }, color: 0 },
@@ -372,8 +374,11 @@ describe('CommitGraph graph line style', () => {
 
     const ds = renderedPathDs(container);
     expect(ds.length).toBeGreaterThan(0);
-    // Path elbows, then the merge link elbow.
-    expect(ds).toContain('M 0 0 L 2.1 0 L 2.1 30 L 0 30 L 0 60 L 0 90');
+    // Right turn bends at the start row; mid-path left shift steps between rows.
+    expect(ds).toContain('M 0 0 L 2.1 0 L 2.1 30 L 2.1 45 L 0 45 L 0 60 L 0 90');
+    // Final left turn goes down its own lane first, then across at the end row.
+    expect(ds).toContain('M 1.05 0 L 1.05 30 L 0 30');
+    // Merge link bends at its control point.
     expect(ds).toContain('M 0 0 L 1.05 0 L 1.05 30');
     for (const d of ds) {
       expect(d).toContain('L');
@@ -392,6 +397,7 @@ describe('CommitGraph graph line style', () => {
 
     const ds = renderedPathDs(container);
     expect(ds).toContain('M 0 0 Q 2.1 0, 2.1 30 C 2.1 49, 0 41, 0 60 L 0 90');
+    expect(ds).toContain('M 1.05 0 Q 1.05 30, 0 30');
     expect(ds).toContain('M 0 0 Q 1.05 0, 1.05 30');
     expect(ds.some((d) => d.includes('Q'))).toBe(true);
     expect(ds.some((d) => d.includes('C'))).toBe(true);
@@ -409,6 +415,7 @@ describe('CommitGraph graph line style', () => {
 
     const ds = renderedPathDs(container);
     expect(ds).toContain('M 0 0 Q 2.1 0, 2.1 30 C 2.1 49, 0 41, 0 60 L 0 90');
+    expect(ds).toContain('M 1.05 0 Q 1.05 30, 0 30');
     expect(ds).toContain('M 0 0 Q 1.05 0, 1.05 30');
     expect(ds.some((d) => d.includes('Q'))).toBe(true);
     expect(ds.some((d) => d.includes('C'))).toBe(true);
