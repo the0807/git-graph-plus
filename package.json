@@ -587,7 +587,7 @@
         "gitGraphPlus.autoDetectRepoLinks": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com** and **gitlab.com** only — on a self-hosted host the issue path can't be determined, so add a `gitGraphPlus.commitMessageLinks` rule for those."
+          "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com** and for hosts whose name contains `gitlab` (gitlab.com and self-hosted instances like `gitlab.company.com`). On other self-hosted hosts the issue path can't be determined, so add a `gitGraphPlus.commitMessageLinks` rule for those."
         },
         "gitGraphPlus.defaults.push.force": {
           "type": "string",

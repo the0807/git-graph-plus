@@ -66,6 +66,15 @@ describe('buildBuiltinRules', () => {
       { pattern: '#(\\d+)', url: 'https://gitlab.com/grp/proj/-/issues/$1' },
     ]);
   });
+  it('builds gitlab issue + MR rules for a self-hosted host named gitlab', () => {
+    expect(buildBuiltinRules('git@gitlab.company.com:grp/sub/proj.git')).toEqual<LinkRule[]>([
+      { pattern: '!(\\d+)', url: 'https://gitlab.company.com/grp/sub/proj/-/merge_requests/$1' },
+      { pattern: '#(\\d+)', url: 'https://gitlab.company.com/grp/sub/proj/-/issues/$1' },
+    ]);
+    expect(buildBuiltinRules('https://code.GitLab.example.org/grp/proj.git')).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://code.GitLab.example.org/grp/proj/-/issues/$1' },
+    );
+  });
   it('builds only the MR rule for a self-hosted host (! is GitLab-only)', () => {
     expect(buildBuiltinRules('git@git.company.com:owner/repo.git')).toEqual<LinkRule[]>([
       { pattern: '!(\\d+)', url: 'https://git.company.com/owner/repo/-/merge_requests/$1' },

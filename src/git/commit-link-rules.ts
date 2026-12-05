@@ -43,9 +43,10 @@ export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null): string | 
  *
  * `!N` (merge request) is GitLab-only syntax, so an `!N` rule is generated for
  * ANY host (including self-hosted GitLab). `#N` (issue) has a forge-specific
- * path, so it is only generated for the recognized SaaS hosts github.com and
- * gitlab.com; on self-hosted hosts the issue path is ambiguous and users add a
- * custom `commitMessageLinks` rule instead.
+ * path, so it is only generated when the forge is recognizable: github.com, or
+ * a host whose name contains "gitlab" (gitlab.com and self-hosted instances
+ * like gitlab.company.com). On other self-hosted hosts the issue path is
+ * ambiguous and users add a custom `commitMessageLinks` rule instead.
  */
 export function buildBuiltinRules(remoteUrl: string | null): LinkRule[] {
   if (!remoteUrl) return [];
@@ -60,7 +61,9 @@ export function buildBuiltinRules(remoteUrl: string | null): LinkRule[] {
   if (info.host === 'github.com') {
     // GitHub redirects /issues/N to the PR when N is a PR, so one rule covers both.
     rules.push({ pattern: '#(\\d+)', url: `${base}/issues/$1` });
-  } else if (info.host === 'gitlab.com') {
+  } else if (/gitlab/i.test(info.host)) {
+    // /-/issues/N exists on every GitLab version; instances that only serve
+    // /-/work_items/N can override this with a custom commitMessageLinks rule.
     rules.push({ pattern: '#(\\d+)', url: `${base}/-/issues/$1` });
   }
   return rules;
