@@ -145,10 +145,10 @@ describe('activate', () => {
   });
 
   it('addWorktree defaults beside the main worktree even when active repo is linked worktree', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repos/project.worktrees/custom.worktrees' } }];
+    H.workspaceFolders = [{ uri: { fsPath: '/repos/project-worktrees/custom.worktrees' } }];
     H.worktreeList = [
       { path: '/repos/project', isMain: true },
-      { path: '/repos/project.worktrees/custom.worktrees', isMain: false },
+      { path: '/repos/project-worktrees/custom.worktrees', isMain: false },
     ];
     const ctx = makeContext();
     activate(ctx);
@@ -158,7 +158,7 @@ describe('activate', () => {
     const { MainPanel } = await import('../panels/MainPanel');
     expect(MainPanel.showModalWithPanel).toHaveBeenCalledWith(ctx.extensionUri, {
       modal: 'addWorktree',
-      defaultPath: '/repos/project.worktrees',
+      defaultPath: '/repos/project-worktrees',
     });
   });
 });
