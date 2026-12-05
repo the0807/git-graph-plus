@@ -985,7 +985,7 @@
                     {@render indentGuides(node.path)}
                     <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} class:codicon-chevron-down={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}></i></span>
                     <FileIcon path={node.path} folder expanded={expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)} />
-                    <span class="dir-name">{node.name}</span>
+                    <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
                   </button>
                   {#if expandedDirs.has(`${staged ? 'staged' : 'unstaged'}:${node.path}`)}
                     {@render renderUncommittedTree(node.children, depth + 1, staged)}
@@ -1249,7 +1249,7 @@
                   {@render indentGuides(node.path)}
                   <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(node.path)} class:codicon-chevron-down={expandedDirs.has(node.path)}></i></span>
                   <FileIcon path={node.path} folder expanded={expandedDirs.has(node.path)} />
-                  <span class="dir-name">{node.name}</span>
+                  <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
                 </button>
                 {#if expandedDirs.has(node.path)}
                   {@render renderTree(node.children, depth + 1)}
@@ -1855,7 +1855,13 @@
     color: var(--vscode-descriptionForeground, var(--text-secondary));
   }
   .file-item.selected .file-dir { color: inherit; opacity: 0.8; }
-  .dir-name { min-width: 0; }
+  /* A compacted chain (a/b/c) can be long: truncate, full path in the tooltip. */
+  .dir-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .file-status {
     margin-left: auto;
     font-size: 0.85em;
