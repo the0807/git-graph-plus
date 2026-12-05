@@ -1337,6 +1337,13 @@ export class MainPanel {
           await this.refreshAll();
           break;
         }
+        case 'commitAmendFixup': {
+          await this.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
+          this.post({ type: 'operationComplete', payload: { operation: 'commitAmendFixup', success: true } });
+          vscode.window.showInformationMessage(vscode.l10n.t('committedAmendFixup', message.payload.commit.substring(0, 7)));
+          await this.refreshAll();
+          break;
+        }
         case 'createTag': {
           await this.gitService.createTag(message.payload.name, message.payload.ref, message.payload.message);
           this.post({ type: 'operationComplete', payload: { operation: 'createTag', success: true } });

@@ -296,6 +296,14 @@ describe('GitService', () => {
       await expect(service.commitSquash('-foo')).rejects.toThrow("must not start with '-'");
     });
 
+    it('commitAmendFixup rejects hash starting with -', async () => {
+      await expect(service.commitAmendFixup('-foo', 'msg')).rejects.toThrow("must not start with '-'");
+    });
+
+    it('commitAmendFixup rejects an empty message', async () => {
+      await expect(service.commitAmendFixup('abc1234', '  \n ')).rejects.toThrow('must not be empty');
+    });
+
     it('reset rejects ref starting with -', async () => {
       await expect(service.reset('-foo', 'hard')).rejects.toThrow("must not start with '-'");
     });

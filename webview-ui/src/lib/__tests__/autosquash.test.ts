@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyAutosquash, hasAutosquashTargets, type AutosquashTodo } from '../autosquash';
+import { amendPrefillMessage, applyAutosquash, hasAutosquashTargets, type AutosquashTodo } from '../autosquash';
 
 // Helper: build a pick todo from a subject (hash derived from subject for readability).
 function pick(hash: string, subject: string, body = ''): AutosquashTodo {
@@ -136,3 +136,15 @@ describe('applyAutosquash', () => {
     expect(result[1].amendMessage).toBeUndefined();
   });
 });
+
+describe('amendPrefillMessage', () => {
+  it('uses the full message of a regular commit', () => {
+    expect(amendPrefillMessage('Add feature', 'Details')).toBe('Add feature\n\nDetails');
+    expect(amendPrefillMessage('Add feature', '')).toBe('Add feature');
+  });
+
+  it('uses only the body of an amend! commit, like git --fixup=amend', () => {
+    expect(amendPrefillMessage('amend! Add feature', 'Better feature\n\nMore')).toBe('Better feature\n\nMore');
+  });
+});
+

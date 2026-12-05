@@ -1961,6 +1961,29 @@ export class GitService {
     await this.exec(['commit', '--squash', hash]);
   }
 
+  /**
+   * Records an `amend!` marker for `hash` — what `git commit --fixup=amend:<hash>`
+   * makes, minus the editor: `amend! <target subject>`, a blank line, then the
+   * new message. `rebase --autosquash` folds it in as `fixup -C`. With nothing
+   * staged it is a message-only marker (git's `--fixup=reword:`).
+   */
+  async commitAmendFixup(hash: string, message: string): Promise<void> {
+    this.assertSafeRef(hash, 'commit');
+    const newMessage = message.trim();
+    if (!newMessage) throw new Error('Commit message must not be empty');
+    const subject = (await this.exec(['log', '-1', '--format=%s', hash])).trim();
+    // `amend! ` with nothing after it is not a marker git (or our rebase
+    // editor) recognises, so the commit would never fold into its target.
+    if (!subject) throw new Error('Target commit has no subject to amend');
+    const staged = (await this.exec(['diff', '--cached', '--name-only'])).trim() !== '';
+    // --cleanup=whitespace keeps lines starting with `#` (e.g. issue refs),
+    // which the default cleanup would strip as comments.
+    await this.exec(
+      ['commit', '--cleanup=whitespace', ...(staged ? [] : ['--allow-empty']), '-F', '-'],
+      { stdin: `amend! ${subject}\n\n${newMessage}\n` },
+    );
+  }
+
   async createTag(name: string, ref?: string, message?: string): Promise<void> {
     this.assertSafeRef(name, 'tag');
     if (ref) this.assertSafeRef(ref, 'tag');

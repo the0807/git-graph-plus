@@ -114,3 +114,13 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
 
   return result;
 }
+
+/**
+ * The message to prefill when creating an `amend!` marker for a commit. Like
+ * `git commit --fixup=amend:<hash>`, an `amend!` target contributes only its
+ * body (its own new message), so chained amends don't copy the marker line.
+ */
+export function amendPrefillMessage(subject: string, body: string): string {
+  if (subject.startsWith('amend! ')) return body;
+  return body ? `${subject}\n\n${body}` : subject;
+}

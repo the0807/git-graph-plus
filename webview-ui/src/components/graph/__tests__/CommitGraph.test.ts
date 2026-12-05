@@ -155,7 +155,7 @@ describe('CommitGraph smoke', () => {
     await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
     await tick();
     const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
-      .find(el => el.children.length === 0 && /^amend commit$/i.test((el.textContent ?? '').trim()));
+      .find(el => el.children.length === 0 && /^amend last commit$/i.test((el.textContent ?? '').trim()));
     expect(item).toBeTruthy();
     await fireEvent.click(item!);
     await tick();
@@ -163,6 +163,38 @@ describe('CommitGraph smoke', () => {
     expect(modalStore.amend.hash).toBe('h2');
     expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'openScmView')).toBe(true);
     modalStore.closeAmend();
+  });
+
+  it('right-clicking an older commit offers Create Amend Commit, prefilled, posting commitAmendFixup', async () => {
+    const head = makeCommit('h2', 'latest', ['h1']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const target = makeCommit('h1', 'first');
+    target.body = 'Original body';
+    commitStore.setData(makeGraphData([head, target]));
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 1, behind: 0, hash: 'h2' },
+    ];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const row = container.querySelectorAll<HTMLElement>('.commit-row')[1]; // h1
+    await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
+    await tick();
+    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && /^create amend commit$/i.test((el.textContent ?? '').trim()));
+    expect(item).toBeTruthy();
+    await fireEvent.click(item!);
+    await tick();
+
+    const textarea = document.querySelector<HTMLTextAreaElement>('#amend-fixup-message')!;
+    expect(textarea.value).toBe('first\n\nOriginal body');
+    await fireEvent.input(textarea, { target: { value: 'Better first' } });
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'uncommittedDiffData', payload: { staged: [], unstaged: [] } } }));
+    await tick();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
+    const sent = globalThis.__postedMessages.map(m => m.data as { type?: string; payload?: unknown })
+      .find(m => m.type === 'commitAmendFixup');
+    expect(sent?.payload).toEqual({ commit: 'h1', message: 'Better first' });
   });
 
   it('offers "Create worktree from" on a regular branch and posts startPoint', async () => {

@@ -18,6 +18,7 @@
   import CherryPickModal from '../modals/CherryPickModal.svelte';
   import RevertModal from '../modals/RevertModal.svelte';
   import AutosquashCommitModal from '../modals/AutosquashCommitModal.svelte';
+  import { amendPrefillMessage } from '../../lib/autosquash';
   import ResetModal from '../modals/ResetModal.svelte';
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
@@ -233,8 +234,9 @@
   let showRevertModal = $state(false);
   let revertTarget = $state('');
 
-  // Single target for the shared fixup/squash modal; null when closed.
-  let autosquashTarget = $state<{ hash: string; subject: string; mode: 'fixup' | 'squash' } | null>(null);
+  // Single target for the shared fixup/squash/amend! modal; null when closed.
+  // `message` is the target's full message (prefills the amend! textarea).
+  let autosquashTarget = $state<{ hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' } | null>(null);
 
   // Squash selected commits: the validated chain (oldest→newest) when open.
   let squashChain = $state<Commit[] | null>(null);
@@ -1147,8 +1149,8 @@
       }
       // Open the SCM view so the user can stage changes before committing the
       // marker; the modal tracks the staged count live.
-      const openAutosquash = (mode: 'fixup' | 'squash') => {
-        autosquashTarget = { hash: commit.hash, subject: commit.subject, mode };
+      const openAutosquash = (mode: 'fixup' | 'squash' | 'amend') => {
+        autosquashTarget = { hash: commit.hash, subject: commit.subject, message: amendPrefillMessage(commit.subject, commit.body), mode };
         vscode.postMessage({ type: 'openScmView', payload: { returnFocus: true } });
       };
       // fixup!/squash! markers are committed on top of HEAD and only fold into
@@ -1158,6 +1160,7 @@
       if (isOnCurrentBranch) {
         modifyOps.push({ label: t('graph.commitFixup'),  action: () => openAutosquash('fixup') });
         modifyOps.push({ label: t('graph.commitSquash'), action: () => openAutosquash('squash') });
+        modifyOps.push({ label: t('graph.commitAmendFixup'), action: () => openAutosquash('amend') });
       }
       if (modifyOps.length > 0) groups.push(modifyOps);
 
@@ -1870,12 +1873,17 @@
     mode={autosquashTarget.mode}
     commit={autosquashTarget.hash}
     subject={autosquashTarget.subject}
+    message={autosquashTarget.message}
     onClose={() => { autosquashTarget = null; contextMenuHash = null; }}
-    onConfirm={() => {
+    onConfirm={(message) => {
       const target = autosquashTarget!;
       autosquashTarget = null;
       contextMenuHash = null;
-      vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+      if (target.mode === 'amend') {
+        vscode.postMessage({ type: 'commitAmendFixup', payload: { commit: target.hash, message: message ?? '' } });
+      } else {
+        vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+      }
     }}
   />
 {/if}

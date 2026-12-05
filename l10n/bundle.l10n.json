@@ -99,6 +99,7 @@
   "reverted": "Reverted {0}",
   "committedFixup": "Committed fixup for {0}",
   "committedSquash": "Committed squash for {0}",
+  "committedAmendFixup": "Committed amend for {0}",
   "reversedFileChange": "Reversed changes to {0}",
   "revertedAndPushed": "Reverted {0} and pushed",
   "pushAfterRevertFailed": "Revert succeeded, but the follow-up push failed: {0}",
