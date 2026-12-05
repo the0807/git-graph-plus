@@ -23,7 +23,9 @@ import {
 } from '../utils/path-validation';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { loadFileIconTheme } from '../services/file-icon-theme';
-import type { FileIconTheme } from '../utils/icon-theme';
+import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
+import { findColorTheme, loadColorTheme } from '../utils/color-theme';
+import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 
 export class MainPanel {
@@ -265,6 +267,7 @@ export class MainPanel {
     // Light/high-contrast themes pick different icon variants; resend the kind.
     const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
       this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
+      void this.postSyntaxTheme().catch(() => {});
     });
     if (colorThemeSub) this.disposables.push(colorThemeSub);
 
@@ -283,6 +286,7 @@ export class MainPanel {
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.postTreeSettings();
     void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
+    void this.postSyntaxTheme().catch(err => console.warn('Git Graph+: syntax theme load failed:', err));
     void this.postCommitLinkRules();
 
     this.panel.webview.onDidReceiveMessage(
@@ -470,6 +474,29 @@ export class MainPanel {
     this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
   }
 
+  private grammars: GrammarContribution[] | null = null;
+
+  /**
+   * Send the user's color theme and language maps so the diff view highlights
+   * code like the editor does (issue #60). A null theme means "use Dark+/Light+".
+   */
+  private async postSyntaxTheme(): Promise<void> {
+    const extensions = vscode.extensions?.all ?? [];
+    const themeId = vscode.workspace.getConfiguration('workbench').get<string>('colorTheme');
+    const located = findColorTheme(themeId, extensions);
+    const theme = located ? await loadColorTheme(located.manifest, located.type, p => readFile(p, 'utf8')) : null;
+    const languages = buildLanguageMaps(
+      extensions.flatMap(e => (e.packageJSON as { contributes?: { languages?: [] } })?.contributes?.languages ?? []),
+    );
+    this.post({ type: 'setSyntaxTheme', payload: { theme, languages } });
+  }
+
+  private async postGrammar(requestId: number, languageId: string): Promise<void> {
+    this.grammars ??= collectGrammars(vscode.extensions?.all ?? []);
+    const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch(() => null);
+    this.post({ type: 'grammarData', payload: { requestId, languageId, registrations } });
+  }
+
   private static pendingReveal: string | null = null;
 
   /**
@@ -643,6 +670,10 @@ export class MainPanel {
             type: 'commitDiffData',
             payload: { hash: message.payload.hash, files: commitFiles },
           });
+          break;
+        }
+        case 'getGrammar': {
+          await this.postGrammar(message.payload.requestId, message.payload.languageId);
           break;
         }
         case 'getFileDiff': {

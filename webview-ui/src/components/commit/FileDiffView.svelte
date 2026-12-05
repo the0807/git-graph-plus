@@ -2,7 +2,9 @@
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { detectLanguage, highlightLineSync, getHighlighter, ensureLanguage, activeShikiTheme, escapeHtml } from '../../lib/utils/highlighter';
+  import { highlightLineSync, getHighlighter, ensureFileLanguage, ensureSyntaxTheme, activeShikiTheme, escapeHtml } from '../../lib/utils/highlighter';
+  import { requestGrammar } from '../../lib/utils/grammar-request';
+  import { syntaxStore } from '../../lib/stores/syntax.svelte';
   import ImageDiff from '../common/ImageDiff.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
 
@@ -282,11 +284,6 @@
 
   $effect(() => {
     if (!diff || diff.isBinary) return;
-    const lang = detectLanguage(diff.file);
-    if (!lang) {
-      highlightedLines = new Map();
-      return;
-    }
     const totalLines = diff.hunks.reduce((s, h) => s + h.lines.length, 0);
     if (totalLines > MAX_HIGHLIGHT_LINES) {
       highlightedLines = new Map();
@@ -298,7 +295,11 @@
     // shown. Toggling showFullDiff changes renderHunks and re-runs this effect,
     // so the revealed lines get highlighted then.
     const visibleHunks = renderHunks;
-    const theme = shikiTheme; // capture so a theme switch invalidates the pass
+    // Read up front so a theme switch (or the user's theme / language maps
+    // arriving) re-runs the pass.
+    const fallbackTheme = shikiTheme;
+    const userTheme = syntaxStore.theme;
+    const languages = syntaxStore.languages;
     // Yield to the event loop between chunks so a multi-thousand-line diff
     // doesn't freeze the panel. Each batch processes CHUNK_SIZE lines then
     // hands control back via a microtask.
@@ -307,12 +308,14 @@
     getHighlighter()
       .then(async h => {
         if (cancelled || diff !== target) return;
-        // Grammars load on demand; bail out to plain escaping if this language
-        // has no Shiki grammar (highlightLineSync would fall back anyway, but
-        // skipping the loop avoids a pointless full pass over the diff).
-        const ready = await ensureLanguage(h, lang);
+        // Grammars load on demand (the editor's grammar from an installed
+        // extension, else a bundled one); bail out to plain escaping when
+        // nothing can highlight this file, skipping a pointless full pass.
+        const lang = await ensureFileLanguage(h, target.file, languages, requestGrammar);
         if (cancelled || diff !== target) return;
-        if (!ready) { highlightedLines = new Map(); return; }
+        if (!lang) { highlightedLines = new Map(); return; }
+        const theme = userTheme ? await ensureSyntaxTheme(h, userTheme) : fallbackTheme;
+        if (cancelled || diff !== target) return;
         const newMap = new Map<string, string>();
         const flat: Array<{ key: string; content: string }> = [];
         for (const hunk of visibleHunks) {

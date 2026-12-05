@@ -549,3 +549,18 @@ describe('MainPanel tree settings', () => {
   });
 });
 
+
+describe('MainPanel syntax highlighting data', () => {
+  it('posts the syntax theme and language maps on open', async () => {
+    await vi.waitFor(() => expect(postedOfType('setSyntaxTheme').length).toBeGreaterThan(0));
+    expect(postedOfType('setSyntaxTheme').at(-1)!.payload).toEqual({
+      theme: null,
+      languages: { languageByFileName: {}, languageByExtension: {} },
+    });
+  });
+
+  it('answers getGrammar with grammarData for the same request id', async () => {
+    await dispatch({ type: 'getGrammar', payload: { requestId: 7, languageId: 'lua' } });
+    expect(postedOfType('grammarData').at(-1)!.payload).toEqual({ requestId: 7, languageId: 'lua', registrations: null });
+  });
+});

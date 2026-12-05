@@ -51,6 +51,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
   import { uiPrefs } from './lib/stores/uiPrefs.svelte';
   import { fileIconStore } from './lib/stores/fileIcons.svelte';
+  import { syntaxStore } from './lib/stores/syntax.svelte';
 
   const vscode = getVsCodeApi();
 
@@ -249,6 +250,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
           break;
         case 'setFileIconTheme':
           fileIconStore.set(msg.payload.theme, msg.payload.kind);
+          break;
+        case 'setSyntaxTheme':
+          syntaxStore.set(msg.payload.theme, msg.payload.languages);
           break;
         case 'revealCommit':
           if (msg.payload.detailsTab) uiStore.detailsTabRequest = msg.payload.detailsTab;
