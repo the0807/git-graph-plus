@@ -397,6 +397,15 @@
     </button>
     <button
       class="toolbar-btn"
+      onclick={() => { modalStore.openManageRemotes(); }}
+      disabled={uiStore.operating !== null}
+      aria-label={t('toolbar.manageRemotes')}
+      use:tooltip={t('toolbar.manageRemotes')}
+    >
+      <i class="codicon codicon-cloud"></i>
+    </button>
+    <button
+      class="toolbar-btn"
       onclick={() => { vscode.postMessage({ type: 'openExtensionSettings' }); }}
       aria-label={t('toolbar.settings')}
       use:tooltip={t('toolbar.settings')}

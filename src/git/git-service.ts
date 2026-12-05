@@ -1627,6 +1627,14 @@ export class GitService {
     this.cachedRemoteNames = null;
   }
 
+  /** Point an existing remote at a new URL (fetch and push both follow it,
+   *  unless a separate pushurl is configured). */
+  async setRemoteUrl(name: string, url: string): Promise<void> {
+    this.assertSafeRef(name, 'remote set-url');
+    this.assertSafeRemoteUrl(url);
+    await this.exec(['remote', 'set-url', name, url]);
+  }
+
   async setUpstream(localBranch: string, remote: string, remoteBranch: string, options?: { createRemote?: boolean }): Promise<void> {
     this.assertSafeRef(localBranch, 'setUpstream');
     this.assertSafeRef(remote, 'setUpstream');

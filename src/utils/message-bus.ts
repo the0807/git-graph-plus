@@ -68,6 +68,7 @@ export type WebviewMessage =
   | { type: 'dragMerge'; payload: { source: string; target: string; force?: boolean; merge?: boolean; stash?: boolean; stashUntracked?: boolean; clean?: boolean } }
   | { type: 'addRemote'; payload: { name: string; url: string } }
   | { type: 'removeRemote'; payload: { name: string } }
+  | { type: 'setRemoteUrl'; payload: { name: string; url: string } }
   | { type: 'openDiff'; payload: { file: string; commitHash?: string; ref1?: string; ref2?: string; staged?: boolean } }
   | { type: 'openFile'; payload: { file: string } }
   | { type: 'revealInExplorer'; payload: { file: string } }
@@ -199,4 +200,5 @@ export type ExtensionMessage =
     | { modal: 'removeWorktree'; path: string; branch: string }
     | { modal: 'deleteRemoteBranch'; remote: string; name: string }
     | { modal: 'addWorktree'; defaultPath: string; startPoint?: string }
+    | { modal: 'manageRemotes' }
   };

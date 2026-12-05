@@ -114,5 +114,8 @@
   "remoteBranchDeleted": "Remote branch '{0}/{1}' deleted",
   "remoteAdded": "Remote '{0}' added",
   "remoteRemoved": "Remote '{0}' removed",
+  "remoteUrlChanged": "Remote '{0}' URL updated",
+  "confirmRemoveRemote": "Remove remote '{0}'? Its remote-tracking branches will be deleted from this repository.",
+  "removeRemoteButton": "Remove",
   "worktreeRemoved": "Worktree removed"
 }

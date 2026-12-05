@@ -1090,6 +1090,16 @@ export class MainPanel {
           await this.refreshAll();
           break;
         }
+        case 'setRemoteUrl': {
+          await this.gitService.setRemoteUrl(message.payload.name, message.payload.url);
+          this.post({
+            type: 'operationComplete',
+            payload: { operation: 'setRemoteUrl', success: true },
+          });
+          vscode.window.showInformationMessage(vscode.l10n.t('remoteUrlChanged', message.payload.name));
+          await this.refreshAll();
+          break;
+        }
         case 'rebase': {
           await this.gitService.rebase(message.payload.onto, { autostash: message.payload.autostash });
           // Optional follow-up: push the rebased branch. Rebase rewrites history,

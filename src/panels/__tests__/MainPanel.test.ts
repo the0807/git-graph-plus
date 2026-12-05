@@ -30,6 +30,7 @@ const H = vi.hoisted(() => {
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
     clean: vi.fn(async () => {}),
+    setRemoteUrl: vi.fn(async () => {}),
     setWarningHandler: vi.fn(),
     setAuthRetryHandler: vi.fn(),
     setExtraEnv: vi.fn(),
@@ -181,7 +182,13 @@ describe('MainPanel construction', () => {
 });
 
 describe('MainPanel message routing', () => {
-  it('getLog fetches log + branches and posts logData', async () => {
+  it('setRemoteUrl routes to GitService and reports completion', async () => {
+  await dispatch({ type: 'setRemoteUrl', payload: { name: 'gitlab', url: 'git@gitlab.com:a/b.git' } });
+  expect(H.git.setRemoteUrl).toHaveBeenCalledWith('gitlab', 'git@gitlab.com:a/b.git');
+  expect(postedOfType('operationComplete').some(m => m.payload?.operation === 'setRemoteUrl')).toBe(true);
+});
+
+it('getLog fetches log + branches and posts logData', async () => {
     H.git.log.mockResolvedValue([commit('aaaaaaa1'), commit('bbbbbbb2')]);
     await dispatch({ type: 'getLog', payload: {} });
     expect(H.git.log).toHaveBeenCalled();

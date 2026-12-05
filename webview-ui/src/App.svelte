@@ -35,6 +35,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import FetchModal from './components/modals/FetchModal.svelte';
   import PullModal from './components/modals/PullModal.svelte';
   import PushModal from './components/modals/PushModal.svelte';
+  import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
   import { defaultsStore } from './lib/stores/defaults.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
@@ -248,6 +249,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
             modalStore.openPull();
           } else if (msg.payload.modal === 'push') {
             modalStore.openPush();
+          } else if (msg.payload.modal === 'manageRemotes') {
+            modalStore.openManageRemotes();
           }
           break;
         case 'setTreeSettings':
@@ -886,17 +889,30 @@ import AmendModal from './components/modals/AmendModal.svelte';
     {hasUpstream}
     upstream={branchStore.currentBranch?.upstream ?? ''}
     remotes={branchStore.remotes}
+    remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
     onClose={() => { modalStore.closePush(); }}
-    onPush={({ forceMode, setUpstream, remote, allTags }) => {
+    onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {
       const force = forceMode === 'none' ? undefined : forceMode;
-      const remoteArg = hasUpstream ? undefined : remote;
-      const branchArg = hasUpstream ? undefined : pushBranchName;
+      // Pushing to the tracked upstream stays a bare `git push` (git resolves
+      // the target); any other remote gets an explicit remote + refspec (#68).
+      const remoteArg = toUpstream ? undefined : remote;
+      const branchArg = toUpstream ? undefined : pushBranchName;
       modalStore.closePush();
       uiStore.operating = 'push';
-      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !hasUpstream && setUpstream } });
+      vscode.postMessage({ type: 'push', payload: { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream } });
       if (allTags) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
     }}
+  />
+{/if}
+
+{#if modalStore.manageRemotes.show}
+  <ManageRemotesModal
+    remotes={branchStore.remotes}
+    onClose={() => { modalStore.closeManageRemotes(); }}
+    onAdd={(name, url) => { vscode.postMessage({ type: 'addRemote', payload: { name, url } }); }}
+    onRemove={(name) => { vscode.postMessage({ type: 'removeRemote', payload: { name } }); }}
+    onSetUrl={(name, url) => { vscode.postMessage({ type: 'setRemoteUrl', payload: { name, url } }); }}
   />
 {/if}
 

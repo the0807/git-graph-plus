@@ -489,6 +489,28 @@ export function activate(context: vscode.ExtensionContext) {
       const defaultPath = await resolveDefaultWorktreePath(activeGitService, activeRepoPath);
       MainPanel.showModalWithPanel(context.extensionUri, { modal: 'addWorktree', defaultPath });
     }),
+    vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
+      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'manageRemotes' });
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem) => {
+      const name: string | undefined = remoteItem?.remote?.name;
+      if (!name) return;
+      const removeLabel = vscode.l10n.t('removeRemoteButton');
+      const choice = await vscode.window.showWarningMessage(
+        vscode.l10n.t('confirmRemoveRemote', name),
+        { modal: true },
+        removeLabel,
+      );
+      if (choice !== removeLabel) return;
+      try {
+        await activeGitService.removeRemote(name);
+        refreshAll();
+        MainPanel.currentPanel?.postRefresh();
+        vscode.window.showInformationMessage(vscode.l10n.t('remoteRemoved', name));
+      } catch (err) {
+        vscode.window.showErrorMessage((err as Error).message);
+      }
+    }),
     vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
       activeGitService.worktreePrune().then(() => {
         refreshAll();

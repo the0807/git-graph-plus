@@ -175,6 +175,15 @@
         "command": "gitGraphPlus.pruneWorktrees",
         "title": "%command.pruneWorktrees%",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "gitGraphPlus.manageRemotes",
+        "title": "%command.manageRemotes%",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "gitGraphPlus.removeRemote",
+        "title": "%command.removeRemote%"
       }
     ],
     "views": {
@@ -287,6 +296,11 @@
           "command": "gitGraphPlus.pruneWorktrees",
           "when": "view == gitGraphPlus.worktrees",
           "group": "navigation@4"
+        },
+        {
+          "command": "gitGraphPlus.manageRemotes",
+          "when": "view == gitGraphPlus.remotes",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
@@ -318,6 +332,16 @@
         {
           "command": "gitGraphPlus.deleteRemoteBranch",
           "when": "view == gitGraphPlus.remotes && viewItem == remote-branch",
+          "group": "2_danger@1"
+        },
+        {
+          "command": "gitGraphPlus.manageRemotes",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote",
+          "group": "1_remote@1"
+        },
+        {
+          "command": "gitGraphPlus.removeRemote",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote",
           "group": "2_danger@1"
         },
         {

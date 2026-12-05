@@ -1069,6 +1069,24 @@ describe('GitService', () => {
     });
   });
 
+  describe('setRemoteUrl', () => {
+    it('runs git remote set-url with the given name and url', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      await service.setRemoteUrl('gitlab', 'git@gitlab.com:foo/bar.git');
+      expect(calls[0]).toEqual(['remote', 'set-url', 'gitlab', 'git@gitlab.com:foo/bar.git']);
+    });
+
+    it('rejects an unsafe url', async () => {
+      await expect(service.setRemoteUrl('origin', '--upload-pack=attacker')).rejects.toThrow("must not start with '-'");
+      await expect(service.setRemoteUrl('origin', 'file:///etc/passwd')).rejects.toThrow('Unsupported remote URL');
+    });
+
+    it('rejects a name starting with -', async () => {
+      await expect(service.setRemoteUrl('-x', 'https://example.com/r.git')).rejects.toThrow();
+    });
+  });
+
   describe('addRemote URL validation', () => {
     it('accepts https URL', async () => {
       const calls: string[][] = [];

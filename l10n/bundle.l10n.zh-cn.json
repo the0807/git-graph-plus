@@ -114,5 +114,8 @@
   "remoteBranchDeleted": "远程分支 '{0}/{1}' 已删除",
   "remoteAdded": "远程 '{0}' 已添加",
   "remoteRemoved": "远程 '{0}' 已移除",
+  "remoteUrlChanged": "远程 '{0}' 的 URL 已更新",
+  "confirmRemoveRemote": "移除远程仓库 '{0}'？此仓库中该远程的跟踪分支也会被删除。",
+  "removeRemoteButton": "移除",
   "worktreeRemoved": "工作树已移除"
 }
