@@ -904,7 +904,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     await tick();
     const hits = container.querySelectorAll<HTMLButtonElement>('.fold-hit');
     expect(hits).toHaveLength(1);
-    expect(hits[0].getAttribute('aria-label')).toBe('Collapse merge');
+    expect(hits[0].getAttribute('aria-label')).toBe('Collapse Merge');
     expect(container.querySelectorAll('svg.graph-lines .fold-chevron')).toHaveLength(1);
   });
 
@@ -930,7 +930,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     const count = container.querySelector<HTMLElement>('.fold-count')!;
     expect(count.textContent?.trim()).toBe('+2');
     expect(count.getAttribute('aria-label')).toBe('2 commits hidden');
-    expect(container.querySelector('.fold-hit')!.getAttribute('aria-label')).toBe('Expand merge');
+    expect(container.querySelector('.fold-hit')!.getAttribute('aria-label')).toBe('Expand Merge');
   });
 
   it('ArrowLeft collapses and ArrowRight expands the selected merge; ignored in inputs', async () => {
@@ -981,8 +981,8 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
       .filter(el => el.children.length === 0)
       .map(el => (el.textContent ?? '').trim());
-    expect(labels).not.toContain('Collapse all merges');
-    expect(labels).not.toContain('Collapse merge');
+    expect(labels).not.toContain('Collapse All Merges');
+    expect(labels).not.toContain('Collapse Merge');
     uiStore.pinnedHash = null;
   });
 
@@ -995,7 +995,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
       .filter(el => el.children.length === 0)
       .map(el => (el.textContent ?? '').trim());
-    expect(labels).toContain('Collapse merge');
+    expect(labels).toContain('Collapse Merge');
   });
 
   async function menuLabels(container: HTMLElement, row = 0): Promise<string[]> {
@@ -1006,28 +1006,28 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
       .map(el => (el.textContent ?? '').trim());
   }
 
-  it('offers only "Collapse all merges" while a merge is expanded, in a merge group above Save Patch', async () => {
+  it('offers only "Collapse All Merges" while a merge is expanded, in a merge group above Save Patch', async () => {
     setupMerge('expanded');
     const { container } = render(CommitGraph, {});
     await tick();
     const labels = await menuLabels(container);
-    expect(labels).toContain('Collapse merge');
-    expect(labels).not.toContain('Expand all merges');
-    const one = labels.indexOf('Collapse merge');
-    expect(labels.slice(one, one + 4)).toEqual(['Collapse merge', 'Collapse all merges', '', i18n.t('graph.savePatch')]);
+    expect(labels).toContain('Collapse Merge');
+    expect(labels).not.toContain('Expand All Merges');
+    const one = labels.indexOf('Collapse Merge');
+    expect(labels.slice(one, one + 4)).toEqual(['Collapse Merge', 'Collapse All Merges', '', i18n.t('graph.savePatch')]);
     const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
-      .find(el => el.children.length === 0 && (el.textContent ?? '').trim() === 'Collapse all merges')!;
+      .find(el => el.children.length === 0 && (el.textContent ?? '').trim() === 'Collapse All Merges')!;
     await fireEvent.click(item);
     expect(posted('setAllMergesCollapsed')).toEqual([{ type: 'setAllMergesCollapsed', payload: { collapsed: true } }]);
   });
 
-  it('offers only "Expand all merges" when every shown merge is collapsed', async () => {
+  it('offers only "Expand All Merges" when every shown merge is collapsed', async () => {
     setupMerge('collapsed');
     const { container } = render(CommitGraph, {});
     await tick();
     const labels = await menuLabels(container);
-    expect(labels).toContain('Expand all merges');
-    expect(labels).not.toContain('Collapse all merges');
+    expect(labels).toContain('Expand All Merges');
+    expect(labels).not.toContain('Collapse All Merges');
   });
 
   it('offers both when some merges are open and others folded', async () => {
@@ -1043,8 +1043,8 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     const { container } = render(CommitGraph, {});
     await tick();
     const labels = await menuLabels(container);
-    const one = labels.indexOf('Collapse merge');
-    expect(labels.slice(one, one + 3)).toEqual(['Collapse merge', 'Collapse all merges', 'Expand all merges']);
+    const one = labels.indexOf('Collapse Merge');
+    expect(labels.slice(one, one + 3)).toEqual(['Collapse Merge', 'Collapse All Merges', 'Expand All Merges']);
   });
 
   it('offers neither when no merge can be folded', async () => {
@@ -1052,7 +1052,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     const { container } = render(CommitGraph, {});
     await tick();
     const labels = await menuLabels(container);
-    expect(labels).not.toContain('Expand all merges');
-    expect(labels).not.toContain('Collapse all merges');
+    expect(labels).not.toContain('Expand All Merges');
+    expect(labels).not.toContain('Collapse All Merges');
   });
 });
