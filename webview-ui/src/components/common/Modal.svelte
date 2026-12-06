@@ -14,9 +14,39 @@
   let { title, onClose, children, width }: Props = $props();
   let dialogEl: HTMLDivElement | undefined = $state();
   let ready = $state(false);
+  const titleId = $props.id();
+
+  // Whatever had focus before the modal opened (a toolbar button, a graph row).
+  // Read during component init, before any onMount moves focus into the dialog.
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  const FOCUSABLE = [
+    'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
+    'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
+  ].join(', ');
+
+  function focusables(): HTMLElement[] {
+    if (!dialogEl) return [];
+    return [...dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      .filter(el => !el.closest('[aria-hidden="true"], [hidden], [inert]'));
+  }
+
+  // Keep Tab / Shift+Tab cycling inside the dialog instead of escaping to the
+  // graph or toolbar behind the overlay.
+  function trapTab(e: KeyboardEvent) {
+    const items = focusables();
+    if (items.length === 0) { e.preventDefault(); dialogEl?.focus(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    const inside = active instanceof HTMLElement && dialogEl?.contains(active) && active !== dialogEl;
+    if (e.shiftKey && (!inside || active === first)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (!inside || active === last)) { e.preventDefault(); first.focus(); }
+  }
 
   onMount(() => {
-    // Focus trap
+    // Focus the dialog so keyboard input lands in it; a modal that wants a
+    // specific field focused does so in its own onMount, which runs after this.
     dialogEl?.focus();
 
     // Delay enabling overlay click-to-close to prevent the opening click from immediately closing the modal
@@ -24,10 +54,19 @@
 
     let closed = false;
     function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !closed) { closed = true; onClose(); }
+      // A control inside the dialog (an open dropdown, an inline editor) that
+      // consumed this Esc marks it handled: close that, not the whole modal.
+      if (e.key === 'Escape' && !closed && !e.defaultPrevented) { closed = true; onClose(); }
     }
     window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+      // Hand focus back to where the user was, unless something else (e.g. a
+      // modal opened next) has already taken it.
+      const active = document.activeElement;
+      const focusStillHere = !active || active === document.body || !!dialogEl?.contains(active);
+      if (focusStillHere && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
   });
 
   function handleOverlayClick() {
@@ -38,6 +77,7 @@
   // was disabled at mount while conflict prediction loaded), Enter would otherwise
   // do nothing. Trigger the first non-disabled `.primary` button inside the modal.
   function handleDialogKeydown(e: KeyboardEvent) {
+    if (e.key === 'Tab') { trapTab(e); return; }
     if (e.key !== 'Enter') { return; }
     const target = e.target as HTMLElement | null;
     // Don't hijack Enter from inputs/textareas/selects — they have their own behavior.
@@ -50,21 +90,20 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="modal-overlay" onclick={handleOverlayClick} onkeydown={() => {}} role="dialog" tabindex={-1}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="modal-overlay" onclick={handleOverlayClick} role="presentation">
   <div
     class="modal"
     bind:this={dialogEl}
     onclick={(e) => e.stopPropagation()}
     onkeydown={handleDialogKeydown}
-    role="document"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby={titleId}
     tabindex={-1}
     style={width ? `--modal-width: ${width}` : undefined}
   >
     <div class="modal-header">
-      <span class="modal-title">{title}</span>
+      <span class="modal-title" id={titleId}>{title}</span>
       <button class="modal-close" onclick={onClose} aria-label="Close" use:tooltip={"Close (Esc)"}><i class="codicon codicon-close"></i></button>
     </div>
     <div class="modal-body">

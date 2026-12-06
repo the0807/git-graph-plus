@@ -58,13 +58,26 @@
     }
   }
 
+  // Esc closes just the dropdown. Capture phase so it runs before the
+  // enclosing Modal's window listener; preventDefault tells the Modal the key
+  // was handled, so it stays open.
+  function handleEscape(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    open = false;
+    btnEl?.focus();
+  }
+
   $effect(() => {
     if (open) {
+      window.addEventListener('keydown', handleEscape, true);
       window.addEventListener('click', handleClickOutside, true);
       // The dropdown (z-index 2100) sits below hover tooltips (z-index 9999);
       // suppress them while it's open so a stray hover can't cover it.
       const releaseTooltips = suppressTooltips();
       return () => {
+        window.removeEventListener('keydown', handleEscape, true);
         window.removeEventListener('click', handleClickOutside, true);
         releaseTooltips();
       };

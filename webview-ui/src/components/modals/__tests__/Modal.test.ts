@@ -4,6 +4,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 // so reuse it as the harness — keeps us testing the real wiring without a
 // per-test wrapper component.
 import CreateBranchModal from '../CreateBranchModal.svelte';
+import ResetModal from '../ResetModal.svelte';
 
 describe('Modal (close behavior, exercised via CreateBranchModal)', () => {
   it('Escape key triggers onClose', async () => {
@@ -88,5 +89,74 @@ describe('Modal (close behavior, exercised via CreateBranchModal)', () => {
     const dialog = container.querySelector<HTMLDivElement>('.modal')!;
     await fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it('exposes the dialog role, aria-modal and its title as the accessible name', () => {
+    const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.classList.contains('modal')).toBe(true);
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    const title = container.querySelector('.modal-title')!;
+    expect(dialog.getAttribute('aria-labelledby')).toBe(title.id);
+    expect(title.id).not.toBe('');
+  });
+
+  it('Tab from the last control wraps to the first, Shift+Tab from the first to the last', async () => {
+    const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
+    const dialog = container.querySelector<HTMLElement>('.modal')!;
+    const items = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+    const first = items[0];
+    const last = items[items.length - 1];
+
+    last.focus();
+    await fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+
+    first.focus();
+    await fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('Tab while the dialog itself has focus moves into its first control', async () => {
+    const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
+    const dialog = container.querySelector<HTMLElement>('.modal')!;
+    dialog.focus();
+    await fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(document.activeElement).toBe(container.querySelector('.modal-close'));
+  });
+
+  it('returns focus to the element that opened it', () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    const { unmount } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
+    expect(document.activeElement).not.toBe(opener);
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it('an Esc already handled inside the dialog does not close it', async () => {
+    const onClose = vi.fn();
+    render(CreateBranchModal, { startPoint: 'main', onClose, onCreate: vi.fn() });
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    e.preventDefault();
+    window.dispatchEvent(e);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('Esc with a dropdown open closes the dropdown, not the modal; the next Esc closes the modal', async () => {
+    const onClose = vi.fn();
+    const { container } = render(ResetModal, { hash: 'abc1234', onConfirm: vi.fn(), onClose });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    expect(container.querySelector('.color-select-dropdown')).not.toBeNull();
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('.color-select-dropdown')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(container.querySelector('.color-select-btn'));
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
