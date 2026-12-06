@@ -188,8 +188,8 @@
     overflow-wrap: anywhere;
   }
 
-  :global(.modal-emph--danger) { color: #f44336; }
-  :global(.modal-emph--info) { color: #4da6ff; }
+  :global(.modal-emph--danger) { color: var(--status-danger); }
+  :global(.modal-emph--info) { color: var(--status-info); }
 
   :global(.modal-context-card) {
     background: var(--bg-secondary);
@@ -254,7 +254,7 @@
 
   :global(.modal-pill--source) { --pill-color: #73d13d; }
   :global(.modal-pill--target) { --pill-color: #63b0f4; }
-  :global(.modal-pill--danger) { --pill-color: #f44336; background: color-mix(in srgb, #f44336 18%, transparent); }
+  :global(.modal-pill--danger) { --pill-color: var(--status-danger); background: color-mix(in srgb, var(--status-danger) 18%, transparent); }
   :global(.modal-pill--tag)    { --pill-color: #f0c040; background: color-mix(in srgb, #f0c040 20%, transparent); }
   :global(.modal-pill--stash)  { --pill-color: #888; background: color-mix(in srgb, #888 28%, transparent); }
 
@@ -265,7 +265,6 @@
     border: 1px solid rgba(0, 0, 0, 0.15);
   }
 
-  :global(body.vscode-light .modal-pill--danger) { background: color-mix(in srgb, #f44336 18%, #fff); }
   :global(body.vscode-light .modal-pill--tag)    { background: color-mix(in srgb, #f0c040 20%, #fff); }
   :global(body.vscode-light .modal-pill--stash)  { background: color-mix(in srgb, #888 28%, #fff); }
 
@@ -381,8 +380,8 @@
   }
 
   :global(.modal-checkbox--danger input[type="checkbox"]:checked) {
-    background: #f44336;
-    border-color: #f44336;
+    background: var(--status-danger-bg);
+    border-color: var(--status-danger-bg);
   }
 
   :global(.modal-radio) {
@@ -428,19 +427,14 @@
     align-items: center;
     gap: 6px;
     padding: 6px 10px;
-    background: rgba(240, 160, 32, 0.08);
-    border: 1px solid rgba(240, 160, 32, 0.25);
+    background: color-mix(in srgb, var(--status-warning) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-warning) 25%, transparent);
     border-radius: 5px;
-    color: #f0a020;
+    color: var(--status-warning);
     font-size: 11px;
     margin: 0 0 6px;
   }
 
-  :global(body.vscode-light .modal-warning) {
-    background: rgba(200, 120, 0, 0.08);
-    border-color: rgba(200, 120, 0, 0.3);
-    color: #9a6700;
-  }
 
   :global(.modal-hash) {
     font-family: var(--vscode-editor-font-family, monospace);

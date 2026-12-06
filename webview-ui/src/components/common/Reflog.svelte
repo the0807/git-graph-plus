@@ -536,8 +536,8 @@
   }
 
   .close-btn:hover {
-    background: rgba(244, 67, 54, 0.15);
-    color: #f44336;
+    background: color-mix(in srgb, var(--status-danger) 15%, transparent);
+    color: var(--status-danger);
   }
 
   /* ── 필터 버튼 ──────────────────────────────────────── */
@@ -927,18 +927,18 @@
   .sub-action-tag.amend,
   .sub-action-tag.reword,
   .sub-action-tag.edit {
-    background: color-mix(in srgb, #ff9800 12%, transparent);
+    background: color-mix(in srgb, var(--status-attention) 12%, transparent);
     color: #ce9178;
-    border-color: color-mix(in srgb, #ff9800 20%, transparent);
+    border-color: color-mix(in srgb, var(--status-attention) 20%, transparent);
     opacity: 1;
   }
 
   /* 2. Combine (Muted Purple) - Structural changes */
   .sub-action-tag.squash,
   .sub-action-tag.fixup {
-    background: color-mix(in srgb, #9c27b0 12%, transparent);
+    background: color-mix(in srgb, var(--status-purple) 12%, transparent);
     color: #c586c0;
-    border-color: color-mix(in srgb, #9c27b0 20%, transparent);
+    border-color: color-mix(in srgb, var(--status-purple) 20%, transparent);
     opacity: 1;
   }
 
@@ -967,9 +967,9 @@
 
   /* 5. Abort/Danger (Muted Red) */
   .sub-action-tag.abort {
-    background: color-mix(in srgb, #f44336 10%, transparent);
+    background: color-mix(in srgb, var(--status-danger) 10%, transparent);
     color: var(--vscode-errorForeground, #f44336);
-    border-color: color-mix(in srgb, #f44336 20%, transparent);
+    border-color: color-mix(in srgb, var(--status-danger) 20%, transparent);
     opacity: 1;
   }
 

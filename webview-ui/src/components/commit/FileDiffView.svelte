@@ -807,11 +807,9 @@
     user-select: none;
   }
 
-  .diff-add .line-prefix { color: #4caf50; }
-  .diff-delete .line-prefix { color: #f44336; }
+  .diff-add .line-prefix { color: var(--status-success); }
+  .diff-delete .line-prefix { color: var(--status-danger); }
 
-  :global(body.vscode-light) .diff-add .line-prefix { color: #2e7d32; }
-  :global(body.vscode-light) .diff-delete .line-prefix { color: #b71c1c; }
 
   .line-content {
     white-space: pre;

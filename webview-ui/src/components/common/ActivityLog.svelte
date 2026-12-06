@@ -200,7 +200,7 @@
   }
 
   .log-entry:not(.failed) .log-status {
-    color: #4caf50;
+    color: var(--status-success);
   }
 
   .log-command {
@@ -232,7 +232,4 @@
   }
 
   /* ---- Light theme overrides ---- */
-  :global(body.vscode-light) .log-entry:not(.failed) .log-status {
-    color: #2e7d32;
-  }
 </style>

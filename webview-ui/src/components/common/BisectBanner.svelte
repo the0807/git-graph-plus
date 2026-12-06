@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
 
@@ -85,7 +86,7 @@
   {#if isFinished && culpritHash}
     <div class="bisect-culprit">
       <i class="codicon codicon-git-commit"></i>
-      <span class="bisect-hash">{culpritHash.substring(0, 7)}</span>
+      <span class="bisect-hash">{shortHash(culpritHash)}</span>
       {#if culpritSummary}
         <span class="bisect-summary">{culpritSummary}</span>
       {/if}
@@ -93,7 +94,7 @@
   {:else if currentHash}
     <div class="bisect-current">
       <span class="bisect-current-label">{t('bisect.banner.current')}</span>
-      <span class="bisect-hash">{currentHash.substring(0, 7)}</span>
+      <span class="bisect-hash">{shortHash(currentHash)}</span>
     </div>
   {/if}
 
@@ -123,13 +124,13 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px 14px;
-    background: rgba(33, 150, 243, 0.08);
-    border: 1px solid rgba(33, 150, 243, 0.3);
+    background: color-mix(in srgb, var(--status-info) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-info) 30%, transparent);
   }
 
   .bisect-banner.finished {
-    background: rgba(76, 175, 80, 0.08);
-    border-color: rgba(76, 175, 80, 0.3);
+    background: color-mix(in srgb, var(--status-success) 8%, transparent);
+    border-color: color-mix(in srgb, var(--status-success) 30%, transparent);
   }
 
   .bisect-header {
@@ -144,7 +145,7 @@
   }
 
   .bisect-banner.finished .bisect-header i {
-    color: #4caf50;
+    color: var(--status-success);
   }
 
   .bisect-title {
@@ -208,22 +209,8 @@
   }
 
   /* ---- Light theme overrides ---- */
-  :global(body.vscode-light) .bisect-banner {
-    background: rgba(21, 101, 192, 0.07);
-    border-color: rgba(21, 101, 192, 0.3);
-  }
 
-  :global(body.vscode-light) .bisect-banner.finished {
-    background: rgba(46, 125, 50, 0.07);
-    border-color: rgba(46, 125, 50, 0.3);
-  }
 
-  :global(body.vscode-light) .bisect-header i {
-    color: #1565c0;
-  }
 
-  :global(body.vscode-light) .bisect-banner.finished .bisect-header i {
-    color: #2e7d32;
-  }
 
 </style>

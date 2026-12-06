@@ -358,6 +358,6 @@
   :global(body.vscode-light) .menu-item.danger:hover:not(:disabled),
   :global(body.vscode-light) .menu-item.danger:focus-visible:not(:disabled) {
     background: rgba(183, 28, 28, 0.08);
-    color: #b71c1c;
+    color: var(--status-danger);
   }
 </style>

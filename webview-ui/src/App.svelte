@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { shortHash } from './lib/utils/hash-abbrev.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { slide } from 'svelte/transition';
+  import { prefersReducedMotion } from 'svelte/motion';
   import { getVsCodeApi } from './lib/vscode-api';
   import { commitStore } from './lib/stores/commits.svelte';
   import { branchStore } from './lib/stores/branches.svelte';
@@ -57,6 +59,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { fileIconStore } from './lib/stores/fileIcons.svelte';
   import { syntaxStore } from './lib/stores/syntax.svelte';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
+
+  // Banners slide in and out, unless the OS asks for reduced motion.
+  const bannerSlideMs = $derived(prefersReducedMotion.current ? 0 : 150);
 
   const vscode = getVsCodeApi();
 
@@ -593,7 +598,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }} />
 
   {#if conflict}
-    <div class="conflict-banner banner-card" transition:slide={{ duration: 150 }}>
+    <div class="conflict-banner banner-card" transition:slide={{ duration: bannerSlideMs }}>
       <div class="conflict-header">
         <div class="conflict-info">
           <i class="codicon codicon-warning conflict-icon"></i>
@@ -648,7 +653,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   {/if}
 
   {#if rebasePaused && !conflict}
-    <div class="rebase-pause-banner banner-card" transition:slide={{ duration: 150 }}>
+    <div class="rebase-pause-banner banner-card" transition:slide={{ duration: bannerSlideMs }}>
       <i class="codicon codicon-debug-pause"></i>
       <span>{t('rebase.pause.message')}</span>
       <div class="rebase-pause-actions">
@@ -671,7 +676,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   {/if}
 
   {#if uiStore.errorMessage}
-    <div class="error-bar banner-card" transition:slide={{ duration: 150 }}>
+    <div class="error-bar banner-card" transition:slide={{ duration: bannerSlideMs }}>
       <i class="codicon codicon-error error-icon"></i>
       <span class="error-text">{uiStore.errorMessage ?? ''}</span>
       <button class="error-dismiss" onclick={() => uiStore.setError(null)} title={t('common.dismiss')}>
@@ -683,9 +688,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
   <div class="content-area">
     {#if uiStore.viewMode === 'graph'}
       {#if uiStore.pinnedHash}
-        <div class="pinned-banner banner-card" transition:slide={{ duration: 150 }}>
+        <div class="pinned-banner banner-card" transition:slide={{ duration: bannerSlideMs }}>
           <i class="codicon codicon-pin pinned-icon"></i>
-          <span class="pinned-text">{t('graph.pinnedBanner', { hash: uiStore.pinnedHash.slice(0, 7) })}</span>
+          <span class="pinned-text">{t('graph.pinnedBanner', { hash: shortHash(uiStore.pinnedHash) })}</span>
           <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('graph.clearPinned')}</button>
         </div>
       {/if}
@@ -1139,9 +1144,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
     align-items: center;
     gap: 8px;
     padding: 8px 14px;
-    background: rgba(156, 39, 176, 0.08);
-    border: 1px solid rgba(156, 39, 176, 0.3);
-    color: #9c27b0;
+    background: color-mix(in srgb, var(--status-purple) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-purple) 30%, transparent);
+    color: var(--status-purple);
   }
 
   .rebase-pause-actions {
@@ -1151,11 +1156,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   /* ---- Light theme overrides (rebase pause) ---- */
-  :global(body.vscode-light) .rebase-pause-banner {
-    background: rgba(123, 31, 162, 0.07);
-    border-color: rgba(123, 31, 162, 0.3);
-    color: #7b1fa2;
-  }
 
   /* ---- Pinned-commit banner (reflog "Show in Graph") ---- */
   .pinned-banner {
@@ -1188,8 +1188,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
 
   /* ---- Conflict banner ---- */
   .conflict-banner {
-    background: rgba(240, 160, 32, 0.06);
-    border: 1px solid rgba(240, 160, 32, 0.25);
+    background: color-mix(in srgb, var(--status-warning) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-warning) 25%, transparent);
   }
 
   .conflict-header {
@@ -1206,7 +1206,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   .conflict-icon {
-    color: #f0a020;
+    color: var(--status-warning);
     font-size: 14px;
   }
 
@@ -1222,10 +1222,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
   .conflict-count {
     color: var(--text-secondary);
     font-size: 12px;
-    background: rgba(240, 160, 32, 0.15);
+    background: color-mix(in srgb, var(--status-warning) 15%, transparent);
     padding: 1px 6px;
     border-radius: 8px;
-    color: #f0a020;
+    color: var(--status-warning);
   }
 
   .conflict-actions {
@@ -1275,8 +1275,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   .unresolved-icon {
-    color: #f0a020;
-    background: rgba(240, 160, 32, 0.15);
+    color: var(--status-warning);
+    background: color-mix(in srgb, var(--status-warning) 15%, transparent);
   }
 
   .conflict-file-row {
@@ -1288,7 +1288,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   .conflict-file-row:hover {
-    background: rgba(240, 160, 32, 0.08);
+    background: color-mix(in srgb, var(--status-warning) 8%, transparent);
   }
 
   .conflict-file-row.resolved {
@@ -1302,7 +1302,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
     border: none;
     border-radius: 3px;
     background: transparent;
-    color: #4caf50;
+    color: var(--status-success);
     cursor: pointer;
     flex-shrink: 0;
     font-size: 13px;
@@ -1315,12 +1315,12 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   .conflict-stage-hint:hover {
-    background: rgba(76, 175, 80, 0.2);
+    background: color-mix(in srgb, var(--status-success) 20%, transparent);
   }
 
   .resolved-icon {
-    color: #4caf50;
-    background: rgba(76, 175, 80, 0.15);
+    color: var(--status-success);
+    background: color-mix(in srgb, var(--status-success) 15%, transparent);
   }
 
   .conflict-file-path {
@@ -1396,28 +1396,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   /* ---- Light theme overrides ---- */
-  :global(body.vscode-light) .conflict-icon {
-    color: #9a6700;
-  }
 
-  :global(body.vscode-light) .conflict-count {
-    color: #9a6700;
-    background: rgba(200, 120, 0, 0.12);
-  }
 
-  :global(body.vscode-light) .unresolved-icon {
-    color: #9a6700;
-    background: rgba(200, 120, 0, 0.12);
-  }
 
-  :global(body.vscode-light) .conflict-stage-hint {
-    color: #2e7d32;
-  }
 
-  :global(body.vscode-light) .resolved-icon {
-    color: #2e7d32;
-    background: rgba(46, 125, 50, 0.12);
-  }
 
   .bottom-area {
     overflow: hidden;

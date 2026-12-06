@@ -520,8 +520,8 @@
   }
 
   .close-btn:hover:not(:disabled) {
-    background: rgba(244, 67, 54, 0.15);
-    color: #f44336;
+    background: color-mix(in srgb, var(--status-danger) 15%, transparent);
+    color: var(--status-danger);
   }
 
   /* ── Filter ── */

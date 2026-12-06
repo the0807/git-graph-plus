@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, DiffData, CommitSignature } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -219,7 +220,7 @@
     if (!selectedFile) return [];
     return sections
       .filter(s => s.file === selectedFile)
-      .map(s => ({ ...s, shortHash: s.commit.slice(0, 7), subject: commitStore.getCommit(s.commit)?.subject ?? '' }));
+      .map(s => ({ ...s, shortHash: shortHash(s.commit), subject: commitStore.getCommit(s.commit)?.subject ?? '' }));
   });
 
   // True when the selected uncommitted entry is a nested git repo that isn't
@@ -934,7 +935,7 @@
                         vscode.postMessage({ type: 'searchByHash', payload: { hash: parent } });
                       });
                     }}
-                  >{parent.substring(0, 7)}</button>
+                  >{shortHash(parent)}</button>
                 {/each}
               </span>
             </div>
@@ -2031,8 +2032,8 @@
     font-size: 0.7em;
     font-weight: 600;
     border-radius: 3px;
-    background: rgba(156, 39, 176, 0.15);
-    color: #ce93d8;
+    background: color-mix(in srgb, var(--status-purple) 15%, transparent);
+    color: var(--status-purple);
     margin-left: auto;
     flex-shrink: 0;
   }
@@ -2042,19 +2043,11 @@
   }
 
   .lfs-badge.locked {
-    background: rgba(255, 152, 0, 0.15);
-    color: #ff9800;
+    background: color-mix(in srgb, var(--status-attention) 15%, transparent);
+    color: var(--status-attention);
   }
 
-  :global(body.vscode-light) .lfs-badge {
-    background: rgba(106, 27, 154, 0.1);
-    color: #6a1b9a;
-  }
 
-  :global(body.vscode-light) .lfs-badge.locked {
-    background: rgba(200, 100, 0, 0.1);
-    color: #e65100;
-  }
 
   .lfs-badge i {
     font-size: 1em;

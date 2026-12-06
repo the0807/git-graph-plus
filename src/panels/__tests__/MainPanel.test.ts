@@ -10,6 +10,7 @@ const H = vi.hoisted(() => {
     logPinnedCommit: vi.fn(async () => []),
     getSignatureStatuses: vi.fn(async (_h: string[]) => ({} as Record<string, string>)),
     searchByHash: vi.fn(async () => null),
+    shortHash: vi.fn(async (h: string) => h.slice(0, 7)),
     branches: vi.fn(async () => []),
     head: vi.fn(async () => ({ detached: false, hash: '' })),
     tags: vi.fn(async () => []),
@@ -142,7 +143,7 @@ vi.mock('vscode', () => {
       file: (p: string) => ({ fsPath: p, with(o: object) { return { ...this, ...o }; } }),
       parse: (s: string) => ({ toString: () => s, with: () => ({}) }),
     },
-    ViewColumn: { One: 1 },
+    ViewColumn: { One: 1, Active: -1 },
     ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
   };
 });

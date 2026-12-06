@@ -30,160 +30,201 @@
     "gui"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:gitGraphPlus"
   ],
   "l10n": "./l10n",
   "main": "./dist/extension.js",
+  "capabilities": {
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Git Graph Plus runs the git CLI against a local working tree, which virtual workspaces do not have."
+    },
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Git Graph Plus runs git in the workspace, and git can execute hooks and commands from the repository configuration."
+    }
+  },
   "contributes": {
     "commands": [
       {
         "command": "gitGraphPlus.open",
         "title": "%command.open%",
+        "category": "Git Graph+",
         "icon": "$(git-merge)"
       },
       {
         "command": "gitGraphPlus.refresh",
         "title": "%command.refresh%",
+        "category": "Git Graph+",
         "icon": "$(refresh)"
       },
       {
         "command": "gitGraphPlus.fetch",
         "title": "%command.fetch%",
+        "category": "Git Graph+",
         "icon": "$(cloud-download)"
       },
       {
         "command": "gitGraphPlus.pull",
         "title": "%command.pull%",
+        "category": "Git Graph+",
         "icon": "$(arrow-down)"
       },
       {
         "command": "gitGraphPlus.push",
         "title": "%command.push%",
+        "category": "Git Graph+",
         "icon": "$(arrow-up)"
       },
       {
         "command": "gitGraphPlus.publishBranch",
         "title": "%command.publishBranch%",
+        "category": "Git Graph+",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "gitGraphPlus.checkoutBranch",
         "title": "Checkout Branch",
+        "category": "Git Graph+",
         "icon": "$(arrow-right)"
       },
       {
         "command": "gitGraphPlus.createBranch",
         "title": "%command.createBranch%",
+        "category": "Git Graph+",
         "icon": "$(add)"
       },
       {
         "command": "gitGraphPlus.stashSave",
         "title": "%command.stashSave%",
+        "category": "Git Graph+",
         "icon": "$(archive)"
       },
       {
         "command": "gitGraphPlus.createTag",
         "title": "%command.createTag%",
+        "category": "Git Graph+",
         "icon": "$(tag)"
       },
       {
         "command": "gitGraphPlus.pushTag",
         "title": "%command.pushTag%",
+        "category": "Git Graph+",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "gitGraphPlus.pushAllTags",
         "title": "%command.pushAllTags%",
+        "category": "Git Graph+",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "gitGraphPlus.deleteRemoteTag",
         "title": "%command.deleteRemoteTag%",
+        "category": "Git Graph+",
         "icon": "$(trash)"
       },
       {
         "command": "gitGraphPlus.deleteBranch",
         "title": "%command.deleteBranch%",
+        "category": "Git Graph+",
         "icon": "$(trash)"
       },
       {
         "command": "gitGraphPlus.renameBranch",
         "title": "%command.renameBranch%",
+        "category": "Git Graph+",
         "icon": "$(edit)"
       },
       {
         "command": "gitGraphPlus.deleteTag",
         "title": "%command.deleteTag%",
+        "category": "Git Graph+",
         "icon": "$(trash)"
       },
       {
         "command": "gitGraphPlus.mergeBranch",
         "title": "%command.mergeBranch%",
+        "category": "Git Graph+",
         "icon": "$(git-merge)"
       },
       {
         "command": "gitGraphPlus.checkoutRemoteBranch",
         "title": "Checkout Remote Branch",
+        "category": "Git Graph+",
         "icon": "$(arrow-right)"
       },
       {
         "command": "gitGraphPlus.deleteRemoteBranch",
         "title": "Delete Remote Branch",
+        "category": "Git Graph+",
         "icon": "$(trash)"
       },
       {
         "command": "gitGraphPlus.stashApply",
         "title": "%command.stashApply%",
+        "category": "Git Graph+",
         "icon": "$(check)"
       },
       {
         "command": "gitGraphPlus.stashPop",
         "title": "%command.stashPop%",
+        "category": "Git Graph+",
         "icon": "$(check-all)"
       },
       {
         "command": "gitGraphPlus.stashDrop",
         "title": "%command.stashDrop%",
+        "category": "Git Graph+",
         "icon": "$(trash)"
       },
       {
         "command": "gitGraphPlus.openWorktree",
         "title": "%command.openWorktree%",
+        "category": "Git Graph+",
         "icon": "$(go-to-file)"
       },
       {
         "command": "gitGraphPlus.openWorktreeInFileExplorer",
         "title": "%command.openWorktreeInFileExplorer%",
+        "category": "Git Graph+",
         "icon": "$(folder-opened)"
       },
       {
         "command": "gitGraphPlus.removeWorktree",
         "title": "%command.removeWorktree%",
+        "category": "Git Graph+",
         "icon": "$(trash)"
       },
       {
         "command": "gitGraphPlus.addWorktree",
         "title": "%command.addWorktree%",
+        "category": "Git Graph+",
         "icon": "$(add)"
       },
       {
         "command": "gitGraphPlus.pruneWorktrees",
         "title": "%command.pruneWorktrees%",
+        "category": "Git Graph+",
         "icon": "$(clear-all)"
       },
       {
         "command": "gitGraphPlus.manageRemotes",
         "title": "%command.manageRemotes%",
+        "category": "Git Graph+",
         "icon": "$(gear)"
       },
       {
         "command": "gitGraphPlus.openRemoteInBrowser",
         "title": "%command.openRemoteInBrowser%",
+        "category": "Git Graph+",
         "icon": "$(link-external)"
       },
       {
         "command": "gitGraphPlus.removeRemote",
-        "title": "%command.removeRemote%"
+        "title": "%command.removeRemote%",
+        "category": "Git Graph+"
       }
     ],
     "views": {
@@ -223,6 +264,76 @@
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "gitGraphPlus.checkoutBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.checkoutRemoteBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.deleteRemoteBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.mergeBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.renameBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.deleteBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.pushTag",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.deleteRemoteTag",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.deleteTag",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.stashApply",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.stashPop",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.stashDrop",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.openWorktree",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.openWorktreeInFileExplorer",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.removeWorktree",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.openRemoteInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.removeRemote",
+          "when": "false"
+        }
+      ],
       "editor/title": [
         {
           "command": "gitGraphPlus.open",

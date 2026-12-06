@@ -16,10 +16,19 @@
 
   const remoteNames = $derived([...new Set(branchStore.remotes.map(r => r.name))]);
 
+  /** Remote names may contain '/', so the longest configured remote that
+   *  prefixes the upstream wins; otherwise the first segment. */
   function parseUpstream(upstream: string) {
-    const slashIdx = upstream.indexOf('/');
-    if (slashIdx === -1) return { remote: '', branch: upstream };
-    return { remote: upstream.slice(0, slashIdx), branch: upstream.slice(slashIdx + 1) };
+    let remote = '';
+    for (const r of remoteNames) {
+      if (upstream.startsWith(r + '/') && r.length > remote.length) remote = r;
+    }
+    if (!remote) {
+      const slashIdx = upstream.indexOf('/');
+      if (slashIdx === -1) return { remote: '', branch: upstream };
+      remote = upstream.slice(0, slashIdx);
+    }
+    return { remote, branch: upstream.slice(remote.length + 1) };
   }
 
   // svelte-ignore state_referenced_locally
@@ -29,7 +38,9 @@
 
   const remoteBranchesForRemote = $derived(
     branchStore.remoteBranches
-      .filter(b => b.name.startsWith(selectedRemote + '/'))
+      // b.remote, not a name prefix: `a/b/x` on remote `a/b` is not a branch
+      // `b/x` of a remote `a`. The symbolic <remote>/HEAD is named just <remote>.
+      .filter(b => b.remote === selectedRemote && b.name !== selectedRemote)
       .map(b => b.name.substring(selectedRemote.length + 1))
   );
 

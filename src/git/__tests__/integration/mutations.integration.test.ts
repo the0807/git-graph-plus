@@ -464,6 +464,31 @@ describe('GitService integration — state mutations', () => {
       expect(remotes.find(r => r.name === 'origin')).toBeDefined();
     });
 
+    it.each([
+      ['scp-like with user', 'git@github.com:org/repo.git'],
+      ['scp-like ssh-config alias', 'github-work:org/repo.git'],
+      ['absolute local path', '/srv/git/repo.git'],
+      ['relative local path', '../other/repo'],
+      ['file URL', 'file:///srv/git/repo.git'],
+      ['ssh URL', 'ssh://git@example.com:2222/repo.git'],
+    ])('addRemote accepts a URL git accepts: %s', async (_label, url) => {
+      commit(repo.path, 'init');
+      await svc.addRemote('r', url);
+      expect(runGit(repo.path, ['remote', 'get-url', 'r']).trim()).toBe(url);
+    });
+
+    it.each([
+      ['remote-helper syntax', 'ext::sh -c touch% /tmp/pwned'],
+      ['unknown scheme', 'evil://example.com/repo'],
+      ['option-like', '--upload-pack=touch /tmp/pwned'],
+      ['control character', 'https://example.com/r.git\nfoo'],
+      ['blank', '   '],
+    ])('addRemote refuses %s', async (_label, url) => {
+      commit(repo.path, 'init');
+      await expect(svc.addRemote('r', url)).rejects.toThrow();
+      expect((await svc.remotes()).find(r => r.name === 'r')).toBeUndefined();
+    });
+
     it('removeRemote drops it', async () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['remote', 'add', 'origin', 'https://example.com/r.git']);

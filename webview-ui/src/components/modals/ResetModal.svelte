@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -31,7 +32,7 @@
       <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     {/if}
-    <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{hash.substring(0, 7)}</span></span>
+    <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(hash)}</span></span>
   </div>
   <div class="modal-form-group">
     <div class="modal-field-label">{t('reset.resetType')}</div>

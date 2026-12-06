@@ -16,6 +16,13 @@ import { samePath } from './utils/path';
 import { resolveDefaultWorktreePath } from './utils/worktree-path';
 import { readTimeoutMs } from './utils/config';
 import { openRemoteInBrowser } from './utils/open-remote';
+import { splitUpstreamRef } from './git/git-parser';
+
+/** `origin/feat/x` → remote `origin`, branch `feat/x`. Uses the remote the
+ *  branch list resolved (remote names may contain '/'), else the first segment. */
+function remoteBranchParts(branch: { name: string; remote?: string }): { remote: string; branch: string } {
+  return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []);
+}
 
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
@@ -74,6 +81,12 @@ export function activate(context: vscode.ExtensionContext) {
       }),
       vscode.commands.registerCommand('gitGraphPlus.open', () => {
         vscode.window.showWarningMessage('Git Graph+: No workspace folder open.');
+      }),
+    );
+    // A graph tab restored from a previous session has nothing to show.
+    context.subscriptions.push(
+      vscode.window.registerWebviewPanelSerializer(MainPanel.panelViewType, {
+        async deserializeWebviewPanel(panel: vscode.WebviewPanel) { panel.dispose(); },
       }),
     );
     // VS Code does not re-run activate() when the user opens a folder later
@@ -217,7 +230,10 @@ export function activate(context: vscode.ExtensionContext) {
   // even when autoRefresh was off — so it was removed.
 
   // --- Auto-detect Git Repo if root isn't one ---
-  RepoDiscoveryService.discoverRepos([activeRepoPath]).then(repos => {
+  // Search every workspace folder, not just the first: in a multi-root
+  // workspace whose first folder isn't a repo, the sidebar would stay empty.
+  const folderPaths = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath);
+  const repoDiscovered = RepoDiscoveryService.discoverRepos(folderPaths).then(repos => {
     if (repos.length > 0 && !repos.some(r => samePath(r.path, activeRepoPath))) {
       const firstRepo = repos[0].path;
       activeRepoPath = firstRepo;
@@ -255,6 +271,19 @@ export function activate(context: vscode.ExtensionContext) {
       fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
     }
   }).catch((err) => { console.warn('Git Graph+: repo discovery failed:', err instanceof Error ? err.message : err); });
+
+  // Restore the graph tab VS Code kept open across a window reload, once repo
+  // discovery has settled which repo it should show.
+  context.subscriptions.push(
+    vscode.window.registerWebviewPanelSerializer(MainPanel.panelViewType, {
+      async deserializeWebviewPanel(panel: vscode.WebviewPanel) {
+        await repoDiscovered;
+        await gitPathResolved;
+        if (!(await isGitAvailable())) { panel.dispose(); return; }
+        MainPanel.revive(panel, context.extensionUri, activeRepoPath);
+      },
+    }),
+  );
 
   // When workspace folders change (multi-root add/remove), re-discover repos
   // so the repo dropdown in the panel reflects reality. The panel-side
@@ -394,7 +423,9 @@ export function activate(context: vscode.ExtensionContext) {
   function openWorktreeInFileExplorer(wtItem: { worktree?: { path?: string } } | undefined): void {
     const uri = getWorktreeUri(wtItem);
     if (!uri) { return; }
-    vscode.env.openExternal(uri);
+    // VS Code's own Explorer action: shows the folder in Finder / Explorer /
+    // the Linux file manager the same way on every platform.
+    void vscode.commands.executeCommand('revealFileInOS', uri);
   }
 
   // Auto-switch sidebar when the active editor moves to a different repo
@@ -463,9 +494,13 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
       MainPanel.showModalWithPanel(context.extensionUri, { modal: 'push' });
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (branchItem) => {
-      if (branchItem?.branch) {
-        activeGitService.checkout(branchItem.branch.name).then(() => {
+    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item) => {
+      // Also bound to the Tags view: a tag checks out as a detached HEAD.
+      // The full ref keeps a same-named branch from winning the lookup.
+      const ref: string | undefined = item?.branch?.name
+        ?? (item?.tag?.name ? `refs/tags/${item.tag.name}` : undefined);
+      if (ref) {
+        activeGitService.checkout(ref).then(() => {
           refreshAll();
           MainPanel.currentPanel?.postRefresh();
         }).catch(err => vscode.window.showErrorMessage(err.message));
@@ -474,8 +509,15 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem) => {
       if (branchItem?.branch) {
         const ref = branchItem.branch.name; // e.g. origin/main
-        const localName = ref.split('/').slice(1).join('/');
+        const localName = remoteBranchParts(branchItem.branch).branch;
         MainPanel.showModalWithPanel(context.extensionUri, { modal: 'checkoutRemote', remoteName: ref, localName });
+      }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranch', (branchItem) => {
+      const branch = branchItem?.branch;
+      if (branch?.name) {
+        const { remote, branch: name } = remoteBranchParts(branch);
+        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteRemoteBranch', remote, name });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.mergeBranch', (branchItem) => {
@@ -485,15 +527,19 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashApply', (stashItem) => {
-      const index = stashItem?.index ?? 0;
+      // Item-only command: without a stash item, do nothing rather than fall
+      // back to stash@{0} and apply a stash the user never picked.
+      const index = stashItem?.stash?.index;
+      if (typeof index !== 'number') return;
       activeGitService.stashApply(index).then(() => {
         refreshAll();
         MainPanel.currentPanel?.postRefresh();
       }).catch(err => vscode.window.showErrorMessage(err.message));
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem) => {
-      const index = stashItem?.index ?? 0;
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashPop', index, message: stashItem?.stash?.message ?? `stash@{${index}}` });
+      const index = stashItem?.stash?.index;
+      if (typeof index !== 'number') return;
+      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashPop', index, message: stashItem.stash.message || `stash@{${index}}` });
     }),
     vscode.commands.registerCommand('gitGraphPlus.createBranch', () => {
       MainPanel.showModalWithPanel(context.extensionUri, { modal: 'createBranch' });
@@ -546,8 +592,9 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashDrop', (stashItem) => {
-      const index = stashItem?.index ?? 0;
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashDrop', index, message: stashItem?.stash?.message ?? `stash@{${index}}` });
+      const index = stashItem?.stash?.index;
+      if (typeof index !== 'number') return;
+      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashDrop', index, message: stashItem.stash.message || `stash@{${index}}` });
     }),
     vscode.commands.registerCommand('gitGraphPlus.addWorktree', async () => {
       const defaultPath = await resolveDefaultWorktreePath(activeGitService, activeRepoPath);
@@ -611,14 +658,13 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch) => {
       if (branch) {
-        const localName = branch.name.split('/').slice(1).join('/');
+        const localName = remoteBranchParts(branch).branch;
         MainPanel.showModalWithPanel(context.extensionUri, { modal: 'checkoutRemote', remoteName: branch.name, localName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranchExplicit', (branch) => {
       if (branch) {
-        const remote = branch.name.split('/')[0];
-        const branchName = branch.name.split('/').slice(1).join('/');
+        const { remote, branch: branchName } = remoteBranchParts(branch);
         MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteRemoteBranch', remote, name: branchName });
       }
     }),

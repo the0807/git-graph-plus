@@ -180,6 +180,6 @@
     color: var(--text-secondary);
     margin-right: auto;
   }
-  .staged-status.is-warning { color: #f0a020; }
-  .staged-status.is-success { color: #4caf50; }
+  .staged-status.is-warning { color: var(--status-warning); }
+  .staged-status.is-success { color: var(--status-success); }
 </style>

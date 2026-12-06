@@ -639,6 +639,59 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const parents = runGit(repo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/).filter(Boolean);
       expect(parents.length).toBe(1);
     });
+
+    it('stages only the conflicted files, not unrelated untracked ones', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'left']);
+      commit(repo.path, 'left', { 'a.txt': 'left\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'right', { 'a.txt': 'right\n' });
+
+      await expect(svc.merge('left')).rejects.toThrow();
+      const { writeFileSync } = await import('fs');
+      writeFileSync(join(repo.path, 'a.txt'), 'merged\n');
+      writeFileSync(join(repo.path, 'scratch.log'), 'not part of the merge\n');
+      await svc.continueOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+      const committed = runGit(repo.path, ['show', '--name-only', '--format=', 'HEAD']).trim().split('\n');
+      expect(committed).not.toContain('scratch.log');
+      expect(runGit(repo.path, ['status', '--porcelain'])).toContain('?? scratch.log');
+    });
+
+    it('resolves a conflicted file with a non-ASCII name', async () => {
+      const name = '한글.txt';
+      commit(repo.path, 'init', { [name]: 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'left']);
+      commit(repo.path, 'left', { [name]: 'left\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'right', { [name]: 'right\n' });
+
+      await expect(svc.merge('left')).rejects.toThrow();
+      expect(await svc.getConflictFiles()).toEqual([name]);
+      const { writeFileSync } = await import('fs');
+      writeFileSync(join(repo.path, name), 'merged\n');
+      await svc.continueOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+    });
+
+    it('aborting a squash keeps unrelated local edits', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n', 'u.txt': 'u\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      commit(repo.path, 'feature work', { 'f.txt': 'f\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      const { writeFileSync } = await import('fs');
+      writeFileSync(join(repo.path, 'u.txt'), 'local edit\n');
+
+      runGit(repo.path, ['merge', '--squash', 'feature']);
+      expect((await svc.getOperationState()).type).toBe('squash');
+      await svc.abortOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(existsSync(join(repo.path, 'f.txt'))).toBe(false);
+      expect(readFileSync(join(repo.path, 'u.txt'), 'utf-8')).toBe('local edit\n');
+    });
   });
 
   describe('log() — stash insertion', () => {

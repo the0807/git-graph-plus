@@ -108,6 +108,6 @@
     color: var(--text-secondary);
   }
 
-  .conflict-status.is-warning { color: #f0a020; }
-  .conflict-status.is-success { color: #4caf50; }
+  .conflict-status.is-warning { color: var(--status-warning); }
+  .conflict-status.is-success { color: var(--status-success); }
 </style>

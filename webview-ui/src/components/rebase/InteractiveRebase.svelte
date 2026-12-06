@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
@@ -341,7 +342,7 @@
       <span use:tooltip={branchName} class="modal-pill modal-pill--target"><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
       <i class="codicon codicon-git-commit"></i>
-      <span use:tooltip={base} class="modal-pill modal-pill--source"><span class="modal-pill-text">{base.substring(0, 7)}</span></span>
+      <span use:tooltip={base} class="modal-pill modal-pill--source"><span class="modal-pill-text">{shortHash(base)}</span></span>
     </div>
     <div class="rebase-header">
       <span class="rebase-count">{todos.length} commit{todos.length > 1 ? 's' : ''}</span>
@@ -412,7 +413,7 @@
           </div>
 
           <div class="todo-content">
-            <span class="todo-hash">{todo.hash.substring(0, 7)}</span>
+            <span class="todo-hash">{shortHash(todo.hash)}</span>
             {#if todo.action === 'reword' || groupRole === 'squash-target'}
               <textarea
                 class="todo-message-input"
@@ -794,10 +795,10 @@
     align-items: center;
     gap: 6px;
     padding: 6px 10px;
-    background: rgba(244, 67, 54, 0.08);
-    border: 1px solid rgba(244, 67, 54, 0.25);
+    background: color-mix(in srgb, var(--status-danger) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-danger) 25%, transparent);
     border-radius: 5px;
-    color: #f44336;
+    color: var(--status-danger);
     font-size: 11px;
     margin-top: 10px;
   }
@@ -809,7 +810,7 @@
   :global(body.vscode-light) .rebase-warning {
     background: rgba(183, 28, 28, 0.06);
     border-color: rgba(183, 28, 28, 0.2);
-    color: #b71c1c;
+    color: var(--status-danger);
   }
 
   .form-actions {
@@ -861,22 +862,22 @@
   }
 
   .todo-item.squash-target {
-    border-left: 3px solid #ff9800;
-    background: rgba(255, 152, 0, 0.04);
+    border-left: 3px solid var(--status-attention);
+    background: color-mix(in srgb, var(--status-attention) 4%, transparent);
   }
 
   .todo-item.squash-target:hover {
-    background: rgba(255, 152, 0, 0.09);
+    background: color-mix(in srgb, var(--status-attention) 9%, transparent);
   }
 
   .todo-item.squash-member {
-    border-left: 3px solid #ff9800;
+    border-left: 3px solid var(--status-attention);
     padding-left: 14px;
-    background: rgba(255, 152, 0, 0.04);
+    background: color-mix(in srgb, var(--status-attention) 4%, transparent);
   }
 
   .todo-item.squash-member:hover {
-    background: rgba(255, 152, 0, 0.09);
+    background: color-mix(in srgb, var(--status-attention) 9%, transparent);
   }
 
   .dropped-text {

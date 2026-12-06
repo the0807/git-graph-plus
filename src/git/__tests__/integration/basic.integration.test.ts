@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { writeFileSync } from 'fs';
+import { join } from 'path';
 import { GitService, MAX_DIFF_CONTENT_BYTES } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch } from './helpers';
 
@@ -64,6 +66,28 @@ describe('GitService integration — basic queries', () => {
       expect(commits[0].subject).toBe('third');
       expect(commits[1].subject).toBe('second');
       expect(commits[2].subject).toBe('first');
+    });
+
+    it('maps author and committer through .mailmap like git log does', async () => {
+      const tip = commit(repo.path, 'mapped');
+      // helpers commit as author@example.com / committer@example.com.
+      writeFileSync(join(repo.path, '.mailmap'), [
+        'Canonical Author <canonical-author@example.com> <author@example.com>',
+        'Canonical Committer <canonical-committer@example.com> <committer@example.com>',
+        '',
+      ].join('\n'));
+
+      const c = (await svc.log()).find(x => x.hash === tip)!;
+      expect(c.author.name).toBe('Canonical Author');
+      expect(c.author.email).toBe('canonical-author@example.com');
+      expect(c.committer.name).toBe('Canonical Committer');
+      expect(c.committer.email).toBe('canonical-committer@example.com');
+    });
+
+    it('shortHash follows core.abbrev like git does', async () => {
+      const tip = commit(repo.path, 'abbrev');
+      runGit(repo.path, ['config', 'core.abbrev', '10']);
+      expect(await svc.shortHash(tip)).toBe(tip.slice(0, 10));
     });
 
     it('respects limit option', async () => {

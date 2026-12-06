@@ -169,7 +169,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 1. Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus)
 2. Open a folder containing a Git repository
 3. Open Git Graph+ using any of:
-   - **Command Palette** - `Git Graph+: Open`
+   - **Command Palette** - `Git Graph+: Open Graph`
    - **SCM title bar**, **Status bar**, or **Editor title bar** - Click the git-merge icon
 
 > [!Tip]

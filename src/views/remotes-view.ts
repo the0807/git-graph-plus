@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { RemoteInfo, BranchInfo } from '../git/types';
+import { splitUpstreamRef } from '../git/git-parser';
 
 type RemoteTreeItem = RemoteItem | RemoteBranchItem;
 
@@ -61,13 +62,14 @@ export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeIt
 
       try {
         const branches = await this.gitService.branches();
-        const remoteBranches = branches.filter(b =>
-          b.remote === remoteName || (b.name.startsWith(`${remoteName}/`) && b.name !== remoteName)
-        );
+        // b.remote is resolved against the configured remotes, so `a/b/x` on
+        // remote `a/b` is not also listed under a remote named `a`. The
+        // symbolic `<remote>/HEAD` shows up named just `<remote>`; skip it.
+        const remoteBranches = branches.filter(b => b.remote === remoteName && b.name !== remoteName);
         const PRIMARY = ['main', 'master'];
         remoteBranches.sort((a, b) => {
-          const nameA = a.name.includes('/') ? a.name.substring(a.name.indexOf('/') + 1) : a.name;
-          const nameB = b.name.includes('/') ? b.name.substring(b.name.indexOf('/') + 1) : b.name;
+          const nameA = shortName(a);
+          const nameB = shortName(b);
           const lowerA = nameA.toLowerCase();
           const lowerB = nameB.toLowerCase();
           const orderA = PRIMARY.includes(lowerA) ? 0 : 1;
@@ -96,11 +98,14 @@ class RemoteItem extends vscode.TreeItem {
   }
 }
 
+/** The branch name without its `<remote>/` prefix. */
+function shortName(branch: BranchInfo): string {
+  return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []).branch;
+}
+
 class RemoteBranchItem extends vscode.TreeItem {
   constructor(public readonly branch: BranchInfo) {
-    const displayName = branch.name.includes('/')
-      ? branch.name.substring(branch.name.indexOf('/') + 1)
-      : branch.name;
+    const displayName = shortName(branch);
     super(displayName, vscode.TreeItemCollapsibleState.None);
     this.contextValue = 'remote-branch';
     this.iconPath = new vscode.ThemeIcon('git-branch');

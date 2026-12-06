@@ -50,7 +50,8 @@ class TagItem extends vscode.TreeItem {
     super(tag.name, vscode.TreeItemCollapsibleState.None);
     this.contextValue = 'tag';
     this.iconPath = new vscode.ThemeIcon('tag');
-    this.description = tag.hash.substring(0, 7);
+    // Already abbreviated by git (%(objectname:short)), honouring core.abbrev.
+    this.description = tag.hash;
     this.tooltip = tag.message ? `${tag.name}: ${tag.message}` : tag.name;
 
     this.command = {

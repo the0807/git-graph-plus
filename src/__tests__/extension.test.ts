@@ -12,6 +12,7 @@ const H = vi.hoisted(() => ({
   gitPathConfig: null as string | string[] | null,
   worktreeList: [] as Array<{ path: string; isMain: boolean }>,
   gitAvailable: true,
+  serializer: null as null | { deserializeWebviewPanel(panel: unknown, state: unknown): Promise<void> },
 }));
 
 vi.mock('vscode', () => ({
@@ -36,6 +37,7 @@ vi.mock('vscode', () => ({
     showQuickPick: vi.fn(async () => undefined),
     onDidChangeActiveTextEditor: () => ({ dispose() {} }),
     activeTextEditor: undefined,
+    registerWebviewPanelSerializer: (_type: string, s: NonNullable<typeof H.serializer>) => { H.serializer = s; return { dispose() {} }; },
   },
   commands: {
     registerCommand: (id: string, cb: (...args: unknown[]) => unknown) => { H.registeredCommands.push(id); H.commandHandlers[id] = cb; return { dispose() {} }; },
@@ -59,6 +61,8 @@ vi.mock('../panels/MainPanel', () => ({
     static createOrShow = vi.fn();
     static showModalWithPanel = vi.fn();
     static revealInGraph = vi.fn();
+    static panelViewType = 'gitGraphPlus';
+    static revive = vi.fn();
     static onSidebarRefresh: unknown = null;
     static onRepoChange: unknown = null;
   },
@@ -92,6 +96,7 @@ beforeEach(() => {
   H.gitPathConfig = null;
   H.worktreeList = [];
   H.gitAvailable = true;
+  H.serializer = null;
   vi.mocked(existsSync).mockReturnValue(true);
   vi.mocked(vscode.window.showWarningMessage).mockReset();
 });
@@ -286,5 +291,46 @@ describe('gitGraphPlus.showStashInGraph', () => {
     await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0 }, index: 0 });
 
     expect(MainPanel.revealInGraph).not.toHaveBeenCalled();
+  });
+});
+
+describe('graph tab restore (webview panel serializer)', () => {
+  it('revives a restored graph tab on the active repo', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    activate(makeContext());
+    const panel = { dispose: vi.fn() };
+    await H.serializer!.deserializeWebviewPanel(panel, undefined);
+    const { MainPanel } = await import('../panels/MainPanel');
+    expect(MainPanel.revive).toHaveBeenCalledWith(panel, expect.anything(), '/repo');
+    expect(panel.dispose).not.toHaveBeenCalled();
+  });
+
+  it('searches every workspace folder and restores on the repo found', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/notes' } }, { uri: { fsPath: '/code' } }];
+    const { RepoDiscoveryService } = await import('../services/repo-discovery');
+    vi.mocked(RepoDiscoveryService.discoverRepos).mockResolvedValueOnce([{ path: '/code', name: 'code', type: 'root' }]);
+    activate(makeContext());
+    expect(RepoDiscoveryService.discoverRepos).toHaveBeenLastCalledWith(['/notes', '/code']);
+    const panel = { dispose: vi.fn() };
+    await H.serializer!.deserializeWebviewPanel(panel, undefined);
+    const { MainPanel } = await import('../panels/MainPanel');
+    expect(MainPanel.revive).toHaveBeenLastCalledWith(panel, expect.anything(), '/code');
+  });
+
+  it('closes a restored graph tab when git is missing', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    H.gitAvailable = false;
+    activate(makeContext());
+    const panel = { dispose: vi.fn() };
+    await H.serializer!.deserializeWebviewPanel(panel, undefined);
+    expect(panel.dispose).toHaveBeenCalled();
+  });
+
+  it('closes a restored graph tab when no folder is open', async () => {
+    H.workspaceFolders = undefined;
+    activate(makeContext());
+    const panel = { dispose: vi.fn() };
+    await H.serializer!.deserializeWebviewPanel(panel, undefined);
+    expect(panel.dispose).toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit } from '../../lib/types';
   import { displayName } from '../../lib/utils/github-login';
@@ -81,7 +82,7 @@
           <span class="dot">·</span>
           <span class="commit-relative">{dateFormatStore.relative(commit.author.date)}</span>
           <span class="dot">·</span>
-          <span class="commit-hash">{commit.hash.substring(0, 7)}</span>
+          <span class="commit-hash">{commit.abbreviatedHash || shortHash(commit.hash)}</span>
         </div>
       </div>
     </div>

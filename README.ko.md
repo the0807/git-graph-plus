@@ -169,7 +169,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 1. [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus)에서 설치
 2. Git 리포지토리가 포함된 폴더 열기
 3. Git Graph+ 열기:
-   - **명령 팔레트** - `Git Graph+: Open`
+   - **명령 팔레트** - `Git Graph+: 그래프 열기` (영문: `Git Graph+: Open Graph`)
    - **SCM 제목 표시줄**, **상태 표시줄** 또는 **에디터 제목 표시줄** - git-merge 아이콘 클릭
 
 > [!Tip]

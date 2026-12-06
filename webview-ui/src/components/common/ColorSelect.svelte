@@ -241,7 +241,7 @@
 
   .warning-icon {
     margin-left: auto;
-    color: #f0a020;
+    color: var(--status-warning);
     font-size: inherit;
     flex-shrink: 0;
   }
@@ -252,10 +252,10 @@
     gap: 6px;
     margin-top: 6px;
     padding: 5px 8px;
-    background: rgba(240, 160, 32, 0.1);
-    border: 1px solid rgba(240, 160, 32, 0.3);
+    background: color-mix(in srgb, var(--status-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-warning) 30%, transparent);
     border-radius: 4px;
-    color: #f0a020;
+    color: var(--status-warning);
     font-size: 11px;
     line-height: 1.3;
   }
@@ -272,13 +272,5 @@
   }
 
   /* ---- Light theme overrides ---- */
-  :global(body.vscode-light) .warning-icon {
-    color: #9a6700;
-  }
 
-  :global(body.vscode-light) .warning-message {
-    background: rgba(200, 120, 0, 0.08);
-    border-color: rgba(200, 120, 0, 0.3);
-    color: #9a6700;
-  }
 </style>

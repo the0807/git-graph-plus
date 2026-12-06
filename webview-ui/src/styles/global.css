@@ -31,6 +31,16 @@
   --scrollbar-bg: var(--vscode-scrollbarSlider-background);
   --scrollbar-hover-bg: var(--vscode-scrollbarSlider-hoverBackground);
 
+  /* Status colours. Theme tokens, so light, dark and high-contrast themes
+     (and custom themes) each get their own legible shade. */
+  --status-warning: var(--vscode-editorWarning-foreground, #cca700);
+  --status-attention: var(--vscode-charts-orange, #d18616);
+  --status-success: var(--vscode-testing-iconPassed, #73c991);
+  --status-danger: var(--vscode-errorForeground, #f48771);
+  --status-danger-bg: var(--vscode-statusBarItem-errorBackground, #c72e0f);
+  --status-info: var(--vscode-editorInfo-foreground, #3794ff);
+  --status-purple: var(--vscode-charts-purple, #b180d7);
+
   /* Extension-specific */
   --row-height: 30px;
   --lane-width: 14px;
@@ -249,18 +259,28 @@ input[type="checkbox"]:focus {
 
 .banner-btn.danger {
   color: var(--vscode-errorForeground, #f48771);
-  border-color: rgba(244, 67, 54, 0.35);
+  border-color: color-mix(in srgb, var(--status-danger) 35%, transparent);
 }
 
 .banner-btn.danger:hover {
-  background: rgba(244, 67, 54, 0.08);
+  background: color-mix(in srgb, var(--status-danger) 8%, transparent);
 }
 
 .banner-btn.success {
   color: var(--vscode-testing-iconPassed, #4caf50);
-  border-color: rgba(76, 175, 80, 0.35);
+  border-color: color-mix(in srgb, var(--status-success) 35%, transparent);
 }
 
 .banner-btn.success:hover {
-  background: rgba(76, 175, 80, 0.1);
+  background: color-mix(in srgb, var(--status-success) 10%, transparent);
+}
+
+/* Honour the OS "reduce motion" setting: drop transitions. Loading spinners
+   and pulses keep moving, as in VS Code itself, since they show that work is
+   in progress. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
 }

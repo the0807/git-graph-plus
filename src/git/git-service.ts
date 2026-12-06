@@ -286,9 +286,11 @@ export class GitService {
   /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
    *  pinned slice parses identically to a normal log. Signature status (`%G?`)
    *  is deliberately absent: it forces GPG/SSH verification of every commit
-   *  (issue #73). The graph fetches it lazily via getSignatureStatuses(). */
+   *  (issue #73). The graph fetches it lazily via getSignatureStatuses().
+   *  Names/emails use the `.mailmap`-aware %aN/%aE/%cN/%cE, as `git log`'s
+   *  own output does (log.mailmap) and as `shortlog` in the stats view does. */
   private static readonly BASE_LOG_FORMAT =
-    '%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b';
+    '%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b';
 
   // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
   // base for root commits (no parent) so the diff renders the file as fully added.
@@ -1058,12 +1060,15 @@ export class GitService {
       // HEAD state as a pseudo-branch ("(HEAD detached at …)", "(no branch,
       // rebasing main)"), which is display text, not a ref. HEAD state comes
       // from head() instead.
-      const raw = await this.exec([
-        'for-each-ref',
-        '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
-        'refs/heads', 'refs/remotes',
+      const [raw, remoteNames] = await Promise.all([
+        this.exec([
+          'for-each-ref',
+          '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+          'refs/heads', 'refs/remotes',
+        ]),
+        this.getRemoteNames(),
       ]);
-      return parseBranches(raw);
+      return parseBranches(raw, remoteNames);
     });
   }
 
@@ -1290,11 +1295,9 @@ export class GitService {
    * Check if a ref is a remote branch.
    */
   async isRemoteBranch(ref: string): Promise<boolean> {
-    const slashIndex = ref.indexOf('/');
-    if (slashIndex <= 0) { return false; }
-    const prefix = ref.substring(0, slashIndex);
+    // Remote names may contain '/', so test every remote as a prefix.
     const remoteNames = await this.getRemoteNames();
-    return remoteNames.includes(prefix);
+    return remoteNames.some(r => ref.startsWith(r + '/') && ref.length > r.length + 1);
   }
 
   async createBranch(name: string, startPoint?: string): Promise<void> {
@@ -1764,7 +1767,7 @@ export class GitService {
     // looks at diff structure, which is ASCII.
     const { raw } = await this.commitFileDiff(hash, file, 'binary');
     if (!raw.trim()) {
-      throw new GitError(`No changes to reverse for ${file} in ${hash.substring(0, 7)}`, null, []);
+      throw new GitError(`No changes to reverse for ${file} in ${await this.shortHash(hash)}`, null, []);
     }
 
     const patch = selection && selection.hunkIndex !== undefined
@@ -2012,14 +2015,40 @@ export class GitService {
     return { pushed: true };
   }
 
-  /** Resolves the default remote to push to: 'origin' when present, else the
-   *  first configured remote, or null when none are configured. */
+  /**
+   * The remote a plain `git push` would go to, in git's own order:
+   * `branch.<current>.pushRemote`, `remote.pushDefault`,
+   * `branch.<current>.remote`, then `origin`. Where git would give up (none of
+   * those name a configured remote) the first remote is used, so a repo whose
+   * only remote isn't called origin still works. Null when there are no remotes.
+   */
   private async defaultPushRemote(): Promise<string | null> {
     const remotes = await this.getRemoteNames();
     if (remotes.length === 0) {
       return null;
     }
-    return remotes.includes('origin') ? 'origin' : remotes[0];
+    const config = async (key: string) =>
+      (await this.exec(['config', '--get', key], { silent: true }).catch(() => '')).trim();
+    const branch = (await this.exec(['symbolic-ref', '--short', '-q', 'HEAD'], { silent: true }).catch(() => '')).trim();
+    const candidates = [
+      branch ? await config(`branch.${branch}.pushRemote`) : '',
+      await config('remote.pushDefault'),
+      branch ? await config(`branch.${branch}.remote`) : '',
+      'origin',
+    ];
+    // A candidate may be a URL or '.' (the local repo); only a named remote counts.
+    return candidates.find(c => c && remotes.includes(c)) ?? remotes[0];
+  }
+
+  /** `remote`, or the default push remote; throws when the repo has none. */
+  private async pushRemoteOr(remote: string | undefined, context: string): Promise<string> {
+    if (remote) {
+      this.assertSafeRef(remote, context);
+      return remote;
+    }
+    const r = await this.defaultPushRemote();
+    if (!r) throw new GitError('No remote configured', null, []);
+    return r;
   }
 
   async addRemote(name: string, url: string): Promise<void> {
@@ -2029,11 +2058,15 @@ export class GitService {
     this.cachedRemoteNames = null;
   }
 
-  /** Allow only well-known git transports. file:// is rejected because a
-   *  malicious value could point at arbitrary local paths; users who really
-   *  need it can configure it via `git remote add` directly. */
+  /** Accept the URL forms git itself takes for a remote (git-clone(1) "GIT
+   *  URLS"): a `scheme://` URL on a built-in transport, the scp-like
+   *  `[user@]host:path` (including ~/.ssh/config aliases), and a local path.
+   *  Refused: anything git could read as an option, control characters, the
+   *  `<transport>::<address>` remote-helper syntax (`ext::` runs a command),
+   *  and `scheme://` on a scheme git would hand to a `git-remote-<scheme>`
+   *  helper. */
   private assertSafeRemoteUrl(url: string): void {
-    if (typeof url !== 'string' || url.length === 0) {
+    if (typeof url !== 'string' || url.trim().length === 0) {
       throw new GitError('Invalid remote URL', null, []);
     }
     if (url.startsWith('-')) {
@@ -2043,18 +2076,19 @@ export class GitService {
     if (/[\x00-\x1f\x7f]/.test(url)) {
       throw new GitError('Remote URL contains control characters', null, []);
     }
-    // SSH shorthand: user@host:path (no scheme). Match before scheme parsing.
-    const isSshShorthand = /^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:/.test(url);
-    if (isSshShorthand) return;
-    // Scheme-based URLs.
+    const helper = url.match(/^([A-Za-z0-9][A-Za-z0-9+.-]*)::/);
+    if (helper) {
+      throw new GitError(`Unsupported remote URL transport: ${helper[1]}`, null, []);
+    }
     const m = url.match(/^([a-z][a-z0-9+.-]*):\/\//i);
-    if (!m) {
-      throw new GitError(`Unsupported remote URL: ${url}`, null, []);
+    if (m) {
+      const allowed = new Set(['http', 'https', 'git', 'ssh', 'git+ssh', 'ssh+git', 'ftp', 'ftps', 'file']);
+      if (!allowed.has(m[1].toLowerCase())) {
+        throw new GitError(`Unsupported remote URL scheme: ${m[1]}`, null, []);
+      }
     }
-    const allowed = new Set(['http', 'https', 'git', 'ssh', 'git+ssh', 'git+https']);
-    if (!allowed.has(m[1].toLowerCase())) {
-      throw new GitError(`Unsupported remote URL scheme: ${m[1]}`, null, []);
-    }
+    // Otherwise it is scp-like (a ':' before any '/') or a local path, both
+    // of which git resolves without a remote helper.
   }
 
   async getRemoteUrl(remote: string): Promise<string> {
@@ -2329,7 +2363,7 @@ export class GitService {
     this.assertSafeRef(base, 'log');
     const args = [
       'log',
-      '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
       '--decorate=full',
       '--topo-order',
       '--reverse',
@@ -2387,8 +2421,10 @@ export class GitService {
 
   async getConflictFiles(): Promise<string[]> {
     try {
-      const raw = await this.exec(['diff', '--name-only', '--diff-filter=U']);
-      return raw.trim().split('\n').filter(Boolean);
+      // -z: without it git C-quotes non-ASCII names (core.quotePath), e.g.
+      // "\355\225\234.txt", which no longer names the file.
+      const raw = await this.exec(['diff', '--name-only', '-z', '--diff-filter=U']);
+      return [...new Set(raw.split('\0').filter(Boolean))];
     } catch (err) {
       console.warn('Git Graph+: failed to get conflict files:', err instanceof Error ? err.message : err);
       return [];
@@ -2416,8 +2452,15 @@ export class GitService {
   }
 
   async continueOperation(): Promise<void> {
-    // Stage all resolved conflict files before continuing
-    await this.exec(['add', '-A']);
+    // Mark the conflicted (unmerged) files as resolved before continuing, and
+    // only those: `add -A` would also sweep unrelated edits and untracked
+    // files into the merge/rebase/cherry-pick commit. -A within the pathspec
+    // records a "deleted by us/them" resolution where the file is gone;
+    // :(literal) stops a name like `a*.txt` from matching as a glob.
+    const conflicted = await this.getConflictFiles();
+    if (conflicted.length > 0) {
+      await this.exec(['add', '-A', '--', ...conflicted.map(f => `:(literal)${f}`)]);
+    }
     const state = await this.getOperationState();
     switch (state.type) {
       case 'merge': await this.exec(['commit', '--no-edit']); break;
@@ -2432,7 +2475,10 @@ export class GitService {
     const state = await this.getOperationState();
     switch (state.type) {
       case 'merge': await this.abortMerge(); break;
-      case 'squash': await this.exec(['reset', '--hard', 'HEAD']); break;
+      // git has no `merge --squash --abort`. `reset --merge` drops what the
+      // squash staged and its SQUASH_MSG, like `merge --abort` does, while
+      // keeping unrelated local edits that `reset --hard` would destroy.
+      case 'squash': await this.exec(['reset', '--merge', 'HEAD']); break;
       case 'rebase': await this.abortRebase(); break;
       case 'cherry-pick': await this.exec(['cherry-pick', '--abort']); break;
       case 'revert': await this.exec(['revert', '--abort']); break;
@@ -2613,7 +2659,7 @@ export class GitService {
 
     const args = [
       'log',
-      '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
       '--decorate=full',
       '--all',
       '--topo-order',
@@ -2646,7 +2692,7 @@ export class GitService {
     this.assertSafePath(filePath, 'log');
     const args = [
       'log',
-      '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
       '--decorate=full',
       '--all',
       `--max-count=${limit}`,
@@ -2663,7 +2709,7 @@ export class GitService {
       this.assertSafeRef(hash, 'log');
       const args = [
         'log',
-        '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+        '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
         '--decorate=full',
         '-1',
         hash,
@@ -3136,12 +3182,25 @@ export class GitService {
     await this.exec(['worktree', 'prune']);
   }
 
+  private abbrevLength: Promise<number> | null = null;
+
+  /**
+   * `hash` shortened the way git abbreviates it (`%h`, `rev-parse --short`):
+   * `core.abbrev`, or by default a length that grows with the repository so
+   * short hashes stay unique. The length is read once per repo.
+   */
+  async shortHash(hash: string): Promise<string> {
+    this.abbrevLength ??= this.exec(['rev-parse', '--short', 'HEAD'], { silent: true })
+      .then(out => { const n = out.trim().length; return n >= 4 && n <= 40 ? n : 7; })
+      .catch(() => 7);
+    return hash.slice(0, await this.abbrevLength);
+  }
+
   // --- Tag Remote Operations ---
 
   async pushTag(name: string, remote?: string): Promise<string> {
     this.assertSafeRef(name, 'push refs/tags');
-    if (remote) { this.assertSafeRef(remote, 'push refs/tags'); }
-    const r = remote || 'origin';
+    const r = await this.pushRemoteOr(remote, 'push refs/tags');
     return this.execWithAuthRetry(['push', r, `refs/tags/${name}`], r);
   }
 
@@ -3154,22 +3213,19 @@ export class GitService {
   }
 
   async pushAllTags(remote?: string): Promise<string> {
-    if (remote) { this.assertSafeRef(remote, 'push --tags'); }
-    const r = remote || 'origin';
+    const r = await this.pushRemoteOr(remote, 'push --tags');
     return this.execWithAuthRetry(['push', r, '--tags'], r);
   }
 
   async deleteRemoteBranch(name: string, remote?: string): Promise<string> {
     this.assertSafeRef(name, 'push --delete');
-    if (remote) { this.assertSafeRef(remote, 'push --delete'); }
-    const r = remote || 'origin';
+    const r = await this.pushRemoteOr(remote, 'push --delete');
     return this.execWithAuthRetry(['push', r, '--delete', name], r);
   }
 
   async deleteRemoteTag(name: string, remote?: string): Promise<string> {
     this.assertSafeRef(name, 'push :refs/tags');
-    if (remote) { this.assertSafeRef(remote, 'push :refs/tags'); }
-    const r = remote || 'origin';
+    const r = await this.pushRemoteOr(remote, 'push :refs/tags');
     return this.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r);
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
@@ -39,7 +40,7 @@
 <Modal title={t('revert.title')} {onClose}>
   <p class="modal-desc">{t('revert.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={commit} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commit.substring(0, 7)}</span></span>
+    <span use:tooltip={commit} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(commit)}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={branch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
@@ -87,6 +88,6 @@
     color: var(--text-secondary);
   }
 
-  .conflict-status.is-warning { color: #f0a020; }
-  .conflict-status.is-success { color: #4caf50; }
+  .conflict-status.is-warning { color: var(--status-warning); }
+  .conflict-status.is-success { color: var(--status-success); }
 </style>

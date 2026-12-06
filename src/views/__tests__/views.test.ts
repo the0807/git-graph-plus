@@ -154,12 +154,14 @@ describe('RemotesViewProvider', () => {
 
 describe('TagsViewProvider', () => {
   it('maps tags to items with short-hash description and a show-in-graph click', async () => {
-    const tags: TagInfo[] = [{ name: 'v1.0', hash: 'abcdef1234567890', isAnnotated: true, message: 'release' }];
+    // tags() returns git's %(objectname:short): with core.abbrev=10 that is 10
+    // chars, and the view shows it as git abbreviated it.
+    const tags: TagInfo[] = [{ name: 'v1.0', hash: 'abcdef1234', isAnnotated: true, message: 'release' }];
     const items = await new TagsViewProvider(mockSvc({ tags })).getChildren();
     expect(items[0].label).toBe('v1.0');
-    expect(items[0].description).toBe('abcdef1');
+    expect(items[0].description).toBe('abcdef1234');
     expect(items[0].command?.command).toBe('gitGraphPlus.showRefInGraph');
-    expect(items[0].command?.arguments).toEqual([{ hash: 'abcdef1234567890' }]);
+    expect(items[0].command?.arguments).toEqual([{ hash: 'abcdef1234' }]);
     expect(themeId(items[0])).toBe('tag');
   });
 });
@@ -266,8 +268,9 @@ describe('StatusBarManager', () => {
   it('creates a right-aligned status item wired to the open command, and disposes it', () => {
     const createFn = vscode.window.createStatusBarItem as unknown as ReturnType<typeof vi.fn>;
     const mgr = new StatusBarManager();
-    expect(createFn).toHaveBeenCalledWith(2 /* Right */, 0);
+    expect(createFn).toHaveBeenCalledWith('gitGraphPlus.open', 2 /* Right */, 0);
     const item = createFn.mock.results.at(-1)!.value;
+    expect(item.name).toBe('Git Graph+');
     expect(item.text).toBe('$(git-merge)');
     expect(item.command).toBe('gitGraphPlus.open');
     expect(item.tooltip).toContain('Git Graph+');

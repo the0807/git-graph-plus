@@ -932,11 +932,11 @@ describe('GitService', () => {
       (service as any).cachedRemoteNames = ['origin', 'upstream'];
       (service as any).remoteNamesCacheTime = Date.now();
       await service.pushCurrentBranch({ force: 'with-lease' });
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain('-u');
-      expect(calls[0]).toContain('origin');
-      expect(calls[0]).toContain('refs/heads/feature');
-      expect(calls[0]).toContain('--force-with-lease');
+      expect(calls.filter(c => c[0] === 'push')).toHaveLength(1);
+      expect(calls.find(c => c[0] === 'push')).toContain('-u');
+      expect(calls.find(c => c[0] === 'push')).toContain('origin');
+      expect(calls.find(c => c[0] === 'push')).toContain('refs/heads/feature');
+      expect(calls.find(c => c[0] === 'push')).toContain('--force-with-lease');
     });
 
     it('falls back to the first remote when origin is absent', async () => {
@@ -946,7 +946,7 @@ describe('GitService', () => {
       (service as any).cachedRemoteNames = ['upstream', 'fork'];
       (service as any).remoteNamesCacheTime = Date.now();
       await service.pushCurrentBranch();
-      expect(calls[0]).toContain('upstream');
+      expect(calls.find(c => c[0] === 'push')).toContain('upstream');
     });
 
     it('skips push when there are no remotes', async () => {
@@ -979,17 +979,54 @@ describe('GitService', () => {
       (service as any).cachedRemoteNames = ['origin', 'upstream'];
       (service as any).remoteNamesCacheTime = Date.now();
       await service.publishBranch('feature/x');
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain('-u');
-      expect(calls[0]).toContain('origin');
-      expect(calls[0]).toContain('refs/heads/feature/x');
+      expect(calls.filter(c => c[0] === 'push')).toHaveLength(1);
+      expect(calls.find(c => c[0] === 'push')).toContain('-u');
+      expect(calls.find(c => c[0] === 'push')).toContain('origin');
+      expect(calls.find(c => c[0] === 'push')).toContain('refs/heads/feature/x');
     });
 
     it('falls back to the first remote when origin is absent', async () => {
       (service as any).cachedRemoteNames = ['upstream', 'fork'];
       (service as any).remoteNamesCacheTime = Date.now();
       await service.publishBranch('feature/x');
-      expect(calls[0]).toContain('upstream');
+      expect(calls.find(c => c[0] === 'push')).toContain('upstream');
+    });
+
+    it('follows git: branch.<name>.pushRemote, then remote.pushDefault, then branch.<name>.remote', async () => {
+      (service as any).cachedRemoteNames = ['origin', 'fork', 'upstream'];
+      (service as any).remoteNamesCacheTime = Date.now();
+      const cfg: Record<string, string> = { 'remote.pushDefault': 'fork', 'branch.main.remote': 'upstream' };
+      mockExec(service, async (args) => {
+        calls.push(args);
+        if (args[0] === 'symbolic-ref') return 'main\n';
+        if (args[0] === 'config') return cfg[args[2]] ?? '';
+        return '';
+      });
+      await service.publishBranch('feature/x');
+      expect(calls.find(c => c[0] === 'push')).toContain('fork');
+
+      cfg['branch.main.pushRemote'] = 'upstream';
+      calls.length = 0;
+      await service.pushTag('v1');
+      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'upstream', 'refs/tags/v1']);
+
+      delete cfg['branch.main.pushRemote'];
+      delete cfg['remote.pushDefault'];
+      calls.length = 0;
+      await service.deleteRemoteBranch('old');
+      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'upstream', '--delete', 'old']);
+    });
+
+    it('ignores a push destination that is a URL rather than a named remote', async () => {
+      (service as any).cachedRemoteNames = ['origin', 'fork'];
+      (service as any).remoteNamesCacheTime = Date.now();
+      mockExec(service, async (args) => {
+        calls.push(args);
+        if (args[0] === 'config' && args[2] === 'remote.pushDefault') return 'https://example.com/r.git\n';
+        return '';
+      });
+      await service.pushAllTags();
+      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'origin', '--tags']);
     });
 
     it('skips when there are no remotes', async () => {
@@ -1296,7 +1333,7 @@ describe('GitService', () => {
 
     it('rejects an unsafe url', async () => {
       await expect(service.setRemoteUrl('origin', '--upload-pack=attacker')).rejects.toThrow("must not start with '-'");
-      await expect(service.setRemoteUrl('origin', 'file:///etc/passwd')).rejects.toThrow('Unsupported remote URL');
+      await expect(service.setRemoteUrl('origin', 'ext::sh -c id')).rejects.toThrow('Unsupported remote URL');
     });
 
     it('rejects a name starting with -', async () => {
@@ -1330,13 +1367,13 @@ describe('GitService', () => {
       await expect(service.addRemote('origin', 'https://x\nbad')).rejects.toThrow();
     });
 
-    it('rejects file:// URL', async () => {
-      // file:// would let a malicious config point at arbitrary local paths.
-      await expect(service.addRemote('origin', 'file:///etc/passwd')).rejects.toThrow('Unsupported remote URL');
+    it('rejects the <transport>::<address> remote-helper syntax', async () => {
+      // `ext::` runs an arbitrary command when git talks to the remote.
+      await expect(service.addRemote('origin', 'ext::sh -c id')).rejects.toThrow('Unsupported remote URL transport');
     });
 
-    it('rejects unknown scheme', async () => {
-      await expect(service.addRemote('origin', 'javascript:alert(1)')).rejects.toThrow('Unsupported remote URL');
+    it('rejects a scheme:// git would hand to a remote helper', async () => {
+      await expect(service.addRemote('origin', 'evil://host/repo')).rejects.toThrow('Unsupported remote URL scheme');
     });
   });
 
@@ -1407,14 +1444,19 @@ describe('GitService', () => {
         .rejects.toThrow('control characters');
     });
 
-    it('rejects file:// scheme (path injection vector)', async () => {
-      await expect(service.addRemote('origin', 'file:///etc/passwd'))
-        .rejects.toThrow('Unsupported remote URL scheme');
+    it.each([
+      'file:///srv/git/repo.git',
+      '/srv/git/repo.git',
+      '../sibling-repo',
+      'C:\\repos\\repo.git',
+      'github-work:foo/bar.git',
+    ])('accepts a URL form git accepts: %s', async (url) => {
+      mockExec(service, async () => '');
+      await expect(service.addRemote('origin', url)).resolves.toBeUndefined();
     });
 
-    it('rejects bare string without scheme', async () => {
-      await expect(service.addRemote('origin', 'just-a-string'))
-        .rejects.toThrow('Unsupported remote URL');
+    it('rejects a blank URL', async () => {
+      await expect(service.addRemote('origin', '   ')).rejects.toThrow('Invalid remote URL');
     });
 
     it('accepts SSH shorthand (user@host:path)', async () => {

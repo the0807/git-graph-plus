@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -163,7 +164,7 @@
   // "detached at <sha>").
   const isDetached = $derived(branchStore.head.detached);
   const detachedSha = $derived(
-    branchStore.head.hash.slice(0, 7) || t('toolbar.detachedHead'),
+    shortHash(branchStore.head.hash) || t('toolbar.detachedHead'),
   );
   const createStartPoint = $derived(
     isDetached || !currentBranchName ? (branchStore.head.hash || 'HEAD') : currentBranchName,
@@ -807,8 +808,8 @@
   }
 
   .pull-badge {
-    background: #e08c00;
-    color: #fff;
+    background: var(--vscode-statusBarItem-warningBackground, #7a6400);
+    color: var(--vscode-statusBarItem-warningForeground, #fff);
   }
 
   .push-badge {

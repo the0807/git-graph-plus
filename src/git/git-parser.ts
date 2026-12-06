@@ -65,12 +65,21 @@ function parseCommitRecord(record: string, remoteNames?: string[]): Commit {
   return commit;
 }
 
-/** Split an upstream ref like "origin/feature/x" into its remote and branch.
- *  The first path segment is the remote; everything after is the branch name,
- *  which may itself contain slashes (e.g. "feature/x"). */
-export function splitUpstreamRef(upstream: string): { remote: string; branch: string } {
-  const [remote, ...rest] = upstream.split('/');
-  return { remote, branch: rest.join('/') };
+/** Split a remote branch name like "origin/feature/x" into its remote and
+ *  branch; the branch part may itself contain slashes. Remote names may too,
+ *  so the longest of `remoteNames` that prefixes the name wins; with none
+ *  matching (or none given) the first path segment is taken as the remote. */
+export function splitUpstreamRef(upstream: string, remoteNames: readonly string[] = []): { remote: string; branch: string } {
+  let remote = '';
+  for (const r of remoteNames) {
+    if (upstream.startsWith(r + '/') && r.length > remote.length) remote = r;
+  }
+  if (!remote) {
+    const slash = upstream.indexOf('/');
+    if (slash <= 0) return { remote: '', branch: upstream };
+    remote = upstream.slice(0, slash);
+  }
+  return { remote, branch: upstream.slice(remote.length + 1) };
 }
 
 /**
@@ -93,12 +102,8 @@ export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
   // `refs/remotes/<remote>/<branch>`: remote names may contain '/', so prefer
   // the longest known remote that prefixes the rest; else the first segment.
   const remoteRef = (rest: string): Ref => {
-    let remote = '';
-    for (const r of knownRemotes) {
-      if (rest.startsWith(r + '/') && r.length > remote.length) remote = r;
-    }
-    if (!remote) remote = rest.split('/')[0];
-    return { type: 'remote-branch', name: rest.substring(remote.length + 1), remote };
+    const { remote, branch } = splitUpstreamRef(rest, knownRemotes);
+    return { type: 'remote-branch', name: branch, remote };
   };
 
   const refs: Ref[] = [];
@@ -134,12 +139,11 @@ export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
       refs.push(remoteRef(refName.slice('refs/remotes/'.length)));
       continue;
     }
-    // Short name: remote branch only if the prefix matches a known remote name.
+    // Short name: remote branch only if a known remote name prefixes it.
     if (refName.includes('/')) {
-      const slashIndex = refName.indexOf('/');
-      const prefix = refName.substring(0, slashIndex);
-      if (knownSet.has(prefix)) {
-        refs.push({ type: 'remote-branch', name: refName.substring(slashIndex + 1), remote: prefix });
+      const { remote, branch } = splitUpstreamRef(refName, knownRemotes);
+      if (knownSet.has(remote)) {
+        refs.push({ type: 'remote-branch', name: branch, remote });
         continue;
       }
     }
@@ -173,7 +177,7 @@ export function parseStatusPorcelainZ(raw: string): StatusEntry[] {
   return entries;
 }
 
-export function parseBranches(raw: string): BranchInfo[] {
+export function parseBranches(raw: string, remoteNames?: readonly string[]): BranchInfo[] {
   if (!raw.trim()) {
     return [];
   }
@@ -201,7 +205,9 @@ export function parseBranches(raw: string): BranchInfo[] {
     // Use full refname to distinguish local from remote branches
     const fullRefname = fields[4]?.trim() ?? '';
     const isRemote = fullRefname.startsWith('refs/remotes/');
-    const remote = isRemote ? rawName.split('/')[0] : undefined;
+    // From the full refname: the short name of refs/remotes/origin/HEAD is
+    // just `origin`, and an ambiguous one gets a `remotes/` prefix.
+    const remote = isRemote ? splitUpstreamRef(fullRefname.slice('refs/remotes/'.length), remoteNames).remote : undefined;
     // Strip heads/ prefix added by git when tag and branch names collide
     const name = !isRemote && rawName.startsWith('heads/') ? rawName.substring(6) : rawName;
 

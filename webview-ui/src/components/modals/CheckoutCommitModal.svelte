@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
@@ -96,7 +97,7 @@
     <div class="modal-context-card">
       <span use:tooltip={hash} class="modal-pill modal-pill--target">
         <i class="codicon {isHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i>
-        <span class="modal-pill-text">{isHash ? hash.substring(0, 7) : hash}</span>
+        <span class="modal-pill-text">{isHash ? shortHash(hash) : hash}</span>
       </span>
     </div>
     <div class="modal-warning">

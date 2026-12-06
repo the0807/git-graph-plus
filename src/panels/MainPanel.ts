@@ -426,14 +426,17 @@ export class MainPanel {
       if (repoPathHint && MainPanel.currentPanel.repoPath !== repoPathHint) {
         MainPanel.currentPanel.switchRepo(repoPathHint);
       }
-      MainPanel.currentPanel.panel.reveal(vscode.ViewColumn.One);
+      // No column: reveal where the user left it instead of pulling it back
+      // into the first editor group.
+      MainPanel.currentPanel.panel.reveal();
       return;
     }
 
+    // Open in the active editor group, like any other editor.
     const panel = vscode.window.createWebviewPanel(
       MainPanel.viewType,
       'Git Graph+',
-      vscode.ViewColumn.One,
+      vscode.ViewColumn.Active,
       {
         enableScripts: true,
         retainContextWhenHidden: true,
@@ -441,12 +444,37 @@ export class MainPanel {
       }
     );
 
+    MainPanel.attach(panel, extensionUri, repoPath);
+  }
+
+  /** Webview type id, for registering the panel serializer. */
+  public static readonly panelViewType = MainPanel.viewType;
+
+  /**
+   * Restore a graph tab VS Code kept across a window reload. The serializer
+   * hands back a bare panel: its options and icon are set again here, then it
+   * is wired up exactly like a newly created one. A second restored panel
+   * (only possible from an older session) is closed, keeping the single-panel
+   * invariant.
+   */
+  public static revive(panel: vscode.WebviewPanel, extensionUri: vscode.Uri, repoPath: string): void {
+    if (MainPanel.currentPanel) {
+      panel.dispose();
+      return;
+    }
+    panel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: MainPanel.baseResourceRoots(extensionUri),
+    };
+    MainPanel.attach(panel, extensionUri, repoPath);
+  }
+
+  private static attach(panel: vscode.WebviewPanel, extensionUri: vscode.Uri, repoPath: string): void {
     // Set tab icon (light bg → dark icon, dark bg → light icon)
     panel.iconPath = {
       light: vscode.Uri.joinPath(extensionUri, 'resources', 'icon-light.svg'),
       dark: vscode.Uri.joinPath(extensionUri, 'resources', 'icon-dark.svg'),
     };
-
     MainPanel.currentPanel = new MainPanel(panel, extensionUri, repoPath);
   }
 
@@ -627,17 +655,23 @@ export class MainPanel {
   public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string): void {
     const current = MainPanel.currentPanel;
     if (current && samePath(current.repoPath, repoPath)) {
-      current.panel.reveal(vscode.ViewColumn.One);
+      current.panel.reveal();
       current.postRevealCommit(hash);
       return;
     }
     if (current) {
-      current.panel.reveal(vscode.ViewColumn.One);
+      current.panel.reveal();
       void current.switchRepo(repoPath).then(() => current.postRevealCommit(hash));
       return;
     }
     MainPanel.pendingReveal = hash;
     MainPanel.createOrShow(extensionUri, repoPath);
+  }
+
+  /** A full commit hash shortened like git's `%h`; branch and tag names (and
+   *  already-short hashes) are returned as they are. */
+  private async abbrev(ref: string): Promise<string> {
+    return /^[0-9a-f]{40}$/i.test(ref) ? this.gitService.shortHash(ref) : ref;
   }
 
   private postRevealCommit(hash: string): void {
@@ -882,7 +916,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'checkout', success: true },
           });
-          const checkedOutRef = /^[0-9a-f]{40}$/i.test(message.payload.ref) ? message.payload.ref.substring(0, 7) : message.payload.ref;
+          const checkedOutRef = await this.abbrev(message.payload.ref);
           vscode.window.showInformationMessage(vscode.l10n.t('checkedOut', checkedOutRef));
           if (message.payload.stash) {
             vscode.window.showInformationMessage(vscode.l10n.t('changesStashed'));
@@ -938,7 +972,8 @@ export class MainPanel {
             const branches = await this.gitService.branches();
             const localInfo = branches.find(b => !b.remote && b.name === message.payload.name);
             if (localInfo?.upstream) {
-              const { remote, branch } = splitUpstreamRef(localInfo.upstream);
+              const remoteNames = (await this.gitService.remotes()).map(r => r.name);
+              const { remote, branch } = splitUpstreamRef(localInfo.upstream, remoteNames);
               await this.gitService.deleteRemoteBranch(branch, remote);
             } else {
               // Fallback: try origin
@@ -1293,7 +1328,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'rebase', success: true },
           });
-          const onto = message.payload.onto.substring(0, 7);
+          const onto = await this.abbrev(message.payload.onto);
           if (pushOutcome === 'pushed') {
             vscode.window.showInformationMessage(vscode.l10n.t('rebasedAndPushed', onto));
           } else if (pushOutcome === 'no-remote') {
@@ -1404,7 +1439,7 @@ export class MainPanel {
         case 'reset': {
           await this.gitService.reset(message.payload.ref, message.payload.mode);
           this.post({ type: 'operationComplete', payload: { operation: 'reset', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('resetComplete', message.payload.ref.substring(0, 7)));
+          vscode.window.showInformationMessage(vscode.l10n.t('resetComplete', await this.abbrev(message.payload.ref)));
           await this.refreshAll();
           break;
         }
@@ -1500,7 +1535,7 @@ export class MainPanel {
           this.post({ type: 'operationComplete', payload: { operation: 'cherryPick', success: true } });
           const cherryLabel = picks.length > 1
             ? vscode.l10n.t('nCommits', String(picks.length))
-            : picks[0].substring(0, 7);
+            : await this.abbrev(picks[0]);
           if (message.payload.pushAfter && !message.payload.noCommit && !cherryPushFailed) {
             vscode.window.showInformationMessage(vscode.l10n.t('cherryPickedAndPushed', cherryLabel));
           } else {
@@ -1524,9 +1559,9 @@ export class MainPanel {
           }
           this.post({ type: 'operationComplete', payload: { operation: 'revert', success: true } });
           if (message.payload.pushAfter && !message.payload.noCommit && !revertPushFailed) {
-            vscode.window.showInformationMessage(vscode.l10n.t('revertedAndPushed', message.payload.commit.substring(0, 7)));
+            vscode.window.showInformationMessage(vscode.l10n.t('revertedAndPushed', await this.abbrev(message.payload.commit)));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('reverted', message.payload.commit.substring(0, 7)));
+            vscode.window.showInformationMessage(vscode.l10n.t('reverted', await this.abbrev(message.payload.commit)));
           }
           await this.refreshAll();
           break;
@@ -1534,21 +1569,21 @@ export class MainPanel {
         case 'commitFixup': {
           await this.gitService.commitFixup(message.payload.commit);
           this.post({ type: 'operationComplete', payload: { operation: 'commitFixup', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('committedFixup', message.payload.commit.substring(0, 7)));
+          vscode.window.showInformationMessage(vscode.l10n.t('committedFixup', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'commitSquash': {
           await this.gitService.commitSquash(message.payload.commit);
           this.post({ type: 'operationComplete', payload: { operation: 'commitSquash', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('committedSquash', message.payload.commit.substring(0, 7)));
+          vscode.window.showInformationMessage(vscode.l10n.t('committedSquash', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'commitAmendFixup': {
           await this.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
           this.post({ type: 'operationComplete', payload: { operation: 'commitAmendFixup', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('committedAmendFixup', message.payload.commit.substring(0, 7)));
+          vscode.window.showInformationMessage(vscode.l10n.t('committedAmendFixup', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
@@ -1689,7 +1724,7 @@ export class MainPanel {
           const { hash, paths } = message.payload;
           const patch = await this.gitService.formatPatch(hash, paths);
           const isSubset = Array.isArray(paths) && paths.length > 0;
-          const fileName = `${hash.substring(0, 7)}${isSubset ? '-partial' : ''}.patch`;
+          const fileName = `${await this.abbrev(hash)}${isSubset ? '-partial' : ''}.patch`;
           const uri = await vscode.window.showSaveDialog({
             defaultUri: vscode.Uri.file(path.join(this.repoPath, fileName)),
             filters: { 'Patch files': ['patch'] },
@@ -2214,7 +2249,7 @@ export class MainPanel {
       const parentRef = await this.gitService.resolveDiffBaseRef(commitHash);
       const leftUri = await this.toGitDiffUri(fullPath, file, parentRef);
       const rightUri = await this.toGitDiffUri(fullPath, file, commitHash);
-      const title = `${file} (${commitHash.substring(0, 7)})`;
+      const title = `${file} (${await this.abbrev(commitHash)})`;
       await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title);
     } else if (staged) {
       // Staged diff: HEAD vs index.
@@ -2238,12 +2273,12 @@ export class MainPanel {
       const commitRef = ref1 === 'working' ? ref2 : ref1;
       const commitUri = await this.toGitDiffUri(fullPath, file, commitRef);
       const workingUri = await this.workingTreeDiffUri(fullPath);
-      await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, `${file} (${commitRef.substring(0, 7)} ↔ Working Tree)`);
+      await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, `${file} (${await this.abbrev(commitRef)} ↔ Working Tree)`);
     } else {
       const leftUri = await this.toGitDiffUri(fullPath, file, ref1);
       const rightUri = await this.toGitDiffUri(fullPath, file, ref2);
-      const label1 = ref1.length > 10 ? ref1.substring(0, 7) : ref1;
-      const label2 = ref2.length > 10 ? ref2.substring(0, 7) : ref2;
+      const label1 = await this.abbrev(ref1);
+      const label2 = await this.abbrev(ref2);
       await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (${label1} ↔ ${label2})`);
     }
   }

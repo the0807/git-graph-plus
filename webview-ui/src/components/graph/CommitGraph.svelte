@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, tick } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -1035,7 +1036,7 @@
     // so menu labels fall back to the short HEAD SHA.
     const head = branchStore.head;
     const currentBranch = head.detached
-      ? (head.hash.slice(0, 7) || 'HEAD')
+      ? (shortHash(head.hash) || 'HEAD')
       : (branchStore.currentBranch?.name ?? 'HEAD');
 
     // ── Dedicated multi-select menu ──
@@ -1897,7 +1898,7 @@
                   {@const trackedUpstream = (ref.type === 'branch' || ref.type === 'head') ? (localBranchMap.get(ref.name)?.upstream ?? null) : null}
                   {@const isWtBranch = (ref.type === 'branch' || ref.type === 'head') && worktreeBranches.has(ref.name)}
                   {@const badgeColor = ref.type === 'tag' ? '#f0c040' : ref.type === 'stash' ? 'var(--text-secondary, #888)' : isWtBranch ? '#4caf50' : nodeColor}
-                  {@const showCloudOnly = hasRemote && trackedUpstream && (remoteFilter.length === 0 || (remoteFilter.includes('local') && remoteFilter.includes(trackedUpstream.split('/')[0])))}
+                  {@const showCloudOnly = hasRemote && trackedUpstream && (remoteFilter.length === 0 || (remoteFilter.includes('local') && remoteFilter.includes(commit.refs.find(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === trackedUpstream)?.remote ?? '')))}
                   {#if showCloudOnly}
                     <span
                       class="ref-badge badge-cloud-only"
@@ -2090,7 +2091,7 @@
   <div class="bisect-indicator">
     <i class="codicon codicon-search"></i>
     <span class="bisect-indicator-label">{t('bisect.clickGoodPrompt')}</span>
-    <span class="bisect-indicator-hash">{bisectBadCommit.substring(0, 7)}</span>
+    <span class="bisect-indicator-hash">{shortHash(bisectBadCommit)}</span>
     <button class="bisect-indicator-cancel" aria-label={t('bisect.cancelSelect')} onclick={() => { bisectBadCommit = null; }}>
       <i class="codicon codicon-close"></i>
     </button>
@@ -2177,7 +2178,7 @@
   <CherryPickModal
     commits={cherryPickTargets.map(hash => {
       const c = commitStore.getCommit(hash);
-      return { hash, abbreviatedHash: c?.abbreviatedHash ?? hash.slice(0, 7), subject: c?.subject ?? '' };
+      return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '' };
     })}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
     onClose={() => { cherryPickTargets = null; contextMenuHash = null; }}
@@ -2624,22 +2625,19 @@
   .meta-row.compare-base,
   .meta-row.compare-active { background-color: color-mix(in srgb, #63b0f4 12%, var(--bg-primary)); }
   .meta-row.bisect-bad,
-  .meta-row.bisect-start-bad { background-color: color-mix(in srgb, #f44336 12%, var(--bg-primary)); }
-  .meta-row.bisect-start-good { background-color: color-mix(in srgb, #4caf50 12%, var(--bg-primary)); }
-  .meta-row.bisect-culprit { background-color: color-mix(in srgb, #ff9800 15%, var(--bg-primary)); }
+  .meta-row.bisect-start-bad { background-color: color-mix(in srgb, var(--status-danger) 12%, var(--bg-primary)); }
+  .meta-row.bisect-start-good { background-color: color-mix(in srgb, var(--status-success) 12%, var(--bg-primary)); }
+  .meta-row.bisect-culprit { background-color: color-mix(in srgb, var(--status-attention) 15%, var(--bg-primary)); }
 
   .local-dot {
     width: 5px;
     height: 5px;
     border-radius: 50%;
     flex-shrink: 0;
-    background: #4da6ff;
+    background: var(--status-info);
     opacity: 0.8;
   }
 
-  :global(body.vscode-light) .local-dot {
-    background: #1565c0;
-  }
 
   .remote-dot {
     width: 5px;
@@ -2896,9 +2894,9 @@
     bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(244, 67, 54, 0.15);
-    border: 1px solid rgba(244, 67, 54, 0.4);
-    color: #f44336;
+    background: color-mix(in srgb, var(--status-danger) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-danger) 40%, transparent);
+    color: var(--status-danger);
     padding: 6px 14px;
     border-radius: 20px;
     font-size: var(--vscode-font-size, 13px);
@@ -2917,7 +2915,7 @@
 
   .bisect-indicator-hash {
     font-family: var(--vscode-editor-font-family, monospace);
-    color: #f44336;
+    color: var(--status-danger);
   }
 
   .bisect-indicator-cancel {
@@ -2939,18 +2937,18 @@
 
   .commit-row.bisect-bad,
   .commit-row.bisect-start-bad {
-    background: rgba(244, 67, 54, 0.12);
-    box-shadow: inset 3px 0 0 #f44336;
+    background: color-mix(in srgb, var(--status-danger) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--status-danger);
   }
 
   .commit-row.bisect-start-good {
-    background: rgba(76, 175, 80, 0.12);
-    box-shadow: inset 3px 0 0 #4caf50;
+    background: color-mix(in srgb, var(--status-success) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--status-success);
   }
 
   .commit-row.bisect-culprit {
-    background: rgba(255, 152, 0, 0.15);
-    box-shadow: inset 3px 0 0 #ff9800;
+    background: color-mix(in srgb, var(--status-attention) 15%, transparent);
+    box-shadow: inset 3px 0 0 var(--status-attention);
   }
 
   .commit-row.bisect-mode {
@@ -2963,15 +2961,12 @@
 
   /* ---- Light theme overrides ---- */
   :global(body.vscode-light) .bisect-indicator {
-    background: rgba(200, 40, 30, 0.08);
-    border-color: rgba(200, 40, 30, 0.3);
-    color: #b71c1c;
+    background: color-mix(in srgb, var(--status-danger) 8%, transparent);
+    border-color: color-mix(in srgb, var(--status-danger) 30%, transparent);
+    color: var(--status-danger);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   }
 
-  :global(body.vscode-light) .bisect-indicator-hash {
-    color: #b71c1c;
-  }
 
   :global(body.vscode-light) .bisect-indicator-cancel:hover {
     background: rgba(0, 0, 0, 0.06);
@@ -2983,20 +2978,7 @@
     box-shadow: inset 3px 0 0 #1a5fa0;
   }
 
-  :global(body.vscode-light) .commit-row.bisect-bad,
-  :global(body.vscode-light) .commit-row.bisect-start-bad {
-    background: rgba(200, 40, 30, 0.08);
-    box-shadow: inset 3px 0 0 #b71c1c;
-  }
 
-  :global(body.vscode-light) .commit-row.bisect-start-good {
-    background: rgba(46, 125, 50, 0.08);
-    box-shadow: inset 3px 0 0 #2e7d32;
-  }
 
-  :global(body.vscode-light) .commit-row.bisect-culprit {
-    background: rgba(200, 100, 0, 0.08);
-    box-shadow: inset 3px 0 0 #e65100;
-  }
 
 </style>

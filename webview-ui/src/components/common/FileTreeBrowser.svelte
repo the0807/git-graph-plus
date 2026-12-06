@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -72,7 +73,7 @@
       <button class="nav-btn" onclick={navigateUp} use:tooltip={"Go up"}>&#8593;</button>
     {/if}
     <span class="tree-path truncate">{displayPath}</span>
-    <span class="tree-ref">{commitHash.substring(0, 7)}</span>
+    <span class="tree-ref">{shortHash(commitHash)}</span>
   </div>
 
   <div class="tree-list">

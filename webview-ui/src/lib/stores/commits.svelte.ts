@@ -1,5 +1,6 @@
 import type { Commit, GraphNode, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
 import { getVsCodeApi } from '../vscode-api';
+import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
 
 class CommitStore {
   // $state.raw: these arrays hold the whole loaded log (often tens of thousands
@@ -50,6 +51,14 @@ class CommitStore {
 
   setData(data: CommitGraphData) {
     this.commits = data.commits;
+    // git lengthens %h past the repo's abbreviation only to keep a hash
+    // unique, so the shortest one is that abbreviation.
+    let abbrev = 0;
+    for (const c of data.commits) {
+      const n = c.abbreviatedHash?.length ?? 0;
+      if (n > 0 && (abbrev === 0 || n < abbrev)) abbrev = n;
+    }
+    if (abbrev > 0) setAbbrevLength(abbrev);
     this.graphNodes = data.graph;
     this.paths = data.paths ?? [];
     this.links = data.links ?? [];

@@ -616,5 +616,26 @@ describe('splitUpstreamRef', () => {
   it('handles a custom remote name', () => {
     expect(splitUpstreamRef('upstream/release/2.0')).toEqual({ remote: 'upstream', branch: 'release/2.0' });
   });
+
+  it('matches a remote whose name contains a slash (longest known remote wins)', () => {
+    expect(splitUpstreamRef('team/fork/feat/x', ['team', 'team/fork'])).toEqual({ remote: 'team/fork', branch: 'feat/x' });
+    expect(splitUpstreamRef('team/main', ['team', 'team/fork'])).toEqual({ remote: 'team', branch: 'main' });
+  });
+
+  it('returns no remote for a name without a slash', () => {
+    expect(splitUpstreamRef('main')).toEqual({ remote: '', branch: 'main' });
+  });
+});
+
+describe('parseBranches remote resolution', () => {
+  it('resolves a remote whose name contains a slash from the full refname', () => {
+    const raw = ' team/fork/feat/x\x00abc1234\x00\x00\x00refs/remotes/team/fork/feat/x';
+    expect(parseBranches(raw, ['origin', 'team/fork'])[0].remote).toBe('team/fork');
+  });
+
+  it("attributes the symbolic <remote>/HEAD (short name just '<remote>') to its remote", () => {
+    const raw = ' origin\x00abc1234\x00\x00\x00refs/remotes/origin/HEAD';
+    expect(parseBranches(raw, ['origin'])[0].remote).toBe('origin');
+  });
 });
 
