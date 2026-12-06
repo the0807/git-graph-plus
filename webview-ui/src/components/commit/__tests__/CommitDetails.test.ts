@@ -1996,7 +1996,7 @@ describe('CommitDetails — tree indentation and guides', () => {
 
 describe('CommitDetails — avatars', () => {
   afterEach(() => {
-    avatarStore.setEnabled(true);
+    avatarStore.setMode('online');
   });
 
   it('renders author and committer avatars by default', async () => {
@@ -2009,8 +2009,8 @@ describe('CommitDetails — avatars', () => {
     expect(container.querySelectorAll('img.avatar-lg').length).toBe(2);
   });
 
-  it('hides avatars but keeps author and committer names when showAvatars is off', async () => {
-    avatarStore.setEnabled(false);
+  it('hides avatars but keeps author and committer names when avatars are off', async () => {
+    avatarStore.setMode('off');
     globalThis.__postedMessages = [];
     const { container } = render(CommitDetails, {
       commit: commit({

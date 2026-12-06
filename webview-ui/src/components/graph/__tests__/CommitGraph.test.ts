@@ -1192,7 +1192,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
 
 describe('CommitGraph avatars', () => {
   afterEach(() => {
-    avatarStore.setEnabled(true);
+    avatarStore.setMode('online');
   });
 
   it('renders the author avatar by default', async () => {
@@ -1203,8 +1203,8 @@ describe('CommitGraph avatars', () => {
     expect(container.querySelector('.author-name')?.textContent).toBe('A');
   });
 
-  it('hides the avatar and still shows the author name when showAvatars is off', async () => {
-    avatarStore.setEnabled(false);
+  it('hides the avatar and still shows the author name when avatars are off', async () => {
+    avatarStore.setMode('off');
     globalThis.__postedMessages = [];
     commitStore.setData(makeGraphData([makeCommit('h1', 'first')]));
     const { container } = render(CommitGraph, {});

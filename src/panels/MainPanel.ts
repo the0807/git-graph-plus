@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readShowAvatars, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
@@ -14,7 +14,8 @@ import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-
 import { resolveGraphColors } from '../git/graph-colors';
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
-import { AvatarCache } from '../services/avatar-cache';
+import { AvatarCache, AVATAR_SIZE } from '../services/avatar-cache';
+import { localAvatar } from '../services/local-avatar';
 import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ModalDefaults } from '../utils/message-bus';
@@ -308,8 +309,8 @@ export class MainPanel {
           // Icons are fetched lazily by the webview, so no log reload is needed.
           this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
         }
-        if (e.affectsConfiguration('gitGraphPlus.showAvatars')) {
-          this.post({ type: 'setShowAvatars', payload: { enabled: readShowAvatars() } });
+        if (e.affectsConfiguration('gitGraphPlus.avatars') || e.affectsConfiguration('gitGraphPlus.showAvatars')) {
+          this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
         }
         if (
           e.affectsConfiguration('gitGraphPlus.dateType') ||
@@ -374,7 +375,7 @@ export class MainPanel {
     this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
     this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
     this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
-    this.post({ type: 'setShowAvatars', payload: { enabled: readShowAvatars() } });
+    this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
     this.post({ type: 'setDateFormat', payload: readDateFormat() });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
@@ -1843,9 +1844,14 @@ export class MainPanel {
         }
         // --- Avatar (cached in the extension host; see AvatarCache) ---
         case 'getAvatar': {
+          // The reply names the mode it was resolved in, so the webview can
+          // drop a slow Gravatar fetch that lands after a switch to local/off.
           const { email } = message.payload;
-          const dataUri = await MainPanel.getAvatarCache().get(email);
-          this.post({ type: 'avatarData', payload: { email, dataUri } });
+          const mode = readAvatarMode();
+          const dataUri = mode === 'online'
+            ? await MainPanel.getAvatarCache().get(email)
+            : mode === 'local' ? localAvatar(email, AVATAR_SIZE) : null;
+          this.post({ type: 'avatarData', payload: { email, mode, dataUri } });
           break;
         }
         // --- Image Diff ---

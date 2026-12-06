@@ -51,7 +51,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Branch Filter**       | Filter the commit graph to show only commits reachable from a selected branch                                         |
 | **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node. Clicking it opens the VS Code SCM view for staging/committing. |
 | **Push Status**         | Blue dot for local-only commits (not pushed), gray dot for remote-only commits (remote ahead)                         |
-| **Avatars**             | Gravatar avatars displayed next to author names                                                                       |
+| **Avatars**             | Gravatar/GitHub avatars next to author names, or locally generated ones for offline use                               |
 | **Themes**              | Full support for light, dark, and high-contrast VS Code themes                                                        |
 
 ### Branch & Tag Management
@@ -194,7 +194,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | `gitGraphPlus.locale`                  | `auto`        | UI language (`auto`, `en`, `ko`, `zh-cn`)                |
 | `gitGraphPlus.graphSortOrder`          | `topological` | Commit sort order (`topological`, `date`, `author-date`) |
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase mode (`ui` visual editor, `classic` `git rebase -i` in a terminal) |
-| `gitGraphPlus.showAvatars`             | `true`        | Show author avatars (Gravatar); when off, only names are shown and nothing is fetched |
+| `gitGraphPlus.avatars`                 | `online`      | Author avatars: `online` (Gravatar, or GitHub for noreply emails, cached; people without one get the `local` avatar), `local` (generated pixel avatars, nothing sent over the network), `off` (names only) |
 | `gitGraphPlus.dateType`               | `absolute`    | Graph date column: `absolute` date/time or `relative` time (e.g. "5 minutes ago"); hover shows the full date |
 | `gitGraphPlus.dateFormat`             | `default`     | Absolute date format: `default` (locale's format) or `custom` (uses `dateFormatPattern`) |
 | `gitGraphPlus.dateFormatPattern`      | `YYYY-MM-DD HH:mm` | Custom date pattern (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal) |

@@ -3,17 +3,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // The config helpers read `gitGraphPlus.*` settings via the VS Code config API.
 // The mock lets each test control what a given key returns; `undefined` means
 // "not set", so the getter hands back the caller-supplied default.
-const h = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
+const h = vi.hoisted(() => ({
+  values: {} as Record<string, unknown>,
+  // What inspect() reports per key: which scopes define it.
+  scopes: {} as Record<string, Record<string, unknown>>,
+}));
 
 vi.mock('vscode', () => ({
   workspace: {
     getConfiguration: () => ({
       get: (key: string, def: number) => (h.values[key] === undefined ? def : h.values[key]),
+      inspect: (key: string) => h.scopes[key] ?? {},
     }),
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readShowAvatars, readDateFormat } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readAvatarMode, readDateFormat } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -170,26 +175,42 @@ describe('readCommitDetailsDefaultTab', () => {
   });
 });
 
-describe('readShowAvatars', () => {
-  beforeEach(() => { h.values = {}; });
+describe('readAvatarMode', () => {
+  beforeEach(() => { h.values = {}; h.scopes = {}; });
 
-  it('defaults to true when unset', () => {
-    expect(readShowAvatars()).toBe(true);
+  it('defaults to online when unset', () => {
+    expect(readAvatarMode()).toBe('online');
   });
 
-  it('returns false when explicitly disabled', () => {
+  it('returns each valid mode', () => {
+    for (const mode of ['online', 'local', 'off']) {
+      h.values.avatars = mode;
+      h.scopes.avatars = { globalValue: mode };
+      expect(readAvatarMode()).toBe(mode);
+    }
+  });
+
+  it('falls back to online for an unknown value', () => {
+    h.values.avatars = 'gravatar';
+    h.scopes.avatars = { globalValue: 'gravatar' };
+    expect(readAvatarMode()).toBe('online');
+  });
+
+  it('maps the deprecated showAvatars: false to off while avatars is unset', () => {
     h.values.showAvatars = false;
-    expect(readShowAvatars()).toBe(false);
+    expect(readAvatarMode()).toBe('off');
   });
 
-  it('returns true when explicitly enabled', () => {
+  it('ignores the deprecated showAvatars once avatars is set in any scope', () => {
+    h.values.showAvatars = false;
+    h.values.avatars = 'local';
+    h.scopes.avatars = { workspaceValue: 'local' };
+    expect(readAvatarMode()).toBe('local');
+  });
+
+  it('keeps the online default for showAvatars: true', () => {
     h.values.showAvatars = true;
-    expect(readShowAvatars()).toBe(true);
-  });
-
-  it('falls back to true for a non-boolean value', () => {
-    h.values.showAvatars = 'no';
-    expect(readShowAvatars()).toBe(true);
+    expect(readAvatarMode()).toBe('online');
   });
 });
 

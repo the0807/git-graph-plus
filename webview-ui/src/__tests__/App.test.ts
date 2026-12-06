@@ -155,12 +155,14 @@ describe('App — message handling', () => {
     });
   });
 
-  it('setShowAvatars toggles avatarStore.enabled', async () => {
+  it('setAvatarMode sets avatarStore.mode', async () => {
     render(App);
-    postMsg('setShowAvatars', { enabled: false });
+    postMsg('setAvatarMode', { mode: 'off' });
     await waitFor(() => expect(avatarStore.enabled).toBe(false));
-    postMsg('setShowAvatars', { enabled: true });
-    await waitFor(() => expect(avatarStore.enabled).toBe(true));
+    postMsg('setAvatarMode', { mode: 'local' });
+    await waitFor(() => expect(avatarStore.mode).toBe('local'));
+    postMsg('setAvatarMode', { mode: 'online' });
+    await waitFor(() => expect(avatarStore.mode).toBe('online'));
   });
 
   it('setDateFormat updates dateFormatStore', async () => {

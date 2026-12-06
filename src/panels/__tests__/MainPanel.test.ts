@@ -153,6 +153,7 @@ vi.mock('../../services/file-icon-theme', () => ({
 import { MainPanel } from '../MainPanel';
 import { GitError } from '../../git/git-service';
 import { RepoDiscoveryService } from '../../services/repo-discovery';
+import { AvatarCache } from '../../services/avatar-cache';
 
 const extUri = { fsPath: '/ext' } as unknown as import('vscode').Uri;
 
@@ -912,6 +913,36 @@ describe('MainPanel show reflog commits (#64)', () => {
     H.configScopes.showReflogCommits = { workspaceValue: true };
     await dispatch({ type: 'toggleReflogCommits', payload: { enabled: false } });
     expect(H.configUpdate).toHaveBeenCalledWith('showReflogCommits', false, 2);
+  });
+});
+
+describe('MainPanel avatars setting', () => {
+  it('resolves online avatars through the shared AvatarCache', async () => {
+    const get = vi.spyOn(AvatarCache.prototype, 'get').mockResolvedValue('data:image/png;base64,AAAA');
+    await dispatch({ type: 'getAvatar', payload: { email: 'a@x.com' } });
+    expect(get).toHaveBeenCalledWith('a@x.com');
+    expect(postedOfType('avatarData').at(-1)!.payload).toEqual({ email: 'a@x.com', mode: 'online', dataUri: 'data:image/png;base64,AAAA' });
+    get.mockRestore();
+  });
+
+  it('generates local avatars without touching the AvatarCache', async () => {
+    const get = vi.spyOn(AvatarCache.prototype, 'get');
+    H.config.avatars = 'local';
+    await dispatch({ type: 'getAvatar', payload: { email: 'a@x.com' } });
+    expect(get).not.toHaveBeenCalled();
+    const payload = postedOfType('avatarData').at(-1)!.payload!;
+    expect(payload.mode).toBe('local');
+    expect(payload.dataUri).toMatch(/^data:image\/svg\+xml;base64,/);
+    get.mockRestore();
+  });
+
+  it('replies with no image when avatars are off', async () => {
+    const get = vi.spyOn(AvatarCache.prototype, 'get');
+    H.config.avatars = 'off';
+    await dispatch({ type: 'getAvatar', payload: { email: 'a@x.com' } });
+    expect(get).not.toHaveBeenCalled();
+    expect(postedOfType('avatarData').at(-1)!.payload).toEqual({ email: 'a@x.com', mode: 'off', dataUri: null });
+    get.mockRestore();
   });
 });
 

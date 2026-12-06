@@ -581,10 +581,27 @@
             "description": "Thickness of the colored accent bar on the left of branch badges in the graph",
             "order": 4
           },
+          "gitGraphPlus.avatars": {
+            "type": "string",
+            "enum": [
+              "online",
+              "local",
+              "off"
+            ],
+            "enumDescriptions": [
+              "Fetch each author's Gravatar (or GitHub avatar for GitHub noreply emails) and cache it locally; authors without one get the generated avatar",
+              "Generate a pixel avatar from each email locally; nothing is sent over the network",
+              "Show names only, without avatars"
+            ],
+            "default": "online",
+            "markdownDescription": "Author/committer avatars in the graph, hover cards, commit details, and stats view.",
+            "order": 5
+          },
           "gitGraphPlus.showAvatars": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Show author/committer avatars in the graph, hover cards, commit details, and stats view. When off, only names are shown and avatars are not requested or fetched.",
+            "markdownDeprecationMessage": "Replaced by `#gitGraphPlus.avatars#`. `false` is still honored as `off` until `#gitGraphPlus.avatars#` is set.",
+            "markdownDescription": "Show author/committer avatars. Replaced by `#gitGraphPlus.avatars#`.",
             "order": 5
           },
           "gitGraphPlus.showSignatureStatus": {

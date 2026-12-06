@@ -2,11 +2,13 @@ import { createHash } from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as https from 'https';
+import { localAvatar } from './local-avatar';
 
-/** Fetches the raw bytes for an avatar URL. Returns null on any failure so the
- *  cache can degrade gracefully (the webview falls back to no avatar). Injected
- *  in tests so they never touch the network. */
-export type AvatarFetcher = (url: string) => Promise<{ data: Buffer; contentType: string } | null>;
+/** Fetches the raw bytes for an avatar URL. Resolves to `'missing'` when the
+ *  server says there is no avatar (404), and to null on any other failure so
+ *  the cache can degrade gracefully (the webview falls back to no avatar).
+ *  Injected in tests so they never touch the network. */
+export type AvatarFetcher = (url: string) => Promise<{ data: Buffer; contentType: string } | 'missing' | null>;
 
 const MAX_MEMORY_ENTRIES = 500;
 const FETCH_TIMEOUT_MS = 10000;
@@ -23,6 +25,12 @@ const DEFAULT_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 // and one image per person replaces a download per display size.
 export const AVATAR_SIZE = 96;
 
+// Suffix of every on-disk cache file. Bump it whenever what gets cached
+// changes, so files written by an older version are ignored and pruned rather
+// than served for another TTL (v2: Gravatar's d=retro image replaced by the
+// generated avatar for people without a Gravatar).
+const DISK_SUFFIX = `-${AVATAR_SIZE}-v2`;
+
 // GitHub's private-email addresses (`12345+name@users.noreply.github.com`, or
 // the older `name@users.noreply.github.com`) never have a Gravatar; GitHub
 // serves the account's real avatar for them.
@@ -37,7 +45,9 @@ export function avatarUrl(normEmail: string): string {
       ? `https://avatars.githubusercontent.com/u/${id}?s=${AVATAR_SIZE}&v=4`
       : `https://avatars.githubusercontent.com/${encodeURIComponent(login)}?s=${AVATAR_SIZE}&v=4`;
   }
-  return `https://www.gravatar.com/avatar/${md5(normEmail)}?s=${AVATAR_SIZE}&d=retro`;
+  // d=404: people without a Gravatar get the same locally generated avatar
+  // as `gitGraphPlus.avatars: "local"`, not Gravatar's own default image.
+  return `https://www.gravatar.com/avatar/${md5(normEmail)}?s=${AVATAR_SIZE}&d=404`;
 }
 
 function md5(input: string): string {
@@ -90,7 +100,7 @@ export class AvatarCache {
 
   private async load(key: string, normEmail: string): Promise<string | null> {
     const hash = md5(normEmail);
-    const diskFile = this.cacheDir ? path.join(this.cacheDir, `${hash}-${AVATAR_SIZE}`) : null;
+    const diskFile = this.cacheDir ? path.join(this.cacheDir, `${hash}${DISK_SUFFIX}`) : null;
 
     // Disk hit. Serve it if still within the TTL; otherwise keep it as a
     // fallback and try to refresh from the network below.
@@ -118,8 +128,12 @@ export class AvatarCache {
       return staleDataUri;
     }
 
-    const mime = res.contentType || 'image/png';
-    const dataUri = `data:${mime};base64,${res.data.toString('base64')}`;
+    // No avatar on the server: use the generated one. It goes to disk like a
+    // fetched avatar, so the server is asked again only once the TTL runs out
+    // (someone who signs up for Gravatar shows up within a day).
+    const dataUri = res === 'missing'
+      ? localAvatar(normEmail, AVATAR_SIZE)
+      : `data:${res.contentType || 'image/png'};base64,${res.data.toString('base64')}`;
     this.remember(key, dataUri);
 
     if (diskFile && this.cacheDir) {
@@ -135,8 +149,9 @@ export class AvatarCache {
     return dataUri;
   }
 
-  /** Evicts the least-recently-used (by mtime) files once the directory exceeds
-   *  the cap, so the on-disk cache stays bounded. Best-effort and tolerant of
+  /** Removes files left by older versions (another suffix), then evicts the
+   *  least-recently-used (by mtime) files once the directory exceeds the cap,
+   *  so the on-disk cache stays bounded. Best-effort and tolerant of
    *  concurrent writers. */
   private async pruneDisk(): Promise<void> {
     if (!this.cacheDir) return;
@@ -147,6 +162,12 @@ export class AvatarCache {
     } catch {
       return;
     }
+    const remove = (name: string) =>
+      fs.rm(path.join(dir, name), { force: true }).catch(() => { /* best-effort */ });
+
+    const legacy = names.filter((name) => !name.endsWith(DISK_SUFFIX));
+    await Promise.all(legacy.map(remove));
+    names = names.filter((name) => name.endsWith(DISK_SUFFIX));
     if (names.length <= this.maxDiskEntries) return;
 
     const stats = await Promise.all(
@@ -163,9 +184,7 @@ export class AvatarCache {
     sortable.sort((a, b) => a.mtime - b.mtime); // oldest first
 
     const toRemove = sortable.slice(0, sortable.length - this.maxDiskEntries);
-    await Promise.all(
-      toRemove.map((s) => fs.rm(path.join(dir, s.name), { force: true }).catch(() => { /* best-effort */ })),
-    );
+    await Promise.all(toRemove.map((s) => remove(s.name)));
   }
 
   private remember(key: string, dataUri: string): void {
@@ -182,7 +201,7 @@ export class AvatarCache {
 const defaultFetcher: AvatarFetcher = (url) =>
   new Promise((resolve) => {
     let settled = false;
-    const done = (value: { data: Buffer; contentType: string } | null) => {
+    const done = (value: { data: Buffer; contentType: string } | 'missing' | null) => {
       if (settled) return;
       settled = true;
       resolve(value);
@@ -191,7 +210,7 @@ const defaultFetcher: AvatarFetcher = (url) =>
     const req = https.get(url, (res) => {
       if (res.statusCode !== 200) {
         res.resume();
-        done(null);
+        done(res.statusCode === 404 ? 'missing' : null);
         return;
       }
       const chunks: Buffer[] = [];

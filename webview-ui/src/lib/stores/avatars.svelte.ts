@@ -1,6 +1,8 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { getVsCodeApi } from '../vscode-api';
 
+export type AvatarMode = 'online' | 'local' | 'off';
+
 /** 1x1 transparent GIF shown while an avatar is pending or unavailable, so the
  *  layout stays stable and no broken-image icon flashes. */
 const TRANSPARENT_PIXEL =
@@ -25,12 +27,21 @@ class AvatarStore {
   private cache = new SvelteMap<string, string>();
   private requested = new Set<string>();
 
-  /** Mirrors `gitGraphPlus.showAvatars`; when false no avatar is requested
-   *  and `url()` hands back the transparent pixel for every key. */
-  enabled = $state(true);
+  /** Mirrors `gitGraphPlus.avatars`. Avatars are cached per mode: switching
+   *  drops what was resolved under the old one, so they are requested again. */
+  mode = $state<AvatarMode>('online');
 
-  setEnabled(value: boolean): void {
-    this.enabled = value;
+  /** False when the setting is `off`: no avatar is requested, `url()` hands
+   *  back the transparent pixel, and callers show names only. */
+  get enabled(): boolean {
+    return this.mode !== 'off';
+  }
+
+  setMode(mode: AvatarMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.cache.clear();
+    this.requested.clear();
   }
 
   private key(email: string): string {
@@ -48,7 +59,11 @@ class AvatarStore {
     return hit || TRANSPARENT_PIXEL;
   }
 
-  receive(email: string, dataUri: string | null): void {
+  /** `mode` is the one the extension resolved the avatar in. A reply that
+   *  doesn't match is stale (resolved before a mode switch) and is dropped;
+   *  the switch already cleared the key, so it gets requested again. */
+  receive(email: string, dataUri: string | null, mode: AvatarMode = this.mode): void {
+    if (mode !== this.mode) return;
     this.cache.set(this.key(email), dataUri ?? '');
   }
 }

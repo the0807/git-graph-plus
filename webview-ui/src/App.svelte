@@ -218,8 +218,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setShowSignatureStatus':
           uiStore.showSignatureStatus = msg.payload.enabled;
           break;
-        case 'setShowAvatars':
-          avatarStore.setEnabled(msg.payload.enabled);
+        case 'setAvatarMode':
+          avatarStore.setMode(msg.payload.mode);
           break;
         case 'setDateFormat':
           dateFormatStore.set(msg.payload);
@@ -237,7 +237,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           commitLinkRulesStore.set(msg.payload.rules);
           break;
         case 'avatarData':
-          avatarStore.receive(msg.payload.email, msg.payload.dataUri);
+          avatarStore.receive(msg.payload.email, msg.payload.dataUri, msg.payload.mode);
           break;
         case 'repoList':
           // Signature cache is per repo; drop it when the active repo changes.

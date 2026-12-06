@@ -125,13 +125,26 @@ export function readDiffEncoding(repoPath: string): string {
   return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
 }
 
+/** Where author/committer avatars come from: fetched from Gravatar/GitHub,
+ *  generated locally with no network access, or not shown at all. */
+export type AvatarMode = 'online' | 'local' | 'off';
+const AVATAR_MODES: readonly AvatarMode[] = ['online', 'local', 'off'];
+
 /**
- * Reads `gitGraphPlus.showAvatars` — whether author/committer avatars are
- * shown in the graph, hover cards, commit details, and stats view. Defaults to
- * true; only an explicit `false` disables them.
+ * Reads `gitGraphPlus.avatars`. Until the user sets it, the deprecated
+ * `gitGraphPlus.showAvatars: false` it replaced still maps to `off`, so
+ * people who had turned avatars off don't get them back on upgrade. An
+ * unknown value falls back to the `online` default.
  */
-export function readShowAvatars(): boolean {
-  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showAvatars', true) !== false;
+export function readAvatarMode(): AvatarMode {
+  const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
+  const scope = cfg.inspect<string>('avatars');
+  const explicit = scope?.globalValue !== undefined
+    || scope?.workspaceValue !== undefined
+    || scope?.workspaceFolderValue !== undefined;
+  if (!explicit && cfg.get<boolean>('showAvatars', true) === false) return 'off';
+  const raw = cfg.get<string>('avatars', 'online');
+  return AVATAR_MODES.includes(raw as AvatarMode) ? (raw as AvatarMode) : 'online';
 }
 
 /** Commit dates shown as absolute date/time or relative time (issue #125). */

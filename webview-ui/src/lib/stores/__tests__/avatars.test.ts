@@ -58,29 +58,62 @@ describe('avatarStore', () => {
   });
 });
 
-describe('avatarStore — disabled (showAvatars off)', () => {
+describe('avatarStore — disabled (avatars off)', () => {
   afterEach(() => {
-    avatarStore.setEnabled(true);
+    avatarStore.setMode('online');
   });
 
   it('returns the transparent pixel and posts no getAvatar while disabled', () => {
-    avatarStore.setEnabled(false);
+    avatarStore.setMode('off');
     globalThis.__postedMessages = [];
     expect(avatarStore.url('hidden@example.com')).toBe(TRANSPARENT_PIXEL);
     expect(globalThis.__postedMessages.length).toBe(0);
   });
 
   it('resumes requesting and serving avatars after re-enabling', () => {
-    avatarStore.setEnabled(false);
+    avatarStore.setMode('off');
     globalThis.__postedMessages = [];
     expect(avatarStore.url('resume@example.com')).toBe(TRANSPARENT_PIXEL);
     expect(postedTypes()).not.toContain('getAvatar');
 
-    avatarStore.setEnabled(true);
+    avatarStore.setMode('online');
     expect(avatarStore.url('resume@example.com')).toBe(TRANSPARENT_PIXEL);
     expect(postedTypes()).toContain('getAvatar');
 
     avatarStore.receive('resume@example.com', 'data:image/png;base64,RESUMED');
     expect(avatarStore.url('resume@example.com')).toBe('data:image/png;base64,RESUMED');
+  });
+});
+
+describe('avatarStore — switching modes', () => {
+  afterEach(() => {
+    avatarStore.setMode('online');
+  });
+
+  it('drops avatars resolved under the old mode and requests them again', () => {
+    avatarStore.receive('switch@example.com', 'data:image/png;base64,ONLINE');
+    expect(avatarStore.url('switch@example.com')).toBe('data:image/png;base64,ONLINE');
+
+    avatarStore.setMode('local');
+    globalThis.__postedMessages = [];
+    expect(avatarStore.url('switch@example.com')).toBe(TRANSPARENT_PIXEL);
+    expect(postedTypes()).toEqual(['getAvatar']);
+  });
+
+  it('ignores a reply resolved in a different mode', () => {
+    avatarStore.setMode('local');
+    avatarStore.url('stale@example.com');
+
+    avatarStore.receive('stale@example.com', 'data:image/png;base64,LATE', 'online');
+    expect(avatarStore.url('stale@example.com')).toBe(TRANSPARENT_PIXEL);
+
+    avatarStore.receive('stale@example.com', 'data:image/svg+xml;base64,LOCAL', 'local');
+    expect(avatarStore.url('stale@example.com')).toBe('data:image/svg+xml;base64,LOCAL');
+  });
+
+  it('does not clear the cache when the mode is unchanged', () => {
+    avatarStore.receive('same@example.com', 'data:image/png;base64,SAME');
+    avatarStore.setMode('online');
+    expect(avatarStore.url('same@example.com')).toBe('data:image/png;base64,SAME');
   });
 });

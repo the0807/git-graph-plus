@@ -1,8 +1,10 @@
+import { createHash } from 'crypto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { AvatarCache, avatarUrl, AVATAR_SIZE, type AvatarFetcher } from '../avatar-cache';
+import { localAvatar } from '../local-avatar';
 
 // A fake fetcher that records every URL it is asked to fetch and returns a
 // fixed PNG payload, so tests never touch the network.
@@ -48,7 +50,7 @@ describe('AvatarCache', () => {
     expect(calls).toHaveLength(1);
     const files = await fs.readdir(tmpDir);
     expect(files).toHaveLength(1);
-    expect(files[0].endsWith(`-${AVATAR_SIZE}`)).toBe(true);
+    expect(files[0].endsWith(`-${AVATAR_SIZE}-v2`)).toBe(true);
   });
 
   it('serves repeat requests from memory without re-fetching', async () => {
@@ -86,6 +88,32 @@ describe('AvatarCache', () => {
 
     expect(uri).toMatch(/^data:image\/png;base64,/);
     expect(c2).toHaveLength(0); // served from disk, no fetch
+  });
+
+  it('generates a local avatar when the server has none, and caches it on disk', async () => {
+    const calls: string[] = [];
+    const missing: AvatarFetcher = async (url) => { calls.push(url); return 'missing'; };
+
+    const uri = await new AvatarCache(tmpDir, missing).get('nobody@example.com');
+    expect(uri).toBe(localAvatar('nobody@example.com', AVATAR_SIZE));
+
+    // A fresh instance (new window) serves it from disk without asking again.
+    expect(await new AvatarCache(tmpDir, missing).get('nobody@example.com')).toBe(uri);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('ignores and prunes cache files written by an older version', async () => {
+    const { fetcher, calls } = makeFetcher();
+    const hash = createHash('md5').update('old@example.com').digest('hex');
+    // A fresh pre-v2 entry (Gravatar's d=retro image) and an even older per-size one.
+    await fs.writeFile(path.join(tmpDir, `${hash}-${AVATAR_SIZE}`), 'data:image/png;base64,OLD', 'utf8');
+    await fs.writeFile(path.join(tmpDir, `${hash}-20`), 'data:image/png;base64,OLDER', 'utf8');
+
+    const uri = await new AvatarCache(tmpDir, fetcher).get('old@example.com');
+
+    expect(uri).not.toBe('data:image/png;base64,OLD');
+    expect(calls).toHaveLength(1);
+    expect(await fs.readdir(tmpDir)).toEqual([`${hash}-${AVATAR_SIZE}-v2`]);
   });
 
   it('returns null when the fetch fails', async () => {
@@ -183,7 +211,7 @@ describe('AvatarCache', () => {
 
 describe('avatarUrl', () => {
   it('uses Gravatar for ordinary emails', () => {
-    expect(avatarUrl('alice@example.com')).toMatch(/^https:\/\/www\.gravatar\.com\/avatar\/[0-9a-f]{32}\?s=96&d=retro$/);
+    expect(avatarUrl('alice@example.com')).toMatch(/^https:\/\/www\.gravatar\.com\/avatar\/[0-9a-f]{32}\?s=96&d=404$/);
   });
 
   it('uses the GitHub account avatar for id+login noreply emails', () => {

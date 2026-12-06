@@ -82,7 +82,7 @@ describe('AvatarCache default https fetcher', () => {
   });
 
   it('returns null and drains the body on a non-200 status', async () => {
-    const res = fakeRes(404);
+    const res = fakeRes(500);
     h.getImpl = (_url, cb) => {
       const req = fakeReq();
       cb(res);
@@ -92,6 +92,20 @@ describe('AvatarCache default https fetcher', () => {
     const uri = await new AvatarCache(null).get('a@b.com');
 
     expect(uri).toBeNull();
+    expect(res.resume).toHaveBeenCalled();
+  });
+
+  it('falls back to the generated avatar on a 404 (no Gravatar)', async () => {
+    const res = fakeRes(404);
+    h.getImpl = (_url, cb) => {
+      const req = fakeReq();
+      cb(res);
+      return req;
+    };
+
+    const uri = await new AvatarCache(null).get('a@b.com');
+
+    expect(uri).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(res.resume).toHaveBeenCalled();
   });
 
