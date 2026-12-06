@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { remoteUrlToRepositoryWebUrl } from '../git/commit-link-rules';
+import { t } from './l10n';
 
 /**
  * Opens a remote's repository page in the browser (Manage Remotes modal and
@@ -11,7 +12,7 @@ export async function openRemoteInBrowser(git: GitService, remoteName: string): 
   const remoteUrl = await git.getRemoteUrl(remoteName);
   const webUrl = remoteUrlToRepositoryWebUrl(remoteUrl);
   if (!webUrl) {
-    throw new Error(vscode.l10n.t('openRemoteRepositoryFailed', remoteUrl));
+    throw new Error(t('openRemoteRepositoryFailed', remoteUrl));
   }
   await vscode.env.openExternal(vscode.Uri.parse(webUrl));
 }

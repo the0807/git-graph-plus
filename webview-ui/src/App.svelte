@@ -381,6 +381,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
     }
 
     window.addEventListener('message', handleMessage);
+    // Settings posted before this listener existed were dropped; ask for them again.
+    vscode.postMessage({ type: 'webviewReady' });
     const cancelHighlighterWarmup = scheduleHighlighterWarmup();
 
     // Request initial data

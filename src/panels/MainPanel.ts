@@ -31,6 +31,8 @@ import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
 import { findColorTheme, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
+import { t } from '../utils/l10n';
+import { webviewCsp } from '../utils/webview-csp';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -361,28 +363,10 @@ export class MainPanel {
 
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 
-    // Send locale to webview (the html already carries it for the first paint;
-    // this also delivers homeDir).
-    const locale = MainPanel.resolveLocale();
-    const homeDir = process.env.HOME || process.env.USERPROFILE || '';
-    this.post({ type: 'setLocale', payload: { locale, homeDir } });
-    this.post({ type: 'setDefaults', payload: this.readModalDefaults() });
-    this.post({ type: 'setBadgeBarThickness', payload: { width: this.readBadgeBarWidth() } });
-    this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
-    this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
-    this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
-    this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
-    this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
-    this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
-    this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
-    this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
-    this.post({ type: 'setDateFormat', payload: readDateFormat() });
-    this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
-    this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
-    this.postTreeSettings();
-    void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
-    void this.postSyntaxTheme().catch(err => console.warn('Git Graph+: syntax theme load failed:', err));
-    void this.postCommitLinkRules();
+    // Posted now, and again on `webviewReady`: messages that arrive before the
+    // webview script has attached its listener are dropped, so on first open
+    // these could be lost and the settings ignored until changed.
+    this.postInitialSettings();
 
     this.panel.webview.onDidReceiveMessage(
       (message: WebviewMessage) => this.handleMessage(message),
@@ -694,9 +678,37 @@ export class MainPanel {
     }
   }
 
+  /** Every setting the webview mirrors; sent on creation and when it reports ready. */
+  private postInitialSettings(): void {
+    // The html already carries the locale for the first paint; this also delivers homeDir.
+    const locale = MainPanel.resolveLocale();
+    const homeDir = process.env.HOME || process.env.USERPROFILE || '';
+    this.post({ type: 'setLocale', payload: { locale, homeDir } });
+    this.post({ type: 'setDefaults', payload: this.readModalDefaults() });
+    this.post({ type: 'setBadgeBarThickness', payload: { width: this.readBadgeBarWidth() } });
+    this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
+    this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
+    this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
+    this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
+    this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
+    this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
+    this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
+    this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
+    this.post({ type: 'setDateFormat', payload: readDateFormat() });
+    this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
+    this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
+    this.postTreeSettings();
+    void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
+    void this.postSyntaxTheme().catch(err => console.warn('Git Graph+: syntax theme load failed:', err));
+    void this.postCommitLinkRules();
+  }
+
   private async handleMessage(message: WebviewMessage): Promise<void> {
     try {
       switch (message.type) {
+        case 'webviewReady':
+          this.postInitialSettings();
+          break;
         case 'getLog': {
           const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
           const sortOrder = cfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological');
@@ -917,9 +929,9 @@ export class MainPanel {
             payload: { operation: 'checkout', success: true },
           });
           const checkedOutRef = await this.abbrev(message.payload.ref);
-          vscode.window.showInformationMessage(vscode.l10n.t('checkedOut', checkedOutRef));
+          vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
           if (message.payload.stash) {
-            vscode.window.showInformationMessage(vscode.l10n.t('changesStashed'));
+            vscode.window.showInformationMessage(t('changesStashed'));
           }
           await this.refreshAll();
           break;
@@ -943,7 +955,7 @@ export class MainPanel {
             try {
               await this.gitService.publishBranch(message.payload.name);
             } catch (err) {
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('publishBranchFailed', message.payload.name, err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, err instanceof Error ? err.message : String(err)) } });
             }
           }
           this.post({
@@ -952,11 +964,11 @@ export class MainPanel {
           });
           vscode.window.showInformationMessage(
             message.payload.checkout
-              ? vscode.l10n.t('branchCreatedAndCheckedOut', message.payload.name)
-              : vscode.l10n.t('branchCreated', message.payload.name)
+              ? t('branchCreatedAndCheckedOut', message.payload.name)
+              : t('branchCreated', message.payload.name)
           );
           if (message.payload.checkout && message.payload.stash) {
-            vscode.window.showInformationMessage(vscode.l10n.t('changesStashed'));
+            vscode.window.showInformationMessage(t('changesStashed'));
           }
           await this.refreshAll();
           break;
@@ -984,7 +996,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'deleteBranch', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('branchDeleted', message.payload.name));
+          vscode.window.showInformationMessage(t('branchDeleted', message.payload.name));
           await this.refreshAll();
           break;
         }
@@ -994,7 +1006,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'deleteRemoteBranch', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('remoteBranchDeleted', message.payload.remote, message.payload.name));
+          vscode.window.showInformationMessage(t('remoteBranchDeleted', message.payload.remote, message.payload.name));
           await this.refreshAll();
           break;
         }
@@ -1004,7 +1016,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'renameBranch', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('branchRenamed', message.payload.newName));
+          vscode.window.showInformationMessage(t('branchRenamed', message.payload.newName));
           await this.refreshAll();
           break;
         }
@@ -1038,7 +1050,7 @@ export class MainPanel {
                 try {
                   await this.gitService.stashPop(0);
                 } catch {
-                  this.post({ type: 'error', payload: { message: vscode.l10n.t('stashPopAfterFastForwardFailed') } });
+                  this.post({ type: 'error', payload: { message: t('stashPopAfterFastForwardFailed') } });
                 }
               }
             }
@@ -1047,7 +1059,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'checkout', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('fastForwarded', message.payload.local, message.payload.remote));
+          vscode.window.showInformationMessage(t('fastForwarded', message.payload.local, message.payload.remote));
           await this.refreshAll();
           break;
         }
@@ -1060,7 +1072,7 @@ export class MainPanel {
             try {
               await this.gitService.deleteBranch(message.payload.branch);
             } catch (err) {
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('deleteSourceAfterMergeFailed', message.payload.branch, err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, err instanceof Error ? err.message : String(err)) } });
             }
           }
           let pushFailed = false;
@@ -1069,7 +1081,7 @@ export class MainPanel {
               await this.gitService.pushCurrentBranch();
             } catch (err) {
               pushFailed = true;
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('pushAfterMergeFailed', err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('pushAfterMergeFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
           this.post({
@@ -1077,9 +1089,9 @@ export class MainPanel {
             payload: { operation: 'merge', success: true },
           });
           if (message.payload.pushAfter && !pushFailed) {
-            vscode.window.showInformationMessage(vscode.l10n.t('mergedAndPushed', message.payload.branch));
+            vscode.window.showInformationMessage(t('mergedAndPushed', message.payload.branch));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('merged', message.payload.branch));
+            vscode.window.showInformationMessage(t('merged', message.payload.branch));
           }
           await this.refreshAll();
           break;
@@ -1115,11 +1127,11 @@ export class MainPanel {
             this.resolveRepoRelativePath(file, 'openExternalDiff');
             const launched = await this.gitService.openExternalDiff(message.payload.hash, file);
             if (!launched) {
-              vscode.window.showWarningMessage(vscode.l10n.t('externalDiffToolNotConfigured'));
+              vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
             }
           } catch (err) {
             vscode.window.showErrorMessage(
-              vscode.l10n.t('externalDiffFailed', err instanceof Error ? err.message : String(err)),
+              t('externalDiffFailed', err instanceof Error ? err.message : String(err)),
             );
           }
           break;
@@ -1188,14 +1200,14 @@ export class MainPanel {
           const { scope, name, email } = message.payload;
           await this.gitService.setUserIdentity(scope, name, email);
           this.post({ type: 'operationComplete', payload: { operation: 'setUserDetails', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
+          vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
           break;
         }
         case 'removeUserDetails': {
           const { scope } = message.payload;
           await this.gitService.unsetUserIdentity(scope);
           this.post({ type: 'operationComplete', payload: { operation: 'removeUserDetails', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
+          vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
           break;
         }
         case 'amendCommit': {
@@ -1208,7 +1220,7 @@ export class MainPanel {
               await this.gitService.pushCurrentBranch({ force: 'with-lease' });
             } catch (err) {
               amendPushFailed = true;
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('pushAfterAmendFailed', err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('pushAfterAmendFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
           this.post({
@@ -1216,9 +1228,9 @@ export class MainPanel {
             payload: { operation: 'amendCommit', success: true },
           });
           if (message.payload.pushAfter && !amendPushFailed) {
-            vscode.window.showInformationMessage(vscode.l10n.t('commitAmendedAndPushed'));
+            vscode.window.showInformationMessage(t('commitAmendedAndPushed'));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('commitAmended'));
+            vscode.window.showInformationMessage(t('commitAmended'));
           }
           await this.refreshAll();
           break;
@@ -1229,7 +1241,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'fetch', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('fetched'));
+          vscode.window.showInformationMessage(t('fetched'));
           this.maybeWriteCommitGraph();
           await this.refreshAll();
           break;
@@ -1245,7 +1257,7 @@ export class MainPanel {
               try {
                 await this.gitService.stashPop(0);
               } catch {
-                this.post({ type: 'error', payload: { message: vscode.l10n.t('stashPopAfterPullFailed') } });
+                this.post({ type: 'error', payload: { message: t('stashPopAfterPullFailed') } });
               }
             }
           }
@@ -1253,7 +1265,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'pull', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('pulled'));
+          vscode.window.showInformationMessage(t('pulled'));
           this.maybeWriteCommitGraph();
           await this.refreshAll();
           break;
@@ -1275,7 +1287,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'push', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('pushed'));
+          vscode.window.showInformationMessage(t('pushed'));
           await this.refreshAll();
           break;
         }
@@ -1285,7 +1297,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'addRemote', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('remoteAdded', message.payload.name));
+          vscode.window.showInformationMessage(t('remoteAdded', message.payload.name));
           await this.refreshAll();
           break;
         }
@@ -1295,7 +1307,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'removeRemote', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('remoteRemoved', message.payload.name));
+          vscode.window.showInformationMessage(t('remoteRemoved', message.payload.name));
           await this.refreshAll();
           break;
         }
@@ -1305,7 +1317,7 @@ export class MainPanel {
             type: 'operationComplete',
             payload: { operation: 'setRemoteUrl', success: true },
           });
-          vscode.window.showInformationMessage(vscode.l10n.t('remoteUrlChanged', message.payload.name));
+          vscode.window.showInformationMessage(t('remoteUrlChanged', message.payload.name));
           await this.refreshAll();
           break;
         }
@@ -1321,7 +1333,7 @@ export class MainPanel {
               pushOutcome = result.pushed ? 'pushed' : 'no-remote';
             } catch (err) {
               pushOutcome = 'failed';
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('pushAfterRebaseFailed', err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('pushAfterRebaseFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
           this.post({
@@ -1330,11 +1342,11 @@ export class MainPanel {
           });
           const onto = await this.abbrev(message.payload.onto);
           if (pushOutcome === 'pushed') {
-            vscode.window.showInformationMessage(vscode.l10n.t('rebasedAndPushed', onto));
+            vscode.window.showInformationMessage(t('rebasedAndPushed', onto));
           } else if (pushOutcome === 'no-remote') {
-            vscode.window.showInformationMessage(vscode.l10n.t('pushAfterRebaseNoRemote', onto));
+            vscode.window.showInformationMessage(t('pushAfterRebaseNoRemote', onto));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('rebased', onto));
+            vscode.window.showInformationMessage(t('rebased', onto));
           }
           await this.refreshAll();
           break;
@@ -1356,7 +1368,7 @@ export class MainPanel {
           await this.gitService.rebase(message.payload.target);
           this.post({ type: 'operationComplete', payload: { operation: 'rebase', success: true } });
           vscode.window.showInformationMessage(
-            vscode.l10n.t('rebasedBranchOnto', message.payload.source, message.payload.target),
+            t('rebasedBranchOnto', message.payload.source, message.payload.target),
           );
           await this.refreshAll();
           break;
@@ -1377,7 +1389,7 @@ export class MainPanel {
           await this.gitService.merge(message.payload.source, { noFf: true });
           this.post({ type: 'operationComplete', payload: { operation: 'merge', success: true } });
           vscode.window.showInformationMessage(
-            vscode.l10n.t('mergedBranchInto', message.payload.source, message.payload.target),
+            t('mergedBranchInto', message.payload.source, message.payload.target),
           );
           await this.refreshAll();
           break;
@@ -1413,9 +1425,9 @@ export class MainPanel {
           // confirmation, otherwise a generic one so the rebase never completes
           // silently.
           if (message.payload.squashCount) {
-            vscode.window.showInformationMessage(vscode.l10n.t('squashed', String(message.payload.squashCount)));
+            vscode.window.showInformationMessage(t('squashed', String(message.payload.squashCount)));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('interactiveRebaseComplete'));
+            vscode.window.showInformationMessage(t('interactiveRebaseComplete'));
           }
           await this.refreshAll();
           break;
@@ -1439,7 +1451,7 @@ export class MainPanel {
         case 'reset': {
           await this.gitService.reset(message.payload.ref, message.payload.mode);
           this.post({ type: 'operationComplete', payload: { operation: 'reset', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('resetComplete', await this.abbrev(message.payload.ref)));
+          vscode.window.showInformationMessage(t('resetComplete', await this.abbrev(message.payload.ref)));
           await this.refreshAll();
           break;
         }
@@ -1449,9 +1461,9 @@ export class MainPanel {
           const afterCount = (await this.gitService.stashList()).length;
           if (afterCount > beforeCount) {
             this.post({ type: 'operationComplete', payload: { operation: 'stashSave', success: true } });
-            vscode.window.showInformationMessage(vscode.l10n.t('changesStashed'));
+            vscode.window.showInformationMessage(t('changesStashed'));
           } else {
-            this.post({ type: 'error', payload: { message: vscode.l10n.t('noChangesToStash') } });
+            this.post({ type: 'error', payload: { message: t('noChangesToStash') } });
           }
           await this.refreshAll();
           break;
@@ -1463,14 +1475,14 @@ export class MainPanel {
             await this.gitService.stashApply(message.payload.index);
           }
           this.post({ type: 'operationComplete', payload: { operation: 'stashApply', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
+          vscode.window.showInformationMessage(t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
           await this.refreshAll();
           break;
         }
         case 'stashDrop': {
           await this.gitService.stashDrop(message.payload.index);
           this.post({ type: 'operationComplete', payload: { operation: 'stashDrop', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('stashDropped'));
+          vscode.window.showInformationMessage(t('stashDropped'));
           await this.refreshAll();
           break;
         }
@@ -1492,7 +1504,7 @@ export class MainPanel {
           );
           await this.gitService.worktreeAdd(wtPath, message.payload.branch, message.payload.newBranch);
           this.post({ type: 'operationComplete', payload: { operation: 'worktreeAdd', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('worktreeAdded', message.payload.path));
+          vscode.window.showInformationMessage(t('worktreeAdded', message.payload.path));
           await this.refreshAll();
           break;
         }
@@ -1503,7 +1515,7 @@ export class MainPanel {
             await this.gitService.deleteBranch(message.payload.deleteBranch, true);
           }
           this.post({ type: 'operationComplete', payload: { operation: 'worktreeRemove', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('worktreeRemoved'));
+          vscode.window.showInformationMessage(t('worktreeRemoved'));
           await this.refreshAll();
           break;
         }
@@ -1529,17 +1541,17 @@ export class MainPanel {
               await this.gitService.pushCurrentBranch();
             } catch (err) {
               cherryPushFailed = true;
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('pushAfterCherryPickFailed', err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('pushAfterCherryPickFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
           this.post({ type: 'operationComplete', payload: { operation: 'cherryPick', success: true } });
           const cherryLabel = picks.length > 1
-            ? vscode.l10n.t('nCommits', String(picks.length))
+            ? t('nCommits', String(picks.length))
             : await this.abbrev(picks[0]);
           if (message.payload.pushAfter && !message.payload.noCommit && !cherryPushFailed) {
-            vscode.window.showInformationMessage(vscode.l10n.t('cherryPickedAndPushed', cherryLabel));
+            vscode.window.showInformationMessage(t('cherryPickedAndPushed', cherryLabel));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('cherryPicked', cherryLabel));
+            vscode.window.showInformationMessage(t('cherryPicked', cherryLabel));
           }
           await this.refreshAll();
           break;
@@ -1554,14 +1566,14 @@ export class MainPanel {
               await this.gitService.pushCurrentBranch();
             } catch (err) {
               revertPushFailed = true;
-              this.post({ type: 'error', payload: { message: vscode.l10n.t('pushAfterRevertFailed', err instanceof Error ? err.message : String(err)) } });
+              this.post({ type: 'error', payload: { message: t('pushAfterRevertFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
           this.post({ type: 'operationComplete', payload: { operation: 'revert', success: true } });
           if (message.payload.pushAfter && !message.payload.noCommit && !revertPushFailed) {
-            vscode.window.showInformationMessage(vscode.l10n.t('revertedAndPushed', await this.abbrev(message.payload.commit)));
+            vscode.window.showInformationMessage(t('revertedAndPushed', await this.abbrev(message.payload.commit)));
           } else {
-            vscode.window.showInformationMessage(vscode.l10n.t('reverted', await this.abbrev(message.payload.commit)));
+            vscode.window.showInformationMessage(t('reverted', await this.abbrev(message.payload.commit)));
           }
           await this.refreshAll();
           break;
@@ -1569,35 +1581,35 @@ export class MainPanel {
         case 'commitFixup': {
           await this.gitService.commitFixup(message.payload.commit);
           this.post({ type: 'operationComplete', payload: { operation: 'commitFixup', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('committedFixup', await this.abbrev(message.payload.commit)));
+          vscode.window.showInformationMessage(t('committedFixup', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'commitSquash': {
           await this.gitService.commitSquash(message.payload.commit);
           this.post({ type: 'operationComplete', payload: { operation: 'commitSquash', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('committedSquash', await this.abbrev(message.payload.commit)));
+          vscode.window.showInformationMessage(t('committedSquash', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'commitAmendFixup': {
           await this.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
           this.post({ type: 'operationComplete', payload: { operation: 'commitAmendFixup', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('committedAmendFixup', await this.abbrev(message.payload.commit)));
+          vscode.window.showInformationMessage(t('committedAmendFixup', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'createTag': {
           await this.gitService.createTag(message.payload.name, message.payload.ref, message.payload.message);
           this.post({ type: 'operationComplete', payload: { operation: 'createTag', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('tagCreated', message.payload.name));
+          vscode.window.showInformationMessage(t('tagCreated', message.payload.name));
           await this.refreshAll();
           break;
         }
         case 'deleteTag': {
           await this.gitService.deleteTag(message.payload.name);
           this.post({ type: 'operationComplete', payload: { operation: 'deleteTag', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('tagDeleted', message.payload.name));
+          vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
           await this.refreshAll();
           break;
         }
@@ -1744,10 +1756,10 @@ export class MainPanel {
           const names = stashPaths.map(p => path.basename(p));
           let fileList = names.slice(0, MAX_LISTED).join(', ');
           if (names.length > MAX_LISTED) {
-            fileList += vscode.l10n.t('stashFilesRestoredMore', String(names.length - MAX_LISTED));
+            fileList += t('stashFilesRestoredMore', String(names.length - MAX_LISTED));
           }
           vscode.window.showInformationMessage(
-            vscode.l10n.t('stashFilesRestored', String(stashPaths.length), `stash@{${index}}`, fileList),
+            t('stashFilesRestored', String(stashPaths.length), `stash@{${index}}`, fileList),
           );
           await this.refreshAll();
           break;
@@ -1756,7 +1768,7 @@ export class MainPanel {
           const { commit, file, hunkIndex, lineIndices } = message.payload;
           await this.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices });
           this.post({ type: 'operationComplete', payload: { operation: 'reverseCommitChanges', success: true } });
-          vscode.window.showInformationMessage(vscode.l10n.t('reversedFileChange', path.basename(file)));
+          vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
           await this.refreshAll();
           break;
         }
@@ -2097,13 +2109,13 @@ export class MainPanel {
         let msg: string;
         let hint: string;
         if (transport === 'ssh') {
-          msg = vscode.l10n.t('SSH authentication failed. Check that your SSH key is configured correctly.');
+          msg = t('SSH authentication failed. Check that your SSH key is configured correctly.');
           hint = 'ssh-add ~/.ssh/id_ed25519  (or your key path)';
         } else if (transport === 'https') {
-          msg = vscode.l10n.t('HTTPS authentication failed. Your credentials may have expired.');
+          msg = t('HTTPS authentication failed. Your credentials may have expired.');
           hint = 'gh auth login  (or reconfigure your credential helper)';
         } else {
-          msg = vscode.l10n.t('Authentication required. Please configure your Git credentials.');
+          msg = t('Authentication required. Please configure your Git credentials.');
           hint = '';
         }
 
@@ -2113,12 +2125,12 @@ export class MainPanel {
         const action = await vscode.window.showErrorMessage(
           `${msg}${hint ? `\n→ ${hint}` : ''}`,
           { detail, modal: false },
-          vscode.l10n.t('Open Terminal'),
-          vscode.l10n.t('Show Error'),
+          t('Open Terminal'),
+          t('Show Error'),
         );
-        if (action === vscode.l10n.t('Open Terminal')) {
+        if (action === t('Open Terminal')) {
           vscode.commands.executeCommand('workbench.action.terminal.new');
-        } else if (action === vscode.l10n.t('Show Error')) {
+        } else if (action === t('Show Error')) {
           vscode.window.showErrorMessage(err.stderr.trim());
         }
         return;
@@ -2227,7 +2239,7 @@ export class MainPanel {
       }
     }
     if (!uri) {
-      vscode.window.showWarningMessage(vscode.l10n.t('fileNotFoundToOpen', file));
+      vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
       return;
     }
     await vscode.window.showTextDocument(uri, { preview: false });
@@ -2664,7 +2676,7 @@ export class MainPanel {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};">
+  <meta http-equiv="Content-Security-Policy" content="${webviewCsp(webview.cspSource, nonce)}">
   <link rel="stylesheet" href="${codiconUri}">
   <link rel="stylesheet" href="${styleUri}">
   <title>Git Graph+</title>

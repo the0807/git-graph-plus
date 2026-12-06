@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { TagInfo } from '../git/types';
+import { t } from '../utils/l10n';
 
 export class TagsViewProvider implements vscode.TreeDataProvider<TagItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<TagItem | undefined | void>();
@@ -56,7 +57,7 @@ class TagItem extends vscode.TreeItem {
 
     this.command = {
       command: 'gitGraphPlus.showRefInGraph',
-      title: vscode.l10n.t('showInGraph'),
+      title: t('showInGraph'),
       arguments: [{ hash: this.tag.hash }],
     };
   }

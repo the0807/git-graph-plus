@@ -17,6 +17,7 @@ import { resolveDefaultWorktreePath } from './utils/worktree-path';
 import { readTimeoutMs } from './utils/config';
 import { openRemoteInBrowser } from './utils/open-remote';
 import { splitUpstreamRef } from './git/git-parser';
+import { initL10n, t } from './utils/l10n';
 
 /** `origin/feat/x` → remote `origin`, branch `feat/x`. Uses the remote the
  *  branch list resolved (remote names may contain '/'), else the first segment. */
@@ -45,9 +46,9 @@ const GIT_DOWNLOAD_URL = 'https://git-scm.com/downloads';
  * `git.path` (for installs that are not on PATH).
  */
 export async function showGitNotFound(): Promise<void> {
-  const download = vscode.l10n.t('downloadGit');
-  const settings = vscode.l10n.t('openGitPathSetting');
-  const choice = await vscode.window.showWarningMessage(vscode.l10n.t('gitNotFound'), download, settings);
+  const download = t('downloadGit');
+  const settings = t('openGitPathSetting');
+  const choice = await vscode.window.showWarningMessage(t('gitNotFound'), download, settings);
   if (choice === download) {
     void vscode.env.openExternal(vscode.Uri.parse(GIT_DOWNLOAD_URL));
   } else if (choice === settings) {
@@ -64,6 +65,7 @@ export function isInsideGitCheckout(dir: string): boolean {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  initL10n(context.extensionPath);
   // Status bar is always visible regardless of workspace state
   const statusBar = new StatusBarManager();
   context.subscriptions.push(statusBar);
@@ -98,8 +100,8 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.workspace.onDidChangeWorkspaceFolders(async (e) => {
         if (e.added.length === 0) return;
         const reload = await vscode.window.showInformationMessage(
-          vscode.l10n.t('Git Graph+: Reload window to activate the extension for the newly opened folder?'),
-          vscode.l10n.t('Reload'),
+          t('Git Graph+: Reload window to activate the extension for the newly opened folder?'),
+          t('Reload'),
         );
         if (reload) {
           vscode.commands.executeCommand('workbench.action.reloadWindow');
@@ -615,9 +617,9 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem) => {
       const name: string | undefined = remoteItem?.remote?.name;
       if (!name) return;
-      const removeLabel = vscode.l10n.t('removeRemoteButton');
+      const removeLabel = t('removeRemoteButton');
       const choice = await vscode.window.showWarningMessage(
-        vscode.l10n.t('confirmRemoveRemote', name),
+        t('confirmRemoveRemote', name),
         { modal: true },
         removeLabel,
       );
@@ -626,7 +628,7 @@ export function activate(context: vscode.ExtensionContext) {
         await activeGitService.removeRemote(name);
         refreshAll();
         MainPanel.currentPanel?.postRefresh();
-        vscode.window.showInformationMessage(vscode.l10n.t('remoteRemoved', name));
+        vscode.window.showInformationMessage(t('remoteRemoved', name));
       } catch (err) {
         vscode.window.showErrorMessage((err as Error).message);
       }

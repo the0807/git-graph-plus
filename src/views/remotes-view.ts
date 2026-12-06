@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { RemoteInfo, BranchInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/git-parser';
+import { t } from '../utils/l10n';
 
 type RemoteTreeItem = RemoteItem | RemoteBranchItem;
 
@@ -113,7 +114,7 @@ class RemoteBranchItem extends vscode.TreeItem {
 
     this.command = {
       command: 'gitGraphPlus.showRefInGraph',
-      title: vscode.l10n.t('showInGraph'),
+      title: t('showInGraph'),
       arguments: [{ hash: this.branch.hash }],
     };
   }

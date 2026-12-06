@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { BranchInfo } from '../git/types';
+import { t } from '../utils/l10n';
 
 type BranchTreeItem = BranchFolderItem | BranchLeafItem;
 
@@ -184,7 +185,7 @@ class BranchLeafItem extends vscode.TreeItem {
 
 
     if (branch.current) {
-      this.description = vscode.l10n.t('branchCurrent');
+      this.description = t('branchCurrent');
     }
 
     const badges: string[] = [];
@@ -200,7 +201,7 @@ class BranchLeafItem extends vscode.TreeItem {
     // actions stay on the right-click menu instead of a click-time QuickPick.
     this.command = {
       command: 'gitGraphPlus.showRefInGraph',
-      title: vscode.l10n.t('showInGraph'),
+      title: t('showInGraph'),
       arguments: [{ hash: this.branch.hash }],
     };
   }

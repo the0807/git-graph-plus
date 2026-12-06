@@ -248,6 +248,18 @@ describe('MainPanel construction', () => {
   it('posts the commit details default tab on init (default commit)', () => {
     expect(postedOfType('setCommitDetailsDefaultTab').at(-1)?.payload).toEqual({ tab: 'commit' });
   });
+
+  // Messages posted while the webview script is still loading are dropped, so
+  // the settings sent from the constructor can be lost on first open; the
+  // webview says when its listener is attached and gets them again.
+  it('re-sends the initial settings when the webview reports ready', async () => {
+    H.panel!.webview.postMessage.mockClear();
+    await dispatch({ type: 'webviewReady' });
+    const types = posted().map(m => m.type);
+    for (const type of ['setLocale', 'setDefaults', 'setDateFormat', 'setAvatarMode', 'setGraphStyle', 'setShowSignatureStatus', 'setInteractiveRebaseMode', 'setUiPrefs']) {
+      expect(types).toContain(type);
+    }
+  });
 });
 
 describe('MainPanel LFS data (issue #70)', () => {
