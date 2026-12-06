@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import Toolbar from '../Toolbar.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
@@ -161,16 +161,73 @@ describe('Toolbar — refresh', () => {
   });
 });
 
-describe('Toolbar — settings', () => {
-  it('settings gear posts openExtensionSettings and stays enabled while operating', async () => {
+describe('Toolbar — settings menu', () => {
+  const menuItem = (c: HTMLElement, label: string) =>
+    Array.from(c.querySelectorAll<HTMLButtonElement>('.settings-dropdown .flow-dropdown-item'))
+      .find(b => b.textContent?.trim() === label)!;
+
+  beforeEach(() => {
+    // Earlier tests leave Toolbars mounted; one with an open menu would
+    // swallow the window Escape before the Toolbar under test sees it.
+    cleanup();
+    modalStore.closeManageRemotes();
+    modalStore.closeUserDetails();
+  });
+
+  it('gear stays enabled while operating and toggles the settings menu', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
     const gear = iconBtn(container, 'gear');
     expect(gear.disabled).toBe(false);
-    globalThis.__postedMessages = [];
+    expect(container.querySelector('.settings-dropdown')).toBeNull();
     await fireEvent.click(gear);
+    expect(container.querySelector('.settings-dropdown')).not.toBeNull();
+    await fireEvent.click(container.querySelector<HTMLDivElement>('.flow-dropdown-backdrop')!);
+    expect(container.querySelector('.settings-dropdown')).toBeNull();
+  });
+
+  it('lists Settings, Manage Remotes and User Details in that order', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(iconBtn(container, 'gear'));
+    const labels = Array.from(container.querySelectorAll('.settings-dropdown .flow-dropdown-item'))
+      .map(b => b.textContent?.trim());
+    expect(labels).toEqual(['Extension Settings', 'Manage Remotes', 'User Details']);
+  });
+
+  it('Settings item posts openExtensionSettings and closes the menu', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(iconBtn(container, 'gear'));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(menuItem(container, 'Extension Settings'));
     const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
     expect(types).toContain('openExtensionSettings');
+    expect(container.querySelector('.settings-dropdown')).toBeNull();
+  });
+
+  it('Manage Remotes and User Details items open their modals', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(iconBtn(container, 'gear'));
+    await fireEvent.click(menuItem(container, 'Manage Remotes'));
+    expect(modalStore.manageRemotes.show).toBe(true);
+    await fireEvent.click(iconBtn(container, 'gear'));
+    await fireEvent.click(menuItem(container, 'User Details'));
+    expect(modalStore.userDetails.show).toBe(true);
+  });
+
+  it('git-running items are disabled while operating; Settings is not', async () => {
+    uiStore.operating = 'fetch';
+    const { container } = render(Toolbar);
+    await fireEvent.click(iconBtn(container, 'gear'));
+    expect(menuItem(container, 'Manage Remotes').disabled).toBe(true);
+    expect(menuItem(container, 'User Details').disabled).toBe(true);
+    expect(menuItem(container, 'Extension Settings').disabled).toBe(false);
+  });
+
+  it('Escape closes the settings menu', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(iconBtn(container, 'gear'));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('.settings-dropdown')).toBeNull();
   });
 });
 

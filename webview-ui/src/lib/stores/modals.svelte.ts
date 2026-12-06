@@ -70,6 +70,11 @@ class ModalStore {
   openManageRemotes() { this.manageRemotes = { show: true }; }
   closeManageRemotes() { this.manageRemotes = { show: false }; }
 
+  // ── User Details (git user.name / user.email) ──
+  userDetails = $state({ show: false });
+  openUserDetails() { this.userDetails = { show: true }; }
+  closeUserDetails() { this.userDetails = { show: false }; }
+
   // ── Stash Save ──
   stashSave = $state({ show: false });
   openStashSave() { this.stashSave = { show: true }; }
@@ -158,6 +163,7 @@ class ModalStore {
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
     'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'interactiveRebase', 'manageRemotes',
+    'userDetails',
   ] as const;
 
   get anyOpen(): boolean {
@@ -204,6 +210,8 @@ class ModalStore {
       pushAllTags: () => this.closePushTag(),
       dragRebase: () => this.closeDragAction(),
       dragMerge: () => this.closeDragAction(),
+      setUserDetails: () => this.closeUserDetails(),
+      removeUserDetails: () => this.closeUserDetails(),
     };
     map[source]?.();
   }
@@ -235,6 +243,7 @@ class ModalStore {
     this.closePushTag();
     this.closeInteractiveRebase();
     this.closeManageRemotes();
+    this.closeUserDetails();
     this.closeDragAction();
   }
 }

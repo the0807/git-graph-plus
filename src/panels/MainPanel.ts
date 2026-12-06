@@ -1143,6 +1143,24 @@ export class MainPanel {
           await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:the0807.git-graph-plus');
           break;
         }
+        case 'getUserDetails': {
+          this.post({ type: 'userDetailsData', payload: await this.gitService.getUserDetails() });
+          break;
+        }
+        case 'setUserDetails': {
+          const { scope, name, email } = message.payload;
+          await this.gitService.setUserIdentity(scope, name, email);
+          this.post({ type: 'operationComplete', payload: { operation: 'setUserDetails', success: true } });
+          vscode.window.showInformationMessage(vscode.l10n.t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
+          break;
+        }
+        case 'removeUserDetails': {
+          const { scope } = message.payload;
+          await this.gitService.unsetUserIdentity(scope);
+          this.post({ type: 'operationComplete', payload: { operation: 'removeUserDetails', success: true } });
+          vscode.window.showInformationMessage(vscode.l10n.t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
+          break;
+        }
         case 'amendCommit': {
           await this.gitService.amendCommit(message.payload);
           // Optional follow-up: amend rewrites HEAD, so the push force-pushes

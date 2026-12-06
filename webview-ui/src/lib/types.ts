@@ -193,6 +193,21 @@ export interface DiffLine {
   newLineNumber?: number;
 }
 
+/** One identity scope's `user.name` / `user.email` (either may be unset). */
+export interface UserIdentity {
+  name: string | null;
+  email: string | null;
+}
+
+/** git author identity per config scope; `effective` is what git resolves. */
+export interface UserDetails {
+  local: UserIdentity;
+  global: UserIdentity;
+  effective: UserIdentity;
+}
+
+export type UserConfigScope = 'local' | 'global';
+
 export interface WorktreeInfo {
   path: string;
   hash: string;

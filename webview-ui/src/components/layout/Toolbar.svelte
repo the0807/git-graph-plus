@@ -22,6 +22,7 @@
   let showAddRemote = $state(false);
   let showRepoDropdown = $state(false);
   let showFlowDropdown = $state(false);
+  let showSettingsDropdown = $state(false);
   let defaultBranch = $state<string | null>(null);
   let flowStatus = $state<FlowStatus | null>(null);
   let flowBranches = $state<FlowBranches>({ features: [], releases: [], hotfixes: [] });
@@ -193,9 +194,10 @@
   // stopImmediatePropagation here reliably pre-empts that handler.
   function onWindowKeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
-    if (!showFlowDropdown && !showRepoDropdown) return;
+    if (!showFlowDropdown && !showRepoDropdown && !showSettingsDropdown) return;
     showFlowDropdown = false;
     showRepoDropdown = false;
+    showSettingsDropdown = false;
     // Drop focus from the trigger button so the keyboard :focus-visible
     // outline doesn't linger on it after the menu is dismissed.
     (document.activeElement as HTMLElement | null)?.blur();
@@ -473,23 +475,54 @@
     >
       {#if uiStore.operating === 'refresh'}<span class="spinner"></span>{:else}<i class="codicon codicon-refresh"></i>{/if}
     </button>
-    <button
-      class="toolbar-btn"
-      onclick={() => { modalStore.openManageRemotes(); }}
-      disabled={uiStore.operating !== null}
-      aria-label={t('toolbar.manageRemotes')}
-      use:tooltip={t('toolbar.manageRemotes')}
-    >
-      <i class="codicon codicon-cloud"></i>
-    </button>
-    <button
-      class="toolbar-btn"
-      onclick={() => { vscode.postMessage({ type: 'openExtensionSettings' }); }}
-      aria-label={t('toolbar.settings')}
-      use:tooltip={t('toolbar.settings')}
-    >
-      <i class="codicon codicon-gear"></i>
-    </button>
+    <!-- Less-frequent configuration entries share one menu so the toolbar
+         stays compact. The gear stays enabled while an operation runs: only
+         the items that run git commands are disabled. -->
+    <div class="settings-wrapper">
+      <button
+        class="toolbar-btn"
+        onclick={() => { showSettingsDropdown = !showSettingsDropdown; }}
+        aria-label={t('toolbar.settingsMenu')}
+        aria-haspopup="menu"
+        aria-expanded={showSettingsDropdown}
+        use:tooltip={t('toolbar.settingsMenu')}
+      >
+        <i class="codicon codicon-gear"></i>
+      </button>
+      {#if showSettingsDropdown}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div class="flow-dropdown-backdrop" onclick={() => { showSettingsDropdown = false; }}></div>
+        <div class="flow-dropdown settings-dropdown" role="menu">
+          <button
+            class="flow-dropdown-item"
+            role="menuitem"
+            onclick={() => { showSettingsDropdown = false; vscode.postMessage({ type: 'openExtensionSettings' }); }}
+          >
+            <i class="codicon codicon-settings-gear"></i>{t('toolbar.settings')}
+          </button>
+          <div class="flow-dropdown-separator"></div>
+          <button
+            class="flow-dropdown-item"
+            class:disabled={uiStore.operating !== null}
+            disabled={uiStore.operating !== null}
+            role="menuitem"
+            onclick={() => { showSettingsDropdown = false; modalStore.openManageRemotes(); }}
+          >
+            <i class="codicon codicon-cloud"></i>{t('toolbar.manageRemotes')}
+          </button>
+          <button
+            class="flow-dropdown-item"
+            class:disabled={uiStore.operating !== null}
+            disabled={uiStore.operating !== null}
+            role="menuitem"
+            onclick={() => { showSettingsDropdown = false; modalStore.openUserDetails(); }}
+          >
+            <i class="codicon codicon-account"></i>{t('toolbar.userDetails')}
+          </button>
+        </div>
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -800,8 +833,26 @@
     margin: 0 4px;
   }
 
-  .flow-wrapper {
+  .flow-wrapper,
+  .settings-wrapper {
     position: relative;
+  }
+
+  /* Short labels: size to content instead of the flow menu's 280px. */
+  .flow-dropdown.settings-dropdown {
+    min-width: 0;
+    width: max-content;
+  }
+
+  .settings-dropdown .flow-dropdown-item {
+    gap: 8px;
+    padding: 4px 12px 4px 10px;
+  }
+
+  .settings-dropdown .flow-dropdown-item .codicon {
+    font-size: 14px;
+    width: 14px;
+    flex-shrink: 0;
   }
 
   .split-btn {

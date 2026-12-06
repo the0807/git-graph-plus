@@ -1,0 +1,69 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { GitService } from '../../git-service';
+import { createTempRepo, runGit, type TempRepo } from './helpers';
+
+describe('GitService integration — user identity config', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+  let globalDir: string;
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    // Point the global scope at a throwaway file so global reads/writes are
+    // deterministic and never touch the developer's own ~/.gitconfig.
+    globalDir = mkdtempSync(join(tmpdir(), 'ggp-global-'));
+    const globalConfig = join(globalDir, 'gitconfig');
+    writeFileSync(globalConfig, '');
+    svc = new GitService(repo.path);
+    svc.setExtraEnv({ GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_SYSTEM: '/dev/null' });
+  });
+  afterEach(() => {
+    repo.cleanup();
+    rmSync(globalDir, { recursive: true, force: true });
+  });
+
+  it('reads local, global and effective identity', async () => {
+    const d = await svc.getUserDetails();
+    expect(d.local).toEqual({ name: 'Test User', email: 'test@example.com' });
+    expect(d.global).toEqual({ name: null, email: null });
+    expect(d.effective).toEqual({ name: 'Test User', email: 'test@example.com' });
+  });
+
+  it('effective falls back to global when local is unset', async () => {
+    runGit(repo.path, ['config', '--local', '--unset-all', 'user.name']);
+    await svc.setUserIdentity('global', 'Global Name', 'global@example.com');
+    const d = await svc.getUserDetails();
+    expect(d.local).toEqual({ name: null, email: 'test@example.com' });
+    expect(d.global).toEqual({ name: 'Global Name', email: 'global@example.com' });
+    expect(d.effective).toEqual({ name: 'Global Name', email: 'test@example.com' });
+  });
+
+  it('setUserIdentity writes trimmed values to the chosen scope only', async () => {
+    await svc.setUserIdentity('local', '  Jane Doe ', ' jane@example.com ');
+    const d = await svc.getUserDetails();
+    expect(d.local).toEqual({ name: 'Jane Doe', email: 'jane@example.com' });
+    expect(d.global).toEqual({ name: null, email: null });
+  });
+
+  it('unsetUserIdentity removes both keys and tolerates already-unset keys', async () => {
+    runGit(repo.path, ['config', '--local', '--unset-all', 'user.email']);
+    await svc.unsetUserIdentity('local');
+    const d = await svc.getUserDetails();
+    expect(d.local).toEqual({ name: null, email: null });
+    // Nothing set at all: still a no-op rather than an error.
+    await expect(svc.unsetUserIdentity('global')).resolves.toBeUndefined();
+  });
+
+  it('rejects empty, flag-like and control-character values without writing', async () => {
+    await expect(svc.setUserIdentity('local', '', 'a@b.c')).rejects.toThrow();
+    await expect(svc.setUserIdentity('local', '   ', 'a@b.c')).rejects.toThrow();
+    await expect(svc.setUserIdentity('local', '-x', 'a@b.c')).rejects.toThrow();
+    await expect(svc.setUserIdentity('local', 'New Name', 'bad\nmail')).rejects.toThrow();
+    // Email failed validation, so the name must not have been written either.
+    const d = await svc.getUserDetails();
+    expect(d.local.name).toBe('Test User');
+  });
+});

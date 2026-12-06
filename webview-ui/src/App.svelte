@@ -36,6 +36,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import PullModal from './components/modals/PullModal.svelte';
   import PushModal from './components/modals/PushModal.svelte';
   import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
+  import UserDetailsModal from './components/modals/UserDetailsModal.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
   import { defaultsStore } from './lib/stores/defaults.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
@@ -1019,6 +1020,14 @@ import AmendModal from './components/modals/AmendModal.svelte';
     onRemove={(name) => { vscode.postMessage({ type: 'removeRemote', payload: { name } }); }}
     onSetUrl={(name, url) => { vscode.postMessage({ type: 'setRemoteUrl', payload: { name, url } }); }}
     onOpenInBrowser={(name) => { vscode.postMessage({ type: 'openRemoteInBrowser', payload: { remote: name } }); }}
+  />
+{/if}
+
+{#if modalStore.userDetails.show}
+  <UserDetailsModal
+    onClose={() => { modalStore.closeUserDetails(); }}
+    onSave={(scope, name, email) => { vscode.postMessage({ type: 'setUserDetails', payload: { scope, name, email } }); }}
+    onRemove={(scope) => { vscode.postMessage({ type: 'removeUserDetails', payload: { scope } }); }}
   />
 {/if}
 

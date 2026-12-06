@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope } from '../git/types';
 
 export interface LinkRule {
   pattern: string;
@@ -136,6 +136,9 @@ export type WebviewMessage =
   | { type: 'openRemoteInBrowser'; payload: { remote: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }
+  | { type: 'getUserDetails' }
+  | { type: 'setUserDetails'; payload: { scope: UserConfigScope; name: string; email: string } }
+  | { type: 'removeUserDetails'; payload: { scope: UserConfigScope } }
   | { type: 'toggleReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setSimplifyGraph'; payload: { enabled: boolean } }
   | { type: 'setMergeCollapsed'; payload: { hash: string; collapsed: boolean } }
@@ -200,6 +203,7 @@ export type ExtensionMessage =
   | { type: 'flowStatus'; payload: { installed: boolean; initialized: boolean; config: { productionBranch: string; developBranch: string; featurePrefix: string; releasePrefix: string; hotfixPrefix: string; versionTagPrefix: string } | null } }
   | { type: 'flowBranches'; payload: { features: string[]; releases: string[]; hotfixes: string[] } }
   | { type: 'defaultBranch'; payload: { name: string | null } }
+  | { type: 'userDetailsData'; payload: UserDetails }
   | { type: 'showModal'; payload:
     | { modal: 'deleteBranch'; branchName: string }
     | { modal: 'deleteTag'; tagName: string }
