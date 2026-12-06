@@ -17,6 +17,7 @@ const H = vi.hoisted(() => {
     remotes: vi.fn(async () => []),
     stashList: vi.fn(async () => []),
     worktreeList: vi.fn(async () => []),
+    bisectStatus: vi.fn(async () => null as string | null),
     merge: vi.fn(async () => {}),
     fastForwardRef: vi.fn(async () => {}),
     stashPop: vi.fn(async () => {}),
@@ -188,6 +189,7 @@ beforeEach(() => {
   H.git.remotes.mockResolvedValue([]);
   H.git.stashList.mockResolvedValue([]);
   H.git.worktreeList.mockResolvedValue([]);
+  H.git.bisectStatus.mockResolvedValue(null);
   H.git.getOperationState.mockResolvedValue({ type: null });
   H.git.getConflictFiles.mockResolvedValue([]);
   H.git.getRemoteUrl.mockResolvedValue('');
@@ -453,6 +455,25 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(data.payload).toHaveProperty('branches');
     expect(data.payload).toHaveProperty('tags');
     expect(data.payload).toHaveProperty('worktrees');
+  });
+
+  // A bisect started or reset in a terminal must show/clear the banner too, so
+  // every branch refresh reports the repository's own bisect state.
+  it('getBranches reports the repository bisect state for the banner', async () => {
+    H.git.bisectStatus.mockResolvedValue('Bisecting: 2 revisions left to test after this (roughly 1 step)\n[abc1234] g1');
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: 'Bisecting: 2 revisions left to test after this (roughly 1 step)\n[abc1234] g1' });
+
+    H.git.bisectStatus.mockResolvedValue(null);
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: null });
+  });
+
+  it('a full refresh (file watcher, after an operation) also reports the bisect state', async () => {
+    H.git.bisectStatus.mockResolvedValue('Bisecting: 0 revisions left to test after this (roughly 0 steps)\n[abc1234] g1');
+    await dispatch({ type: 'merge', payload: { branch: 'feature' } });
+    expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
+    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: 'Bisecting: 0 revisions left to test after this (roughly 0 steps)\n[abc1234] g1' });
   });
 
   it('includes repositories already discovered by VS Code Git in the repo list scan', async () => {

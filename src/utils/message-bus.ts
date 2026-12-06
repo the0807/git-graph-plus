@@ -171,6 +171,8 @@ export type ExtensionMessage =
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'conflictPrediction'; payload: { hasConflict: boolean; files: string[]; truncated?: boolean; requestId?: string } }
   | { type: 'bisectResult'; payload: { message: string } }
+  /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
+  | { type: 'bisectState'; payload: { message: string | null } }
   | { type: 'statsData'; payload: { byAuthor: Array<{ author: string; email: string; count: number }>; byWeekdayHour: Array<{ weekday: number; hour: number; count: number }> } }
   | { type: 'lsTreeData'; payload: { ref: string; path?: string; entries: Array<{ mode: string; type: 'blob' | 'tree'; hash: string; name: string }> } }
   | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }

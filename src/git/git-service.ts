@@ -2756,6 +2756,37 @@ export class GitService {
     return this.exec(['bisect', 'log']);
   }
 
+  /**
+   * The bisect banner's message, read from the repository itself so a bisect
+   * started, advanced or reset in a terminal shows the same way as one driven
+   * from the UI. Mirrors what `git bisect good/bad` print (the banner parses
+   * that text): `Bisecting: N revisions left to test after this (roughly K
+   * steps)` + `[<sha>] <subject>`, or `<sha> is the first bad commit`.
+   * `null` when no bisect is in progress.
+   */
+  async bisectStatus(): Promise<string | null> {
+    // Per-worktree state: BISECT_START lives in the worktree's own gitdir.
+    if (!existsSync(join(this.gitDir(), 'BISECT_START'))) return null;
+
+    const log = await this.exec(['bisect', 'log']).catch(() => '');
+    const found = log.match(/^# first bad commit: \[([0-9a-f]{7,64})\] ?(.*)$/m);
+    if (found) return `${found[1]} is the first bad commit\ncommit ${found[1]}\n\n    ${found[2]}`;
+
+    const refs = (await this.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/'])).split('\n').filter(Boolean);
+    const goods = refs.filter((r) => r.startsWith('refs/bisect/good-'));
+    if (!refs.includes('refs/bisect/bad') || goods.length === 0) {
+      return 'Bisecting: waiting for both good and bad commits';
+    }
+    const vars = await this.exec(['rev-list', '--bisect-vars', 'refs/bisect/bad', '--not', ...goods]);
+    const nr = Number(vars.match(/^bisect_nr=(\d+)/m)?.[1] ?? 0);
+    const steps = Number(vars.match(/^bisect_steps=(\d+)/m)?.[1] ?? 0);
+    const current = (await this.exec(['log', '-1', '--format=%H %s', 'HEAD'])).trim();
+    const space = current.indexOf(' ');
+    const sha = space < 0 ? current : current.slice(0, space);
+    const subject = space < 0 ? '' : current.slice(space + 1);
+    return `Bisecting: ${nr} ${nr === 1 ? 'revision' : 'revisions'} left to test after this (roughly ${steps} ${steps === 1 ? 'step' : 'steps'})\n[${sha}] ${subject}`;
+  }
+
   // --- Submodules ---
 
   async submoduleStatus(): Promise<Array<{ hash: string; path: string; status: string }>> {

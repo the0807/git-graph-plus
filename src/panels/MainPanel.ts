@@ -828,6 +828,9 @@ export class MainPanel {
             type: 'branchData',
             payload: { head, branches, tags, remotes, stashes, worktrees },
           });
+          // Follow the repository's own bisect state so a bisect started or
+          // reset in a terminal shows/clears the banner like a UI-driven one.
+          this.post({ type: 'bisectState', payload: { message: await this.gitService.bisectStatus().catch(() => null) } });
           this.processPendingModal();
           this.processPendingReveal();
           break;
@@ -2468,7 +2471,7 @@ export class MainPanel {
         if (repoGeneration !== this.repoGeneration) return;
         this.post({ type: 'logData', payload: buildLogData(allFetched, branches) });
       } else {
-        const [allFetched, head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
+        const [allFetched, head, branches, tags, remotes, stashes, worktrees, bisect] = await Promise.all([
           this.gitService.log(logArgs),
           this.gitService.head(),
           this.gitService.branches(),
@@ -2476,6 +2479,7 @@ export class MainPanel {
           this.gitService.remotes(),
           this.gitService.stashList(),
           this.gitService.worktreeList(),
+          this.gitService.bisectStatus().catch(() => null),
         ]);
         if (repoGeneration !== this.repoGeneration) return;
         // Send as single combined message to ensure atomic update
@@ -2486,6 +2490,9 @@ export class MainPanel {
             branchData: { head, branches, tags, remotes, stashes, worktrees },
           },
         });
+        // A bisect started, advanced or reset in a terminal moves HEAD, which
+        // lands here: keep the banner in step with the repository.
+        this.post({ type: 'bisectState', payload: { message: bisect } });
         MainPanel.onSidebarRefresh?.();
       }
     } catch (err) {

@@ -286,6 +286,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'flowStatus':
           flowConfig = msg.payload.config;
           break;
+        case 'bisectState':
+          bisectMessage = msg.payload.message;
+          break;
         case 'bisectResult':
           bisectMessage = msg.payload.message;
           break;

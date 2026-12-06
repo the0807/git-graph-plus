@@ -68,6 +68,51 @@ describe('GitService integration — bisect', () => {
     await svc.bisectReset();
   });
 
+  // bisectStatus reads the repo itself, so a bisect started or finished in a
+  // terminal (not through these methods) still drives the banner.
+  describe('bisectStatus', () => {
+    it('is null when no bisect is in progress', async () => {
+      expect(await svc.bisectStatus()).toBeNull();
+    });
+
+    it('reports remaining steps and the commit under test for a bisect started outside the extension', async () => {
+      runGit(repo.path, ['bisect', 'start', badSha, goodSha]);
+      const status = await svc.bisectStatus();
+      expect(status).toMatch(/^Bisecting: \d+ revisions? left to test after this \(roughly \d+ steps?\)/);
+      // Same shape git prints: "[<full sha>] <subject>" for the checked-out commit.
+      expect(status).toContain(`[${head(repo.path)}]`);
+      runGit(repo.path, ['bisect', 'reset']);
+    });
+
+    it('reports the first bad commit once git found it', async () => {
+      runGit(repo.path, ['bisect', 'start', badSha, goodSha]);
+      for (let i = 0; i < 10; i++) {
+        const subject = runGit(repo.path, ['log', '-1', '--format=%s']).trim();
+        const bad = subject === 'introduce bug' || subject === 'g3' || subject === 'g4';
+        const out = runGit(repo.path, ['bisect', bad ? 'bad' : 'good']);
+        if (/is the first bad commit/.test(out)) break;
+      }
+      const status = await svc.bisectStatus();
+      expect(status).toMatch(new RegExp(`^${culpritSha} is the first bad commit`));
+      // The banner shows the culprit's subject from the indented line under the commit header.
+      expect(status).toContain('\n    introduce bug');
+      runGit(repo.path, ['bisect', 'reset']);
+    });
+
+    it('is a waiting message when only one side is marked yet', async () => {
+      runGit(repo.path, ['bisect', 'start']);
+      runGit(repo.path, ['bisect', 'bad', badSha]);
+      expect(await svc.bisectStatus()).toMatch(/^Bisecting: waiting for/);
+      runGit(repo.path, ['bisect', 'reset']);
+    });
+
+    it('is null again after the bisect is reset', async () => {
+      runGit(repo.path, ['bisect', 'start', badSha, goodSha]);
+      runGit(repo.path, ['bisect', 'reset']);
+      expect(await svc.bisectStatus()).toBeNull();
+    });
+  });
+
   it('rejects refs starting with -', async () => {
     await expect(svc.bisectStart('-bad')).rejects.toThrow("must not start with '-'");
     await expect(svc.bisectGood('-good')).rejects.toThrow("must not start with '-'");
