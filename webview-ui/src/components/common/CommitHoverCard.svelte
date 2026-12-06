@@ -9,11 +9,25 @@
     x: number;
     y: number;
     onClose: () => void;
-    onNavigate: () => void;
   }
 
   let { commit, x, y, onClose }: Props = $props();
   let cardEl: HTMLDivElement | undefined = $state();
+
+  const MAX_REFS = 4;
+  const REF_ORDER: Record<string, number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3 };
+  const refName = (r: Commit['refs'][number]) => r.type === 'remote-branch' ? `${r.remote}/${r.name}` : r.name;
+
+  // Same refs and order as the details panel's Refs row.
+  const allRefs = $derived(
+    (commit.refs ?? [])
+      .filter(r => r.type !== 'stash' && r.type !== 'working-dir' && !(r.type === 'remote-branch' && r.name === 'HEAD'))
+      .sort((a, b) => ((REF_ORDER[a.type] ?? 4) - (REF_ORDER[b.type] ?? 4)) || refName(a).localeCompare(refName(b))),
+  );
+  const shownRefs = $derived(allRefs.slice(0, MAX_REFS));
+
+  // First lines of the message body (clamped to 3 lines in CSS).
+  const bodyPreview = $derived((commit.body ?? '').trim());
 
   function formatFullDate(dateStr: string): string {
     return dateFormatStore.long(dateStr);
@@ -65,13 +79,34 @@
         <div class="date-line">
           <span class="commit-date">{formatFullDate(commit.author.date)}</span>
           <span class="dot">·</span>
+          <span class="commit-relative">{dateFormatStore.relative(commit.author.date)}</span>
+          <span class="dot">·</span>
           <span class="commit-hash">{commit.hash.substring(0, 7)}</span>
         </div>
       </div>
     </div>
   </div>
+  {#if shownRefs.length > 0}
+    <div class="ref-line">
+      {#each shownRefs as ref}
+        <span
+          class="ref-badge"
+          class:badge-fixed={ref.type === 'tag'}
+          class:badge-head={ref.type === 'head'}
+          style="--badge-color: {ref.type === 'tag' ? '#f0c040' : '#63b0f4'};"
+        >
+          {#if ref.type === 'remote-branch'}<i class="codicon codicon-cloud ref-icon"></i>{:else if ref.type === 'tag'}<i class="codicon codicon-tag ref-icon"></i>{/if}
+          <span class="ref-name">{refName(ref)}</span>
+        </span>
+      {/each}
+      {#if allRefs.length > MAX_REFS}
+        <span class="ref-more">+{allRefs.length - MAX_REFS}</span>
+      {/if}
+    </div>
+  {/if}
   <div class="card-body">
     <div class="commit-subject">{commit.subject}</div>
+    {#if bodyPreview}<div class="commit-body">{bodyPreview}</div>{/if}
   </div>
 </div>
 
@@ -83,8 +118,10 @@
     border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
     border-radius: 6px;
     padding: 12px;
-    min-width: 320px;
-    max-width: 480px;
+    /* Never wider than the viewport: the details panel can be narrower than 320px. */
+    min-width: min(320px, calc(100vw - 20px));
+    max-width: min(480px, calc(100vw - 20px));
+    box-sizing: border-box;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
     font-size: var(--vscode-font-size, 13px);
     pointer-events: auto;
@@ -129,6 +166,7 @@
 
   .author-email {
     font-size: 0.9em;
+    overflow-wrap: anywhere;
     color: var(--text-secondary);
     opacity: 0.7;
   }
@@ -136,6 +174,7 @@
   .date-line {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
     color: var(--text-secondary);
     font-size: 0.9em;
@@ -160,5 +199,89 @@
     color: var(--text-primary);
     border-top: 1px solid var(--border-color);
     padding-top: 10px;
+  }
+
+  .commit-body {
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: 0.92em;
+    line-height: 1.45;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .ref-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: -4px 0 10px;
+  }
+
+  /* Same look as the details panel's Refs row (CommitDetails .ref-badge):
+     neutral fill + colored left bar, tinted for tags, bold for HEAD. */
+  .ref-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 6px 1px calc(var(--badge-bar-width, 4px) + 6px);
+    border-radius: 4px;
+    font-size: 0.85em;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .ref-badge::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--badge-bar-width, 4px);
+    background: var(--badge-color);
+  }
+
+  .ref-badge.badge-fixed { background: color-mix(in srgb, var(--badge-color) 20%, transparent); }
+  .ref-badge.badge-head { background: color-mix(in srgb, var(--badge-color) 55%, transparent); font-weight: 600; }
+
+  :global(body.vscode-light) .ref-badge {
+    background: rgba(0, 0, 0, 0.04);
+    color: #000;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+  }
+  :global(body.vscode-light) .ref-badge.badge-fixed { background: color-mix(in srgb, var(--badge-color) 20%, #fff); }
+  :global(body.vscode-light) .ref-badge.badge-head { background: color-mix(in srgb, var(--badge-color) 70%, #fff); }
+
+  :global(body.vscode-high-contrast) .ref-badge {
+    background: transparent;
+    color: var(--vscode-strongForeground, var(--vscode-foreground, #fff));
+    border: 1px solid var(--badge-color);
+  }
+
+  .ref-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ref-icon {
+    font-size: 1em;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .ref-more {
+    font-size: 0.85em;
+    color: var(--text-secondary);
   }
 </style>

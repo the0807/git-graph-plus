@@ -1442,13 +1442,6 @@
     x={previewPos.x}
     y={previewPos.y}
     onClose={handleParentMouseLeave}
-    onNavigate={() => {
-      if (previewCommit) {
-        uiStore.selectedCommitHash = previewCommit.hash;
-        vscode.postMessage({ type: 'searchByHash', payload: { hash: previewCommit.hash } });
-        handleParentMouseLeave();
-      }
-    }}
   />
 {/if}
 
