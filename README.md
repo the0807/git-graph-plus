@@ -38,6 +38,11 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 ### Commit Graph & History
 
+<p>
+  <img src="resources/simplify.png" width="49%" />
+  <img src="resources/stats.png" width="49%" />
+</p>
+
 | Feature                 | Description                                                                                                           |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | **Graph Visualization** | Interactive commit graph with color-coded branch rails and merge lines, drawn with rounded curves or angular elbows (`gitGraphPlus.graphStyle`) |
@@ -65,6 +70,8 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
   <img src="resources/reset.png" width="49%" />
 </p>
 
+![Drag to Rebase & Merge](resources/drag_rebase.png)
+
 | Feature                  | Description                                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
 | **Branch Operations**    | Create, rename, delete, and checkout branches; checkout a commit in detached HEAD, or checkout and fast-forward a branch to its remote |
@@ -82,6 +89,11 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Upstream Tracking**    | Automatic local/remote branch matching based on upstream configuration, and a Set Upstream dialog      |
 
 ### Remote Operations
+
+<p>
+  <img src="resources/remotes.png" width="49%" />
+  <img src="resources/user_details.png" width="49%" />
+</p>
 
 | Feature                 | Description                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------ |
@@ -112,6 +124,11 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 ### Diff Viewer
 
 ![Diff Viewer](resources/diff.png)
+
+<p>
+  <img src="resources/diff_reverse.png" width="49%" />
+  <img src="resources/image_diff.png" width="49%" />
+</p>
 
 | Feature                 | Description                                                                              |
 | ----------------------- | ---------------------------------------------------------------------------------------- |

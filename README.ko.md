@@ -38,6 +38,11 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 ### 커밋 그래프 & 히스토리
 
+<p>
+  <img src="resources/simplify.png" width="49%" />
+  <img src="resources/stats.png" width="49%" />
+</p>
+
 | 기능              | 설명                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------- |
 | **그래프 시각화** | 색상 구분 브랜치 레일과 머지 라인이 포함된 인터랙티브 커밋 그래프, 곡선 또는 직각 꺾임으로 표시 (`gitGraphPlus.graphStyle`) |
@@ -65,6 +70,8 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
   <img src="resources/reset.png" width="49%" />
 </p>
 
+![Drag to Rebase & Merge](resources/drag_rebase.png)
+
 | 기능                     | 설명                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout, 또는 checkout 후 리모트로 fast-forward |
@@ -82,6 +89,11 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | **Upstream 추적**        | upstream 설정 기반 로컬/리모트 브랜치 자동 매칭, Set Upstream 대화상자                  |
 
 ### 리모트 작업
+
+<p>
+  <img src="resources/remotes.png" width="49%" />
+  <img src="resources/user_details.png" width="49%" />
+</p>
 
 | 기능                    | 설명                                                                     |
 | ----------------------- | ------------------------------------------------------------------------ |
@@ -112,6 +124,11 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 ### Diff 뷰어
 
 ![Diff Viewer](resources/diff.png)
+
+<p>
+  <img src="resources/diff_reverse.png" width="49%" />
+  <img src="resources/image_diff.png" width="49%" />
+</p>
 
 | 기능                | 설명                                                                              |
 | ------------------- | --------------------------------------------------------------------------------- |
