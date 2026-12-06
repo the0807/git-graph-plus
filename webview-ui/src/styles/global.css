@@ -235,6 +235,18 @@ input[type="checkbox"]:focus {
   background: transparent;
 }
 
+/* Waiting on the extension: keep the label readable and show progress. */
+.banner-btn[aria-busy="true"]:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.banner-spinner {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+}
+
 .banner-btn.danger {
   color: var(--vscode-errorForeground, #f48771);
   border-color: rgba(244, 67, 54, 0.35);

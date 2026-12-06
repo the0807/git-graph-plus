@@ -82,6 +82,16 @@ import AmendModal from './components/modals/AmendModal.svelte';
   let resizing = $state(false);
   let conflict = $state<{ operation: string; files: Array<{ path: string; resolved: boolean }> } | null>(null);
   let rebasePaused = $state(false);
+  // Set while a continue/abort request is in flight. The banner stays up until
+  // the extension reports the outcome (complete, paused again, a new conflict
+  // or an error) instead of assuming success on click.
+  let pendingOp = $state<{ kind: 'continue' | 'abort'; operation: string } | null>(null);
+
+  function runOperation(kind: 'continue' | 'abort', operation: string) {
+    if (pendingOp) return;
+    pendingOp = { kind, operation };
+    vscode.postMessage({ type: kind === 'continue' ? 'continueOperation' : 'abortOperation' });
+  }
   let showAbortConfirmModal = $state(false);
 
   function scheduleHighlighterWarmup(): () => void {
@@ -252,6 +262,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           break;
         case 'conflictData':
           conflict = msg.payload;
+          pendingOp = null;
           break;
         case 'notGitRepo':
           commitStore.notGitRepo = true;
@@ -260,6 +271,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'error':
           uiStore.setError(msg.payload.message);
           commitStore.setLoading(false);
+          if (msg.payload.source === 'continueOperation' || msg.payload.source === 'abortOperation') pendingOp = null;
           // Close only the modal that originated the failing operation. An
           // unrelated background failure (e.g. a getStats refresh) used to
           // close any in-progress modal — including one the user was
@@ -273,7 +285,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
           bisectMessage = msg.payload.message;
           break;
         case 'operationPaused':
-          if (msg.payload.operation === 'rebase') rebasePaused = true;
+          if (msg.payload.operation === 'rebase') {
+            rebasePaused = true;
+            // Continuing out of a conflict can stop at the next edit step:
+            // the conflict is resolved, so swap to the pause banner.
+            conflict = null;
+          }
+          pendingOp = null;
           break;
         case 'operationComplete':
           if (msg.payload.operation === 'bisectReset') {
@@ -282,6 +300,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
           if (msg.payload.operation === 'copied') {
             vscode.postMessage({ type: 'showNotification', payload: { message: t('copiedToClipboard') } });
           }
+          if (msg.payload.operation === 'continue' && pendingOp?.kind === 'continue' && msg.payload.success) {
+            vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: t(`conflict.op.${pendingOp.operation}`) }) } });
+          }
+          pendingOp = null;
           rebasePaused = false;
           conflict = null;
           break;
@@ -581,11 +603,11 @@ import AmendModal from './components/modals/AmendModal.svelte';
           <span class="conflict-count">{t('conflict.banner.resolved', { resolved: conflict.files.filter(f => f.resolved).length, total: conflict.files.length })}</span>
         </div>
         <div class="conflict-actions">
-          <button class="banner-btn danger" onclick={() => { showAbortConfirmModal = true; }}>
-            <i class="codicon codicon-discard"></i> {t('conflict.abort')}
+          <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => { showAbortConfirmModal = true; }}>
+            {#if pendingOp?.kind === 'abort'}<span class="spinner banner-spinner"></span>{:else}<i class="codicon codicon-discard"></i>{/if} {t('conflict.abort')}
           </button>
-          <button class="banner-btn success" disabled={conflict.files.some(f => !f.resolved)} onclick={() => { const op = conflict?.operation ?? 'merge'; vscode.postMessage({ type: 'continueOperation' }); conflict = null; vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: t(`conflict.op.${op}`) }) } }); }}>
-            <i class="codicon codicon-check"></i> {t('conflict.banner.resolve')}
+          <button class="banner-btn success" disabled={!!pendingOp || conflict.files.some(f => !f.resolved)} aria-busy={pendingOp?.kind === 'continue'} onclick={() => runOperation('continue', conflict?.operation ?? 'merge')}>
+            {#if pendingOp?.kind === 'continue'}<span class="spinner banner-spinner"></span>{:else}<i class="codicon codicon-check"></i>{/if} {t('conflict.banner.resolve')}
           </button>
         </div>
       </div>
@@ -623,14 +645,12 @@ import AmendModal from './components/modals/AmendModal.svelte';
       <i class="codicon codicon-debug-pause"></i>
       <span>{t('rebase.pause.message')}</span>
       <div class="rebase-pause-actions">
-        <button class="banner-btn" onclick={() => {
-          vscode.postMessage({ type: 'continueOperation' });
-          rebasePaused = false;
-        }}>{t('rebase.pause.continue')}</button>
-        <button class="banner-btn danger" onclick={() => {
-          vscode.postMessage({ type: 'abortOperation' });
-          rebasePaused = false;
-        }}>{t('rebase.pause.abort')}</button>
+        <button class="banner-btn" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'continue'} onclick={() => runOperation('continue', 'rebase')}>
+          {#if pendingOp?.kind === 'continue'}<span class="spinner banner-spinner"></span>{/if}{t('rebase.pause.continue')}
+        </button>
+        <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => runOperation('abort', 'rebase')}>
+          {#if pendingOp?.kind === 'abort'}<span class="spinner banner-spinner"></span>{/if}{t('rebase.pause.abort')}
+        </button>
       </div>
     </div>
   {/if}
@@ -639,7 +659,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
     <AbortConfirmModal
       operation={conflict?.operation ?? 'merge'}
       onClose={() => { showAbortConfirmModal = false; }}
-      onConfirm={() => { showAbortConfirmModal = false; vscode.postMessage({ type: 'abortOperation' }); conflict = null; }}
+      onConfirm={() => { showAbortConfirmModal = false; runOperation('abort', conflict?.operation ?? 'merge'); }}
     />
   {/if}
 

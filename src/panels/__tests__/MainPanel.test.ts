@@ -27,6 +27,8 @@ const H = vi.hoisted(() => {
     fileExistsAtRef: vi.fn(async () => true),
     getConflictFiles: vi.fn(async () => []),
     getOperationState: vi.fn(async () => ({ type: null })),
+    continueOperation: vi.fn(async () => {}),
+    abortOperation: vi.fn(async () => {}),
     getRemoteUrl: vi.fn(async () => ''),
     getReflog: vi.fn(async () => ({ entries: [], hasMore: false })),
     statsCommitsByAuthor: vi.fn(async () => []),
@@ -593,6 +595,50 @@ describe('MainPanel error handling', () => {
     const data = postedOfType('conflictData').at(-1)!;
     expect(data.payload!.operation).toBe('merge');
     expect((data.payload!.files as unknown[]).length).toBe(1);
+  });
+});
+
+describe('MainPanel continueOperation', () => {
+  it('reports completion once git has no operation in progress', async () => {
+    H.git.getOperationState.mockResolvedValue({ type: null });
+    await dispatch({ type: 'continueOperation' });
+    expect(H.git.continueOperation).toHaveBeenCalled();
+    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'continue', success: true });
+    expect(postedOfType('operationPaused')).toHaveLength(0);
+  });
+
+  it('reports a pause, not success, when the rebase stops at the next edit step', async () => {
+    H.git.getOperationState.mockResolvedValue({ type: 'rebase' });
+    await dispatch({ type: 'continueOperation' });
+    expect(postedOfType('operationPaused').at(-1)!.payload).toEqual({ operation: 'rebase' });
+    expect(postedOfType('operationComplete').filter(m => m.payload!.operation === 'continue')).toHaveLength(0);
+  });
+
+  it('reports the next conflict instead of success when continuing hits one', async () => {
+    H.git.continueOperation.mockRejectedValueOnce(new GitError('CONFLICT', 1, ['rebase']));
+    H.git.getConflictFiles.mockResolvedValue(['b.ts']);
+    H.git.getOperationState.mockResolvedValue({ type: 'rebase' });
+    await dispatch({ type: 'continueOperation' });
+    expect(postedOfType('conflictData').at(-1)!.payload!.files).toEqual([{ path: 'b.ts', resolved: false }]);
+    expect(postedOfType('operationComplete').filter(m => m.payload!.operation === 'continue')).toHaveLength(0);
+  });
+});
+
+describe('MainPanel abortOperation', () => {
+  it('reports completion after a successful abort', async () => {
+    await dispatch({ type: 'abortOperation' });
+    expect(H.git.abortOperation).toHaveBeenCalled();
+    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'abort', success: true });
+  });
+
+  it('surfaces the error, not just the unchanged conflict, when the abort fails', async () => {
+    H.git.abortOperation.mockRejectedValueOnce(new GitError('error: could not abort', 1, ['merge']));
+    H.git.getConflictFiles.mockResolvedValue(['a.ts']);
+    H.git.getOperationState.mockResolvedValue({ type: 'merge' });
+    await dispatch({ type: 'abortOperation' });
+    expect(postedOfType('conflictData')).not.toHaveLength(0);
+    expect(postedOfType('error').at(-1)!.payload!.source).toBe('abortOperation');
+    expect(postedOfType('operationComplete').filter(m => m.payload!.operation === 'abort')).toHaveLength(0);
   });
 });
 

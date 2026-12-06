@@ -1976,12 +1976,23 @@ export class MainPanel {
         }
         case 'continueOperation': {
           await this.gitService.continueOperation();
-          this.post({ type: 'operationComplete', payload: { operation: 'continue', success: true } });
+          // A step can succeed without finishing the operation: `rebase --continue`
+          // stops at the next `edit` commit with exit 0. Report what git actually
+          // left behind, not a blanket success. (A new conflict exits non-zero and
+          // is reported by the catch below.)
+          const opState = await this.gitService.getOperationState();
+          this.allConflictFiles = [];
+          if (opState.type === 'rebase') {
+            this.post({ type: 'operationPaused', payload: { operation: 'rebase' } });
+          } else {
+            this.post({ type: 'operationComplete', payload: { operation: 'continue', success: true } });
+          }
           await this.refreshAll();
           break;
         }
         case 'abortOperation': {
           await this.gitService.abortOperation();
+          this.allConflictFiles = [];
           this.post({ type: 'operationComplete', payload: { operation: 'abort', success: true } });
           await this.refreshAll();
           break;
@@ -2071,9 +2082,10 @@ export class MainPanel {
           payload: { operation: (opState.type === 'squash' ? 'merge' : opState.type) ?? 'merge', files: conflictFiles.map(f => ({ path: f, resolved: false })) },
         });
         // If we entered the catch with an existing conflict (e.g. stageFile / refreshConflicts
-        // failed while in a paused merge), still surface the underlying error — otherwise
-        // the failure is invisible because the conflict UI just re-renders unchanged.
-        if (message.type === 'stageFile' || message.type === 'refreshConflicts') {
+        // failed while in a paused merge, or an abort failed), still surface the underlying
+        // error — otherwise the failure is invisible because the conflict UI just re-renders
+        // unchanged.
+        if (message.type === 'stageFile' || message.type === 'refreshConflicts' || message.type === 'abortOperation') {
           this.post({
             type: 'error',
             payload: { message: errorMessage, source: message.type },

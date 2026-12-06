@@ -463,6 +463,61 @@ describe('App — conflict banner', () => {
     expect(types).toContain('continueOperation');
   });
 
+  it('keeps the banner until the extension reports the outcome', async () => {
+    const { container } = render(App);
+    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
+    await waitFor(() => container.querySelector('.conflict-banner'));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
+    const types = () => globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
+    // No optimistic dismissal or success toast on click.
+    expect(types()).toEqual(['continueOperation']);
+    expect(container.querySelector('.conflict-banner')).not.toBeNull();
+    const btn = container.querySelector<HTMLButtonElement>('.conflict-actions .success')!;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-busy')).toBe('true');
+    // A double click while waiting must not continue twice.
+    await fireEvent.click(btn);
+    expect(types().filter(x => x === 'continueOperation')).toHaveLength(1);
+
+    postMsg('operationComplete', { operation: 'continue', success: true });
+    await waitFor(() => expect(types()).toContain('showNotification'));
+  });
+
+  it('re-enables the banner when continuing fails', async () => {
+    const { container } = render(App);
+    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
+    await waitFor(() => container.querySelector('.conflict-banner'));
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
+    globalThis.__postedMessages = [];
+    postMsg('error', { message: 'hook failed', source: 'continueOperation' });
+    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!.disabled).toBe(false));
+    expect(container.querySelector('.conflict-banner')).not.toBeNull();
+    expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'showNotification')).toBe(false);
+  });
+
+  it('keeps the banner after confirming abort until the extension reports the outcome', async () => {
+    const { container } = render(App);
+    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    await waitFor(() => container.querySelector('.conflict-banner'));
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!);
+    const confirm = await waitFor(() => {
+      const btn = document.querySelector<HTMLButtonElement>('.form-actions .danger-btn');
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    globalThis.__postedMessages = [];
+    await fireEvent.click(confirm);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toEqual(['abortOperation']);
+    expect(container.querySelector('.conflict-banner')).not.toBeNull();
+    const abortBtn = container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!;
+    expect(abortBtn.disabled).toBe(true);
+    expect(abortBtn.getAttribute('aria-busy')).toBe('true');
+
+    postMsg('error', { message: 'could not abort', source: 'abortOperation' });
+    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!.disabled).toBe(false));
+  });
+
   it('clicking a conflict file opens it via openConflictFile', async () => {
     const { container } = render(App);
     postMsg('conflictData', {
@@ -535,6 +590,17 @@ describe('App — rebase pause banner', () => {
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'continueOperation'
     )).toBe(true);
+  });
+
+  it('abort keeps the pause banner busy until the extension reports the outcome', async () => {
+    const { container } = render(App);
+    postMsg('operationPaused', { operation: 'rebase' });
+    await waitFor(() => container.querySelector('.rebase-pause-banner'));
+    const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
+    await fireEvent.click(btns[1]); // abort
+    expect(container.querySelector('.rebase-pause-banner')).not.toBeNull();
+    expect(btns[0].disabled).toBe(true);
+    expect(btns[1].getAttribute('aria-busy')).toBe('true');
   });
 
   it('abort button posts abortOperation and hides the banner', async () => {
