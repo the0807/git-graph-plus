@@ -1097,7 +1097,7 @@
                   {@render renderUncommittedTree(stagedTree, [], true)}
                 {/if}
               {:else}
-                <div class="empty-state-text">No staged changes</div>
+                <div class="empty-state-text">{t('details.noStaged')}</div>
               {/if}
             {:else}
               {#if uncommittedFiles.unstaged.length > 0}
@@ -1109,7 +1109,7 @@
                   {@render renderUncommittedTree(unstagedTree, [], false)}
                 {/if}
               {:else}
-                <div class="empty-state-text">No unstaged changes</div>
+                <div class="empty-state-text">{t('details.noUnstaged')}</div>
               {/if}
             {/if}
           {:else if activeHash !== 'UNCOMMITTED'}
@@ -1157,7 +1157,7 @@
                   vscode.postMessage({ type: 'openDiff', payload: { file: node.path } });
                 }
               }}
-              use:tooltip={"Double-click to open in editor"}
+              use:tooltip={t('details.dblClickToOpen')}
               oncontextmenu={(e) => {
                 e.preventDefault();
                 contextMenuRowKey = node.path;

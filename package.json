@@ -219,7 +219,7 @@
     "viewsWelcome": [
       {
         "view": "gitGraphPlus.branches",
-        "contents": "No git repository found.\n[Open Folder](command:vscode.openFolder)"
+        "contents": "%viewsWelcome.noRepo%"
       }
     ],
     "menus": {

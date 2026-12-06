@@ -605,6 +605,13 @@ export const ko: Record<string, string> = {
   // Common
   'common.cancel': '취소',
   'common.close': '닫기',
+  'common.closeEsc': '닫기 (Esc)',
+  'common.loading': '불러오는 중…',
+  'repo.fallbackName': '레포지토리',
+  'details.noStaged': 'Staged 변경 사항 없음',
+  'details.noUnstaged': 'Unstaged 변경 사항 없음',
+  'details.dblClickToOpen': '더블클릭하여 에디터에서 열기',
+  'imageDiff.noImage': '이미지 없음',
   'common.dismiss': '닫기',
   'common.error': '오류',
 

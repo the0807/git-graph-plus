@@ -32,5 +32,6 @@
   "config.category.appearance": "그래프 - 모양",
   "config.category.dates": "날짜",
   "config.category.commits": "커밋 메시지 및 상세",
-  "config.category.defaults": "대화상자 기본값"
+  "config.category.defaults": "대화상자 기본값",
+  "viewsWelcome.noRepo": "Git 레포지토리를 찾을 수 없습니다.\n[폴더 열기](command:vscode.openFolder)"
 }

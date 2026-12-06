@@ -32,5 +32,6 @@
   "config.category.appearance": "Graph - Appearance",
   "config.category.dates": "Dates",
   "config.category.commits": "Commit Messages & Details",
-  "config.category.defaults": "Dialog Defaults"
+  "config.category.defaults": "Dialog Defaults",
+  "viewsWelcome.noRepo": "No git repository found.\n[Open Folder](command:vscode.openFolder)"
 }

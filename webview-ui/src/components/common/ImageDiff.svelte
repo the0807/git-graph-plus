@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { t } from '../../lib/i18n/index.svelte';
 
   interface Props {
     file: string;
@@ -128,7 +129,7 @@
             {/if}
           </div>
         {:else}
-          <div class="no-image">No image</div>
+          <div class="no-image">{t('imageDiff.noImage')}</div>
         {/if}
       </div>
       <div class="sbs-panel">
@@ -141,7 +142,7 @@
             {/if}
           </div>
         {:else}
-          <div class="no-image">No image</div>
+          <div class="no-image">{t('imageDiff.noImage')}</div>
         {/if}
       </div>
     </div>

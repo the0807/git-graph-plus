@@ -224,7 +224,7 @@
           'codicon-repo'
         } repo-icon"></i>
         <span class="repo-name">
-          {activeRepoInfo?.name ?? 'Repository'}
+          {activeRepoInfo?.name ?? t('repo.fallbackName')}
         </span>
         {#if uiStore.repos.length > 1}
           <i class="codicon codicon-chevron-down repo-chevron"></i>
@@ -405,7 +405,7 @@
             </button>
             <div class="flow-submenu">
               {#if !flowStatus}
-                <div class="flow-dropdown-item disabled">Loading...</div>
+                <div class="flow-dropdown-item disabled">{t('common.loading')}</div>
               {:else if !flowStatus.installed}
                 <div class="flow-dropdown-item disabled">{t('flow.notInstalled')}</div>
               {:else if !flowStatus.initialized}

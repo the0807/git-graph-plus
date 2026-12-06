@@ -605,6 +605,13 @@ export const en: Record<string, string> = {
   // Common
   'common.cancel': 'Cancel',
   'common.close': 'Close',
+  'common.closeEsc': 'Close (Esc)',
+  'common.loading': 'Loading…',
+  'repo.fallbackName': 'Repository',
+  'details.noStaged': 'No staged changes',
+  'details.noUnstaged': 'No unstaged changes',
+  'details.dblClickToOpen': 'Double-click to open in editor',
+  'imageDiff.noImage': 'No image',
   'common.dismiss': 'Dismiss',
   'common.error': 'Error',
 

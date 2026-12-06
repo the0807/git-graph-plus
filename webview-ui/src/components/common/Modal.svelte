@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { t } from '../../lib/i18n/index.svelte';
 
   interface Props {
     title: string;
@@ -104,7 +105,7 @@
   >
     <div class="modal-header">
       <span class="modal-title" id={titleId}>{title}</span>
-      <button class="modal-close" onclick={onClose} aria-label="Close" use:tooltip={"Close (Esc)"}><i class="codicon codicon-close"></i></button>
+      <button class="modal-close" onclick={onClose} aria-label={t('common.close')} use:tooltip={t('common.closeEsc')}><i class="codicon codicon-close"></i></button>
     </div>
     <div class="modal-body">
       {@render children()}

@@ -2037,7 +2037,7 @@
     <i class="codicon codicon-search"></i>
     <span class="bisect-indicator-label">{t('bisect.clickGoodPrompt')}</span>
     <span class="bisect-indicator-hash">{bisectBadCommit.substring(0, 7)}</span>
-    <button class="bisect-indicator-cancel" aria-label="Cancel bisect" onclick={() => { bisectBadCommit = null; }}>
+    <button class="bisect-indicator-cancel" aria-label={t('bisect.cancelSelect')} onclick={() => { bisectBadCommit = null; }}>
       <i class="codicon codicon-close"></i>
     </button>
   </div>

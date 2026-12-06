@@ -605,6 +605,13 @@ export const zh: Record<string, string> = {
   // Common
   'common.cancel': '取消',
   'common.close': '关闭',
+  'common.closeEsc': '关闭 (Esc)',
+  'common.loading': '加载中…',
+  'repo.fallbackName': '仓库',
+  'details.noStaged': '没有已暂存的更改',
+  'details.noUnstaged': '没有未暂存的更改',
+  'details.dblClickToOpen': '双击在编辑器中打开',
+  'imageDiff.noImage': '无图像',
   'common.dismiss': '忽略',
   'common.error': '错误',
 

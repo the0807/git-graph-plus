@@ -32,5 +32,6 @@
   "config.category.appearance": "图表 - 外观",
   "config.category.dates": "日期",
   "config.category.commits": "提交消息与详情",
-  "config.category.defaults": "对话框默认值"
+  "config.category.defaults": "对话框默认值",
+  "viewsWelcome.noRepo": "未找到 Git 仓库。\n[打开文件夹](command:vscode.openFolder)"
 }
