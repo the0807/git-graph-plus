@@ -14,7 +14,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 > Staging, committing, and inline blame use VS Code's built-in Source Control. Git Graph+ focuses on everything else.
 
-![Git Graph+](resources/main.png)
+![Git Graph+](resources/main.gif)
 
 ---
 
@@ -39,7 +39,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 ### Commit Graph & History
 
 <p>
-  <img src="resources/simplify.png" width="49%" />
+  <img src="resources/simplify.gif" width="49%" />
   <img src="resources/stats.png" width="49%" />
 </p>
 
@@ -66,11 +66,11 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 ### Branch & Tag Management
 
 <p>
-  <img src="resources/interactively_rebase.png" width="49%" />
+  <img src="resources/interactively_rebase.gif" width="49%" />
   <img src="resources/reset.png" width="49%" />
 </p>
 
-![Drag to Rebase & Merge](resources/drag_rebase.png)
+![Drag to Rebase & Merge](resources/drag_merge.gif)
 
 | Feature                  | Description                                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |

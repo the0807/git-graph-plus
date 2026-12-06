@@ -14,7 +14,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 > 스테이징, 커밋, 인라인 블레임은 VS Code 내장 소스 제어를 사용합니다. Git Graph+는 그 외 모든 것에 집중합니다.
 
-![Git Graph+](resources/main.png)
+![Git Graph+](resources/main.gif)
 
 ---
 
@@ -39,7 +39,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 ### 커밋 그래프 & 히스토리
 
 <p>
-  <img src="resources/simplify.png" width="49%" />
+  <img src="resources/simplify.gif" width="49%" />
   <img src="resources/stats.png" width="49%" />
 </p>
 
@@ -66,11 +66,11 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 ### 브랜치 & 태그 관리
 
 <p>
-  <img src="resources/interactively_rebase.png" width="49%" />
+  <img src="resources/interactively_rebase.gif" width="49%" />
   <img src="resources/reset.png" width="49%" />
 </p>
 
-![Drag to Rebase & Merge](resources/drag_rebase.png)
+![Drag to Rebase & Merge](resources/drag_merge.gif)
 
 | 기능                     | 설명                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------- |
