@@ -33,9 +33,9 @@
 
 ### Bug Fixes
 - **Git Behavior** - Continuing a conflict stages only the conflicted files, aborting a squash keeps unrelated local edits, `.mailmap` is honored, every remote URL form git accepts works, remote names containing `/` resolve, and the push remote follows git's order instead of assuming `origin`.
-- **Push** - Renamed branches push to their same-named upstream and `push.default` is respected.
+- **Push** - Renamed branches push to their same-named upstream, `push.default` is respected, and long branch names in the Push dialog are shortened from the front (`new (…/v1.5)`) so the distinguishing end stays visible.
 - **Merge Commits** - Merge commits are diffed, cherry-picked, and reverted relative to their first parent.
-- **Rebase** - `amend!` commits autosquash like git, matching the oldest target commit and applying the amended message.
+- **Rebase** - `amend!` commits autosquash like git, matching the oldest target commit and applying the amended message; the Interactive Rebase header shows its branch and commit icons inside the badges like other dialogs.
 - **Graph Lines** - Lanes slide left one column per row, so lines no longer bunch up, hook back, or wiggle.
 - **Graph History** - The graph loads correctly when a branch name matches a file path.
 - **Detached HEAD** - Checking out a commit enters detached HEAD (asking only when there are local changes), and a detached HEAD is included in the graph.

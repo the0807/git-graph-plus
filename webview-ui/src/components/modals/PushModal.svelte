@@ -4,6 +4,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { fitPath } from '../../lib/actions/fit-path';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   type ForceMode = 'none' | 'with-lease' | 'force';
@@ -62,11 +63,22 @@
   // new name and retargets the upstream, so show that target, not the old one.
   const upstreamRenamed = $derived(hasUpstream && !!upstreamRemote && upstream !== `${upstreamRemote}/${branchName}`);
 
-  function targetLabel(remote: string): string {
-    if (hasUpstream && remote === upstreamRemote && !upstreamRenamed) return `${upstream} (${t('push.upstreamTag')})`;
+  // The target pill as text around a ref path, so a long path is shortened
+  // from the front ("new (…/v1.5)") while "new (" / " (upstream)" stay whole.
+  function targetParts(remote: string): { pre: string; path: string; post: string } {
+    if (hasUpstream && remote === upstreamRemote && !upstreamRenamed) return { pre: '', path: upstream, post: ` (${t('push.upstreamTag')})` };
     const target = `${remote}/${branchName}`;
-    return remoteBranches.includes(target) ? target : t('push.new', { target });
+    if (remoteBranches.includes(target)) return { pre: '', path: target, post: '' };
+    const [pre, post = ''] = t('push.new', { target: '\u0000' }).split('\u0000');
+    return { pre, path: target, post };
   }
+
+  function targetLabel(remote: string): string {
+    const { pre, path, post } = targetParts(remote);
+    return `${pre}${path}${post}`;
+  }
+
+  const target = $derived(targetParts(selectedRemote));
 </script>
 
 <Modal title={t('push.title')} {onClose}>
@@ -75,10 +87,10 @@
     {#if commit}
       <span use:tooltip={`${commit.abbreviatedHash} ${commit.subject}`} class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commit.abbreviatedHash}</span></span>
     {:else}
-      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text" use:fitPath={branchName}></span></span>
     {/if}
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{targetLabel(selectedRemote)}</span></span>
+    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text" use:fitPath={target.path}></span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
   {#if remotes.length > 1}
     <div class="modal-form-group">
@@ -137,3 +149,16 @@
     <button class="primary" onclick={() => onPush({ forceMode, setUpstream: !commit && !toUpstream && setUpstream, remote: selectedRemote, allTags: !commit && allTags, toUpstream })}>{t('push.push')}</button>
   </div>
 </Modal>
+
+<style>
+  /* "new (" + path + ")": only the path shrinks (fitPath shortens it from the front). */
+  .pill-path {
+    display: inline-flex;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .pill-affix {
+    flex-shrink: 0;
+    white-space: pre;
+  }
+</style>
