@@ -25,20 +25,21 @@
     return /^https?:\/\//i.test(href) ? href : undefined;
   }
 
+  // Marked escapes display text for insertion into an HTML string. This
+  // renderer uses Svelte text nodes instead, so reverse exactly that one
+  // escaping pass; Svelte still keeps the resulting text inert in the DOM.
+  const MARKED_ENTITIES: Record<string, string> = {
+    '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'",
+  };
   function decodeMarkedText(text: string): string {
-    // Marked escapes display text for insertion into an HTML string. This
-    // renderer uses Svelte text nodes instead, so reverse exactly that one
-    // escaping pass; Svelte still keeps the resulting text inert in the DOM.
-    return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => {
-      switch (entity) {
-        case '&amp;': return '&';
-        case '&lt;': return '<';
-        case '&gt;': return '>';
-        case '&quot;': return '"';
-        case '&#39;': return "'";
-        default: return entity;
-      }
-    });
+    return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => MARKED_ENTITIES[entity]);
+  }
+
+  // `<https://...>` autolinks are the one link form whose href marked also
+  // escapes (`&` -> `&amp;`), so the click would open the wrong URL. Regular
+  // `[text](url)` hrefs arrive unescaped and must be left as written.
+  function linkHref(l: Tokens.Link): string {
+    return l.raw.startsWith('<') ? decodeMarkedText(l.href) : l.href;
   }
 </script>
 
@@ -110,7 +111,8 @@
     <br />
   {:else if tok.type === 'link'}
     {@const l = tok as Tokens.Link}
-    <a class="commit-link" href={safeHref(l.href)} use:tooltip={t('graph.openLink')} onclick={(e) => open(e, l.href)}><Self tokens={l.tokens} /></a>
+    {@const href = linkHref(l)}
+    <a class="commit-link" href={safeHref(href)} use:tooltip={t('graph.openLink')} onclick={(e) => open(e, href)}><Self tokens={l.tokens} /></a>
   {:else if tok.type === 'image'}
     {@const img = tok as Tokens.Image}
     <a class="commit-link" href={safeHref(img.href)} use:tooltip={t('graph.openLink')} onclick={(e) => open(e, img.href)}>{img.text ? decodeMarkedText(img.text) : img.href}</a>

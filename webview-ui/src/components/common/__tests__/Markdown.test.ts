@@ -112,6 +112,25 @@ describe('Markdown', () => {
     expect(link.getAttribute('href')).toBe('https://example.com');
   });
 
+  it('opens the real URL for an angle-bracket autolink containing &', () => {
+    const { container } = render(Markdown, { props: { text: '<https://example.com/?a=1&b=2>' } });
+    const link = container.querySelector('a') as HTMLAnchorElement;
+
+    expect(link.textContent).toBe('https://example.com/?a=1&b=2');
+    expect(link.getAttribute('href')).toBe('https://example.com/?a=1&b=2');
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(globalThis.__postedMessages).toContainEqual({
+      data: { type: 'openExternalUrl', payload: { url: 'https://example.com/?a=1&b=2' } },
+    });
+  });
+
+  it('keeps a literal entity in a regular markdown link URL untouched', () => {
+    const { container } = render(Markdown, { props: { text: '[x](https://example.com/?q=&amp;)' } });
+    const link = container.querySelector('a') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('https://example.com/?q=&amp;');
+  });
+
   it('renders an image as a link (CSP blocks external images)', () => {
     const { container } = render(Markdown, { props: { text: '![alt "x"](https://example.com/x.png)' } });
     const link = container.querySelector('a') as HTMLAnchorElement;
