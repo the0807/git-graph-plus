@@ -613,6 +613,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
       </div>
       <div class="conflict-files">
         {#each conflict.files as file}
+          <!-- Separate sibling buttons: a button must not contain another
+               interactive element (screen readers lose it, and Enter on the
+               inner one also fired the outer "open file"). -->
           <div class="conflict-file-row" class:resolved={file.resolved}>
             <button class="conflict-file" onclick={() => vscode.postMessage({ type: 'openConflictFile', payload: { file: file.path } })}>
               {#if file.resolved}
@@ -627,12 +630,16 @@ import AmendModal from './components/modals/AmendModal.svelte';
                   {file.path}
                 {/if}
               </span>
-              {#if !file.resolved}
-                <span class="conflict-stage-hint" onclick={(e) => { e.stopPropagation(); vscode.postMessage({ type: 'stageFile', payload: { file: file.path } }); }} role="button" tabindex={0} onkeydown={(e) => { if (e.key === 'Enter') vscode.postMessage({ type: 'stageFile', payload: { file: file.path } }); }} use:tooltip={t('conflict.markResolved')}>
-                  <i class="codicon codicon-check"></i>
-                </span>
-              {/if}
-              <i class="codicon codicon-go-to-file conflict-open-icon" use:tooltip={t('conflict.openFile')}></i>
+            </button>
+            {#if !file.resolved}
+              <button type="button" class="conflict-stage-hint" aria-label={t('conflict.markResolved')} onclick={() => vscode.postMessage({ type: 'stageFile', payload: { file: file.path } })} use:tooltip={t('conflict.markResolved')}>
+                <i class="codicon codicon-check"></i>
+              </button>
+            {/if}
+            <!-- Mouse shortcut for the same action as the row button; kept out of
+                 the tab order and the accessibility tree to avoid a duplicate. -->
+            <button type="button" class="conflict-open-icon" tabindex="-1" aria-hidden="true" onclick={() => vscode.postMessage({ type: 'openConflictFile', payload: { file: file.path } })} use:tooltip={t('conflict.openFile')}>
+              <i class="codicon codicon-go-to-file"></i>
             </button>
           </div>
         {/each}
@@ -1241,7 +1248,8 @@ import AmendModal from './components/modals/AmendModal.svelte';
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 8px;
+    /* Right padding comes from the row, after the sibling action buttons. */
+    padding: 4px 0 4px 8px;
     background: transparent;
     border: none;
     border-radius: 4px;
@@ -1254,9 +1262,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
     text-align: left;
   }
 
-  .conflict-file:hover {
-    background: rgba(240, 160, 32, 0.08);
-  }
 
   .conflict-file-status {
     font-size: 12px;
@@ -1277,7 +1282,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
   .conflict-file-row {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 8px;
+    padding-right: 8px;
+    border-radius: 4px;
+  }
+
+  .conflict-file-row:hover {
+    background: rgba(240, 160, 32, 0.08);
   }
 
   .conflict-file-row.resolved {
@@ -1288,14 +1299,18 @@ import AmendModal from './components/modals/AmendModal.svelte';
     display: inline-flex;
     opacity: 0;
     padding: 1px 4px;
+    border: none;
     border-radius: 3px;
+    background: transparent;
     color: #4caf50;
     cursor: pointer;
     flex-shrink: 0;
-    font-size: inherit;
+    font-size: 13px;
+    font-family: inherit;
   }
 
-  .conflict-file:hover .conflict-stage-hint {
+  .conflict-file-row:hover .conflict-stage-hint,
+  .conflict-file-row:focus-within .conflict-stage-hint {
     opacity: 1;
   }
 
@@ -1321,13 +1336,19 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   .conflict-open-icon {
+    display: inline-flex;
     opacity: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
     font-size: 14px;
     color: var(--text-secondary);
+    cursor: pointer;
     flex-shrink: 0;
   }
 
-  .conflict-file:hover .conflict-open-icon {
+  .conflict-file-row:hover .conflict-open-icon,
+  .conflict-file-row:focus-within .conflict-open-icon {
     opacity: 1;
   }
 

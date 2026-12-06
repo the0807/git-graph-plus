@@ -548,6 +548,20 @@ describe('App — conflict banner', () => {
     expect((req!.data as { payload: { file: string } }).payload.file).toBe('a.ts');
   });
 
+  it('the resolved hint is its own button, not nested in the open-file button', async () => {
+    const { container } = render(App);
+    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    await waitFor(() => container.querySelector('.conflict-stage-hint'));
+    const hint = container.querySelector<HTMLElement>('.conflict-stage-hint')!;
+    expect(hint.tagName).toBe('BUTTON');
+    expect(hint.closest('.conflict-file')).toBeNull();
+    expect(container.querySelector('.conflict-file button, .conflict-file [role="button"]')).toBeNull();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(hint);
+    const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
+    expect(types).toEqual(['stageFile']);
+  });
+
   it('operationComplete clears the conflict state', async () => {
     // Send conflict, then operationComplete, then a duplicate conflictData
     // with empty files. The banner shouldn't re-appear with the old payload
