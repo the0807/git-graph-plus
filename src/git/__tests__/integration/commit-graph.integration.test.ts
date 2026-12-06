@@ -1,0 +1,88 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { existsSync, statSync, writeFileSync, chmodSync, mkdtempSync, rmSync, utimesSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { GitService } from '../../git-service';
+import { setGitBinaryPath } from '../../git-binary';
+import { TempRepo, commit, createTempRepo, runGit } from './helpers';
+
+describe('GitService.ensureCommitGraph', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+  const graphFile = () => join(repo.path, '.git', 'objects', 'info', 'commit-graph');
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    svc = new GitService(repo.path);
+    commit(repo.path, 'one', { 'a.txt': '1\n' });
+    commit(repo.path, 'two', { 'a.txt': '2\n' });
+  });
+  afterEach(() => {
+    setGitBinaryPath('git');
+    repo.cleanup();
+  });
+
+  it('writes the commit-graph file when there is none', async () => {
+    expect(existsSync(graphFile())).toBe(false);
+    expect(await svc.ensureCommitGraph()).toBe('written');
+    expect(existsSync(graphFile())).toBe(true);
+    // git accepts what was written.
+    runGit(repo.path, ['commit-graph', 'verify']);
+  });
+
+  it('leaves a fresh file alone and rewrites one older than the max age', async () => {
+    await svc.ensureCommitGraph();
+    expect(await svc.ensureCommitGraph()).toBe('up-to-date');
+
+    const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    utimesSync(graphFile(), old, old);
+    expect(await svc.ensureCommitGraph()).toBe('written');
+    expect(statSync(graphFile()).mtimeMs).toBeGreaterThan(old.getTime());
+  });
+
+  it('collapses concurrent calls into one write', async () => {
+    const other = new GitService(repo.path);
+    const [a, b] = await Promise.all([svc.ensureCommitGraph(), other.ensureCommitGraph()]);
+    expect(a).toBe('written');
+    expect(b).toBe('written');
+    const writes = [...svc.getActivityLog(), ...other.getActivityLog()]
+      .filter(e => e.command.startsWith('git commit-graph write'));
+    expect(writes).toHaveLength(1);
+  });
+
+  it('respects core.commitGraph=false and gc.writeCommitGraph=false', async () => {
+    runGit(repo.path, ['config', 'gc.writeCommitGraph', 'no']);
+    expect(await svc.ensureCommitGraph()).toBe('disabled-by-config');
+    runGit(repo.path, ['config', '--unset', 'gc.writeCommitGraph']);
+    runGit(repo.path, ['config', 'core.commitGraph', 'false']);
+    expect(await svc.ensureCommitGraph()).toBe('disabled-by-config');
+    expect(existsSync(graphFile())).toBe(false);
+  });
+
+  it('skips shallow clones', async () => {
+    const tip = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(repo.path, '.git', 'shallow'), `${tip}\n`);
+    expect(await svc.ensureCommitGraph()).toBe('shallow');
+    expect(existsSync(graphFile())).toBe(false);
+  });
+
+  it('does not touch a split chain someone else maintains', async () => {
+    runGit(repo.path, ['commit-graph', 'write', '--reachable', '--split']);
+    expect(await svc.ensureCommitGraph()).toBe('managed-chain');
+    expect(existsSync(graphFile())).toBe(false);
+  });
+
+  it.skipIf(process.platform === 'win32')('does nothing with git older than 2.37.2', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ggp-oldgit-'));
+    const fake = join(dir, 'git');
+    writeFileSync(fake, '#!/bin/sh\necho "git version 2.37.1"\n');
+    chmodSync(fake, 0o755);
+    try {
+      setGitBinaryPath(fake);
+      expect(await svc.ensureCommitGraph()).toBe('old-git');
+      expect(existsSync(graphFile())).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

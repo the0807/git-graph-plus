@@ -177,3 +177,12 @@ export function readDateFormat(): DateFormatSettings {
     locale: typeof locale === 'string' ? locale.trim() : '',
   };
 }
+
+/**
+ * Reads `gitGraphPlus.autoWriteCommitGraph` — whether the graph may write the
+ * repository's commit-graph file in the background so large histories load
+ * fast. On unless explicitly turned off.
+ */
+export function readAutoWriteCommitGraph(): boolean {
+  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoWriteCommitGraph', true) !== false;
+}

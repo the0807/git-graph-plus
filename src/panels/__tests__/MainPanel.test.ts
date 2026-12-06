@@ -56,6 +56,8 @@ const H = vi.hoisted(() => {
     diffFiles: vi.fn(async () => []),
     diffCommits: vi.fn(async () => []),
     diffCommitToWorking: vi.fn(async () => []),
+    ensureCommitGraph: vi.fn(async () => 'up-to-date'),
+    fetch: vi.fn(async () => ''),
   };
   return {
     git,
@@ -201,6 +203,8 @@ beforeEach(() => {
   H.git.diffFiles.mockResolvedValue([]);
   H.git.diffCommits.mockResolvedValue([]);
   H.git.diffCommitToWorking.mockResolvedValue([]);
+  H.git.ensureCommitGraph.mockResolvedValue('up-to-date');
+  H.git.fetch.mockResolvedValue('');
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   // Graph view state is saved on dispose and restored by the next panel; reset
   // it so one test's Simplify/collapse doesn't leak into the next.
@@ -1225,5 +1229,30 @@ describe('MainPanel compare mode loads diffs per file', () => {
     await dispatch({ type: 'getCompareFileDiff', payload: { ref1: 'h', ref2: null, file: 'a.ts' } });
     expect(H.git.diffCommitToWorking).toHaveBeenCalledWith('h', ['a.ts']);
     expect(postedOfType('fileDiffData').at(-1)!.payload!.diff).toBeNull();
+  });
+});
+
+describe('MainPanel commit-graph upkeep', () => {
+  const reopen = () => {
+    (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+    MainPanel.createOrShow(extUri, '/repo');
+  };
+
+  it('writes the commit-graph in the background when the panel opens', () => {
+    expect(H.git.ensureCommitGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks again after a fetch', async () => {
+    H.git.ensureCommitGraph.mockClear();
+    await dispatch({ type: 'fetch', payload: {} });
+    expect(H.git.ensureCommitGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when gitGraphPlus.autoWriteCommitGraph is off', () => {
+    H.config = { autoWriteCommitGraph: false };
+    H.git.ensureCommitGraph.mockClear();
+    reopen();
+    expect(H.git.ensureCommitGraph).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
@@ -394,6 +394,7 @@ export class MainPanel {
 
     // Discover repos (including submodules) once on init
     this.sendRepoList();
+    this.maybeWriteCommitGraph();
   }
 
   public static createOrShow(extensionUri: vscode.Uri, repoPathHint?: string): void {
@@ -496,6 +497,7 @@ export class MainPanel {
 
     MainPanel.onRepoChange?.(newPath);
     this.post({ type: 'repoChanged', payload: { what: 'repo' } });
+    this.maybeWriteCommitGraph();
   }
 
   public async switchRepo(newPath: string): Promise<void> {
@@ -1193,6 +1195,7 @@ export class MainPanel {
             payload: { operation: 'fetch', success: true },
           });
           vscode.window.showInformationMessage(vscode.l10n.t('fetched'));
+          this.maybeWriteCommitGraph();
           await this.refreshAll();
           break;
         }
@@ -1216,6 +1219,7 @@ export class MainPanel {
             payload: { operation: 'pull', success: true },
           });
           vscode.window.showInformationMessage(vscode.l10n.t('pulled'));
+          this.maybeWriteCommitGraph();
           await this.refreshAll();
           break;
         }
@@ -2451,6 +2455,16 @@ export class MainPanel {
         this.refreshAll(next);
       }
     }
+  }
+
+  /**
+   * Write or refresh the commit-graph file in the background (see
+   * GitService.ensureCommitGraph): on open, on repo switch, and after a fetch
+   * or pull brought in new commits. Fire-and-forget; it never surfaces an error.
+   */
+  private maybeWriteCommitGraph(): void {
+    if (!readAutoWriteCommitGraph()) return;
+    void this.gitService.ensureCommitGraph().catch(() => {});
   }
 
   private repoListPending: Promise<void> | null = null;

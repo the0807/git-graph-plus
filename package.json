@@ -500,6 +500,12 @@
             "default": false,
             "markdownDescription": "Also show commits that only the reflog remembers (e.g. the originals left behind by a rebase, amend or reset) in the graph, dimmed. Covers the `HEAD` and local branch reflogs and applies only while no source or branch filter is active. Can also be toggled from the graph's search bar.",
             "order": 5
+          },
+          "gitGraphPlus.autoWriteCommitGraph": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Write the repository's commit-graph file (`git commit-graph write --reachable`) in the background when the graph opens and after a fetch or pull, and refresh it once a day. It is the same index file `git gc` writes by default and only speeds up history loading (about 10x on very large repositories); it never changes history. Needs Git 2.37.2 or newer. Skipped for shallow clones, when `core.commitGraph` or `gc.writeCommitGraph` is `false`, and when a split commit-graph chain (e.g. from `git maintenance`) already exists.",
+            "order": 6
           }
         }
       },
