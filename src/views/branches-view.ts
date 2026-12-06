@@ -184,7 +184,7 @@ class BranchLeafItem extends vscode.TreeItem {
 
 
     if (branch.current) {
-      this.description = 'current';
+      this.description = vscode.l10n.t('branchCurrent');
     }
 
     const badges: string[] = [];
@@ -196,10 +196,12 @@ class BranchLeafItem extends vscode.TreeItem {
 
     this.tooltip = `${branch.name}${branch.upstream ? ` → ${branch.upstream}` : ''}`;
 
+    // A click selects and shows the branch tip in the graph (like stashes);
+    // actions stay on the right-click menu instead of a click-time QuickPick.
     this.command = {
-      command: 'gitGraphPlus.showBranchMenu',
-      title: 'Show Branch Menu',
-      arguments: [{ branch: this.branch }],
+      command: 'gitGraphPlus.showRefInGraph',
+      title: vscode.l10n.t('showInGraph'),
+      arguments: [{ hash: this.branch.hash }],
     };
   }
 }

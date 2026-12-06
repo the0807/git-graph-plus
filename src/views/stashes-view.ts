@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { StashEntry } from '../git/types';
+import { formatRelativeAndAbsolute } from '../utils/relative-date';
 
 export class StashesViewProvider implements vscode.TreeDataProvider<StashItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<StashItem | undefined | void>();
@@ -51,7 +52,9 @@ class StashItem extends vscode.TreeItem {
     this.contextValue = 'stash';
     this.iconPath = new vscode.ThemeIcon('archive');
     this.description = stash.message || '';
-    this.tooltip = `${stash.message}\n${stash.date}`;
+    // Readable date instead of the raw ISO string.
+    const date = formatRelativeAndAbsolute(stash.date, vscode.env.language);
+    this.tooltip = stash.message ? `${stash.message}\n${date}` : date;
 
     this.command = {
       command: 'gitGraphPlus.showStashInGraph',

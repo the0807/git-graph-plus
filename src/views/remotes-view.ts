@@ -107,9 +107,9 @@ class RemoteBranchItem extends vscode.TreeItem {
     this.tooltip = branch.name;
 
     this.command = {
-      command: 'gitGraphPlus.showRemoteBranchMenu',
-      title: 'Show Remote Branch Menu',
-      arguments: [{ branch: this.branch }],
+      command: 'gitGraphPlus.showRefInGraph',
+      title: vscode.l10n.t('showInGraph'),
+      arguments: [{ hash: this.branch.hash }],
     };
   }
 }

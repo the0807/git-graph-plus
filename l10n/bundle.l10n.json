@@ -128,5 +128,7 @@
   "worktreeRemoved": "Worktree removed",
   "gitNotFound": "Git Graph+: Git was not found. Install Git, or set the path to the git executable in the 'git.path' setting.",
   "downloadGit": "Download Git",
-  "openGitPathSetting": "Open git.path Setting"
+  "openGitPathSetting": "Open git.path Setting",
+  "branchCurrent": "current",
+  "showInGraph": "Show in Git Graph+"
 }

@@ -63,7 +63,7 @@ vi.mock('../panels/MainPanel', () => ({
     static onRepoChange: unknown = null;
   },
 }));
-vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} get rootPath() { return '/repo'; } worktreeList() { return Promise.resolve(H.worktreeList); } } }));
+vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} get rootPath() { return '/repo'; } worktreeList() { return Promise.resolve(H.worktreeList); } searchByHash(h: string) { return Promise.resolve(h === 'abc1234' ? { hash: 'abc1234' + 'f'.repeat(33) } : null); } } }));
 vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
 const viewStub = () => ({ ViewProvider: undefined });
 vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } getCurrentItem() { return null; } } }));
@@ -233,6 +233,35 @@ describe('isInsideGitCheckout', () => {
     expect(isInsideGitCheckout(root)).toBe(true);
     expect(isInsideGitCheckout(nodePath.join(root, 'src', 'deep'))).toBe(true);
     expect(isInsideGitCheckout(nodePath.resolve('/work/other'))).toBe(false);
+  });
+});
+
+describe('gitGraphPlus.showRefInGraph', () => {
+  it('reveals the full commit hash of the clicked branch/tag', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    const ctx = makeContext();
+    activate(ctx);
+    const { MainPanel } = await import('../panels/MainPanel');
+    vi.mocked(MainPanel.revealInGraph).mockClear();
+
+    await H.commandHandlers['gitGraphPlus.showRefInGraph']({ hash: 'abc1234' });
+
+    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'abc1234' + 'f'.repeat(33));
+  });
+
+  it('falls back to the short hash when it cannot be resolved, and ignores a missing hash', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    const ctx = makeContext();
+    activate(ctx);
+    const { MainPanel } = await import('../panels/MainPanel');
+    vi.mocked(MainPanel.revealInGraph).mockClear();
+
+    await H.commandHandlers['gitGraphPlus.showRefInGraph']({ hash: 'deadbee' });
+    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'deadbee');
+
+    vi.mocked(MainPanel.revealInGraph).mockClear();
+    await H.commandHandlers['gitGraphPlus.showRefInGraph']({});
+    expect(MainPanel.revealInGraph).not.toHaveBeenCalled();
   });
 });
 

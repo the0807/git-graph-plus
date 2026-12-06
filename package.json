@@ -122,11 +122,6 @@
         "icon": "$(git-merge)"
       },
       {
-        "command": "gitGraphPlus.showRemoteBranchMenu",
-        "title": "%command.checkoutRemoteBranch%",
-        "icon": "$(git-branch)"
-      },
-      {
         "command": "gitGraphPlus.checkoutRemoteBranch",
         "title": "Checkout Remote Branch",
         "icon": "$(arrow-right)"
@@ -321,7 +316,7 @@
         },
         {
           "command": "gitGraphPlus.renameBranch",
-          "when": "view == gitGraphPlus.branches && viewItem == branch",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(-current)?$/",
           "group": "1_branch@3"
         },
         {

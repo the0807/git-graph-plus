@@ -128,5 +128,7 @@
   "worktreeRemoved": "Worktree가 제거되었습니다",
   "gitNotFound": "Git Graph+: Git을 찾을 수 없습니다. Git을 설치하거나 'git.path' 설정에 git 실행 파일 경로를 지정하세요.",
   "downloadGit": "Git 다운로드",
-  "openGitPathSetting": "git.path 설정 열기"
+  "openGitPathSetting": "git.path 설정 열기",
+  "branchCurrent": "현재",
+  "showInGraph": "Git Graph+에서 보기"
 }

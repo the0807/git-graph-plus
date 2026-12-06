@@ -27,6 +27,7 @@ vi.mock('vscode', () => {
     commands: { executeCommand: vi.fn() },
     StatusBarAlignment: { Left: 1, Right: 2 },
     l10n: { t: (s: string) => s },
+    env: { language: 'en' },
     window: {
       createStatusBarItem: vi.fn(() => ({
         text: '', command: '', tooltip: '', show: vi.fn(), dispose: vi.fn(),
@@ -90,7 +91,11 @@ describe('BranchesViewProvider', () => {
     const [item] = await p.getChildren();
     expect(item.contextValue).toBe('branch-current');
     expect(themeId(item)).toBe('check');
-    expect(item.description).toBe('current ↑2 ↓1');
+    // l10n is mocked to return the key.
+    expect(item.description).toBe('branchCurrent ↑2 ↓1');
+    // A click shows the branch in the graph instead of popping a QuickPick.
+    expect(item.command?.command).toBe('gitGraphPlus.showRefInGraph');
+    expect(item.command?.arguments).toEqual([{ hash: 'h'.repeat(40) }]);
     expect(p.getCurrentItem()?.label).toBe('main');
     // setContext is pushed so the sidebar shows Push vs Publish correctly.
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('setContext', 'gitGraphPlus.currentBranchHasUpstream', true);
@@ -148,12 +153,13 @@ describe('RemotesViewProvider', () => {
 });
 
 describe('TagsViewProvider', () => {
-  it('maps tags to items with short-hash description and a menu command', async () => {
+  it('maps tags to items with short-hash description and a show-in-graph click', async () => {
     const tags: TagInfo[] = [{ name: 'v1.0', hash: 'abcdef1234567890', isAnnotated: true, message: 'release' }];
     const items = await new TagsViewProvider(mockSvc({ tags })).getChildren();
     expect(items[0].label).toBe('v1.0');
     expect(items[0].description).toBe('abcdef1');
-    expect(items[0].command?.command).toBe('gitGraphPlus.showTagMenu');
+    expect(items[0].command?.command).toBe('gitGraphPlus.showRefInGraph');
+    expect(items[0].command?.arguments).toEqual([{ hash: 'abcdef1234567890' }]);
     expect(themeId(items[0])).toBe('tag');
   });
 });
@@ -166,6 +172,15 @@ describe('StashesViewProvider', () => {
     expect(items[0].description).toBe('WIP');
     expect(items[0].command?.command).toBe('gitGraphPlus.showStashInGraph');
     expect(items[0].command?.arguments).toEqual([{ stash: stashList[0], index: 0 }]);
+  });
+
+  it('shows a readable date in the tooltip, not the raw ISO string', async () => {
+    const stashList: StashEntry[] = [{ index: 0, message: 'WIP', date: '2024-01-15T10:00:00+09:00', hash: 'abc123' }];
+    const items = await new StashesViewProvider(mockSvc({ stashList })).getChildren();
+    const tip = String(items[0].tooltip);
+    expect(tip.startsWith('WIP\n')).toBe(true);
+    expect(tip).not.toContain('2024-01-15T10:00:00');
+    expect(tip).toContain('2024');
   });
 });
 

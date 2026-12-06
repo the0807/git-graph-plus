@@ -54,9 +54,9 @@ class TagItem extends vscode.TreeItem {
     this.tooltip = tag.message ? `${tag.name}: ${tag.message}` : tag.name;
 
     this.command = {
-      command: 'gitGraphPlus.showTagMenu',
-      title: 'Show Tag Menu',
-      arguments: [{ tag: this.tag }],
+      command: 'gitGraphPlus.showRefInGraph',
+      title: vscode.l10n.t('showInGraph'),
+      arguments: [{ hash: this.tag.hash }],
     };
   }
 }

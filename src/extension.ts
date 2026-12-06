@@ -568,59 +568,15 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showInformationMessage(`Pruned worktrees`);
       }).catch((err: Error) => vscode.window.showErrorMessage(err.message));
     }),
-    vscode.commands.registerCommand('gitGraphPlus.showRemoteBranchMenu', (branchItem) => {
-      const branch = branchItem?.branch;
-      if (branch) {
-        const remote = branch.name.split('/')[0];
-        const branchName = branch.name.split('/').slice(1).join('/');
-        vscode.window.showQuickPick([
-          { label: `Checkout as local branch...`, id: 'checkout' },
-          { label: `Delete remote branch ${branch.name}`, id: 'delete' },
-        ]).then(selected => {
-          if (selected?.id === 'delete') {
-            MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteRemoteBranch', remote, name: branchName });
-          } else if (selected?.id === 'checkout') {
-            const localName = branchName;
-            MainPanel.showModalWithPanel(context.extensionUri, { modal: 'checkoutRemote', remoteName: branch.name, localName });
-          }
-        });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.showBranchMenu', (branchItem) => {
-      const branch = branchItem?.branch;
-      if (branch) {
-        vscode.window.showQuickPick([
-          { label: `Checkout ${branch.name}`, id: 'checkout' },
-          { label: `Merge into current branch...`, id: 'merge' },
-          { label: `Rename ${branch.name}...`, id: 'rename' },
-          { label: `Delete ${branch.name}...`, id: 'delete' },
-        ]).then(selected => {
-          if (!selected) return;
-          switch (selected.id) {
-            case 'checkout': vscode.commands.executeCommand('gitGraphPlus.checkoutBranch', branchItem); break;
-            case 'merge': vscode.commands.executeCommand('gitGraphPlus.mergeBranch', branchItem); break;
-            case 'rename': vscode.commands.executeCommand('gitGraphPlus.renameBranch', branchItem); break;
-            case 'delete': vscode.commands.executeCommand('gitGraphPlus.deleteBranch', branchItem); break;
-          }
-        });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.showTagMenu', (tagItem) => {
-      const tag = tagItem?.tag;
-      if (tag) {
-        vscode.window.showQuickPick([
-          { label: `Push ${tag.name} to remote`, id: 'push' },
-          { label: `Delete tag ${tag.name}`, id: 'delete' },
-          { label: `Delete remote tag ${tag.name}`, id: 'deleteRemote' },
-        ]).then(selected => {
-          if (!selected) return;
-          switch (selected.id) {
-            case 'push': vscode.commands.executeCommand('gitGraphPlus.pushTag', tagItem); break;
-            case 'delete': vscode.commands.executeCommand('gitGraphPlus.deleteTag', tagItem); break;
-            case 'deleteRemote': vscode.commands.executeCommand('gitGraphPlus.deleteRemoteTag', tagItem); break;
-          }
-        });
-      }
+    // Sidebar branch/remote branch/tag click: show its commit in the graph.
+    // Tree data carries abbreviated hashes; resolve the full one so a commit
+    // already in the loaded log is selected in place rather than pinned.
+    vscode.commands.registerCommand('gitGraphPlus.showRefInGraph', async (arg?: { hash?: string }) => {
+      const short = arg?.hash;
+      if (!short) return;
+      const repoPath = activeRepoPath;
+      const found = await activeGitService.searchByHash(short).catch(() => null);
+      MainPanel.revealInGraph(context.extensionUri, repoPath, found?.hash ?? short);
     }),
     // Sidebar stash click: open the stash in the graph with its changes shown.
     // Apply/Pop/Drop stay on the item's right-click menu.

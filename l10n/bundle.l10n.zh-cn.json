@@ -128,5 +128,7 @@
   "worktreeRemoved": "工作树已移除",
   "gitNotFound": "Git Graph+: 未找到 Git。请安装 Git，或在 'git.path' 设置中指定 git 可执行文件的路径。",
   "downloadGit": "下载 Git",
-  "openGitPathSetting": "打开 git.path 设置"
+  "openGitPathSetting": "打开 git.path 设置",
+  "branchCurrent": "当前",
+  "showInGraph": "在 Git Graph+ 中显示"
 }
