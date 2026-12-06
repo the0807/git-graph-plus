@@ -53,8 +53,11 @@ jobs:
       - name: Install webview dependencies
         run: cd webview-ui && npm ci
 
-      - name: Type check (extension)
+      - name: Lint
         run: npm run lint
+
+      - name: Type check (extension)
+        run: npm run typecheck
 
       - name: Type check (webview)
         run: cd webview-ui && npm run check

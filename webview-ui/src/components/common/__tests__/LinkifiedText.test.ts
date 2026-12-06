@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render } from '@testing-library/svelte';
 import LinkifiedText from '../LinkifiedText.svelte';
 import { commitLinkRulesStore } from '../../../lib/stores/commit-link-rules.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';

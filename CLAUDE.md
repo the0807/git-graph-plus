@@ -22,8 +22,11 @@ npm run dev
 npm run build:extension    # esbuild bundles src/extension.ts → dist/extension.js
 npm run build:webview      # vite builds webview-ui → webview-ui/dist
 
+# Lint (ESLint: typescript-eslint + eslint-plugin-svelte recommended, both projects)
+npm run lint
+
 # Type checking (no emit)
-npm run lint               # runs tsc --noEmit on the extension
+npm run typecheck          # runs tsc --noEmit on the extension
 
 # Webview type checking
 cd webview-ui && npm run check   # runs svelte-check

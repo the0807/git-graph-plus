@@ -17,7 +17,7 @@
     onClose: () => void;
   }
 
-  let { branches, currentBranch, base, onConfirm, onClose }: Props = $props();
+  let { branches, currentBranch, onConfirm, onClose }: Props = $props();
 
   // The modal mounts fresh per open with a fixed `branches` list, so capturing
   // the initial value is intentional (untrack documents that to svelte-check).

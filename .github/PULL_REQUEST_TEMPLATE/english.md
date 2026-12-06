@@ -41,7 +41,7 @@ Check all that apply.
 Describe how you verified the changes.
 
 - [ ] `npm test` passed
-- [ ] `npm run lint` passed
+- [ ] `npm run lint` and `npm run typecheck` passed
 - [ ] Manually tested via VS Code Extension Host
 - [ ] Verified in both dark and light themes (if UI was changed)
 

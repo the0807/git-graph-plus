@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { execSync } from 'child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { RepoDiscoveryService } from '../repo-discovery';
 
 /**
@@ -59,7 +59,7 @@ describe('RepoDiscoveryService', () => {
       const repos = await RepoDiscoveryService.discoverRepos([root]);
       const roots = repos.filter(r => r.type === 'root');
       expect(roots).toHaveLength(1);
-      expect(roots[0].name).toBe(require('path').basename(root));
+      expect(roots[0].name).toBe(basename(root));
     });
 
     it('returns empty list when no git repo present and no nested repos', async () => {

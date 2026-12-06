@@ -41,7 +41,7 @@
 변경 사항을 어떻게 검증했는지 작성해주세요.
 
 - [ ] `npm test` 통과
-- [ ] `npm run lint` 통과
+- [ ] `npm run lint`, `npm run typecheck` 통과
 - [ ] VS Code에서 Extension Host로 직접 실행 확인
 - [ ] 다크/라이트 테마 모두 확인 (UI 변경 시)
 

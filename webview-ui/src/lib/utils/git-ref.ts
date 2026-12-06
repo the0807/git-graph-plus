@@ -30,7 +30,7 @@ export function validateGitRefName(name: string): string | null {
   if (name === '@') { return 'gitRef.atOnly'; }
   // eslint-disable-next-line no-control-regex
   if (/[\x00-\x1f\x7f\s]/.test(name)) { return 'gitRef.whitespaceOrControl'; }
-  if (/[\^~:?*\[\\]/.test(name)) { return 'gitRef.forbiddenChars'; }
+  if (/[\^~:?*[\\]/.test(name)) { return 'gitRef.forbiddenChars'; }
   if (name.includes('..') || name.includes('@{')) { return 'gitRef.forbiddenSequence'; }
   if (name.startsWith('-') || name.startsWith('.') || name.startsWith('/')) { return 'gitRef.badStart'; }
   if (name.endsWith('.') || name.endsWith('/') || name.endsWith('.lock')) { return 'gitRef.badEnd'; }

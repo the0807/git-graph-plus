@@ -222,7 +222,7 @@ export function activate(context: vscode.ExtensionContext) {
       // Re-inject environment if needed
       if (builtinGit && builtinGit.exports) {
         try {
-          const env = (builtinGit.exports as any).getAPI(1)?.git?.env;
+          const env = (builtinGit.exports as { getAPI(version: 1): { git?: { env?: Record<string, string> } } | undefined }).getAPI(1)?.git?.env;
           if (env) { activeGitService.setExtraEnv(env); }
         } catch { /* ignore */ }
       }

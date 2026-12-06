@@ -235,7 +235,7 @@
   // Reset the toggle whenever the diff prop changes, so opening a new large
   // diff starts collapsed even if the previous one was expanded.
   $effect(() => {
-    diff;
+    void diff;
     showFullDiff = false;
     lineSel = null;
   });

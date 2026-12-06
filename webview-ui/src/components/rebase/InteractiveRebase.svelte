@@ -14,7 +14,7 @@
     onClose: () => void;
   }
 
-  let { base, branchName = 'HEAD', baseSubject = '', onClose }: Props = $props();
+  let { base, branchName = 'HEAD', onClose }: Props = $props();
 
   const vscode = getVsCodeApi();
 

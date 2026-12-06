@@ -79,7 +79,7 @@ export function formatGitError(stderr: string): string {
   // Collect tab-indented file lines immediately following the error
   const files: string[] = [];
   for (let i = firstErrorIdx + 1; i < rawLines.length; i++) {
-    if (/^\t|^    /.test(rawLines[i])) {
+    if (/^(\t| {4})/.test(rawLines[i])) {
       files.push(rawLines[i].trim());
     } else {
       break;

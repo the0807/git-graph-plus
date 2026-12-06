@@ -1220,7 +1220,7 @@ export class GitService {
     // non-ASCII paths), core.quotePath=false (literal paths), extraEnv (proxy/
     // SSH), and memory cap. merge-tree exits non-zero on conflict/error, which
     // exec surfaces as a GitError carrying stdout/stderr/exitCode.
-    let stdout = '';
+    let stdout: string;
     let stderr = '';
     let code: number | null = 0;
     try {

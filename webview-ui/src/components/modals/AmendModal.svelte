@@ -16,7 +16,7 @@
     onAmend: (opts: { message?: string; keepMessage: boolean; resetDate: boolean; resetAuthor: boolean; only: boolean; pushAfter: boolean }) => void;
   }
 
-  let { hash, subject, message, isPushed, onClose, onAmend }: Props = $props();
+  let { hash, message, isPushed, onClose, onAmend }: Props = $props();
   let pushAfter = $state(defaultsStore.current.amend.pushAfter);
 
   // Independent options; "keep message" defaults on (message field read-only).

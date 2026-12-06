@@ -15,7 +15,7 @@
     onCreate: (name: string, startPoint: string, checkout: boolean, publish: boolean) => void;
   }
 
-  let { startPoint: initialStartPoint, subject, editableStartPoint = false, onClose, onCreate }: Props = $props();
+  let { startPoint: initialStartPoint, editableStartPoint = false, onClose, onCreate }: Props = $props();
   let name = $state('');
   // svelte-ignore state_referenced_locally
   let startPoint = $state(initialStartPoint);

@@ -372,7 +372,6 @@
         {@const action = parseAction(entry.message)}
         {@const displayMsg = getDisplayMessage(entry.message)}
         {@const idxLabel = entry.selector.match(/\{(\d+)\}/)?.[1] ?? '0'}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="reflog-row"
           class:dangling={entry.dangling}

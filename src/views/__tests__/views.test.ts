@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 // The sidebar TreeDataProviders are vscode-bound but their real work — mapping
 // git data into a sorted/grouped tree of TreeItems — is plain logic. A small

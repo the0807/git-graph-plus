@@ -152,7 +152,6 @@
           <span class="swipe-label-text">Before</span>
           <span class="swipe-label-text">After</span>
         </div>
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="swipe-container" bind:this={swipeContainerEl}>
           {#if newImage}
             <img src={newImage} alt="After" class="swipe-image swipe-new" />

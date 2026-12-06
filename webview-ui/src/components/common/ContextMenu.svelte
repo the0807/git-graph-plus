@@ -1,8 +1,5 @@
-<script lang="ts">
-  import { onMount } from 'svelte';
-  import { suppressTooltips } from '../../lib/actions/tooltip';
-
-  interface MenuItem {
+<script lang="ts" module>
+  export interface MenuItem {
     label: string;
     icon?: string;
     action: () => void;
@@ -11,6 +8,11 @@
     separator?: boolean;
     children?: MenuItem[];
   }
+</script>
+
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { suppressTooltips } from '../../lib/actions/tooltip';
 
   interface Props {
     x: number;

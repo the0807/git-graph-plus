@@ -166,8 +166,6 @@ describe('GitService', () => {
   describe('activity log truncation', () => {
     it('truncates long command strings in activity log', async () => {
       const longArg = 'x'.repeat(1000);
-      // Call exec directly to test activity log recording
-      const origExec = (service as any).exec.bind(service);
       // We can't easily test the real exec without spawning git,
       // so we verify the truncation logic inline
       const command = `git checkout ${longArg}`;

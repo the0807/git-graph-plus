@@ -14,7 +14,7 @@ export class FileWatcher implements vscode.Disposable {
   private commonDir: string;
 
   constructor(
-    private repoPath: string,
+    repoPath: string,
     private onChange: (what: string) => void
   ) {
     const resolved = resolveGitDirs(repoPath);

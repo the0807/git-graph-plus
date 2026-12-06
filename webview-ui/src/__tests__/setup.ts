@@ -9,7 +9,6 @@
 
 interface PostedMessage { data: unknown; }
 declare global {
-  // eslint-disable-next-line no-var
   var __postedMessages: PostedMessage[];
   function acquireVsCodeApi(): { postMessage(msg: unknown): void; getState(): unknown; setState(s: unknown): void };
 }

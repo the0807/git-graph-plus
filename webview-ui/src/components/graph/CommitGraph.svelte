@@ -13,6 +13,7 @@
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import ContextMenu from '../common/ContextMenu.svelte';
+  import type { MenuItem } from '../common/ContextMenu.svelte';
   import InteractiveRebase from '../rebase/InteractiveRebase.svelte';
   import PullAfterCheckoutModal from '../modals/PullAfterCheckoutModal.svelte';
   import FastForwardModal from '../modals/FastForwardModal.svelte';
@@ -26,7 +27,7 @@
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import type { Commit, CommitGraphData, GraphStyle } from '../../lib/types';
+  import type { Commit, GraphStyle } from '../../lib/types';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getSquashChain } from '../../lib/utils/squash';
   import { chainBranches } from '../../lib/utils/branchChain';
@@ -112,7 +113,7 @@
 
   const vscode = getVsCodeApi();
 
-  let contextMenu = $state<{ x: number; y: number; items: any[] } | null>(null);
+  let contextMenu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let contextMenuHash = $state<string | null>(null);
   let dragSourceBranch = $state<string | null>(null);
   let dragOverBranch = $state<string | null>(null);
@@ -244,7 +245,6 @@
   });
   let showResetModal = $state(false);
   let resetTarget = $state('');
-  let resetMode = $state<'soft' | 'mixed' | 'hard'>('mixed');
 
   // Confirmation modals
   let showRebaseModal = $state(false);
@@ -303,7 +303,6 @@
   let fastForwardLocalBranch = $state('');
   let fastForwardRemote = $state('');
 
-  let pendingCheckoutPullAfter = $state(false);
   let pendingCheckoutDirtyPayload: Record<string, boolean> = {};
 
   let showWorktreeBlockedModal = $state(false);
@@ -349,7 +348,6 @@
         return;
       }
     }
-    pendingCheckoutPullAfter = pullAfter;
     // If dirtyPayload already resolved (from commit modal), skip dirty check
     if (Object.keys(dirtyPayload).length > 0) {
       vscode.postMessage({ type: 'checkout', payload: { ref, pullAfter, ...dirtyPayload } });
@@ -529,8 +527,8 @@
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present.
   $effect(() => {
-    commitStore.commits;
-    uiStore.activeRepo;
+    void commitStore.commits;
+    void uiStore.activeRepo;
     navPath = [];
   });
 
@@ -949,7 +947,7 @@
         .filter(c => c.hash !== 'UNCOMMITTED' && sel.includes(c.hash))
         .map(c => c.hash)
         .reverse();
-      const multiItems: any[] = [];
+      const multiItems: MenuItem[] = [];
 
       // Toggle the bottom panel showing the comparison of the selected commits.
       multiItems.push({
@@ -1000,7 +998,7 @@
       return;
     }
 
-    const items: any[] = [];
+    const items: MenuItem[] = [];
 
     // ── Ref submenus ──
     const refs = commit.refs.filter(r => {
@@ -1199,11 +1197,11 @@
 
     // Groups are collected separately, then joined with separators at the end.
     // Each non-empty group gets a separator before it (after the refs block).
-    const groups: any[][] = [];
+    const groups: MenuItem[][] = [];
 
     if (!isStashCommit) {
       // ── Create ──
-      const createGroup: any[] = [
+      const createGroup: MenuItem[] = [
         { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(commit.hash, commit.subject); } },
         { label: t('graph.newTag'),           action: () => { modalStore.openCreateTag(commit.hash, commit.subject); } },
       ];
@@ -1217,7 +1215,7 @@
       groups.push(createGroup);
 
       // ── Branch / tag operations (merge, rebase, interactive rebase) ──
-      const branchOps: any[] = [];
+      const branchOps: MenuItem[] = [];
       const hasBranchOrTag = commit.refs.some(r => r.type === 'head' || r.type === 'branch' || r.type === 'remote-branch' || r.type === 'tag');
       if (hasBranchOrTag) {
         const localRef  = commit.refs.find(r => r.type === 'head' || r.type === 'branch');
@@ -1241,7 +1239,7 @@
 
       // ── Push up to here / Reset ──
       const isHead = commit.refs.some(r => r.type === 'head');
-      const pushResetGroup: any[] = [];
+      const pushResetGroup: MenuItem[] = [];
       // Push up to here: any unpushed commit of the current branch. On HEAD that
       // is the whole branch, so it opens the plain Push (upstream/tags options
       // included); below HEAD it pushes only up to the commit. The modal
@@ -1256,7 +1254,7 @@
         });
       }
       if (!isHead) {
-        pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; resetMode = 'mixed'; showResetModal = true; } });
+        pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; showResetModal = true; } });
       }
       if (pushResetGroup.length > 0) groups.push(pushResetGroup);
 
@@ -1264,7 +1262,7 @@
       // Amend rewrites HEAD; fixup records a `fixup!` commit against any commit.
       // Both fold the currently-staged changes into an existing commit, so they
       // live together. Amend only applies to HEAD.
-      const modifyOps: any[] = [];
+      const modifyOps: MenuItem[] = [];
       if (isHead) {
         const fullMessage = commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject;
         const cur = branchStore.currentBranch;
@@ -1309,7 +1307,7 @@
       ]);
 
       // ── Compare / Multi-select ──
-      const compareGroup: any[] = [{
+      const compareGroup: MenuItem[] = [{
         label: t('graph.compareToLocal'),
         action: () => {
           uiStore.multiSelectArmed = false;
@@ -1361,7 +1359,7 @@
     // folds, and these would replace it with the normal log, so offer them only
     // unpinned.
     if (!uiStore.pinnedHash) {
-      const foldGroup: any[] = [];
+      const foldGroup: MenuItem[] = [];
       const fold = foldOf(commit.hash);
       if (fold) {
         foldGroup.push({
@@ -1383,7 +1381,7 @@
     // Read-only ways to get this commit's content out: copy identifiers to the
     // clipboard, or export the diff as a `.patch` file. Save Patch is offered
     // for real commits only (not stashes).
-    const copyGroup: any[] = [];
+    const copyGroup: MenuItem[] = [];
     if (!isStashCommit) {
       copyGroup.push({ label: t('graph.savePatch'), action: () => vscode.postMessage({ type: 'saveCommitPatch', payload: { hash: commit.hash } }) });
     }
@@ -1409,7 +1407,7 @@
   // the last commit when there is one.
   function onUncommittedContextMenu(e: MouseEvent) {
     e.preventDefault();
-    const items: any[] = [];
+    const items: MenuItem[] = [];
 
     // Stash is always available: the row only renders when there are uncommitted
     // changes to stash.
@@ -1714,7 +1712,6 @@
         {#each visibleCommits as { commit, index } (commit.hash)}
           {@const dot = displayDots[index]}
           {@const nodeColor = dot ? resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride) : '#888'}
-          {@const isRemoteTip = dot?.remoteTip ?? false}
           <div
             class="commit-row"
             class:hovered={hoveredHash === commit.hash}

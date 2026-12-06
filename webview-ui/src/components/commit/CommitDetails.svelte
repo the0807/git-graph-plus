@@ -26,6 +26,7 @@
   import FileDiffView from './FileDiffView.svelte';
   import type { ReverseTarget } from './FileDiffView.svelte';
   import ContextMenu from '../common/ContextMenu.svelte';
+  import type { MenuItem } from '../common/ContextMenu.svelte';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
@@ -100,7 +101,7 @@
     const email = commit?.committer?.email ?? '';
     return (name || email) ? `${name} <${email}>`.trim() : '';
   }
-  let fileContextMenu = $state<{ x: number; y: number; items: any[]; compact?: boolean } | null>(null);
+  let fileContextMenu = $state<{ x: number; y: number; items: MenuItem[]; compact?: boolean } | null>(null);
   // The row a context menu is currently open on, so it stays outlined (like the
   // commit graph's right-click highlight) until the menu closes. Same key scheme
   // as `selected`: `${staged|unstaged}:path` for uncommitted rows, plain path otherwise.
@@ -895,7 +896,7 @@
                 <span class="meta-label">{t('details.signature')}</span>
                 <span class="meta-value sig-value">
                   <span class="sig-detail">
-                    {#if who}{who}{/if}{#if signature.keyId}{@const keyLabel = signature.keyId.startsWith('SHA256:') ? 'SSH Key' : 'GPG Key ID'}{#if who}{' '}{/if}({keyLabel}: <span class="mono">{signature.keyId}</span>){/if}
+                    {#if who}{who}{/if}{#if signature.keyId}{@const keyLabel = signature.keyId.startsWith('SHA256:') ? 'SSH Key' : 'GPG Key ID'}{#if who}{' ' /* a bare space here would be trimmed */}{/if}({keyLabel}: <span class="mono">{signature.keyId}</span>){/if}
                   </span>
                 </span>
               </div>

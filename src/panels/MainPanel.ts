@@ -518,14 +518,14 @@ export class MainPanel {
     await this.refreshAll();
   }
 
-  public postShowModal(payload: { modal: string; [key: string]: any }): void {
+  public postShowModal(payload: { modal: string; [key: string]: unknown }): void {
     this.panel.reveal();
     this.post({ type: 'showModal', payload });
   }
 
-  private static pendingModal: { modal: string; [key: string]: any } | null = null;
+  private static pendingModal: { modal: string; [key: string]: unknown } | null = null;
 
-  public static showModalWithPanel(extensionUri: vscode.Uri, payload: { modal: string; [key: string]: any }): void {
+  public static showModalWithPanel(extensionUri: vscode.Uri, payload: { modal: string; [key: string]: unknown }): void {
     if (MainPanel.currentPanel) {
       MainPanel.currentPanel.postShowModal(payload);
     } else {

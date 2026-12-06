@@ -88,7 +88,7 @@ export class RepoDiscoveryService {
       nameToRepos.set(repo.name, list);
     }
 
-    for (const [name, duplicates] of nameToRepos.entries()) {
+    for (const duplicates of nameToRepos.values()) {
       if (duplicates.length > 1) {
         // For each duplicate, try to make it unique by adding parent directories
         for (const repo of duplicates) {

@@ -3,7 +3,6 @@
   import type { Commit } from '../../lib/types';
   import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
-  import { onMount } from 'svelte';
 
   interface Props {
     commit: Commit;
@@ -13,7 +12,7 @@
     onNavigate: () => void;
   }
 
-  let { commit, x, y, onClose, onNavigate }: Props = $props();
+  let { commit, x, y, onClose }: Props = $props();
   let cardEl: HTMLDivElement | undefined = $state();
 
   function formatFullDate(dateStr: string): string {
@@ -47,7 +46,6 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
   class="commit-hover-card"
   bind:this={cardEl}

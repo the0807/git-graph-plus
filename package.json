@@ -446,7 +446,14 @@
             "type": "string",
             "default": "auto",
             "scope": "resource",
-            "examples": ["auto", "euc-kr", "shift_jis", "gbk", "big5", "windows-1252"],
+            "examples": [
+              "auto",
+              "euc-kr",
+              "shift_jis",
+              "gbk",
+              "big5",
+              "windows-1252"
+            ],
             "markdownDescription": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting.",
             "order": 4
           }
@@ -959,9 +966,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "package": "vsce package",
-    "lint": "tsc --noEmit"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@sveltejs/vite-plugin-svelte": "^5.1.1",
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
@@ -969,10 +978,14 @@
     "@vscode/vsce": "^3.0.0",
     "concurrently": "^9.0.0",
     "esbuild": "^0.25.12",
+    "eslint": "^10.16.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
     "happy-dom": "^20.9.0",
     "jsonc-parser": "3.3.1",
     "svelte": "^5.55.7",
     "typescript": "^5.5.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.2.4"
   },
   "dependencies": {

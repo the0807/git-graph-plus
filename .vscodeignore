@@ -20,6 +20,7 @@ node_modules/**
 !node_modules/material-icon-theme/LICENSE
 test-repo/**
 esbuild.config.mjs
+eslint.config.mjs
 tsconfig.json
 vitest.config.mts
 coverage/**
