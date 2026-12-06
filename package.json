@@ -411,432 +411,526 @@
         }
       ]
     },
-    "configuration": {
-      "title": "Git Graph+",
-      "properties": {
-        "gitGraphPlus.autoRefresh": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatically refresh when repository changes are detected"
-        },
-        "gitGraphPlus.locale": {
-          "type": "string",
-          "enum": [
-            "auto",
-            "en",
-            "ko",
-            "zh-cn"
-          ],
-          "default": "auto",
-          "description": "UI language (auto = follow VS Code language setting)"
-        },
-        "gitGraphPlus.timeout": {
-          "type": "integer",
-          "default": 60,
-          "minimum": 1,
-          "markdownDescription": "Maximum time (in seconds) to wait for a Git command before it is aborted. Increase this if the graph times out while loading in a very large repository."
-        },
-        "gitGraphPlus.diffEncoding": {
-          "type": "string",
-          "default": "auto",
-          "scope": "resource",
-          "examples": ["auto", "euc-kr", "shift_jis", "gbk", "big5", "windows-1252"],
-          "markdownDescription": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting."
-        },
-        "gitGraphPlus.initialCommitCount": {
-          "type": "integer",
-          "default": 200,
-          "minimum": 1,
-          "markdownDescription": "Number of commits loaded when the graph first renders (and on refresh). Lower this to speed up loading in very large repositories; raise it to see more history without clicking **Load more**."
-        },
-        "gitGraphPlus.loadMoreCommitCount": {
-          "type": "integer",
-          "default": 50,
-          "minimum": 1,
-          "markdownDescription": "Number of additional commits fetched each time the **Load more commits** button is clicked."
-        },
-        "gitGraphPlus.autoLoadHistory": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Automatically load the next chunk of history when you scroll near the bottom of the graph, instead of clicking **Load more commits** each time. Turn off to load only on button click. The button remains available."
-        },
-        "gitGraphPlus.showReflogCommits": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Also show commits that only the reflog remembers (e.g. the originals left behind by a rebase, amend or reset) in the graph, dimmed. Covers the `HEAD` and local branch reflogs and applies only while no source or branch filter is active. Can also be toggled from the graph's search bar."
-        },
-        "gitGraphPlus.commitDetails.defaultTab": {
-          "type": "string",
-          "enum": [
-            "commit",
-            "changes"
-          ],
-          "enumDescriptions": [
-            "Open the commit's details (message, author, signature)",
-            "Open the commit's changed files and diff"
-          ],
-          "default": "commit",
-          "markdownDescription": "Tab the commit details panel opens on when you select a commit. Uncommitted changes always open on **Changes**."
-        },
-        "gitGraphPlus.interactiveRebase.mode": {
-          "type": "string",
-          "enum": [
-            "ui",
-            "classic"
-          ],
-          "enumDescriptions": [
-            "Open the built-in graphical interactive-rebase editor",
-            "Run git rebase -i in the integrated terminal using your configured Git editor"
-          ],
-          "default": "ui",
-          "markdownDescription": "How **Interactive Rebase** opens: the built-in GUI editor (`ui`), or the classic `git rebase -i` flow in the integrated terminal (`classic`), which uses your configured Git editor (e.g. vim, nano, `code --wait`)."
-        },
-        "gitGraphPlus.graphSortOrder": {
-          "type": "string",
-          "enum": [
-            "author-date",
-            "date",
-            "topological"
-          ],
-          "enumDescriptions": [
-            "Sort commits by author date (--author-date-order)",
-            "Sort commits by committer date (--date-order)",
-            "Sort commits by topology, parents after children (--topo-order)"
-          ],
-          "default": "topological",
-          "description": "Commit sort order in the graph"
-        },
-        "gitGraphPlus.graphStyle": {
-          "type": "string",
-          "enum": [
-            "rounded",
-            "angular"
-          ],
-          "enumDescriptions": [
-            "Draw graph lines with smooth rounded curves (default)",
-            "Draw graph lines as straight lines with right-angled elbows"
-          ],
-          "default": "rounded",
-          "markdownDescription": "Line style of the commit graph: `rounded` draws smooth `Q`/`C` beziers, `angular` draws straight lines with right-angled elbows."
-        },
-        "gitGraphPlus.showAvatars": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show author/committer avatars in the graph, hover cards, commit details, and stats view. When off, only names are shown and avatars are not requested or fetched."
-        },
-        "gitGraphPlus.dateType": {
-          "type": "string",
-          "enum": [
-            "absolute",
-            "relative"
-          ],
-          "enumDescriptions": [
-            "Absolute date and time, formatted by gitGraphPlus.dateFormat (default)",
-            "Relative time, e.g. 5 minutes ago, 2 weeks ago"
-          ],
-          "default": "absolute",
-          "markdownDescription": "How commit dates are shown in the graph's date column. Hovering a date, the hover card and the commit details always show the full date and time with time zone."
-        },
-        "gitGraphPlus.dateFormat": {
-          "type": "string",
-          "enum": [
-            "default",
-            "custom"
-          ],
-          "enumDescriptions": [
-            "The locale's short date and time, e.g. 10/31/26, 7:02 PM for en-US or 2026-10-31, 7:02 p.m. for en-CA (default)",
-            "Custom pattern from gitGraphPlus.dateFormatPattern"
-          ],
-          "default": "default",
-          "markdownDescription": "Format of absolute dates when `#gitGraphPlus.dateType#` is `absolute`: `default` uses the locale's format, `custom` uses `#gitGraphPlus.dateFormatPattern#`."
-        },
-        "gitGraphPlus.dateFormatPattern": {
-          "type": "string",
-          "default": "YYYY-MM-DD HH:mm",
-          "markdownDescription": "Pattern used when `#gitGraphPlus.dateFormat#` is `custom`. Tokens: `YYYY` `YY` year, `MMMM` `MMM` `MM` `M` month, `DD` `D` day, `dddd` `ddd` weekday, `HH` `H` 24-hour, `hh` `h` 12-hour, `mm` `m` minutes, `ss` `s` seconds, `A` `a` AM/PM, `Z` `ZZ` UTC offset. Wrap literal text in `[...]`, e.g. `YYYY-MM-DD [at] HH:mm`. Names and AM/PM follow `#gitGraphPlus.dateLocale#`."
-        },
-        "gitGraphPlus.dateLocale": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "Locale used to format dates, as a BCP 47 tag such as `en-CA`, `en-GB` or `ko-KR`. Leave empty to use VS Code's default. Invalid tags fall back to the default."
-        },
-        "gitGraphPlus.showSignatureStatus": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show a GPG/SSH signature status icon next to each commit in the graph. Signatures are verified lazily, only for the commits currently visible. The Commit Details panel always shows signature status on demand regardless of this setting."
-        },
-        "gitGraphPlus.branchBadgeBarThickness": {
-          "type": "string",
-          "enum": [
-            "thin",
-            "medium",
-            "thick"
-          ],
-          "enumDescriptions": [
-            "Thin colored bar (4px)",
-            "Medium colored bar (6px)",
-            "Thick colored bar (8px) — easier to tell branches apart, helpful for color vision deficiency"
-          ],
-          "default": "thin",
-          "description": "Thickness of the colored accent bar on the left of branch badges in the graph"
-        },
-        "gitGraphPlus.branchColors": {
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "object",
-            "properties": {
-              "pattern": {
-                "type": "string",
-                "description": "Regular expression matched against the branch name (without remote prefix), e.g. ^main$ or .+/hotfix/.+"
-              },
-              "color": {
-                "type": "string",
-                "description": "Hex color, e.g. #00FF00 or #0f0"
-              }
+    "configuration": [
+      {
+        "id": "gitGraphPlus.general",
+        "title": "%config.category.general%",
+        "order": 1,
+        "properties": {
+          "gitGraphPlus.locale": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "en",
+              "ko",
+              "zh-cn"
+            ],
+            "default": "auto",
+            "description": "UI language (auto = follow VS Code language setting)",
+            "order": 1
+          },
+          "gitGraphPlus.autoRefresh": {
+            "type": "boolean",
+            "default": true,
+            "description": "Automatically refresh when repository changes are detected",
+            "order": 2
+          },
+          "gitGraphPlus.timeout": {
+            "type": "integer",
+            "default": 60,
+            "minimum": 1,
+            "markdownDescription": "Maximum time (in seconds) to wait for a Git command before it is aborted. Increase this if the graph times out while loading in a very large repository.",
+            "order": 3
+          },
+          "gitGraphPlus.diffEncoding": {
+            "type": "string",
+            "default": "auto",
+            "scope": "resource",
+            "examples": ["auto", "euc-kr", "shift_jis", "gbk", "big5", "windows-1252"],
+            "markdownDescription": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting.",
+            "order": 4
+          }
+        }
+      },
+      {
+        "id": "gitGraphPlus.history",
+        "title": "%config.category.history%",
+        "order": 2,
+        "properties": {
+          "gitGraphPlus.initialCommitCount": {
+            "type": "integer",
+            "default": 200,
+            "minimum": 1,
+            "markdownDescription": "Number of commits loaded when the graph first renders (and on refresh). Lower this to speed up loading in very large repositories; raise it to see more history without clicking **Load more**.",
+            "order": 1
+          },
+          "gitGraphPlus.loadMoreCommitCount": {
+            "type": "integer",
+            "default": 50,
+            "minimum": 1,
+            "markdownDescription": "Number of additional commits fetched each time the **Load more commits** button is clicked.",
+            "order": 2
+          },
+          "gitGraphPlus.autoLoadHistory": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Automatically load the next chunk of history when you scroll near the bottom of the graph, instead of clicking **Load more commits** each time. Turn off to load only on button click. The button remains available.",
+            "order": 3
+          },
+          "gitGraphPlus.graphSortOrder": {
+            "type": "string",
+            "enum": [
+              "author-date",
+              "date",
+              "topological"
+            ],
+            "enumDescriptions": [
+              "Sort commits by author date (--author-date-order)",
+              "Sort commits by committer date (--date-order)",
+              "Sort commits by topology, parents after children (--topo-order)"
+            ],
+            "default": "topological",
+            "description": "Commit sort order in the graph",
+            "order": 4
+          },
+          "gitGraphPlus.showReflogCommits": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Also show commits that only the reflog remembers (e.g. the originals left behind by a rebase, amend or reset) in the graph, dimmed. Covers the `HEAD` and local branch reflogs and applies only while no source or branch filter is active. Can also be toggled from the graph's search bar.",
+            "order": 5
+          }
+        }
+      },
+      {
+        "id": "gitGraphPlus.appearance",
+        "title": "%config.category.appearance%",
+        "order": 3,
+        "properties": {
+          "gitGraphPlus.graphStyle": {
+            "type": "string",
+            "enum": [
+              "rounded",
+              "angular"
+            ],
+            "enumDescriptions": [
+              "Draw graph lines with smooth rounded curves (default)",
+              "Draw graph lines as straight lines with right-angled elbows"
+            ],
+            "default": "rounded",
+            "markdownDescription": "Line style of the commit graph: `rounded` draws smooth `Q`/`C` beziers, `angular` draws straight lines with right-angled elbows.",
+            "order": 1
+          },
+          "gitGraphPlus.graphColors": {
+            "type": "array",
+            "items": {
+              "type": "string"
             },
-            "required": [
-              "pattern",
-              "color"
-            ]
+            "default": [
+              "#63b0f4",
+              "#73d13d",
+              "#ff7a45",
+              "#b37feb",
+              "#f759ab",
+              "#36cfc9",
+              "#ffc53d",
+              "#ff4d4f",
+              "#597ef7",
+              "#9254de",
+              "#43e8d8",
+              "#faad14"
+            ],
+            "markdownDescription": "Color palette auto-assigned to graph rails. Each entry is a hex color (`#rgb` or `#rrggbb`). When there are more branches than colors, the palette cycles. Invalid entries are ignored; an empty list falls back to the built-in palette. `branchColors` pattern rules, when present, take precedence over this palette.",
+            "order": 2
           },
-          "markdownDescription": "Assign fixed colors to branches by name pattern in the graph. Each rule is `{ \"pattern\": <regex>, \"color\": <hex> }`; the first matching rule wins. Branches matching no rule keep an automatic color. Patterns are regular expressions and match anywhere in the name unless anchored (use `^main$` for an exact match)."
-        },
-        "gitGraphPlus.graphColors": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "#63b0f4",
-            "#73d13d",
-            "#ff7a45",
-            "#b37feb",
-            "#f759ab",
-            "#36cfc9",
-            "#ffc53d",
-            "#ff4d4f",
-            "#597ef7",
-            "#9254de",
-            "#43e8d8",
-            "#faad14"
-          ],
-          "markdownDescription": "Color palette auto-assigned to graph rails. Each entry is a hex color (`#rgb` or `#rrggbb`). When there are more branches than colors, the palette cycles. Invalid entries are ignored; an empty list falls back to the built-in palette. `branchColors` pattern rules, when present, take precedence over this palette."
-        },
-        "gitGraphPlus.commitMessageLinks": {
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "object",
-            "properties": {
-              "pattern": {
-                "type": "string",
-                "description": "Regular expression matched against the commit message, e.g. ([A-Z]+-\\d+). Capture groups are referenced in the URL as $1, $2, ..."
+          "gitGraphPlus.branchColors": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Regular expression matched against the branch name (without remote prefix), e.g. ^main$ or .+/hotfix/.+"
+                },
+                "color": {
+                  "type": "string",
+                  "description": "Hex color, e.g. #00FF00 or #0f0"
+                }
               },
-              "url": {
-                "type": "string",
-                "description": "URL template. $1, $2, ... are replaced by the corresponding capture groups, e.g. https://my.tracker/browse/$1"
-              }
+              "required": [
+                "pattern",
+                "color"
+              ]
             },
-            "required": [
-              "pattern",
-              "url"
-            ]
+            "markdownDescription": "Assign fixed colors to branches by name pattern in the graph. Each rule is `{ \"pattern\": <regex>, \"color\": <hex> }`; the first matching rule wins. Branches matching no rule keep an automatic color. Patterns are regular expressions and match anywhere in the name unless anchored (use `^main$` for an exact match).",
+            "order": 3
           },
-          "markdownDescription": "Turn matching text in commit messages into clickable links (Graph, Commit Details, and Reflog). Each rule is `{ \"pattern\": <regex>, \"url\": <template> }`; `$1`, `$2`, … in the template are replaced by the pattern's capture groups. Rules are applied in order, before built-in auto-detection. Only `http`/`https` URLs are opened. Tip: put rules in workspace settings (`.vscode/settings.json`) for per-repository trackers."
-        },
-        "gitGraphPlus.autoDetectRepoLinks": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com** and for hosts whose name contains `gitlab` (gitlab.com and self-hosted instances like `gitlab.company.com`). On other self-hosted hosts the issue path can't be determined, so add a `gitGraphPlus.commitMessageLinks` rule for those."
-        },
-        "gitGraphPlus.defaults.push.force": {
-          "type": "string",
-          "enum": [
-            "none",
-            "with-lease",
-            "force"
-          ],
-          "default": "none",
-          "markdownDescription": "⚠️ `with-lease`/`force` pre-checks a force push, which can overwrite remote history."
-        },
-        "gitGraphPlus.defaults.push.setUpstream": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Set the upstream tracking reference with `-u` when pushing."
-        },
-        "gitGraphPlus.defaults.push.allTags": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Also push all tags (`--tags`)."
-        },
-        "gitGraphPlus.defaults.pull.rebase": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Rebase local commits onto the fetched changes instead of merging."
-        },
-        "gitGraphPlus.defaults.pull.stash": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Stash local changes before pulling, then reapply them afterward."
-        },
-        "gitGraphPlus.defaults.fetch.allRemotes": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Fetch from all remotes instead of a single one."
-        },
-        "gitGraphPlus.defaults.merge.mode": {
-          "type": "string",
-          "enum": [
-            "default",
-            "no-ff",
-            "squash"
-          ],
-          "default": "default",
-          "markdownDescription": "Merge strategy: `default` (fast-forward when possible), `no-ff` (always create a merge commit), or `squash`."
-        },
-        "gitGraphPlus.defaults.merge.pushAfter": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Push the current branch after a successful merge."
-        },
-        "gitGraphPlus.defaults.merge.deleteSource": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks deleting the merged source branch."
-        },
-        "gitGraphPlus.defaults.rebase.autostash": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Stash and reapply local changes around the rebase (`--autostash`)."
-        },
-        "gitGraphPlus.defaults.rebase.pushAfter": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks a force-with-lease push after rebase."
-        },
-        "gitGraphPlus.defaults.amend.keepMessage": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Keep the existing commit message (`--no-edit`)."
-        },
-        "gitGraphPlus.defaults.amend.resetDate": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Reset the commit date to now."
-        },
-        "gitGraphPlus.defaults.amend.resetAuthor": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Reset the commit author to you (`--reset-author`)."
-        },
-        "gitGraphPlus.defaults.amend.only": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Amend only the message/metadata without folding in staged changes (`--only`)."
-        },
-        "gitGraphPlus.defaults.amend.pushAfter": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks a force-with-lease push after amend."
-        },
-        "gitGraphPlus.defaults.checkout.dirty": {
-          "type": "string",
-          "enum": [
-            "keep",
-            "stash",
-            "discard"
-          ],
-          "default": "keep",
-          "markdownDescription": "⚠️ `discard` pre-selects discarding local changes."
-        },
-        "gitGraphPlus.defaults.checkoutRemote.dirty": {
-          "type": "string",
-          "enum": [
-            "keep",
-            "stash",
-            "discard"
-          ],
-          "default": "keep",
-          "markdownDescription": "⚠️ `discard` pre-selects discarding local changes."
-        },
-        "gitGraphPlus.defaults.createBranch.checkout": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Check out the new branch right after creating it."
-        },
-        "gitGraphPlus.defaults.createBranch.publish": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Publish the new branch to the remote and set its upstream (`-u`)."
-        },
-        "gitGraphPlus.defaults.createTag.push": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Push the tag to the remote after creating it."
-        },
-        "gitGraphPlus.defaults.cherryPick.noCommit": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Apply the changes without committing (`--no-commit`)."
-        },
-        "gitGraphPlus.defaults.cherryPick.pushAfter": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Push the branch after cherry-picking."
-        },
-        "gitGraphPlus.defaults.revert.noCommit": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Apply the revert without committing (`--no-commit`)."
-        },
-        "gitGraphPlus.defaults.revert.pushAfter": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Push the branch after reverting."
-        },
-        "gitGraphPlus.defaults.reset.mode": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "mixed",
-            "hard"
-          ],
-          "default": "mixed",
-          "markdownDescription": "⚠️ `hard` pre-selects discarding all changes."
-        },
-        "gitGraphPlus.defaults.stashSave.includeUntracked": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Include untracked files in the stash (`--include-untracked`)."
-        },
-        "gitGraphPlus.defaults.stashSave.keepIndex": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Keep staged changes in the index (`--keep-index`)."
-        },
-        "gitGraphPlus.defaults.deleteBranch.force": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks force-deleting an unmerged branch."
-        },
-        "gitGraphPlus.defaults.deleteBranch.deleteRemote": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks deleting the branch from the remote."
-        },
-        "gitGraphPlus.defaults.deleteTag.deleteRemote": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks deleting the tag from the remote."
-        },
-        "gitGraphPlus.defaults.removeWorktree.deleteBranch": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "⚠️ Pre-checks deleting the worktree's branch."
+          "gitGraphPlus.branchBadgeBarThickness": {
+            "type": "string",
+            "enum": [
+              "thin",
+              "medium",
+              "thick"
+            ],
+            "enumDescriptions": [
+              "Thin colored bar (4px)",
+              "Medium colored bar (6px)",
+              "Thick colored bar (8px) — easier to tell branches apart, helpful for color vision deficiency"
+            ],
+            "default": "thin",
+            "description": "Thickness of the colored accent bar on the left of branch badges in the graph",
+            "order": 4
+          },
+          "gitGraphPlus.showAvatars": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show author/committer avatars in the graph, hover cards, commit details, and stats view. When off, only names are shown and avatars are not requested or fetched.",
+            "order": 5
+          },
+          "gitGraphPlus.showSignatureStatus": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show a GPG/SSH signature status icon next to each commit in the graph. Signatures are verified lazily, only for the commits currently visible. The Commit Details panel always shows signature status on demand regardless of this setting.",
+            "order": 6
+          }
+        }
+      },
+      {
+        "id": "gitGraphPlus.dates",
+        "title": "%config.category.dates%",
+        "order": 4,
+        "properties": {
+          "gitGraphPlus.dateType": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "relative"
+            ],
+            "enumDescriptions": [
+              "Absolute date and time, formatted by gitGraphPlus.dateFormat (default)",
+              "Relative time, e.g. 5 minutes ago, 2 weeks ago"
+            ],
+            "default": "absolute",
+            "markdownDescription": "How commit dates are shown in the graph's date column. Hovering a date, the hover card and the commit details always show the full date and time with time zone.",
+            "order": 1
+          },
+          "gitGraphPlus.dateFormat": {
+            "type": "string",
+            "enum": [
+              "default",
+              "custom"
+            ],
+            "enumDescriptions": [
+              "The locale's short date and time, e.g. 10/31/26, 7:02 PM for en-US or 2026-10-31, 7:02 p.m. for en-CA (default)",
+              "Custom pattern from gitGraphPlus.dateFormatPattern"
+            ],
+            "default": "default",
+            "markdownDescription": "Format of absolute dates when `#gitGraphPlus.dateType#` is `absolute`: `default` uses the locale's format, `custom` uses `#gitGraphPlus.dateFormatPattern#`.",
+            "order": 2
+          },
+          "gitGraphPlus.dateFormatPattern": {
+            "type": "string",
+            "default": "YYYY-MM-DD HH:mm",
+            "markdownDescription": "Pattern used when `#gitGraphPlus.dateFormat#` is `custom`. Tokens: `YYYY` `YY` year, `MMMM` `MMM` `MM` `M` month, `DD` `D` day, `dddd` `ddd` weekday, `HH` `H` 24-hour, `hh` `h` 12-hour, `mm` `m` minutes, `ss` `s` seconds, `A` `a` AM/PM, `Z` `ZZ` UTC offset. Wrap literal text in `[...]`, e.g. `YYYY-MM-DD [at] HH:mm`. Names and AM/PM follow `#gitGraphPlus.dateLocale#`.",
+            "order": 3
+          },
+          "gitGraphPlus.dateLocale": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Locale used to format dates, as a BCP 47 tag such as `en-CA`, `en-GB` or `ko-KR`. Leave empty to use VS Code's default. Invalid tags fall back to the default.",
+            "order": 4
+          }
+        }
+      },
+      {
+        "id": "gitGraphPlus.commits",
+        "title": "%config.category.commits%",
+        "order": 5,
+        "properties": {
+          "gitGraphPlus.commitMessageLinks": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Regular expression matched against the commit message, e.g. ([A-Z]+-\\d+). Capture groups are referenced in the URL as $1, $2, ..."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "URL template. $1, $2, ... are replaced by the corresponding capture groups, e.g. https://my.tracker/browse/$1"
+                }
+              },
+              "required": [
+                "pattern",
+                "url"
+              ]
+            },
+            "markdownDescription": "Turn matching text in commit messages into clickable links (Graph, Commit Details, and Reflog). Each rule is `{ \"pattern\": <regex>, \"url\": <template> }`; `$1`, `$2`, … in the template are replaced by the pattern's capture groups. Rules are applied in order, before built-in auto-detection. Only `http`/`https` URLs are opened. Tip: put rules in workspace settings (`.vscode/settings.json`) for per-repository trackers.",
+            "order": 1
+          },
+          "gitGraphPlus.autoDetectRepoLinks": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com** and for hosts whose name contains `gitlab` (gitlab.com and self-hosted instances like `gitlab.company.com`). On other self-hosted hosts the issue path can't be determined, so add a `gitGraphPlus.commitMessageLinks` rule for those.",
+            "order": 2
+          },
+          "gitGraphPlus.commitDetails.defaultTab": {
+            "type": "string",
+            "enum": [
+              "commit",
+              "changes"
+            ],
+            "enumDescriptions": [
+              "Open the commit's details (message, author, signature)",
+              "Open the commit's changed files and diff"
+            ],
+            "default": "commit",
+            "markdownDescription": "Tab the commit details panel opens on when you select a commit. Uncommitted changes always open on **Changes**.",
+            "order": 3
+          },
+          "gitGraphPlus.interactiveRebase.mode": {
+            "type": "string",
+            "enum": [
+              "ui",
+              "classic"
+            ],
+            "enumDescriptions": [
+              "Open the built-in graphical interactive-rebase editor",
+              "Run git rebase -i in the integrated terminal using your configured Git editor"
+            ],
+            "default": "ui",
+            "markdownDescription": "How **Interactive Rebase** opens: the built-in GUI editor (`ui`), or the classic `git rebase -i` flow in the integrated terminal (`classic`), which uses your configured Git editor (e.g. vim, nano, `code --wait`).",
+            "order": 4
+          }
+        }
+      },
+      {
+        "id": "gitGraphPlus.defaults",
+        "title": "%config.category.defaults%",
+        "order": 6,
+        "properties": {
+          "gitGraphPlus.defaults.push.force": {
+            "type": "string",
+            "enum": [
+              "none",
+              "with-lease",
+              "force"
+            ],
+            "default": "none",
+            "markdownDescription": "⚠️ `with-lease`/`force` pre-checks a force push, which can overwrite remote history.",
+            "order": 1
+          },
+          "gitGraphPlus.defaults.push.setUpstream": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Set the upstream tracking reference with `-u` when pushing.",
+            "order": 2
+          },
+          "gitGraphPlus.defaults.push.allTags": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Also push all tags (`--tags`).",
+            "order": 3
+          },
+          "gitGraphPlus.defaults.pull.rebase": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Rebase local commits onto the fetched changes instead of merging.",
+            "order": 4
+          },
+          "gitGraphPlus.defaults.pull.stash": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Stash local changes before pulling, then reapply them afterward.",
+            "order": 5
+          },
+          "gitGraphPlus.defaults.fetch.allRemotes": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Fetch from all remotes instead of a single one.",
+            "order": 6
+          },
+          "gitGraphPlus.defaults.merge.mode": {
+            "type": "string",
+            "enum": [
+              "default",
+              "no-ff",
+              "squash"
+            ],
+            "default": "default",
+            "markdownDescription": "Merge strategy: `default` (fast-forward when possible), `no-ff` (always create a merge commit), or `squash`.",
+            "order": 7
+          },
+          "gitGraphPlus.defaults.merge.pushAfter": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Push the current branch after a successful merge.",
+            "order": 8
+          },
+          "gitGraphPlus.defaults.merge.deleteSource": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks deleting the merged source branch.",
+            "order": 9
+          },
+          "gitGraphPlus.defaults.rebase.autostash": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Stash and reapply local changes around the rebase (`--autostash`).",
+            "order": 10
+          },
+          "gitGraphPlus.defaults.rebase.pushAfter": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks a force-with-lease push after rebase.",
+            "order": 11
+          },
+          "gitGraphPlus.defaults.amend.keepMessage": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Keep the existing commit message (`--no-edit`).",
+            "order": 12
+          },
+          "gitGraphPlus.defaults.amend.resetDate": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Reset the commit date to now.",
+            "order": 13
+          },
+          "gitGraphPlus.defaults.amend.resetAuthor": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Reset the commit author to you (`--reset-author`).",
+            "order": 14
+          },
+          "gitGraphPlus.defaults.amend.only": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Amend only the message/metadata without folding in staged changes (`--only`).",
+            "order": 15
+          },
+          "gitGraphPlus.defaults.amend.pushAfter": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks a force-with-lease push after amend.",
+            "order": 16
+          },
+          "gitGraphPlus.defaults.checkout.dirty": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "stash",
+              "discard"
+            ],
+            "default": "keep",
+            "markdownDescription": "⚠️ `discard` pre-selects discarding local changes.",
+            "order": 17
+          },
+          "gitGraphPlus.defaults.checkoutRemote.dirty": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "stash",
+              "discard"
+            ],
+            "default": "keep",
+            "markdownDescription": "⚠️ `discard` pre-selects discarding local changes.",
+            "order": 18
+          },
+          "gitGraphPlus.defaults.createBranch.checkout": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Check out the new branch right after creating it.",
+            "order": 19
+          },
+          "gitGraphPlus.defaults.createBranch.publish": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Publish the new branch to the remote and set its upstream (`-u`).",
+            "order": 20
+          },
+          "gitGraphPlus.defaults.createTag.push": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Push the tag to the remote after creating it.",
+            "order": 21
+          },
+          "gitGraphPlus.defaults.cherryPick.noCommit": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Apply the changes without committing (`--no-commit`).",
+            "order": 22
+          },
+          "gitGraphPlus.defaults.cherryPick.pushAfter": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Push the branch after cherry-picking.",
+            "order": 23
+          },
+          "gitGraphPlus.defaults.revert.noCommit": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Apply the revert without committing (`--no-commit`).",
+            "order": 24
+          },
+          "gitGraphPlus.defaults.revert.pushAfter": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Push the branch after reverting.",
+            "order": 25
+          },
+          "gitGraphPlus.defaults.reset.mode": {
+            "type": "string",
+            "enum": [
+              "soft",
+              "mixed",
+              "hard"
+            ],
+            "default": "mixed",
+            "markdownDescription": "⚠️ `hard` pre-selects discarding all changes.",
+            "order": 26
+          },
+          "gitGraphPlus.defaults.stashSave.includeUntracked": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Include untracked files in the stash (`--include-untracked`).",
+            "order": 27
+          },
+          "gitGraphPlus.defaults.stashSave.keepIndex": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Keep staged changes in the index (`--keep-index`).",
+            "order": 28
+          },
+          "gitGraphPlus.defaults.deleteBranch.force": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks force-deleting an unmerged branch.",
+            "order": 29
+          },
+          "gitGraphPlus.defaults.deleteBranch.deleteRemote": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks deleting the branch from the remote.",
+            "order": 30
+          },
+          "gitGraphPlus.defaults.deleteTag.deleteRemote": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks deleting the tag from the remote.",
+            "order": 31
+          },
+          "gitGraphPlus.defaults.removeWorktree.deleteBranch": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "⚠️ Pre-checks deleting the worktree's branch.",
+            "order": 32
+          }
         }
       }
-    }
+    ]
   },
   "scripts": {
     "build:extension": "node esbuild.config.mjs",

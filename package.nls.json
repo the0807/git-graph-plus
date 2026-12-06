@@ -26,5 +26,11 @@
   "command.pruneWorktrees": "Prune Worktrees",
   "command.manageRemotes": "Manage Remotes",
   "command.removeRemote": "Remove Remote",
-  "command.openRemoteInBrowser": "Open in Browser"
+  "command.openRemoteInBrowser": "Open in Browser",
+  "config.category.general": "General",
+  "config.category.history": "Graph - History",
+  "config.category.appearance": "Graph - Appearance",
+  "config.category.dates": "Dates",
+  "config.category.commits": "Commit Messages & Details",
+  "config.category.defaults": "Dialog Defaults"
 }

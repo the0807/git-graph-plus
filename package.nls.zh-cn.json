@@ -26,5 +26,11 @@
   "command.pruneWorktrees": "修剪工作树",
   "command.manageRemotes": "管理远程仓库",
   "command.removeRemote": "移除远程仓库",
-  "command.openRemoteInBrowser": "在浏览器中打开"
+  "command.openRemoteInBrowser": "在浏览器中打开",
+  "config.category.general": "常规",
+  "config.category.history": "图表 - 历史",
+  "config.category.appearance": "图表 - 外观",
+  "config.category.dates": "日期",
+  "config.category.commits": "提交消息与详情",
+  "config.category.defaults": "对话框默认值"
 }

@@ -26,5 +26,11 @@
   "command.pruneWorktrees": "Worktree 정리",
   "command.manageRemotes": "리모트 관리",
   "command.removeRemote": "리모트 제거",
-  "command.openRemoteInBrowser": "브라우저에서 열기"
+  "command.openRemoteInBrowser": "브라우저에서 열기",
+  "config.category.general": "일반",
+  "config.category.history": "그래프 - 히스토리",
+  "config.category.appearance": "그래프 - 모양",
+  "config.category.dates": "날짜",
+  "config.category.commits": "커밋 메시지 및 상세",
+  "config.category.defaults": "대화상자 기본값"
 }
