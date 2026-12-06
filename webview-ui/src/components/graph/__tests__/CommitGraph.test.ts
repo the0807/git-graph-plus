@@ -224,6 +224,48 @@ describe('CommitGraph smoke', () => {
     });
   });
 
+  describe('reflog-only commit menu (#64)', () => {
+    // h3 (HEAD) → h1; h2 is a reflog-only commit off h1.
+    function setup(unreachable: boolean) {
+      const h3 = makeCommit('h3', 'third', ['h1']);
+      h3.refs = [{ type: 'head', name: 'main' }];
+      const h2 = makeCommit('h2', 'lost', ['h1']);
+      if (unreachable) h2.unreachable = true;
+      commitStore.setData(makeGraphData([h3, h2, makeCommit('h1', 'first')]));
+      branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h3' }];
+    }
+    async function menuLabels(container: HTMLElement, rowIndex: number) {
+      await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[rowIndex], { clientX: 10, clientY: 10 });
+      await tick();
+      return Array.from(container.querySelectorAll<HTMLElement>('*'))
+        .filter(el => el.children.length === 0)
+        .map(el => (el.textContent ?? '').trim().toLowerCase());
+    }
+
+    it('hides interactive rebase, revert and bisect, keeps recovery actions', async () => {
+      setup(true);
+      const { container } = render(CommitGraph, {});
+      await tick();
+      const labels = await menuLabels(container, 1);
+      expect(labels.some(l => l.startsWith('interactively rebase'))).toBe(false);
+      expect(labels.some(l => l.startsWith('revert commit'))).toBe(false);
+      expect(labels.some(l => l.includes('bisect'))).toBe(false);
+      expect(labels.some(l => l === 'new branch')).toBe(true);
+      expect(labels.some(l => l.startsWith('reset'))).toBe(true);
+      expect(labels.some(l => l.startsWith('cherry-pick commit'))).toBe(true);
+    });
+
+    it('still offers them on the same commit when it is reachable', async () => {
+      setup(false);
+      const { container } = render(CommitGraph, {});
+      await tick();
+      const labels = await menuLabels(container, 1);
+      expect(labels.some(l => l.startsWith('interactively rebase'))).toBe(true);
+      expect(labels.some(l => l.startsWith('revert commit'))).toBe(true);
+      expect(labels.some(l => l.includes('bisect'))).toBe(true);
+    });
+  });
+
   it('right-clicking the HEAD commit opens the amend modal + SCM', async () => {
     const { modalStore } = await import('../../../lib/stores/modals.svelte');
     const head = makeCommit('h2', 'latest', ['h1']);

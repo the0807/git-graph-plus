@@ -1232,8 +1232,12 @@
       if (!isOnCurrentBranch) {
         branchOps.push({ label: t('graph.rebaseTo', { branch: currentBranch }), action: () => { rebaseTarget = commit.hash; showRebaseModal = true; } });
       }
-      branchOps.push({ label: t('graph.interactiveRebaseTo', { branch: currentBranch }), action: () => { openInteractiveRebase(commit.hash); } });
-      groups.push(branchOps);
+      // A reflog-only commit (#64) is no ancestor of HEAD, so an interactive
+      // rebase onto it would move the branch rather than edit its history.
+      if (!commit.unreachable) {
+        branchOps.push({ label: t('graph.interactiveRebaseTo', { branch: currentBranch }), action: () => { openInteractiveRebase(commit.hash); } });
+      }
+      if (branchOps.length > 0) groups.push(branchOps);
 
       // ── Push up to here / Reset ──
       const isHead = commit.refs.some(r => r.type === 'head');
@@ -1291,13 +1295,17 @@
       if (modifyOps.length > 0) groups.push(modifyOps);
 
       // ── Commit operations ──
+      // Revert is left out for reflog-only commits (#64): their changes are not
+      // in the current branch, so there is nothing to revert.
       groups.push([
         {
           label: t('graph.checkoutCommit'),
           action: () => checkoutCommitDetachedHead(commit.hash),
         },
         { label: t('graph.cherryPickCommit'), action: () => { cherryPickTargets = [commit.hash]; } },
-        { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
+        ...(commit.unreachable ? [] : [
+          { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
+        ]),
       ]);
 
       // ── Compare / Multi-select ──
@@ -1325,10 +1333,14 @@
         });
       }
       // ── Bisect ── (shares the compare/inspect group)
+      // A reflog-only commit (#64) is outside the history bisect walks, so it
+      // can be neither endpoint; only cancelling a pending selection is offered.
       if (bisectBadCommit) {
-        compareGroup.push({ label: t('bisect.startGood'), action: () => { const bad = bisectBadCommit!; bisectBadCommit = null; bisectStartBad = bad; bisectStartGood = commit.hash; vscode.postMessage({ type: 'bisectStart', payload: { bad, good: commit.hash } }); } });
+        if (!commit.unreachable) {
+          compareGroup.push({ label: t('bisect.startGood'), action: () => { const bad = bisectBadCommit!; bisectBadCommit = null; bisectStartBad = bad; bisectStartGood = commit.hash; vscode.postMessage({ type: 'bisectStart', payload: { bad, good: commit.hash } }); } });
+        }
         compareGroup.push({ label: t('bisect.cancelSelect'), action: () => { bisectBadCommit = null; } });
-      } else {
+      } else if (!commit.unreachable) {
         compareGroup.push({ label: t('bisect.selectBad'), action: () => { bisectBadCommit = commit.hash; uiStore.selectedCommitHash = null; uiStore.showBottomPanel = false; } });
       }
       groups.push(compareGroup);

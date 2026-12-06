@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import Reflog from '../Reflog.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
+import { modalStore } from '../../../lib/stores/modals.svelte';
 
 interface ReflogEntry {
   hash: string;
@@ -524,6 +525,26 @@ describe('Reflog — dropdown backdrops and clear', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('.reflog-row').length).toBe(2);
     });
+  });
+});
+
+describe('Reflog — New Branch', () => {
+  it('context menu "New Branch" opens the create-branch modal at the entry hash', async () => {
+    modalStore.closeAll();
+    const { container } = render(Reflog, { active: true });
+    deliverReflog([entry({ hash: 'cafebabe1234', shortHash: 'cafebabe' })]);
+    await waitFor(() => container.querySelector('.reflog-row'));
+
+    await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
+
+    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
+      .find(b => /^new branch$/i.test((b.textContent ?? '').trim()));
+    expect(item).toBeDefined();
+
+    await fireEvent.click(item!);
+    expect(modalStore.createBranch.show).toBe(true);
+    expect(modalStore.createBranch.startPoint).toBe('cafebabe1234');
+    modalStore.closeAll();
   });
 });
 

@@ -7,6 +7,7 @@
   import ResetModal from '../modals/ResetModal.svelte';
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
+  import { modalStore } from '../../lib/stores/modals.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import LinkifiedText from './LinkifiedText.svelte';
 
@@ -218,6 +219,10 @@
 
     items.push(
       { label: t('reflog.showInGraph'), action: () => { onShowInGraph(entry.hash); } },
+      sep,
+      // Recovering a lost commit usually means pinning a branch to it; the
+      // modal itself is mounted in App, so it opens over the reflog view too.
+      { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(entry.hash); } },
       sep,
       { label: t('reflog.resetTo', { selector: entry.selector }), action: () => { resetTarget = entry.hash; showResetModal = true; } },
       sep,
