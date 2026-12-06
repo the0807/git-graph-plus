@@ -36,10 +36,10 @@ describe('GitService integration — bisect', () => {
       if (hash === culpritSha || subject === 'introduce bug' || subject.startsWith('g3') || subject.startsWith('g4')) {
         // This commit (or anything after it) is bad.
         const out = await svc.bisectBad();
-        if (/is the first bad commit/.test(out)) break;
+        if (/is the first (?:bad|'bad') commit/.test(out)) break; // 2.56+ quotes the term
       } else {
         const out = await svc.bisectGood();
-        if (/is the first bad commit/.test(out)) break;
+        if (/is the first (?:bad|'bad') commit/.test(out)) break; // 2.56+ quotes the term
       }
     }
 
@@ -90,7 +90,7 @@ describe('GitService integration — bisect', () => {
         const subject = runGit(repo.path, ['log', '-1', '--format=%s']).trim();
         const bad = subject === 'introduce bug' || subject === 'g3' || subject === 'g4';
         const out = runGit(repo.path, ['bisect', bad ? 'bad' : 'good']);
-        if (/is the first bad commit/.test(out)) break;
+        if (/is the first (?:bad|'bad') commit/.test(out)) break; // 2.56+ quotes the term
       }
       const status = await svc.bisectStatus();
       expect(status).toMatch(new RegExp(`^${culpritSha} is the first bad commit`));

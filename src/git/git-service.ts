@@ -28,7 +28,7 @@ const DIFF_CONTENT_CONCURRENCY = 8;
 /** How long {@link GitService.lfsLocks} stays quiet after the lock server
  *  failed (e.g. a host without the LFS locking API) before asking again. */
 export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
-import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
+import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
 import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope } from './types';
@@ -2769,8 +2769,8 @@ export class GitService {
     if (!existsSync(join(this.gitDir(), 'BISECT_START'))) return null;
 
     const log = await this.exec(['bisect', 'log']).catch(() => '');
-    const found = log.match(/^# first bad commit: \[([0-9a-f]{7,64})\] ?(.*)$/m);
-    if (found) return `${found[1]} is the first bad commit\ncommit ${found[1]}\n\n    ${found[2]}`;
+    const found = parseBisectCulprit(log);
+    if (found) return `${found.sha} is the first bad commit\ncommit ${found.sha}\n\n    ${found.subject}`;
 
     const refs = (await this.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/'])).split('\n').filter(Boolean);
     const goods = refs.filter((r) => r.startsWith('refs/bisect/good-'));

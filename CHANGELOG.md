@@ -41,7 +41,7 @@
 - **Detached HEAD** - Checking out a commit enters detached HEAD (asking only when there are local changes), and a detached HEAD is included in the graph.
 - **Stashes** - Stashes stay hidden until their base commit is loaded; sidebar stash apply/pop/drop act on the clicked stash.
 - **Worktree Refresh** - Fixed an endless refresh loop inside a linked worktree.
-- **Bisect Banner** - The bisect banner appears for a bisect started outside the extension.
+- **Bisect Banner** - The bisect banner appears for a bisect started outside the extension, and a finished bisect is recognized on Git 2.56+, which reworded the result line.
 - **Commit Messages** - Escaped entities display correctly and `<https://...>` autolinks open the real URL; `#N` issue links work on self-hosted GitLab.
 - **Commit Details** - Files deleted from the working tree open at the commit, the panel opens only for a loaded commit, and stale selections clear after a refresh.
 - **Reflog** - Pinned graphs keep the sort order, signature settings, and loaded history size, and the graph no longer flashes when toggling reflog-only commits.

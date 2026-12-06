@@ -74,6 +74,14 @@ describe('BisectBanner — finished message parsing', () => {
     expect(container.querySelector('.bisect-banner.finished')).not.toBeNull();
   });
 
+  it("flags banner as finished with git >= 2.56 wording (\"is the first 'bad' commit\")", () => {
+    const quoted = finishedMsg.replace('is the first bad commit', "is the first 'bad' commit");
+    const { container } = render(BisectBanner, { message: quoted, onReset: vi.fn() });
+    expect(container.querySelector('.bisect-banner.finished')).not.toBeNull();
+    expect(container.querySelector('.bisect-culprit .bisect-hash')?.textContent).toBe('abc1234');
+    expect(container.querySelector('.bisect-summary')?.textContent).toBe('Broke the parser by inverting the condition');
+  });
+
   it('extracts culprit hash (short form) from the first line', () => {
     const { container } = render(BisectBanner, { message: finishedMsg, onReset: vi.fn() });
     const hashEl = container.querySelector('.bisect-culprit .bisect-hash');

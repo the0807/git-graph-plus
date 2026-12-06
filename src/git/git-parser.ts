@@ -563,3 +563,14 @@ function unescapeGitPath(p: string): string {
   return result;
 }
 
+
+/**
+ * The culprit recorded in `git bisect log` once the bisect has finished, or
+ * null while it is still running. git < 2.56 writes
+ * `# first bad commit: [<sha>] <subject>`; 2.56+ quotes the term
+ * (`# first 'bad' commit: ...`), which is also how custom terms appear.
+ */
+export function parseBisectCulprit(log: string): { sha: string; subject: string } | null {
+  const m = log.match(/^# first (?:'[^'\n]+'|\S+) commit: \[([0-9a-f]{7,64})\] ?(.*)$/m);
+  return m ? { sha: m[1], subject: m[2] } : null;
+}

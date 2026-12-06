@@ -14,7 +14,10 @@
 
   // Parse bisect result message. Git output is forced to English via LC_ALL=C
   // in GitService.exec, so a single English match is sufficient regardless of UI locale.
-  const isFinished = $derived(message.includes('is the first bad commit'));
+  // git < 2.56 prints "is the first bad commit"; 2.56+ quotes the term
+  // ("is the first 'bad' commit"), as it does for custom terms.
+  const FIRST_BAD = /is the first (?:'[^'\n]+'|\S+) commit/;
+  const isFinished = $derived(FIRST_BAD.test(message));
 
   // Extract remaining steps from message like "Bisecting: 3 revisions left to test after this (roughly 2 steps)"
   const remainingSteps = $derived.by(() => {
@@ -48,7 +51,7 @@
         continue;
       }
       if (trimmed === '' && pastHeaders) continue;
-      if (pastHeaders && trimmed.length > 0 && !trimmed.includes('is the first bad commit')) {
+      if (pastHeaders && trimmed.length > 0 && !FIRST_BAD.test(trimmed)) {
         return trimmed;
       }
     }
