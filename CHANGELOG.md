@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.8.0 (2026-12-06)
+
+### New Features
+- **Side-by-Side Diff Alignment** - Side-by-side diffs now align unchanged rows across both sides like VS Code, padding the shorter side.
+- **Theme-Aware Syntax Highlighting** - Diffs are highlighted with your current color theme and the grammars from your installed language extensions, and the full file content is loaded so highlighting stays correct across hunks.
+- **Changed File List** - Commit details show file icons from your icon theme (with a bundled fallback), tree indent guides, a flat list view, sort options, and theme-colored file status; arrow keys move between files and ←/→ fold folders. Single-child folders are compacted and the diff mode is remembered across reopen.
+- **External Diff Tool** - Open a changed file in your configured external diff tool.
+- **Non-UTF-8 Files** - File content in other encodings is decoded using a configurable fallback encoding.
+- **Reflog-Only Commits** - A toggle shows commits reachable only from the reflog, drawn with gray lines and dashed nodes, and a reflog entry can be shown in the graph.
+- **Simplify and Collapsible Merges** - A Simplify toggle and collapsible merges tame busy histories; the merge fold menu groups its actions and shows only the ones that apply.
+- **Graph Line Style** - A setting switches graph lines between rounded and angular.
+- **Date Format** - Choose relative or absolute dates, with a custom format and locale.
+- **Avatars** - Avatars can be hidden (names only) or generated locally without network access; remote avatars are fetched once per person in HiDPI and noreply GitHub emails use the GitHub avatar and login.
+- **History Auto-Load** - Older history loads automatically as you scroll (on by default).
+- **Push up to Here** - Push the current branch only up to a selected commit, including from HEAD.
+- **Remotes** - Choose which remote to push to, manage remotes in a dedicated modal, and open a remote in the browser from the toolbar.
+- **Git User Details** - View and edit `user.name`/`user.email` in the local or global scope; Manage Remotes and Extension Settings now live in a gear menu.
+- **Cherry-Pick** - Single and multi cherry-pick share one modal with a commit list and a sequential conflict check.
+- **amend! Commits** - Create `amend!` commits from the commit context menu.
+- **Stashes in the Graph** - Clicking a stash opens it in the graph with its changes.
+- **Conflict Editor** - Opening a conflicted file respects `git.mergeEditor`.
+- **Git Flow Auto Pull** - Git Flow actions pull first so they start from an up-to-date branch.
+- **Worktree Location** - New worktrees default to a `<repo>-worktrees` folder.
+- **Git Not Found Guidance** - A clear message explains what to do when git can't be found.
+- **Smaller Touches** - The author column tooltip shows the email, the commit details panel opens on the Changes tab, and resizing keeps the panel proportion.
+
+### Performance
+- **Faster Large Histories** - The commit-graph file is written in the background so large repositories load fast (Git 2.37.2+).
+- **Fewer Refreshes** - The extension no longer refreshes in response to its own git commands, and compare diffs load per file.
+- **Lazy Work** - Signatures are verified only for visible rows, and syntax highlighting languages are preloaded and loaded on demand.
+
+### Bug Fixes
+- **Git Behavior** - Continuing a conflict stages only the conflicted files, aborting a squash keeps unrelated local edits, `.mailmap` is honored, every remote URL form git accepts works, remote names containing `/` resolve, and the push remote follows git's order instead of assuming `origin`.
+- **Push** - Renamed branches push to their same-named upstream and `push.default` is respected.
+- **Merge Commits** - Merge commits are diffed, cherry-picked, and reverted relative to their first parent.
+- **Rebase** - `amend!` commits autosquash like git, matching the oldest target commit and applying the amended message.
+- **Graph Lines** - Lanes slide left one column per row, so lines no longer bunch up, hook back, or wiggle.
+- **Graph History** - The graph loads correctly when a branch name matches a file path.
+- **Detached HEAD** - Checking out a commit enters detached HEAD (asking only when there are local changes), and a detached HEAD is included in the graph.
+- **Stashes** - Stashes stay hidden until their base commit is loaded; sidebar stash apply/pop/drop act on the clicked stash.
+- **Worktree Refresh** - Fixed an endless refresh loop inside a linked worktree.
+- **Bisect Banner** - The bisect banner appears for a bisect started outside the extension.
+- **Commit Messages** - Escaped entities display correctly and `<https://...>` autolinks open the real URL; `#N` issue links work on self-hosted GitLab.
+- **Commit Details** - Files deleted from the working tree open at the commit, the panel opens only for a loaded commit, and stale selections clear after a refresh.
+- **Reflog** - Pinned graphs keep the sort order, signature settings, and loaded history size, and the graph no longer flashes when toggling reflog-only commits.
+- **Sidebar** - Clicking a branch or tag shows it in the graph, stash dates are readable, and the missing Delete Remote Branch and tag checkout commands work.
+- **Repositories** - Repos are discovered across all workspace folders and match VS Code's Git panel; switching repos updates the header and drops stale responses, and the repo dropdown is scrollable and filterable.
+- **Keyboard and Accessibility** - Commit rows show keyboard focus and move with the arrow keys, context menus are keyboard navigable, modals trap and restore focus, toolbar buttons have accessible names with pull/push counts, and reduced motion is respected.
+- **Menus and Dropdowns** - Menus close on scroll, wheel, resize, and outside click without swallowing the event, and fit reflog-only commits.
+- **Hover Card** - Shows refs, a body preview, and the relative date, and fits narrow panels.
+- **Stats** - The heatmap fits narrow panels and shows localized weekdays and counts.
+- **Conflicts** - Continue/abort banners wait for git before closing, the resolve button is no longer nested inside the file row, and the search bar stays visible during a conflict.
+- **Ref Badges** - Clicking a ref badge no longer selects the commit, and badges are readable in high-contrast light themes.
+- **LFS** - No more warnings on lock servers that don't support LFS locking.
+- **Git Flow** - Fixed Git Flow status, action errors, and branch/tag styling in the action panel.
+- **Localization** - The webview renders in the configured language from the first paint, remaining hardcoded UI strings are translated, and modal descriptions wrap Korean text to the full width.
+- **Settings** - Settings apply on the first open of the graph.
+
 ## 0.7.3 (2026-06-30)
 
 ### Bug Fixes

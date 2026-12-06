@@ -19,10 +19,12 @@ node_modules/**
 !node_modules/material-icon-theme/dist/material-icons.json
 !node_modules/material-icon-theme/LICENSE
 test-repo/**
+_workspace/**
 esbuild.config.mjs
 eslint.config.mjs
 tsconfig.json
 vitest.config.mts
+codecov.yml
 coverage/**
 test-results.xml
 CLAUDE.md
