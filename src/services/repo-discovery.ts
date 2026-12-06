@@ -34,7 +34,10 @@ export class RepoDiscoveryService {
 
     const repos: RepoInfo[] = [];
     const seen = new Set<string>();
-    const normalize = (p: string) => path.resolve(p).toLowerCase();
+    // Case-folded only where the filesystem usually is case-insensitive; on
+    // Linux `Repo` and `repo` are two different repositories.
+    const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
+    const normalize = (p: string) => caseInsensitive ? path.resolve(p).toLowerCase() : path.resolve(p);
 
     for (const folderPath of folderPaths) {
       try {
@@ -69,6 +72,12 @@ export class RepoDiscoveryService {
           if (!seen.has(normSub)) {
             seen.add(normSub);
             repos.push(sub);
+          } else {
+            // An initialized submodule has a `.git` file, so the nested walk
+            // above usually reaches it first and labels it 'nested'. git says
+            // it is a submodule; trust that.
+            const existing = repos.find(r => r.type === 'nested' && normalize(r.path) === normSub);
+            if (existing) existing.type = 'submodule';
           }
         }
       } catch {
@@ -198,7 +207,10 @@ export class RepoDiscoveryService {
       // Format: " <hash> <path> (<ref>)" or "-<hash> <path>" (uninitialized) or "+<hash> <path> (<ref>)" (modified)
       const results: RepoInfo[] = [];
       for (const line of raw.trim().split('\n').filter(Boolean)) {
-        const match = line.match(/^[\s+-]?[0-9a-f]+\s+(\S+)/);
+        // `<state><sha> <path>[ (<describe>)]`, state being ' ', '+', '-' or
+        // 'U' (merge conflict). The path may contain spaces; the optional
+        // describe suffix is the last parenthesized group.
+        const match = line.match(/^[ +\-U]?[0-9a-f]+ (.+?)(?: \([^)]*\))?$/);
         if (!match) { continue; }
         const smPath = match[1];
         results.push({
@@ -217,7 +229,7 @@ export class RepoDiscoveryService {
     return new Promise((resolve, reject) => {
       const proc = spawn(getGitBinaryPath(), args, {
         cwd,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' },
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
       });
 
       const timer = setTimeout(() => {

@@ -1,12 +1,13 @@
 import { spawn } from 'child_process';
 import { existsSync } from 'fs';
-import { readFile, writeFile, unlink } from 'fs/promises';
+import { readFile, writeFile, unlink, stat } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath } from './git-binary';
 import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
+import { mapLimit } from '../utils/map-limit';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -15,10 +16,19 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
+/** Largest file side whose full text rides along with a diff (for whole-file
+ *  syntax highlighting). The webview stops highlighting whole files at a few
+ *  thousand lines anyway, so bigger files are sent as hunks only instead of
+ *  shipping megabytes over IPC. */
+export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
+
+/** Max `git show` processes reading file contents for one diff at a time. */
+const DIFF_CONTENT_CONCURRENCY = 8;
+
 /** How long {@link GitService.lfsLocks} stays quiet after the lock server
  *  failed (e.g. a host without the LFS locking API) before asking again. */
 export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
-import { parseLog, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
+import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
 import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope } from './types';
@@ -97,16 +107,19 @@ export class GitService {
   /** Epoch ms before which `lfsLocks` skips the server; 0 = ask now. */
   private lfsLocksRetryAt = 0;
   private authRetryHandler: ((remote?: string) => Promise<boolean>) | null = null;
-  // In-flight read-only operations, keyed by op name. Lets two callers (e.g.
-  // a tree-view sidebar refresh and the webview panel refresh kicked off in
-  // the same tick during repo switch) collapse onto a single git subprocess.
-  private inflight = new Map<string, Promise<unknown>>();
+  // In-flight read-only operations, keyed by repo path + op name and shared by
+  // every GitService instance. The sidebar and the graph panel each own an
+  // instance for the same repo and refresh together after every ref change;
+  // sharing the map collapses their identical branch/tag/stash/... queries
+  // onto a single git subprocess instead of one per instance.
+  private static inflight = new Map<string, Promise<unknown>>();
 
   private dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const existing = this.inflight.get(key) as Promise<T> | undefined;
+    const fullKey = `${this.repoPath}\0${key}`;
+    const existing = GitService.inflight.get(fullKey) as Promise<T> | undefined;
     if (existing) return existing;
-    const p = fn().finally(() => { this.inflight.delete(key); });
-    this.inflight.set(key, p);
+    const p = fn().finally(() => { GitService.inflight.delete(fullKey); });
+    GitService.inflight.set(fullKey, p);
     return p;
   }
 
@@ -227,6 +240,29 @@ export class GitService {
     this.extraEnv = env;
   }
 
+  /**
+   * Environment for every git process. `GIT_OPTIONAL_LOCKS=0` stops read-only
+   * commands (`git status` above all) from taking `index.lock` and rewriting
+   * the index to refresh its stat cache. Without it each refresh's own
+   * `git status` rewrote `.git/index`, the file watcher saw that as a new
+   * working-tree change and ran a second, redundant refresh after every save,
+   * and a concurrent `git` in the user's terminal could hit `index.lock exists`.
+   * Commands that write the index still lock it as usual.
+   */
+  private spawnEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+    return {
+      ...process.env,
+      ...this.extraEnv,
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_OPTIONAL_LOCKS: '0',
+      LC_ALL: 'C',
+      GIT_MERGE_AUTOEDIT: 'no',
+      GIT_EDITOR: 'true',
+      EDITOR: 'true',
+      ...extra,
+    };
+  }
+
   get rootPath(): string { return this.repoPath; }
 
   /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
@@ -306,7 +342,7 @@ export class GitService {
 
     const proc = spawn(getGitBinaryPath(), ['-c', 'core.quotePath=false', ...args], {
       cwd: this.repoPath,
-      env: { ...process.env, ...this.extraEnv, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_MERGE_AUTOEDIT: 'no', GIT_EDITOR: 'true', EDITOR: 'true' },
+      env: this.spawnEnv(),
       // Detach and discard stdio: neither the extension host nor VS Code's
       // shutdown may be held open by a GUI the user leaves running, and an
       // ignored stdio pipe means no data event can keep the loop alive.
@@ -543,7 +579,7 @@ export class GitService {
     return new Promise((resolve, reject) => {
       const proc = spawn(getGitBinaryPath(), spawnArgs, {
         cwd: this.repoPath,
-        env: { ...process.env, ...this.extraEnv, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_MERGE_AUTOEDIT: 'no', GIT_EDITOR: 'true', EDITOR: 'true' },
+        env: this.spawnEnv(),
       });
 
       const recordActivity = (success: boolean) => {
@@ -658,6 +694,7 @@ export class GitService {
         const stashRaw = await this.exec([
           'log', '--no-walk',
           `--format=${GitService.BASE_LOG_FORMAT}`,
+          '--decorate=full',
           ...stashHashes,
         ]);
         const stashCommits = parseLog(stashRaw, remoteNames);
@@ -710,6 +747,8 @@ export class GitService {
     const args = [
       'log',
       `--format=${format}`,
+      // Full ref names in %D, so parseRefs can tell local from remote branches.
+      '--decorate=full',
     ];
 
     if (options?.branches && options.branches.length > 0) {
@@ -751,6 +790,11 @@ export class GitService {
 
     // Resolve stashes before running the log: their base commits may need to be
     // added as extra walk start points (below). stashList() is deduped/cached,
+    // The uncommitted summary is independent of the walk, so start `git status`
+    // now and let it run alongside the stash list and the log rather than after
+    // them. It never rejects (failures become a warning). Pages past the first
+    // don't show it.
+    const uncommittedRow = options?.skip ? Promise.resolve(null) : this.uncommittedRow();
     // so awaiting it here doesn't add a round-trip versus the old Promise.all.
     const stashes = await this.stashList();
 
@@ -803,44 +847,50 @@ export class GitService {
     // Skip it on paginated (skip>0) pages, otherwise every page would prepend
     // a duplicate row.
     if (commits.length > 0 && !options?.skip) {
-      try {
-        // `-uall` is intentional: it lists every untracked file individually
-        // (instead of collapsing untracked directories like the default
-        // `-unormal`) so the "Uncommitted changes (N)" summary row and the
-        // staged/unstaged counts match what the detail panel shows file-for-file.
-        // .gitignore is still honored, so on a normal repo this stays cheap; the
-        // only pathological case is a large *non-ignored* untracked tree, which
-        // is rare and which we accept in exchange for accurate counts.
-        const porcelain = await this.exec(['status', '--porcelain', '-uall']);
-        const lines = porcelain.split('\n').filter(Boolean);
-        if (lines.length > 0) {
-          let staged = 0, unstaged = 0;
-          for (const line of lines) {
-            const x = line[0], y = line[1];
-            if (x !== ' ' && x !== '?') staged++;
-            if (y !== ' ' && y !== '?') unstaged++;
-            if (x === '?' && y === '?') unstaged++;
-          }
-          const parts: string[] = [];
-          if (staged > 0) parts.push(`${staged} staged`);
-          if (unstaged > 0) parts.push(`${unstaged} unstaged`);
-          commits.unshift({
-            hash: 'UNCOMMITTED',
-            abbreviatedHash: 'UNCOMMITTED',
-            parents: [],
-            refs: [],
-            subject: `Uncommitted changes (${lines.length})`,
-            body: JSON.stringify({ staged, unstaged }),
-            author: { name: '', email: '', date: '' },
-            committer: { name: '', email: '', date: '' },
-          });
-        }
-      } catch (err) {
-        this.warn(`failed to check uncommitted status: ${err instanceof Error ? err.message : err}`);
-      }
+      const row = await uncommittedRow;
+      if (row) commits.unshift(row);
     }
 
     return commits;
+  }
+
+  /**
+   * The synthetic "Uncommitted changes (N)" row shown at the top of the graph,
+   * or null when the working tree and index are clean (or status fails, which
+   * is reported as a warning). Used by log() and by the panel's status-only
+   * refresh, which swaps just this row into the last loaded log.
+   */
+  async uncommittedRow(): Promise<Commit | null> {
+    try {
+      // `-uall` is intentional: it lists every untracked file individually
+      // (instead of collapsing untracked directories like the default
+      // `-unormal`) so the "Uncommitted changes (N)" summary row and the
+      // staged/unstaged counts match what the detail panel shows file-for-file.
+      // .gitignore is still honored, so on a normal repo this stays cheap; the
+      // only pathological case is a large *non-ignored* untracked tree, which
+      // is rare and which we accept in exchange for accurate counts.
+      const entries = parseStatusPorcelainZ(await this.exec(['status', '--porcelain', '-z', '-uall']));
+      if (entries.length === 0) return null;
+      let staged = 0, unstaged = 0;
+      for (const { x, y } of entries) {
+        if (x !== ' ' && x !== '?') staged++;
+        if (y !== ' ' && y !== '?') unstaged++;
+        if (x === '?' && y === '?') unstaged++;
+      }
+      return {
+        hash: 'UNCOMMITTED',
+        abbreviatedHash: 'UNCOMMITTED',
+        parents: [],
+        refs: [],
+        subject: `Uncommitted changes (${entries.length})`,
+        body: JSON.stringify({ staged, unstaged }),
+        author: { name: '', email: '', date: '' },
+        committer: { name: '', email: '', date: '' },
+      };
+    } catch (err) {
+      this.warn(`failed to check uncommitted status: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
   }
 
   /**
@@ -881,6 +931,8 @@ export class GitService {
     const args = [
       'log',
       `--format=${format}`,
+      // Full ref names in %D, so parseRefs can tell local from remote branches.
+      '--decorate=full',
       GitService.sortOrderFlag(options?.sortOrder),
       `--max-count=${limit ?? 200}`,
       hash,
@@ -1047,18 +1099,11 @@ export class GitService {
   }
 
   async getUncommittedDiff(): Promise<{ staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> }> {
-    const raw = await this.exec(['status', '--porcelain', '-uall']);
+    const raw = await this.exec(['status', '--porcelain', '-z', '-uall']);
     const staged: Array<{ path: string; status: string }> = [];
     const unstaged: Array<{ path: string; status: string }> = [];
-    // Do not trim the whole output: porcelain lines may start with a space
-    // (e.g. " M file" for unstaged-only modifications), and a leading trim
-    // would shift the first line's columns and chop the filename's first char.
-    for (const line of raw.split('\n').filter(Boolean)) {
-      const x = line[0];
-      const y = line[1];
-      let path = line.slice(3);
-      if (path.includes(' -> ')) path = path.split(' -> ')[1];
-      path = path.trim();
+    for (const { x, y, path: entryPath } of parseStatusPorcelainZ(raw)) {
+      let path = entryPath;
       // Untracked entries with a trailing slash are nested git repositories that
       // aren't registered as submodules — git refuses to descend into them, so
       // they surface as a single directory entry. Strip the slash and mark them
@@ -1092,19 +1137,22 @@ export class GitService {
     return parsed[0] ?? null;
   }
 
-  private async readFileContent(source: FileContentSource, file: string): Promise<string> {
+  /** File text for one side of a diff; null when it is larger than
+   *  {@link MAX_DIFF_CONTENT_BYTES} (the diff is then sent without content). */
+  private async readFileContent(source: FileContentSource, file: string): Promise<string | null> {
     this.assertSafePath(file, 'read file content');
     try {
       if (source.kind === 'empty') return '';
       if (source.kind === 'working') {
-        return decodeContent(await readFile(join(this.repoPath, file)), this.fallbackEncoding);
+        const full = join(this.repoPath, file);
+        if ((await stat(full)).size > MAX_DIFF_CONTENT_BYTES) return null;
+        return decodeContent(await readFile(full), this.fallbackEncoding);
       }
-      if (source.kind === 'index') {
-        return await this.exec(['show', `:${file}`], { silent: true, decode: 'content' });
-      }
-      this.assertSafeRef(source.ref, 'read file content');
-      return await this.exec(['show', `${source.ref}:${file}`], { silent: true, decode: 'content' });
-    } catch {
+      const spec = source.kind === 'index' ? `:${file}` : `${source.ref}:${file}`;
+      if (source.kind === 'ref') this.assertSafeRef(source.ref, 'read file content');
+      return await this.exec(['show', spec], { silent: true, decode: 'content', maxBufferBytes: MAX_DIFF_CONTENT_BYTES });
+    } catch (err) {
+      if (err instanceof GitError && err.exitCode === null && / exceeded \d+ bytes$/.test(err.stderr)) return null;
       // Added/deleted/renamed files may be absent on one side. Treat that side as
       // empty so full-file tokenization can still map the present side accurately.
       return '';
@@ -1116,7 +1164,9 @@ export class GitService {
     oldSource: FileContentSource,
     newSource: FileContentSource,
   ): Promise<DiffData[]> {
-    return Promise.all(diffs.map(async diff => {
+    // Bounded: a diff over thousands of files would otherwise spawn two
+    // `git show` processes per file all at once.
+    return mapLimit(diffs, DIFF_CONTENT_CONCURRENCY, async diff => {
       if (diff.isBinary) return diff;
       const oldPath = diff.oldFile ?? diff.file;
       const newPath = diff.newFile ?? diff.file;
@@ -1124,11 +1174,12 @@ export class GitService {
         this.readFileContent(oldSource, oldPath),
         this.readFileContent(newSource, newPath),
       ]);
+      if (oldText === null || newText === null) return diff;
       return {
         ...diff,
         content: { oldText, newText, oldPath, newPath },
       };
-    }));
+    });
   }
 
   private parseNameStatus(raw: string): Array<{ path: string; status: string; oldPath?: string }> {
@@ -1439,10 +1490,17 @@ export class GitService {
     await this.exec(['fetch', '.', `${sourceRef}:${localBranch}`]);
   }
 
-  async diffCommits(ref1: string, ref2: string): Promise<DiffData[]> {
+  /** Diff between two refs; `paths` narrows it to those files (pass a
+   *  rename's old and new path together so git still pairs them). */
+  async diffCommits(ref1: string, ref2: string, paths?: string[]): Promise<DiffData[]> {
     this.assertSafeRef(ref1, 'diff');
     this.assertSafeRef(ref2, 'diff');
-    const raw = await this.exec(['diff', '--no-color', ref1, ref2], { decode: 'content' });
+    const args = ['diff', '--no-color', ref1, ref2];
+    if (paths?.length) {
+      for (const p of paths) this.assertSafePath(p, 'diff');
+      args.push('--', ...paths);
+    }
+    const raw = await this.exec(args, { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
   }
 
@@ -2135,23 +2193,34 @@ export class GitService {
       // that cmd.exe / sh expansion handles repo paths containing &, |, (, ),
       // ^, etc. safely without manual escaping.
       await new Promise<void>((resolve, reject) => {
+        // Same environment as every other git call (askpass included, for
+        // hooks that reach a remote), plus the todo overlay.
         const proc = spawn(getGitBinaryPath(), ['rebase', '-i', base], {
           cwd: this.repoPath,
-          env: {
-            ...process.env,
-            GIT_TERMINAL_PROMPT: '0',
-            LC_ALL: 'C',
-            GIT_MERGE_AUTOEDIT: 'no',
-            GIT_EDITOR: 'true',
-            EDITOR: 'true',
+          env: this.spawnEnv({
             GHG_TODO_FILE: todoFile,
             GIT_SEQUENCE_EDITOR: `cp -- "$GHG_TODO_FILE"`,
-          },
+          }),
         });
+
+        // A hook or `exec` line that waits for input would otherwise keep this
+        // promise (and the UI's busy state) pending forever. Long rebases are
+        // legitimate, so allow at least the network-operation budget.
+        let settled = false;
+        const timeoutMs = Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS);
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          try { proc.kill('SIGTERM'); } catch { /* already dead */ }
+          reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, ['rebase', '-i', base]));
+        }, timeoutMs);
 
         let stderr = '';
         proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
         proc.on('close', async (code) => {
+          clearTimeout(timer);
+          if (settled) return;
+          settled = true;
           if (code === 0) { resolve(); return; }
           // git rebase -i exits non-zero when it intentionally pauses for an `edit`
           // step or a conflict. In both cases `.git/rebase-merge` (or rebase-apply)
@@ -2166,6 +2235,9 @@ export class GitService {
           reject(new GitError(stderr, code, ['rebase', '-i', base]));
         });
         proc.on('error', (err) => {
+          clearTimeout(timer);
+          if (settled) return;
+          settled = true;
           reject(new GitError(err.message, null, ['rebase', '-i', base]));
         });
       });
@@ -2182,6 +2254,7 @@ export class GitService {
     const args = [
       'log',
       '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      '--decorate=full',
       '--topo-order',
       '--reverse',
       `${base}..HEAD`,
@@ -2465,11 +2538,16 @@ export class GitService {
     const args = [
       'log',
       '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      '--decorate=full',
       '--all',
       '--topo-order',
       `--max-count=${options?.limit ?? 200}`,
     ];
 
+    // Plain substring match: the search box takes text, not a regex, and a
+    // query like `[WIP` made git fail with "Unmatched [". Also applies to
+    // --author.
+    args.push('--fixed-strings');
     if (query) {
       args.push(`--grep=${query}`, '-i');
     }
@@ -2493,6 +2571,7 @@ export class GitService {
     const args = [
       'log',
       '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      '--decorate=full',
       '--all',
       `--max-count=${limit}`,
       '--',
@@ -2509,6 +2588,7 @@ export class GitService {
       const args = [
         'log',
         '--format=%x01%x02%x03%H%x00%h%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%P%x00%D%x00%b',
+        '--decorate=full',
         '-1',
         hash,
       ];
@@ -2718,9 +2798,15 @@ export class GitService {
     return this.exec(args, { decode: 'binary' });
   }
 
-  async diffCommitToWorking(hash: string): Promise<DiffData[]> {
+  /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
+  async diffCommitToWorking(hash: string, paths?: string[]): Promise<DiffData[]> {
     this.assertSafeRef(hash, 'diff');
-    const raw = await this.exec(['diff', hash], { decode: 'content' });
+    const args = ['diff', '--no-color', hash];
+    if (paths?.length) {
+      for (const p of paths) this.assertSafePath(p, 'diff');
+      args.push('--', ...paths);
+    }
+    const raw = await this.exec(args, { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
   }
 
@@ -3055,7 +3141,7 @@ export class GitService {
     return new Promise((resolve, reject) => {
       const proc = spawn(getGitBinaryPath(), ['show', `${ref}:${filePath}`], {
         cwd: this.repoPath,
-        env: { ...process.env, ...this.extraEnv, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_MERGE_AUTOEDIT: 'no', GIT_EDITOR: 'true', EDITOR: 'true' },
+        env: this.spawnEnv(),
       });
 
       const timer = setTimeout(() => { proc.kill('SIGTERM'); reject(new GitError('Image load timed out', null, ['show'])); }, 30000);

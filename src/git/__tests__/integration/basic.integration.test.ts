@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { GitService } from '../../git-service';
+import { GitService, MAX_DIFF_CONTENT_BYTES } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch } from './helpers';
 
 describe('GitService integration — basic queries', () => {
@@ -11,6 +11,46 @@ describe('GitService integration — basic queries', () => {
     svc = new GitService(repo.path);
   });
   afterEach(() => repo.cleanup());
+
+  describe('optional locks', () => {
+    it('reading status does not rewrite the index (no self-triggered refresh)', async () => {
+      commit(repo.path, 'one', { 'a.txt': '1\n' });
+      const { statSync, utimesSync } = await import('fs');
+      const { join } = await import('path');
+      const index = join(repo.path, '.git', 'index');
+      // Make the index's cached stat info stale, as an editor save does.
+      const later = new Date(Date.now() + 5000);
+      utimesSync(join(repo.path, 'a.txt'), later, later);
+      const before = statSync(index).mtimeMs;
+      await svc.log();
+      await svc.getUncommittedDiff();
+      expect(statSync(index).mtimeMs).toBe(before);
+    });
+  });
+
+  describe('diff content size cap', () => {
+    it('sends a diff of an oversized file as hunks only, without full text', async () => {
+      const big = 'x'.repeat(99) + '\n';
+      const lines = Math.ceil(MAX_DIFF_CONTENT_BYTES / big.length) + 10;
+      commit(repo.path, 'small', { 'big.txt': 'start\n', 'small.txt': 'a\n' });
+      const tip = commit(repo.path, 'grow', { 'big.txt': big.repeat(lines), 'small.txt': 'b\n' });
+
+      const diffs = await svc.showCommitDiff(tip);
+      const bigDiff = diffs.find(d => d.file === 'big.txt');
+      const smallDiff = diffs.find(d => d.file === 'small.txt');
+      expect(bigDiff).toBeDefined();
+      expect(bigDiff!.hunks.length).toBeGreaterThan(0);
+      expect(bigDiff!.content).toBeUndefined();
+      expect(smallDiff!.content).toMatchObject({ oldText: 'a\n', newText: 'b\n' });
+    });
+
+    it('diffCommits narrows to the given paths', async () => {
+      const a = commit(repo.path, 'one', { 'x.txt': '1\n', 'y.txt': '1\n' });
+      const b = commit(repo.path, 'two', { 'x.txt': '2\n', 'y.txt': '2\n' });
+      const diffs = await svc.diffCommits(a, b, ['y.txt']);
+      expect(diffs.map(d => d.file)).toEqual(['y.txt']);
+    });
+  });
 
   describe('log', () => {
     it('returns commits in reverse chronological order', async () => {

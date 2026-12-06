@@ -140,13 +140,33 @@ export class AvatarCache {
       try {
         await fs.mkdir(this.cacheDir, { recursive: true });
         await fs.writeFile(diskFile, dataUri, 'utf8');
-        await this.pruneDisk();
+        await this.requestPrune();
       } catch {
         // best-effort disk cache; ignore write failures
       }
     }
 
     return dataUri;
+  }
+
+  private pruneRunning: Promise<void> | null = null;
+  private pruneQueued: Promise<void> | null = null;
+
+  /** Runs {@link pruneDisk}, coalescing bursts: opening a repo with a hundred
+   *  new authors writes a hundred files at once, and pruning after each one
+   *  meant a hundred directory listings (plus up to a thousand stats each).
+   *  While a prune runs, every new request shares one follow-up prune, which
+   *  still sees the files written meanwhile. */
+  private requestPrune(): Promise<void> {
+    if (!this.pruneRunning) {
+      this.pruneRunning = this.pruneDisk().finally(() => { this.pruneRunning = null; });
+      return this.pruneRunning;
+    }
+    this.pruneQueued ??= this.pruneRunning.then(() => {
+      this.pruneQueued = null;
+      return this.requestPrune();
+    });
+    return this.pruneQueued;
   }
 
   /** Removes files left by older versions (another suffix), then evicts the

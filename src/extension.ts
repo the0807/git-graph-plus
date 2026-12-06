@@ -146,6 +146,11 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeConfiguration(e => {
       if (e.affectsConfiguration('git.path')) applyGitPath();
       if (e.affectsConfiguration('gitGraphPlus.timeout')) activeGitService.setDefaultTimeout(readTimeoutMs());
+      // The panel's watcher follows this setting live; the sidebar's must too,
+      // or turning auto-refresh off (or back on) only reached it after a reload.
+      if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) {
+        fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+      }
     }),
   );
 
@@ -262,6 +267,22 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
 
+  const sidebarViews: Array<{ view: vscode.TreeView<unknown>; provider: { refresh(): Promise<void> }; stale: boolean }> = [
+    { view: branchesView as vscode.TreeView<unknown>, provider: branchesProvider, stale: false },
+    { view: remotesView as vscode.TreeView<unknown>, provider: remotesProvider, stale: false },
+    { view: tagsView as vscode.TreeView<unknown>, provider: tagsProvider, stale: false },
+    { view: stashesView as vscode.TreeView<unknown>, provider: stashesProvider, stale: false },
+    { view: worktreesView as vscode.TreeView<unknown>, provider: worktreesProvider, stale: false },
+  ];
+  for (const entry of sidebarViews) {
+    context.subscriptions.push(entry.view.onDidChangeVisibility(e => {
+      if (e.visible && entry.stale) {
+        entry.stale = false;
+        entry.provider.refresh().catch(() => {});
+      }
+    }));
+  }
+
   let sidebarRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   let sidebarRefreshing = false;
   let sidebarRefreshQueued = false;
@@ -277,13 +298,15 @@ export function activate(context: vscode.ExtensionContext) {
     if (sidebarRefreshing) { sidebarRefreshQueued = true; return; }
     sidebarRefreshing = true;
     try {
-      await Promise.all([
-        branchesProvider.refresh(),
-        remotesProvider.refresh(),
-        tagsProvider.refresh(),
-        stashesProvider.refresh(),
-        worktreesProvider.refresh(),
-      ]);
+      // Only views the user can see are refreshed now; a hidden or collapsed
+      // view is marked stale and refreshed when it becomes visible. Most of
+      // the time the graph panel is in use and the sidebar isn't, so this
+      // skips five git spawns per ref change that nobody would look at.
+      await Promise.all(sidebarViews.map(v => {
+        if (v.view.visible) { v.stale = false; return v.provider.refresh(); }
+        v.stale = true;
+        return undefined;
+      }));
 
       // Reveal current branch in sidebar (auto-expands folders)
       // ONLY if the view is already visible to prevent jumping to the SCM tab

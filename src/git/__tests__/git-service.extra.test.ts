@@ -773,7 +773,7 @@ describe('GitService — log() uncommitted porcelain branches', () => {
       if (args[0] === 'log') return record();
       if (args[0] === 'stash') return '';
       if (args[0] === 'status') {
-        return 'M  staged.ts\n M unstaged.ts\n?? untracked.ts\n';
+        return 'M  staged.ts\0 M unstaged.ts\0?? untracked.ts\0';
       }
       return '';
     });

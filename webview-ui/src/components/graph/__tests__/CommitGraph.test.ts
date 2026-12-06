@@ -1340,6 +1340,41 @@ describe('CommitGraph keyboard focus', () => {
     expect(container.querySelector('.commit-row.focus-ring')).toBeNull();
   });
 
+  it('clearing the selection drops a keyboard focus ring, like a mouse-selected row', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two'), makeCommit('h3', 'three')]));
+    uiStore.selectedCommitHash = 'h1';
+    const { container } = render(CommitGraph, {});
+    await tick();
+    container.querySelector<HTMLElement>('.commit-row[data-hash="h1"]')!.focus();
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await tick(); await tick();
+    expect(container.querySelector('.commit-row.focus-ring')?.getAttribute('data-hash')).toBe('h2');
+    // Esc in App clears the selection this way.
+    uiStore.selectCommit(null);
+    await tick();
+    expect(container.querySelector('.commit-row.focus-ring')).toBeNull();
+  });
+
+  it('the ring returns when ↓ after Esc re-selects the row that still has focus', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two')]));
+    uiStore.selectedCommitHash = 'h2';
+    const { container } = render(CommitGraph, {});
+    await tick();
+    container.querySelector<HTMLElement>('.commit-row[data-hash="h2"]')!.focus();
+    await fireEvent.keyDown(window, { key: 'ArrowUp' });
+    await tick(); await tick();
+    expect((document.activeElement as HTMLElement).dataset.hash).toBe('h1');
+    uiStore.selectCommit(null);
+    await tick();
+    expect(container.querySelector('.commit-row.focus-ring')).toBeNull();
+    // Nothing selected: ↓ starts at the top, h1, which already holds DOM focus.
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await tick(); await tick();
+    expect(uiStore.selectedCommitHash).toBe('h1');
+    expect(container.querySelector('.commit-row.focus-ring')?.getAttribute('data-hash')).toBe('h1');
+    uiStore.selectedCommitHash = null;
+  });
+
   it('arrow navigation does not steal focus from outside the graph', async () => {
     commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two')]));
     uiStore.selectedCommitHash = 'h1';

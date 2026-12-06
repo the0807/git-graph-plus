@@ -177,6 +177,31 @@ describe('RepoDiscoveryService', () => {
         rmSync(library, { recursive: true, force: true });
       }
     });
+
+    it('labels a submodule the nested walker reaches first as a submodule', async () => {
+      // `libs/` is not ignored, so the walker finds the submodule's `.git` file
+      // before `git submodule status` runs. The path also has a space, which
+      // the status parser must keep.
+      const library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
+      initRepo(library);
+
+      const parent = join(root, 'parent');
+      initRepo(parent);
+      git(parent, [
+        '-c', 'protocol.file.allow=always',
+        'submodule', 'add', `file://${library}`, 'libs/my lib',
+      ]);
+      git(parent, ['commit', '-m', 'add submodule']);
+
+      try {
+        const repos = await RepoDiscoveryService.discoverRepos([parent]);
+        const subs = repos.filter(r => r.path === join(parent, 'libs', 'my lib'));
+        expect(subs).toHaveLength(1);
+        expect(subs[0].type).toBe('submodule');
+      } finally {
+        rmSync(library, { recursive: true, force: true });
+      }
+    });
   });
 
   describe('caching', () => {

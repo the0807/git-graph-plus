@@ -2,12 +2,16 @@ import type { Commit, GraphNode, CommitGraphData, GraphPathData, GraphLinkData, 
 import { getVsCodeApi } from '../vscode-api';
 
 class CommitStore {
-  commits = $state<Commit[]>([]);
-  graphNodes = $state<GraphNode[]>([]);
-  paths = $state<GraphPathData[]>([]);
-  links = $state<GraphLinkData[]>([]);
-  dots = $state<GraphDotData[]>([]);
-  commitLeftMargin = $state<number[]>([]);
+  // $state.raw: these arrays hold the whole loaded log (often tens of thousands
+  // of objects) and are only ever replaced wholesale by setData, never mutated
+  // in place. A deep $state proxy would wrap every commit/point on access and
+  // make each one a DataCloneError waiting to happen in postMessage.
+  commits = $state.raw<Commit[]>([]);
+  graphNodes = $state.raw<GraphNode[]>([]);
+  paths = $state.raw<GraphPathData[]>([]);
+  links = $state.raw<GraphLinkData[]>([]);
+  dots = $state.raw<GraphDotData[]>([]);
+  commitLeftMargin = $state.raw<number[]>([]);
   loading = $state(false);
   loadingMore = $state(false);
   hasMore = $state(false);

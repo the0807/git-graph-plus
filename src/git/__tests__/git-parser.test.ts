@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseLog, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, splitUpstreamRef, mapSignatureStatus } from '../git-parser';
+import { parseLog, parseStatusPorcelainZ, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, splitUpstreamRef, mapSignatureStatus } from '../git-parser';
 
 
 describe('parseLog', () => {
@@ -118,6 +118,60 @@ describe('parseRefs', () => {
     expect(result[1].type).toBe('remote-branch');
     expect(result[2].type).toBe('tag');
     expect(result[3].type).toBe('branch'); // feature/test is local (feature is not a remote)
+  });
+
+  describe('full ref names (--decorate=full)', () => {
+    it('parses HEAD, local, remote and tag refs', () => {
+      const result = parseRefs('HEAD -> refs/heads/main, refs/remotes/origin/main, tag: refs/tags/v1.0, refs/heads/feature/x', ['origin']);
+      expect(result).toEqual([
+        { type: 'head', name: 'main' },
+        { type: 'remote-branch', name: 'main', remote: 'origin' },
+        { type: 'tag', name: 'v1.0' },
+        { type: 'branch', name: 'feature/x' },
+      ]);
+    });
+
+    it('keeps a local branch named like a remote branch local', () => {
+      expect(parseRefs('refs/heads/origin/x', ['origin'])).toEqual([{ type: 'branch', name: 'origin/x' }]);
+    });
+
+    it('splits a remote whose name contains a slash', () => {
+      expect(parseRefs('refs/remotes/team/fork/main', ['team', 'team/fork']))
+        .toEqual([{ type: 'remote-branch', name: 'main', remote: 'team/fork' }]);
+    });
+
+    it('reads an unknown remote from the first segment', () => {
+      expect(parseRefs('refs/remotes/upstream/dev')).toEqual([{ type: 'remote-branch', name: 'dev', remote: 'upstream' }]);
+    });
+
+    it('skips the shallow-clone grafted marker', () => {
+      expect(parseRefs('grafted, refs/heads/main')).toEqual([{ type: 'branch', name: 'main' }]);
+    });
+
+    it('parses the stash ref', () => {
+      expect(parseRefs('refs/stash')).toEqual([{ type: 'stash', name: 'stash' }]);
+    });
+  });
+});
+
+describe('parseStatusPorcelainZ', () => {
+  it('returns nothing for empty output', () => {
+    expect(parseStatusPorcelainZ('')).toEqual([]);
+  });
+
+  it('parses staged, unstaged and untracked entries', () => {
+    expect(parseStatusPorcelainZ('M  a.ts\0 M b.ts\0?? c d.ts\0')).toEqual([
+      { x: 'M', y: ' ', path: 'a.ts' },
+      { x: ' ', y: 'M', path: 'b.ts' },
+      { x: '?', y: '?', path: 'c d.ts' },
+    ]);
+  });
+
+  it('reads a rename as new path plus original, even with " -> " in a name', () => {
+    expect(parseStatusPorcelainZ('R  new -> x.ts\0old.ts\0 M z.ts\0')).toEqual([
+      { x: 'R', y: ' ', path: 'new -> x.ts', origPath: 'old.ts' },
+      { x: ' ', y: 'M', path: 'z.ts' },
+    ]);
   });
 });
 

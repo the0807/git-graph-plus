@@ -52,6 +52,10 @@ const H = vi.hoisted(() => {
     lfsLock: vi.fn(async () => ''),
     lfsUnlock: vi.fn(async () => ''),
     resetLfsLocksBackoff: vi.fn(),
+    uncommittedRow: vi.fn(async () => null),
+    diffFiles: vi.fn(async () => []),
+    diffCommits: vi.fn(async () => []),
+    diffCommitToWorking: vi.fn(async () => []),
   };
   return {
     git,
@@ -193,6 +197,10 @@ beforeEach(() => {
   H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
   H.git.lfsLsFiles.mockResolvedValue([]);
   H.git.lfsLocks.mockResolvedValue([]);
+  H.git.uncommittedRow.mockResolvedValue(null);
+  H.git.diffFiles.mockResolvedValue([]);
+  H.git.diffCommits.mockResolvedValue([]);
+  H.git.diffCommitToWorking.mockResolvedValue([]);
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   // Graph view state is saved on dispose and restored by the next panel; reset
   // it so one test's Simplify/collapse doesn't leak into the next.
@@ -1156,5 +1164,66 @@ describe('MainPanel graph simplify and collapsible merges (#95)', () => {
     await dispatch({ type: 'getLog', payload: {} });
     expect(lastLog().simplifyGraph).toBe(true);
     expect(lastLog().collapsedCount).toEqual({ M: 2 });
+  });
+});
+
+describe('MainPanel status-only refresh', () => {
+  type Refresh = { refreshAll(scope?: 'full' | 'status'): Promise<void> };
+  const uncommitted = { ...commit('UNCOMMITTED'), subject: 'Uncommitted changes (1)' };
+
+  it('swaps only the uncommitted row into the last log, without git log', async () => {
+    H.git.log.mockResolvedValue([commit('a'), commit('b')]);
+    await dispatch({ type: 'getLog', payload: {} });
+    H.git.log.mockClear();
+    H.git.uncommittedRow.mockResolvedValue(uncommitted);
+
+    await (MainPanel.currentPanel as unknown as Refresh).refreshAll('status');
+
+    expect(H.git.log).not.toHaveBeenCalled();
+    const hashes = (postedOfType('logData').at(-1)!.payload!.commits as Array<{ hash: string }>).map(c => c.hash);
+    expect(hashes).toEqual(['UNCOMMITTED', 'a', 'b']);
+
+    // The row disappearing (changes committed elsewhere or reverted) drops it.
+    H.git.uncommittedRow.mockResolvedValue(null);
+    await (MainPanel.currentPanel as unknown as Refresh).refreshAll('status');
+    const after = (postedOfType('logData').at(-1)!.payload!.commits as Array<{ hash: string }>).map(c => c.hash);
+    expect(after).toEqual(['a', 'b']);
+  });
+
+  it('falls back to git log before the first getLog', async () => {
+    await (MainPanel.currentPanel as unknown as Refresh).refreshAll('status');
+    expect(H.git.log).toHaveBeenCalled();
+  });
+});
+
+describe('MainPanel compare mode loads diffs per file', () => {
+  it('compareCommits posts the file list without diffs', async () => {
+    H.git.diffFiles.mockResolvedValue([{ path: 'a.ts', status: 'M' }]);
+    await dispatch({ type: 'compareCommits', payload: { ref1: 'r1', ref2: 'r2' } });
+    expect(H.git.diffCommits).not.toHaveBeenCalled();
+    const msg = postedOfType('commitDiffData').at(-1)!.payload!;
+    expect(msg.files).toEqual([{ path: 'a.ts', status: 'M' }]);
+    expect(msg.diffs).toBeUndefined();
+  });
+
+  it('compareToWorking posts the file list without diffs', async () => {
+    await dispatch({ type: 'compareToWorking', payload: { hash: 'h' } });
+    expect(H.git.diffCommitToWorking).not.toHaveBeenCalled();
+    expect(postedOfType('commitDiffData')).toHaveLength(1);
+  });
+
+  it('getCompareFileDiff diffs one file between two refs, passing a rename\'s old path', async () => {
+    H.git.diffCommits.mockResolvedValue([{ file: 'new.ts', newFile: 'new.ts', oldFile: 'old.ts', hunks: [] }]);
+    await dispatch({ type: 'getCompareFileDiff', payload: { ref1: 'r1', ref2: 'r2', file: 'new.ts', oldPath: 'old.ts' } });
+    expect(H.git.diffCommits).toHaveBeenCalledWith('r1', 'r2', ['old.ts', 'new.ts']);
+    const msg = postedOfType('fileDiffData').at(-1)!.payload!;
+    expect(msg).toMatchObject({ hash: '', file: 'new.ts', compare: { ref1: 'r1', ref2: 'r2' } });
+    expect((msg.diff as { file: string }).file).toBe('new.ts');
+  });
+
+  it('getCompareFileDiff with no ref2 diffs against the working tree', async () => {
+    await dispatch({ type: 'getCompareFileDiff', payload: { ref1: 'h', ref2: null, file: 'a.ts' } });
+    expect(H.git.diffCommitToWorking).toHaveBeenCalledWith('h', ['a.ts']);
+    expect(postedOfType('fileDiffData').at(-1)!.payload!.diff).toBeNull();
   });
 });

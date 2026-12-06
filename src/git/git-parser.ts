@@ -73,48 +73,104 @@ export function splitUpstreamRef(upstream: string): { remote: string; branch: st
   return { remote, branch: rest.join('/') };
 }
 
+/**
+ * Parse a `%D` decoration list. Callers run `git log --decorate=full`, so refs
+ * arrive as full names (`refs/heads/x`, `refs/remotes/origin/x`,
+ * `tag: refs/tags/v1`) and a local branch is told apart from a remote one by
+ * its namespace, not by guessing from its first path segment: with short
+ * names a local `origin/x`, or `feat/login` next to a remote called `feat`,
+ * read as remote branches. Short names (no `refs/` prefix) are still accepted
+ * and fall back to that guess.
+ */
 export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
   if (!refStr.trim()) {
     return [];
   }
 
-  const knownRemotes = new Set(remoteNames ?? []);
+  const knownRemotes = remoteNames ?? [];
+  const knownSet = new Set(knownRemotes);
 
-  return refStr.split(',').map((r) => r.trim()).filter(Boolean).map((refName): Ref => {
+  // `refs/remotes/<remote>/<branch>`: remote names may contain '/', so prefer
+  // the longest known remote that prefixes the rest; else the first segment.
+  const remoteRef = (rest: string): Ref => {
+    let remote = '';
+    for (const r of knownRemotes) {
+      if (rest.startsWith(r + '/') && r.length > remote.length) remote = r;
+    }
+    if (!remote) remote = rest.split('/')[0];
+    return { type: 'remote-branch', name: rest.substring(remote.length + 1), remote };
+  };
+
+  const refs: Ref[] = [];
+  for (const raw of refStr.split(',')) {
+    const refName = raw.trim();
+    // Shallow-clone / replace-object markers, not refs.
+    if (!refName || refName === 'grafted' || refName === 'replaced') continue;
     // HEAD -> main
     if (refName.startsWith('HEAD -> ')) {
-      return { type: 'head', name: refName.replace('HEAD -> ', '') };
+      refs.push({ type: 'head', name: refName.slice('HEAD -> '.length).replace(/^refs\/heads\//, '') });
+      continue;
     }
     // HEAD (detached)
     if (refName === 'HEAD') {
-      return { type: 'head', name: 'HEAD' };
+      refs.push({ type: 'head', name: 'HEAD' });
+      continue;
     }
     // stash ref
     if (refName === 'refs/stash' || refName === 'stash') {
-      return { type: 'stash', name: 'stash' };
+      refs.push({ type: 'stash', name: 'stash' });
+      continue;
     }
     // tag: v1.0
     if (refName.startsWith('tag: ')) {
-      return { type: 'tag', name: refName.replace('tag: ', '') };
+      refs.push({ type: 'tag', name: refName.slice('tag: '.length).replace(/^refs\/tags\//, '') });
+      continue;
     }
-    // Remote branch: only if prefix matches a known remote name
+    if (refName.startsWith('refs/heads/')) {
+      refs.push({ type: 'branch', name: refName.slice('refs/heads/'.length) });
+      continue;
+    }
+    if (refName.startsWith('refs/remotes/')) {
+      refs.push(remoteRef(refName.slice('refs/remotes/'.length)));
+      continue;
+    }
+    // Short name: remote branch only if the prefix matches a known remote name.
     if (refName.includes('/')) {
       const slashIndex = refName.indexOf('/');
       const prefix = refName.substring(0, slashIndex);
-
-      if (knownRemotes.has(prefix)) {
-        return {
-          type: 'remote-branch',
-          name: refName.substring(slashIndex + 1),
-          remote: prefix,
-        };
+      if (knownSet.has(prefix)) {
+        refs.push({ type: 'remote-branch', name: refName.substring(slashIndex + 1), remote: prefix });
+        continue;
       }
-      // Not a known remote → treat as local branch (e.g. feat/login)
-      return { type: 'branch', name: refName };
     }
-    // local branch
-    return { type: 'branch', name: refName };
-  });
+    // local branch (e.g. feat/login)
+    refs.push({ type: 'branch', name: refName });
+  }
+  return refs;
+}
+
+/** One entry of `git status --porcelain -z`: index (x) and work-tree (y)
+ *  state letters, the path, and for renames/copies the original path. */
+export interface StatusEntry { x: string; y: string; path: string; origPath?: string }
+
+/**
+ * Parse `git status --porcelain -z`. NUL-separated records keep every path
+ * byte-exact: the newline form quotes paths with quotes or control characters
+ * and writes renames as `old -> new`, which broke on names containing ` -> `.
+ * In -z form a rename is `XY new\0old\0`.
+ */
+export function parseStatusPorcelainZ(raw: string): StatusEntry[] {
+  const parts = raw.split('\0');
+  const entries: StatusEntry[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const rec = parts[i];
+    if (rec.length < 4) continue;
+    const x = rec[0], y = rec[1];
+    const entry: StatusEntry = { x, y, path: rec.slice(3) };
+    if (x === 'R' || x === 'C' || y === 'R' || y === 'C') entry.origPath = parts[++i];
+    entries.push(entry);
+  }
+  return entries;
 }
 
 export function parseBranches(raw: string): BranchInfo[] {

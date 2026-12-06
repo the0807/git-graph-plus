@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'vitest';
+import { mapLimit } from '../map-limit';
+
+describe('mapLimit', () => {
+  it('keeps input order', async () => {
+    const out = await mapLimit([30, 10, 20], 2, async (ms, i) => {
+      await new Promise(r => setTimeout(r, ms));
+      return i;
+    });
+    expect(out).toEqual([0, 1, 2]);
+  });
+
+  it('never runs more than `limit` calls at once', async () => {
+    let active = 0, peak = 0;
+    await mapLimit(Array.from({ length: 20 }, (_, i) => i), 3, async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise(r => setTimeout(r, 1));
+      active--;
+    });
+    expect(peak).toBe(3);
+  });
+
+  it('handles an empty list', async () => {
+    expect(await mapLimit([], 4, async () => 1)).toEqual([]);
+  });
+
+  it('rejects when a call rejects', async () => {
+    await expect(mapLimit([1, 2], 2, async n => { if (n === 2) throw new Error('boom'); return n; })).rejects.toThrow('boom');
+  });
+});

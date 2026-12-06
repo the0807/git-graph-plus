@@ -75,7 +75,7 @@ describe('GitService.logPinnedCommit', () => {
     expect(logCall.some(a => a.startsWith('--glob='))).toBe(false);
     // Apart from the format/max-count options, the hash is the only revision.
     const revs = logCall.filter(a =>
-      a !== 'log' && !a.startsWith('--format=') && !a.startsWith('--max-count=') && !a.endsWith('-order'));
+      a !== 'log' && !a.startsWith('--format=') && a !== '--decorate=full' && !a.startsWith('--max-count=') && !a.endsWith('-order'));
     expect(revs).toEqual([HASH]);
   });
 

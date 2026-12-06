@@ -63,6 +63,7 @@
   interface CommitFile {
     path: string;
     status: string; // A=added, M=modified, D=deleted, R=renamed, C=copied
+    oldPath?: string;
   }
 
   let files = $state<CommitFile[]>([]);
@@ -348,6 +349,18 @@
     }
   });
 
+  // Compare mode (two commits, or a commit vs the working tree) gets only the
+  // file list up front; fetch the opened file's diff on demand. The 3+ commit
+  // selection delivers its diffs as sections instead.
+  $effect(() => {
+    const file = selectedFile;
+    const ref1 = uiStore.compareRef1;
+    if (!file || commit || !uiStore.comparing || !ref1 || sections.length > 0) return;
+    if (diffs.some(d => d.file === file)) return;
+    const oldPath = files.find(f => f.path === file)?.oldPath;
+    vscode.postMessage({ type: 'getCompareFileDiff', payload: { ref1, ref2: uiStore.compareRef2, file, oldPath } });
+  });
+
   onMount(() => {
     function handleMessage(event: MessageEvent) {
       const msg = event.data;
@@ -387,14 +400,15 @@
         if (msg.payload.hash !== activeHash) return;
         files = msg.payload.files;
         sections = [];
-        // Compare mode (compareCommits / compareToWorking) ships all diffs
-        // upfront with an empty hash, so lazy per-file fetching never runs for
-        // it. Store those diffs so clicking a file shows its content. Normal
-        // commit selection omits `diffs` and loads them lazily per file.
+        // Compare mode (compareCommits / compareToWorking) sends the file list
+        // only; the compare effect above fetches each opened file's diff.
         if (msg.payload.diffs) diffs = msg.payload.diffs;
       }
       if (msg.type === 'fileDiffData') {
         if (msg.payload.hash !== activeHash) return;
+        // A compare diff for a comparison the user has since left.
+        const cmp = msg.payload.compare;
+        if (cmp && (commit || !uiStore.comparing || cmp.ref1 !== uiStore.compareRef1 || cmp.ref2 !== uiStore.compareRef2)) return;
         if (msg.payload.diff) {
           if (msg.payload.hash === 'UNCOMMITTED' && msg.payload.key) {
             const next = new Map(uncommittedDiffCache);

@@ -1721,20 +1721,33 @@ export class MainPanel {
           await this.refreshAll();
           break;
         }
+        // Compare mode sends the file list only; each file's diff is fetched
+        // when it is opened (getCompareFileDiff). Shipping every diff with both
+        // sides' full text up front spawned two `git show` per changed file and
+        // could push hundreds of MB over IPC for distant commits.
         case 'compareToWorking': {
-          const [workingDiffs, workingFiles] = await Promise.all([
-            this.gitService.diffCommitToWorking(message.payload.hash),
-            this.gitService.diffFiles(message.payload.hash),
-          ]);
-          this.post({ type: 'commitDiffData', payload: { hash: '', diffs: workingDiffs, files: workingFiles } });
+          const workingFiles = await this.gitService.diffFiles(message.payload.hash);
+          this.post({ type: 'commitDiffData', payload: { hash: '', files: workingFiles } });
           break;
         }
         case 'compareCommits': {
-          const [compareDiffs, compareFiles] = await Promise.all([
-            this.gitService.diffCommits(message.payload.ref1, message.payload.ref2),
-            this.gitService.diffFiles(message.payload.ref1, message.payload.ref2),
-          ]);
-          this.post({ type: 'commitDiffData', payload: { hash: '', diffs: compareDiffs, files: compareFiles } });
+          const compareFiles = await this.gitService.diffFiles(message.payload.ref1, message.payload.ref2);
+          this.post({ type: 'commitDiffData', payload: { hash: '', files: compareFiles } });
+          break;
+        }
+        case 'getCompareFileDiff': {
+          const { ref1, ref2, file, oldPath } = message.payload;
+          const paths = oldPath && oldPath !== file ? [oldPath, file] : [file];
+          const ticket = this.fileDiffSequence.issue();
+          const diffs = ref2
+            ? await this.gitService.diffCommits(ref1, ref2, paths)
+            : await this.gitService.diffCommitToWorking(ref1, paths);
+          if (!this.fileDiffSequence.isCurrent(ticket)) break;
+          const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
+          // Keyed by the requested path: the webview caches diffs by `file`, and a
+          // mismatch would make it ask for the same file again.
+          const diff = found ? { ...found, file } : null;
+          this.post({ type: 'fileDiffData', payload: { hash: '', file, diff, compare: { ref1, ref2 } } });
           break;
         }
         // --- File tree at commit ---
@@ -2374,7 +2387,27 @@ export class MainPanel {
         return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, branchFilter, this.currentLimit);
       };
 
-      if (scope === 'status') {
+      const raw = this.rawLog;
+      const sameFilter = (a: string[] | undefined, b: string[] | undefined) =>
+        JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+      if (
+        scope === 'status' && raw && !this.isFirstGetLog
+        && raw.limit === this.currentLimit
+        && sameFilter(raw.remoteFilter, remoteFilter) && sameFilter(raw.branchFilter, branchFilter)
+      ) {
+        // A working-tree/index edit can't move any commit or ref: only the
+        // "Uncommitted changes" row can appear, disappear or change its count.
+        // Swap that row into the last loaded log instead of re-running a
+        // `git log` over the whole loaded window on every save.
+        const row = await this.gitService.uncommittedRow();
+        if (repoGeneration !== this.repoGeneration || this.rawLog !== raw) return;
+        const real = raw.commits[0]?.hash === 'UNCOMMITTED' ? raw.commits.slice(1) : raw.commits;
+        const commits = row ? [row, ...real] : real;
+        this.post({
+          type: 'logData',
+          payload: this.buildLogPayload(commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit),
+        });
+      } else if (scope === 'status') {
         // branches is still needed to colour the graph, but the rest of the ref
         // data and the sidebar can't have changed from a working-tree edit.
         const [allFetched, branches] = await Promise.all([

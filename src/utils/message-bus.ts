@@ -119,6 +119,8 @@ export type WebviewMessage =
   | { type: 'restoreStashFiles'; payload: { index: number; paths: string[] } }
   | { type: 'compareToWorking'; payload: { hash: string } }
   | { type: 'compareCommits'; payload: { ref1: string; ref2: string } }
+  // One file's diff in compare mode; ref2 null = compare ref1 to the working tree.
+  | { type: 'getCompareFileDiff'; payload: { ref1: string; ref2: string | null; file: string; oldPath?: string } }
   | { type: 'getImageAtRef'; payload: { ref: string; path: string } }
   | { type: 'continueOperation' }
   | { type: 'refreshConflicts' }
@@ -151,8 +153,8 @@ export type ExtensionMessage =
   | { type: 'logData'; payload: CommitGraphData }
   | { type: 'branchData'; payload: BranchData }
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData } }
-  | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string }> } }
-  | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null } }
+  | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string; oldPath?: string }> } }
+  | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus> } }
   | { type: 'rebaseCommitsData'; payload: { base: string; commits: Commit[] } }

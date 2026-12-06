@@ -27,7 +27,7 @@
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import type { Commit, GraphStyle } from '../../lib/types';
+  import type { Commit, GraphStyle, GraphLinkData } from '../../lib/types';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getSquashChain } from '../../lib/utils/squash';
   import { chainBranches } from '../../lib/utils/branchChain';
@@ -142,7 +142,10 @@
     if (commits.length === 0) return empty;
 
     const current = branchStore.currentBranch;
-    const fp = `${commits.length}|${commitStore.hiddenHashes.size}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
+    // HEAD's hash is part of the key: with a dirty tree the first row is always
+    // UNCOMMITTED, so an amend (same length, same ends, same ahead count) would
+    // otherwise reuse the sets from before it and dim the new HEAD commit.
+    const fp = `${commits.length}|${commitStore.hiddenHashes.size}|${commitStore.headHash ?? ''}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
     if (branchSetsCache && branchSetsCache.fp === fp) return branchSetsCache.value;
 
     const hashIndex = new Map<string, number>();
@@ -533,9 +536,16 @@
   });
 
   // Clearing the selection (e.g. Esc deselects the commit and closes the bottom
-  // panel) ends the current jump exploration, so drop the path too.
+  // panel) ends the current jump exploration, so drop the path too. The
+  // keyboard focus ring goes with it: with nothing selected ↑/↓ restart from
+  // the top, so a ring left on the old row would mark a position navigation no
+  // longer continues from. This also matches a mouse-selected row, which never
+  // shows the ring.
   $effect(() => {
-    if (uiStore.selectedCommitHash === null) navPath = [];
+    if (uiStore.selectedCommitHash === null) {
+      navPath = [];
+      focusRingHash = null;
+    }
   });
 
   let totalHeight = $derived(displayCommits.length * ROW_HEIGHT);
@@ -631,13 +641,22 @@
     const active = document.activeElement;
     if (active && active !== document.body && !container?.contains(active)) return;
     await tick();
-    container?.querySelector<HTMLElement>(`.commit-row[data-hash="${CSS.escape(hash)}"]`)?.focus({ preventScroll: true });
+    const row = container?.querySelector<HTMLElement>(`.commit-row[data-hash="${CSS.escape(hash)}"]`);
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    // Re-selecting the row that already holds DOM focus (Esc, then ↓ landing
+    // on the same top row) fires no focus event, so restore the ring here.
+    if (document.activeElement === row && lastInputKeyboard) focusRingHash = hash;
   }
 
-  // Precompute path Y-bounds once per paths change so scroll-time filtering is O(1) per path
-  // instead of iterating each path's points on every scroll event.
-  let pathBounds = $derived.by(() => {
-    const bounds: Array<{ minY: number; maxY: number }> = new Array(displayPaths.length);
+  // Row-chunk index over the paths, rebuilt only when the paths change: chunk
+  // k lists (in draw order) every path whose Y-span touches rows
+  // [k*PATH_CHUNK_ROWS, (k+1)*PATH_CHUNK_ROWS). A scroll frame then visits only
+  // the chunks on screen instead of scanning every path of a long history.
+  const PATH_CHUNK_ROWS = 64;
+  let pathChunks = $derived.by(() => {
+    const chunks: number[][] = [];
+    const firstChunk: number[] = new Array(displayPaths.length);
     for (let i = 0; i < displayPaths.length; i++) {
       const points = displayPaths[i].points;
       let minY = Infinity, maxY = -Infinity;
@@ -646,9 +665,13 @@
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
       }
-      bounds[i] = { minY, maxY };
+      if (!Number.isFinite(minY)) { firstChunk[i] = -1; continue; }
+      const c0 = Math.max(0, Math.floor(minY / PATH_CHUNK_ROWS));
+      const c1 = Math.max(c0, Math.floor(maxY / PATH_CHUNK_ROWS));
+      firstChunk[i] = c0;
+      for (let c = c0; c <= c1; c++) (chunks[c] ??= []).push(i);
     }
-    return bounds;
+    return { chunks, firstChunk };
   });
 
   // Path geometry never changes, only which paths are on screen does. Precompute the
@@ -658,22 +681,53 @@
   let lineJoin = $derived(uiStore.graphStyle === 'angular' ? ('miter' as const) : undefined);
 
   let visiblePaths = $derived.by(() => {
-    const out: Array<{ color: number; colorOverride?: string; unreachable?: boolean; d: string }> = [];
-    for (let i = 0; i < displayPaths.length; i++) {
-      const b = pathBounds[i];
-      if (b.maxY >= startIndex && b.minY <= endIndex) {
-        const p = displayPaths[i];
-        out.push({ color: p.color, colorOverride: p.colorOverride, unreachable: p.unreachable, d: pathDs[i] });
-      }
+    const { chunks, firstChunk } = pathChunks;
+    const c0 = Math.floor(startIndex / PATH_CHUNK_ROWS);
+    const c1 = Math.floor(endIndex / PATH_CHUNK_ROWS);
+    const indices: number[] = [];
+    for (let c = c0; c <= c1; c++) {
+      const list = chunks[c];
+      if (!list) continue;
+      // A path spanning several visited chunks is taken from the first of them only.
+      for (const i of list) if (Math.max(firstChunk[i], c0) === c) indices.push(i);
     }
-    return out;
+    // Keep the builder's order: later paths draw on top of earlier ones.
+    indices.sort((a, b) => a - b);
+    return indices.map(i => {
+      const p = displayPaths[i];
+      return { color: p.color, colorOverride: p.colorOverride, unreachable: p.unreachable, d: pathDs[i] };
+    });
   });
-  let visibleLinks = $derived(displayLinks.filter(link => {
+
+  // Links are emitted in commit order (start.y non-decreasing), each spanning
+  // half a row, so the on-screen ones are a contiguous run found by binary
+  // search. Checked once per data change; an unsorted list falls back to a scan.
+  let linksSorted = $derived.by(() => {
+    for (let i = 1; i < displayLinks.length; i++) {
+      if (displayLinks[i].start.y < displayLinks[i - 1].start.y) return false;
+    }
+    return true;
+  });
+  const linkInView = (link: GraphLinkData) => {
     const sy = link.start.y, ey = link.end.y;
     const minY = sy < ey ? sy : ey;
     const maxY = sy > ey ? sy : ey;
     return maxY >= startIndex && minY <= endIndex;
-  }));
+  };
+  let visibleLinks = $derived.by(() => {
+    if (!linksSorted) return displayLinks.filter(linkInView);
+    // First link whose start row could still reach the view (links span < 1 row).
+    let lo = 0, hi = displayLinks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (displayLinks[mid].start.y < startIndex - 1) lo = mid + 1; else hi = mid;
+    }
+    const out: GraphLinkData[] = [];
+    for (let i = lo; i < displayLinks.length && displayLinks[i].start.y <= endIndex + 1; i++) {
+      if (linkInView(displayLinks[i])) out.push(displayLinks[i]);
+    }
+    return out;
+  });
   // Dots are pushed 1:1 in commit order by the graph builder (dot[i].center.y === i + 0.5),
   // so slicing by [startIndex, endIndex) is equivalent to the previous y-range filter.
   let visibleDots = $derived(displayDots.slice(startIndex, endIndex));
