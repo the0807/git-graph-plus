@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { suppressTooltips } from '../../lib/actions/tooltip';
 
   interface Props {
@@ -29,7 +29,82 @@
   let submenuOnLeft = $state(false);
   let submenuOffsetY = $state(0);
 
+  // Whatever had focus when the menu opened (usually the right-clicked row),
+  // read before onMount moves focus into the menu; restored on close.
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  /** Enabled items of one menu level (top level or the open submenu). */
+  function levelItems(scope: Element | null | undefined): HTMLElement[] {
+    if (!scope) return [];
+    return [...scope.querySelectorAll<HTMLElement>(
+      ':scope > .menu-item:not(:disabled), :scope > .submenu-wrapper > .menu-item:not(:disabled)',
+    )];
+  }
+
+  function focusItem(el: HTMLElement | undefined) { el?.focus({ preventScroll: true }); }
+
+  function openSubmenu(idx: number, wrapper: HTMLElement, childCount: number) {
+    activeSubmenu = idx;
+    const rect = wrapper.getBoundingClientRect();
+    submenuOnLeft = rect.right + 190 > window.innerWidth;
+    const submenuHeight = childCount * 30 + 8;
+    const overflow = rect.top + submenuHeight - window.innerHeight + 4;
+    submenuOffsetY = overflow > 0 ? -overflow : 0;
+  }
+
+  function submenuEl(): HTMLElement | null { return menuEl?.querySelector<HTMLElement>('.submenu') ?? null; }
+
+  function parentItem(): HTMLElement | undefined {
+    return menuEl?.querySelector<HTMLElement>('.submenu-wrapper > .menu-item.submenu-active') ?? undefined;
+  }
+
+  async function enterSubmenu(idx: number, trigger: HTMLElement, childCount: number) {
+    const wrapper = trigger.closest<HTMLElement>('.submenu-wrapper');
+    if (!wrapper) return;
+    openSubmenu(idx, wrapper, childCount);
+    await tick();
+    focusItem(levelItems(submenuEl())[0]);
+  }
+
+  function leaveSubmenu() {
+    const parent = parentItem();
+    activeSubmenu = null;
+    focusItem(parent);
+  }
+
+  // Native-menu keys: ↑/↓ (wrapping), Home/End, → / Enter into a submenu,
+  // ← / Esc back out, Esc at the top closes. Handled on the menu element and
+  // stopped there so window-level shortcuts (graph ↑/↓ navigation, Esc closing
+  // the details panel) don't also fire.
+  function handleMenuKeydown(e: KeyboardEvent) {
+    const inSub = activeSubmenu !== null && !!submenuEl()?.contains(document.activeElement);
+    const items = levelItems(inSub ? submenuEl() : menuEl);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const active = document.activeElement as HTMLElement | null;
+    let handled = true;
+    switch (e.key) {
+      case 'ArrowDown': focusItem(items[(i + 1) % items.length]); break;
+      case 'ArrowUp': focusItem(items[(i - 1 + items.length) % items.length]); break;
+      case 'Home': focusItem(items[0]); break;
+      case 'End': focusItem(items[items.length - 1]); break;
+      case 'ArrowRight':
+        if (!inSub && active?.classList.contains('has-children')) active.click();
+        break;
+      case 'ArrowLeft':
+        if (inSub) leaveSubmenu();
+        break;
+      case 'Escape':
+        if (inSub) leaveSubmenu(); else onClose();
+        break;
+      case 'Tab': break; // stay inside the menu, like native menus
+      default: handled = false;
+    }
+    if (handled) { e.preventDefault(); e.stopPropagation(); }
+  }
+
   onMount(() => {
+    // Focus the first item so the menu is usable from the keyboard right away.
+    focusItem(levelItems(menuEl)[0]);
     // Hover tooltips out-rank the menu on z-index; keep them hidden while it's
     // open so a stray mousemove can't pop one over the menu (issue #19).
     const releaseTooltips = suppressTooltips();
@@ -55,6 +130,11 @@
     window.addEventListener('wheel', handleScrollOutside, { capture: true, passive: true });
     window.addEventListener('resize', onClose);
     return () => {
+      // Back to the row/button the menu was opened from, unless focus has
+      // already moved on (e.g. the chosen action opened a modal).
+      const active = document.activeElement;
+      const focusStillHere = !active || active === document.body || !!menuEl?.contains(active);
+      if (focusStillHere && opener?.isConnected) opener.focus({ preventScroll: true });
       releaseTooltips();
       window.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('keydown', handleEscape);
@@ -87,6 +167,8 @@
   bind:this={menuEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
   role="menu"
+  tabindex="-1"
+  onkeydown={handleMenuKeydown}
 >
   {#each items as item, idx}
     {#if item.separator}
@@ -97,17 +179,15 @@
         <button
           class="menu-item has-children"
           class:submenu-active={activeSubmenu === idx}
+          aria-haspopup="menu"
+          aria-expanded={activeSubmenu === idx}
           onmouseenter={(e) => {
-            activeSubmenu = idx;
-            const wrapper = (e.currentTarget as HTMLElement).closest('.submenu-wrapper') as HTMLElement;
-            if (wrapper) {
-              const rect = wrapper.getBoundingClientRect();
-              submenuOnLeft = rect.right + 190 > window.innerWidth;
-              const submenuHeight = item.children ? item.children.length * 30 + 8 : 0;
-              const overflow = rect.top + submenuHeight - window.innerHeight + 4;
-              submenuOffsetY = overflow > 0 ? -overflow : 0;
-            }
+            const trigger = e.currentTarget as HTMLElement;
+            focusItem(trigger);
+            const wrapper = trigger.closest<HTMLElement>('.submenu-wrapper');
+            if (wrapper) openSubmenu(idx, wrapper, item.children?.length ?? 0);
           }}
+          onclick={(e) => enterSubmenu(idx, e.currentTarget as HTMLElement, item.children?.length ?? 0)}
           role="menuitem"
         >
           {#if item.icon}<i class="codicon codicon-{item.icon} menu-icon"></i>{/if}
@@ -124,6 +204,7 @@
                   class="menu-item"
                   class:danger={child.danger}
                   disabled={child.disabled}
+                  onmouseenter={(e) => focusItem(e.currentTarget as HTMLElement)}
                   onclick={() => { child.action(); onClose(); }}
                   role="menuitem"
                 >
@@ -140,7 +221,7 @@
         class="menu-item"
         class:danger={item.danger}
         disabled={item.disabled}
-        onmouseenter={() => { activeSubmenu = null; }}
+        onmouseenter={(e) => { activeSubmenu = null; focusItem(e.currentTarget as HTMLElement); }}
         onclick={() => { item.action(); onClose(); }}
         role="menuitem"
       >
@@ -153,6 +234,7 @@
 
 <style>
   .context-menu {
+    outline: none;
     position: fixed;
     z-index: 1000;
     background: var(--vscode-menu-background, var(--bg-secondary));
@@ -183,7 +265,12 @@
     transition: background 0.08s;
   }
 
-  .menu-item:hover:not(:disabled) {
+  /* Keyboard focus looks like hover; mouse hover also moves focus (so ↑/↓
+     continue from the pointer), so the two never disagree. */
+  .menu-item:focus { outline: none; }
+
+  .menu-item:hover:not(:disabled),
+  .menu-item:focus-visible:not(:disabled) {
     background: var(--vscode-menu-selectionBackground, var(--bg-selected));
     color: var(--vscode-menu-selectionForeground, var(--text-selected));
   }
@@ -197,7 +284,8 @@
     color: var(--vscode-errorForeground, #f44336);
   }
 
-  .menu-item.danger:hover:not(:disabled) {
+  .menu-item.danger:hover:not(:disabled),
+  .menu-item.danger:focus-visible:not(:disabled) {
     background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
     color: #fff;
   }
@@ -267,7 +355,8 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
-  :global(body.vscode-light) .menu-item.danger:hover:not(:disabled) {
+  :global(body.vscode-light) .menu-item.danger:hover:not(:disabled),
+  :global(body.vscode-light) .menu-item.danger:focus-visible:not(:disabled) {
     background: rgba(183, 28, 28, 0.08);
     color: #b71c1c;
   }

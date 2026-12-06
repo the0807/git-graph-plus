@@ -294,4 +294,102 @@ describe('ContextMenu', () => {
     await fireEvent.wheel(container.querySelector('.context-menu')!);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  describe('keyboard', () => {
+    const tick2 = () => new Promise(r => setTimeout(r, 0));
+    function setup(onClose = vi.fn()) {
+      const sub1 = vi.fn();
+      const utils = render(ContextMenu, {
+        x: 0, y: 0, onClose,
+        items: [
+          { label: 'Open', action: vi.fn() },
+          { label: 'Off', action: vi.fn(), disabled: true },
+          { label: 'More', action: vi.fn(), children: [
+            { label: 'Sub 1', action: sub1 },
+            { label: 'Sub 2', action: vi.fn() },
+          ] },
+          { label: 'Last', action: vi.fn() },
+        ],
+      });
+      const menu = utils.container.querySelector<HTMLElement>('.context-menu')!;
+      const focused = () => (document.activeElement as HTMLElement | null)?.textContent?.trim();
+      const key = (k: string) => fireEvent.keyDown(document.activeElement ?? menu, { key: k });
+      return { ...utils, menu, focused, key, sub1 };
+    }
+
+    it('focuses the first item on open', () => {
+      const { focused } = setup();
+      expect(focused()).toBe('Open');
+    });
+
+    it('ArrowDown/ArrowUp move between enabled items and wrap; Home/End jump', async () => {
+      const { focused, key } = setup();
+      await key('ArrowDown');
+      expect(focused()).toBe('More'); // skips the disabled item
+      await key('ArrowDown');
+      expect(focused()).toBe('Last');
+      await key('ArrowDown');
+      expect(focused()).toBe('Open');
+      await key('ArrowUp');
+      expect(focused()).toBe('Last');
+      await key('Home');
+      expect(focused()).toBe('Open');
+      await key('End');
+      expect(focused()).toBe('Last');
+    });
+
+    it('ArrowRight opens a submenu and focuses its first item; ArrowLeft/Escape return to the parent', async () => {
+      const onClose = vi.fn();
+      const { container, focused, key } = setup(onClose);
+      await key('ArrowDown');
+      await key('ArrowRight');
+      await tick2();
+      expect(container.querySelector('.submenu')).not.toBeNull();
+      expect(focused()).toBe('Sub 1');
+      await key('ArrowDown');
+      expect(focused()).toBe('Sub 2');
+      await key('ArrowLeft');
+      await tick2();
+      expect(container.querySelector('.submenu')).toBeNull();
+      expect(focused()).toBe('More');
+
+      await key('ArrowRight');
+      await tick2();
+      await key('Escape');
+      await tick2();
+      expect(container.querySelector('.submenu')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+      await key('Escape');
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('Enter on a submenu item runs it', async () => {
+      const { key, sub1 } = setup();
+      await key('ArrowDown');
+      await key('ArrowRight');
+      await tick2();
+      (document.activeElement as HTMLButtonElement).click();
+      expect(sub1).toHaveBeenCalled();
+    });
+
+    it('keeps its arrow keys from reaching window shortcuts', async () => {
+      const windowKey = vi.fn();
+      window.addEventListener('keydown', windowKey);
+      const { key } = setup();
+      await key('ArrowDown');
+      window.removeEventListener('keydown', windowKey);
+      expect(windowKey).not.toHaveBeenCalled();
+    });
+
+    it('returns focus to the element it was opened from', () => {
+      const opener = document.createElement('button');
+      document.body.appendChild(opener);
+      opener.focus();
+      const { unmount } = setup();
+      expect(document.activeElement).not.toBe(opener);
+      unmount();
+      expect(document.activeElement).toBe(opener);
+      opener.remove();
+    });
+  });
 });
