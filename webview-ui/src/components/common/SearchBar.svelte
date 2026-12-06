@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { onDestroy } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -293,7 +294,7 @@
     <i class="codicon {simplifyGraph ? 'codicon-unfold' : 'codicon-fold'}"></i>
   </button>
 
-  <div class="filter-wrap">
+  <div class="filter-wrap" use:dismissOutside={filterOpen ? () => { filterOpen = false; } : null}>
     <button
       class="filter-btn"
       class:active={filterActive}
@@ -309,9 +310,6 @@
     </button>
 
     {#if filterOpen}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="backdrop" onclick={() => { filterOpen = false; }}></div>
       <div class="dropdown">
         <button class="dd-item" class:active={!filterActive} onclick={clearFilter}>
           <input type="checkbox" checked={!filterActive} readonly />
@@ -335,7 +333,7 @@
     {/if}
   </div>
 
-  <div class="filter-wrap">
+  <div class="filter-wrap" use:dismissOutside={branchFilterOpen ? () => { branchFilterOpen = false; } : null}>
     <button
       class="filter-btn"
       class:active={branchFilterActive}
@@ -351,9 +349,6 @@
     </button>
 
     {#if branchFilterOpen}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="backdrop" onclick={() => { branchFilterOpen = false; }}></div>
       <div class="dropdown branch-dropdown">
         <div class="branch-search-wrap">
           <input
@@ -623,11 +618,6 @@
   }
 
 
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 99;
-  }
 
   .dropdown {
     position: absolute;

@@ -230,22 +230,22 @@ describe('SearchBar — filter UI', () => {
     expect(input.value).toBe('foo');
   });
 
-  it('source filter backdrop click closes the dropdown', async () => {
+  it('source filter outside click closes the dropdown', async () => {
     const { container } = render(SearchBar, { ...baseProps, remotes: ['origin'] });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[0]);
     expect(container.querySelector('.dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.backdrop')!);
+    await fireEvent.mouseDown(document.body);
     expect(container.querySelector('.dropdown')).toBeNull();
   });
 
-  it('branch filter backdrop click closes the dropdown', async () => {
+  it('branch filter outside click closes the dropdown', async () => {
     const { container } = render(SearchBar, {
       ...baseProps,
       branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }],
     });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
     expect(container.querySelector('.dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.backdrop')!);
+    await fireEvent.mouseDown(document.body);
     expect(container.querySelector('.dropdown')).toBeNull();
   });
 

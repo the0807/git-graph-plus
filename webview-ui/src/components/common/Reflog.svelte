@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -268,7 +269,7 @@
   </div>
 
   <!-- Ref 드롭다운 -->
-  <div class="filter-wrap">
+  <div class="filter-wrap" use:dismissOutside={refOpen ? () => { refOpen = false; } : null}>
     <button
       class="filter-btn"
       class:active={refActive}
@@ -281,9 +282,6 @@
     </button>
 
     {#if refOpen}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="backdrop" onclick={() => { refOpen = false; }}></div>
       <div class="dropdown">
         {#each refOptions as ref (ref)}
           <button
@@ -300,7 +298,7 @@
   </div>
 
   <!-- Action 드롭다운 -->
-  <div class="filter-wrap">
+  <div class="filter-wrap" use:dismissOutside={actionOpen ? () => { actionOpen = false; } : null}>
     <button
       class="filter-btn"
       class:active={actionActive}
@@ -316,9 +314,6 @@
     </button>
 
     {#if actionOpen}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="backdrop" onclick={() => { actionOpen = false; }}></div>
       <div class="dropdown">
         <button class="dd-item" class:active={activeActions.size === 0} onclick={() => { activeActions = new Set(); }}>
           <input type="checkbox" checked={activeActions.size === 0} readonly />
@@ -636,11 +631,6 @@
   }
 
   /* ── 드롭다운 ───────────────────────────────────────── */
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 99;
-  }
 
   .dropdown {
     position: absolute;

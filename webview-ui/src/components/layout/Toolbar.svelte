@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -186,7 +187,7 @@
     if (leanEnabled) modalStore.runDrag('merge', currentBranchName!, defaultBranch!, hasUncommitted);
   }
 
-  // Esc closes whichever toolbar dropdown is open (mirrors the backdrop click).
+  // Esc closes whichever toolbar dropdown is open (mirrors an outside click).
   // When a dropdown is open it is the foreground layer, so Esc must dismiss
   // only it — stop the event so App's global Esc handler doesn't also close
   // the bottom panel underneath. Toolbar's <svelte:window> listener is
@@ -210,7 +211,7 @@
 
 <div class="toolbar">
   <div class="toolbar-left">
-    <div class="repo-pill-wrapper">
+    <div class="repo-pill-wrapper" use:dismissOutside={showRepoDropdown ? () => { showRepoDropdown = false; } : null}>
       <button
         class="repo-pill"
         class:clickable={uiStore.repos.length > 1}
@@ -230,9 +231,6 @@
         {/if}
       </button>
       {#if showRepoDropdown}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="repo-dropdown-backdrop" onclick={() => { showRepoDropdown = false; }}></div>
         <div class="repo-dropdown">
           {#if showRepoFilter}
             <div class="repo-filter-wrap">
@@ -356,7 +354,7 @@
       <i class="codicon codicon-archive"></i>
     </button>
     <span class="separator"></span>
-    <div class="flow-wrapper">
+    <div class="flow-wrapper" use:dismissOutside={showFlowDropdown ? () => { showFlowDropdown = false; } : null}>
       <div class="split-btn">
         <button
           class="toolbar-btn split-main"
@@ -378,9 +376,6 @@
         </button>
       </div>
       {#if showFlowDropdown}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="flow-dropdown-backdrop" onclick={() => { showFlowDropdown = false; }}></div>
         <div class="flow-dropdown">
           <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; createBranchFromCurrent(); }}>
             {t('flow.newBranch')}
@@ -478,7 +473,7 @@
     <!-- Less-frequent configuration entries share one menu so the toolbar
          stays compact. The gear stays enabled while an operation runs: only
          the items that run git commands are disabled. -->
-    <div class="settings-wrapper">
+    <div class="settings-wrapper" use:dismissOutside={showSettingsDropdown ? () => { showSettingsDropdown = false; } : null}>
       <button
         class="toolbar-btn"
         onclick={() => { showSettingsDropdown = !showSettingsDropdown; }}
@@ -490,9 +485,6 @@
         <i class="codicon codicon-gear"></i>
       </button>
       {#if showSettingsDropdown}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="flow-dropdown-backdrop" onclick={() => { showSettingsDropdown = false; }}></div>
         <div class="flow-dropdown settings-dropdown" role="menu">
           <button
             class="flow-dropdown-item"
@@ -609,11 +601,6 @@
     transform: translateY(1px);
   }
 
-  .repo-dropdown-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 99;
-  }
 
   .repo-dropdown {
     position: absolute;
@@ -879,14 +866,6 @@
     opacity: 0.7;
   }
 
-  .flow-dropdown-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 99;
-  }
 
   .flow-dropdown {
     position: absolute;

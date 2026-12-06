@@ -473,8 +473,8 @@ describe('Reflog — modal action callbacks', () => {
   });
 });
 
-describe('Reflog — dropdown backdrops and clear', () => {
-  it('ref dropdown backdrop click closes the dropdown', async () => {
+describe('Reflog — dropdown outside click and clear', () => {
+  it('ref dropdown outside click closes the dropdown', async () => {
     branchStore.branches = [
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
     ];
@@ -484,20 +484,20 @@ describe('Reflog — dropdown backdrops and clear', () => {
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     await fireEvent.click(filterBtns[0]);
     expect(container.querySelector('.dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.backdrop')!);
+    await fireEvent.mouseDown(document.body);
     await waitFor(() => {
       expect(container.querySelector('.dropdown')).toBeNull();
     });
   });
 
-  it('action dropdown backdrop click closes the dropdown', async () => {
+  it('action dropdown outside click closes the dropdown', async () => {
     const { container } = render(Reflog, { active: true });
     deliverReflog([entry()]);
     await waitFor(() => container.querySelector('.reflog-row'));
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     await fireEvent.click(filterBtns[1]);
     expect(container.querySelector('.dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.backdrop')!);
+    await fireEvent.mouseDown(document.body);
     await waitFor(() => {
       expect(container.querySelector('.dropdown')).toBeNull();
     });

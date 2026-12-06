@@ -182,7 +182,7 @@ describe('Toolbar — settings menu', () => {
     expect(container.querySelector('.settings-dropdown')).toBeNull();
     await fireEvent.click(gear);
     expect(container.querySelector('.settings-dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.flow-dropdown-backdrop')!);
+    await fireEvent.mouseDown(document.body);
     expect(container.querySelector('.settings-dropdown')).toBeNull();
   });
 
@@ -417,7 +417,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     const { container } = render(Toolbar);
     await openDropdown(container);
     await fireEvent.input(container.querySelector<HTMLInputElement>('.repo-filter-input')!, { target: { value: 'repo-1' } });
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.repo-dropdown-backdrop')!);
+    await fireEvent.mouseDown(document.body);
     await openDropdown(container);
     expect(container.querySelector<HTMLInputElement>('.repo-filter-input')!.value).toBe('');
     expect(itemNames(container)).toHaveLength(20);
@@ -461,8 +461,8 @@ describe('Toolbar — flow dropdown', () => {
   });
 });
 
-describe('Toolbar — repo dropdown backdrop and flow buttons', () => {
-  it('repo dropdown backdrop click closes the dropdown', async () => {
+describe('Toolbar — repo dropdown outside click and flow buttons', () => {
+  it('repo dropdown outside click closes the dropdown', async () => {
     uiStore.repos = [
       { path: '/r/a', name: 'a', type: 'root' },
       { path: '/r/b', name: 'b', type: 'submodule' },
@@ -471,15 +471,15 @@ describe('Toolbar — repo dropdown backdrop and flow buttons', () => {
     const { container } = render(Toolbar);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.repo-pill')!);
     expect(container.querySelector('.repo-dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.repo-dropdown-backdrop')!);
+    await fireEvent.mouseDown(document.body);
     expect(container.querySelector('.repo-dropdown')).toBeNull();
   });
 
-  it('flow dropdown backdrop click closes the dropdown', async () => {
+  it('flow dropdown outside click closes the dropdown', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container)); // flow button
     expect(container.querySelector('.flow-dropdown')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLDivElement>('.flow-dropdown-backdrop')!);
+    await fireEvent.mouseDown(document.body);
     expect(container.querySelector('.flow-dropdown')).toBeNull();
   });
 
