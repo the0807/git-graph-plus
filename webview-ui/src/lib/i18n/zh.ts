@@ -368,8 +368,11 @@ export const zh: Record<string, string> = {
   'stats.contributors': '贡献者（{count}）',
   'stats.commitsByDayHour': '按天/小时统计提交（共 {count}）',
   'stats.loading': '正在加载统计信息',
-  'stats.less': '收起',
-  'stats.more': '展开',
+  'stats.less': '少',
+  'stats.more': '多',
+  'stats.totalCommits': '{count} 个提交',
+  'stats.scope': '所有分支 · 不含 merge · 作者本地时间',
+  'stats.heatCell': '{day} {hour}:00 - {count} 个提交',
 
   // Checkout remote branch modal
   'checkoutRemote.title': '检出远程分支',

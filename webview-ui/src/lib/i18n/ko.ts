@@ -366,10 +366,13 @@ export const ko: Record<string, string> = {
 
   // Stats
   'stats.contributors': '기여자 ({count})',
-  'stats.commitsByDayHour': '요일 및 시간별 Commit ({count}개 총)',
+  'stats.commitsByDayHour': '요일·시간별 Commit (총 {count}개)',
   'stats.loading': '통계 로딩 중',
   'stats.less': '적음',
   'stats.more': '많음',
+  'stats.totalCommits': 'Commit {count}개',
+  'stats.scope': '모든 브랜치 · merge 제외 · 작성자 현지 시간',
+  'stats.heatCell': '{day} {hour}:00 - Commit {count}개',
 
   // Checkout remote branch modal
   'checkoutRemote.title': '리모트 브랜치 Checkout',

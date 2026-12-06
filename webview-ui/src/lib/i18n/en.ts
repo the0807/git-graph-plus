@@ -370,6 +370,9 @@ export const en: Record<string, string> = {
   'stats.loading': 'Loading statistics',
   'stats.less': 'Less',
   'stats.more': 'More',
+  'stats.totalCommits': '{count} commits',
+  'stats.scope': 'All branches · merges excluded · author\'s local time',
+  'stats.heatCell': '{day} {hour}:00 - {count} commits',
 
   // Checkout remote branch modal
   'checkoutRemote.title': 'Checkout Remote Branch',

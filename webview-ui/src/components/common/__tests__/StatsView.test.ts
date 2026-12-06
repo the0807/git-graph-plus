@@ -82,3 +82,36 @@ describe('StatsView', () => {
     });
   });
 });
+
+describe('StatsView localization and layout', () => {
+  it('names weekdays in the UI language, Sunday first', async () => {
+    i18n.setLocale('ko');
+    const { container } = render(StatsView);
+    deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
+    await waitFor(() => container.querySelector('.heatmap-row'));
+    const labels = [...container.querySelectorAll('.heatmap-row .heatmap-label')].map(e => e.textContent);
+    expect(labels).toEqual(['일', '월', '화', '수', '목', '금', '토']);
+  });
+
+  it('uses translated, grouped totals and states what is counted', async () => {
+    i18n.setLocale('ko');
+    const { container } = render(StatsView);
+    deliverStats([{ author: 'A', email: 'a@x.com', count: 1234 }]);
+    await waitFor(() => container.querySelector('.stats-subtitle'));
+    const subtitles = [...container.querySelectorAll('.stats-subtitle')].map(e => e.textContent);
+    expect(subtitles[0]).toBe('Commit 1,234개');
+    expect(subtitles[1]).toContain('merge 제외');
+    expect(container.textContent).toContain('요일·시간별 Commit (총 1,234개)');
+  });
+
+  it('keeps every third hour label for narrow panels', async () => {
+    const { container } = render(StatsView);
+    deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 1, hour: 9, count: 1 }]);
+    await waitFor(() => container.querySelector('.heatmap-cell'));
+    // Every third hour label stays; the rest can hide in narrow panels.
+    const hours = [...container.querySelectorAll('.heatmap-header .heatmap-hour')];
+    expect(hours).toHaveLength(24);
+    expect(hours.filter(h => !h.classList.contains('minor')).map(h => h.textContent))
+      .toEqual(['00', '03', '06', '09', '12', '15', '18', '21']);
+  });
+});

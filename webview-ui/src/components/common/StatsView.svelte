@@ -3,14 +3,26 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, i18n } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
 
   interface AuthorStat { author: string; email: string; count: number; }
   interface HourStat { weekday: number; hour: number; count: number; }
 
   const vscode = getVsCodeApi();
-  const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // Short weekday names in the UI language, Sunday first (index = git's
+  // weekday). 2023-01-01 was a Sunday.
+  let WEEKDAYS = $derived.by(() => {
+    const fmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' });
+    return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(Date.UTC(2023, 0, 1 + i))));
+  });
+  const fmtCount = (n: number) => n.toLocaleString(i18n.locale);
+  const hh = (h: number) => h.toString().padStart(2, '0');
+
+  // Theme chart color, faded by intensity (was a fixed rgba blue).
+  function heatFill(intensity: number): string {
+    return `color-mix(in srgb, var(--vscode-charts-blue, #63b0f4) ${Math.round((0.15 + intensity * 0.85) * 100)}%, transparent)`;
+  }
 
   let byAuthor = $state<AuthorStat[]>([]);
   let byWeekdayHour = $state<HourStat[]>([]);
@@ -41,8 +53,7 @@
 
   function getHeatColor(count: number): string {
     if (count === 0) return 'rgba(128,128,128,0.08)';
-    const intensity = Math.min(count / maxHeatCount, 1);
-    return `rgba(99, 176, 244, ${0.15 + intensity * 0.85})`;
+    return heatFill(Math.min(count / maxHeatCount, 1));
   }
 
   // (weekday*24+hour) → count, so the 168-cell heatmap is O(1) per cell instead
@@ -69,7 +80,7 @@
     <div class="stats-section">
       <div class="section-header">
         <h3 class="stats-title">{t('stats.contributors', { count: byAuthor.length })}</h3>
-        <span class="stats-subtitle">{totalCommits} commits</span>
+        <span class="stats-subtitle">{t('stats.totalCommits', { count: fmtCount(totalCommits) })}</span>
       </div>
       <div class="author-list">
         {#each byAuthor as author, i}
@@ -84,7 +95,7 @@
                 <div class="author-bar" style="width: {(author.count / maxCount) * 100}%"></div>
               </div>
             </div>
-            <span class="author-count">{author.count}</span>
+            <span class="author-count">{fmtCount(author.count)}</span>
             <span class="author-percent">{((author.count / totalCommits) * 100).toFixed(0)}%</span>
           </div>
         {/each}
@@ -94,14 +105,17 @@
     <!-- Heatmap -->
     <div class="stats-section">
       <div class="section-header">
-        <h3 class="stats-title">{t('stats.commitsByDayHour', { count: totalCommits })}</h3>
+        <h3 class="stats-title">{t('stats.commitsByDayHour', { count: fmtCount(totalCommits) })}</h3>
+        <!-- What the numbers cover: `git log --all --no-merges`, binned by the
+             hour in each author's own timezone. -->
+        <span class="stats-subtitle">{t('stats.scope')}</span>
       </div>
       <div class="heatmap-container">
         <div class="heatmap">
           <div class="heatmap-header">
             <div class="heatmap-label"></div>
             {#each Array(24) as _, h}
-              <div class="heatmap-hour">{h.toString().padStart(2, '0')}</div>
+              <div class="heatmap-hour" class:minor={h % 3 !== 0}>{hh(h)}</div>
             {/each}
           </div>
           {#each Array(7) as _, d}
@@ -112,7 +126,7 @@
                 <div
                   class="heatmap-cell"
                   style="background: {getHeatColor(count)}"
-                  use:tooltip={`${WEEKDAYS[d]} ${h.toString().padStart(2, '0')}:00 - ${count} commits`}
+                  use:tooltip={t('stats.heatCell', { day: WEEKDAYS[d], hour: hh(h), count: fmtCount(count) })}
                 ></div>
               {/each}
             </div>
@@ -121,7 +135,7 @@
         <div class="heatmap-legend">
           <span class="heatmap-legend-label">{t('stats.less')}</span>
           {#each [0, 0.25, 0.5, 0.75, 1] as intensity}
-            <div class="heatmap-legend-cell" style="background: {intensity === 0 ? 'rgba(128,128,128,0.08)' : `rgba(99, 176, 244, ${0.15 + intensity * 0.85})`}"></div>
+            <div class="heatmap-legend-cell" style="background: {intensity === 0 ? 'rgba(128,128,128,0.08)' : heatFill(intensity)}"></div>
           {/each}
           <span class="heatmap-legend-label">{t('stats.more')}</span>
         </div>
@@ -152,8 +166,9 @@
 
   .section-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 2px 8px;
     margin-bottom: 12px;
   }
 
@@ -164,7 +179,10 @@
     margin: 0;
   }
 
+  /* Kept whole: in a narrow panel it drops below the title instead of
+     wrapping beside it. */
   .stats-subtitle {
+    white-space: nowrap;
     font-size: 11px;
     color: var(--text-secondary);
   }
@@ -251,17 +269,23 @@
   }
 
   /* ---- Heatmap ---- */
+  /* Cells flex with the panel (square, up to 22px) instead of a fixed 22px
+     grid: a fixed ~620px grid centered in a narrower panel overflowed on both
+     sides, and the left half (weekday labels) couldn't be scrolled to. */
   .heatmap-container {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
+    container-type: inline-size;
   }
 
   .heatmap {
-    display: inline-flex;
+    display: flex;
     flex-direction: column;
     gap: 2px;
+    width: 100%;
+    max-width: calc(40px + 24 * 24px);
   }
 
   .heatmap-header, .heatmap-row {
@@ -280,16 +304,25 @@
   }
 
   .heatmap-hour {
-    width: 22px;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+    white-space: nowrap;
     font-size: 9px;
     color: var(--text-secondary);
     text-align: center;
     opacity: 0.6;
   }
 
+  /* Too narrow for every hour label: keep 00, 03, 06, ... */
+  @container (max-width: 480px) {
+    .heatmap-hour.minor { visibility: hidden; }
+  }
+
   .heatmap-cell {
-    width: 22px;
-    height: 22px;
+    flex: 1 1 0;
+    min-width: 0;
+    aspect-ratio: 1;
     border-radius: 3px;
     cursor: default;
     transition: transform 0.1s;
