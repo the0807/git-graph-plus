@@ -1,6 +1,6 @@
 <script lang="ts">
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -582,6 +582,57 @@
       index: startIndex + i,
     }))
   );
+
+  // ---- Keyboard focus ----
+  // One tab stop for the whole list (roving tabindex): the selected row when it
+  // is rendered, else the first rendered row. Tab enters/leaves the graph in one
+  // step instead of walking every row; ↑/↓ move within it.
+  let tabStopHash = $derived.by(() => {
+    const sel = uiStore.selectedCommitHash;
+    if (sel && visibleCommits.some(v => v.commit.hash === sel)) return sel;
+    return visibleCommits[0]?.commit.hash ?? null;
+  });
+
+  // Row showing the keyboard focus ring. Decided when focus arrives, from the
+  // last input (key vs. pointer), rather than by CSS :focus-visible: that would
+  // also light up a mouse-clicked row as soon as any key (Esc) is pressed.
+  let focusRingHash = $state<string | null>(null);
+  let lastInputKeyboard = false;
+
+  $effect(() => {
+    const onKey = () => { lastInputKeyboard = true; };
+    const onPointer = () => { lastInputKeyboard = false; };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  });
+
+  function handleRowFocus(hash: string) {
+    focusRingHash = lastInputKeyboard ? hash : null;
+  }
+
+  function handleRowBlur(hash: string) {
+    if (focusRingHash === hash) focusRingHash = null;
+  }
+
+  // A focused row scrolled out of the rendered window is destroyed without a
+  // blur; drop its ring so it doesn't reappear on an unfocused row later.
+  $effect(() => {
+    if (focusRingHash && !visibleCommits.some(v => v.commit.hash === focusRingHash)) focusRingHash = null;
+  });
+
+  // Keyboard selection moves DOM focus along with it, so the focus ring, the
+  // selection and the next Tab/Enter all agree. Only when focus is already in
+  // the graph (or nowhere): ↑/↓ from elsewhere must not steal it.
+  async function focusRow(hash: string) {
+    const active = document.activeElement;
+    if (active && active !== document.body && !container?.contains(active)) return;
+    await tick();
+    container?.querySelector<HTMLElement>(`.commit-row[data-hash="${CSS.escape(hash)}"]`)?.focus({ preventScroll: true });
+  }
 
   // Precompute path Y-bounds once per paths change so scroll-time filtering is O(1) per path
   // instead of iterating each path's points on every scroll event.
@@ -1525,6 +1576,7 @@
       if (result.target) {
         uiStore.selectSingle(result.target);
         scrollHashIntoView(result.target, 'edge');
+        void focusRow(result.target);
       }
       return;
     }
@@ -1535,6 +1587,7 @@
     if (target) {
       uiStore.selectSingle(target);
       scrollHashIntoView(target, 'edge');
+      void focusRow(target);
     }
   }
 
@@ -1732,13 +1785,17 @@
             class:bisect-start-bad={bisectActive && bisectStartBad === commit.hash}
             class:bisect-start-good={bisectActive && bisectStartGood === commit.hash}
             class:bisect-culprit={bisectCulpritHash !== null && commit.hash.startsWith(bisectCulpritHash)}
+            class:focus-ring={focusRingHash === commit.hash}
+            data-hash={commit.hash}
             style="height: {ROW_HEIGHT}px;"
             onclick={(e) => handleRowClick(commit, e)}
             ondblclick={() => handleRowDblClick(commit)}
             oncontextmenu={(e) => { if (commit.hash === 'UNCOMMITTED') onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
             use:tooltip={commit.hash === 'UNCOMMITTED' ? t('graph.clickToOpenScm') : ''}
             role="row"
-            tabindex={0}
+            tabindex={tabStopHash === commit.hash ? 0 : -1}
+            onfocus={() => handleRowFocus(commit.hash)}
+            onblur={() => handleRowBlur(commit.hash)}
             onkeydown={(e) => {
               if (e.key !== 'Enter') return;
               if (commit.hash === 'UNCOMMITTED') {
@@ -1939,6 +1996,7 @@
               class:bisect-start-good={bisectActive && bisectStartGood === commit.hash}
               class:bisect-culprit={bisectCulpritHash !== null && commit.hash.startsWith(bisectCulpritHash)}
               class:hovered={hoveredHash === commit.hash}
+              class:focus-ring={focusRingHash === commit.hash}
               style="top: {index * ROW_HEIGHT}px; height: {ROW_HEIGHT}px;"
               role="row"
               tabindex={-1}
@@ -2353,8 +2411,13 @@
     outline: 1px solid var(--vscode-focusBorder, #007fd4);
     outline-offset: -1px;
   }
-  /* No focus ring on click/keyboard focus (selection is shown by the row background). */
+  /* The browser ring is replaced by .focus-ring, set only for keyboard focus
+     (see handleRowFocus); a mouse click shows just the selection background. */
   .commit-row:focus-visible { outline: none; }
+  .commit-row.focus-ring {
+    outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4));
+    outline-offset: -1px;
+  }
 
   .commit-row:not(.other-branch) .commit-subject {
     font-weight: normal;
@@ -2485,6 +2548,14 @@
   }
   /* No focus ring on click/keyboard focus. */
   .meta-row:focus-visible { outline: none; }
+  /* Scroll mode: the pinned overlay's share of the keyboard focus ring, joining
+     the commit row's outline like .meta-row.highlighted does. */
+  .meta-row.focus-ring {
+    box-shadow:
+      inset 0 1px 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4)),
+      inset 0 -1px 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4)),
+      inset -1px 0 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4));
+  }
 
   .meta-row.hovered { background-color: var(--bg-hover); }
   .meta-row.selected { background-color: var(--bg-selected); }

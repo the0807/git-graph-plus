@@ -1295,3 +1295,64 @@ describe('CommitGraph ref badge clicks (#117)', () => {
     expect(start?.payload).toEqual({ bad: 'h1', good: 'h2' });
   });
 });
+
+describe('CommitGraph keyboard focus', () => {
+  it('has a single tab stop: the selected row, else the first row', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two'), makeCommit('h3', 'three')]));
+    uiStore.selectedCommitHash = null;
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const stops = () => [...container.querySelectorAll<HTMLElement>('.commit-row[tabindex="0"]')].map(r => r.dataset.hash);
+    expect(stops()).toEqual(['h1']);
+    uiStore.selectedCommitHash = 'h2';
+    await tick();
+    expect(stops()).toEqual(['h2']);
+    uiStore.selectedCommitHash = null;
+  });
+
+  it('arrow navigation moves DOM focus to the newly selected row', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two'), makeCommit('h3', 'three')]));
+    uiStore.selectedCommitHash = 'h1';
+    const { container } = render(CommitGraph, {});
+    await tick();
+    container.querySelector<HTMLElement>('.commit-row[data-hash="h1"]')!.focus();
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await tick(); await tick();
+    expect(uiStore.selectedCommitHash).toBe('h2');
+    expect((document.activeElement as HTMLElement).dataset.hash).toBe('h2');
+    // Reached by keyboard: the row shows the focus ring.
+    expect(container.querySelector('.commit-row.focus-ring')?.getAttribute('data-hash')).toBe('h2');
+    uiStore.selectedCommitHash = null;
+  });
+
+  it('a mouse-focused row shows no focus ring, even after a later key press', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two')]));
+    uiStore.selectedCommitHash = null;
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const row = container.querySelector<HTMLElement>('.commit-row[data-hash="h1"]')!;
+    await fireEvent.pointerDown(row);
+    row.focus();
+    await tick();
+    expect(container.querySelector('.commit-row.focus-ring')).toBeNull();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await tick();
+    expect(container.querySelector('.commit-row.focus-ring')).toBeNull();
+  });
+
+  it('arrow navigation does not steal focus from outside the graph', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two')]));
+    uiStore.selectedCommitHash = 'h1';
+    render(CommitGraph, {});
+    await tick();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await tick(); await tick();
+    expect(uiStore.selectedCommitHash).toBe('h2');
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+    uiStore.selectedCommitHash = null;
+  });
+});
