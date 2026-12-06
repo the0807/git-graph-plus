@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pairSideBySide, sideSegments } from '../../lib/utils/sideBySide';
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -272,6 +273,9 @@
     return out;
   });
 
+  // Side-by-side layout: modified lines paired on one row, fillers for the rest.
+  let sbsRows = $derived(renderHunks.map((h) => pairSideBySide(h.lines)));
+
   const MAX_HIGHLIGHT_LINES = 5000;
   const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
 
@@ -528,17 +532,17 @@
                 onmouseleave={() => { if (hoveredHunkIdx === hunkIdx) hoveredHunkIdx = null; }}
                 oncontextmenu={(e) => handleLineContextMenu(e, hunkIdx)}
               >
-                {#each hunk.lines as line, lineIndex}
-                  {#if line.type === 'context' || line.type === 'delete'}
+                {#each sideSegments(sbsRows[hunkIdx], 'left') as seg}
+                  {#if seg.kind === 'line'}
+                    {@const lineIndex = seg.index}
+                    {@const line = hunk.lines[lineIndex]}
                     <div class="diff-line diff-{line.type}">
                       <span class="line-num">{line.oldLineNumber ?? ''}</span>
                       <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'old')}</span>
                     </div>
                   {:else}
-                    <div class="diff-line diff-empty-line">
-                      <span class="line-num"></span>
-                      <span class="line-content"></span>
-                    </div>
+                    <!-- One block per run of filler rows so the hatching is continuous. -->
+                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height, 20px));"></div>
                   {/if}
                 {/each}
               </div>
@@ -557,17 +561,17 @@
                 onmouseleave={() => { if (hoveredHunkIdx === hunkIdx) hoveredHunkIdx = null; }}
                 oncontextmenu={(e) => handleLineContextMenu(e, hunkIdx)}
               >
-                {#each hunk.lines as line, lineIndex}
-                  {#if line.type === 'context' || line.type === 'add'}
+                {#each sideSegments(sbsRows[hunkIdx], 'right') as seg}
+                  {#if seg.kind === 'line'}
+                    {@const lineIndex = seg.index}
+                    {@const line = hunk.lines[lineIndex]}
                     <div class="diff-line diff-{line.type}">
                       <span class="line-num">{line.newLineNumber ?? ''}</span>
                       <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'new')}</span>
                     </div>
                   {:else}
-                    <div class="diff-line diff-empty-line">
-                      <span class="line-num"></span>
-                      <span class="line-content"></span>
-                    </div>
+                    <!-- One block per run of filler rows so the hatching is continuous. -->
+                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height, 20px));"></div>
                   {/if}
                 {/each}
               </div>
@@ -772,7 +776,14 @@
 
   .diff-add { background: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); }
   .diff-delete { background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); }
-  .diff-empty-line { background: rgba(128, 128, 128, 0.05); }
+  .diff-empty-line {
+    /* VS Code's diff editor filler: diagonal hatching in diffEditor.diagonalFill. */
+    background-image: linear-gradient(-45deg,
+      var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2)) 12.5%, transparent 12.5%, transparent 50%,
+      var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2)) 50%, var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2)) 62.5%,
+      transparent 62.5%, transparent 100%);
+    background-size: 8px 8px;
+  }
 
   /* Inline gutter (line numbers + prefix) is the drag handle for line-selection.
      Suppress native text selection here so dragging selects whole lines instead. */
