@@ -34,6 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Same as CI: without git-flow the Git Flow integration tests auto-skip.
+      - name: Install git-flow
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends git-flow
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -48,6 +52,12 @@ jobs:
 
       - name: Install webview dependencies
         run: cd webview-ui && npm ci
+
+      - name: Type check (extension)
+        run: npm run lint
+
+      - name: Type check (webview)
+        run: cd webview-ui && npm run check
 
       - name: Build
         run: npm run build

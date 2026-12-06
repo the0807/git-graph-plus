@@ -1,10 +1,17 @@
 name: CI
 
+# Docs-only changes skip CI: they cannot affect type checks, tests or the build.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -75,3 +82,8 @@ jobs:
 
       - name: Build webview
         run: npm run build:webview
+
+      # Catch .vscodeignore / manifest problems on every change instead of only
+      # when a release tag is pushed.
+      - name: Package extension
+        run: npx @vscode/vsce package
