@@ -11,6 +11,8 @@ export const zh: Record<string, string> = {
   'toolbar.fetchAll': '抓取全部（下载远程更改）',
   'toolbar.pullDesc': '拉取（抓取 + 合并）',
   'toolbar.pushDesc': '推送（上传本地提交）',
+  'toolbar.behindCount': '{count} 个待拉取的提交',
+  'toolbar.aheadCount': '{count} 个待推送的提交',
   'toolbar.refreshDesc': '刷新（Ctrl+R）',
   'toolbar.settings': '扩展设置',
   'toolbar.settingsMenu': '设置',

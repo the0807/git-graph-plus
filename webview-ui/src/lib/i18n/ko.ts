@@ -11,6 +11,8 @@ export const ko: Record<string, string> = {
   'toolbar.fetchAll': 'Fetch All (원격 변경 사항 다운로드)',
   'toolbar.pullDesc': 'Pull (Fetch + Merge)',
   'toolbar.pushDesc': 'Push (로컬 commit 업로드)',
+  'toolbar.behindCount': '받을 commit {count}개',
+  'toolbar.aheadCount': '보낼 commit {count}개',
   'toolbar.refreshDesc': '새로고침 (Ctrl+R)',
   'toolbar.settings': '확장 프로그램 설정',
   'toolbar.settingsMenu': '설정',

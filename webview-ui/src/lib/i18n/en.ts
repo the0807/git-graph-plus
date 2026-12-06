@@ -11,6 +11,8 @@ export const en: Record<string, string> = {
   'toolbar.fetchAll': 'Fetch All (download remote changes)',
   'toolbar.pullDesc': 'Pull (Fetch + Merge)',
   'toolbar.pushDesc': 'Push (upload local commits)',
+  'toolbar.behindCount': '{count} commits to pull',
+  'toolbar.aheadCount': '{count} commits to push',
   'toolbar.refreshDesc': 'Refresh (Ctrl+R)',
   'toolbar.settings': 'Extension Settings',
   'toolbar.settingsMenu': 'Settings',

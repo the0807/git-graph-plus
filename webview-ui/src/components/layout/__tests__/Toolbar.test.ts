@@ -248,6 +248,19 @@ describe('Toolbar — branch badges', () => {
     expect(container.querySelector('.push-badge')?.textContent).toBe('5');
   });
 
+  it('icon-only action buttons have accessible names; pull/push include the counts', () => {
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 2, behind: 3, hash: 'h', upstream: 'origin/main' },
+    ];
+    const { container } = render(Toolbar);
+    const labels = [...container.querySelectorAll<HTMLButtonElement>('.toolbar-right > .toolbar-btn')]
+      .map(b => b.getAttribute('aria-label'));
+    expect(labels).toContain('Fetch All (download remote changes)');
+    expect(labels).toContain('Pull (Fetch + Merge), 3 commits to pull');
+    expect(labels).toContain('Push (upload local commits), 2 commits to push');
+    expect(labels).toContain('Refresh');
+  });
+
   it('renders the unpublished icon when current branch has no upstream', () => {
     branchStore.branches = [
       { name: 'feat', current: true, ahead: 0, behind: 0, hash: 'h' },

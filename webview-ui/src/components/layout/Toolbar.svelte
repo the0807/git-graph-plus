@@ -313,6 +313,8 @@
       class="toolbar-btn"
       onclick={doFetch}
       disabled={uiStore.operating !== null}
+      aria-label={t('toolbar.fetchAll')}
+      aria-busy={uiStore.operating === 'fetch'}
       use:tooltip={t('toolbar.fetchAll')}
     >
       {#if uiStore.operating === 'fetch'}<span class="spinner"></span>{:else}<i class="codicon codicon-cloud-download"></i>{/if}
@@ -322,6 +324,8 @@
       class:has-badge={behind > 0}
       onclick={doPull}
       disabled={uiStore.operating !== null}
+      aria-label={behind > 0 ? `${t('toolbar.pullDesc')}, ${t('toolbar.behindCount', { count: behind })}` : t('toolbar.pullDesc')}
+      aria-busy={uiStore.operating === 'pull'}
       use:tooltip={t('toolbar.pullDesc')}
     >
       {#if uiStore.operating === 'pull'}<span class="spinner"></span>{:else}<i class="codicon codicon-arrow-down"></i>{/if}
@@ -332,6 +336,8 @@
       class:has-badge={ahead > 0}
       onclick={doPush}
       disabled={uiStore.operating !== null}
+      aria-label={ahead > 0 ? `${t('toolbar.pushDesc')}, ${t('toolbar.aheadCount', { count: ahead })}` : t('toolbar.pushDesc')}
+      aria-busy={uiStore.operating === 'push'}
       use:tooltip={t('toolbar.pushDesc')}
     >
       {#if uiStore.operating === 'push'}
@@ -466,6 +472,8 @@
       class="toolbar-btn"
       onclick={refresh}
       disabled={uiStore.operating !== null}
+      aria-label={t('toolbar.refresh')}
+      aria-busy={uiStore.operating === 'refresh'}
       use:tooltip={t('toolbar.refresh')}
     >
       {#if uiStore.operating === 'refresh'}<span class="spinner"></span>{:else}<i class="codicon codicon-refresh"></i>{/if}
