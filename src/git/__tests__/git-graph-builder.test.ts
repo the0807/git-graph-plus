@@ -539,3 +539,59 @@ describe('buildFullGraph reflog-only commits (#64)', () => {
     expect(JSON.stringify(buildFullGraph(commits))).not.toContain('unreachable');
   });
 });
+
+describe('buildFullGraph lanes beside a slide', () => {
+  // a1..a6 open six lanes that all end at b, so the long rail (L) to their
+  // right slides left over several rows. While it slides, merge c opens a new
+  // lane (v) to its right that carries commits v1..v3.
+  const commits = [
+    makeCommit('a1', ['b']),
+    makeCommit('a2', ['b']),
+    makeCommit('a3', ['b']),
+    makeCommit('a4', ['b']),
+    makeCommit('a5', ['b']),
+    makeCommit('a6', ['b']),
+    makeCommit('L', ['z']),
+    makeCommit('b', ['c']),
+    makeCommit('c', ['d', 'v1']),
+    makeCommit('v1', ['v2']),
+    makeCommit('v2', ['v3']),
+    makeCommit('v3', ['d']),
+    makeCommit('d', ['z']),
+    makeCommit('z', []),
+  ];
+
+  it('never bends a line right and straight back left (no hook)', () => {
+    const full = buildFullGraph(commits);
+    for (const path of full.paths) {
+      const p = path.points;
+      for (let i = 1; i < p.length; i++) {
+        // A repeated point would hide a reversal from the check below.
+        expect(p[i], JSON.stringify(p)).not.toEqual(p[i - 1]);
+      }
+      for (let i = 1; i < p.length - 1; i++) {
+        const hook = p[i - 1].x < p[i].x && p[i + 1].x < p[i].x;
+        expect(hook, JSON.stringify(p)).toBe(false);
+      }
+    }
+  });
+
+  it('keeps consecutive commits on one lane in a straight column while lanes to the left slide', () => {
+    const full = buildFullGraph(commits);
+    const x = (hash: string) => full.dots[commits.findIndex(c => c.hash === hash)].center.x;
+    expect(x('v2')).toBe(x('v1'));
+  });
+
+  it('moves a commit lane left once the lanes to its left have settled', () => {
+    // Linear history on lane 1 after lane 0 ends must not stay stranded on the right.
+    const linear = [
+      makeCommit('t', ['m2']),
+      makeCommit('m1', ['m2']),
+      makeCommit('m2', ['m3']),
+      makeCommit('m3', ['m4']),
+      makeCommit('m4', []),
+    ];
+    const full = buildFullGraph(linear);
+    expect(full.dots[3].center.x).toBe(full.dots[0].center.x);
+  });
+});

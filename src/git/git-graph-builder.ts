@@ -77,11 +77,31 @@ class PathHelper {
       this.lastY = to.y;
       this.path.points.push(start);
       this.path.points.push(to);
+      this.endY = to.y;
     } else {
       this.lastX = start.x;
       this.lastY = start.y;
       this.path.points.push(start);
+      this.endY = start.y;
     }
+  }
+
+  /**
+   * Moving left to x right after the rail turned right into this row (a new
+   * merge lane opened while the lanes beside it slide): retarget that right
+   * turn to x instead of overshooting and hooking back (#84 follow-up).
+   * Returns false when the tail is not such a turn.
+   */
+  private retargetRightTurn(x: number, y: number, halfH: number, endY: number): boolean {
+    const points = this.path.points;
+    if (points.length < 2) return false;
+    const tail = points[points.length - 1];
+    const prev = points[points.length - 2];
+    if (tail.y !== y - halfH || prev.x >= tail.x || x <= prev.x) return false;
+    points.pop();
+    this.endY = prev.y;
+    this.add(x, endY);
+    return true;
   }
 
   /** Path passes through this row without a commit */
@@ -89,6 +109,8 @@ class PathHelper {
     if (x > this.lastX) {
       this.add(this.lastX, this.lastY);
       this.add(x, y - halfH);
+    } else if (x < this.lastX && this.retargetRightTurn(x, y, halfH, y + halfH)) {
+      y += halfH;
     } else if (x < this.lastX) {
       const points = this.path.points;
       const tail = points[points.length - 1];
@@ -114,6 +136,8 @@ class PathHelper {
     if (x > this.lastX) {
       this.add(this.lastX, this.lastY);
       this.add(x, y - halfH);
+    } else if (x < this.lastX && this.retargetRightTurn(x, y, halfH, y)) {
+      // Turned straight into the commit.
     } else if (x < this.lastX) {
       let minY = y - halfH;
       if (minY > this.lastY) minY -= halfH;
@@ -371,18 +395,28 @@ export function buildFullGraph(
   // rail jumping in the same row piles into one horizontal band (#84).
   const nextLaneX = (offsetX: number, l: PathHelper) =>
     Math.max(offsetX + UNIT_W, l.lastX - UNIT_W);
+  // Lane slot for the rail that carries this row's commit. While the rails to
+  // its left are still sliding it holds its column, so its commits stay in a
+  // straight line instead of stepping left one lane per row with a wiggle at
+  // each node; once they have settled it moves to its compact slot in one go,
+  // so a lone rail never stays stranded on the right.
+  const commitLaneX = (offsetX: number, compactX: number, l: PathHelper) =>
+    offsetX + UNIT_W === compactX ? compactX : Math.max(offsetX + UNIT_W, l.lastX);
 
   for (const commit of commits) {
     let major: PathHelper | null = null;
     offsetY += UNIT_H;
 
     let offsetX = 4 - HALF_W;
+    // Where offsetX would be if every rail so far sat in its compact slot.
+    let compactX = offsetX;
     const maxOffsetOld = unsolved.length > 0 ? unsolved[unsolved.length - 1].lastX : offsetX + UNIT_W;
 
     for (const l of unsolved) {
       if (l.next === commit.hash) {
         if (major === null) {
-          offsetX = nextLaneX(offsetX, l);
+          compactX += UNIT_W;
+          offsetX = commitLaneX(offsetX, compactX, l);
           major = l;
           if (commit.parents.length > 0) {
             untrackNext(major);
@@ -401,6 +435,7 @@ export function buildFullGraph(
           ended.push(l);
         }
       } else {
+        compactX += UNIT_W;
         offsetX = nextLaneX(offsetX, l);
         l.pass(offsetX, offsetY, HALF_H);
       }
