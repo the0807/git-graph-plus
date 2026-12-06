@@ -7,7 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**', 'coverage/**', 'test-repo/**', 'docs/**',
-      '.vscode-test/**', '.claude/**', '.superpowers/**',
+      '.vscode-test/**', '.claude/**', '.superpowers/**', '_workspace/**',
       'webview-ui/dist/**', '**/node_modules/**',
     ],
   },
