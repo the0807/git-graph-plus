@@ -338,11 +338,9 @@
     <div class="rebase-empty">{t('rebase.noCommits')}</div>
   {:else}
     <div class="modal-context-card">
-      <i class="codicon codicon-git-branch"></i>
-      <span use:tooltip={branchName} class="modal-pill modal-pill--target"><span class="modal-pill-text">{branchName}</span></span>
+      <span use:tooltip={branchName} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-      <i class="codicon codicon-git-commit"></i>
-      <span use:tooltip={base} class="modal-pill modal-pill--source"><span class="modal-pill-text">{shortHash(base)}</span></span>
+      <span use:tooltip={base} class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(base)}</span></span>
     </div>
     <div class="rebase-header">
       <span class="rebase-count">{todos.length} commit{todos.length > 1 ? 's' : ''}</span>
