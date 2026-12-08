@@ -9,7 +9,7 @@ import { t } from './l10n';
  * page, so callers surface it like any other failed operation.
  */
 export async function openRemoteInBrowser(git: GitService, remoteName: string): Promise<void> {
-  const remoteUrl = await git.getRemoteUrl(remoteName);
+  const remoteUrl = await git.getRemoteWebSourceUrl(remoteName);
   const webUrl = remoteUrlToRepositoryWebUrl(remoteUrl);
   if (!webUrl) {
     throw new Error(t('openRemoteRepositoryFailed', remoteUrl));

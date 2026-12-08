@@ -617,6 +617,28 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
+  describe('getRemoteWebSourceUrl', () => {
+    it('ignores an insteadOf rewrite that swaps in an SSH-only host (#127)', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['remote', 'add', 'origin', 'git@gitlab.example.com:my/project.git']);
+      runGit(repo.path, ['config', 'url.git@gitlab-ssh.example.com:.insteadOf', 'git@gitlab.example.com:']);
+      expect(await svc.getRemoteUrl('origin')).toBe('git@gitlab-ssh.example.com:my/project.git');
+      expect(await svc.getRemoteWebSourceUrl('origin')).toBe('git@gitlab.example.com:my/project.git');
+    });
+
+    it('uses the rewritten URL when the configured one is an insteadOf shorthand', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['remote', 'add', 'origin', 'gh:acme/widgets']);
+      runGit(repo.path, ['config', 'url.https://github.com/.insteadOf', 'gh:']);
+      expect(await svc.getRemoteWebSourceUrl('origin')).toBe('https://github.com/acme/widgets');
+    });
+
+    it('throws for an unknown remote', async () => {
+      commit(repo.path, 'init');
+      await expect(svc.getRemoteWebSourceUrl('nope')).rejects.toThrow();
+    });
+  });
+
   describe('formatPatch', () => {
     it('returns a unified patch for a commit', async () => {
       commit(repo.path, 'init');

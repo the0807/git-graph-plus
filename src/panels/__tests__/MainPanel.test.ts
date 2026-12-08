@@ -32,6 +32,7 @@ const H = vi.hoisted(() => {
     continueOperation: vi.fn(async () => {}),
     abortOperation: vi.fn(async () => {}),
     getRemoteUrl: vi.fn(async () => ''),
+    getRemoteWebSourceUrl: vi.fn(async () => ''),
     getReflog: vi.fn(async () => ({ entries: [], hasMore: false })),
     statsCommitsByAuthor: vi.fn(async () => []),
     statsCommitsByWeekdayHour: vi.fn(async () => []),
@@ -193,6 +194,7 @@ beforeEach(() => {
   H.git.getOperationState.mockResolvedValue({ type: null });
   H.git.getConflictFiles.mockResolvedValue([]);
   H.git.getRemoteUrl.mockResolvedValue('');
+  H.git.getRemoteWebSourceUrl.mockResolvedValue('');
   H.git.getReflog.mockResolvedValue({ entries: [], hasMore: false });
   H.git.statsCommitsByAuthor.mockResolvedValue([]);
   H.git.statsCommitsByWeekdayHour.mockResolvedValue([]);
@@ -309,9 +311,9 @@ describe('MainPanel LFS data (issue #70)', () => {
 describe('MainPanel message routing', () => {
   it('openRemoteInBrowser opens the remote\'s repository page', async () => {
     const vscode = await import('vscode');
-    H.git.getRemoteUrl.mockResolvedValue('git@github.com:acme/widgets.git');
+    H.git.getRemoteWebSourceUrl.mockResolvedValue('git@github.com:acme/widgets.git');
     await dispatch({ type: 'openRemoteInBrowser', payload: { remote: 'origin' } });
-    expect(H.git.getRemoteUrl).toHaveBeenCalledWith('origin');
+    expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('origin');
     const opened = (vscode.env.openExternal as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0];
     expect(String(opened)).toBe('https://github.com/acme/widgets');
   });

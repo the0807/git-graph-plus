@@ -245,7 +245,7 @@ export class MainPanel {
     let remoteUrl: string | null = null;
     if (autoDetect) {
       try {
-        remoteUrl = await this.gitService.getRemoteUrl('origin');
+        remoteUrl = await this.gitService.getRemoteWebSourceUrl('origin');
       } catch {
         // No origin (or no remote) — built-in detection simply yields nothing.
         remoteUrl = null;

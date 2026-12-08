@@ -8,6 +8,7 @@ import { getGitBinaryPath, getGitVersion, gitVersionAtLeast, type GitVersion } f
 import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { mapLimit } from '../utils/map-limit';
+import { parseRemoteHost } from './commit-link-rules';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -2095,6 +2096,25 @@ export class GitService {
     this.assertSafeRef(remote, 'remote get-url');
     const raw = await this.exec(['remote', 'get-url', remote]);
     return raw.trim();
+  }
+
+  /**
+   * The remote URL to derive a web page from (commit auto-links, "open
+   * remote in browser"). `git remote get-url` applies `url.<base>.insteadOf`,
+   * which often swaps in an SSH-only host (#127), so prefer the URL as
+   * written in the config. Fall back to the rewritten one when the configured
+   * value is a shorthand that only makes sense after rewriting (`gh:owner/repo`).
+   */
+  async getRemoteWebSourceUrl(remote: string): Promise<string> {
+    const rewritten = await this.getRemoteUrl(remote);
+    try {
+      const raw = await this.exec(['config', '--get-all', `remote.${remote}.url`]);
+      const configured = raw.split('\n')[0]?.trim() ?? '';
+      if (configured && parseRemoteHost(configured)) return configured;
+    } catch {
+      // No url key of its own: use what git resolved.
+    }
+    return rewritten;
   }
 
   async removeRemote(name: string): Promise<void> {
