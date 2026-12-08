@@ -138,6 +138,35 @@ describe('RemotesViewProvider', () => {
     expect(branches[0].contextValue).toBe('remote-branch');
   });
 
+  it('groups remote branches into folders by "/", like the Branches view', async () => {
+    const svc = mockSvc({
+      remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }, { name: 'up/stream', fetchUrl: 'f', pushUrl: 'p' }],
+      branches: [
+        branch('origin/feature/zeta', { remote: 'origin' }),
+        branch('origin/feature/deep/a', { remote: 'origin' }),
+        branch('origin/Bugfix/x', { remote: 'origin' }),
+        branch('origin/main', { remote: 'origin' }),
+        branch('origin/dev', { remote: 'origin' }),
+        branch('up/stream/release/1.0', { remote: 'up/stream' }),
+      ],
+    });
+    const p = new RemotesViewProvider(svc);
+    const [origin, upstream] = await p.getChildren();
+    const top = await p.getChildren(origin);
+    // Branches first (main on top), then folders sorted case-insensitively.
+    expect(top.map(i => i.label)).toEqual(['main', 'dev', 'Bugfix', 'feature']);
+    expect(top[2].contextValue).toBe('remote-branch-folder');
+    const feature = await p.getChildren(top[3]);
+    expect(feature.map(i => i.label)).toEqual(['zeta', 'deep']);
+    expect(feature[0].contextValue).toBe('remote-branch');
+    expect(feature[0].tooltip).toBe('origin/feature/zeta');
+    expect((await p.getChildren(feature[1])).map(i => i.label)).toEqual(['a']);
+    // A remote name with a slash is not split into folders itself.
+    const up = await p.getChildren(upstream);
+    expect(up.map(i => i.label)).toEqual(['release']);
+    expect((await p.getChildren(up[0])).map(i => i.label)).toEqual(['1.0']);
+  });
+
   it('caches per-remote branch lookups', async () => {
     const svc = mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }],

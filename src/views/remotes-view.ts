@@ -4,7 +4,7 @@ import type { RemoteInfo, BranchInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/git-parser';
 import { t } from '../utils/l10n';
 
-type RemoteTreeItem = RemoteItem | RemoteBranchItem;
+type RemoteTreeItem = RemoteItem | RemoteFolderItem | RemoteBranchItem;
 
 export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<RemoteTreeItem | undefined | void>();
@@ -67,18 +67,7 @@ export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeIt
         // remote `a/b` is not also listed under a remote named `a`. The
         // symbolic `<remote>/HEAD` shows up named just `<remote>`; skip it.
         const remoteBranches = branches.filter(b => b.remote === remoteName && b.name !== remoteName);
-        const PRIMARY = ['main', 'master'];
-        remoteBranches.sort((a, b) => {
-          const nameA = shortName(a);
-          const nameB = shortName(b);
-          const lowerA = nameA.toLowerCase();
-          const lowerB = nameB.toLowerCase();
-          const orderA = PRIMARY.includes(lowerA) ? 0 : 1;
-          const orderB = PRIMARY.includes(lowerB) ? 0 : 1;
-          if (orderA !== orderB) { return orderA - orderB; }
-          return lowerA.localeCompare(lowerB);
-        });
-        const items = remoteBranches.map(b => new RemoteBranchItem(b));
+        const items = buildRemoteBranchTree(remoteBranches);
         this.branchCache.set(remoteName, items);
         return items;
       } catch {
@@ -86,8 +75,53 @@ export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeIt
       }
     }
 
+    if (element instanceof RemoteFolderItem) return element.children;
+
     return [];
   }
+}
+
+const PRIMARY = ['main', 'master'];
+
+/**
+ * Groups a remote's branches into folders by `/`, like the Branches view:
+ * `origin/feature/a` sits in a `feature` folder under `origin`. Branches come
+ * first (main/master on top), then folders, each sorted case-insensitively.
+ */
+function buildRemoteBranchTree(branches: BranchInfo[]): RemoteTreeItem[] {
+  interface FolderNode { branches: BranchInfo[]; subfolders: Map<string, FolderNode> }
+  const root: FolderNode = { branches: [], subfolders: new Map() };
+  for (const branch of branches) {
+    const parts = shortName(branch).split('/');
+    let node = root;
+    for (const part of parts.slice(0, -1)) {
+      if (!node.subfolders.has(part)) node.subfolders.set(part, { branches: [], subfolders: new Map() });
+      node = node.subfolders.get(part)!;
+    }
+    node.branches.push(branch);
+  }
+
+  const render = (node: FolderNode): RemoteTreeItem[] => {
+    const leaves = node.branches.map(b => ({ b, name: shortName(b).split('/').pop()! }));
+    leaves.sort((a, b) => {
+      const lowerA = a.name.toLowerCase();
+      const lowerB = b.name.toLowerCase();
+      const orderA = PRIMARY.includes(lowerA) ? 0 : 1;
+      const orderB = PRIMARY.includes(lowerB) ? 0 : 1;
+      if (orderA !== orderB) { return orderA - orderB; }
+      return lowerA.localeCompare(lowerB);
+    });
+    const folders = [...node.subfolders.entries()].sort((a, b) => a[0].toLowerCase().localeCompare(b[0].toLowerCase()));
+    return [
+      ...leaves.map(({ b, name }) => new RemoteBranchItem(b, name)),
+      ...folders.map(([name, sub]) => {
+        const folder = new RemoteFolderItem(name);
+        folder.children = render(sub);
+        return folder;
+      }),
+    ];
+  };
+  return render(root);
 }
 
 class RemoteItem extends vscode.TreeItem {
@@ -104,9 +138,17 @@ function shortName(branch: BranchInfo): string {
   return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []).branch;
 }
 
+class RemoteFolderItem extends vscode.TreeItem {
+  public children: RemoteTreeItem[] = [];
+  constructor(public readonly folderName: string) {
+    super(folderName, vscode.TreeItemCollapsibleState.Collapsed);
+    this.contextValue = 'remote-branch-folder';
+    this.iconPath = new vscode.ThemeIcon('folder');
+  }
+}
+
 class RemoteBranchItem extends vscode.TreeItem {
-  constructor(public readonly branch: BranchInfo) {
-    const displayName = shortName(branch);
+  constructor(public readonly branch: BranchInfo, displayName: string = shortName(branch)) {
     super(displayName, vscode.TreeItemCollapsibleState.None);
     this.contextValue = 'remote-branch';
     this.iconPath = new vscode.ThemeIcon('git-branch');
