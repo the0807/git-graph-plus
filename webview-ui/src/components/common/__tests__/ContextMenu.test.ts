@@ -267,7 +267,7 @@ describe('ContextMenu', () => {
     expect(compact.container.querySelector('.context-menu')!.classList.contains('compact')).toBe(true);
   });
 
-  it('closes when something outside it scrolls, is wheeled, or the window resizes', async () => {
+  it('closes when something outside it scrolls, is wheeled, or the window resizes or loses focus', async () => {
     const items = [{ label: 'A', action: vi.fn() }];
     const outside = document.createElement('div');
     document.body.appendChild(outside);
@@ -276,6 +276,8 @@ describe('ContextMenu', () => {
         () => fireEvent.scroll(outside),
         () => fireEvent.wheel(outside),
         () => fireEvent(window, new Event('resize')),
+        // A click outside the webview (VS Code's editor, sidebar) only blurs the window.
+        () => fireEvent(window, new Event('blur')),
       ]) {
         const onClose = vi.fn();
         const r = render(ContextMenu, { x: 0, y: 0, onClose, items });
@@ -389,6 +391,20 @@ describe('ContextMenu', () => {
       expect(document.activeElement).not.toBe(opener);
       unmount();
       expect(document.activeElement).toBe(opener);
+      opener.remove();
+    });
+
+    it('does not pull focus back to the opener after the window loses focus', async () => {
+      const opener = document.createElement('button');
+      document.body.appendChild(opener);
+      opener.focus();
+      const focusSpy = vi.spyOn(opener, 'focus');
+      const { unmount } = setup();
+      // Focus went to another part of VS Code: the frame keeps its activeElement
+      // (the menu item), but focusing the opener would steal focus back.
+      await fireEvent(window, new Event('blur'));
+      unmount();
+      expect(focusSpy).not.toHaveBeenCalled();
       opener.remove();
     });
   });

@@ -129,18 +129,30 @@
     window.addEventListener('scroll', handleScrollOutside, true);
     window.addEventListener('wheel', handleScrollOutside, { capture: true, passive: true });
     window.addEventListener('resize', onClose);
+    // A click outside the webview (VS Code's editor, sidebar, ...) never
+    // arrives as a mousedown here; the window losing focus closes the menu,
+    // like VS Code's own menus.
+    let windowBlurred = false;
+    function handleBlur() {
+      windowBlurred = true;
+      onClose();
+    }
+    window.addEventListener('blur', handleBlur);
     return () => {
       // Back to the row/button the menu was opened from, unless focus has
-      // already moved on (e.g. the chosen action opened a modal).
+      // already moved on (e.g. the chosen action opened a modal). A blurred
+      // frame keeps its activeElement, so that check alone can't tell that
+      // focus left the webview: never pull it back after a window blur.
       const active = document.activeElement;
       const focusStillHere = !active || active === document.body || !!menuEl?.contains(active);
-      if (focusStillHere && opener?.isConnected) opener.focus({ preventScroll: true });
+      if (!windowBlurred && focusStillHere && opener?.isConnected) opener.focus({ preventScroll: true });
       releaseTooltips();
       window.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('keydown', handleEscape);
       window.removeEventListener('scroll', handleScrollOutside, true);
       window.removeEventListener('wheel', handleScrollOutside, { capture: true });
       window.removeEventListener('resize', onClose);
+      window.removeEventListener('blur', handleBlur);
     };
   });
 

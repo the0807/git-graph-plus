@@ -69,16 +69,25 @@
     btnEl?.focus();
   }
 
+  // A click outside the webview (VS Code's editor, sidebar, ...) never
+  // arrives as a click here; the window losing focus closes the dropdown,
+  // like dismissOutside does for the other dropdowns.
+  function handleBlur() {
+    open = false;
+  }
+
   $effect(() => {
     if (open) {
       window.addEventListener('keydown', handleEscape, true);
       window.addEventListener('click', handleClickOutside, true);
+      window.addEventListener('blur', handleBlur);
       // The dropdown (z-index 2100) sits below hover tooltips (z-index 9999);
       // suppress them while it's open so a stray hover can't cover it.
       const releaseTooltips = suppressTooltips();
       return () => {
         window.removeEventListener('keydown', handleEscape, true);
         window.removeEventListener('click', handleClickOutside, true);
+        window.removeEventListener('blur', handleBlur);
         releaseTooltips();
       };
     }

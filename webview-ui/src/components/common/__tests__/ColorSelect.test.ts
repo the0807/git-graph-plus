@@ -88,6 +88,17 @@ describe('ColorSelect', () => {
     expect(container.querySelector('.color-select-dropdown')).toBeNull();
   });
 
+  it('closes the open dropdown when the window loses focus', async () => {
+    const { container } = render(ColorSelect, {
+      options, value: 'main', onChange: vi.fn(),
+    });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    expect(container.querySelector('.color-select-dropdown')).not.toBeNull();
+    // A click outside the webview (VS Code's editor, sidebar) only blurs the window.
+    await fireEvent(window, new Event('blur'));
+    expect(container.querySelector('.color-select-dropdown')).toBeNull();
+  });
+
   it('suppresses hover tooltips while the dropdown is open', async () => {
     vi.useFakeTimers();
     const { container, unmount } = render(ColorSelect, { options, value: 'main', onChange: vi.fn() });

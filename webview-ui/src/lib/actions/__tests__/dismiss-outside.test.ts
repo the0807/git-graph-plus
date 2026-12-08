@@ -29,6 +29,13 @@ describe('dismissOutside action', () => {
     expect(e.defaultPrevented).toBe(false);
   });
 
+  it('closes when the window loses focus (a click outside the webview)', () => {
+    const close = vi.fn();
+    dismissOutside(els.wrapper, close);
+    window.dispatchEvent(new Event('blur'));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('closes on a wheel outside without preventing the scroll', () => {
     const close = vi.fn();
     dismissOutside(els.wrapper, close);
