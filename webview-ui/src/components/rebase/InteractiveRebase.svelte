@@ -7,6 +7,7 @@
   import Modal from '../common/Modal.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { applyAutosquash, hasAutosquashTargets } from '../../lib/autosquash';
+  import { requestDirtyState } from '../../lib/utils/dirty-check';
 
   interface Props {
     /** null = rebase from the root commit (`git rebase -i --root`). */
@@ -56,6 +57,24 @@
   );
 
   const hasChanges = $derived(todos.some(t => t.action !== 'pick') || orderChanged);
+
+  // Tracked uncommitted changes make `git rebase -i` refuse to start (#131).
+  // Autostash is checked by default: unchecked, the rebase cannot run at all.
+  let dirty = $state(false);
+  let autostash = $state(true);
+  let starting = false;
+  const blocked = $derived(dirty && !autostash);
+  const startTooltip = $derived(!hasChanges ? t('rebase.noChanges') : blocked ? t('rebase.dirtyBlockedTooltip') : '');
+
+  // Only the newest check may update `dirty`, so a slow older answer cannot
+  // overwrite a newer one. A failed check counts as clean: git still refuses
+  // a dirty rebase and reports it.
+  let dirtySeq = 0;
+  async function refreshDirty(): Promise<void> {
+    const seq = ++dirtySeq;
+    const result = await requestDirtyState().catch(() => false);
+    if (seq === dirtySeq) dirty = result;
+  }
 
   // Original, freshly-loaded todo list (all `pick`, source order). Kept so the
   // autosquash toggle can restore it without re-fetching.
@@ -174,6 +193,10 @@
   onMount(() => {
     function handleMessage(event: MessageEvent) {
       const msg = event.data;
+      // The panel refreshes the graph after any working-tree change (logData)
+      // or ref change such as a commit or stash (fullRefresh), so changes made
+      // elsewhere update the warning live.
+      if (msg?.type === 'logData' || msg?.type === 'fullRefresh') { void refreshDirty(); return; }
       if (msg.type === 'rebaseCommitsData') {
         const picks: TodoEntry[] = msg.payload.commits.map((c: Commit) => ({
           action: 'pick' as const,
@@ -193,6 +216,7 @@
     }
     window.addEventListener('message', handleMessage);
     vscode.postMessage({ type: 'getRebaseCommits', payload: { base } });
+    void refreshDirty();
 
     function handleClickOutside() {
       showActionMenu = null;
@@ -258,7 +282,12 @@
     }
   }
 
-  function execute() {
+  async function execute() {
+    if (starting || !hasChanges || blocked) return;
+    starting = true;
+    // Re-check right before starting: the last refresh may predate the click.
+    await refreshDirty();
+    if (blocked) { starting = false; return; }
     const allTodos = todos.map(t => ({
       action: t.action,
       hash: t.hash,
@@ -267,7 +296,7 @@
     }));
     vscode.postMessage({
       type: 'interactiveRebase',
-      payload: { base, todos: allTodos },
+      payload: { base, todos: allTodos, ...(dirty && autostash ? { autostash: true } : {}) },
     });
     onClose();
   }
@@ -291,7 +320,7 @@
 
     // Ctrl/Cmd+Enter starts the rebase, even while editing a message.
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      if (hasChanges) { e.preventDefault(); execute(); }
+      if (hasChanges) { e.preventDefault(); void execute(); }
       return;
     }
 
@@ -472,13 +501,27 @@
       </div>
     {/if}
 
+    {#if dirty}
+      <div class="modal-form-group rebase-autostash">
+        <label class="modal-checkbox">
+          <input type="checkbox" bind:checked={autostash} />
+          <span>{t('rebase.autostash')}</span>
+          <span class="modal-flag-badge">--autostash</span>
+        </label>
+      </div>
+      <p class="modal-warning rebase-dirty-warning" role="alert">
+        <i class="codicon codicon-warning"></i>
+        <span>{autostash ? t('rebase.dirtyAutostash') : t('rebase.dirtyBlocked')}</span>
+      </p>
+    {/if}
+
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
       <button
         class="primary"
-        disabled={!hasChanges}
-        use:tooltip={hasChanges ? '' : t('rebase.noChanges')}
-        onclick={execute}
+        disabled={!hasChanges || blocked}
+        use:tooltip={startTooltip}
+        onclick={() => { void execute(); }}
       >{t('rebase.start')}</button>
     </div>
   {/if}
@@ -523,6 +566,11 @@
 
   .rebase-kbd-hint .codicon {
     font-size: 14px;
+  }
+
+  /* Same gap below the todo list as the context card leaves in other modals. */
+  .rebase-autostash {
+    margin-top: 14px;
   }
 
   .autosquash-row {

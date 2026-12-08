@@ -949,6 +949,58 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
+  describe('interactiveRebase with uncommitted changes (#131)', () => {
+    function seedDirty() {
+      commit(repo.path, 'init', { 'tracked.txt': 'orig\n' });
+      const base = head(repo.path);
+      const c1 = commit(repo.path, 'commit A', { 'a.txt': 'A\n' });
+      const c2 = commit(repo.path, 'commit B', { 'b.txt': 'B\n' });
+      writeFile(repo.path, 'tracked.txt', 'dirty\n');
+      return { base, c1, c2 };
+    }
+
+    it('autostash runs on a dirty tree and reapplies the change', async () => {
+      const { base, c1, c2 } = seedDirty();
+
+      await svc.interactiveRebase(base, [
+        { action: 'pick', hash: c2, subject: 'commit B' },
+        { action: 'pick', hash: c1, subject: 'commit A' },
+      ], { autostash: true });
+
+      const subjects = runGit(repo.path, ['log', '--format=%s', `${base}..HEAD`]).trim().split('\n');
+      expect(subjects).toEqual(['commit A', 'commit B']);
+      expect(readFileSync(join(repo.path, 'tracked.txt'), 'utf-8')).toBe('dirty\n');
+      expect(runGit(repo.path, ['stash', 'list']).trim()).toBe('');
+    });
+
+    it('without autostash a dirty tree is refused and left untouched', async () => {
+      const { base, c1, c2 } = seedDirty();
+      const before = head(repo.path);
+
+      await expect(svc.interactiveRebase(base, [
+        { action: 'pick', hash: c2, subject: 'commit B' },
+        { action: 'pick', hash: c1, subject: 'commit A' },
+      ])).rejects.toThrow();
+
+      expect(head(repo.path)).toBe(before);
+      expect(readFileSync(join(repo.path, 'tracked.txt'), 'utf-8')).toBe('dirty\n');
+    });
+
+    it('autostash works for a rebase from the root', async () => {
+      const root = commit(repo.path, 'root', { 'tracked.txt': 'orig\n' });
+      const c1 = commit(repo.path, 'second', { 'a.txt': 'A\n' });
+      writeFile(repo.path, 'tracked.txt', 'dirty\n');
+
+      await svc.interactiveRebase(null, [
+        { action: 'reword', hash: root, subject: 'root', message: 'new root' },
+        { action: 'pick', hash: c1, subject: 'second' },
+      ], { autostash: true });
+
+      expect(runGit(repo.path, ['log', '--format=%s']).trim().split('\n')).toEqual(['second', 'new root']);
+      expect(readFileSync(join(repo.path, 'tracked.txt'), 'utf-8')).toBe('dirty\n');
+    });
+  });
+
   describe('getRebaseCommits', () => {
     it('lists commits that would be rebased onto base', async () => {
       commit(repo.path, 'init');

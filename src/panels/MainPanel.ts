@@ -1426,7 +1426,7 @@ export class MainPanel {
           break;
         }
         case 'interactiveRebase': {
-          await this.gitService.interactiveRebase(message.payload.base, message.payload.todos);
+          await this.gitService.interactiveRebase(message.payload.base, message.payload.todos, { autostash: message.payload.autostash });
           this.post({ type: 'operationComplete', payload: { operation: 'interactiveRebase', success: true } });
           // A squash routes through this same backend; surface a dedicated
           // confirmation, otherwise a generic one so the rebase never completes

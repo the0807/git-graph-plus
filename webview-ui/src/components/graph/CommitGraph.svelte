@@ -33,8 +33,6 @@
   import { getSquashChain } from '../../lib/utils/squash';
   import { chainBranches } from '../../lib/utils/branchChain';
   import RebaseTargetModal from '../modals/RebaseTargetModal.svelte';
-  import DirtyActionModal from '../modals/DirtyActionModal.svelte';
-  import type { DirtyPayload } from '../../lib/utils/dirty-payload';
   import { resolveDrop } from '../../lib/utils/dragDrop';
   import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
   import { isNearBottom } from '../../lib/utils/auto-load';
@@ -272,10 +270,8 @@
 
   // Interactive-rebase-from-selection state.
   // rebaseTargetBranches: candidates for the branch+dirty modal (branch pick needed).
-  // rebaseDirtyBranch: target branch when only dirty handling is needed (current-branch path).
   // pendingRebaseBase: rebase base held across the checkout round-trip until the editor opens.
   let rebaseTargetBranches = $state<string[] | null>(null);
-  let rebaseDirtyBranch = $state<string | null>(null);
   let pendingRebaseBase = $state<string | null>(null);
   let showCheckoutCommitModal = $state(false);
   let checkoutCommitHash = $state('');
@@ -326,7 +322,7 @@
     || showResetModal || showRebaseModal || !!cherryPickTargets || showRevertModal || !!autosquashTarget
     || showCheckoutCommitModal || showFastForwardModal || showPullAfterCheckoutModal || showWorktreeBlockedModal
     || !!squashChain || !!interactiveRebaseTarget
-    || !!rebaseTargetBranches || !!rebaseDirtyBranch,
+    || !!rebaseTargetBranches,
   );
   $effect(() => {
     if (!anyModalOpen) { contextMenuHash = null; }
@@ -986,17 +982,10 @@
     const base = chain[0].parents[0];
     const current = branchStore.currentBranch?.name;
     if (candidates.length === 1 && candidates[0] === current) {
-      // No branch switch needed. Clean → open the editor directly. Dirty → let the
-      // user stash/keep/discard first (checkout to the current branch applies the
-      // stash before a no-op switch).
-      const hasUncommitted = commitStore.commits.some(c => c.hash === 'UNCOMMITTED');
-      if (!hasUncommitted) {
-        openInteractiveRebase(base);
-        contextMenuHash = null;
-      } else {
-        pendingRebaseBase = base;
-        rebaseDirtyBranch = current ?? null;
-      }
+      // No branch switch needed: open the editor directly. It warns about
+      // uncommitted changes itself and offers autostash (#131).
+      openInteractiveRebase(base);
+      contextMenuHash = null;
     } else {
       pendingRebaseBase = base;
       rebaseTargetBranches = candidates;
@@ -2140,26 +2129,6 @@
     onClose={() => {
       if (rebaseTargetBranches) {
         rebaseTargetBranches = null;
-        pendingRebaseBase = null;
-        uiStore.exitMultiSelect();
-        contextMenuHash = null;
-      }
-    }}
-  />
-{/if}
-
-{#if rebaseDirtyBranch}
-  <DirtyActionModal
-    title={t('dirtyAction.title')}
-    confirmLabel={t('dirtyAction.continue')}
-    onConfirm={(dirty: DirtyPayload) => {
-      const branch = rebaseDirtyBranch!;
-      rebaseDirtyBranch = null;
-      vscode.postMessage({ type: 'checkout', payload: { ref: branch, ...dirty } });
-    }}
-    onClose={() => {
-      if (rebaseDirtyBranch) {
-        rebaseDirtyBranch = null;
         pendingRebaseBase = null;
         uiStore.exitMultiSelect();
         contextMenuHash = null;

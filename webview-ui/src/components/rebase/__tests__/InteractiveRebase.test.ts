@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit } from '../../../lib/types';
@@ -22,6 +23,25 @@ function deliverCommits(commits: Commit[]) {
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'rebaseCommitsData', payload: { commits } },
   }));
+}
+
+/** Answers every pending `checkDirty` request (the editor checks on mount,
+ *  on each `logData`, and on Start). */
+async function answerDirty(dirty: boolean) {
+  const reqs = globalThis.__postedMessages
+    .map(m => m.data as { type?: string; payload?: { requestId?: string } })
+    .filter(m => m.type === 'checkDirty');
+  for (const r of reqs) {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'dirtyState', payload: { requestId: r.payload!.requestId, dirty } } }));
+  }
+  await tick();
+  await tick();
+}
+
+function rebaseRequest() {
+  return globalThis.__postedMessages.find(
+    (m) => (m.data as { type?: string }).type === 'interactiveRebase'
+  ) as { data: { payload: { base: string | null; autostash?: boolean; todos: Array<{ action: string; hash: string; message?: string }> } } } | undefined;
 }
 
 const baseProps = {
@@ -222,6 +242,7 @@ describe('InteractiveRebase — submit', () => {
     await fireEvent.click(Array.from(opts).find(o => o.textContent?.toLowerCase().includes('drop'))!);
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await answerDirty(false);
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'interactiveRebase'
     );
@@ -471,6 +492,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
     await fireEvent.keyDown(window, { key: 'd' });
     globalThis.__postedMessages = [];
     await fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await answerDirty(false);
     await waitFor(() => {
       const req = globalThis.__postedMessages.find(
         (m) => (m.data as { type?: string }).type === 'interactiveRebase'
@@ -601,6 +623,7 @@ describe('InteractiveRebase — autosquash', () => {
 
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await answerDirty(false);
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'interactiveRebase'
     );
@@ -631,5 +654,133 @@ describe('InteractiveRebase — autosquash', () => {
     expect(container.querySelector('.autosquash-row')).toBeNull();
     const order = [...container.querySelectorAll('.todo-hash')].map(n => n.textContent);
     expect(order).toEqual(['c1', 'c2']);
+  });
+});
+
+describe('InteractiveRebase - uncommitted changes (#131)', () => {
+  /** Renders the editor with two commits, answers the mount dirty check, and
+   *  drops the second commit so Start is enabled. */
+  async function setup(dirtyOnMount: boolean, onClose = vi.fn()) {
+    const r = render(InteractiveRebase, { ...baseProps, onClose });
+    deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitFor(() => r.container.querySelector('.todo-item'));
+    await answerDirty(dirtyOnMount);
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await fireEvent.keyDown(window, { key: 'd' });
+    globalThis.__postedMessages = [];
+    return { ...r, onClose };
+  }
+  const checkbox = (c: HTMLElement) => c.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]');
+  const warning = (c: HTMLElement) => c.querySelector('.rebase-dirty-warning');
+  const startBtn = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('button.primary')!;
+
+  it('checks for uncommitted changes on mount', () => {
+    render(InteractiveRebase, baseProps);
+    expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'checkDirty')).toBe(true);
+  });
+
+  it('dirty on mount: shows the autostash option checked and the autostash notice', async () => {
+    const { container } = await setup(true);
+    expect(checkbox(container)).not.toBeNull();
+    expect(checkbox(container)!.checked).toBe(true);
+    expect(container.querySelector('.modal-flag-badge')?.textContent).toBe('--autostash');
+    expect(warning(container)?.textContent).toContain('stashed before the rebase');
+    expect(startBtn(container).disabled).toBe(false);
+  });
+
+  it('clean on mount: no option and no warning', async () => {
+    const { container } = await setup(false);
+    expect(checkbox(container)).toBeNull();
+    expect(warning(container)).toBeNull();
+  });
+
+  it('dirty with autostash unchecked: warning switches and Start is disabled', async () => {
+    const { container } = await setup(true);
+    await fireEvent.click(checkbox(container)!);
+    expect(warning(container)?.textContent).toContain('Commit or stash them');
+    expect(startBtn(container).disabled).toBe(true);
+  });
+
+  it('Ctrl+Enter does not start while dirty with autostash unchecked', async () => {
+    const { container, onClose } = await setup(true);
+    await fireEvent.click(checkbox(container)!);
+    await fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await answerDirty(true);
+    expect(rebaseRequest()).toBeUndefined();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('dirty with autostash checked: Start posts autostash: true and closes', async () => {
+    const { container, onClose } = await setup(true);
+    await fireEvent.click(startBtn(container));
+    await answerDirty(true);
+    await waitFor(() => expect(rebaseRequest()).toBeDefined());
+    expect(rebaseRequest()!.data.payload.autostash).toBe(true);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('a logData refresh re-checks: changes gone hides the option and enables Start', async () => {
+    const { container } = await setup(true);
+    await fireEvent.click(checkbox(container)!);
+    expect(startBtn(container).disabled).toBe(true);
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'logData', payload: {} } }));
+    await answerDirty(false);
+    expect(checkbox(container)).toBeNull();
+    expect(warning(container)).toBeNull();
+    expect(startBtn(container).disabled).toBe(false);
+  });
+
+  it('a fullRefresh (external commit/stash) re-checks too', async () => {
+    const { container } = await setup(true);
+    await fireEvent.click(checkbox(container)!);
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'fullRefresh', payload: {} } }));
+    await answerDirty(false);
+    expect(warning(container)).toBeNull();
+    expect(startBtn(container).disabled).toBe(false);
+  });
+
+  it('dirty on mount but clean at Start: posts without autostash', async () => {
+    const { container, onClose } = await setup(true);
+    await fireEvent.click(startBtn(container));
+    await answerDirty(false);
+    await waitFor(() => expect(rebaseRequest()).toBeDefined());
+    expect(rebaseRequest()!.data.payload.autostash).toBeUndefined();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('clean on mount but dirty at Start: posts with autostash (checked by default)', async () => {
+    const { container } = await setup(false);
+    await fireEvent.click(startBtn(container));
+    await answerDirty(true);
+    await waitFor(() => expect(rebaseRequest()).toBeDefined());
+    expect(rebaseRequest()!.data.payload.autostash).toBe(true);
+  });
+
+  it('a failed dirty check at Start does not block the rebase', async () => {
+    const { container, onClose } = await setup(false);
+    vi.useFakeTimers();
+    try {
+      await fireEvent.click(startBtn(container));
+      await vi.advanceTimersByTimeAsync(31_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(rebaseRequest()).toBeDefined());
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('double-clicking Start posts interactiveRebase once', async () => {
+    const { container } = await setup(false);
+    await fireEvent.click(startBtn(container));
+    await fireEvent.click(startBtn(container));
+    await answerDirty(false);
+    await waitFor(() => expect(rebaseRequest()).toBeDefined());
+    const count = globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'interactiveRebase').length;
+    expect(count).toBe(1);
   });
 });

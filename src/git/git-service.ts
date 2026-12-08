@@ -2279,14 +2279,16 @@ export class GitService {
    * Interactive rebase: takes a list of todo entries and applies them.
    * Each entry: { action: 'pick'|'squash'|'fixup'|'edit'|'reword'|'drop', hash: string }
    * A null `base` rebases from the root commit (`git rebase -i --root`), so the
-   * root itself is in the todo list (#129).
+   * root itself is in the todo list (#129). `autostash` stashes tracked local
+   * changes before the rebase and reapplies them after it (#131).
    */
   async interactiveRebase(
     base: string | null,
-    todos: Array<{ action: string; hash: string; subject: string; message?: string }>
+    todos: Array<{ action: string; hash: string; subject: string; message?: string }>,
+    options?: { autostash?: boolean }
   ): Promise<void> {
     if (base !== null) this.assertSafeRef(base, 'rebase -i');
-    const rebaseArgs = ['rebase', '-i', base ?? '--root'];
+    const rebaseArgs = ['rebase', '-i', ...(options?.autostash ? ['--autostash'] : []), base ?? '--root'];
     // Validate inputs to prevent injection
     const validActions = ['pick', 'squash', 'fixup', 'reword', 'edit', 'drop'];
     for (const todo of todos) {

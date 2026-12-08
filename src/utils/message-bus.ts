@@ -53,7 +53,7 @@ export type WebviewMessage =
   | { type: 'continueRebase' }
   | { type: 'skipRebase' }
   /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
-  | { type: 'interactiveRebase'; payload: { base: string | null; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number } }
+  | { type: 'interactiveRebase'; payload: { base: string | null; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number; autostash?: boolean } }
   | { type: 'runClassicRebase'; payload: { base: string | null } }
   | { type: 'getRebaseCommits'; payload: { base: string | null } }
   | { type: 'reset'; payload: { ref: string; mode: 'soft' | 'mixed' | 'hard' } }

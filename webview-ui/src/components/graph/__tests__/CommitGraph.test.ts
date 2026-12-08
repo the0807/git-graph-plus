@@ -652,6 +652,42 @@ describe('CommitGraph signature icon', () => {
     uiStore.exitMultiSelect();
   });
 
+  it('selection rebase on the current branch opens the editor directly even when dirty (#131)', async () => {
+    // The editor itself warns about uncommitted changes and offers autostash,
+    // so the stash/discard pre-prompt is no longer shown on this path.
+    const base = makeCommit('m0', 'base');
+    const c1 = makeCommit('c1', 'commit 1', ['m0']);
+    const c2 = makeCommit('c2', 'commit 2', ['c1']);
+    c2.refs = [{ type: 'head', name: 'main' }];
+    const dirtyRow = makeCommit('UNCOMMITTED', 'Uncommitted changes', ['c2']);
+    commitStore.setData(makeGraphData([dirtyRow, c2, c1, base]));
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'c2' },
+    ];
+    uiStore.interactiveRebaseMode = 'ui';
+    uiStore.multiSelectArmed = true;
+    uiStore.selectedCommitHashes = ['c1', 'c2'];
+
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const row = container.querySelectorAll<HTMLElement>('.commit-row')[1]; // c2 row
+    await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
+    await tick();
+
+    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && /^interactive rebase \d+ commits$/i.test((el.textContent ?? '').trim()));
+    expect(item).toBeTruthy();
+    await fireEvent.click(item!);
+    await tick();
+
+    const titles = Array.from(container.ownerDocument.querySelectorAll('.modal-title, .modal-header'))
+      .map(el => (el.textContent ?? '').trim());
+    expect(titles.some(t => /interactive rebase/i.test(t))).toBe(true);
+    expect(titles.some(t => /uncommitted changes/i.test(t))).toBe(false);
+
+    uiStore.exitMultiSelect();
+  });
+
   it('resolves candidate branches when BranchInfo.hash is abbreviated (not the full commit hash)', async () => {
     // Regression: branch tips come from git as %(objectname:short), but commitMap
     // is keyed by the full hash. The menu item must still appear.
