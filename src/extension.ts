@@ -306,7 +306,17 @@ export function activate(context: vscode.ExtensionContext) {
     { view: worktreesView as vscode.TreeView<unknown>, provider: worktreesProvider, stale: false },
   ];
   for (const entry of sidebarViews) {
+    let painted = false;
     context.subscriptions.push(entry.view.onDidChangeVisibility(e => {
+      // A view first shown by expanding its collapsed section gets its items
+      // at once, but VS Code lays its list out at zero height and paints the
+      // rows only ~2 s later, when it updates the view's message. Setting the
+      // message (to the same value) runs that update now.
+      if (e.visible && !painted) {
+        painted = true;
+        const { message } = entry.view;
+        entry.view.message = message;
+      }
       if (e.visible && entry.stale) {
         entry.stale = false;
         entry.provider.refresh().catch(() => {});
