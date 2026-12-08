@@ -79,7 +79,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Amend**                | Amend the last commit directly from the graph with a single click                                    |
 | **Merge**                | Default (fast-forward when possible), `--no-ff`, and squash merge strategies, with optional push after and source branch deletion |
 | **Rebase**               | Standard rebase and interactive rebase with drag-to-reorder UI                                        |
-| **Interactive Rebase**   | Keyboard-driven visual UI with action dropdown (pick, reword, edit, squash, fixup, drop), drop warnings, and an autosquash toggle that folds `fixup!`/`squash!`/`amend!` commits into their targets - start it from a branch or a multi-commit selection. An optional classic mode runs `git rebase -i` in an integrated terminal (`gitGraphPlus.interactiveRebase.mode`) |
+| **Interactive Rebase**   | Keyboard-driven visual UI with action dropdown (pick, reword, edit, squash, fixup, drop), drop warnings, and an autosquash toggle that folds `fixup!`/`squash!`/`amend!` commits into their targets - start it from a branch, a multi-commit selection, or the root commit. An optional classic mode runs `git rebase -i` in an integrated terminal (`gitGraphPlus.interactiveRebase.mode`) |
 | **Drag to Rebase/Merge** | Drag one branch onto another in the graph to rebase it onto, or merge it into, the target             |
 | **Squash Commits**       | Select multiple consecutive commits in the graph and squash them into one                             |
 | **Fixup / Squash / Amend Commit** | Commit staged changes as a `fixup!` or `squash!` of any commit straight from its context menu, or an `amend!` that also replaces its message (staged changes optional), ready for autosquash |
@@ -145,7 +145,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 | Feature            | Description                                                                      |
 | ------------------ | -------------------------------------------------------------------------------- |
-| **Stash**          | Save, apply, pop, drop, and rename - with untracked files and keep-index options; restore individual files or folders from a stash |
+| **Stash**          | Save, apply, pop, drop, and rename - with untracked files and keep-index options; restore individual files or folders from a stash; view a stash in VS Code's multi-diff editor |
 | **Stash in Graph** | Stash entries appear as badges in the commit graph with dedicated context menu   |
 | **Worktree**       | List, add (new or existing branch, defaulting to `<repo>-worktrees/`), remove, and prune worktrees, create one straight from the commit graph context menu, open them in a new window or reveal in the file explorer, with linked branch cleanup |
 
@@ -178,6 +178,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 - Prefer a dedicated sidebar? Drag any view header onto the Activity Bar to give it its own container
 - Click a branch, remote branch, tag, or stash to show it in the graph; right-click for the full context menu
 - Branches sorted: `main`/`master` first, then alphabetical
+- Remote branches grouped into folders by `/`, like the Branches view
 
 ### Internationalization
 

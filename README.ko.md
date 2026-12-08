@@ -79,7 +79,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | **Amend**                | 그래프에서 클릭 한 번으로 마지막 커밋을 즉시 수정(amend)                                |
 | **Merge**                | Default (가능하면 fast-forward), `--no-ff`, squash merge 전략, merge 후 push 및 소스 브랜치 삭제 옵션 |
 | **Rebase**               | 일반 rebase 및 드래그로 순서 변경 가능한 interactive rebase UI                          |
-| **Interactive Rebase**   | 액션 드롭다운 (pick, reword, edit, squash, fixup, drop), drop 경고, `fixup!`/`squash!`/`amend!` 커밋을 대상에 접어 넣는 autosquash 토글이 포함된 키보드 조작형 시각적 UI - 브랜치 또는 여러 커밋 선택에서 시작. 선택적 classic 모드는 통합 터미널에서 `git rebase -i` 실행 (`gitGraphPlus.interactiveRebase.mode`) |
+| **Interactive Rebase**   | 액션 드롭다운 (pick, reword, edit, squash, fixup, drop), drop 경고, `fixup!`/`squash!`/`amend!` 커밋을 대상에 접어 넣는 autosquash 토글이 포함된 키보드 조작형 시각적 UI - 브랜치, 여러 커밋 선택 또는 root 커밋에서 시작. 선택적 classic 모드는 통합 터미널에서 `git rebase -i` 실행 (`gitGraphPlus.interactiveRebase.mode`) |
 | **드래그 Rebase/Merge**  | 그래프에서 한 브랜치를 다른 브랜치 위로 드래그하여 대상 위로 rebase하거나 대상에 merge  |
 | **Squash Commits**       | 그래프에서 연속된 여러 커밋을 선택해 하나로 합치기                                      |
 | **Fixup / Squash / Amend 커밋** | 스테이징된 변경을 컨텍스트 메뉴에서 임의 커밋의 `fixup!` 또는 `squash!` 커밋으로 생성하거나, 메시지까지 바꾸는 `amend!` 커밋으로 생성 (스테이징된 변경은 선택), autosquash 준비 |
@@ -145,7 +145,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 | 기능                | 설명                                                                      |
 | ------------------- | ------------------------------------------------------------------------- |
-| **Stash**           | 저장, 적용, pop, 삭제, 이름 변경 - untracked 파일 및 keep-index 옵션 포함; stash에서 개별 파일/폴더 복원 |
+| **Stash**           | 저장, 적용, pop, 삭제, 이름 변경 - untracked 파일 및 keep-index 옵션 포함; stash에서 개별 파일/폴더 복원; VS Code multi-diff 에디터로 stash 보기 |
 | **그래프 내 Stash** | 커밋 그래프에 stash 항목이 배지로 표시되며 전용 컨텍스트 메뉴 제공        |
 | **Worktree**        | 목록, 추가 (새 브랜치 또는 기존 브랜치, 기본 위치 `<repo>-worktrees/`), 제거, 정리, 커밋 그래프 컨텍스트 메뉴에서 바로 생성, 새 창에서 열기 및 파일 탐색기에서 표시, 연결된 브랜치 정리 |
 
@@ -178,6 +178,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 - 전용 사이드바를 원하면 뷰 헤더를 액티비티 바로 드래그해 별도 컨테이너로 분리 가능
 - 브랜치, 리모트 브랜치, 태그, stash를 클릭하면 그래프에서 표시, 우클릭으로 전체 컨텍스트 메뉴
 - 브랜치 정렬: `main`/`master` 우선, 이후 알파벳순
+- 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
 
 ### 다국어 지원
 

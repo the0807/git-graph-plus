@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.1 (2026-12-08)
+
+### New Features
+- **Interactive Rebase from Root** - Right-click the root commit of the current branch to interactively rebase from the root (`git rebase -i --root`), so the root itself can be reworded, squashed or dropped. Works in both the GUI editor and classic terminal mode.
+- **Uncommitted Changes Warning in Interactive Rebase** - The editor warns about tracked uncommitted changes and offers an `--autostash` option (on by default); with it off, Start is disabled instead of running into a failing rebase. The check updates live as you commit or stash elsewhere.
+- **Stash in Multi-Diff Editor** - Right-click a stash in the sidebar or its ref in the graph to open its changes in VS Code's multi-file diff editor, untracked files included.
+- **View Stash** - The stash context menu in the sidebar now offers View Stash, which shows the stash in the graph with its changes.
+- **Remote Branch Folders** - The Remotes view groups remote branches into folders by `/`, like the Branches view.
+- **Self-Hosted Issue Links** - A new `gitGraphPlus.repoLinkHosts` setting maps self-hosted hosts to GitHub or GitLab so `#123` is auto-linked there; remote ports are kept out of web URLs.
+
+### Bug Fixes
+- **Menus on Focus Loss** - Menus and dropdowns now close when the webview loses focus.
+- **Context Submenus** - Moving the pointer from a menu into its submenu no longer closes the submenu.
+- **Keyboard Shortcuts** - Shortcuts (Ctrl+F/R/1/2/3) now work on non-Latin keyboard layouts and with Caps Lock on.
+- **Sidebar Painting** - A collapsed sidebar view shows its items as soon as it is expanded, instead of about 2 seconds later.
+- **Diff Line Numbers** - Line numbers stay pinned on horizontal scroll, and side-by-side diffs align with the inline view.
+- **Binary Files** - Binary files such as images in commit details open in their default editor.
+- **Remote Web URLs** - `insteadOf` rewrites are ignored when building remote web URLs.
+- **Fetch Refresh** - A fetch that changes nothing no longer triggers a graph refresh.
+- **Fetch Errors** - Failed fetches show the real error instead of transfer progress.
+
 ## 0.8.0 (2026-12-06)
 
 ### New Features
