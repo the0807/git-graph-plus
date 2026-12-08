@@ -69,7 +69,11 @@ export class FileWatcher implements vscode.Disposable {
           return;
         }
       }
-      this.scheduleRefresh(workingTree ? 'status' : this.classifyChange(uri));
+      const what = workingTree ? 'status' : this.classifyChange(uri);
+      if (what === 'ignore') {
+        return;
+      }
+      this.scheduleRefresh(what);
     };
 
     watcher.onDidChange(handler);

@@ -85,6 +85,13 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     expect(onChange).toHaveBeenCalledWith('refs');
   });
 
+  it('ignores ref lockfiles from a fetch that moved nothing', () => {
+    fireOn('refs/**', `${REPO}/.git/refs/remotes/origin/HEAD.lock`, 'create');
+    fireOn('refs/**', `${REPO}/.git/refs/remotes/origin/HEAD.lock`, 'delete');
+    vi.advanceTimersByTime(500);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('ignores working-tree changes inside IGNORE_DIRS (e.g. node_modules)', () => {
     fireOn('**', `${REPO}/node_modules/pkg/index.js`);
     vi.advanceTimersByTime(500);

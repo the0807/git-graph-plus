@@ -51,13 +51,23 @@ export function resolveGitDirs(repoPath: string): { gitDir: string; commonDir: s
  *   - 'refs'      — HEAD / refs/** / packed-refs / worktrees / config
  *   - 'status'    — index
  *   - 'operation' — MERGE_HEAD / REBASE_HEAD
+ *   - 'ignore'    — git lockfiles (`*.lock`)
  *   - 'unknown'   — anything else
  */
 export function classifyPath(
   changedPath: string,
   gitDir: string,
   commonDir: string,
-): 'refs' | 'status' | 'operation' | 'unknown' {
+): 'refs' | 'status' | 'operation' | 'ignore' | 'unknown' {
+  // git writes every ref update to `<name>.lock` and renames it into place, so
+  // a real change also fires an event for the final file. The lock alone means
+  // nothing moved: a no-op `git fetch` (e.g. VS Code's autofetch) still creates
+  // and deletes refs/remotes/<remote>/HEAD.lock, which used to force a full
+  // refresh on every fetch. Ref names can't end in `.lock`, so nothing is lost.
+  if (changedPath.endsWith('.lock')) {
+    return 'ignore';
+  }
+
   const fromGitDir = path.relative(gitDir, changedPath);
   const fromCommonDir = path.relative(commonDir, changedPath);
   const relativePath = !fromGitDir.startsWith('..') ? fromGitDir : fromCommonDir;

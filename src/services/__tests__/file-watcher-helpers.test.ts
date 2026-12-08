@@ -99,6 +99,13 @@ describe('classifyPath', () => {
     expect(classifyPath('/repo/.git/REBASE_HEAD', gitDir, commonDir)).toBe('operation');
   });
 
+  it('ignores git lockfiles (the rename to the real file fires its own event)', () => {
+    // A no-op `git fetch` still creates and deletes refs/remotes/<r>/HEAD.lock,
+    // which used to force a full refresh on every autofetch.
+    expect(classifyPath('/repo/.git/refs/remotes/origin/HEAD.lock', gitDir, commonDir)).toBe('ignore');
+    expect(classifyPath('/repo/.git/refs/heads/main.lock', gitDir, commonDir)).toBe('ignore');
+  });
+
   it('classifies anything else as unknown', () => {
     expect(classifyPath('/repo/.git/objects/aa/bb', gitDir, commonDir)).toBe('unknown');
     expect(classifyPath('/repo/.git/hooks/pre-commit', gitDir, commonDir)).toBe('unknown');
