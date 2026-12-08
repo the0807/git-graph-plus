@@ -4,97 +4,81 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Git Graph Plus is a VS Code extension that provides a full-featured Git GUI — commit graph visualization, branch/tag/stash/worktree management, diff viewer, and more. It uses a **two-process architecture**: a Node.js extension host (backend) and a Svelte 5 webview (frontend).
+Git Graph Plus is a VS Code extension that provides a full-featured Git GUI: commit graph, branch/tag/stash/worktree management, diff viewer, interactive rebase, bisect, stats, and more. It has a **two-process architecture**: a Node.js extension host (`src/`, bundled by esbuild to `dist/extension.js`) and a Svelte 5 webview (`webview-ui/`, bundled by Vite to `webview-ui/dist/`).
 
-## Build & Development Commands
+Staging, committing and inline blame are intentionally left to VS Code's built-in Source Control; Git Graph+ focuses on everything else.
+
+## Commands
 
 ```bash
-# Install dependencies (both root and webview-ui)
+# Install (root and webview have separate package.json / lockfiles)
 npm install && cd webview-ui && npm install && cd ..
 
-# Build everything (extension + webview)
-npm run build
+npm run build              # build:extension (esbuild) + build:webview (vite)
+npm run dev                # watch both
+npm run lint               # eslint, both projects
+npm run typecheck          # tsc --noEmit on the extension
+cd webview-ui && npm run check   # svelte-check on the webview
 
-# Development mode (watches both extension and webview)
-npm run dev
+npm test                   # vitest run, both projects (backend + webview)
+npx vitest run --project backend
+npx vitest run --project webview
+npx vitest run src/git/__tests__/git-service.test.ts   # single file
+npx vitest run -t "name of test"                       # single test by name
 
-# Build individually
-npm run build:extension    # esbuild bundles src/extension.ts → dist/extension.js
-npm run build:webview      # vite builds webview-ui → webview-ui/dist
-
-# Lint (ESLint: typescript-eslint + eslint-plugin-svelte recommended, both projects)
-npm run lint
-
-# Type checking (no emit)
-npm run typecheck          # runs tsc --noEmit on the extension
-
-# Webview type checking
-cd webview-ui && npm run check   # runs svelte-check
-
-# Tests
-npm test                   # vitest run (all: backend + webview projects)
-npm run test:watch         # vitest in watch mode
-npx vitest run --project backend   # only extension-host tests
-npx vitest run --project webview   # only Svelte/webview tests
-npx vitest run src/git/__tests__/git-service.test.ts  # single test file
-
-# Package for marketplace
-npm run package            # vsce package → .vsix file
+npm run package            # vsce package -> .vsix
 ```
+
+CI (`.github/workflows/ci.yml`) runs lint, both type checks, and `vitest run --coverage`. It installs `git-flow` first: without it the Git Flow integration tests auto-skip. Releases are published by `release.yml` when a `v*` tag on `main` is pushed (the `deploy` skill drives this).
 
 ## Architecture
 
-### Extension Host (Backend) — `src/`
-- **`extension.ts`** — Entry point. Registers commands, tree views, file watcher, auto-fetch timer.
-- **`git/git-service.ts`** — Core Git operations (wraps `git` CLI via child_process). This is the central hub (~90KB); nearly all git commands go through it.
-- **`git/git-parser.ts`** — Parses raw git output (log, diff, branch list, etc.) into typed structures.
-- **`git/git-graph-builder.ts`** — Builds the visual graph layout (rail assignment, merge lines) from parsed commits.
-- **`git/patch-builder.ts`** — Builds patches for reverse-changes (undo file/hunk/line against working tree) and `.patch` export.
-- **`git/git-error-formatter.ts`** — Normalizes raw git stderr into user-facing error messages.
-- **`git/git-binary.ts`** — Holds the resolved path to the `git` executable (module-level, defaults to `'git'` on PATH). `extension.ts` resolves VS Code's `git.path` setting at activation and calls `setGitBinaryPath` so all spawn sites pick it up (matters on Windows portable/MSYS2 installs).
-- **`git/vscode-git-bridge.ts`** — Bridges to the built-in `vscode.git` extension API (only the bits we use) to delegate credential auth on fetch/push.
-- **`git/types.ts`** — Shared TypeScript types for git data structures.
-- **`panels/MainPanel.ts`** — VS Code WebviewPanel host. Routes messages between the webview and GitService.
-- **`utils/message-bus.ts`** — Typed message definitions for Extension ↔ Webview communication (discriminated union types).
-- **`services/file-watcher.ts`** — Watches `.git/` directory for changes and triggers auto-refresh (`file-watcher-helpers.ts` resolves git dirs / classifies paths).
-- **`services/repo-discovery.ts`** — Discovers git repos and submodules in the workspace.
-- **`services/avatar-cache.ts`** — Caches Gravatar avatars for commit authors.
-- **`views/`** — TreeDataProviders for the Source Control sidebar views (branches, remotes, tags, stashes, worktrees).
+### Extension host (`src/`)
 
-### Webview (Frontend) — `webview-ui/`
-- **Svelte 5** (runes) with Vite, outputs to `webview-ui/dist/`.
-- **`src/App.svelte`** — Root component; routes between Graph, Reflog, and Stats views.
-- **`src/components/graph/`** — CommitGraph, CommitNode, BranchLine — canvas-based graph rendering.
-- **`src/components/commit/`** — CommitDetails panel with diff viewer (uses Shiki for syntax highlighting).
-- **`src/components/modals/`** — Modal dialogs for git operations (create branch, merge, rebase, etc.).
-- **`src/components/layout/`** — Toolbar and BottomPanel layout components.
-- **`src/components/common/`** — Shared UI: context menus, search bar, image diff, stats view, bisect banner.
-- **`src/components/rebase/`** — Interactive rebase UI with drag-to-reorder.
-- **`src/lib/stores/`** — Svelte stores for shared state management.
-- **`src/lib/actions/`** — Svelte `use:` actions (e.g. drag-to-rebase/merge interactions).
-- **`src/lib/i18n/`** — Frontend internationalization (`en.ts`, `ko.ts`, `zh.ts`).
-- **`src/lib/vscode-api.ts`** — Typed wrapper for `acquireVsCodeApi()` messaging.
+- **`extension.ts`**: activation (`onStartupFinished`, no-op without a repo). Registers commands, sidebar tree views (`views/`), and tracks the "active repo". It follows VS Code's built-in git extension (selected SCM repo, active editor) and calls `switchToRepo`; `MainPanel.onRepoChange` keeps the panel and sidebar in sync. It also resolves `git.path` (`setGitBinaryPath`) and injects the built-in git's env (`setExtraEnv`) into GitService.
+- **`git/git-service.ts`**: the central hub (~3.4k lines). Every git command goes through it via `spawn(getGitBinaryPath(), ...)` with explicit argv (never a shell). Network ops (fetch/pull/push) go through `execWithAuthRetry`, which uses a 10-minute timeout and, on an auth failure, asks the injected auth handler (`vscode-git-bridge.ts`) to drive VS Code's credential prompt before retrying once.
+- **`git/git-parser.ts`** parses raw git output; **`git/git-graph-builder.ts`** assigns rails/lines for the graph; **`git/patch-builder.ts`** builds reverse-change and export patches; **`git/git-error-formatter.ts`** turns stderr into user-facing messages.
+- **`panels/MainPanel.ts`**: the WebviewPanel host and message router. `handleMessage` is a large `switch` over `WebviewMessage` types (~120 cases) that calls GitService and posts results back. After a mutating op it usually posts `operationComplete` and calls `refreshAll()`.
+- **`utils/message-bus.ts`**: the typed protocol. `WebviewMessage` (webview -> extension) and `ExtensionMessage` (extension -> webview) are discriminated unions. Adding a message means updating this file, the `MainPanel` switch, and the webview handler (`App.svelte`'s `handleMessage` or the relevant component).
 
-### Extension ↔ Webview Communication
-All communication is via `postMessage` / `onDidReceiveMessage`. Message types are defined in `src/utils/message-bus.ts` (`WebviewMessage` for webview→extension, `ExtensionMessage` for extension→webview). `MainPanel.ts` is the message router that dispatches webview requests to `GitService`.
+### Refresh model (no own auto-fetch)
 
-> ⚠️ Svelte 5 `$state` values are reactive proxies. Passing one directly to `postMessage` throws `DataCloneError` (silently failing). Spread/snapshot the value (`$state.snapshot(...)` or `{ ...value }`) before posting.
+Git Graph+ has no fetch timer of its own. Graph/sidebar updates come from `services/file-watcher.ts`, which watches the gitdir (`HEAD`, `index`, `MERGE_HEAD`, `REBASE_HEAD`), the common dir (`refs/**`, `packed-refs`, `config`, `worktrees/*/{HEAD,gitdir,locked}`) and the working tree. So an external fetch (e.g. VS Code's `git.autofetch`) shows up only when it actually moves a ref. Key details:
+
+- Two watchers exist: one in `extension.ts` that only refreshes the sidebar, and one per `MainPanel` that refreshes the graph. Both are gated by `gitGraphPlus.autoRefresh`.
+- `file-watcher-helpers.ts` resolves the real gitdir/commondir for linked worktrees (`.git` is a file there) and classifies changes as `refs | status | operation | unknown`. A `status` change triggers a log-only partial refresh (the uncommitted row); `refs`/`unknown` trigger a full refresh.
+- Events are debounced (500 ms) with a 1 s cooldown. `MainPanel.refreshAll` calls `fileWatcher.suppress()` so the filesystem churn from the panel's own git operations does not cause a second refresh. Do not widen the watch globs carelessly: watching `worktrees/**` once caused a refresh loop from the panel's own `git status`.
+
+### Webview (`webview-ui/src/`)
+
+- Svelte 5 with runes. Shared state lives in `lib/stores/*.svelte.ts` (rune-based modules, not classic Svelte stores).
+- `App.svelte` is the root and the main `message` listener; it routes between the Graph, Reflog and Stats views.
+- The graph is canvas-rendered (`components/graph/`); diffs use Shiki (`lib/utils/highlighter.ts`).
+- `lib/vscode-api.ts` wraps `acquireVsCodeApi()` for typed `postMessage`.
+
+> Svelte 5 `$state` values are reactive proxies. Passing one directly to `postMessage` throws `DataCloneError` and fails silently. Snapshot it first (`$state.snapshot(...)` or a spread).
 
 ### Internationalization
-- Extension strings: `l10n/bundle.l10n.json` (English), `l10n/bundle.l10n.ko.json` (Korean), `l10n/bundle.l10n.zh-cn.json` (Chinese Simplified), using VS Code's `vscode.l10n.t()`.
-- Webview strings: `webview-ui/src/lib/i18n/` — `en.ts`, `ko.ts`, `zh.ts`.
-- Git terms (commit, merge, rebase, push, pull, fetch) are intentionally left untranslated.
 
-## Key Conventions
+Three places, each in English, Korean and Simplified Chinese:
+- `package.nls*.json`: strings in `package.json` (`%command.open%`, setting descriptions).
+- `l10n/bundle.l10n*.json`: extension-host strings via `vscode.l10n.t()`.
+- `webview-ui/src/lib/i18n/{en,ko,zh}.ts`: webview strings.
 
-- Extension is bundled with **esbuild** (CJS, Node target). Webview is bundled with **Vite** (ESM, browser target).
-- `vscode` is an external dependency (not bundled) — provided by the VS Code runtime.
-- **`git/` modules stay free of any `vscode` import** so GitService and parsers remain unit-testable against the real git CLI. Anything vscode-aware (settings, the built-in git extension API) lives in `extension.ts`/`panels/` or a dedicated bridge (`vscode-git-bridge.ts`) and is injected in (e.g. `setGitBinaryPath`).
-- **Guard rapid async with `utils/sequence-guard.ts`** (`SequenceGuard`): `issue()` a ticket before a request, and only apply the result if the ticket `isCurrent()` after the await — prevents a late-finishing older request (rapid clicks on different commits/files) from overwriting a newer one.
-- User-facing settings live under the `gitGraphPlus.*` namespace and are read via `utils/config.ts` (e.g. `timeout` seconds → `GitService.setDefaultTimeout`, initial/load-more commit counts). Add new settings to `package.json` `contributes.configuration` and read them through there.
-- The extension activates on `onStartupFinished`; on activation it discovers repos in the workspace and is a no-op when none exist.
-- Tests use **Vitest**, split into two projects in `vitest.config.mts`:
-  - `backend` — extension-host code (`src/**/*.test.ts`), node env, runs against the **real `git` CLI**. Integration tests in `src/git/__tests__/integration/` spawn real git/git-flow/git-lfs and use a 30s timeout.
-  - `webview` — Svelte components/stores (`webview-ui/src/**/*.test.ts`), happy-dom env.
-  - `npm test` runs both. Coverage is uploaded to Codecov; vscode-bound modules (`extension.ts`, `panels/`, canvas/shiki webview code) are excluded from the % — see the comments in `vitest.config.mts`.
-- Staging, committing, and inline blame are intentionally delegated to VS Code's built-in Source Control; Git Graph+ focuses on everything else.
+Git terms (commit, merge, rebase, push, pull, fetch, ...) are intentionally left untranslated.
+
+## Conventions
+
+- **`src/git/` must not import `vscode`.** It is unit/integration-tested against the real git CLI. Anything VS Code-aware lives in `extension.ts`, `panels/`, or a bridge (`vscode-git-bridge.ts`) and is injected (`setGitBinaryPath`, `setExtraEnv`, auth retry handler).
+- **Guard rapid async with `utils/sequence-guard.ts`**: `issue()` a ticket before a request and apply the result only if `isCurrent()` after the await, so a late older response (rapid clicks across commits/files) can't overwrite a newer one.
+- **Settings** live under `gitGraphPlus.*`, are declared in `package.json` `contributes.configuration` (grouped by category, descriptions in `package.nls*.json`), and are read through `utils/config.ts`. If the webview needs a setting, MainPanel posts it on change in its `onDidChangeConfiguration` handler.
+- **Cross-platform**: code must work on Windows, macOS and Linux (paths via `utils/path.ts` / `samePath`, `git.path` for portable/MSYS2 git).
+- Design notes for larger features are in `docs/` (written in Korean).
+
+## Tests
+
+Vitest with two projects in `vitest.config.mts`:
+- `backend`: `src/**/*.test.ts`, node env, runs against the **real `git` CLI**. Integration tests in `src/git/__tests__/integration/` create temp repos via `helpers.ts` and use a 30 s timeout. vscode-bound modules are tested with a vscode mock.
+- `webview`: `webview-ui/src/**/*.test.ts`, happy-dom env, setup in `webview-ui/src/__tests__/setup.ts`.
+
+Coverage excludes `extension.ts`, `panels/**`, `message-bus.ts`, `vscode-git-bridge.ts`, and canvas/Shiki code (see the comments in `vitest.config.mts`).
