@@ -192,13 +192,20 @@
 
   // Friendly hunk header label, e.g. "Hunk 1: Lines 1-5". Uses the new-side range
   // (what the file looks like after the change); falls back to the old side for
-  // pure-deletion hunks where the new side is empty.
-  function hunkLabel(hunk: DiffData['hunks'][number], hunkIdx: number): string {
-    const useNew = hunk.newLines > 0;
-    const start = useNew ? hunk.newStart : hunk.oldStart;
-    const count = useNew ? hunk.newLines : hunk.oldLines;
+  // pure-deletion hunks where the new side is empty. Side-by-side shows both
+  // sides' ranges ("Lines 1-4 → 1-5") since its single label spans both panes;
+  // an empty side (added or deleted file) is left out.
+  function lineRange(start: number, count: number): string {
     const end = start + Math.max(count, 1) - 1;
-    const range = end > start ? `${start}-${end}` : `${start}`;
+    return end > start ? `${start}-${end}` : `${start}`;
+  }
+
+  function hunkLabel(hunk: DiffData['hunks'][number], hunkIdx: number, bothSides = false): string {
+    const oldRange = lineRange(hunk.oldStart, hunk.oldLines);
+    const newRange = lineRange(hunk.newStart, hunk.newLines);
+    let range: string;
+    if (bothSides && hunk.oldLines > 0 && hunk.newLines > 0) range = `${oldRange} → ${newRange}`;
+    else range = hunk.newLines > 0 ? newRange : oldRange;
     return `Hunk ${hunkIdx + 1}: ${t('file.lines')} ${range}`;
   }
 
@@ -515,15 +522,16 @@
         {/each}
       </div>
     {:else}
-      <!-- SBS keeps right-click → Reverse Hunk parity via the per-hunk wrapper
-           handler (so right-clicking any line, context line, or empty placeholder
-           row offers Reverse Hunk). Hovering a hunk in either pane highlights it
-           in both (no header bar): both panes write the shared hoveredHunkIdx. -->
+      <!-- Each SBS hunk has a header bar like inline. The label (both sides'
+           ranges) and Reverse Hunk button sit in the left pane; the right pane's
+           bar is blank, so the two read as one bar across the panes.
+           Right-clicking any line, context line, or empty placeholder row still
+           offers Reverse Hunk via the per-hunk wrapper handler. Hovering a hunk
+           in either pane highlights it in both (shared hoveredHunkIdx). -->
       <div class="diff-sbs">
         <div class="sbs-pane sbs-left" bind:this={sbsLeftEl} onscroll={handleSbsScroll}>
           <div class="sbs-inner">
             {#each renderHunks as hunk, hunkIdx}
-              {#if hunkIdx > 0}<div class="hunk-separator" aria-hidden="true"></div>{/if}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <div
                 class="sbs-hunk"
@@ -532,12 +540,27 @@
                 onmouseleave={() => { if (hoveredHunkIdx === hunkIdx) hoveredHunkIdx = null; }}
                 oncontextmenu={(e) => handleLineContextMenu(e, hunkIdx)}
               >
+                <div class="diff-hunk-header">
+                  <div class="hunk-header-inner">
+                    <span class="diff-hunk-range" title={hunkLabel(hunk, hunkIdx, true)}>{hunkLabel(hunk, hunkIdx, true)}</span>
+                    {#if canReverse && isHunkComplete(hunkIdx)}
+                      <button class="hunk-action-btn hunk-hunk-btn" onclick={() => reverseHunk(hunkIdx)}
+                              aria-label={t('file.reverseHunk')} title={t('file.reverseHunk')}>
+                        <i class="codicon codicon-discard"></i>
+                        <span>{t('file.reverseHunk')}</span>
+                      </button>
+                    {/if}
+                  </div>
+                </div>
                 {#each sideSegments(sbsRows[hunkIdx], 'left') as seg}
                   {#if seg.kind === 'line'}
                     {@const lineIndex = seg.index}
                     {@const line = hunk.lines[lineIndex]}
                     <div class="diff-line diff-{line.type}">
-                      <span class="line-num">{line.oldLineNumber ?? ''}</span>
+                      <span class="sbs-gutter">
+                        <span class="line-num">{line.oldLineNumber ?? ''}</span>
+                        <span class="line-prefix">{line.type === 'delete' ? '-' : ' '}</span>
+                      </span>
                       <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'old')}</span>
                     </div>
                   {:else}
@@ -552,7 +575,6 @@
         <div class="sbs-pane sbs-right" bind:this={sbsRightEl} onscroll={handleSbsScroll}>
           <div class="sbs-inner">
             {#each renderHunks as hunk, hunkIdx}
-              {#if hunkIdx > 0}<div class="hunk-separator" aria-hidden="true"></div>{/if}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <div
                 class="sbs-hunk"
@@ -561,12 +583,18 @@
                 onmouseleave={() => { if (hoveredHunkIdx === hunkIdx) hoveredHunkIdx = null; }}
                 oncontextmenu={(e) => handleLineContextMenu(e, hunkIdx)}
               >
+                <!-- Blank continuation of the left pane's header bar: the two
+                     read as one bar, and the rows stay aligned. -->
+                <div class="diff-hunk-header" aria-hidden="true"></div>
                 {#each sideSegments(sbsRows[hunkIdx], 'right') as seg}
                   {#if seg.kind === 'line'}
                     {@const lineIndex = seg.index}
                     {@const line = hunk.lines[lineIndex]}
                     <div class="diff-line diff-{line.type}">
-                      <span class="line-num">{line.newLineNumber ?? ''}</span>
+                      <span class="sbs-gutter">
+                        <span class="line-num">{line.newLineNumber ?? ''}</span>
+                        <span class="line-prefix">{line.type === 'add' ? '+' : ' '}</span>
+                      </span>
                       <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'new')}</span>
                     </div>
                   {:else}
@@ -737,6 +765,7 @@
   }
 
   .diff-hunk.reversible:hover .hunk-hunk-btn,
+  .sbs-hunk.hunk-hover .hunk-hunk-btn,
   .diff-hunk.has-selection .hunk-hunk-btn,
   .hunk-action-btn:focus {
     opacity: 1;
@@ -753,29 +782,64 @@
   /* Outline the whole hunk on hover so the reverse extent is obvious. Inline only
      when reversible (compare/uncommitted diffs get no misleading hint); SBS
      outlines the hovered hunk in both panes (.sbs-hunk.hunk-hover below). */
-  .diff-hunk.reversible:hover,
-  .sbs-hunk.hunk-hover {
-    outline: 1px solid var(--vscode-focusBorder, rgba(120, 120, 255, 0.4));
-    outline-offset: -1px;
+  /* Drawn as an overlay above the sticky line-number gutter (z-index 1); a
+     plain outline on the hunk would be painted under it and lose its left edge. */
+  .sbs-hunk {
+    position: relative;
   }
 
-  /* SBS mode still uses a plain dashed separator between hunks (no header bar). */
-  .hunk-separator {
-    height: 0;
-    border-top: 1px dashed var(--border-color);
-    margin: 6px 0;
-    opacity: 0.6;
-    width: 100%;
+  .diff-hunk.reversible:hover::after,
+  .sbs-hunk.hunk-hover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--vscode-focusBorder, rgba(120, 120, 255, 0.4));
+    pointer-events: none;
+    z-index: 2;
   }
 
+  /* SBS: the two panes' halves form one box across the divider, which stands
+     in for the inner edges. */
+  .sbs-left .sbs-hunk.hunk-hover::after { border-right: none; }
+  .sbs-right .sbs-hunk.hunk-hover::after { border-left: none; }
+
+  /* SBS hunks carry the same header bar as inline. Only the left pane's bar
+     has content, so both get a fixed height to keep the panes' rows aligned. */
+  .sbs-hunk {
+    border-top: 1px solid var(--border-color);
+  }
+
+  .sbs-hunk > .diff-hunk-header {
+    box-sizing: border-box;
+    height: 24px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* --line-tint is the row's add/delete/selection colour. The row paints it
+     directly; the sticky gutter repaints it over an opaque base so code
+     scrolled underneath doesn't show through. */
   .diff-line {
+    --line-tint: transparent;
     display: flex;
     min-height: 20px;
     line-height: 20px;
   }
 
-  .diff-add { background: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); }
-  .diff-delete { background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); }
+  .diff-add { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); background: var(--line-tint); }
+  .diff-delete { --line-tint: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); background: var(--line-tint); }
+
+  /* Line numbers stay put while the code scrolls horizontally, like the
+     editor's gutter: the inline gutter and each SBS pane's gutter (number +
+     prefix). */
+  .line-gutter,
+  .sbs-gutter {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--bg-primary);
+    background-image: linear-gradient(var(--line-tint), var(--line-tint));
+  }
   .diff-empty-line {
     /* VS Code's diff editor filler: diagonal hatching in diffEditor.diagonalFill. */
     background-image: linear-gradient(-45deg,
@@ -796,7 +860,12 @@
 
   /* Selected lines get a clear accent that reads over the add/delete tints. */
   .diff-line.line-selected {
-    background: var(--vscode-editor-selectionBackground, rgba(120, 150, 255, 0.25));
+    --line-tint: var(--vscode-editor-selectionBackground, rgba(120, 150, 255, 0.25));
+    background: var(--line-tint);
+  }
+
+  /* The accent bar sits on the gutter, which covers the row's left edge. */
+  .diff-line.line-selected .line-gutter {
     box-shadow: inset 3px 0 0 var(--vscode-focusBorder, #4a9eff);
   }
 
@@ -808,6 +877,12 @@
     color: var(--text-secondary);
     opacity: 0.5;
     font-size: 0.9em;
+    user-select: none;
+  }
+
+  .sbs-gutter {
+    display: flex;
+    flex-shrink: 0;
     user-select: none;
   }
 

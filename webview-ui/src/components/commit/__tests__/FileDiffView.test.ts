@@ -391,6 +391,34 @@ describe('FileDiffView gutter line-selection', () => {
     expect(onReverse.mock.calls[0][0]).toMatchObject({ hunkIndex: 0 });
     expect(onReverse.mock.calls[0][0].selectedLineIndices).toBeUndefined();
   });
+
+  it('shows - on deleted lines in the left pane and + on added lines in the right pane', async () => {
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef' });
+    await fireEvent.click(container.querySelectorAll('.diff-mode-toggle button')[1]);
+
+    const prefixes = (sel: string) => [...container.querySelectorAll(`${sel} .diff-line .line-prefix`)].map(e => e.textContent);
+    // left: a, b(deleted), c, e   right: a, b2, c, d1, d2, e (added: b2, d1, d2)
+    expect(prefixes('.sbs-left')).toEqual([' ', '-', ' ', ' ']);
+    expect(prefixes('.sbs-right')).toEqual([' ', '+', ' ', '+', '+', ' ']);
+  });
+
+  it('gives each SBS hunk a header bar like inline, with label and button in the left pane', async () => {
+    const onReverse = vi.fn();
+    const onReverseHunk = vi.fn();
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse, onReverseHunk });
+
+    await fireEvent.click(container.querySelectorAll('.diff-mode-toggle button')[1]);
+
+    // One label in the left pane with both sides' ranges; the right pane's bar is blank.
+    expect(container.querySelector('.sbs-left .diff-hunk-range')!.textContent).toMatch(/1-4 → 1-5$/);
+    expect(container.querySelector('.sbs-right .diff-hunk-header')!.textContent).toBe('');
+    expect(container.querySelector('.sbs-right .hunk-hunk-btn')).toBeNull();
+
+    const btn = container.querySelector('.sbs-left .hunk-hunk-btn');
+    expect(btn).not.toBeNull();
+    await fireEvent.click(btn!);
+    expect(onReverseHunk).toHaveBeenCalledWith({ commitHash: 'deadbeef', file: 'src/foo.ts', hunkIndex: 0 });
+  });
 });
 
 // A blank line whose content is the empty string — exercises the edge where
