@@ -809,8 +809,21 @@
           "gitGraphPlus.autoDetectRepoLinks": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com** and for hosts whose name contains `gitlab` (gitlab.com and self-hosted instances like `gitlab.company.com`). On other self-hosted hosts the issue path can't be determined, so add a `gitGraphPlus.commitMessageLinks` rule for those.",
+            "markdownDescription": "Automatically link references based on the `origin` remote. `!123` (GitLab merge requests) is linked for **any** host, including self-hosted GitLab. `#123` (issues) is linked for **github.com**, for hosts whose name contains `gitlab` (gitlab.com and self-hosted instances like `gitlab.company.com`), and for hosts listed in `#gitGraphPlus.repoLinkHosts#`.",
             "order": 2
+          },
+          "gitGraphPlus.repoLinkHosts": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "github",
+                "gitlab"
+              ]
+            },
+            "markdownDescription": "Tell auto-detected links which forge a self-hosted host runs, so `#123` is linked there too. Map the remote's host name to `github` or `gitlab`, e.g. `{ \"lab.company.com\": \"gitlab\" }`. Used when `#gitGraphPlus.autoDetectRepoLinks#` is on.",
+            "order": 3
           },
           "gitGraphPlus.commitDetails.defaultTab": {
             "type": "string",
@@ -824,7 +837,7 @@
             ],
             "default": "commit",
             "markdownDescription": "Tab the commit details panel opens on when you select a commit. Uncommitted changes always open on **Changes**.",
-            "order": 3
+            "order": 4
           },
           "gitGraphPlus.interactiveRebase.mode": {
             "type": "string",
@@ -838,7 +851,7 @@
             ],
             "default": "ui",
             "markdownDescription": "How **Interactive Rebase** opens: the built-in GUI editor (`ui`), or the classic `git rebase -i` flow in the integrated terminal (`classic`), which uses your configured Git editor (e.g. vim, nano, `code --wait`).",
-            "order": 4
+            "order": 5
           }
         }
       },

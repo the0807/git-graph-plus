@@ -7,7 +7,12 @@ interface RemoteInfo {
   host: string;
   owner: string;
   repo: string;
+  /** Scheme + host (+ port) of the repository's web page, e.g. https://host:8443. */
+  webOrigin: string;
 }
+
+/** Which forge a self-hosted host runs, from `gitGraphPlus.repoLinkHosts`. */
+export type ForgeType = 'github' | 'gitlab';
 
 /**
  * Parse a git remote URL (ssh shorthand, ssh:// or https://) into host + owner + repo.
@@ -17,13 +22,23 @@ export function parseRemoteHost(url: string): RemoteInfo | null {
   if (typeof url !== 'string' || url.length === 0) return null;
   const trimmed = url.trim();
 
-  // ssh shorthand: git@host:owner/repo(.git)
-  const ssh = trimmed.match(/^[^@\s]+@([^:/\s]+):(.+?)\/([^/\s]+?)(?:\.git)?\/?$/);
-  if (ssh) return { host: ssh[1], owner: ssh[2], repo: ssh[3] };
+  // scheme:// forms. Checked first: `ssh://git@host:2222/...` also looks like
+  // scp shorthand and would otherwise take the port for the first path segment.
+  const proto = trimmed.match(/^([a-z][a-z0-9+.-]*):\/\/(?:[^@/\s]+@)?([^:/\s]+)(?::(\d+))?\/(.+?)\/([^/\s]+?)(?:\.git)?\/?$/i);
+  if (proto) {
+    const scheme = proto[1].toLowerCase();
+    const host = proto[2];
+    // An http(s) remote is the web server itself, so keep its scheme and port.
+    // Any other port (ssh, git) belongs to that protocol, not to the web UI.
+    const webOrigin = scheme === 'http' || scheme === 'https'
+      ? `${scheme}://${host}${proto[3] ? `:${proto[3]}` : ''}`
+      : `https://${host}`;
+    return { host, owner: proto[4], repo: proto[5], webOrigin };
+  }
 
-  // ssh://, https://, http:// forms
-  const proto = trimmed.match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/\s]+@)?([^:/\s]+)(?::\d+)?\/(.+?)\/([^/\s]+?)(?:\.git)?\/?$/i);
-  if (proto) return { host: proto[1], owner: proto[2], repo: proto[3] };
+  // ssh shorthand: git@host:owner/repo(.git)
+  const ssh = trimmed.match(/^[^@\s/]+@([^:/\s]+):(.+?)\/([^/\s]+?)(?:\.git)?\/?$/);
+  if (ssh) return { host: ssh[1], owner: ssh[2], repo: ssh[3], webOrigin: `https://${ssh[1]}` };
 
   return null;
 }
@@ -35,7 +50,30 @@ export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null): string | 
   if (!remoteUrl) return null;
   const info = parseRemoteHost(remoteUrl);
   if (!info) return null;
-  return `https://${info.host}/${info.owner}/${info.repo}`;
+  return `${info.webOrigin}/${info.owner}/${info.repo}`;
+}
+
+/**
+ * Validate `gitGraphPlus.repoLinkHosts` ({ host: "github" | "gitlab" }) into a
+ * lowercase host -> forge map, skipping bad entries.
+ */
+export function compileForgeHosts(raw: unknown): Map<string, ForgeType> {
+  const hosts = new Map<string, ForgeType>();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return hosts;
+  for (const [host, forge] of Object.entries(raw as Record<string, unknown>)) {
+    const key = host.trim().toLowerCase();
+    if (key && (forge === 'github' || forge === 'gitlab')) hosts.set(key, forge);
+  }
+  return hosts;
+}
+
+function detectForge(host: string, forgeHosts: Map<string, ForgeType>): ForgeType | null {
+  const lower = host.toLowerCase();
+  const configured = forgeHosts.get(lower);
+  if (configured) return configured;
+  if (lower === 'github.com') return 'github';
+  if (lower.includes('gitlab')) return 'gitlab';
+  return null;
 }
 
 /**
@@ -43,12 +81,13 @@ export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null): string | 
  *
  * `!N` (merge request) is GitLab-only syntax, so an `!N` rule is generated for
  * ANY host (including self-hosted GitLab). `#N` (issue) has a forge-specific
- * path, so it is only generated when the forge is recognizable: github.com, or
- * a host whose name contains "gitlab" (gitlab.com and self-hosted instances
- * like gitlab.company.com). On other self-hosted hosts the issue path is
- * ambiguous and users add a custom `commitMessageLinks` rule instead.
+ * path, so it is only generated when the forge is known: github.com, a host
+ * whose name contains "gitlab", or a host listed in `repoLinkHosts`.
  */
-export function buildBuiltinRules(remoteUrl: string | null): LinkRule[] {
+export function buildBuiltinRules(
+  remoteUrl: string | null,
+  forgeHosts: Map<string, ForgeType> = new Map(),
+): LinkRule[] {
   if (!remoteUrl) return [];
   const info = parseRemoteHost(remoteUrl);
   if (!info) return [];
@@ -58,10 +97,11 @@ export function buildBuiltinRules(remoteUrl: string | null): LinkRule[] {
     // `!N` is GitLab-only — safe to link on any host.
     { pattern: '!(\\d+)', url: `${base}/-/merge_requests/$1` },
   ];
-  if (info.host === 'github.com') {
+  const forge = detectForge(info.host, forgeHosts);
+  if (forge === 'github') {
     // GitHub redirects /issues/N to the PR when N is a PR, so one rule covers both.
     rules.push({ pattern: '#(\\d+)', url: `${base}/issues/$1` });
-  } else if (/gitlab/i.test(info.host)) {
+  } else if (forge === 'gitlab') {
     // /-/issues/N exists on every GitLab version; instances that only serve
     // /-/work_items/N can override this with a custom commitMessageLinks rule.
     rules.push({ pattern: '#(\\d+)', url: `${base}/-/issues/$1` });
@@ -78,6 +118,7 @@ export function resolveCommitLinkRules(
   customRaw: unknown,
   autoDetect: boolean,
   remoteUrl: string | null,
+  forgeHostsRaw?: unknown,
 ): LinkRule[] {
   const rules: LinkRule[] = [];
   if (Array.isArray(customRaw)) {
@@ -93,6 +134,6 @@ export function resolveCommitLinkRules(
       rules.push({ pattern, url });
     }
   }
-  if (autoDetect) rules.push(...buildBuiltinRules(remoteUrl));
+  if (autoDetect) rules.push(...buildBuiltinRules(remoteUrl, compileForgeHosts(forgeHostsRaw)));
   return rules;
 }

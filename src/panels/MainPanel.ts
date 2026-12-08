@@ -242,6 +242,7 @@ export class MainPanel {
     const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
     const custom = cfg.get('commitMessageLinks');
     const autoDetect = cfg.get<boolean>('autoDetectRepoLinks', true);
+    const forgeHosts = cfg.get('repoLinkHosts');
     let remoteUrl: string | null = null;
     if (autoDetect) {
       try {
@@ -251,7 +252,7 @@ export class MainPanel {
         remoteUrl = null;
       }
     }
-    return resolveCommitLinkRules(custom, autoDetect, remoteUrl);
+    return resolveCommitLinkRules(custom, autoDetect, remoteUrl, forgeHosts);
   }
 
   private async postCommitLinkRules(): Promise<void> {
@@ -334,7 +335,8 @@ export class MainPanel {
         }
         if (
           e.affectsConfiguration('gitGraphPlus.commitMessageLinks') ||
-          e.affectsConfiguration('gitGraphPlus.autoDetectRepoLinks')
+          e.affectsConfiguration('gitGraphPlus.autoDetectRepoLinks') ||
+          e.affectsConfiguration('gitGraphPlus.repoLinkHosts')
         ) {
           void this.postCommitLinkRules();
         }

@@ -3,6 +3,7 @@ import {
   parseRemoteHost,
   remoteUrlToRepositoryWebUrl,
   buildBuiltinRules,
+  compileForgeHosts,
   resolveCommitLinkRules,
   type LinkRule,
 } from '../commit-link-rules';
@@ -10,22 +11,27 @@ import {
 describe('parseRemoteHost', () => {
   it('parses ssh shorthand', () => {
     expect(parseRemoteHost('git@github.com:owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo',
+      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
     });
   });
   it('parses https with .git', () => {
     expect(parseRemoteHost('https://github.com/owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo',
+      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
     });
   });
   it('parses https without .git', () => {
     expect(parseRemoteHost('https://gitlab.com/grp/proj')).toEqual({
-      host: 'gitlab.com', owner: 'grp', repo: 'proj',
+      host: 'gitlab.com', owner: 'grp', repo: 'proj', webOrigin: 'https://gitlab.com',
     });
   });
   it('parses ssh:// url form', () => {
     expect(parseRemoteHost('ssh://git@github.com/owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo',
+      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
+    });
+  });
+  it('does not mistake an ssh:// port for a path segment', () => {
+    expect(parseRemoteHost('ssh://git@gitlab.example.com:2222/group/proj.git')).toEqual({
+      host: 'gitlab.example.com', owner: 'group', repo: 'proj', webOrigin: 'https://gitlab.example.com',
     });
   });
   it('returns null for malformed url', () => {
@@ -45,6 +51,15 @@ describe('remoteUrlToRepositoryWebUrl', () => {
 
   it('keeps nested owner/group paths', () => {
     expect(remoteUrlToRepositoryWebUrl('ssh://git@gitlab.com/group/subgroup/repo.git')).toBe('https://gitlab.com/group/subgroup/repo');
+  });
+
+  it('drops an ssh port, which is not the web port', () => {
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@gitlab.example.com:2222/group/sub/proj.git')).toBe('https://gitlab.example.com/group/sub/proj');
+  });
+
+  it('keeps the scheme and port of an http(s) remote', () => {
+    expect(remoteUrlToRepositoryWebUrl('https://user:token@gitlab.example.com:8443/group/proj.git')).toBe('https://gitlab.example.com:8443/group/proj');
+    expect(remoteUrlToRepositoryWebUrl('http://gitlab.example.com/group/proj.git')).toBe('http://gitlab.example.com/group/proj');
   });
 
   it('returns null for an unparseable remote URL', () => {
@@ -80,6 +95,20 @@ describe('buildBuiltinRules', () => {
       { pattern: '!(\\d+)', url: 'https://git.company.com/owner/repo/-/merge_requests/$1' },
     ]);
   });
+  it('builds the issue rule for a host mapped in repoLinkHosts', () => {
+    expect(buildBuiltinRules('git@lab.aaa.com:team/proj.git', compileForgeHosts({ 'Lab.AAA.com': 'gitlab' }))).toEqual<LinkRule[]>([
+      { pattern: '!(\\d+)', url: 'https://lab.aaa.com/team/proj/-/merge_requests/$1' },
+      { pattern: '#(\\d+)', url: 'https://lab.aaa.com/team/proj/-/issues/$1' },
+    ]);
+    expect(buildBuiltinRules('https://git.corp.com/o/r.git', compileForgeHosts({ 'git.corp.com': 'github' }))).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://git.corp.com/o/r/issues/$1' },
+    );
+  });
+  it('lets repoLinkHosts override the name-based guess', () => {
+    expect(buildBuiltinRules('git@gitlab-mirror.corp.com:o/r.git', compileForgeHosts({ 'gitlab-mirror.corp.com': 'github' }))).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://gitlab-mirror.corp.com/o/r/issues/$1' },
+    );
+  });
   it('returns empty for an unparseable remote', () => {
     expect(buildBuiltinRules('not a url')).toEqual([]);
   });
@@ -113,8 +142,23 @@ describe('resolveCommitLinkRules', () => {
       { pattern: '#(\\d+)', url: 'https://x/$1' },
     ]);
   });
+  it('passes repoLinkHosts through to the built-in rules', () => {
+    expect(resolveCommitLinkRules([], true, 'git@lab.aaa.com:t/p.git', { 'lab.aaa.com': 'gitlab' })).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://lab.aaa.com/t/p/-/issues/$1' },
+    );
+  });
   it('returns empty for empty config and no remote', () => {
     expect(resolveCommitLinkRules([], true, null)).toEqual([]);
     expect(resolveCommitLinkRules(undefined, true, null)).toEqual([]);
+  });
+});
+
+describe('compileForgeHosts', () => {
+  it('lowercases hosts and skips unknown forges or bad shapes', () => {
+    expect(compileForgeHosts({ ' Lab.Corp.com ': 'gitlab', 'a.com': 'github', 'b.com': 'gitea', 'c.com': 1 }))
+      .toEqual(new Map([['lab.corp.com', 'gitlab'], ['a.com', 'github']]));
+    expect(compileForgeHosts(null).size).toBe(0);
+    expect(compileForgeHosts(['x']).size).toBe(0);
+    expect(compileForgeHosts('x').size).toBe(0);
   });
 });
