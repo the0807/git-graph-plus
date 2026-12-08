@@ -343,6 +343,18 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect((data.payload!.commits as unknown[]).length).toBe(1);
   });
 
+  it('openFile opens through vscode.open so binary files (images) get their default editor', async () => {
+    const vscode = await import('vscode');
+
+    await dispatch({ type: 'openFile', payload: { file: 'assets/demo.gif', ref: '2222222' } });
+
+    const openCall = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
+      .find(c => c[0] === 'vscode.open');
+    expect(openCall).toBeDefined();
+    expect(openCall![1]).toEqual(expect.objectContaining({ fsPath: expect.stringContaining('demo.gif') }));
+    expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
+  });
+
   it('openDiff for a commit builds the left URI from the resolved parent SHA, not the ~1 shorthand', async () => {
     const vscode = await import('vscode');
     H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');

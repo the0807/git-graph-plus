@@ -2247,7 +2247,10 @@ export class MainPanel {
       vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
       return;
     }
-    await vscode.window.showTextDocument(uri, { preview: false });
+    // `vscode.open` (not showTextDocument) so binary files such as images open
+    // in their default editor instead of failing as "binary, cannot be opened
+    // as text".
+    await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
   }
 
   private async openDiffInEditor(
