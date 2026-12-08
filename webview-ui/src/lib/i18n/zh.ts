@@ -180,6 +180,7 @@ export const zh: Record<string, string> = {
   'graph.createWorktree': '新建工作树',
   'graph.rebaseTo': "将 '{branch}' 变基到此处",
   'graph.interactiveRebaseTo': "将 '{branch}' 交互式变基到此处",
+  'graph.interactiveRebaseFromRoot': "从根提交交互式变基 '{branch}'",
   'graph.resetBranchToHere': "将 '{branch}' 重置到此处",
   'graph.pushUpToHere': "将 '{branch}' 推送到此处",
   'graph.checkoutCommit': '检出提交',
@@ -230,6 +231,8 @@ export const zh: Record<string, string> = {
 
   // Interactive rebase
   'rebase.title': '交互式变基',
+  'rebase.rootBase': '根提交',
+  'rebase.rootBaseTooltip': '从根提交开始变基 (git rebase -i --root)',
   'rebase.loading': '正在加载提交',
   'rebase.noCommits': '没有提交需要变基',
   'rebase.instructions': '拖拽或使用箭头重新排序。点击操作进行更改。',

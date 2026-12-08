@@ -180,6 +180,7 @@ export const ko: Record<string, string> = {
   'graph.createWorktree': '새 워크트리 생성',
   'graph.rebaseTo': "'{branch}'을(를) 여기로 Rebase",
   'graph.interactiveRebaseTo': "'{branch}'을(를) 여기로 Interactive Rebase",
+  'graph.interactiveRebaseFromRoot': "'{branch}'을(를) Root부터 Interactive Rebase",
   'graph.resetBranchToHere': "'{branch}'을(를) 여기로 Reset",
   'graph.pushUpToHere': "'{branch}'을(를) 여기까지 Push",
   'graph.checkoutCommit': 'Checkout Commit',
@@ -230,6 +231,8 @@ export const ko: Record<string, string> = {
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
+  'rebase.rootBase': 'root',
+  'rebase.rootBaseTooltip': 'root commit부터 rebase (git rebase -i --root)',
   'rebase.loading': 'Commit 로딩 중',
   'rebase.noCommits': 'Rebase할 commit이 없습니다',
   'rebase.instructions': '드래그 또는 화살표로 순서 변경. 액션을 클릭하여 변경.',

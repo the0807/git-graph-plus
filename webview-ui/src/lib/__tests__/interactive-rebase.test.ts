@@ -17,4 +17,13 @@ describe('dispatchInteractiveRebase', () => {
     expect(runClassic).toHaveBeenCalledWith('abc1234');
     expect(openModal).not.toHaveBeenCalled();
   });
+
+  it('passes a null (root) base through to either handler', () => {
+    const openModal = vi.fn();
+    const runClassic = vi.fn();
+    dispatchInteractiveRebase(null, 'ui', { openModal, runClassic });
+    dispatchInteractiveRebase(null, 'classic', { openModal, runClassic });
+    expect(openModal).toHaveBeenCalledWith(null);
+    expect(runClassic).toHaveBeenCalledWith(null);
+  });
 });

@@ -2236,12 +2236,15 @@ export class GitService {
   /**
    * Interactive rebase: takes a list of todo entries and applies them.
    * Each entry: { action: 'pick'|'squash'|'fixup'|'edit'|'reword'|'drop', hash: string }
+   * A null `base` rebases from the root commit (`git rebase -i --root`), so the
+   * root itself is in the todo list (#129).
    */
   async interactiveRebase(
-    base: string,
+    base: string | null,
     todos: Array<{ action: string; hash: string; subject: string; message?: string }>
   ): Promise<void> {
-    this.assertSafeRef(base, 'rebase -i');
+    if (base !== null) this.assertSafeRef(base, 'rebase -i');
+    const rebaseArgs = ['rebase', '-i', base ?? '--root'];
     // Validate inputs to prevent injection
     const validActions = ['pick', 'squash', 'fixup', 'reword', 'edit', 'drop'];
     for (const todo of todos) {
@@ -2325,7 +2328,7 @@ export class GitService {
       await new Promise<void>((resolve, reject) => {
         // Same environment as every other git call (askpass included, for
         // hooks that reach a remote), plus the todo overlay.
-        const proc = spawn(getGitBinaryPath(), ['rebase', '-i', base], {
+        const proc = spawn(getGitBinaryPath(), rebaseArgs, {
           cwd: this.repoPath,
           env: this.spawnEnv({
             GHG_TODO_FILE: todoFile,
@@ -2342,7 +2345,7 @@ export class GitService {
           if (settled) return;
           settled = true;
           try { proc.kill('SIGTERM'); } catch { /* already dead */ }
-          reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, ['rebase', '-i', base]));
+          reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, rebaseArgs));
         }, timeoutMs);
 
         let stderr = '';
@@ -2362,13 +2365,13 @@ export class GitService {
             existsSync(join(gitDir, 'rebase-merge')) ||
             existsSync(join(gitDir, 'rebase-apply'));
           if (paused) { resolve(); return; }
-          reject(new GitError(stderr, code, ['rebase', '-i', base]));
+          reject(new GitError(stderr, code, rebaseArgs));
         });
         proc.on('error', (err) => {
           clearTimeout(timer);
           if (settled) return;
           settled = true;
-          reject(new GitError(err.message, null, ['rebase', '-i', base]));
+          reject(new GitError(err.message, null, rebaseArgs));
         });
       });
     } finally {
@@ -2377,17 +2380,18 @@ export class GitService {
   }
 
   /**
-   * Get commits between base and HEAD for interactive rebase preview.
+   * Get commits between base and HEAD for interactive rebase preview. A null
+   * `base` lists every commit reachable from HEAD, root included (`--root`).
    */
-  async getRebaseCommits(base: string): Promise<Commit[]> {
-    this.assertSafeRef(base, 'log');
+  async getRebaseCommits(base: string | null): Promise<Commit[]> {
+    if (base !== null) this.assertSafeRef(base, 'log');
     const args = [
       'log',
       '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
       '--decorate=full',
       '--topo-order',
       '--reverse',
-      `${base}..HEAD`,
+      base === null ? 'HEAD' : `${base}..HEAD`,
     ];
     const [raw, remoteNames] = await Promise.all([this.exec(args), this.getRemoteNames()]);
     return parseLog(raw, remoteNames);

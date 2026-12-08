@@ -21,6 +21,9 @@ describe('buildClassicRebaseCommand', () => {
     const full = '0123456789abcdef0123456789abcdef01234567';
     expect(buildClassicRebaseCommand(full)).toBe(`git rebase -i ${full}`);
   });
+  it('builds a --root command for a null base (#129)', () => {
+    expect(buildClassicRebaseCommand(null)).toBe('git rebase -i --root');
+  });
   it('returns null for non-hash input (injection guard)', () => {
     expect(buildClassicRebaseCommand('a1b2c3d; rm -rf /')).toBeNull();
     expect(buildClassicRebaseCommand('main')).toBeNull();

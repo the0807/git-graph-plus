@@ -52,9 +52,10 @@ export type WebviewMessage =
   | { type: 'abortRebase' }
   | { type: 'continueRebase' }
   | { type: 'skipRebase' }
-  | { type: 'interactiveRebase'; payload: { base: string; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number } }
-  | { type: 'runClassicRebase'; payload: { base: string } }
-  | { type: 'getRebaseCommits'; payload: { base: string } }
+  /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
+  | { type: 'interactiveRebase'; payload: { base: string | null; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number } }
+  | { type: 'runClassicRebase'; payload: { base: string | null } }
+  | { type: 'getRebaseCommits'; payload: { base: string | null } }
   | { type: 'reset'; payload: { ref: string; mode: 'soft' | 'mixed' | 'hard' } }
   | { type: 'push'; payload: { remote?: string; branch?: string; force?: 'with-lease' | 'force'; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
@@ -158,7 +159,7 @@ export type ExtensionMessage =
   | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus> } }
-  | { type: 'rebaseCommitsData'; payload: { base: string; commits: Commit[] } }
+  | { type: 'rebaseCommitsData'; payload: { base: string | null; commits: Commit[] } }
   | { type: 'searchResults'; payload: CommitGraphData }
   | { type: 'activityLogData'; payload: Array<{ command: string; timestamp: string; success: boolean; duration: number }> }
   | { type: 'reflogData'; payload: { entries: Array<{ hash: string; shortHash: string; selector: string; message: string; date: string; dangling: boolean }>; hasMore: boolean } }

@@ -180,6 +180,7 @@ export const en: Record<string, string> = {
   'graph.createWorktree': 'New Worktree',
   'graph.rebaseTo': "Rebase '{branch}' to Here",
   'graph.interactiveRebaseTo': "Interactively Rebase '{branch}' to Here",
+  'graph.interactiveRebaseFromRoot': "Interactively Rebase '{branch}' from Root",
   'graph.resetBranchToHere': "Reset '{branch}' to Here",
   'graph.pushUpToHere': "Push '{branch}' up to Here",
   'graph.checkoutCommit': 'Checkout Commit',
@@ -230,6 +231,8 @@ export const en: Record<string, string> = {
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
+  'rebase.rootBase': 'root',
+  'rebase.rootBaseTooltip': 'Rebase from the root commit (git rebase -i --root)',
   'rebase.loading': 'Loading commits',
   'rebase.noCommits': 'No commits to rebase',
   'rebase.instructions': 'Drag or use arrows to reorder. Click action to change.',

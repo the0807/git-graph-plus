@@ -240,11 +240,12 @@
     }
   });
   let clickTimer: ReturnType<typeof setTimeout> | null = null;
-  let interactiveRebaseBase = $state<string | null>(null);
+  // Open interactive-rebase modal; `base: null` = from the root commit (#129).
+  let interactiveRebaseTarget = $state<{ base: string | null } | null>(null);
   // Mirror the locally-rendered interactive rebase overlay into modalStore so
   // anyOpen sees it — otherwise the graph's ↑/↓ nav keeps scrolling underneath.
   $effect(() => {
-    if (interactiveRebaseBase) { modalStore.openInteractiveRebase(); }
+    if (interactiveRebaseTarget) { modalStore.openInteractiveRebase(); }
     else { modalStore.closeInteractiveRebase(); }
   });
   let showResetModal = $state(false);
@@ -318,13 +319,13 @@
   // its context menu is showing, then drop the outline once every modal closes.
   // Covers both modalStore-managed modals (rendered in App.svelte, so they can't
   // clear contextMenuHash themselves) and the modals rendered locally below.
-  // interactiveRebaseBase is only mirrored into modalStore via an $effect (runs
+  // interactiveRebaseTarget is only mirrored into modalStore via an $effect (runs
   // after the synchronous menu onClose), so it must be ORed in directly here.
   const anyModalOpen = $derived(
     modalStore.anyOpen
     || showResetModal || showRebaseModal || !!cherryPickTargets || showRevertModal || !!autosquashTarget
     || showCheckoutCommitModal || showFastForwardModal || showPullAfterCheckoutModal || showWorktreeBlockedModal
-    || !!squashChain || !!interactiveRebaseBase
+    || !!squashChain || !!interactiveRebaseTarget
     || !!rebaseTargetBranches || !!rebaseDirtyBranch,
   );
   $effect(() => {
@@ -966,12 +967,12 @@
 
   // Route an interactive-rebase request to the GUI modal or the classic
   // terminal flow, per the gitGraphPlus.interactiveRebase.mode setting.
-  function openInteractiveRebase(base: string) {
+  function openInteractiveRebase(base: string | null) {
     dispatchInteractiveRebase(base, uiStore.interactiveRebaseMode, {
       // GUI mode keeps the multi-selection armed while the modal is open (the
       // modal clears it on close, like squash/cherry-pick). Classic mode hands
       // off to the terminal with no modal, so clear the selection now.
-      openModal: (b) => { interactiveRebaseBase = b; },
+      openModal: (b) => { interactiveRebaseTarget = { base: b }; },
       runClassic: (b) => {
         vscode.postMessage({ type: 'runClassicRebase', payload: { base: b } });
         uiStore.exitMultiSelect();
@@ -1340,6 +1341,12 @@
       // rebase onto it would move the branch rather than edit its history.
       if (!commit.unreachable) {
         branchOps.push({ label: t('graph.interactiveRebaseTo', { branch: currentBranch }), action: () => { openInteractiveRebase(commit.hash); } });
+      }
+      // "To Here" excludes the commit itself, so a root commit could never be
+      // edited. On a root of the current branch, also offer `rebase -i --root`
+      // (#129), which puts the root in the todo list.
+      if (commit.parents.length === 0 && isOnCurrentBranch) {
+        branchOps.push({ label: t('graph.interactiveRebaseFromRoot', { branch: currentBranch }), action: () => { openInteractiveRebase(null); } });
       }
       if (branchOps.length > 0) groups.push(branchOps);
 
@@ -2107,12 +2114,12 @@
   />
 {/if}
 
-{#if interactiveRebaseBase}
+{#if interactiveRebaseTarget}
   <InteractiveRebase
-    base={interactiveRebaseBase}
+    base={interactiveRebaseTarget.base}
     branchName={branchStore.currentBranch?.name ?? 'HEAD'}
-    baseSubject={commitStore.getCommit(interactiveRebaseBase)?.subject ?? ''}
-    onClose={() => { interactiveRebaseBase = null; uiStore.exitMultiSelect(); contextMenuHash = null; }}
+    baseSubject={interactiveRebaseTarget.base ? (commitStore.getCommit(interactiveRebaseTarget.base)?.subject ?? '') : ''}
+    onClose={() => { interactiveRebaseTarget = null; uiStore.exitMultiSelect(); contextMenuHash = null; }}
   />
 {/if}
 

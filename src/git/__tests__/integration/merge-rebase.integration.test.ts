@@ -916,6 +916,39 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
+  describe('interactiveRebase from root (#129)', () => {
+    it('rewords and squashes the root commit with a null base', async () => {
+      const root = commit(repo.path, 'root subject', { 'r.txt': 'R\n' });
+      const c1 = commit(repo.path, 'second', { 'a.txt': 'A\n' });
+      const c2 = commit(repo.path, 'third', { 'b.txt': 'B\n' });
+
+      await svc.interactiveRebase(null, [
+        { action: 'reword', hash: root, subject: 'root subject', message: 'new root' },
+        { action: 'fixup', hash: c1, subject: 'second' },
+        { action: 'pick', hash: c2, subject: 'third' },
+      ]);
+
+      const subjects = runGit(repo.path, ['log', '--format=%s']).trim().split('\n');
+      expect(subjects).toEqual(['third', 'new root']);
+      const rootFiles = runGit(repo.path, ['ls-tree', '--name-only', 'HEAD~1']).trim().split('\n');
+      expect(rootFiles.sort()).toEqual(['a.txt', 'r.txt']);
+    });
+
+    it('drops the root commit, making the next commit the new root', async () => {
+      const root = commit(repo.path, 'root', { 'r.txt': 'R\n' });
+      const c1 = commit(repo.path, 'keep', { 'a.txt': 'A\n' });
+
+      await svc.interactiveRebase(null, [
+        { action: 'drop', hash: root, subject: 'root' },
+        { action: 'pick', hash: c1, subject: 'keep' },
+      ]);
+
+      const subjects = runGit(repo.path, ['log', '--format=%s']).trim().split('\n');
+      expect(subjects).toEqual(['keep']);
+      expect(runGit(repo.path, ['rev-list', '--max-parents=0', 'HEAD']).trim()).toBe(head(repo.path));
+    });
+  });
+
   describe('getRebaseCommits', () => {
     it('lists commits that would be rebased onto base', async () => {
       commit(repo.path, 'init');
@@ -929,6 +962,15 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const subjects = commits.map(c => c.subject);
       expect(subjects).toContain('a');
       expect(subjects).toContain('b');
+    });
+
+    it('lists every commit, root included, for a null base (--root)', async () => {
+      commit(repo.path, 'init');
+      commit(repo.path, 'a', { 'a.txt': 'a\n' });
+      commit(repo.path, 'b', { 'b.txt': 'b\n' });
+
+      const commits = await svc.getRebaseCommits(null);
+      expect(commits.map(c => c.subject)).toEqual(['init', 'a', 'b']);
     });
 
     it('returns empty when HEAD is at base', async () => {

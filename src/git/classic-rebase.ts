@@ -7,7 +7,8 @@ export function normalizeInteractiveRebaseMode(raw: unknown): InteractiveRebaseM
 }
 
 /**
- * Build the shell command for a classic `git rebase -i <base>` run in a
+ * Build the shell command for a classic `git rebase -i <base>` (or `--root`
+ * when `base` is null) run in a
  * terminal. Returns null when `base` is not a commit hash - the value is
  * spliced into a shell command, so anything else is rejected as an injection
  * guard. `base` always comes from our own commit data in the normal path.
@@ -18,7 +19,9 @@ export function normalizeInteractiveRebaseMode(raw: unknown): InteractiveRebaseM
  * `git` works across PowerShell/bash/cmd, and a missing git surfaces a visible
  * "command not found" instead of a silent no-op.
  */
-export function buildClassicRebaseCommand(base: string): string | null {
+export function buildClassicRebaseCommand(base: string | null): string | null {
+  // null = rebase from the root commit (#129).
+  if (base === null) { return 'git rebase -i --root'; }
   if (!/^[0-9a-fA-F]{4,40}$/.test(base)) { return null; }
   return `git rebase -i ${base}`;
 }
