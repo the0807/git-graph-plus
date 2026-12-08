@@ -162,6 +162,12 @@
         "icon": "$(trash)"
       },
       {
+        "command": "gitGraphPlus.showStashInGraph",
+        "title": "%command.showStashInGraph%",
+        "category": "Git Graph+",
+        "icon": "$(eye)"
+      },
+      {
         "command": "gitGraphPlus.stashApply",
         "title": "%command.stashApply%",
         "category": "Git Graph+",
@@ -299,6 +305,10 @@
         },
         {
           "command": "gitGraphPlus.deleteTag",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.showStashInGraph",
           "when": "false"
         },
         {
@@ -484,6 +494,11 @@
           "command": "gitGraphPlus.deleteTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
           "group": "2_danger@2"
+        },
+        {
+          "command": "gitGraphPlus.showStashInGraph",
+          "when": "view == gitGraphPlus.stashes && viewItem == stash",
+          "group": "0_view@1"
         },
         {
           "command": "gitGraphPlus.stashApply",

@@ -16,6 +16,7 @@
   "command.deleteTag": "Delete Tag",
   "command.mergeBranch": "Merge Branch",
   "command.checkoutRemoteBranch": "Checkout Remote Branch",
+  "command.showStashInGraph": "View Stash",
   "command.stashApply": "Apply Stash",
   "command.stashPop": "Pop Stash",
   "command.stashDrop": "Drop Stash",

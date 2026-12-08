@@ -16,6 +16,7 @@
   "command.deleteTag": "태그 삭제",
   "command.mergeBranch": "브랜치 Merge",
   "command.checkoutRemoteBranch": "리모트 브랜치 Checkout",
+  "command.showStashInGraph": "Stash 보기",
   "command.stashApply": "Stash 적용",
   "command.stashPop": "Stash Pop",
   "command.stashDrop": "Stash 삭제",

@@ -16,6 +16,7 @@
   "command.deleteTag": "删除标签",
   "command.mergeBranch": "合并分支",
   "command.checkoutRemoteBranch": "检出远程分支",
+  "command.showStashInGraph": "查看储藏",
   "command.stashApply": "应用储藏",
   "command.stashPop": "应用并删除储藏",
   "command.stashDrop": "删除储藏",
