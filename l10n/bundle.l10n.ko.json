@@ -130,5 +130,6 @@
   "downloadGit": "Git 다운로드",
   "openGitPathSetting": "git.path 설정 열기",
   "branchCurrent": "현재",
-  "showInGraph": "Git Graph+에서 보기"
+  "showInGraph": "Git Graph+에서 보기",
+  "stashNoChanges": "Git Graph+: {0}에 표시할 변경 사항이 없습니다."
 }

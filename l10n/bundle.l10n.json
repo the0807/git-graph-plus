@@ -130,5 +130,6 @@
   "downloadGit": "Download Git",
   "openGitPathSetting": "Open git.path Setting",
   "branchCurrent": "current",
-  "showInGraph": "Show in Git Graph+"
+  "showInGraph": "Show in Git Graph+",
+  "stashNoChanges": "Git Graph+: {0} has no changes to show."
 }

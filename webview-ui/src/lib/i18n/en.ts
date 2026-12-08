@@ -204,6 +204,7 @@ export const en: Record<string, string> = {
   'graph.hiddenCommitsSplit': '{count} commits hidden ({merge} in merge, {simplify} by Simplify)',
   'graph.copyBranchName': 'Copy Branch Name',
   'graph.copyTagName': 'Copy Tag Name',
+  'graph.openStashInMultiDiff': 'Open Changes in Multi-Diff Editor',
   'graph.deleteTag': 'Delete Tag',
   'graph.showTagDetails': "Show '{tag}' Details",
   'graph.tagLabel': 'Tag',

@@ -18,6 +18,7 @@ import { readTimeoutMs } from './utils/config';
 import { openRemoteInBrowser } from './utils/open-remote';
 import { splitUpstreamRef } from './git/git-parser';
 import { initL10n, t } from './utils/l10n';
+import { openStashInMultiDiff } from './utils/stash-multi-diff';
 
 /** `origin/feat/x` → remote `origin`, branch `feat/x`. Uses the remote the
  *  branch list resolved (remote names may contain '/'), else the first segment. */
@@ -666,6 +667,16 @@ export function activate(context: vscode.ExtensionContext) {
       const hash = stashItem?.stash?.hash;
       if (hash) {
         MainPanel.revealInGraph(context.extensionUri, activeRepoPath, hash);
+      }
+    }),
+    // Open a stash's changes in VS Code's multi-diff editor (#128).
+    vscode.commands.registerCommand('gitGraphPlus.openStashInMultiDiff', async (stashItem) => {
+      const stash = stashItem?.stash;
+      if (!stash?.hash) return;
+      try {
+        await openStashInMultiDiff(activeGitService, stash);
+      } catch (err) {
+        vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch) => {

@@ -168,6 +168,11 @@
         "icon": "$(eye)"
       },
       {
+        "command": "gitGraphPlus.openStashInMultiDiff",
+        "title": "%command.openStashInMultiDiff%",
+        "category": "Git Graph+"
+      },
+      {
         "command": "gitGraphPlus.stashApply",
         "title": "%command.stashApply%",
         "category": "Git Graph+",
@@ -309,6 +314,10 @@
         },
         {
           "command": "gitGraphPlus.showStashInGraph",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.openStashInMultiDiff",
           "when": "false"
         },
         {
@@ -499,6 +508,11 @@
           "command": "gitGraphPlus.showStashInGraph",
           "when": "view == gitGraphPlus.stashes && viewItem == stash",
           "group": "0_view@1"
+        },
+        {
+          "command": "gitGraphPlus.openStashInMultiDiff",
+          "when": "view == gitGraphPlus.stashes && viewItem == stash",
+          "group": "0_view@2"
         },
         {
           "command": "gitGraphPlus.stashApply",

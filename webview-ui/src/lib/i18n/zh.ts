@@ -204,6 +204,7 @@ export const zh: Record<string, string> = {
   'graph.hiddenCommitsSplit': '已隐藏 {count} 个提交（merge 内 {merge} 个，简化 {simplify} 个）',
   'graph.copyBranchName': '复制分支名',
   'graph.copyTagName': '复制标签名',
+  'graph.openStashInMultiDiff': '在多文件差异编辑器中打开更改',
   'graph.deleteTag': '删除标签',
   'graph.showTagDetails': "显示 '{tag}' 详情",
   'graph.tagLabel': '标签',

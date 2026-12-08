@@ -33,6 +33,8 @@ import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '..
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { t } from '../utils/l10n';
 import { webviewCsp } from '../utils/webview-csp';
+import { toGitUri } from '../utils/git-uri';
+import { openStashInMultiDiff } from '../utils/stash-multi-diff';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -1496,6 +1498,10 @@ export class MainPanel {
           await this.refreshAll();
           break;
         }
+        case 'openStashInMultiDiff': {
+          await openStashInMultiDiff(this.gitService, message.payload);
+          break;
+        }
         case 'worktreeAddModalRequest': {
           const defaultPath = await resolveDefaultWorktreePath(this.gitService, this.gitService.rootPath);
           this.postShowModal({ modal: 'addWorktree', defaultPath, startPoint: message.payload.startPoint });
@@ -2172,25 +2178,9 @@ export class MainPanel {
     }
   }
 
-  /**
-   * Builds a `git:`-scheme URI in the exact format VS Code's built-in Git
-   * extension understands (mirrors its internal `toGitUri`). Using the standard
-   * scheme — rather than our own provider — lets the built-in content provider
-   * serve the blob and, crucially, lets markdown-diff tooling recognise the
-   * comparison: "Reopen editor with…" and extensions like `mddiff` only handle
-   * the `git:` scheme. (#51)
-   *
-   * ref conventions match the built-in extension: '' → index (stage 0),
-   * 'HEAD'/<sha>/<sha>~1 → that revision (`git show <ref>:<path>`). The query
-   * `path` is the absolute fsPath; the URI path keeps the file extension so the
-   * editor still infers the language.
-   */
+  /** See {@link toGitUri}. */
   private toGitUri(fullPath: string, ref: string): vscode.Uri {
-    const fileUri = vscode.Uri.file(fullPath);
-    return fileUri.with({
-      scheme: 'git',
-      query: JSON.stringify({ path: fileUri.fsPath, ref }),
-    });
+    return toGitUri(fullPath, ref);
   }
 
   /**

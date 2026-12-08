@@ -82,6 +82,7 @@ export type WebviewMessage =
   | { type: 'amendCommit'; payload: { message?: string; keepMessage?: boolean; resetDate?: boolean; resetAuthor?: boolean; only?: boolean; pushAfter?: boolean } }
   | { type: 'stashDrop'; payload: { index: number } }
   | { type: 'stashRename'; payload: { index: number; message: string } }
+  | { type: 'openStashInMultiDiff'; payload: { index: number; hash: string; message?: string } }
   | { type: 'worktreeAdd'; payload: { path: string; branch?: string; newBranch?: string } }
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
   | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string } }

@@ -204,6 +204,7 @@ export const ko: Record<string, string> = {
   'graph.hiddenCommitsSplit': '숨긴 커밋 {count}개 (merge 안 {merge}개, Simplify {simplify}개)',
   'graph.copyBranchName': '브랜치 이름 복사',
   'graph.copyTagName': '태그 이름 복사',
+  'graph.openStashInMultiDiff': 'Multi-Diff 에디터에서 변경 사항 열기',
   'graph.deleteTag': '태그 삭제',
   'graph.showTagDetails': "'{tag}' 상세 보기",
   'graph.tagLabel': '태그',

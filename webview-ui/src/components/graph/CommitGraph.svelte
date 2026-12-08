@@ -1276,6 +1276,11 @@
           action: () => {},
           children: [
             {
+              label: t('graph.openStashInMultiDiff'),
+              action: () => vscode.postMessage({ type: 'openStashInMultiDiff', payload: { index: stashIndex, hash: commit.hash, message: stashEntry?.message } }),
+            },
+            { separator: true, label: '', action: () => {} },
+            {
               label: t('sidebar.apply'),
               action: () => modalStore.openStashApply(stashIndex, ref.name, false),
             },

@@ -130,5 +130,6 @@
   "downloadGit": "下载 Git",
   "openGitPathSetting": "打开 git.path 设置",
   "branchCurrent": "当前",
-  "showInGraph": "在 Git Graph+ 中显示"
+  "showInGraph": "在 Git Graph+ 中显示",
+  "stashNoChanges": "Git Graph+: {0} 没有可显示的更改。"
 }

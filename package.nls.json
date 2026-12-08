@@ -17,6 +17,7 @@
   "command.mergeBranch": "Merge Branch",
   "command.checkoutRemoteBranch": "Checkout Remote Branch",
   "command.showStashInGraph": "View Stash",
+  "command.openStashInMultiDiff": "Open Changes in Multi-Diff Editor",
   "command.stashApply": "Apply Stash",
   "command.stashPop": "Pop Stash",
   "command.stashDrop": "Drop Stash",

@@ -1693,6 +1693,48 @@ export class GitService {
     return this.mergeNameStatus(lists);
   }
 
+  /**
+   * Per-file revision pairs for opening a stash in VS Code's multi-diff editor
+   * (#128). Each entry names the revision for the left (before) and right
+   * (after) side as a concrete object name: the base commit for the left, the
+   * stash itself for the right, and the untracked snapshot (third parent) for
+   * an untracked file, which the stash commit's own tree doesn't hold. A side
+   * where the file doesn't exist (added/deleted) uses the empty tree, the only
+   * ref the built-in `git:` content provider renders as empty instead of
+   * failing with "file not found".
+   */
+  async getStashDiffEntries(hash: string): Promise<Array<{
+    path: string; status: string; oldPath?: string; leftRef: string; rightRef: string;
+  }>> {
+    this.assertSafeRef(hash, 'getStashDiffEntries');
+    const parents = await this.commitParents(hash);
+    if (parents.length === 0) throw new GitError(`Not a stash: ${hash}`, null, []);
+    const [base, , untrackedSnapshot] = parents;
+    this.assertSafeRef(base, 'getStashDiffEntries');
+    const empty = await this.getEmptyTreeRef();
+
+    const entries = this.parseNameStatus(
+      await this.exec(['diff', '--name-status', `${base}..${hash}`]),
+    ).map(f => ({
+      ...f,
+      leftRef: f.status === 'A' ? empty : base,
+      rightRef: f.status === 'D' ? empty : hash,
+    }));
+
+    if (untrackedSnapshot) {
+      this.assertSafeRef(untrackedSnapshot, 'getStashDiffEntries');
+      const seen = new Set(entries.map(e => e.path));
+      const untracked = this.parseNameStatus(await this.exec(
+        ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', untrackedSnapshot],
+      ));
+      for (const f of untracked) {
+        if (seen.has(f.path)) continue;
+        entries.push({ path: f.path, status: 'A', leftRef: empty, rightRef: untrackedSnapshot });
+      }
+    }
+    return entries;
+  }
+
   async showCommitDiff(hash: string, file?: string): Promise<DiffData[]> {
     this.assertSafeRef(hash, 'show');
     if (file) this.assertSafePath(file, 'show');

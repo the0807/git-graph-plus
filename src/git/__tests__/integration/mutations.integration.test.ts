@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFileSync, existsSync } from 'fs';
+import { writeFileSync, existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, currentBranch, head, runGit } from './helpers';
@@ -375,6 +375,25 @@ describe('GitService integration — state mutations', () => {
       expect([...byPath.keys()].sort()).toEqual(['a.txt', 'b.txt']);
       expect(byPath.get('a.txt')).toBe('M');
       expect(byPath.get('b.txt')).toBe('A');
+    });
+
+    // #128: revision pairs for the multi-diff editor.
+    it('getStashDiffEntries pairs base/stash for tracked and empty/snapshot for untracked', async () => {
+      commit(repo.path, 'add c', { 'c.txt': 'c\n' });
+      writeFileSync(join(repo.path, 'a.txt'), 'two\n');   // tracked modify
+      rmSync(join(repo.path, 'c.txt'));                    // tracked delete
+      writeFileSync(join(repo.path, 'b.txt'), 'b\n');     // untracked add
+      await svc.stashSave('mixed', true); // -u
+
+      const hash = await stashHash();
+      const parents = runGit(repo.path, ['log', '-1', '--format=%P', hash]).trim().split(' ');
+      const empty = await svc.getEmptyTreeRef();
+      const byPath = new Map((await svc.getStashDiffEntries(hash)).map(e => [e.path, e]));
+
+      expect([...byPath.keys()].sort()).toEqual(['a.txt', 'b.txt', 'c.txt']);
+      expect(byPath.get('a.txt')).toMatchObject({ status: 'M', leftRef: parents[0], rightRef: hash });
+      expect(byPath.get('c.txt')).toMatchObject({ status: 'D', leftRef: parents[0], rightRef: empty });
+      expect(byPath.get('b.txt')).toMatchObject({ status: 'A', leftRef: empty, rightRef: parents[2] });
     });
   });
 
