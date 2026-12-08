@@ -156,6 +156,40 @@ describe('formatGitError', () => {
     });
   });
 
+  describe('transfer progress noise', () => {
+    // `git fetch --progress` writes progress to stderr, redrawing each line
+    // with `\r`. A failed fetch must surface the real error, not the progress.
+    const progress = [
+      'remote: Enumerating objects: 287, done.        ',
+      'remote: Counting objects:   0% (1/287)        \rremote: Counting objects:  50% (144/287)        \rremote: Counting objects: 100% (287/287)        \rremote: Counting objects: 100% (287/287), done.        ',
+      'remote: Compressing objects:   1% (1/65)        \rremote: Compressing objects: 100% (65/65), done.        ',
+      'remote: Total 287 (delta 210), reused 270 (delta 199), pack-reused 0 (from 0)        ',
+      'Receiving objects:  50% (144/287)\rReceiving objects: 100% (287/287), 61.20 KiB | 1.2 MiB/s, done.',
+      'Resolving deltas:  50% (105/210)\rResolving deltas: 100% (210/210), done.',
+    ];
+
+    it('surfaces the error line instead of remote progress', () => {
+      const stderr = [
+        ...progress,
+        'From github.com:owner/repo',
+        "error: cannot lock ref 'refs/remotes/origin/feature': is at 1111111 but expected 2222222",
+        ' ! 2222222..3333333  feature    -> origin/feature  (unable to update local ref)',
+      ].join('\n');
+      expect(formatGitError(stderr)).toBe(
+        "cannot lock ref 'refs/remotes/origin/feature': is at 1111111 but expected 2222222"
+      );
+    });
+
+    it('still surfaces a real remote: message next to progress', () => {
+      const stderr = [
+        ...progress,
+        'remote: Repository is archived.',
+        'fatal: the remote end hung up unexpectedly',
+      ].join('\n');
+      expect(formatGitError(stderr)).toBe('Repository is archived.');
+    });
+  });
+
   describe('no recognised prefix', () => {
     it('returns first non-empty line as-is when no prefix matches', () => {
       expect(formatGitError('Could not apply abc1234... some commit message'))

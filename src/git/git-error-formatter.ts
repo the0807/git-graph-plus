@@ -24,11 +24,18 @@ function joinCapped(parts: string[]): string {
     : `${parts.slice(0, 3).join(' ')} (+${parts.length - 3} more)`;
 }
 
+/** Transfer progress git writes to stderr during fetch/pull/push/clone
+ *  (`--progress`), with or without the server's `remote:` prefix. It says
+ *  nothing about why an operation failed. */
+const PROGRESS_LINE_RE = /^(remote:\s*)?(Enumerating objects|Counting objects|Compressing objects|Finding sources|Total \d+ \(delta|Receiving objects|Resolving deltas|Writing objects|Delta compression|Unpacking objects|Updating files|Checking out files)\b/i;
+
 export function formatGitError(stderr: string): string {
+  // Progress output redraws one line with `\r`, so split on it too: otherwise a
+  // whole progress run lands on a single line and masks the real error.
   // git pads `remote:` lines with trailing spaces; strip them so joined
   // messages stay clean.
-  let rawLines = stderr.split('\n').map(l => l.replace(/\s+$/, ''));
-  const actionableLines = rawLines.filter(l => l.trim() !== 'Using default branch names.');
+  let rawLines = stderr.split(/\r\n|\r|\n/).map(l => l.replace(/\s+$/, ''));
+  const actionableLines = rawLines.filter(l => l.trim() !== 'Using default branch names.' && !PROGRESS_LINE_RE.test(l));
   if (actionableLines.length > 0) rawLines = actionableLines;
   if (rawLines.every(l => l.length === 0)) return stderr.trim();
 
