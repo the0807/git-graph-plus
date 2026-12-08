@@ -7,7 +7,7 @@ import { t } from './l10n';
 /**
  * Open a stash's changes in VS Code's multi-diff editor, like the built-in
  * `Git: View Stash` (#128). Shared by the sidebar's stash menu and the graph's
- * stash ref menu. `vscode.changes` needs VS Code 1.86+.
+ * stash ref menu. `vscode.changes` needs VS Code 1.86+ (the `engines.vscode` floor).
  */
 export async function openStashInMultiDiff(
   gitService: GitService,
