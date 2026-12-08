@@ -1,5 +1,6 @@
 <script lang="ts">
   import { shortHash } from './lib/utils/hash-abbrev.svelte';
+  import { isShortcutKey } from './lib/utils/shortcut-key';
   import { onMount, onDestroy } from 'svelte';
   import { slide } from 'svelte/transition';
   import { prefersReducedMotion } from 'svelte/motion';
@@ -420,17 +421,17 @@ import AmendModal from './components/modals/AmendModal.svelte';
   function handleGlobalKeydown(e: KeyboardEvent) {
     const ctrl = e.ctrlKey || e.metaKey;
 
-    if (ctrl && e.key === '1') { e.preventDefault(); uiStore.viewMode = 'graph'; }
-    if (ctrl && e.key === '2') { e.preventDefault(); uiStore.viewMode = 'log'; }
-    if (ctrl && e.key === '3') { e.preventDefault(); uiStore.viewMode = 'stats'; }
+    if (ctrl && isShortcutKey(e, '1')) { e.preventDefault(); uiStore.viewMode = 'graph'; }
+    if (ctrl && isShortcutKey(e, '2')) { e.preventDefault(); uiStore.viewMode = 'log'; }
+    if (ctrl && isShortcutKey(e, '3')) { e.preventDefault(); uiStore.viewMode = 'stats'; }
 
-    if (ctrl && e.key === 'f' && uiStore.viewMode === 'graph') {
+    if (ctrl && isShortcutKey(e, 'f') && uiStore.viewMode === 'graph') {
       e.preventDefault();
       const searchInput = document.querySelector('.search-input') as HTMLInputElement;
       searchInput?.focus();
     }
 
-    if (ctrl && e.key === 'r') {
+    if (ctrl && isShortcutKey(e, 'r')) {
       e.preventDefault();
       commitStore.setLoading(true);
       vscode.postMessage({ type: 'getLog', payload: {
