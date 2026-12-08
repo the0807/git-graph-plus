@@ -341,6 +341,25 @@
     margin-right: 2px;
   }
 
+  /* Transparent bridge spanning the gap between the trigger and the flyout
+     (the 2px margin plus the menu's border). Without it, the cursor crossing
+     the gap leaves .submenu-wrapper, whose mouseleave closes the submenu
+     before the pointer reaches it (issue #132). Same fix as the Git Flow
+     flyout in Toolbar.svelte. */
+  .submenu::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 100%;
+    width: 8px;
+    height: 100%;
+  }
+
+  .submenu.on-left::before {
+    right: auto;
+    left: 100%;
+  }
+
   .separator {
     height: 1px;
     margin: 4px 8px;
