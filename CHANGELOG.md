@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.2 (2026-12-10)
+
+### New Features
+- **Inline Markdown in Graph Subjects** - Commit subjects in the graph render inline Markdown: `code`, bold, italic, strikethrough and http(s) links. Toggle with `gitGraphPlus.renderMarkdownInGraph` (on by default).
+- **Character-Level Diff Highlighting** - The diff view marks the changed characters inside modified lines, like VS Code's diff editor.
+
+### Performance
+- **Faster Syntax Highlighting** - Diffs are tokenized with the Oniguruma (WebAssembly) regex engine VS Code uses, about 4x faster on large files, with the JavaScript engine as a fallback.
+- **No Freezes on Large Files** - Highlighting runs in time slices and only up to the lines shown, so a large file no longer freezes the diff view or holds up the next diff.
+- **Responsive Character Highlighting** - Changed-character marks are computed after the diff has painted, and give up on heavily rewritten blocks (showing line colors only, as VS Code does) instead of freezing the view.
+
 ## 0.8.1 (2026-12-08)
 
 ### New Features
