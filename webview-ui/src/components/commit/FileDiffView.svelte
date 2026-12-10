@@ -1,6 +1,6 @@
 <script lang="ts">
   import { pairSideBySide, sideSegments } from '../../lib/utils/sideBySide';
-  import { createWordDiffBudget, hunkWordRanges, markRanges } from '../../lib/utils/wordDiff';
+  import { createWordDiffBudget, hunkWordRanges, markRanges, type LineMarks } from '../../lib/utils/wordDiff';
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -287,10 +287,27 @@
 
   // Inner (character-level) changes of each changed line, keyed by line index
   // per hunk, drawn over the line colour as VS Code's diff editor draws them.
-  // One work budget for the whole file keeps a large rewrite from stalling it.
-  let wordRanges = $derived.by(() => {
-    const budget = createWordDiffBudget();
-    return renderHunks.map((h) => hunkWordRanges(h.lines, budget));
+  // One work budget for the whole file keeps a large rewrite from stalling it,
+  // and the pass runs after the diff has painted so it never delays it.
+  let wordRanges = $state<Map<number, LineMarks>[]>([]);
+  $effect(() => {
+    const hunks = renderHunks;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A frame then a task: the callback runs once the frame is on screen.
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        const budget = createWordDiffBudget();
+        wordRanges = hunks.map((h) => hunkWordRanges(h.lines, budget));
+      }, 0);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      wordRanges = [];
+    };
   });
 
   const MAX_HIGHLIGHT_LINES = 5000;

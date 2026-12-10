@@ -572,3 +572,27 @@ describe('FileDiffView copy lines (gutter)', () => {
     expect(onReverse.mock.calls[0][0].copyLinesText).toBeUndefined();
   });
 });
+
+describe('FileDiffView inner changes', () => {
+  it('marks changed characters once the diff has painted', async () => {
+    const diff: DiffData = {
+      file: 'src/foo.ts',
+      isBinary: false,
+      isImage: false,
+      hunks: [{
+        header: '@@ -1 +1 @@', oldStart: 1, oldLines: 1, newStart: 1, newLines: 1,
+        lines: [
+          { type: 'delete', content: 'const t = 10000;', oldLineNumber: 1 },
+          { type: 'add', content: 'const t = 15000;', newLineNumber: 1 },
+        ],
+      }],
+    };
+    const { container } = render(FileDiffView, { diff });
+    // Deferred past the first paint: the lines show before their marks.
+    expect(container.querySelector('.word-add')).toBeNull();
+    await vi.waitFor(() => {
+      expect(container.querySelector('.diff-add .word-add')?.textContent).toBe('5');
+      expect(container.querySelector('.diff-delete .word-delete')?.textContent).toBe('0');
+    });
+  });
+});
