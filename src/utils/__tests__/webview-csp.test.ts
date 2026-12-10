@@ -15,6 +15,12 @@ describe('webviewCsp', () => {
     expect(scripts).toContain(SRC);
   });
 
+  it('allows WebAssembly compilation (Shiki Oniguruma) but no JavaScript eval', () => {
+    const scripts = directive(webviewCsp(SRC, 'n0nce'), 'script-src');
+    expect(scripts).toContain(`'wasm-unsafe-eval'`);
+    expect(scripts).not.toContain(`'unsafe-eval'`);
+  });
+
   it('still blocks everything else by default and keeps inline scripts out', () => {
     const csp = webviewCsp(SRC, 'n0nce');
     expect(directive(csp, 'default-src')).toEqual([`'none'`]);

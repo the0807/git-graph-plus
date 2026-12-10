@@ -1,4 +1,4 @@
-import type { GrammarState, HighlighterCore, ThemedToken, TokensResult, LanguageRegistration } from 'shiki';
+import type { GrammarState, HighlighterCore, RegexEngine, ThemedToken, TokensResult, LanguageRegistration } from 'shiki';
 
 /** Mirrors src/utils/color-theme.ts SyntaxTheme. */
 export interface SyntaxTheme {
@@ -97,17 +97,31 @@ export function detectLanguage(filename: string): string {
   return LANG_MAP[ext] ?? '';
 }
 
+/**
+ * Oniguruma (WebAssembly), the regex engine the editor tokenizes with: several
+ * times faster than the JavaScript engine here, and it runs every pattern of
+ * an extension's grammar. The JavaScript engine is the fallback should the
+ * WebAssembly fail to load.
+ */
+async function createRegexEngine(): Promise<RegexEngine> {
+  try {
+    const { createOnigurumaEngine } = await import('shiki/engine/oniguruma');
+    return await createOnigurumaEngine(import('shiki/wasm'));
+  } catch {
+    const { createJavaScriptRegexEngine } = await import('shiki/engine/javascript');
+    // forgiving: grammars from installed extensions may use Oniguruma features
+    // the JS engine can't express; skip those patterns instead of failing.
+    return createJavaScriptRegexEngine({ forgiving: true });
+  }
+}
+
 export async function getHighlighter(): Promise<HighlighterCore> {
   if (highlighter) return highlighter;
   if (loadingPromise) return loadingPromise;
 
   loadingPromise = (async () => {
     const { createHighlighterCore } = await import('shiki');
-    const { createJavaScriptRegexEngine } = await import('shiki/engine/javascript');
-
-    // forgiving: grammars from installed extensions may use Oniguruma features
-    // the JS engine can't express; skip those patterns instead of failing.
-    const engine = createJavaScriptRegexEngine({ forgiving: true });
+    const engine = await createRegexEngine();
 
     // Both VS Code themes are loaded so we can match the editor's light/dark
     // appearance (see activeShikiTheme). Grammars start empty and load lazily.
