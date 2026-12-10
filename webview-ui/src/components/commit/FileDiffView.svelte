@@ -1,5 +1,6 @@
 <script lang="ts">
   import { pairSideBySide, sideSegments } from '../../lib/utils/sideBySide';
+  import { hunkWordRanges, markRanges } from '../../lib/utils/wordDiff';
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -283,6 +284,10 @@
   // Side-by-side layout: modified lines paired on one row, fillers for the rest.
   let sbsRows = $derived(renderHunks.map((h) => pairSideBySide(h.lines)));
 
+  // Inner (character-level) changes of each changed line, keyed by line index
+  // per hunk, drawn over the line colour as VS Code's diff editor draws them.
+  let wordRanges = $derived(renderHunks.map((h) => hunkWordRanges(h.lines)));
+
   const MAX_HIGHLIGHT_LINES = 5000;
   const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
 
@@ -436,6 +441,24 @@
     const key = `${hunkStart}-${lineIdx}`;
     return highlightedLines.get(key) ?? escapeHtml(content);
   }
+
+  // A line's rendered HTML: syntax colours plus its changed-word marks.
+  function lineHtml(
+    hunkIdx: number,
+    lineIdx: number,
+    line: DiffData['hunks'][number]['lines'][number],
+    sideHint: 'old' | 'new',
+  ): string {
+    const html = getHighlighted(renderHunks[hunkIdx].oldStart, lineIdx, line.content, line, sideHint);
+    const marks = wordRanges[hunkIdx]?.get(lineIdx);
+    if (!marks || marks.full) return html;
+    return markRanges(html, marks.ranges, line.type === 'delete' ? 'word-delete' : 'word-add');
+  }
+
+  // Whether the whole line is an inner change (painted across the row).
+  function isFullChange(hunkIdx: number, lineIdx: number): boolean {
+    return wordRanges[hunkIdx]?.get(lineIdx)?.full ?? false;
+  }
 </script>
 
 <div class="diff-wrapper" class:stacked>
@@ -503,7 +526,7 @@
             </div>
             {#each hunk.lines as line, lineIndex}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
-              <div class="diff-line diff-{line.type}" class:line-selected={lineSel?.hunkIdx === hunkIdx && lineSel.indices.has(lineIndex)} oncontextmenu={(e) => handleLineContextMenu(e, hunkIdx, lineIndex)}>
+              <div class="diff-line diff-{line.type}" class:full-change={isFullChange(hunkIdx, lineIndex)} class:line-selected={lineSel?.hunkIdx === hunkIdx && lineSel.indices.has(lineIndex)} oncontextmenu={(e) => handleLineContextMenu(e, hunkIdx, lineIndex)}>
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <span
                   class="line-gutter"
@@ -515,7 +538,7 @@
                   <span class="line-prefix">{line.type === 'add' ? '+' : line.type === 'delete' ? '-' : ' '}</span>
                 </span>
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <span class="line-content" onmousedown={(e) => { if (e.button === 0) lineSel = null; }}>{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, line.type === 'delete' ? 'old' : 'new')}</span>
+                <span class="line-content" onmousedown={(e) => { if (e.button === 0) lineSel = null; }}>{@html lineHtml(hunkIdx, lineIndex, line, line.type === 'delete' ? 'old' : 'new')}</span>
               </div>
             {/each}
           </div>
@@ -556,12 +579,12 @@
                   {#if seg.kind === 'line'}
                     {@const lineIndex = seg.index}
                     {@const line = hunk.lines[lineIndex]}
-                    <div class="diff-line diff-{line.type}">
+                    <div class="diff-line diff-{line.type}" class:full-change={isFullChange(hunkIdx, lineIndex)}>
                       <span class="sbs-gutter">
                         <span class="line-num">{line.oldLineNumber ?? ''}</span>
                         <span class="line-prefix">{line.type === 'delete' ? '-' : ' '}</span>
                       </span>
-                      <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'old')}</span>
+                      <span class="line-content">{@html lineHtml(hunkIdx, lineIndex, line, 'old')}</span>
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
@@ -590,12 +613,12 @@
                   {#if seg.kind === 'line'}
                     {@const lineIndex = seg.index}
                     {@const line = hunk.lines[lineIndex]}
-                    <div class="diff-line diff-{line.type}">
+                    <div class="diff-line diff-{line.type}" class:full-change={isFullChange(hunkIdx, lineIndex)}>
                       <span class="sbs-gutter">
                         <span class="line-num">{line.newLineNumber ?? ''}</span>
                         <span class="line-prefix">{line.type === 'add' ? '+' : ' '}</span>
                       </span>
-                      <span class="line-content">{@html getHighlighted(hunk.oldStart, lineIndex, line.content, line, 'new')}</span>
+                      <span class="line-content">{@html lineHtml(hunkIdx, lineIndex, line, 'new')}</span>
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
@@ -828,6 +851,23 @@
 
   .diff-add { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); background: var(--line-tint); }
   .diff-delete { --line-tint: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); background: var(--line-tint); }
+
+  /* Inner changes, drawn over the line colour (VS Code's diffEditor.inserted/
+     removedTextBackground): spans inside a line, a thin bar at an insertion
+     point, or the whole row when the entire line changed. The spans come from
+     {@html}, so their selectors must be global. */
+  .diff-add { --word-tint: var(--vscode-diffEditor-insertedTextBackground, rgba(156, 204, 44, 0.2)); }
+  .diff-delete { --word-tint: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.2)); }
+  .line-content :global(.word-add),
+  .line-content :global(.word-delete) { background: var(--word-tint); }
+  .line-content :global(.word-empty) {
+    display: inline-block;
+    width: 2px;
+    height: 1.2em;
+    margin-right: -2px;
+    vertical-align: text-bottom;
+  }
+  .diff-line.full-change { background: linear-gradient(var(--word-tint), var(--word-tint)), var(--line-tint); }
 
   /* Line numbers stay put while the code scrolls horizontally, like the
      editor's gutter: the inline gutter and each SBS pane's gutter (number +
