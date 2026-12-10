@@ -6,7 +6,8 @@
   import { t } from '../../lib/i18n/index.svelte';
   import {
     highlightLineSync,
-    highlightCodeLinesSync,
+    highlightFileLines,
+    yieldToEventLoop,
     getHighlighter,
     ensureFileLanguage,
     ensureSyntaxTheme,
@@ -330,43 +331,46 @@
     const userTheme = syntaxStore.theme;
     const languages = syntaxStore.languages;
     const mode = diffMode;
-    const needsOldSide = needsHighlightedSide(visibleHunks, 'old', mode);
-    const needsNewSide = needsHighlightedSide(visibleHunks, 'new', mode);
+    const oldWanted = wantedLineNumbers(visibleHunks, 'old', mode);
+    const newWanted = wantedLineNumbers(visibleHunks, 'new', mode);
     const newPath = target.content?.newPath ?? target.newFile ?? target.file;
     const oldPath = target.content?.oldPath ?? target.oldFile ?? target.file;
     // Yield to the event loop between chunks so a multi-thousand-line diff
     // doesn't freeze the panel. Each batch processes CHUNK_SIZE lines then
-    // hands control back via a microtask.
+    // hands control back to the event loop.
     const CHUNK_SIZE = 250;
     let cancelled = false;
+    const stale = () => cancelled || diff !== target;
     getHighlighter()
       .then(async h => {
-        if (cancelled || diff !== target) return;
+        if (stale()) return;
         const theme = userTheme ? await ensureSyntaxTheme(h, userTheme) : fallbackTheme;
-        if (cancelled || diff !== target) return;
+        if (stale()) return;
         // Grammars load on demand (the editor's grammar from an installed
         // extension, else a bundled one).
         const fileLanguage = (path: string) => ensureFileLanguage(h, path, languages, requestGrammar);
         if (target.content) {
-          // Whole-file pass: tokenizing each side in full keeps multi-line
+          // Whole-file pass: tokenizing each side from the top keeps multi-line
           // constructs (block comments, template strings) coloured correctly.
-          const oldLines = countSourceLines(target.content.oldText);
-          const newLines = countSourceLines(target.content.newText);
-          const linesToHighlight = (needsOldSide ? oldLines : 0) + (needsNewSide ? newLines : 0);
+          // Only the lines up to the last shown one need tokenizing.
+          const maxOf = (s: Set<number>) => (s.size ? Math.max(...s) : 0);
+          const linesToHighlight = maxOf(oldWanted) + maxOf(newWanted);
           if (linesToHighlight <= MAX_FULL_FILE_HIGHLIGHT_LINES) {
             const [oldLang, newLang] = await Promise.all([
-              needsOldSide ? fileLanguage(oldPath) : Promise.resolve(null),
-              needsNewSide ? fileLanguage(newPath) : Promise.resolve(null),
+              oldWanted.size ? fileLanguage(oldPath) : Promise.resolve(null),
+              newWanted.size ? fileLanguage(newPath) : Promise.resolve(null),
             ]);
-            if (cancelled || diff !== target) return;
+            if (stale()) return;
             const newMap = new Map<string, string>();
-            if (oldLang) {
-              highlightCodeLinesSync(h, target.content.oldText, oldLang, theme)
-                .forEach((html, idx) => newMap.set(`old:${idx + 1}`, html));
-            }
-            if (newLang) {
-              highlightCodeLinesSync(h, target.content.newText, newLang, theme)
-                .forEach((html, idx) => newMap.set(`new:${idx + 1}`, html));
+            const sides = [
+              { side: 'old', lang: oldLang, text: target.content.oldText, wanted: oldWanted },
+              { side: 'new', lang: newLang, text: target.content.newText, wanted: newWanted },
+            ];
+            for (const { side, lang, text, wanted } of sides) {
+              if (!lang) continue;
+              const lines = await highlightFileLines(h, text, lang, theme, wanted, stale);
+              if (!lines) return;
+              lines.forEach((html, n) => newMap.set(`${side}:${n}`, html));
             }
             highlightedLines = newMap;
             return;
@@ -375,9 +379,9 @@
         // Per-line fallback; bail out to plain escaping when nothing can
         // highlight this file, skipping a pointless full pass.
         const lang = (await fileLanguage(newPath)) ?? (oldPath !== newPath ? await fileLanguage(oldPath) : null);
-        if (cancelled || diff !== target) return;
+        if (stale()) return;
         if (!lang) { highlightedLines = new Map(); return; }
-        if (cancelled || diff !== target) return;
+        if (stale()) return;
         const newMap = new Map<string, string>();
         const flat: Array<{ key: string; content: string }> = [];
         for (const hunk of visibleHunks) {
@@ -386,46 +390,41 @@
           }
         }
         for (let i = 0; i < flat.length; i += CHUNK_SIZE) {
-          if (cancelled || diff !== target) return;
+          if (stale()) return;
           const end = Math.min(i + CHUNK_SIZE, flat.length);
           for (let j = i; j < end; j++) {
             newMap.set(flat[j].key, highlightLineSync(h, flat[j].content, lang, theme));
           }
-          // Defer to next microtask so user interaction (scroll, switch file)
+          // Yield to the event loop so user interaction (scroll, switch file)
           // can interrupt mid-highlight without paying for the whole pass.
-          if (end < flat.length) {
-            await new Promise<void>(resolve => queueMicrotask(resolve));
-          }
+          if (end < flat.length) await yieldToEventLoop();
         }
-        if (cancelled || diff !== target) return;
+        if (stale()) return;
         highlightedLines = newMap;
       })
       .catch(() => {});
     return () => { cancelled = true; };
   });
 
-  function needsHighlightedSide(
+  // Line numbers of one side of the file that the view shows (getHighlighted's
+  // keys): deleted lines on the old side, added lines on the new one, and
+  // context lines on the new side, or on both side by side.
+  function wantedLineNumbers(
     hunks: DiffData['hunks'],
     side: 'old' | 'new',
     mode: 'inline' | 'side-by-side',
-  ): boolean {
+  ): Set<number> {
+    const out = new Set<number>();
     for (const hunk of hunks) {
       for (const line of hunk.lines) {
-        if (side === 'old') {
-          if (line.type === 'delete') return true;
-          if (mode === 'side-by-side' && line.type === 'context') return true;
-        } else if (line.type === 'add' || line.type === 'context') {
-          return true;
-        }
+        const shown = side === 'old'
+          ? line.type === 'delete' || (mode === 'side-by-side' && line.type === 'context')
+          : line.type !== 'delete';
+        const n = side === 'old' ? line.oldLineNumber : line.newLineNumber;
+        if (shown && n !== undefined) out.add(n);
       }
     }
-    return false;
-  }
-
-  function countSourceLines(text: string): number {
-    if (!text) return 0;
-    const lines = text.split(/\r\n|\r|\n/);
-    return /(?:\r\n|\r|\n)$/.test(text) ? lines.length - 1 : lines.length;
+    return out;
   }
 
   function getHighlighted(
