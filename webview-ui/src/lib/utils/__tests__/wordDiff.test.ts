@@ -90,6 +90,15 @@ describe('diffBlock (VS Code inner changes)', () => {
     expect(r.old.filter((l) => l.includes('[') || l.includes('|') || l.startsWith('FULL'))).toHaveLength(1);
   });
 
+  it('gives up quickly on a large block of mostly different text', () => {
+    const text = (seed: number) =>
+      Array.from({ length: 150 }, (_, i) => `${seed}:${((i * 7919 + seed * 104729) % 99991).toString(36).repeat(8)}`);
+    const start = performance.now();
+    const r = diffBlock(text(1), text(2));
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(r).toBeNull();
+  });
+
   it('returns null for a very large block', () => {
     expect(diffBlock(['a'.repeat(15_000)], ['b'.repeat(15_000)])).toBeNull();
   });

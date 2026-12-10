@@ -23,6 +23,22 @@ export interface LineMarks {
 // Past this many characters in a change block, show the line colour only.
 const MAX_BLOCK_CHARS = 20_000;
 
+// Myers costs about (edit distance)^2 steps, so two large, mostly different
+// blocks would freeze the webview for seconds. Like VS Code on its diff
+// timeout, give up past this many steps (a block, or a whole file) and show
+// the line colour only.
+const MAX_BLOCK_STEPS = 300_000;
+const MAX_FILE_STEPS = 1_500_000;
+
+/** Work left for refining one file's hunks; share one across its hunks. */
+export interface WordDiffBudget {
+  steps: number;
+}
+
+export function createWordDiffBudget(): WordDiffBudget {
+  return { steps: MAX_FILE_STEPS };
+}
+
 // ── Ranges ──────────────────────────────────────────────────────────────
 
 class OffsetRange {
@@ -303,8 +319,10 @@ class SnakePath {
 }
 
 /** Myers' O(ND) diff, for blocks too large for the quadratic algorithm. */
-function myersDiff(a: CharSequence, b: CharSequence): SequenceDiff[] {
+function myersDiff(a: CharSequence, b: CharSequence, budget: WordDiffBudget): SequenceDiff[] | null {
   if (a.length === 0 || b.length === 0) return trivialDiff(a, b);
+  const limit = Math.min(MAX_BLOCK_STEPS, budget.steps);
+  let steps = 0;
   const slide = (x: number, y: number) => {
     while (x < a.length && y < b.length && a.getElement(x) === b.getElement(y)) {
       x++;
@@ -323,6 +341,11 @@ function myersDiff(a: CharSequence, b: CharSequence): SequenceDiff[] {
     d++;
     const lowerBound = -Math.min(d, b.length + (d % 2));
     const upperBound = Math.min(d, a.length + (d % 2));
+    steps += upperBound - lowerBound + 1;
+    if (steps > limit) {
+      budget.steps -= steps;
+      return null;
+    }
     for (k = lowerBound; k <= upperBound; k += 2) {
       const maxXofDLineTop = k === upperBound ? -1 : (maxX.get(k + 1) ?? 0);
       const maxXofDLineLeft = k === lowerBound ? -1 : (maxX.get(k - 1) ?? 0) + 1;
@@ -337,6 +360,7 @@ function myersDiff(a: CharSequence, b: CharSequence): SequenceDiff[] {
     }
   }
 
+  budget.steps -= steps;
   let path = paths.get(k) ?? null;
   const out: SequenceDiff[] = [];
   let lastX = a.length;
@@ -616,8 +640,16 @@ function removeVeryShortMatchingTextBetweenLongDiffs(
 }
 
 /** VS Code's refineDiff: the character changes between two blocks of lines. */
-function refineBlock(a: CharSequence, b: CharSequence): SequenceDiff[] {
-  let diffs = a.length + b.length < 500 ? dynamicProgrammingDiff(a, b) : myersDiff(a, b);
+function refineBlock(a: CharSequence, b: CharSequence, budget: WordDiffBudget): SequenceDiff[] | null {
+  if (budget.steps <= 0) return null;
+  let diffs: SequenceDiff[] | null;
+  if (a.length + b.length < 500) {
+    budget.steps -= a.length * b.length;
+    diffs = dynamicProgrammingDiff(a, b);
+  } else {
+    diffs = myersDiff(a, b, budget);
+    if (!diffs) return null;
+  }
   diffs = optimizeSequenceDiffs(a, b, diffs);
   diffs = extendDiffsToEntireWordIfAppropriate(a, b, diffs);
   diffs = removeShortMatches(diffs);
@@ -660,16 +692,19 @@ function toLineMarks(seq: CharSequence, ranges: OffsetRange[]): LineMarks[] {
 
 /**
  * Inner-change marks for one block of deleted lines replaced by added lines
- * (either side may be empty). Null when the block is too large to refine.
+ * (either side may be empty). Null when the block is too large to refine or
+ * the budget runs out.
  */
 export function diffBlock(
   oldLines: readonly string[],
   newLines: readonly string[],
+  budget: WordDiffBudget = createWordDiffBudget(),
 ): { old: LineMarks[]; new: LineMarks[] } | null {
   const a = new CharSequence(oldLines);
   const b = new CharSequence(newLines);
   if (a.length + b.length > MAX_BLOCK_CHARS) return null;
-  const diffs = refineBlock(a, b);
+  const diffs = refineBlock(a, b, budget);
+  if (!diffs) return null;
   return {
     old: toLineMarks(a, diffs.map((d) => d.seq1Range)),
     new: toLineMarks(b, diffs.map((d) => d.seq2Range)),
@@ -683,6 +718,7 @@ export function diffBlock(
  */
 export function hunkWordRanges(
   lines: ReadonlyArray<{ type: 'context' | 'add' | 'delete'; content: string }>,
+  budget: WordDiffBudget = createWordDiffBudget(),
 ): Map<number, LineMarks> {
   const out = new Map<number, LineMarks>();
   let i = 0;
@@ -697,7 +733,7 @@ export function hunkWordRanges(
       (lines[i].type === 'delete' ? deleted : added).push(i);
       i++;
     }
-    const result = diffBlock(deleted.map((k) => lines[k].content), added.map((k) => lines[k].content));
+    const result = diffBlock(deleted.map((k) => lines[k].content), added.map((k) => lines[k].content), budget);
     if (!result) continue;
     const put = (indices: number[], marks: LineMarks[]) => {
       indices.forEach((idx, k) => {

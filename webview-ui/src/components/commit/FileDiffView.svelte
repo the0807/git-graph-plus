@@ -1,6 +1,6 @@
 <script lang="ts">
   import { pairSideBySide, sideSegments } from '../../lib/utils/sideBySide';
-  import { hunkWordRanges, markRanges } from '../../lib/utils/wordDiff';
+  import { createWordDiffBudget, hunkWordRanges, markRanges } from '../../lib/utils/wordDiff';
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -286,7 +286,11 @@
 
   // Inner (character-level) changes of each changed line, keyed by line index
   // per hunk, drawn over the line colour as VS Code's diff editor draws them.
-  let wordRanges = $derived(renderHunks.map((h) => hunkWordRanges(h.lines)));
+  // One work budget for the whole file keeps a large rewrite from stalling it.
+  let wordRanges = $derived.by(() => {
+    const budget = createWordDiffBudget();
+    return renderHunks.map((h) => hunkWordRanges(h.lines, budget));
+  });
 
   const MAX_HIGHLIGHT_LINES = 5000;
   const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
