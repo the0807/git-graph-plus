@@ -226,6 +226,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | `gitGraphPlus.dateFormatPattern`      | `YYYY-MM-DD HH:mm` | Custom date pattern (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal) |
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
+| `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | Custom `{ pattern, url }` regex rules that turn commit-message text into clickable links |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` issues (github.com, hosts containing `gitlab`, or `repoLinkHosts`) and `!123` GitLab MRs from the `origin` remote |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github` or `gitlab` so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |

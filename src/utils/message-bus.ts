@@ -189,6 +189,7 @@ export type ExtensionMessage =
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
+  | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }
   | { type: 'setAvatarMode'; payload: { mode: 'online' | 'local' | 'off' } }
   | { type: 'setDateFormat'; payload: { type: 'absolute' | 'relative'; format: 'default' | 'custom'; pattern: string; locale: string } }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }

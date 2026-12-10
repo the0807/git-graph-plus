@@ -37,6 +37,8 @@
   import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
   import { isNearBottom } from '../../lib/utils/auto-load';
   import LinkifiedText from '../common/LinkifiedText.svelte';
+  import InlineMarkdown from '../common/InlineMarkdown.svelte';
+  import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
 
 
@@ -2009,7 +2011,7 @@
                   {@const label = t('graph.uncommitted', { staged: counts.staged ?? 0, unstaged: counts.unstaged ?? 0 })}
                   <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
                 {:else}
-                  <span class="commit-subject truncate" use:tooltip={commit.subject}><LinkifiedText text={commit.subject} /></span>
+                  <span class="commit-subject truncate" use:tooltip={commit.subject}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>
                   {#if hiddenTotal(commit.hash) > 0}
                     {@const foldLabel = hiddenLabel(commit.hash)}
                     <span class="fold-count" aria-label={foldLabel} use:tooltip={foldLabel}>+{hiddenTotal(commit.hash)}</span>

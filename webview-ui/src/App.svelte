@@ -232,6 +232,9 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setShowReflogCommits':
           uiStore.showReflogCommits = msg.payload.enabled;
           break;
+        case 'setRenderMarkdownInGraph':
+          uiStore.renderMarkdownInGraph = msg.payload.enabled;
+          break;
         case 'setShowSignatureStatus':
           uiStore.showSignatureStatus = msg.payload.enabled;
           break;

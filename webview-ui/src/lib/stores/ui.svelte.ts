@@ -49,6 +49,8 @@ class UiStore {
   // Issue #73: mirrors gitGraphPlus.showSignatureStatus (default on); the graph
   // fetches icons lazily through signatureStore only while this is true.
   showSignatureStatus = $state(true);
+  // Issue #133: mirrors gitGraphPlus.renderMarkdownInGraph (default on).
+  renderMarkdownInGraph = $state(true);
   interactiveRebaseMode = $state<InteractiveRebaseMode>('ui');
   // True while a file is selected in the commit-details panel. Owned (synced)
   // by CommitDetails; read by the global Esc handler so the first Esc deselects

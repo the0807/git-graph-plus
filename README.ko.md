@@ -226,6 +226,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | `gitGraphPlus.dateFormatPattern`      | `YYYY-MM-DD HH:mm` | 사용자 정의 날짜 패턴 (`YYYY MM DD HH mm ss A` 등의 토큰, `[text]`는 그대로 출력) |
 | `gitGraphPlus.dateLocale`             | `""`          | 날짜 로케일 (예: `en-CA`), 비우면 VS Code 기본값 사용 |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
+| `gitGraphPlus.renderMarkdownInGraph`   | `true`        | 그래프 커밋 제목에 inline Markdown (`code`, 굵게, 기울임, 취소선, 링크) 렌더링 |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | 커밋 메시지 텍스트를 클릭 가능한 링크로 만드는 사용자 정의 `{ pattern, url }` 정규식 규칙 |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `origin` 리모트 기반으로 `#123` 이슈(github.com, 호스트명에 `gitlab` 포함, 또는 `repoLinkHosts`)와 `!123` GitLab MR 자동 링크 |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | 설치형 호스트를 `github`/`gitlab`으로 지정해 `#123`도 자동 링크, 예: `{ "lab.company.com": "gitlab" }` |

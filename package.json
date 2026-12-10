@@ -881,6 +881,12 @@
             "default": "ui",
             "markdownDescription": "How **Interactive Rebase** opens: the built-in GUI editor (`ui`), or the classic `git rebase -i` flow in the integrated terminal (`classic`), which uses your configured Git editor (e.g. vim, nano, `code --wait`).",
             "order": 5
+          },
+          "gitGraphPlus.renderMarkdownInGraph": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Render inline Markdown (`` `code` ``, `**bold**`, `_italic_`, `~~strikethrough~~`, `[links](https://...)`) in commit subjects in the graph. The Commit Details panel renders the full message as Markdown regardless of this setting.",
+            "order": 6
           }
         }
       },
