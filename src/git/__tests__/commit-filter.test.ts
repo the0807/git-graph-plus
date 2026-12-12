@@ -152,6 +152,25 @@ describe('applyGraphFilters', () => {
     expect(hashes(withMerge.commits)).toContain('M');
   });
 
+  it('simplify keeps an expanded merge\'s branch visible', () => {
+    // Hiding the whole branch would resolve it back to the fork point, the
+    // merge's own first parent, and the expanded merge would draw as a line.
+    const raw = [
+      c('top', ['M'], [branch('main')]),
+      c('M', ['m1', 'f2']),
+      c('f2', ['f1']),
+      c('f1', ['m1']),
+      c('m1', ['m0']),
+      c('m0'),
+    ];
+    const r = applyGraphFilters(raw, { collapsed: none, simplify: true });
+    expect(r.foldState.get('M')).toBe('expanded');
+    expect(hashes(r.commits)).toEqual(['top', 'M', 'f2', 'm1', 'm0']);
+    expect(parentsOf(r.commits, 'M')).toEqual(['m1', 'f2']);
+    expect(parentsOf(r.commits, 'f2')).toEqual(['m1']);
+    expect(r.simplifiedCount.get('f2')).toBe(1);
+  });
+
   it('simplify keeps childless tips even without a ref', () => {
     // An unreachable pre-rebase copy (reflog commits on) has no ref at its tip.
     const raw = [

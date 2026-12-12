@@ -170,6 +170,15 @@ function simplify(
   const byHash = new Map(visible.map(c => [c.hash, c] as const));
   const children = childrenOf(visible, inView);
 
+  // A visible merge's non-first parents stay: hiding that branch would resolve
+  // it back to the fork point, usually the merge's own first parent, and the
+  // expanded merge would draw as a straight line. (A collapsed merge has
+  // already dropped these parents.)
+  const branchTips = new Set<string>();
+  for (const commit of visible) {
+    for (let j = 1; j < commit.parents.length; j++) branchTips.add(commit.parents[j]);
+  }
+
   const keep = new Set<string>();
   for (let i = 0; i < visible.length; i++) {
     const commit = visible[i];
@@ -180,6 +189,7 @@ function simplify(
       || commit.parents.length > 1
       || (children.get(commit.hash)?.length ?? 0) !== 1
       || foldState.has(commit.hash)
+      || branchTips.has(commit.hash)
     ) {
       keep.add(commit.hash);
     } else {
