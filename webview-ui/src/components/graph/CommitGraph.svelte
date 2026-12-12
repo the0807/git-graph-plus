@@ -33,7 +33,7 @@
   import { getSquashChain } from '../../lib/utils/squash';
   import { chainBranches } from '../../lib/utils/branchChain';
   import RebaseTargetModal from '../modals/RebaseTargetModal.svelte';
-  import { resolveDrop } from '../../lib/utils/dragDrop';
+  import { resolveDrop, exceedsDragThreshold, autoScrollStep } from '../../lib/utils/dragDrop';
   import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
   import { isNearBottom } from '../../lib/utils/auto-load';
   import LinkifiedText from '../common/LinkifiedText.svelte';
@@ -813,6 +813,8 @@
       const st = container.scrollTop;
       const verticalChanged = st !== scrollTop;
       scrollTop = st;
+      // Mid-drag wheel scroll: re-resolve the target once the rows re-render.
+      if (dragSourceBranch) tick().then(updateBranchDropTarget);
       // Auto-pan horizontally only when the vertical position actually moved, so
       // the user can still scroll horizontally on their own between vertical
       // scrolls.
@@ -945,19 +947,127 @@
     uiStore.selectSingle(hash);
   }
 
-  function onBranchDrop(e: DragEvent, targetBranch: string) {
-    e.preventDefault();
+  // Branch-label drag (drop one branch on another to rebase/merge). Pointer-based
+  // rather than native HTML5 drag-and-drop: Chromium swallows wheel events during
+  // a native drag, so the graph could not be scrolled to reach an off-screen
+  // target, and the virtualized source badge unmounting mid-drag lost dragend.
+  // The ghost is a clone of the badge on <body>, so it survives virtualization.
+  let pendingBranchDrag: { name: string; el: HTMLElement; x: number; y: number } | null = null;
+  let dragGhost: HTMLElement | null = null;
+  let dragGhostOffset = { x: 0, y: 0 };
+  let lastDragPoint = { x: 0, y: 0 };
+  let autoScrollRaf: number | null = null;
+
+  function onBranchPointerDown(e: PointerEvent, name: string) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    endBranchDrag();
+    pendingBranchDrag = { name, el: e.currentTarget as HTMLElement, x: e.clientX, y: e.clientY };
+    window.addEventListener('pointermove', onBranchDragMove);
+    window.addEventListener('pointerup', onBranchDragUp);
+    window.addEventListener('pointercancel', endBranchDrag);
+    window.addEventListener('keydown', onBranchDragKey, true);
+  }
+
+  function onBranchDragMove(e: PointerEvent) {
+    lastDragPoint = { x: e.clientX, y: e.clientY };
+    if (!dragSourceBranch) {
+      const p = pendingBranchDrag;
+      if (!p || !exceedsDragThreshold(p.x, p.y, e.clientX, e.clientY)) return;
+      startBranchDrag(p);
+    }
+    positionDragGhost();
+    updateBranchDropTarget();
+  }
+
+  function startBranchDrag(p: { name: string; el: HTMLElement; x: number; y: number }) {
+    dragSourceBranch = p.name;
+    window.getSelection()?.removeAllRanges();
+    const rect = p.el.getBoundingClientRect();
+    dragGhostOffset = { x: p.x - rect.left, y: p.y - rect.top };
+    const ghost = p.el.cloneNode(true) as HTMLElement;
+    ghost.classList.remove('drag-over');
+    ghost.removeAttribute('tabindex');
+    ghost.removeAttribute('data-drop-branch');
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, {
+      position: 'fixed', left: '0', top: '0', margin: '0',
+      pointerEvents: 'none', zIndex: '10000', opacity: '0.85',
+    });
+    document.body.appendChild(ghost);
+    dragGhost = ghost;
+    document.body.classList.add('branch-dragging');
+    autoScrollRaf = requestAnimationFrame(autoScrollTick);
+  }
+
+  // Holding the dragged label near the graph's top/bottom edge scrolls it, so a
+  // distant target is reachable without the wheel. The scroll event it fires
+  // re-resolves the drop target via handleScroll.
+  function autoScrollTick() {
+    autoScrollRaf = null;
+    if (!dragSourceBranch || !container) return;
+    const rect = container.getBoundingClientRect();
+    const dy = autoScrollStep(lastDragPoint.y, rect.top, rect.bottom);
+    if (dy !== 0) container.scrollTop += dy;
+    autoScrollRaf = requestAnimationFrame(autoScrollTick);
+  }
+
+  function positionDragGhost() {
+    if (!dragGhost) return;
+    dragGhost.style.transform = `translate(${lastDragPoint.x - dragGhostOffset.x}px, ${lastDragPoint.y - dragGhostOffset.y}px)`;
+  }
+
+  // Resolve the drop target from the point under the cursor. Also re-run after a
+  // wheel scroll, which moves rows under a stationary cursor.
+  function updateBranchDropTarget() {
+    if (!dragSourceBranch) return;
+    const el = document.elementFromPoint(lastDragPoint.x, lastDragPoint.y)?.closest<HTMLElement>('[data-drop-branch]');
+    const name = el?.dataset.dropBranch ?? null;
+    dragOverBranch = name && name !== dragSourceBranch ? name : null;
+  }
+
+  function onBranchDragUp(e: PointerEvent) {
     const source = dragSourceBranch;
+    const target = dragOverBranch;
+    endBranchDrag();
+    if (!source) return;
+    // The click that follows this pointerup must not select the row or
+    // dismiss the menu we are about to open.
+    const swallow = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+    if (target) openBranchDropMenu(source, target, e.clientX, e.clientY);
+  }
+
+  function onBranchDragKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !dragSourceBranch) return;
+    e.preventDefault();
+    e.stopPropagation();
+    endBranchDrag();
+  }
+
+  function endBranchDrag() {
+    window.removeEventListener('pointermove', onBranchDragMove);
+    window.removeEventListener('pointerup', onBranchDragUp);
+    window.removeEventListener('pointercancel', endBranchDrag);
+    window.removeEventListener('keydown', onBranchDragKey, true);
+    if (autoScrollRaf !== null) cancelAnimationFrame(autoScrollRaf);
+    autoScrollRaf = null;
+    dragGhost?.remove();
+    dragGhost = null;
+    document.body.classList.remove('branch-dragging');
+    pendingBranchDrag = null;
     dragSourceBranch = null;
     dragOverBranch = null;
-    if (!source) return;
+  }
+
+  function openBranchDropMenu(source: string, targetBranch: string, x: number, y: number) {
     const localNames = new Set(localBranchMap.keys());
     const res = resolveDrop(source, targetBranch, localNames);
     if (res.kind === 'ignore') return;
     const hasUncommitted = commitStore.commits.some(c => c.hash === 'UNCOMMITTED');
     contextMenu = {
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       items: [
         {
           label: t('graph.dragRebaseOnto', { source: res.source, target: res.target }),
@@ -1028,6 +1138,7 @@
     return () => {
       window.removeEventListener('message', handleCheckoutForRebase);
       if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
+      endBranchDrag();
     };
   });
 
@@ -1942,22 +2053,9 @@
                     class:badge-fixed={ref.type === 'tag' || ref.type === 'stash' || isWtBranch}
                     class:badge-head={ref.type === 'head'}
                     class:badge-no-bar={showCloudOnly}
-                    draggable={ref.type === 'branch' || ref.type === 'head'}
+                    data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
                     class:drag-over={dragOverBranch === ref.name && (ref.type === 'branch' || ref.type === 'head')}
-                    ondragstart={(e) => {
-                      if (ref.type !== 'branch' && ref.type !== 'head') return;
-                      dragSourceBranch = ref.name;
-                      e.dataTransfer?.setData('text/plain', ref.name);
-                    }}
-                    ondragover={(e) => {
-                      if ((ref.type === 'branch' || ref.type === 'head') && dragSourceBranch && dragSourceBranch !== ref.name) {
-                        e.preventDefault();
-                        dragOverBranch = ref.name;
-                      }
-                    }}
-                    ondragleave={() => { if (dragOverBranch === ref.name) dragOverBranch = null; }}
-                    ondrop={(e) => { if (ref.type === 'branch' || ref.type === 'head') onBranchDrop(e, ref.name); }}
-                    ondragend={() => { dragSourceBranch = null; dragOverBranch = null; }}
+                    onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') onBranchPointerDown(e, ref.name); }}
                     use:tooltip={uiStore.dblClickCheckoutRefBadge ? t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name }) : ''}
                     onclick={handleRefBadgeClick}
                     ondblclick={(e) => {
@@ -2744,6 +2842,12 @@
      < tag/stash/worktree (light tint) < current branch (strong tint + bold).
      The bar width is user-configurable via --badge-bar-width (see
      gitGraphPlus.branchBadgeBarThickness). */
+  /* While a branch label is dragged, show the grabbing cursor everywhere. */
+  :global(body.branch-dragging),
+  :global(body.branch-dragging *) {
+    cursor: grabbing !important;
+  }
+
   /* Drag-over target uses the same subtle fill as hover. */
   .ref-badge.drag-over {
     box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
