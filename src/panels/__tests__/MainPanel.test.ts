@@ -1095,9 +1095,10 @@ describe('MainPanel graph simplify and collapsible merges (#95)', () => {
     await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
     expect(H.git.log).not.toHaveBeenCalled();
     expect(lastLog().simplifyGraph).toBe(true);
-    // f2 and f1 are linear and hidden; m1 stays as the feature branch fork point.
-    expect(hashesOf(lastLog())).toEqual(['top', 'M', 'm1', 'm0']);
-    expect(lastLog().simplifiedCount).toEqual({ M: 2 });
+    // f2 is the expanded merge's branch tip and stays (ea85ab9); the linear f1
+    // below it is hidden, and m1 stays as the feature branch fork point.
+    expect(hashesOf(lastLog())).toEqual(['top', 'M', 'f2', 'm1', 'm0']);
+    expect(lastLog().simplifiedCount).toEqual({ f2: 1 });
   });
 
   it('setMergeCollapsed hides the branch and reports collapsedCount', async () => {
@@ -1119,8 +1120,8 @@ describe('MainPanel graph simplify and collapsible merges (#95)', () => {
     expect(lastLog().graphParents).toEqual({ M: ['m1'] });
     await dispatch({ type: 'setMergeCollapsed', payload: { hash: 'M', collapsed: false } });
     await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
-    // f2/f1 are hidden; M's second parent resolves to m1, deduped with its first.
-    expect(lastLog().graphParents).toEqual({ M: ['m1'] });
+    // f2 stays (the branch tip); only f1 is hidden, so f2's parent resolves to m1.
+    expect(lastLog().graphParents).toEqual({ f2: ['m1'] });
     expect((lastLog().commits as Array<{ hash: string; parents: string[] }>).find(c => c.hash === 'M')!.parents).toEqual(['m1', 'f2']);
   });
 
@@ -1149,7 +1150,7 @@ describe('MainPanel graph simplify and collapsible merges (#95)', () => {
     resolveLog([cp('new', ['top'], [{ type: 'branch', name: 'x' }]), ...graph()]);
     await pending;
     expect(lastLog().simplifyGraph).toBe(true);
-    expect(hashesOf(lastLog())).toEqual(['new', 'top', 'M', 'm1', 'm0']);
+    expect(hashesOf(lastLog())).toEqual(['new', 'top', 'M', 'f2', 'm1', 'm0']);
   });
 
   it('a toggle during Load more posts a view-only payload with the loaded window size', async () => {
