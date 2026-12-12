@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { resolveGitDirs, classifyPath } from './file-watcher-helpers';
+import { watchBuiltinGitStatus } from '../git/vscode-git-bridge';
 
 export class FileWatcher implements vscode.Disposable {
   private watchers: vscode.FileSystemWatcher[] = [];
@@ -12,9 +13,10 @@ export class FileWatcher implements vscode.Disposable {
   public enabled = true;
   private gitDir: string;
   private commonDir: string;
+  private scmWatch: vscode.Disposable;
 
   constructor(
-    repoPath: string,
+    private readonly repoPath: string,
     private onChange: (what: string) => void
   ) {
     const resolved = resolveGitDirs(repoPath);
@@ -49,6 +51,13 @@ export class FileWatcher implements vscode.Disposable {
     // Watch working tree for file changes (exclude heavy dirs via specific patterns)
     // Using {src,lib,app,...}/** would be too restrictive, so we watch ** but filter
     this.addWatcher(new vscode.RelativePattern(repoPath, '**'), true);
+
+    // Filesystem watchers can miss events (a burst coalesced by the OS, a
+    // filter above), which left the uncommitted row stale while Source Control
+    // already listed the new file. The built-in git extension's own status
+    // runs are a second source: when its change list differs, refresh the
+    // status too. Same debounce/suppress/enabled gating as the watchers.
+    this.scmWatch = watchBuiltinGitStatus(repoPath, () => this.scheduleRefresh('status'));
   }
 
   // Directories to ignore for working tree changes (Set for O(1) lookup)
@@ -63,9 +72,11 @@ export class FileWatcher implements vscode.Disposable {
 
     const handler = (uri: vscode.Uri) => {
       if (workingTree) {
-        // Skip .git and common heavy directories
-        const normalizedPath = uri.fsPath.split(path.sep);
-        if (normalizedPath.some(seg => FileWatcher.IGNORE_DIRS.has(seg))) {
+        // Skip .git and common heavy directories. Only the part inside the
+        // repo counts: matching the absolute path ignored every event of a
+        // repo that itself sits under e.g. `~/build/` or `~/vendor/`.
+        const segments = path.relative(this.repoPath, uri.fsPath).split(path.sep);
+        if (segments.some(seg => FileWatcher.IGNORE_DIRS.has(seg))) {
           return;
         }
       }
@@ -170,5 +181,6 @@ export class FileWatcher implements vscode.Disposable {
       clearTimeout(this.cooldownTimer);
     }
     this.watchers.forEach(w => w.dispose());
+    this.scmWatch.dispose();
   }
 }

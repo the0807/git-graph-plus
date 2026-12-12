@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { resolveGitDirs, classifyPath, shouldRefreshGraph } from '../file-watcher-helpers';
+import { resolveGitDirs, classifyPath, shouldRefreshGraph, scmStateSignature } from '../file-watcher-helpers';
 
 describe('resolveGitDirs', () => {
   let root: string;
@@ -146,5 +146,23 @@ describe('shouldRefreshGraph', () => {
 
   it('does NOT refresh on operation changes (handled by the conflict probe)', () => {
     expect(shouldRefreshGraph('operation')).toBe(false);
+  });
+});
+
+describe('scmStateSignature', () => {
+  const ch = (p: string, status = 7) => ({ uri: { fsPath: p }, status });
+  const empty = { indexChanges: [], workingTreeChanges: [], mergeChanges: [] };
+
+  it('is stable across runs with the same changes in another order', () => {
+    const a = scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/a'), ch('/r/b')] });
+    const b = scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/b'), ch('/r/a')] });
+    expect(a).toBe(b);
+  });
+
+  it('changes when a file is added, staged or changes status', () => {
+    const base = scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/a')] });
+    expect(scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/a')], untrackedChanges: [ch('/r/new')] })).not.toBe(base);
+    expect(scmStateSignature({ ...empty, indexChanges: [ch('/r/a')] })).not.toBe(base);
+    expect(scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/a', 6)] })).not.toBe(base);
   });
 });

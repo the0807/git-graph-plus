@@ -10,8 +10,18 @@ const h = vi.hoisted(() => {
     dispose: ReturnType<typeof vi.fn>;
     fire(kind: 'change' | 'create' | 'delete', uri: unknown): void;
   }
-  return { watchers: [] as FakeWatcher[] };
+  return {
+    watchers: [] as FakeWatcher[],
+    scm: { onChange: null as null | (() => void), dispose: vi.fn() },
+  };
 });
+
+vi.mock('../../git/vscode-git-bridge', () => ({
+  watchBuiltinGitStatus: (_repo: string, onChange: () => void) => {
+    h.scm.onChange = onChange;
+    return { dispose: h.scm.dispose };
+  },
+}));
 
 vi.mock('vscode', () => {
   class RelativePattern {
@@ -96,6 +106,27 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     fireOn('**', `${REPO}/node_modules/pkg/index.js`);
     vi.advanceTimersByTime(500);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not ignore a repo that itself sits under an IGNORE_DIRS name', () => {
+    fw.dispose();
+    h.watchers.length = 0;
+    fw = new FileWatcher('/tmp/build/repo', onChange);
+    fireOn('**', '/tmp/build/repo/src/new.ts', 'create');
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
+  it('refreshes the status when the built-in git change list changes', () => {
+    h.scm.onChange!();
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
+  it('disposes the built-in git subscription', () => {
+    h.scm.dispose.mockClear();
+    fw.dispose();
+    expect(h.scm.dispose).toHaveBeenCalled();
   });
 
   it('watches the worktree registry, not each worktree\'s private state', () => {

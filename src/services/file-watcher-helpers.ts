@@ -107,3 +107,36 @@ export function classifyPath(
 export function shouldRefreshGraph(what: string): boolean {
   return what === 'refs' || what === 'status' || what === 'unknown';
 }
+
+/** One change in the built-in git extension's repository state. */
+export interface ScmChangeLike {
+  uri: { fsPath: string };
+  status: number;
+}
+
+/** The parts of the built-in git extension's repository state we compare. */
+export interface ScmStateLike {
+  indexChanges: readonly ScmChangeLike[];
+  workingTreeChanges: readonly ScmChangeLike[];
+  mergeChanges: readonly ScmChangeLike[];
+  untrackedChanges?: readonly ScmChangeLike[];
+}
+
+/**
+ * A string that changes exactly when the Source Control change list does.
+ * The built-in git extension fires `state.onDidChange` after every `git status`
+ * it runs, including the ones our own git commands provoke by touching the
+ * index; comparing this signature keeps those no-op runs from refreshing the
+ * graph again (and looping back into another `git status`).
+ */
+export function scmStateSignature(state: ScmStateLike): string {
+  const entries: string[] = [];
+  const add = (group: string, changes: readonly ScmChangeLike[] | undefined) => {
+    for (const c of changes ?? []) entries.push(`${group}${c.status}:${c.uri.fsPath}`);
+  };
+  add('I', state.indexChanges);
+  add('W', state.workingTreeChanges);
+  add('M', state.mergeChanges);
+  add('U', state.untrackedChanges);
+  return entries.sort().join('\n');
+}
