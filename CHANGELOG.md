@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.3 (2026-12-12)
+
+### New Features
+- **Double-Click Checkout Settings** - Clicking a commit selects it at once, with no double-click delay. New `gitGraphPlus.doubleClickCheckout.commitRow` and `gitGraphPlus.doubleClickCheckout.refBadge` settings turn double-click checkout on commit rows and branch labels on or off (#134).
+- **Scroll While Dragging a Branch** - The mouse wheel works while dragging a branch label onto another, and holding the label near the top or bottom edge scrolls the graph, so a target that is off screen can be reached.
+- **Reset Warning** - Resetting to a commit outside the current branch's history warns how many commits will leave the branch (recoverable only from the reflog).
+
+### Improvements
+- **Commit Info in Modals** - Cherry-pick, Squash, Revert, Reset, Checkout Commit, Create Branch/Tag, Push up to here, Amend and Fixup/Squash/Amend Commit show each commit's SHA, subject, author and date in one shared list.
+- **Interactive Rebase Editor** - Rows match that list and line up, only the commit list scrolls, the move buttons are gone (drag or Shift+↑/↓ to reorder), the selection follows a dragged row, and a one-line message box no longer shows a scrollbar.
+- **Consistent Modals** - Badge colors follow one rule (source green, destination blue), modals use one of two widths, and delete modals show what is deleted as a badge.
+- **Fewer Pointless Menu Items** - The graph no longer offers actions that would do nothing: cherry-picking or merging commits already in the current branch, reverting commits outside it, checking out or deleting the current branch, or an interactive rebase from HEAD. Double-clicking the HEAD row or the current branch no longer checks out.
+- **Local Avatars** - Generated avatars are redrawn on a 10x10 grid with centered faces, more hair styles, sunglasses, beards and more colors.
+
+### Bug Fixes
+- **Uncommitted Changes Row** - The graph's uncommitted row refreshes when Source Control sees a change, including repositories inside folders such as `~/build/`.
+- **Date Column Width** - The date column fits the rendered dates, so Korean dates and custom patterns with month or weekday names are no longer cut off.
+- **Simplify with Expanded Merges** - Under Simplify, an expanded merge keeps its branch visible instead of drawing as a straight line.
+- **Avatars without a Gravatar** - New local avatar designs show up at once instead of after the 24-hour cache expires.
+
 ## 0.8.2 (2026-12-10)
 
 ### New Features
