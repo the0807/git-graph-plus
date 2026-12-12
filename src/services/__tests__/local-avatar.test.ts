@@ -9,7 +9,7 @@ describe('localAvatar', () => {
   it('returns an SVG data URI', () => {
     const uri = localAvatar('alice@example.com', 96);
     expect(uri).toMatch(/^data:image\/svg\+xml;base64,/);
-    expect(decode(uri)).toMatch(/^<svg [^>]*width="96" height="96" viewBox="0 0 8 8"/);
+    expect(decode(uri)).toMatch(/^<svg [^>]*width="96" height="96" viewBox="0 0 10 10"/);
   });
 
   it('is deterministic and ignores email case and surrounding whitespace', () => {
