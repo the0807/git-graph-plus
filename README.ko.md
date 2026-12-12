@@ -210,6 +210,8 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | `gitGraphPlus.autoRefresh`             | `true`        | 리포지토리 변경 감지 시 자동 새로고침                 |
 | `gitGraphPlus.timeout`                 | `60`          | Git 명령 중단 전 최대 대기 시간 (초)                  |
 | `gitGraphPlus.diffEncoding`           | `auto`        | UTF-8이 아닌 diff 내용을 표시할 인코딩 (예: `euc-kr`), `auto`는 `files.encoding`을 따름 |
+| `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | 커밋 행 더블클릭 시 Checkout (끄면 선택만 하고, Checkout은 context menu에 유지) |
+| `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | branch/tag badge 더블클릭 시 Checkout (끄면 badge도 일반 행 클릭처럼 동작) |
 | `gitGraphPlus.initialCommitCount`      | `200`         | 첫 렌더링/새로고침 시 로드할 커밋 수 (큰 리포지토리는 낮추면 빨라짐) |
 | `gitGraphPlus.loadMoreCommitCount`     | `50`          | **Load more commits** 클릭당 추가로 가져올 커밋 수    |
 | `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프 하단 근처로 스크롤하면 커밋을 자동으로 더 불러오기 |

@@ -591,6 +591,18 @@
             ],
             "markdownDescription": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting.",
             "order": 4
+          },
+          "gitGraphPlus.doubleClickCheckout.commitRow": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Check out a commit by double-clicking its row in the graph (its branch if it has one, otherwise a detached HEAD). Checkout stays available from the context menu when this is off.",
+            "order": 5
+          },
+          "gitGraphPlus.doubleClickCheckout.refBadge": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Check out a branch by double-clicking its badge in the graph (a remote badge whose branch is tracked locally offers a fast-forward instead). Checkout stays available from the context menu when this is off.",
+            "order": 6
           }
         }
       },

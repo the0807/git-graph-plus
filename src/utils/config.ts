@@ -68,6 +68,15 @@ export function readCommitDetailsDefaultTab(): CommitDetailsTab {
  * commits only the HEAD/local-branch reflogs remember (issue #64). Off by
  * default; anything but a boolean `true` counts as off.
  */
+/** gitGraphPlus.doubleClickCheckout.*: which graph double-clicks check out (both default on, #134). */
+export function readDoubleClickCheckout(): { commitRow: boolean; refBadge: boolean } {
+  const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
+  return {
+    commitRow: cfg.get<boolean>('doubleClickCheckout.commitRow', true) !== false,
+    refBadge: cfg.get<boolean>('doubleClickCheckout.refBadge', true) !== false,
+  };
+}
+
 /** gitGraphPlus.renderMarkdownInGraph: inline Markdown in graph subjects (default on). */
 export function readRenderMarkdownInGraph(): boolean {
   return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('renderMarkdownInGraph', true) !== false;

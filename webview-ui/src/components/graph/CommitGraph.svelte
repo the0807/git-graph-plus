@@ -239,7 +239,10 @@
       bisectStartGood = null;
     }
   });
-  let clickTimer: ReturnType<typeof setTimeout> | null = null;
+  // The row a plain single click just selected, so its double-click may check
+  // it out (#134). Clicks select at once; the second click of a double-click
+  // (MouseEvent.detail >= 2) is ignored instead of toggling the row off again.
+  let dblClickHash: string | null = null;
   // Open interactive-rebase modal; `base: null` = from the root commit (#129).
   let interactiveRebaseTarget = $state<{ base: string | null } | null>(null);
   // Mirror the locally-rendered interactive rebase overlay into modalStore so
@@ -848,6 +851,7 @@
   // Row click / double-click behaviour, shared by the commit rows and the pinned
   // meta overlay so clicking the author/date area behaves the same as the row.
   function handleRowClick(commit: typeof displayCommits[0], e?: MouseEvent) {
+    if (!e || e.detail <= 1) dblClickHash = null;
     if (bisectBadCommit && bisectBadCommit !== commit.hash) {
       const bad = bisectBadCommit;
       bisectBadCommit = null;
@@ -859,7 +863,6 @@
     // The uncommitted-changes row opens VS Code's Source Control view
     // (where the user stages/commits) instead of the in-graph detail panel.
     if (commit.hash === 'UNCOMMITTED') {
-      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
       uiStore.selectedCommitHash = null;
       vscode.postMessage({ type: 'openScmView' });
       return;
@@ -867,35 +870,37 @@
 
     // In multi-select mode, only modifier clicks change the set. Shift extends
     // the range, Ctrl/Cmd toggles membership. A plain click falls through to the
-    // debounced single-select below, which exits the mode and selects just this row.
+    // single-select below, which exits the mode and selects just this row.
     if (uiStore.multiSelectArmed && e && e.shiftKey) {
-      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
       uiStore.selectRange(commit.hash, displayCommits.map(c => c.hash));
       return;
     }
     if (uiStore.multiSelectArmed && e && (e.ctrlKey || e.metaKey)) {
-      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
       uiStore.toggleHash(commit.hash);
       return;
     }
     // Not armed: Ctrl/Cmd or Shift click promotes to multi-select directly.
     if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) {
-      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
       uiStore.modifierSelect(commit.hash, { range: e.shiftKey, orderedHashes: displayCommits.map(c => c.hash), fallbackAnchor: commitStore.headHash });
       return;
     }
-    // Plain click single-selects (debounced).
-    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; return; }
-    clickTimer = setTimeout(() => { clickTimer = null; selectCommit(commit.hash); }, 150);
+    // Plain click single-selects at once. The second click of a double-click
+    // leaves the selection alone, so the row stays selected for the checkout.
+    if (e && e.detail >= 2) return;
+    // A double-click in selection / compare mode never checks out.
+    const wasMultiSelect = uiStore.multiSelectArmed || uiStore.comparing;
+    selectCommit(commit.hash);
+    if (!wasMultiSelect) dblClickHash = commit.hash;
   }
 
   // Ref badges are label actions (double-click = checkout), not commit selection:
   // a plain click must not bubble to the row, or it selects the commit and opens
   // the bottom panel (and flashes it during a slower double-click, #117). Clicks
   // that mean something to the row still pass through: modifier clicks for
-  // multi-select, and picking the good commit while bisect waits for one.
+  // multi-select, and picking the good commit while bisect waits for one. With
+  // badge checkout off (#134) a badge is just part of the row, so clicks pass too.
   function handleRefBadgeClick(e: MouseEvent) {
-    if (bisectBadCommit || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!uiStore.dblClickCheckoutRefBadge || bisectBadCommit || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.stopPropagation();
   }
 
@@ -909,12 +914,17 @@
     hoveredHash = idx >= 0 && idx < displayCommits.length ? displayCommits[idx].hash : null;
   }
 
-  function handleRowDblClick(commit: typeof displayCommits[0]) {
-    if (commit.hash === 'UNCOMMITTED') return;
-    // In selection / compare mode a double-click is just two membership toggles —
-    // never a checkout.
-    if (uiStore.multiSelectArmed || uiStore.comparing) return;
-    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+  // `checkout` is false for a ref-badge double-click with badge checkout off:
+  // it only keeps the row selected.
+  function handleRowDblClick(commit: typeof displayCommits[0], checkout = uiStore.dblClickCheckoutCommitRow) {
+    // Only a double-click whose first click plainly selected this row counts:
+    // not the uncommitted row, bisect picks, modifier clicks or selection /
+    // compare mode (there a double-click is just two membership toggles).
+    if (dblClickHash !== commit.hash) return;
+    dblClickHash = null;
+    // The first click toggled an already-selected row off; select it back.
+    if (uiStore.selectedCommitHash !== commit.hash) selectCommit(commit.hash);
+    if (!checkout) return;
     const localRefs = commit.refs.filter(r => r.type === 'head' || r.type === 'branch');
     if (localRefs.length === 1) {
       doCheckout(localRefs[0].name, false, {}, true);
@@ -1912,6 +1922,7 @@
                       onclick={handleRefBadgeClick}
                       ondblclick={(e) => {
                         e.stopPropagation();
+                        if (!uiStore.dblClickCheckoutRefBadge) { handleRowDblClick(commit, false); return; }
                         doCheckout(ref.name, false, {}, true);
                       }}
                       role="button"
@@ -1947,10 +1958,11 @@
                     ondragleave={() => { if (dragOverBranch === ref.name) dragOverBranch = null; }}
                     ondrop={(e) => { if (ref.type === 'branch' || ref.type === 'head') onBranchDrop(e, ref.name); }}
                     ondragend={() => { dragSourceBranch = null; dragOverBranch = null; }}
-                    use:tooltip={t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name })}
+                    use:tooltip={uiStore.dblClickCheckoutRefBadge ? t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name }) : ''}
                     onclick={handleRefBadgeClick}
                     ondblclick={(e) => {
                       e.stopPropagation();
+                      if (!uiStore.dblClickCheckoutRefBadge) { handleRowDblClick(commit, false); return; }
                       if (ref.type === 'remote-branch') {
                         const trackingLocal = upstreamBranchMap.get(`${ref.remote}/${ref.name}`);
                         if (trackingLocal) {

@@ -5,7 +5,7 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readDoubleClickCheckout, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
@@ -316,6 +316,9 @@ export class MainPanel {
         }
         if (e.affectsConfiguration('gitGraphPlus.renderMarkdownInGraph')) {
           this.post({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } });
+        }
+        if (e.affectsConfiguration('gitGraphPlus.doubleClickCheckout')) {
+          this.post({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() });
         }
         if (e.affectsConfiguration('gitGraphPlus.avatars') || e.affectsConfiguration('gitGraphPlus.showAvatars')) {
           this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
@@ -701,6 +704,7 @@ export class MainPanel {
     this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
     this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
     this.post({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } });
+    this.post({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() });
     this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
     this.post({ type: 'setDateFormat', payload: readDateFormat() });
     this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });

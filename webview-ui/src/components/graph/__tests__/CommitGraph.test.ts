@@ -89,10 +89,20 @@ beforeEach(() => {
   uiStore.graphStyle = 'rounded';
   uiStore.autoLoadHistory = false;
   uiStore.loadMoreCount = 50;
+  uiStore.dblClickCheckoutCommitRow = true;
+  uiStore.dblClickCheckoutRefBadge = true;
   modalStore.closeAll();
 });
 
 afterEach(() => cleanup());
+
+// A real double-click: the browser sends two clicks (detail 1, then 2) before
+// the dblclick event.
+async function doubleClick(el: HTMLElement) {
+  await fireEvent.click(el, { detail: 1 });
+  await fireEvent.click(el, { detail: 2 });
+  await fireEvent.dblClick(el, { detail: 2 });
+}
 
 describe('CommitGraph smoke', () => {
   it('renders without crashing when commits are empty', () => {
@@ -967,7 +977,7 @@ describe('Checkout Commit context menu (#75)', () => {
     const { container } = render(CommitGraph, {});
     await tick();
     globalThis.__postedMessages = [];
-    await fireEvent.dblClick(container.querySelectorAll<HTMLElement>('.commit-row')[1]);
+    await doubleClick(container.querySelectorAll<HTMLElement>('.commit-row')[1]);
     await tick();
     await answerDirty(false);
     expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: HASH, pullAfter: false } }]);
@@ -1256,10 +1266,7 @@ describe('CommitGraph avatars', () => {
 describe('CommitGraph ref badge clicks (#117)', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 220));
 
-  // Earlier tests can leave the row-select debounce timer pending; drain it so
-  // these assertions observe only their own clicks.
-  beforeEach(async () => {
-    await settle();
+  beforeEach(() => {
     uiStore.exitMultiSelect();
     uiStore.selectedCommitHash = null;
   });
@@ -1329,6 +1336,86 @@ describe('CommitGraph ref badge clicks (#117)', () => {
       .map(m => m.data as { type?: string; payload?: { bad?: string; good?: string } })
       .find(m => m.type === 'bisectStart');
     expect(start?.payload).toEqual({ bad: 'h1', good: 'h2' });
+  });
+});
+
+describe('CommitGraph row clicks and double-click checkout (#134)', () => {
+  beforeEach(() => {
+    uiStore.exitMultiSelect();
+    uiStore.selectedCommitHash = null;
+    globalThis.__postedMessages = [];
+  });
+
+  function graphData() {
+    const head = makeCommit('h1', 'first', ['h2']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const older = makeCommit('h2', 'second');
+    older.refs = [{ type: 'branch', name: 'feature' }];
+    return makeGraphData([head, older]);
+  }
+
+  async function renderGraph() {
+    commitStore.setData(graphData());
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h1' }];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    globalThis.__postedMessages = [];
+    const rows = container.querySelectorAll<HTMLElement>('.commit-row');
+    const badge = Array.from(container.querySelectorAll<HTMLElement>('.ref-badge'))
+      .find(el => (el.textContent ?? '').includes('feature'))!;
+    return { container, rows, badge };
+  }
+
+  const checkedOut = () => globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'checkDirty');
+
+  it('a plain click selects the commit at once, with no delay', async () => {
+    const { rows } = await renderGraph();
+    await fireEvent.click(rows[1], { detail: 1 });
+    expect(uiStore.selectedCommitHash).toBe('h2');
+  });
+
+  it('a double-click checks out and leaves the commit selected', async () => {
+    const { rows } = await renderGraph();
+    await doubleClick(rows[1]);
+    expect(uiStore.selectedCommitHash).toBe('h2');
+    expect(checkedOut()).toBe(true);
+  });
+
+  it('a double-click on the already-selected commit keeps it selected', async () => {
+    const { rows } = await renderGraph();
+    await fireEvent.click(rows[1], { detail: 1 });
+    await doubleClick(rows[1]);
+    expect(uiStore.selectedCommitHash).toBe('h2');
+  });
+
+  it('with commit-row double-click checkout off, a double-click only selects', async () => {
+    uiStore.dblClickCheckoutCommitRow = false;
+    const { rows, badge } = await renderGraph();
+    await doubleClick(rows[1]);
+    expect(uiStore.selectedCommitHash).toBe('h2');
+    expect(checkedOut()).toBe(false);
+    // Badges are their own setting.
+    await doubleClick(badge);
+    expect(checkedOut()).toBe(true);
+  });
+
+  it('with ref-badge double-click checkout off, a badge acts as part of the row', async () => {
+    uiStore.dblClickCheckoutRefBadge = false;
+    const { rows, badge } = await renderGraph();
+    await doubleClick(badge);
+    expect(uiStore.selectedCommitHash).toBe('h2');
+    expect(checkedOut()).toBe(false);
+    // Rows are their own setting.
+    await doubleClick(rows[1]);
+    expect(checkedOut()).toBe(true);
+  });
+
+  it('a double-click in selection mode never checks out', async () => {
+    const { rows } = await renderGraph();
+    await fireEvent.click(rows[0], { ctrlKey: true });
+    expect(uiStore.multiSelectArmed).toBe(true);
+    await doubleClick(rows[1]);
+    expect(checkedOut()).toBe(false);
   });
 });
 

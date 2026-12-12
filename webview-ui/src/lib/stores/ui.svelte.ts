@@ -51,6 +51,9 @@ class UiStore {
   showSignatureStatus = $state(true);
   // Issue #133: mirrors gitGraphPlus.renderMarkdownInGraph (default on).
   renderMarkdownInGraph = $state(true);
+  // Issue #134: mirror gitGraphPlus.doubleClickCheckout.{commitRow,refBadge} (default on).
+  dblClickCheckoutCommitRow = $state(true);
+  dblClickCheckoutRefBadge = $state(true);
   interactiveRebaseMode = $state<InteractiveRebaseMode>('ui');
   // True while a file is selected in the commit-details panel. Owned (synced)
   // by CommitDetails; read by the global Esc handler so the first Esc deselects

@@ -190,6 +190,7 @@ export type ExtensionMessage =
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }
+  | { type: 'setDoubleClickCheckout'; payload: { commitRow: boolean; refBadge: boolean } }
   | { type: 'setAvatarMode'; payload: { mode: 'online' | 'local' | 'off' } }
   | { type: 'setDateFormat'; payload: { type: 'absolute' | 'relative'; format: 'default' | 'custom'; pattern: string; locale: string } }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }

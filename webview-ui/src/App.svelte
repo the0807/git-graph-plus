@@ -235,6 +235,10 @@ import AmendModal from './components/modals/AmendModal.svelte';
         case 'setRenderMarkdownInGraph':
           uiStore.renderMarkdownInGraph = msg.payload.enabled;
           break;
+        case 'setDoubleClickCheckout':
+          uiStore.dblClickCheckoutCommitRow = msg.payload.commitRow;
+          uiStore.dblClickCheckoutRefBadge = msg.payload.refBadge;
+          break;
         case 'setShowSignatureStatus':
           uiStore.showSignatureStatus = msg.payload.enabled;
           break;
