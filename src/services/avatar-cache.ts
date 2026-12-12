@@ -31,6 +31,21 @@ export const AVATAR_SIZE = 96;
 // generated avatar for people without a Gravatar).
 const DISK_SUFFIX = `-${AVATAR_SIZE}-v2`;
 
+// What goes on disk for someone with no avatar on the server: only that fact.
+// The generated avatar is drawn again on every read, so a new design of it
+// shows up at once instead of after the TTL, without a DISK_SUFFIX bump that
+// would also throw away every real Gravatar.
+const MISSING_MARKER = 'missing';
+
+/** The data URI for a disk cache entry. Older versions stored the generated
+ *  SVG itself; Gravatar and GitHub never serve SVG, so any SVG entry is read
+ *  as the missing marker and redrawn in the current design. */
+function fromDisk(content: string, normEmail: string): string {
+  return content === MISSING_MARKER || content.startsWith('data:image/svg+xml')
+    ? localAvatar(normEmail, AVATAR_SIZE)
+    : content;
+}
+
 // GitHub's private-email addresses (`12345+name@users.noreply.github.com`, or
 // the older `name@users.noreply.github.com`) never have a Gravatar; GitHub
 // serves the account's real avatar for them.
@@ -108,7 +123,7 @@ export class AvatarCache {
     if (diskFile) {
       try {
         const stat = await fs.stat(diskFile);
-        const dataUri = await fs.readFile(diskFile, 'utf8');
+        const dataUri = fromDisk(await fs.readFile(diskFile, 'utf8'), normEmail);
         if (Date.now() - stat.mtimeMs <= this.ttlMs) {
           this.remember(key, dataUri);
           return dataUri;
@@ -128,18 +143,19 @@ export class AvatarCache {
       return staleDataUri;
     }
 
-    // No avatar on the server: use the generated one. It goes to disk like a
-    // fetched avatar, so the server is asked again only once the TTL runs out
-    // (someone who signs up for Gravatar shows up within a day).
-    const dataUri = res === 'missing'
-      ? localAvatar(normEmail, AVATAR_SIZE)
+    // No avatar on the server: use the generated one. The marker goes to disk
+    // like a fetched avatar, so the server is asked again only once the TTL
+    // runs out (someone who signs up for Gravatar shows up within a day).
+    const onDisk = res === 'missing'
+      ? MISSING_MARKER
       : `data:${res.contentType || 'image/png'};base64,${res.data.toString('base64')}`;
+    const dataUri = fromDisk(onDisk, normEmail);
     this.remember(key, dataUri);
 
     if (diskFile && this.cacheDir) {
       try {
         await fs.mkdir(this.cacheDir, { recursive: true });
-        await fs.writeFile(diskFile, dataUri, 'utf8');
+        await fs.writeFile(diskFile, onDisk, 'utf8');
         await this.requestPrune();
       } catch {
         // best-effort disk cache; ignore write failures

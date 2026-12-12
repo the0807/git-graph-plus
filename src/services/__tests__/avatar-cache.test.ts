@@ -90,16 +90,35 @@ describe('AvatarCache', () => {
     expect(c2).toHaveLength(0); // served from disk, no fetch
   });
 
-  it('generates a local avatar when the server has none, and caches it on disk', async () => {
+  it('generates a local avatar when the server has none, and caches only that fact on disk', async () => {
     const calls: string[] = [];
     const missing: AvatarFetcher = async (url) => { calls.push(url); return 'missing'; };
 
     const uri = await new AvatarCache(tmpDir, missing).get('nobody@example.com');
     expect(uri).toBe(localAvatar('nobody@example.com', AVATAR_SIZE));
 
+    // The disk holds a marker, not the image, so a redesign shows up at once.
+    const [name] = await fs.readdir(tmpDir);
+    expect(await fs.readFile(path.join(tmpDir, name), 'utf8')).toBe('missing');
+
     // A fresh instance (new window) serves it from disk without asking again.
     expect(await new AvatarCache(tmpDir, missing).get('nobody@example.com')).toBe(uri);
     expect(calls).toHaveLength(1);
+  });
+
+  it('redraws a generated avatar that an older version stored as an SVG', async () => {
+    const { fetcher, calls } = makeFetcher();
+    const hash = createHash('md5').update('nobody@example.com').digest('hex');
+    await fs.writeFile(
+      path.join(tmpDir, `${hash}-${AVATAR_SIZE}-v2`),
+      'data:image/svg+xml;base64,T0xEIERFU0lHTg==',
+      'utf8',
+    );
+
+    const uri = await new AvatarCache(tmpDir, fetcher).get('nobody@example.com');
+
+    expect(uri).toBe(localAvatar('nobody@example.com', AVATAR_SIZE));
+    expect(calls).toHaveLength(0); // still a fresh entry: no network
   });
 
   it('ignores and prunes cache files written by an older version', async () => {
