@@ -2443,6 +2443,19 @@ export class GitService {
 
   // --- Reset & Discard ---
 
+  /**
+   * What `reset <ref>` would do to the current branch's history:
+   * `lost` = commits reachable from HEAD but not from ref (they leave the
+   * branch and survive only in the reflog), `isAncestor` = ref is in HEAD's
+   * history (a plain "undo the last N commits" reset).
+   */
+  async resetImpact(ref: string): Promise<{ lost: number; isAncestor: boolean }> {
+    this.assertSafeRef(ref, 'reset');
+    const raw = await this.exec(['rev-list', '--count', '--left-right', `HEAD...${ref}`, '--']);
+    const [lost, gained] = raw.trim().split(/\s+/).map(n => parseInt(n, 10));
+    return { lost: lost || 0, isAncestor: (gained || 0) === 0 };
+  }
+
   async reset(ref: string, mode: 'soft' | 'mixed' | 'hard'): Promise<void> {
     this.assertSafeRef(ref, 'reset');
     await this.exec(['reset', `--${mode}`, ref]);

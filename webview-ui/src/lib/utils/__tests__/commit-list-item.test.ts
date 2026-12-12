@@ -1,0 +1,44 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { commitStore } from '../../stores/commits.svelte';
+import { commitListItem } from '../commit-list-item';
+import type { Commit, CommitGraphData } from '../../types';
+
+const FULL = 'abcdef1234567890abcdef1234567890abcdef12';
+
+function data(): CommitGraphData {
+  const c: Commit = {
+    hash: FULL,
+    abbreviatedHash: 'abcdef1',
+    author: { name: 'Kim', email: 'k@x.com', date: '2026-03-04T10:00:00Z' },
+    committer: { name: 'Kim', email: 'k@x.com', date: '2026-03-04T10:00:00Z' },
+    subject: 'Fix login redirect',
+    body: '',
+    parents: [],
+    refs: [],
+  };
+  return {
+    commits: [c],
+    graph: [{ commit: c.hash, column: 0, color: '#63b0f4', parents: [] }],
+    paths: [],
+    links: [],
+    dots: [{ center: { x: 0, y: 0 }, color: 0, type: 'default' as const, localOnly: false, remoteTip: false }],
+    commitLeftMargin: [24],
+    hasMore: false,
+    currentLimit: 1000,
+  };
+}
+
+describe('commitListItem', () => {
+  beforeEach(() => { commitStore.setData(data()); });
+
+  it('builds the row for a loaded commit by full or abbreviated hash', () => {
+    const expected = { hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', date: '2026-03-04T10:00:00Z' };
+    expect(commitListItem(FULL)).toEqual(expected);
+    expect(commitListItem('abcdef1')).toEqual(expected);
+  });
+
+  it('returns null for a branch name or a commit that is not loaded', () => {
+    expect(commitListItem('main')).toBeNull();
+    expect(commitListItem('1234567')).toBeNull();
+  });
+});

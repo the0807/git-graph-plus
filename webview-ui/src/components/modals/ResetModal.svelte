@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+  import { getVsCodeApi } from '../../lib/vscode-api';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import { commitListItem } from '../../lib/utils/commit-list-item';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -23,9 +27,27 @@
   // remounts per open, so a fresh default is applied each time anyway.
   // svelte-ignore state_referenced_locally
   let resetMode = $state<'soft' | 'mixed' | 'hard'>(defaultMode);
+  const commitItem = $derived(commitListItem(hash));
+
+  // Commits of the current branch that resetting to a commit outside its
+  // history would drop (left only in the reflog). Asked of git, not counted
+  // from the loaded graph, so paging and filters can't skew it.
+  let lostCommits = $state(0);
+  onMount(() => {
+    const requestId = `reset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const handler = (event: MessageEvent) => {
+      if (event.data?.type !== 'resetImpact' || event.data.payload?.requestId !== requestId) return;
+      window.removeEventListener('message', handler);
+      const { lost, isAncestor } = event.data.payload as { lost: number; isAncestor: boolean };
+      lostCommits = isAncestor ? 0 : lost;
+    };
+    window.addEventListener('message', handler);
+    getVsCodeApi().postMessage({ type: 'getResetImpact', payload: { ref: hash, requestId } });
+    return () => window.removeEventListener('message', handler);
+  });
 </script>
 
-<Modal title={t('reset.modalTitle')} {onClose}>
+<Modal title={t('reset.modalTitle')} {onClose} wide={!!commitItem}>
   <p class="modal-desc">{t('reset.desc')}</p>
   <div class="modal-context-card">
     {#if branchName}
@@ -34,6 +56,7 @@
     {/if}
     <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(hash)}</span></span>
   </div>
+  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
   <div class="modal-form-group">
     <div class="modal-field-label">{t('reset.resetType')}</div>
     <ColorSelect
@@ -46,6 +69,12 @@
       onChange={(v) => { resetMode = v as typeof resetMode; }}
     />
   </div>
+  {#if lostCommits > 0}
+    <p class="modal-warning" role="alert">
+      <i class="codicon codicon-warning"></i>
+      <span>{t('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })}</span>
+    </p>
+  {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" onclick={() => { onConfirm(resetMode); onClose(); }}>

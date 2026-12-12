@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import { commitListItem } from '../../lib/utils/commit-list-item';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -81,7 +83,7 @@
   const target = $derived(targetParts(selectedRemote));
 </script>
 
-<Modal title={t('push.title')} {onClose}>
+<Modal title={t('push.title')} {onClose} wide={!!commit}>
   <p class="modal-desc">{commit ? t('push.descUpToCommit', { commit: commit.abbreviatedHash }) : t('push.desc')}</p>
   <div class="modal-context-card">
     {#if commit}
@@ -92,6 +94,10 @@
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text" use:fitPath={target.path}></span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
+  {#if commit}
+    {@const commitItem = commitListItem(commit.hash)}
+    <CommitList commits={[commitItem ?? { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject }]} />
+  {/if}
   {#if remotes.length > 1}
     <div class="modal-form-group">
       <div class="modal-field-label">{t('push.remote')}</div>

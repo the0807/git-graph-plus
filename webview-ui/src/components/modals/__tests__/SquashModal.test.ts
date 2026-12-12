@@ -99,4 +99,14 @@ describe('SquashModal', () => {
     const rebase = posted.find(p => p.type === 'interactiveRebase');
     expect(rebase!.payload.squashCount).toBe(chain.length);
   });
+
+  it('shows N commits → 1 commit in the context card, with no branch badge', () => {
+    const { container } = render(SquashModal, {
+      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
+    });
+    const card = container.querySelector('.modal-context-card')!;
+    expect(card.querySelector('.codicon-git-branch')).toBeNull();
+    expect(card.textContent).toContain(`${chain.length} commits`);
+    expect(card.textContent).toContain('1 commit');
+  });
 });

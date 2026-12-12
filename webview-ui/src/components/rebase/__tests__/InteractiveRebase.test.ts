@@ -256,16 +256,15 @@ describe('InteractiveRebase — submit', () => {
 });
 
 describe('InteractiveRebase — reordering', () => {
-  it('move-down on row 0 swaps it with row 1', async () => {
+  it('Shift+ArrowDown on row 0 swaps it with row 1', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
     await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
-    // Each row has [move up, move down] buttons. Click row-0's down button.
-    const moveBtns = container.querySelectorAll<HTMLButtonElement>('.move-btn');
-    await fireEvent.click(moveBtns[1]); // row 0, down
+    // Row 0 is selected on load.
+    await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     await waitFor(() => {
       const hashes = Array.from(container.querySelectorAll('.todo-hash')).map(h => h.textContent?.trim());
       expect(hashes).toEqual(['c2', 'c1']);
@@ -279,24 +278,22 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c2', subject: 'two' }),
     ]);
     await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
-    const moveBtns = container.querySelectorAll<HTMLButtonElement>('.move-btn');
-    await fireEvent.click(moveBtns[1]);
+    await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     await waitFor(() => {
       const start = container.querySelector<HTMLButtonElement>('button.primary')!;
       expect(start.disabled).toBe(false);
     });
   });
 
-  it('move-up on row 1 swaps it with row 0', async () => {
+  it('Shift+ArrowUp on row 1 swaps it with row 0', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
     await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
-    const moveBtns = container.querySelectorAll<HTMLButtonElement>('.move-btn');
-    // Each row has [up, down]; row 1's up button is at index 2
-    await fireEvent.click(moveBtns[2]);
+    await fireEvent.keyDown(window, { key: 'ArrowDown' }); // select row 1
+    await fireEvent.keyDown(window, { key: 'ArrowUp', shiftKey: true });
     await waitFor(() => {
       const hashes = Array.from(container.querySelectorAll('.todo-hash')).map(h => h.textContent?.trim());
       expect(hashes).toEqual(['c2', 'c1']);
@@ -318,6 +315,23 @@ describe('InteractiveRebase — reordering', () => {
       const hashes = Array.from(container.querySelectorAll('.todo-hash')).map(h => h.textContent?.trim());
       expect(hashes).toEqual(['c2', 'c1']);
     });
+    // The selection moved with the dragged row (c2, now row 0).
+    expect(container.querySelector('.todo-item.selected .todo-hash')?.textContent?.trim()).toBe('c2');
+  });
+
+  it('Shift+Arrow keeps the moved row selected', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+      commit({ hash: 'c3', subject: 'three' }),
+    ]);
+    await waitFor(() => container.querySelectorAll('.todo-item').length === 3);
+    await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
+    const order = [...container.querySelectorAll('.todo-hash')].map(n => n.textContent?.trim());
+    expect(order).toEqual(['c2', 'c3', 'c1']);
+    expect(container.querySelector('.todo-item.selected .todo-hash')?.textContent?.trim()).toBe('c1');
   });
 
   it('dragging a squash row to position 0 demotes it back to "pick"', async () => {
@@ -362,10 +376,8 @@ describe('InteractiveRebase — layout', () => {
     const { container } = render(InteractiveRebase, baseProps);
     deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
     await waitFor(() => container.querySelector('.todo-item'));
-    const modal = container.querySelector<HTMLDivElement>('.modal')!;
-    // happy-dom doesn't parse CSS min() into style.width, so assert on the
-    // inline style attribute the component sets.
-    expect(modal.getAttribute('style')).toContain('760');
+    // The wide size is a class on the dialog (Modal's `wide`).
+    expect(container.querySelector('.modal')!.classList.contains('modal--wide')).toBe(true);
   });
 });
 
@@ -601,8 +613,8 @@ describe('InteractiveRebase — autosquash', () => {
 
     // A non-native control still works after all that toggling (not frozen).
     // Currently arranged c1,c3,c2 with c2 last; move c2 up.
-    const moveBtns = container.querySelectorAll<HTMLButtonElement>('.move-btn');
-    await fireEvent.click(moveBtns[moveBtns.length - 2]); // last row, up
+    await fireEvent.mouseDown(container.querySelectorAll<HTMLElement>('.todo-item')[2]); // select last row
+    await fireEvent.keyDown(window, { key: 'ArrowUp', shiftKey: true });
     await waitFor(() => expect(order()).toEqual(['c1', 'c2', 'c3']));
   });
 

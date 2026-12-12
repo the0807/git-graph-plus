@@ -265,14 +265,15 @@ describe('CommitGraph smoke', () => {
       expect(labels.some(l => l.startsWith('cherry-pick commit'))).toBe(true);
     });
 
-    it('still offers them on the same commit when it is reachable', async () => {
+    it('still offers interactive rebase and bisect on the same commit when it is reachable', async () => {
       setup(false);
       const { container } = render(CommitGraph, {});
       await tick();
       const labels = await menuLabels(container, 1);
       expect(labels.some(l => l.startsWith('interactively rebase'))).toBe(true);
-      expect(labels.some(l => l.startsWith('revert commit'))).toBe(true);
       expect(labels.some(l => l.includes('bisect'))).toBe(true);
+      // Revert still not: h2 is off h1, not an ancestor of HEAD (h3).
+      expect(labels.some(l => l.startsWith('revert commit'))).toBe(false);
     });
   });
 
@@ -299,6 +300,99 @@ describe('CommitGraph smoke', () => {
     expect(modalStore.amend.hash).toBe('h2');
     expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'openScmView')).toBe(true);
     modalStore.closeAmend();
+  });
+
+  it('offers Revert Commit only for ancestors of HEAD, not for a commit on another branch', async () => {
+    const feature = makeCommit('f1', 'feature work', ['h1']);
+    feature.refs = [{ type: 'branch', name: 'feature' }];
+    const head = makeCommit('h2', 'latest', ['h1']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    commitStore.setData(makeGraphData([feature, head, makeCommit('h1', 'first')]));
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h2' },
+      { name: 'feature', current: false, ahead: 0, behind: 0, hash: 'f1' },
+    ];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const menuLabels = async (index: number) => {
+      await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[index], { clientX: 10, clientY: 10 });
+      await tick();
+      const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
+        .filter(el => el.children.length === 0)
+        .map(el => (el.textContent ?? '').trim());
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      await tick();
+      return labels;
+    };
+    expect(await menuLabels(0)).not.toContain('Revert Commit'); // f1, on feature only
+    expect(await menuLabels(2)).toContain('Revert Commit');     // h1, an ancestor of HEAD
+  });
+
+  describe('menu items that would do nothing on HEAD history', () => {
+    // feature (f1) is off h1; main (h2, HEAD) → h1, which also carries the merged branch `done`.
+    function setup() {
+      const feature = makeCommit('f1', 'feature work', ['h1']);
+      feature.refs = [{ type: 'branch', name: 'feature' }];
+      const head = makeCommit('h2', 'latest', ['h1']);
+      head.refs = [{ type: 'head', name: 'main' }];
+      const base = makeCommit('h1', 'first');
+      base.refs = [{ type: 'branch', name: 'done' }, { type: 'tag', name: 'v1' }];
+      commitStore.setData(makeGraphData([feature, head, base]));
+      branchStore.branches = [
+        { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h2' },
+        { name: 'feature', current: false, ahead: 0, behind: 0, hash: 'f1' },
+        { name: 'done', current: false, ahead: 0, behind: 0, hash: 'h1' },
+      ];
+    }
+    // Submenus render only when opened: `submenu` names the ref to open.
+    async function menuLabels(container: HTMLElement, index: number, submenu?: string) {
+      await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[index], { clientX: 10, clientY: 10 });
+      await tick();
+      if (submenu) {
+        const trigger = Array.from(container.querySelectorAll<HTMLElement>('.has-children'))
+          .find(el => (el.textContent ?? '').trim() === submenu)!;
+        await fireEvent.click(trigger);
+        await tick();
+        expect(container.querySelector('.submenu')).toBeTruthy();
+      }
+      return Array.from(container.querySelectorAll<HTMLElement>('*'))
+        .filter(el => el.children.length === 0)
+        .map(el => (el.textContent ?? '').trim());
+    }
+
+    it('HEAD: no Interactive Rebase to Here, no Cherry-Pick, no checkout/delete of the current branch', async () => {
+      setup();
+      const { container } = render(CommitGraph, {});
+      await tick();
+      const labels = await menuLabels(container, 1, 'main');
+      expect(labels.some(l => /^Interactively Rebase .* to Here$/.test(l))).toBe(false);
+      expect(labels).not.toContain('Cherry-Pick Commit');
+      expect(labels).not.toContain('Checkout');
+      expect(labels).not.toContain('Delete Branch');
+      expect(labels).toContain('Rename Branch');
+    });
+
+    it('an ancestor of HEAD: no Cherry-Pick and no Merge into the current branch', async () => {
+      setup();
+      const { container } = render(CommitGraph, {});
+      await tick();
+      const labels = await menuLabels(container, 2, 'done');
+      expect(labels).toContain('Checkout'); // the merged branch can still be checked out
+      expect(labels).not.toContain('Cherry-Pick Commit');
+      expect(labels.some(l => l.startsWith('Merge into'))).toBe(false);
+      expect(labels).toContain('Revert Commit');
+    });
+
+    it('a commit on another branch: Cherry-Pick and Merge are offered', async () => {
+      setup();
+      const { container } = render(CommitGraph, {});
+      await tick();
+      const labels = await menuLabels(container, 0, 'feature');
+      expect(labels).toContain('Delete Branch');
+      expect(labels.filter(l => l.startsWith('Merge into'))).toHaveLength(2); // submenu + body
+      expect(labels).toContain('Cherry-Pick Commit');
+      expect(labels.some(l => l.startsWith('Merge into'))).toBe(true);
+    });
   });
 
   it('right-clicking an older commit offers Create Amend Commit, prefilled, posting commitAmendFixup', async () => {
@@ -1379,6 +1473,17 @@ describe('CommitGraph row clicks and double-click checkout (#134)', () => {
     await doubleClick(rows[1]);
     expect(uiStore.selectedCommitHash).toBe('h2');
     expect(checkedOut()).toBe(true);
+  });
+
+  it('a double-click on the HEAD row or the checked-out branch badge does not check out', async () => {
+    const { container, rows } = await renderGraph();
+    await doubleClick(rows[0]);
+    expect(uiStore.selectedCommitHash).toBe('h1');
+    expect(checkedOut()).toBe(false);
+    const headBadge = Array.from(container.querySelectorAll<HTMLElement>('.ref-badge'))
+      .find(el => (el.textContent ?? '').includes('main'))!;
+    await doubleClick(headBadge);
+    expect(checkedOut()).toBe(false);
   });
 
   it('a double-click on the already-selected commit keeps it selected', async () => {

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import type { Commit } from '../../lib/types';
   import { buildDefaultSquashMessage, buildSquashTodos } from '../../lib/utils/squash';
@@ -53,20 +53,18 @@
   }
 </script>
 
-<Modal title={t('squash.title')} {onClose}>
+<Modal title={t('squash.title')} {onClose} wide>
   <p class="modal-desc">{t('squash.description', { count: String(chain.length) })}</p>
-
-  <div class="squash-commit-list">
-    {#each [...chain].reverse() as commit (commit.hash)}
-      <div class="squash-commit-row">
-        <span use:tooltip={commit.hash} class="modal-pill modal-pill--target">
-          <i class="codicon codicon-git-commit"></i>
-          <span class="modal-pill-text">{commit.abbreviatedHash}</span>
-        </span>
-        <span class="squash-commit-subject">{commit.subject}</span>
-      </div>
-    {/each}
+  <!-- N commits (source) → 1 commit (target). -->
+  <div class="modal-context-card">
+    <span class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCount', { count: String(chain.length) })}</span></span>
+    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <span class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCountOne')}</span></span>
   </div>
+
+  <CommitList commits={[...chain].reverse().map(c => ({
+    hash: c.hash, abbreviatedHash: c.abbreviatedHash, subject: c.subject, author: c.author.name, date: c.author.date,
+  }))} />
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="squash-message">{t('squash.message')}</label>
@@ -98,29 +96,6 @@
 </Modal>
 
 <style>
-  .squash-commit-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 9em;
-    overflow-y: auto;
-    margin-bottom: 12px;
-  }
-
-  .squash-commit-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .squash-commit-subject {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text-secondary);
-  }
-
   .squash-textarea {
     width: 100%;
     min-height: 9em;

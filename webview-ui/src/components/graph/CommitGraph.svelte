@@ -930,6 +930,9 @@
     // The first click toggled an already-selected row off; select it back.
     if (uiStore.selectedCommitHash !== commit.hash) selectCommit(commit.hash);
     if (!checkout) return;
+    // HEAD's own row is where we already are: nothing to check out (switch to
+    // another branch on it with its badge or the context menu instead).
+    if (commit.refs.some(r => r.type === 'head')) return;
     const localRefs = commit.refs.filter(r => r.type === 'head' || r.type === 'branch');
     if (localRefs.length === 1) {
       doCheckout(localRefs[0].name, false, {}, true);
@@ -1206,10 +1209,14 @@
           });
         }
       }
-      multiItems.push({
-        label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-        action: () => { cherryPickTargets = orderedOldestFirst; },
-      });
+      // Commits already in HEAD's history have nothing to apply, so a
+      // selection that includes any of them is not offered for cherry-pick.
+      if (!sel.some(h => currentBranchCommits.has(h))) {
+        multiItems.push({
+          label: t('graph.cherryPickCommits', { count: String(sel.length) }),
+          action: () => { cherryPickTargets = orderedOldestFirst; },
+        });
+      }
       multiItems.push({ separator: true, label: '', action: () => {} });
       multiItems.push({
         label: t('graph.cancelSelection'),
@@ -1236,9 +1243,18 @@
       return nameA.localeCompare(nameB);
     });
 
+    // Ancestors of HEAD (HEAD included): their changes are already in the
+    // current branch, so merge / cherry-pick / revert are offered only where
+    // they would do something.
+    const isOnCurrentBranch = currentBranchCommits.has(commit.hash);
+
     for (const ref of refs) {
+      // A detached HEAD is not a branch: no branch submenu for it.
+      if (ref.type === 'head' && head.detached) continue;
       if (ref.type === 'head' || ref.type === 'branch') {
         const branchName = ref.name;
+        // Checking out or deleting the checked-out branch is a no-op / refused.
+        const isCurrentRef = ref.type === 'head';
         const linkedWt = branchStore.worktrees.find(w => !w.isMain && w.branch === branchName);
 
         if (linkedWt) {
@@ -1248,11 +1264,11 @@
             icon: 'worktree',
             action: () => {},
             children: [
-              {
+              ...(isCurrentRef ? [] : [{
                 label: t('sidebar.checkout'),
                 action: () => doCheckout(branchName),
-              },
-              ...(branchName !== currentBranch ? [{
+              }]),
+              ...(branchName !== currentBranch && !isOnCurrentBranch ? [{
                 label: t('graph.mergeInto', { branch: currentBranch }),
                 action: () => { modalStore.openMerge(branchName, branchStore.currentBranch?.name ?? 'current branch'); },
               }] : []),
@@ -1266,11 +1282,11 @@
                 action: () => { modalStore.openRemoveWorktree(linkedWt.path, branchName); },
                 danger: true,
               },
-              {
+              ...(isCurrentRef ? [] : [{
                 label: t('graph.deleteBranch'),
                 action: () => { modalStore.openDeleteBranch(branchName); },
                 danger: true,
-              },
+              }]),
               { separator: true, label: '', action: () => {} },
               {
                 label: t('graph.copyBranchName'),
@@ -1285,15 +1301,15 @@
             icon: 'git-branch',
             action: () => {},
             children: [
-              {
+              ...(isCurrentRef ? [] : [{
                 label: t('sidebar.checkout'),
                 action: () => doCheckout(branchName),
-              },
+              }]),
               {
                 label: t('graph.createWorktree'),
                 action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branchName } }),
               },
-              ...(branchName !== currentBranch ? [{
+              ...(branchName !== currentBranch && !isOnCurrentBranch ? [{
                 label: t('graph.mergeInto', { branch: currentBranch }),
                 action: () => { modalStore.openMerge(branchName, branchStore.currentBranch?.name ?? 'current branch'); },
               }] : []),
@@ -1309,11 +1325,11 @@
                 label: t('graph.rename'),
                 action: () => { modalStore.openRenameBranch(branchName); },
               },
-              {
+              ...(isCurrentRef ? [] : [{
                 label: t('graph.deleteBranch'),
                 action: () => { modalStore.openDeleteBranch(branchName); },
                 danger: true,
-              },
+              }]),
               { separator: true, label: '', action: () => {} },
               {
                 label: t('graph.copyBranchName'),
@@ -1333,10 +1349,10 @@
               label: t('sidebar.checkout'),
               action: () => doCheckoutRemote(fullName, ref.name),
             },
-            {
+            ...(isOnCurrentBranch ? [] : [{
               label: t('graph.mergeInto', { branch: currentBranch }),
               action: () => { modalStore.openMerge(fullName, branchStore.currentBranch?.name ?? 'current branch'); },
-            },
+            }]),
             { separator: true, label: '', action: () => {} },
             {
               label: t('graph.deleteRemoteBranch'),
@@ -1361,10 +1377,10 @@
               label: t('graph.showTagDetails', { tag: ref.name }),
               action: () => vscode.postMessage({ type: 'showTagDetails', payload: { name: ref.name } }),
             },
-            {
+            ...(isOnCurrentBranch ? [] : [{
               label: t('graph.mergeInto', { branch: currentBranch }),
               action: () => { modalStore.openMerge(ref.name, branchStore.currentBranch?.name ?? 'current branch'); },
-            },
+            }]),
             {
               label: t('graph.pushTag', { tag: ref.name, remote: defaultRemote }),
               action: () => modalStore.openPushTag(ref.name, defaultRemote),
@@ -1444,7 +1460,7 @@
       // ── Branch / tag operations (merge, rebase, interactive rebase) ──
       const branchOps: MenuItem[] = [];
       const hasBranchOrTag = commit.refs.some(r => r.type === 'head' || r.type === 'branch' || r.type === 'remote-branch' || r.type === 'tag');
-      if (hasBranchOrTag) {
+      if (hasBranchOrTag && !isOnCurrentBranch) {
         const localRef  = commit.refs.find(r => r.type === 'head' || r.type === 'branch');
         const remoteRef = commit.refs.find(r => r.type === 'remote-branch');
         const tagRef    = commit.refs.find(r => r.type === 'tag');
@@ -1453,13 +1469,14 @@
           branchOps.push({ label: t('graph.mergeInto', { branch: currentBranch }), action: () => { modalStore.openMerge(mergeRef, branchStore.currentBranch?.name ?? 'current branch'); } });
         }
       }
-      const isOnCurrentBranch = currentBranchCommits.has(commit.hash);
       if (!isOnCurrentBranch) {
         branchOps.push({ label: t('graph.rebaseTo', { branch: currentBranch }), action: () => { rebaseTarget = commit.hash; showRebaseModal = true; } });
       }
       // A reflog-only commit (#64) is no ancestor of HEAD, so an interactive
       // rebase onto it would move the branch rather than edit its history.
-      if (!commit.unreachable) {
+      // HEAD itself has no commits above it to edit.
+      const isHeadCommit = commit.refs.some(r => r.type === 'head');
+      if (!commit.unreachable && !isHeadCommit) {
         branchOps.push({ label: t('graph.interactiveRebaseTo', { branch: currentBranch }), action: () => { openInteractiveRebase(commit.hash); } });
       }
       // "To Here" excludes the commit itself, so a root commit could never be
@@ -1471,7 +1488,7 @@
       if (branchOps.length > 0) groups.push(branchOps);
 
       // ── Push up to here / Reset ──
-      const isHead = commit.refs.some(r => r.type === 'head');
+      const isHead = isHeadCommit;
       const pushResetGroup: MenuItem[] = [];
       // Push up to here: any unpushed commit of the current branch. On HEAD that
       // is the whole branch, so it opens the plain Push (upstream/tags options
@@ -1526,15 +1543,18 @@
       if (modifyOps.length > 0) groups.push(modifyOps);
 
       // ── Commit operations ──
-      // Revert is left out for reflog-only commits (#64): their changes are not
-      // in the current branch, so there is nothing to revert.
+      // Revert is offered only for ancestors of HEAD: a commit on another
+      // branch (or a reflog-only one, #64) has changes that are not in the
+      // current branch, so there is nothing to revert.
       groups.push([
         {
           label: t('graph.checkoutCommit'),
           action: () => checkoutCommitDetachedHead(commit.hash),
         },
-        { label: t('graph.cherryPickCommit'), action: () => { cherryPickTargets = [commit.hash]; } },
-        ...(commit.unreachable ? [] : [
+        ...(isOnCurrentBranch ? [] : [
+          { label: t('graph.cherryPickCommit'), action: () => { cherryPickTargets = [commit.hash]; } },
+        ]),
+        ...(!isOnCurrentBranch ? [] : [
           { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
         ]),
       ]);
@@ -2037,13 +2057,14 @@
                       onclick={handleRefBadgeClick}
                       ondblclick={(e) => {
                         e.stopPropagation();
-                        if (!uiStore.dblClickCheckoutRefBadge) { handleRowDblClick(commit, false); return; }
+                        // The checked-out branch: already there, just select the row.
+                        if (!uiStore.dblClickCheckoutRefBadge || ref.type === 'head') { handleRowDblClick(commit, false); return; }
                         doCheckout(ref.name, false, {}, true);
                       }}
                       role="button"
                       tabindex={0}
                       onkeydown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (e.key === 'Enter' && ref.type !== 'head') {
                           doCheckout(ref.name, false, {}, true);
                         }
                       }}
@@ -2060,11 +2081,12 @@
                     data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
                     class:drag-over={dragOverBranch === ref.name && (ref.type === 'branch' || ref.type === 'head')}
                     onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') onBranchPointerDown(e, ref.name); }}
-                    use:tooltip={uiStore.dblClickCheckoutRefBadge ? t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name }) : ''}
+                    use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' ? t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name }) : ''}
                     onclick={handleRefBadgeClick}
                     ondblclick={(e) => {
                       e.stopPropagation();
-                      if (!uiStore.dblClickCheckoutRefBadge) { handleRowDblClick(commit, false); return; }
+                      // The checked-out branch (or detached HEAD): already there, just select the row.
+                      if (!uiStore.dblClickCheckoutRefBadge || ref.type === 'head') { handleRowDblClick(commit, false); return; }
                       if (ref.type === 'remote-branch') {
                         const trackingLocal = upstreamBranchMap.get(`${ref.remote}/${ref.name}`);
                         if (trackingLocal) {
@@ -2095,7 +2117,7 @@
                           }
                         } else if (ref.type === 'tag' || ref.type === 'stash') {
                           checkoutCommitDetachedHead(ref.type === 'stash' ? commit.hash : ref.name);
-                        } else {
+                        } else if (ref.type !== 'head') {
                           doCheckout(ref.name, false, {}, true);
                         }
                       }
@@ -2275,7 +2297,7 @@
   <CherryPickModal
     commits={cherryPickTargets.map(hash => {
       const c = commitStore.getCommit(hash);
-      return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '' };
+      return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '', author: c?.author.name, date: c?.author.date };
     })}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
     onClose={() => { cherryPickTargets = null; contextMenuHash = null; }}
@@ -2296,8 +2318,12 @@
 {/if}
 
 {#if showRevertModal}
+  {@const revertCommit = commitStore.getCommit(revertTarget)}
   <RevertModal
     commit={revertTarget}
+    subject={revertCommit?.subject}
+    author={revertCommit?.author.name}
+    date={revertCommit?.author.date}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
     onClose={() => { showRevertModal = false; contextMenuHash = null; }}
     onRevert={({ noCommit, pushAfter }) => { showRevertModal = false; contextMenuHash = null; vscode.postMessage({ type: 'revert', payload: { commit: revertTarget, noCommit, pushAfter } }); }}

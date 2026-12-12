@@ -134,20 +134,22 @@ describe('CherryPickModal', () => {
     expect(boxes[1]!.checked).toBe(true);
   });
 
-  it('single commit: card shows its short SHA → branch, and the list shows its subject', () => {
+  it('single commit: card shows "1 commit" → branch, and the list shows its SHA and subject', () => {
     const { container } = render(CherryPickModal, { commits: ONE, branch: 'main', onClose: vi.fn(), onCherryPick: vi.fn() });
     const card = container.querySelector('.modal-context-card')!;
-    expect(card.textContent).toContain('abc1234');
+    expect(card.textContent).toContain('1 commit');
+    expect(card.textContent).not.toContain('abc1234');
     expect(card.textContent).toContain('main');
+    expect(container.querySelector('.commit-list-hash')!.textContent).toBe('abc1234');
     expect(container.querySelector('.modal-desc')!.textContent).toBe('Apply the selected commit onto the current branch.');
-    expect(container.querySelector('.cp-commit-subject')!.textContent).toBe('Fix login redirect');
+    expect(container.querySelector('.commit-list-subject')!.textContent).toBe('Fix login redirect');
   });
 
   it('multiple commits: card shows the count, list shows each commit newest first, and all are predicted in order', () => {
     const { container } = render(CherryPickModal, { commits: TWO, branch: 'main', onClose: vi.fn(), onCherryPick: vi.fn() });
     expect(container.querySelector('.modal-context-card')!.textContent).toContain('2 commits');
     expect(container.querySelector('.modal-desc')!.textContent).toBe('Apply the selected commits onto the current branch.');
-    const subjects = Array.from(container.querySelectorAll('.cp-commit-subject')).map(el => el.textContent);
+    const subjects = Array.from(container.querySelectorAll('.commit-list-subject')).map(el => el.textContent);
     expect(subjects).toEqual(['Test search', 'Add search']);
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
     expect(posted.filter(p => p.type === 'predictCherryPickConflicts').at(-1)!.payload!.commits).toEqual(['aaaaaaa1', 'bbbbbbb2']);

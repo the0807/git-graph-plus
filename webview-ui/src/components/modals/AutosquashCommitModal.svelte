@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -21,6 +23,7 @@
   }
 
   let { mode, commit, subject, message, onClose, onConfirm }: Props = $props();
+  const commitItem = $derived(commitListItem(commit));
 
   const isAmend = $derived(mode === 'amend');
   // amend mode: the new message, prefilled with the target's current one.
@@ -74,7 +77,7 @@
   const confirmLabel = $derived(t('autosquash.button'));
 </script>
 
-<Modal {title} {onClose}>
+<Modal {title} {onClose} wide={!!commitItem}>
   <p class="modal-desc">{desc}</p>
   <div class="modal-context-card">
     <span use:tooltip={commit} class="modal-pill modal-pill--target">
@@ -82,6 +85,7 @@
       <span class="modal-pill-text">{shortenRef(commit)}</span>
     </span>
   </div>
+  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
 
   {#if isAmend}
     <div class="modal-form-group">

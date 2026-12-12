@@ -44,10 +44,13 @@ describe('RevertModal — payload', () => {
     expect(onRevert).toHaveBeenCalledWith({ noCommit: false, pushAfter: true });
   });
 
-  it('renders short commit hash and branch in the context card', () => {
-    const { container } = render(RevertModal, baseProps);
+  it('renders "1 commit" and the branch in the context card, and the commit in the list', () => {
+    const { container } = render(RevertModal, { ...baseProps, subject: 'Fix login redirect' });
+    expect(container.querySelector('.commit-list-hash')!.textContent).toBe('abcdef1');
+    expect(container.querySelector('.commit-list-subject')!.textContent).toBe('Fix login redirect');
     const text = container.querySelector('.modal-context-card')?.textContent ?? '';
-    expect(text).toContain('abcdef1');
+    expect(text).toContain('1 commit');
+    expect(text).not.toContain('abcdef1');
     expect(text).toContain('main');
   });
 

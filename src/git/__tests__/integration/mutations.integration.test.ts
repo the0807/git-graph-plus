@@ -441,6 +441,26 @@ describe('GitService integration — state mutations', () => {
     });
   });
 
+  describe('resetImpact', () => {
+    it('an ancestor of HEAD: counts the commits above it, isAncestor true', async () => {
+      const c1 = commit(repo.path, 'first');
+      commit(repo.path, 'second');
+      commit(repo.path, 'third');
+      expect(await svc.resetImpact(c1)).toEqual({ lost: 2, isAncestor: true });
+    });
+
+    it('a commit on another branch: counts HEAD-only commits, isAncestor false', async () => {
+      commit(repo.path, 'base');
+      const main = currentBranch(repo.path);
+      runGit(repo.path, ['checkout', '-b', 'other']);
+      const other = commit(repo.path, 'other work');
+      runGit(repo.path, ['checkout', main]);
+      commit(repo.path, 'main 1');
+      commit(repo.path, 'main 2');
+      expect(await svc.resetImpact(other)).toEqual({ lost: 2, isAncestor: false });
+    });
+  });
+
   describe('clean', () => {
     it('removes untracked files', async () => {
       commit(repo.path, 'init');

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
+  import CommitList from '../common/CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -10,12 +11,17 @@
 
   interface Props {
     commit: string;
+    /** Shown in the commit list under the card (like Cherry-pick). */
+    subject?: string;
+    author?: string;
+    date?: string;
     branch: string;
     onClose: () => void;
     onRevert: (options: { noCommit: boolean; pushAfter: boolean }) => void;
   }
 
-  let { commit, branch, onClose, onRevert }: Props = $props();
+  let { commit, subject = '', author, date, branch, onClose, onRevert }: Props = $props();
+  const listItems = $derived([{ hash: commit, abbreviatedHash: shortHash(commit), subject, author, date }]);
   let noCommit = $state(defaultsStore.current.revert.noCommit);
   let pushAfter = $state(defaultsStore.current.revert.pushAfter);
   let revertBtn: HTMLButtonElement | undefined = $state();
@@ -37,13 +43,15 @@
   });
 </script>
 
-<Modal title={t('revert.title')} {onClose}>
+<Modal title={t('revert.title')} {onClose} wide>
   <p class="modal-desc">{t('revert.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={commit} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(commit)}</span></span>
+    <!-- Same card as Cherry-pick: the count here, the SHA in the list below. -->
+    <span class="modal-pill modal-pill--danger"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCountOne')}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-    <span use:tooltip={branch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
+    <span use:tooltip={branch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
+  <CommitList commits={listItems} />
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={noCommit} />

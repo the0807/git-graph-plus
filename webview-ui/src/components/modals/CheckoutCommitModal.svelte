@@ -2,6 +2,8 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import { commitListItem } from '../../lib/utils/commit-list-item';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
   import { isCommitHash } from '../../lib/utils/git-ref';
@@ -24,6 +26,10 @@
 
   const selectableBranches = untrack(() => linkedBranches.filter(b => b !== currentBranch));
   let selectedBranch = $state(selectableBranches[0] ?? '');
+  // The detached case (no branch to pick) shows the commit as a CommitList row.
+  const commitItem = $derived(
+    selectableBranches.length === 0 && linkedRemoteBranches.length === 0 ? commitListItem(hash) : null,
+  );
 
   let dirty = $state(false);
   let dirtyOption = $state<'keep' | 'stash' | 'discard'>(defaultsStore.current.checkout.dirty);
@@ -55,7 +61,7 @@
   }
 </script>
 
-<Modal title={t('checkoutCommit.title')} {onClose}>
+<Modal title={t('checkoutCommit.title')} {onClose} wide={!!commitItem}>
   {#if selectableBranches.length > 1}
     <div class="modal-context-card">
       {#if currentBranch}
@@ -100,6 +106,7 @@
         <span class="modal-pill-text">{isHash ? shortHash(hash) : hash}</span>
       </span>
     </div>
+    {#if commitItem}<CommitList commits={[commitItem]} />{/if}
     <div class="modal-warning">
       <i class="codicon codicon-warning"></i>
       <span>{t('checkoutCommit.detachedWarning')}</span>

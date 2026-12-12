@@ -890,6 +890,13 @@ export class MainPanel {
           });
           break;
         }
+        case 'getResetImpact': {
+          // Best effort: on failure the modal simply shows no warning.
+          const impact = await this.gitService.resetImpact(message.payload.ref)
+            .catch(() => ({ lost: 0, isAncestor: true }));
+          this.post({ type: 'resetImpact', payload: { requestId: message.payload.requestId, ...impact } });
+          break;
+        }
         case 'checkDirty': {
           const dirty = await this.gitService.isDirty();
           this.post({ type: 'dirtyState', payload: { dirty, requestId: message.payload?.requestId } });

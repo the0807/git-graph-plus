@@ -49,7 +49,7 @@
   }
 </script>
 
-<Modal title={t('manageRemotes.title')} {onClose} width="min(640px, 92vw)">
+<Modal title={t('manageRemotes.title')} {onClose} wide>
   <p class="modal-desc">{t('manageRemotes.desc')}</p>
 
   {#if remotes.length === 0}

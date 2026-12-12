@@ -232,11 +232,12 @@ export const en: Record<string, string> = {
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
+  'rebase.desc': 'Rewrite the commits above the base: reorder, edit, squash or drop them.',
   'rebase.rootBase': 'root',
   'rebase.rootBaseTooltip': 'Rebase from the root commit (git rebase -i --root)',
   'rebase.loading': 'Loading commits',
   'rebase.noCommits': 'No commits to rebase',
-  'rebase.instructions': 'Drag or use arrows to reorder. Click action to change.',
+  'rebase.instructions': 'Drag or press Shift+↑/↓ to reorder. Click an action to change it.',
   'rebase.start': 'Start Rebase',
   'rebase.dropWarning': '{count} commit(s) will be dropped.',
   'rebase.action.pick': 'Use commit',
@@ -254,8 +255,6 @@ export const en: Record<string, string> = {
   'rebase.keyboardHint': 'Keyboard: ↑/↓ select · Shift+↑/↓ reorder · p/r/e/s/f/d set action · Ctrl/Cmd+Enter start',
   'rebase.dragToReorder': 'Drag to reorder',
   'rebase.clickToChangeAction': 'Click to change action',
-  'rebase.moveUp': 'Move up',
-  'rebase.moveDown': 'Move down',
   'rebase.cannotSquashFirst': 'Cannot squash/fixup the oldest commit',
   'rebase.autosquash': 'Autosquash',
   'rebase.autosquashHint': 'Arrange fixup!/squash!/amend! commits under their targets',
@@ -441,7 +440,6 @@ export const en: Record<string, string> = {
   'cherryPick.title': 'Cherry-Pick Commit',
   'cherryPick.desc': 'Apply the selected commit onto the current branch.',
   'cherryPick.descMultiple': 'Apply the selected commits onto the current branch.',
-  'cherryPick.commitCount': '{count} commits',
   'cherryPick.noCommit': 'Apply changes without committing',
   'cherryPick.pushAfter': 'Push the branch after cherry-picking',
   'cherryPick.checkingConflicts': 'Checking for cherry-pick conflicts',
@@ -514,6 +512,7 @@ export const en: Record<string, string> = {
   'reset.mixedOption': 'Mixed - Keep all changes unstaged',
   'reset.hardOption': 'Hard - Discard all changes',
   'reset.hardWarning': 'All uncommitted changes will be <span class="modal-emph modal-emph--danger">permanently lost</span>.',
+  'reset.lostCommitsWarning': "'{branch}' has {count} commit(s) that are not in this commit's history. They will leave the branch and can only be recovered from the reflog.",
   'reset.resetBtn': 'Reset',
 
   // Common labels
@@ -524,27 +523,27 @@ export const en: Record<string, string> = {
 
   // Delete branch confirmation
   'deleteBranch.title': 'Delete Branch',
-  'deleteBranch.confirm': 'Are you sure you want to delete branch <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name}</span></span>?',
+  'deleteBranch.confirm': 'Are you sure you want to delete this branch?',
   'deleteBranch.force': 'Force delete even if not fully merged (-D)',
   'deleteBranch.deleteRemote': 'Also delete remote branch',
   'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed.',
 
   // Delete tag confirmation
   'deleteTag.title': 'Delete Tag',
-  'deleteTag.confirm': 'Are you sure you want to delete tag <span class="modal-pill modal-pill--tag" title="{name}"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>?',
+  'deleteTag.confirm': 'Are you sure you want to delete this tag?',
   'deleteTag.deleteRemote': 'Also delete from all remotes',
 
   // Delete remote tag confirmation
   'deleteRemoteTag.title': 'Delete Remote Tag',
-  'deleteRemoteTag.confirm': 'Are you sure you want to delete tag <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span> from all remotes? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
+  'deleteRemoteTag.confirm': 'Are you sure you want to delete this tag from all remotes? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
 
   // Delete remote branch
   'deleteRemoteBranch.title': 'Delete Remote Branch',
-  'deleteRemoteBranch.confirm': 'Are you sure you want to delete branch <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name}</span></span> from the remote? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
+  'deleteRemoteBranch.confirm': 'Are you sure you want to delete this branch from the remote? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
 
   // Stash drop confirmation
   'stashDrop.title': 'Drop Stash',
-  'stashDrop.confirm': 'Are you sure you want to drop stash "{message}"? This cannot be undone.',
+  'stashDrop.confirm': 'Are you sure you want to drop this stash? This cannot be undone.',
 
   // Stash pop confirmation
   'stashApply.title': 'Apply Stash',
@@ -581,7 +580,7 @@ export const en: Record<string, string> = {
   'worktree.location': 'Location:',
   'worktree.add': 'Add Worktree',
   'worktree.removeTitle': 'Remove Worktree',
-  'worktree.removeConfirm': 'Are you sure you want to remove the worktree at "{path}"?',
+  'worktree.removeConfirm': 'Are you sure you want to remove this worktree?',
   'worktree.deleteBranch': 'Also delete branch "{name}"',
 
   // Conflict resolution
@@ -610,6 +609,8 @@ export const en: Record<string, string> = {
   'removeWorktree.deleteBranchWarning': 'The worktree\'s branch will also be <span class="modal-emph modal-emph--danger">deleted</span>.',
 
   // Common
+  'common.commitCount': '{count} commits',
+  'common.commitCountOne': '1 commit',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.closeEsc': 'Close (Esc)',

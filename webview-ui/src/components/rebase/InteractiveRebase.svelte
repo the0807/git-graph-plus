@@ -5,6 +5,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import type { Commit } from '../../lib/types';
   import Modal from '../common/Modal.svelte';
+  import CommitMeta from '../common/CommitMeta.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { applyAutosquash, hasAutosquashTargets } from '../../lib/autosquash';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
@@ -26,6 +27,9 @@
     hash: string;
     subject: string;
     body: string;
+    author?: string;
+    /** Author date (ISO string). */
+    date?: string;
     newMessage?: string;
     /** From an `amend!` commit: replaces the group's message (git `fixup -C`). */
     amendMessage?: string;
@@ -100,7 +104,14 @@
   function autoresize(node: HTMLTextAreaElement) {
     function resize() {
       node.style.height = 'auto';
-      node.style.height = node.scrollHeight + 'px';
+      // box-sizing is border-box, and scrollHeight leaves the border out: add
+      // it, or a single line is 2px short and shows a scrollbar.
+      const border = node.offsetHeight - node.clientHeight;
+      const wanted = node.scrollHeight + border;
+      node.style.height = wanted + 'px';
+      // Scroll only once the text outgrows max-height.
+      const max = parseFloat(getComputedStyle(node).maxHeight);
+      node.style.overflowY = Number.isFinite(max) && wanted > max ? 'auto' : 'hidden';
     }
     // Defer initial resize until after value binding is applied
     tick().then(resize);
@@ -203,6 +214,8 @@
           hash: c.hash,
           subject: c.subject,
           body: c.body,
+          author: c.author?.name,
+          date: c.author?.date,
         }));
         initialOrder = msg.payload.commits.map((c: Commit) => c.hash);
         // Snapshot for autosquash input / source-order restore (never rendered,
@@ -257,8 +270,10 @@
     guardFirstItem();
   }
 
+  // The selection follows the dragged row, as it does for Shift+↑/↓.
   function handleDragStart(index: number) {
     dragIndex = index;
+    selectedIndex = index;
   }
 
   function handleDragOver(e: DragEvent, index: number) {
@@ -268,6 +283,7 @@
     todos.splice(index, 0, item);
     todos = [...todos];
     dragIndex = index;
+    selectedIndex = index;
     guardFirstItem();
   }
 
@@ -361,19 +377,20 @@
   }
 </script>
 
-<Modal title={t('rebase.title')} {onClose} width="min(760px, 92vw)">
+<Modal title={t('rebase.title')} {onClose} wide fillBody>
   {#if loading}
     <div class="rebase-loading"><span class="spinner"></span> {t('rebase.loading')}</div>
   {:else if todos.length === 0}
     <div class="rebase-empty">{t('rebase.noCommits')}</div>
   {:else}
+    <p class="modal-desc">{t('rebase.desc')}</p>
     <div class="modal-context-card">
-      <span use:tooltip={branchName} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-      <span use:tooltip={base ?? t('rebase.rootBaseTooltip')} class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{base ? shortHash(base) : t('rebase.rootBase')}</span></span>
+      <span use:tooltip={base ?? t('rebase.rootBaseTooltip')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{base ? shortHash(base) : t('rebase.rootBase')}</span></span>
     </div>
     <div class="rebase-header">
-      <span class="rebase-count">{todos.length} commit{todos.length > 1 ? 's' : ''}</span>
+      <span class="rebase-count">{todos.length === 1 ? t('common.commitCountOne') : t('common.commitCount', { count: String(todos.length) })}</span>
       <span class="rebase-hint">{t('rebase.instructions')}</span>
       <span class="rebase-kbd-hint" use:tooltip={t('rebase.keyboardHint')}>
         <i class="codicon codicon-keyboard"></i>
@@ -457,15 +474,7 @@
                 <span class="action-inline-desc">{t(`rebase.action.${todo.action}`)}</span>
               {/if}
             {/if}
-          </div>
-
-          <div class="move-btns">
-            <button class="move-btn" disabled={index === 0} onclick={() => moveUp(index)} aria-label={t('rebase.moveUp')} use:tooltip={t('rebase.moveUp')}>
-              <i class="codicon codicon-chevron-up"></i>
-            </button>
-            <button class="move-btn" disabled={index === todos.length - 1} onclick={() => moveDown(index)} aria-label={t('rebase.moveDown')} use:tooltip={t('rebase.moveDown')}>
-              <i class="codicon codicon-chevron-down"></i>
-            </button>
+            <CommitMeta author={todo.author} date={todo.date} />
           </div>
         </div>
       {/each}
@@ -568,6 +577,12 @@
     font-size: 14px;
   }
 
+  /* The body is a flex column (no margin collapsing): keep the usual 6px gap
+     to the buttons that `.modal-warning + .form-actions` gives. */
+  .rebase-dirty-warning {
+    margin-bottom: 0;
+  }
+
   /* Same gap below the todo list as the context card leaves in other modals. */
   .rebase-autostash {
     margin-top: 14px;
@@ -659,19 +674,27 @@
     outline-offset: 1px;
   }
 
+  /* Takes whatever height the modal (max 80vh) has left, so only the list
+     scrolls; below ~4 rows the modal body scrolls instead. */
   .todo-list {
-    max-height: min(56vh, 560px);
+    flex-shrink: 1;
+    min-height: 120px;
     overflow-y: auto;
     border: 1px solid var(--border-color);
     border-radius: 6px;
   }
 
+  /* Same row rhythm as CommitList (Cherry-pick / Squash / Revert): 4px 10px
+     padding, ~26px rows. */
   .todo-item {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 8px;
+    gap: 8px;
+    padding: 4px 10px;
     border-bottom: 1px solid var(--border-color);
+    /* Every row reserves the squash group's 3px bar, so marking a group does
+       not shift its rows' content sideways. */
+    border-left: 3px solid transparent;
     font-size: inherit;
     transition: opacity 0.15s;
   }
@@ -729,25 +752,33 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 8px;
+    padding: 1px 8px;
+    line-height: 16px;
     border-radius: 4px;
     font-size: 10px;
     font-weight: 600;
     color: #fff;
     border: none;
     cursor: pointer;
-    min-width: 72px;
+    /* One fixed width (fits REWORD / SQUASH with icon and chevron) so the
+       SHA and subject start at the same x on every row. */
+    width: 96px;
+    justify-content: flex-start;
     text-transform: uppercase;
+  }
+
+  .action-badge .codicon {
+    font-size: 12px;
   }
 
   .action-badge:hover {
     filter: brightness(1.15);
   }
 
-  .action-chevron {
+  .action-badge .action-chevron {
     font-size: 10px;
     opacity: 0.7;
-    margin-left: 2px;
+    margin-left: auto;
   }
 
   .action-dropdown {
@@ -803,40 +834,6 @@
     min-width: 0;
   }
 
-  .move-btns {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    flex-shrink: 0;
-    opacity: 0;
-    transition: opacity 0.1s;
-  }
-
-  .todo-item:hover .move-btns {
-    opacity: 1;
-  }
-
-  .move-btn {
-    padding: 0 2px;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    font-size: 10px;
-    line-height: 1;
-    border-radius: 2px;
-  }
-
-  .move-btn:hover:not(:disabled) {
-    color: var(--text-primary);
-    background: var(--bg-hover);
-  }
-
-  .move-btn:disabled {
-    opacity: 0.2;
-    cursor: default;
-  }
-
   .rebase-warning {
     display: flex;
     align-items: center;
@@ -867,10 +864,15 @@
     margin-top: 12px;
   }
 
+  /* Baseline-aligned like CommitList: the 11px SHA / meta sit on the
+     subject's baseline instead of riding high. */
   .todo-content {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    align-items: baseline;
+    /* Same 18px line box as the action badge (16px + 2px padding), so the
+       centered badge and the text line up. */
+    line-height: 18px;
+    gap: 8px;
     flex: 1;
     min-width: 0;
   }
@@ -892,7 +894,7 @@
     font-family: inherit;
     line-height: 1.3;
     resize: none;
-    overflow-y: auto;
+    overflow-y: hidden; /* autoresize turns it on past max-height */
     outline: none;
   }
 
@@ -909,7 +911,7 @@
   }
 
   .todo-item.squash-target {
-    border-left: 3px solid var(--status-attention);
+    border-left-color: var(--status-attention);
     background: color-mix(in srgb, var(--status-attention) 4%, transparent);
   }
 
@@ -918,7 +920,7 @@
   }
 
   .todo-item.squash-member {
-    border-left: 3px solid var(--status-attention);
+    border-left-color: var(--status-attention);
     padding-left: 14px;
     background: color-mix(in srgb, var(--status-attention) 4%, transparent);
   }

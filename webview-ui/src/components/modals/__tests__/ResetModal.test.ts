@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import ResetModal from '../ResetModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
@@ -92,5 +93,36 @@ describe('ResetModal', () => {
     const { container } = render(ResetModal, { ...baseProps, onConfirm });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onConfirm).toHaveBeenCalledWith('hard');
+  });
+
+  describe('lost-commits warning', () => {
+    async function renderWithImpact(impact: { lost: number; isAncestor: boolean }) {
+      globalThis.__postedMessages = [];
+      const { container } = render(ResetModal, baseProps);
+      const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { ref: string; requestId: string } })
+        .find(m => m.type === 'getResetImpact')!;
+      expect(req.payload.ref).toBe('abcdef1234567890');
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'resetImpact', payload: { requestId: req.payload.requestId, ...impact } } }));
+      await tick();
+      return container;
+    }
+
+    it('warns when the target is outside the branch history', async () => {
+      const container = await renderWithImpact({ lost: 3, isAncestor: false });
+      const warning = container.querySelector('.modal-warning')!;
+      expect(warning.textContent).toContain("'main' has 3 commit(s)");
+    });
+
+    it('stays quiet for an ancestor (a plain undo of the last commits)', async () => {
+      const container = await renderWithImpact({ lost: 3, isAncestor: true });
+      expect(container.querySelector('.modal-warning')).toBeNull();
+    });
+
+    it('ignores a response for another request', async () => {
+      const { container } = render(ResetModal, baseProps);
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'resetImpact', payload: { requestId: 'other', lost: 5, isAncestor: false } } }));
+      await tick();
+      expect(container.querySelector('.modal-warning')).toBeNull();
+    });
   });
 });

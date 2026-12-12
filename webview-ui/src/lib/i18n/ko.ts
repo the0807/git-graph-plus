@@ -232,11 +232,12 @@ export const ko: Record<string, string> = {
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
+  'rebase.desc': 'base 위의 commit을 다시 씁니다: 순서 변경, 수정, squash, drop.',
   'rebase.rootBase': 'root',
   'rebase.rootBaseTooltip': 'root commit부터 rebase (git rebase -i --root)',
   'rebase.loading': 'Commit 로딩 중',
   'rebase.noCommits': 'Rebase할 commit이 없습니다',
-  'rebase.instructions': '드래그 또는 화살표로 순서 변경. 액션을 클릭하여 변경.',
+  'rebase.instructions': '드래그 또는 Shift+↑/↓로 순서 변경. 액션을 클릭하여 변경.',
   'rebase.start': 'Rebase 시작',
   'rebase.dropWarning': '{count}개 commit이 삭제됩니다.',
   'rebase.action.pick': '그대로 적용',
@@ -254,8 +255,6 @@ export const ko: Record<string, string> = {
   'rebase.keyboardHint': '키보드: ↑/↓ 선택 · Shift+↑/↓ 순서 변경 · p/r/e/s/f/d 액션 지정 · Ctrl/Cmd+Enter 시작',
   'rebase.dragToReorder': '드래그로 순서 변경',
   'rebase.clickToChangeAction': '클릭하여 action 변경',
-  'rebase.moveUp': '위로 이동',
-  'rebase.moveDown': '아래로 이동',
   'rebase.cannotSquashFirst': '가장 오래된 commit은 squash/fixup할 수 없습니다',
   'rebase.autosquash': 'Autosquash',
   'rebase.autosquashHint': 'fixup!/squash!/amend! 커밋을 대상 커밋 아래로 자동 배치',
@@ -441,7 +440,6 @@ export const ko: Record<string, string> = {
   'cherryPick.title': 'Commit Cherry-Pick',
   'cherryPick.desc': '선택한 commit을 현재 브랜치에 적용합니다.',
   'cherryPick.descMultiple': '선택한 commit을 현재 브랜치에 적용합니다.',
-  'cherryPick.commitCount': 'commit {count}개',
   'cherryPick.noCommit': 'Commit 없이 변경 사항만 적용',
   'cherryPick.pushAfter': 'Cherry-pick 후 브랜치 push',
   'cherryPick.checkingConflicts': 'Cherry-Pick 충돌 확인 중',
@@ -514,6 +512,7 @@ export const ko: Record<string, string> = {
   'reset.mixedOption': 'Mixed - 모든 변경 사항을 unstaged 상태로 유지',
   'reset.hardOption': 'Hard - 모든 변경 사항 삭제',
   'reset.hardWarning': '커밋되지 않은 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 손실</span>됩니다.',
+  'reset.lostCommitsWarning': "'{branch}'에는 이 commit의 히스토리에 없는 commit이 {count}개 있습니다. 이 commit들은 브랜치에서 빠지며 reflog로만 되찾을 수 있습니다.",
   'reset.resetBtn': 'Reset',
 
   // Common labels
@@ -524,27 +523,27 @@ export const ko: Record<string, string> = {
 
   // Delete branch confirmation
   'deleteBranch.title': '브랜치 삭제',
-  'deleteBranch.confirm': '브랜치 <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name}</span></span>을(를) 삭제하시겠습니까?',
+  'deleteBranch.confirm': '이 브랜치를 삭제하시겠습니까?',
   'deleteBranch.force': 'Merge되지 않은 브랜치도 강제 삭제 (-D)',
   'deleteBranch.deleteRemote': '리모트 브랜치도 함께 삭제',
   'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제됩니다.',
 
   // Delete tag confirmation
   'deleteTag.title': '태그 삭제',
-  'deleteTag.confirm': '태그 <span class="modal-pill modal-pill--tag" title="{name}"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>을(를) 삭제하시겠습니까?',
+  'deleteTag.confirm': '이 태그를 삭제하시겠습니까?',
   'deleteTag.deleteRemote': '모든 리모트에서도 삭제',
 
   // Delete remote tag confirmation
   'deleteRemoteTag.title': '리모트 태그 삭제',
-  'deleteRemoteTag.confirm': '모든 리모트에서 태그 <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>을(를) 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
+  'deleteRemoteTag.confirm': '모든 리모트에서 이 태그를 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
 
   // Delete remote branch
   'deleteRemoteBranch.title': '리모트 브랜치 삭제',
-  'deleteRemoteBranch.confirm': '리모트에서 브랜치 <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name}</span></span>을(를) 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
+  'deleteRemoteBranch.confirm': '리모트에서 이 브랜치를 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
 
   // Stash drop confirmation
   'stashDrop.title': 'Stash 삭제',
-  'stashDrop.confirm': 'Stash "{message}"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+  'stashDrop.confirm': '이 stash를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
 
   // Stash pop confirmation
   'stashApply.title': 'Stash Apply',
@@ -581,7 +580,7 @@ export const ko: Record<string, string> = {
   'worktree.location': '위치:',
   'worktree.add': 'Worktree 추가',
   'worktree.removeTitle': 'Worktree 삭제',
-  'worktree.removeConfirm': '"{path}"의 worktree를 삭제하시겠습니까?',
+  'worktree.removeConfirm': '이 worktree를 삭제하시겠습니까?',
   'worktree.deleteBranch': '연결된 브랜치 "{name}"도 함께 삭제',
 
   // Conflict resolution
@@ -610,6 +609,8 @@ export const ko: Record<string, string> = {
   'removeWorktree.deleteBranchWarning': '워크트리의 브랜치도 <span class="modal-emph modal-emph--danger">함께 삭제</span>됩니다.',
 
   // Common
+  'common.commitCount': 'commit {count}개',
+  'common.commitCountOne': 'commit 1개',
   'common.cancel': '취소',
   'common.close': '닫기',
   'common.closeEsc': '닫기 (Esc)',

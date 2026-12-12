@@ -8,11 +8,17 @@
     title: string;
     onClose: () => void;
     children: Snippet;
-    /** Override the default 480px dialog width (e.g. "min(760px, 92vw)"). */
-    width?: string;
+    /** The one wide size (760px) instead of the default 480px: modals that
+     *  list commits or other long rows. Only these two widths exist, so
+     *  modals stay consistent. */
+    wide?: boolean;
+    /** Lay the body out as a flex column so one child marked flex-shrink: 1
+     *  (e.g. a long list with its own scroll) takes the height left over,
+     *  instead of the list and the body both scrolling. */
+    fillBody?: boolean;
   }
 
-  let { title, onClose, children, width }: Props = $props();
+  let { title, onClose, children, wide = false, fillBody = false }: Props = $props();
   let dialogEl: HTMLDivElement | undefined = $state();
   let ready = $state(false);
   const titleId = $props.id();
@@ -101,13 +107,13 @@
     aria-modal="true"
     aria-labelledby={titleId}
     tabindex={-1}
-    style={width ? `--modal-width: ${width}` : undefined}
+    class:modal--wide={wide}
   >
     <div class="modal-header">
       <span class="modal-title" id={titleId}>{title}</span>
       <button class="modal-close" onclick={onClose} aria-label={t('common.close')} use:tooltip={t('common.closeEsc')}><i class="codicon codicon-close"></i></button>
     </div>
-    <div class="modal-body">
+    <div class="modal-body" class:modal-body--fill={fillBody}>
       {@render children()}
     </div>
   </div>
@@ -128,12 +134,16 @@
     background: var(--vscode-editorWidget-background, var(--bg-secondary));
     border: 1px solid rgba(128, 128, 128, 0.3);
     border-radius: 8px;
-    width: var(--modal-width, 480px);
+    width: 480px;
     max-height: 80vh;
     display: flex;
     flex-direction: column;
     box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
     outline: none;
+  }
+
+  .modal--wide {
+    width: min(760px, 92vw);
   }
 
   :global(body.vscode-light) .modal {
@@ -176,6 +186,16 @@
     overflow-y: auto;
     flex: 1;
     min-height: 0;
+  }
+
+  .modal-body--fill {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Low specificity so the child that should shrink can override it. */
+  :global(.modal-body--fill > *) {
+    flex-shrink: 0;
   }
 
   /* ── Shared modal classes (used by child modal components) ── */

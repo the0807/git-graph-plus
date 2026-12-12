@@ -232,11 +232,12 @@ export const zh: Record<string, string> = {
 
   // Interactive rebase
   'rebase.title': '交互式变基',
+  'rebase.desc': '重写基点之上的提交：调整顺序、编辑、squash 或 drop。',
   'rebase.rootBase': '根提交',
   'rebase.rootBaseTooltip': '从根提交开始变基 (git rebase -i --root)',
   'rebase.loading': '正在加载提交',
   'rebase.noCommits': '没有提交需要变基',
-  'rebase.instructions': '拖拽或使用箭头重新排序。点击操作进行更改。',
+  'rebase.instructions': '拖拽或按 Shift+↑/↓ 重新排序。点击操作进行更改。',
   'rebase.start': '开始变基',
   'rebase.dropWarning': '将丢弃 {count} 个提交。',
   'rebase.action.pick': '使用提交',
@@ -254,8 +255,6 @@ export const zh: Record<string, string> = {
   'rebase.keyboardHint': '键盘：↑/↓ 选择 · Shift+↑/↓ 重新排序 · p/r/e/s/f/d 设置操作 · Ctrl/Cmd+Enter 开始',
   'rebase.dragToReorder': '拖动以重新排序',
   'rebase.clickToChangeAction': '点击以更改 action',
-  'rebase.moveUp': '上移',
-  'rebase.moveDown': '下移',
   'rebase.cannotSquashFirst': '无法对最早的提交执行 squash/fixup',
   'rebase.autosquash': 'Autosquash',
   'rebase.autosquashHint': '将 fixup!/squash!/amend! 提交自动排列到目标提交下方',
@@ -441,7 +440,6 @@ export const zh: Record<string, string> = {
   'cherryPick.title': '遴选提交',
   'cherryPick.desc': '将选定的提交应用到当前分支。',
   'cherryPick.descMultiple': '将选定的提交应用到当前分支。',
-  'cherryPick.commitCount': '{count} 个提交',
   'cherryPick.noCommit': '应用更改但不提交',
   'cherryPick.pushAfter': 'Cherry-pick 后 push 分支',
   'cherryPick.checkingConflicts': '正在检查 Cherry-Pick 冲突',
@@ -514,6 +512,7 @@ export const zh: Record<string, string> = {
   'reset.mixedOption': '混合重置 - 保留所有更改但不暂存',
   'reset.hardOption': '硬重置 - 丢弃所有更改',
   'reset.hardWarning': '所有未提交的更改将<span class="modal-emph modal-emph--danger">永久丢失</span>。',
+  'reset.lostCommitsWarning': "'{branch}' 中有 {count} 个提交不在此提交的历史中。它们将从分支中移除，只能通过 reflog 找回。",
   'reset.resetBtn': '重置',
 
   // Common labels
@@ -524,27 +523,27 @@ export const zh: Record<string, string> = {
 
   // Delete branch confirmation
   'deleteBranch.title': '删除分支',
-  'deleteBranch.confirm': '确定要删除分支 <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name}</span></span> 吗？',
+  'deleteBranch.confirm': '确定要删除此分支吗？',
   'deleteBranch.force': '即使未完全合并也强制删除（-D）',
   'deleteBranch.deleteRemote': '同时删除远程分支',
   'deleteBranch.worktreeWarning': '关联的工作树“{name}”也将被移除。',
 
   // Delete tag confirmation
   'deleteTag.title': '删除标签',
-  'deleteTag.confirm': '确定要删除标签 <span class="modal-pill modal-pill--tag" title="{name}"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span> 吗？',
+  'deleteTag.confirm': '确定要删除此标签吗？',
   'deleteTag.deleteRemote': '同时从所有远程仓库删除',
 
   // Delete remote tag confirmation
   'deleteRemoteTag.title': '删除远程标签',
-  'deleteRemoteTag.confirm': '确定要从所有远程仓库删除标签 <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span> 吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
+  'deleteRemoteTag.confirm': '确定要从所有远程仓库删除此标签吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
 
   // Delete remote branch
   'deleteRemoteBranch.title': '删除远程分支',
-  'deleteRemoteBranch.confirm': '确定要从远程仓库删除分支 <span class="modal-pill modal-pill--danger" title="{name}"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name}</span></span> 吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
+  'deleteRemoteBranch.confirm': '确定要从远程仓库删除此分支吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
 
   // Stash drop confirmation
   'stashDrop.title': '删除储藏',
-  'stashDrop.confirm': '确定要删除储藏“{message}”吗？此操作无法撤销。',
+  'stashDrop.confirm': '确定要删除此储藏吗？此操作无法撤销。',
 
   // Stash pop confirmation
   'stashApply.title': '应用储藏',
@@ -581,7 +580,7 @@ export const zh: Record<string, string> = {
   'worktree.location': '位置：',
   'worktree.add': '添加工作树',
   'worktree.removeTitle': '移除工作树',
-  'worktree.removeConfirm': '确定要移除位于“{path}”的工作树吗？',
+  'worktree.removeConfirm': '确定要移除此工作树吗？',
   'worktree.deleteBranch': '同时删除分支“{name}”',
 
   // Conflict resolution
@@ -610,6 +609,8 @@ export const zh: Record<string, string> = {
   'removeWorktree.deleteBranchWarning': '工作树的分支也将<span class="modal-emph modal-emph--danger">一并删除</span>。',
 
   // Common
+  'common.commitCount': '{count} 个提交',
+  'common.commitCountOne': '1 个提交',
   'common.cancel': '取消',
   'common.close': '关闭',
   'common.closeEsc': '关闭 (Esc)',

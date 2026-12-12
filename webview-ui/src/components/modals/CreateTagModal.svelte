@@ -2,6 +2,8 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -24,6 +26,7 @@
   let push = $state(defaultsStore.current.createTag.push);
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(/^[0-9a-f]{7,40}$/i.test(startPoint));
+  const commitItem = $derived(commitListItem(startPoint));
   const tagExists = $derived(name.trim() !== '' && branchStore.tags.some(tag => tag.name === name.trim()));
   const refError = $derived(name.trim() !== '' ? validateGitRefName(name.trim()) : null);
 
@@ -36,13 +39,14 @@
   }
 </script>
 
-<Modal title={t('createTag.title')} {onClose}>
+<Modal title={t('createTag.title')} {onClose} wide={!!commitItem}>
   <p class="modal-desc">{t('createTag.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={isStartPointHash ? shortHash(startPoint) : startPoint} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
+  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
   {#if editableStartPoint}
     <div class="modal-form-group">
       <label class="modal-field-label" for="create-tag-target">{t('createTag.target')}</label>

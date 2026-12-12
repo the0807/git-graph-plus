@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -33,7 +34,10 @@
 </script>
 
 <Modal title={t('deleteBranch.title')} {onClose}>
-  <p class="modal-desc">{@html t('deleteBranch.confirm', { name: branchName })}</p>
+  <p class="modal-desc">{t('deleteBranch.confirm')}</p>
+  <div class="modal-context-card">
+    <span use:tooltip={branchName} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+  </div>
   <div class="modal-form-group">
     <label class="modal-checkbox modal-checkbox--danger">
       <input type="checkbox" bind:checked={force} />

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -17,6 +19,7 @@
   }
 
   let { hash, message, isPushed, onClose, onAmend }: Props = $props();
+  const commitItem = $derived(commitListItem(hash));
   let pushAfter = $state(defaultsStore.current.amend.pushAfter);
 
   // Independent options; "keep message" defaults on (message field read-only).
@@ -63,13 +66,14 @@
   }
 </script>
 
-<Modal title={t('amend.title')} {onClose}>
+<Modal title={t('amend.title')} {onClose} wide={!!commitItem}>
   <div class="modal-context-card">
     <span use:tooltip={hash} class="modal-pill modal-pill--target">
       <i class="codicon codicon-git-commit"></i>
       <span class="modal-pill-text">{shortenRef(hash)}</span>
     </span>
   </div>
+  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="amend-message">{t('amend.message')}</label>

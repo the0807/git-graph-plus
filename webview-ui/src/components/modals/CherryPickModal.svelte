@@ -2,12 +2,13 @@
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
+  import CommitList, { type CommitListItem } from '../common/CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
-  export interface CherryPickCommit { hash: string; abbreviatedHash: string; subject: string }
+  export type CherryPickCommit = CommitListItem;
 
   interface Props {
     /** Commits to apply, ordered oldest→newest (the order git replays them). */
@@ -58,29 +59,16 @@
   });
 </script>
 
-<Modal title={t('cherryPick.title')} {onClose}>
+<Modal title={t('cherryPick.title')} {onClose} wide>
   <p class="modal-desc">{commits.length > 1 ? t('cherryPick.descMultiple') : t('cherryPick.desc')}</p>
   <div class="modal-context-card">
-    {#if commits.length > 1}
-      <span class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('cherryPick.commitCount', { count: String(commits.length) })}</span></span>
-    {:else}
-      <span use:tooltip={commits[0]?.hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commits[0]?.abbreviatedHash}</span></span>
-    {/if}
+    <!-- Always the count, even for one commit: the list below names each SHA. -->
+    <span class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commits.length === 1 ? t('common.commitCountOne') : t('common.commitCount', { count: String(commits.length) })}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
-    <span use:tooltip={branch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
+    <span use:tooltip={branch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
-  <!-- Same list as the Squash modal: short SHA + subject, newest first. -->
-  <div class="cp-commit-list">
-    {#each displayCommits as c (c.hash)}
-      <div class="cp-commit-row">
-        <span use:tooltip={c.hash} class="modal-pill modal-pill--target">
-          <i class="codicon codicon-git-commit"></i>
-          <span class="modal-pill-text">{c.abbreviatedHash}</span>
-        </span>
-        <span class="cp-commit-subject" use:tooltip={c.subject}>{c.subject}</span>
-      </div>
-    {/each}
-  </div>
+  <!-- Same list as the Squash modal, newest first. -->
+  <CommitList commits={displayCommits} />
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={noCommit} />
@@ -116,26 +104,6 @@
 </Modal>
 
 <style>
-  .cp-commit-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 9em;
-    overflow-y: auto;
-    margin-bottom: 12px;
-  }
-  .cp-commit-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .cp-commit-subject {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text-secondary);
-  }
   .conflict-status {
     display: flex;
     align-items: center;

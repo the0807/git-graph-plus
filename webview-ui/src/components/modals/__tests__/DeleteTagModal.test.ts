@@ -11,9 +11,10 @@ beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
 
 describe('DeleteTagModal', () => {
-  it('renders the tag name in the description', () => {
+  it('renders the tag name in a danger pill, not inside the description HTML', () => {
     const { container } = render(DeleteTagModal, baseProps);
-    expect(container.querySelector('.modal-desc')?.innerHTML).toContain('v1.0');
+    expect(container.querySelector('.modal-context-card .modal-pill--danger')?.textContent).toContain('v1.0');
+    expect(container.querySelector('.modal-desc')?.innerHTML).not.toContain('v1.0');
   });
 
   it('passes deleteRemote=false by default', async () => {
