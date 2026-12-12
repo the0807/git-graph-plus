@@ -159,9 +159,30 @@ export function dateWidthSamples(
     const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
     return WIDE_RELATIVE.map(([n, unit]) => rtf.format(n, unit));
   }
-  return WIDE_DATES.map(d =>
-    format === 'custom'
-      ? formatPatternDate(d.toISOString(), pattern, locale)
-      : formatLocaleDate(d.toISOString(), locale),
-  );
+  if (format !== 'custom') {
+    return WIDE_DATES.map(d => formatLocaleDate(d.toISOString(), locale));
+  }
+  const dates = usesNames(pattern) ? everyMonthAndWeekday() : WIDE_DATES;
+  return [...new Set(dates.map(d => formatPatternDate(d.toISOString(), pattern, locale)))];
+}
+
+/** True if the pattern prints month or weekday names (`MMM`, `MMMM`, `ddd`, `dddd`). */
+function usesNames(pattern: string): boolean {
+  return /MMM|ddd/.test(pattern.replace(/\[[^\]]*\]/g, ''));
+}
+
+/**
+ * Which month or weekday name is longest depends on the language (German
+ * "Donnerstag", Polish "październik"), and a pattern can print both, so cover
+ * every month with every weekday (days 22-28 hold one of each), in the AM and
+ * the PM, with two-digit days and hours.
+ */
+function everyMonthAndWeekday(): Date[] {
+  const dates: Date[] = [];
+  for (let month = 0; month < 12; month++) {
+    for (let day = 22; day <= 28; day++) {
+      dates.push(new Date(2026, month, day, 10, 58, 58), new Date(2026, month, day, 22, 58, 58));
+    }
+  }
+  return dates;
 }

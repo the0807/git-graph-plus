@@ -118,6 +118,19 @@ describe('dateWidthSamples', () => {
     expect(dateWidthSamples('absolute', 'custom', 'MMMM', 'en-US')).toContain('September');
   });
 
+  it('custom name patterns cover every month and weekday of the language', () => {
+    expect(dateWidthSamples('absolute', 'custom', 'dddd', 'de')).toContain('Donnerstag');
+    expect(dateWidthSamples('absolute', 'custom', 'MMMM', 'pl')).toContain('październik');
+    // Both names in one string: the widest pair must be measured together.
+    expect(dateWidthSamples('absolute', 'custom', 'dddd MMMM', 'de')).toContain('Donnerstag September');
+  });
+
+  it('numeric custom patterns keep the short sample list', () => {
+    expect(dateWidthSamples('absolute', 'custom', 'YYYY-MM-DD HH:mm', 'en').length).toBeLessThanOrEqual(4);
+    // Bracketed literal text is not a name token.
+    expect(dateWidthSamples('absolute', 'custom', '[MMM] YYYY', 'en').length).toBeLessThanOrEqual(4);
+  });
+
   it('relative samples are narrower than full dates', () => {
     const longest = (xs: string[]) => Math.max(...xs.map(x => x.length));
     expect(longest(dateWidthSamples('relative', 'default', '', 'en')))

@@ -420,25 +420,28 @@
   let viewportWidth = $state(800);
 
   // The date column fits the widest date the current format/locale can produce
-  // (relative times are much narrower than a full date), measured in the row
-  // font. Falls back to 150px where text can't be measured.
+  // (relative times are much narrower than a full date). It is measured with a
+  // hidden .col-date element so font fallback (e.g. Hangul), tabular-nums and
+  // padding match the real cells exactly; canvas measureText ignores some of
+  // these and came up a few pixels short. Falls back to 150px where layout
+  // can't be measured.
   const DATE_COL_DEFAULT = 150;
   const DATE_COL_MIN = 60;
   const DATE_COL_MAX = 300;
-  const DATE_COL_PADDING = 20; // .col-date horizontal padding
+  let dateMeasureEl: HTMLDivElement | undefined = $state();
   let dateColWidth = $derived.by(() => {
     const samples = dateFormatStore.widthSamples();
-    if (!container) return DATE_COL_DEFAULT;
-    const ctx = document.createElement('canvas').getContext('2d');
-    if (!ctx) return DATE_COL_DEFAULT;
-    const style = getComputedStyle(container);
-    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const widest = Math.max(
-      ctx.measureText(t('graph.date')).width,
-      ...samples.map(s => ctx.measureText(s).width),
-    );
+    const el = dateMeasureEl;
+    if (!el) return DATE_COL_DEFAULT;
+    let widest = 0;
+    for (const text of [t('graph.date'), ...samples]) {
+      el.textContent = text;
+      widest = Math.max(widest, el.getBoundingClientRect().width);
+    }
+    el.textContent = '';
     if (!Number.isFinite(widest) || widest <= 0) return DATE_COL_DEFAULT;
-    return Math.min(DATE_COL_MAX, Math.max(DATE_COL_MIN, Math.ceil(widest) + DATE_COL_PADDING));
+    // +1 absorbs subpixel rounding between the measurement and the cells.
+    return Math.min(DATE_COL_MAX, Math.max(DATE_COL_MIN, Math.ceil(widest) + 1));
   });
 
   // Right-side columns (author + sha + date) and the minimum width we always
@@ -1785,6 +1788,7 @@
 }} />
 
 <div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={container} onscroll={handleScroll} style="--date-col-width: {dateColWidth}px;">
+  <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if commitStore.loading && !isSearchActive}
     <div class="loading"><span class="spinner"></span> {t('graph.loading')}</div>
   {:else if commitStore.notGitRepo}
@@ -2792,6 +2796,17 @@
     font-variant-numeric: tabular-nums;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* Off-screen twin of a date cell, used only to measure the column width. */
+  .col-date.date-measure {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: auto;
+    overflow: visible;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .col-hash {
