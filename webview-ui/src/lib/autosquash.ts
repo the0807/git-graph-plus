@@ -49,7 +49,7 @@ export function hasAutosquashTargets(todos: AutosquashTodo[]): boolean {
  * `amend! <subject>`) is carried as `amendMessage` so the rebase UI uses it as
  * the group's message, matching git's own `fixup -C` autosquash behaviour.
  */
-export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
+export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
   // Resolve each commit's "match key": the subject git would compare against.
   // For a prefix commit, that is the inner target subject; chaining
   // (`fixup! fixup! X`) collapses to the innermost subject so the whole chain
@@ -69,7 +69,7 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
   // *oldest* preceding commit with that subject — git keeps the first commit
   // per subject, so a later commit with a duplicate subject never becomes a
   // target.
-  const result: AutosquashTodo[] = [];
+  const result: T[] = [];
   // Index in `result` of the last todo belonging to each group key.
   const groupEnd = new Map<string, number>();
 
@@ -80,7 +80,7 @@ export function applyAutosquash(todos: AutosquashTodo[]): AutosquashTodo[] {
       const insertAfter = groupEnd.get(key);
       if (insertAfter !== undefined) {
         const amendMessage = parsed.kind === 'amend' ? todo.body?.trim() || undefined : undefined;
-        const placed: AutosquashTodo = {
+        const placed: T = {
           ...todo,
           action: parsed.kind === 'amend' ? 'fixup' : parsed.kind,
           newMessage: undefined,

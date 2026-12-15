@@ -92,7 +92,7 @@
   function rebuildTodos(on: boolean) {
     autosquashOn = on;
     todos = on
-      ? (applyAutosquash(originalTodos) as TodoEntry[])
+      ? applyAutosquash(originalTodos)
       : originalTodos.map(t => ({ ...t }));
   }
 

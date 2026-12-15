@@ -40,7 +40,7 @@
   onMount(() => {
     function handler(msg: ExtensionMessage) {
       if (msg?.type !== 'userDetailsData' || details) return;
-      details = msg.payload as UserDetails;
+      details = msg.payload;
       // Always open on local: changing every repository's identity should be
       // a deliberate switch to global, never the default a quick save hits.
       selectScope('local');

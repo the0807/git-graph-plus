@@ -332,7 +332,7 @@
 
     if (ctrl && isShortcutKey(e, 'f') && uiStore.viewMode === 'graph') {
       e.preventDefault();
-      const searchInput = document.querySelector('.search-input') as HTMLInputElement;
+      const searchInput = document.querySelector<HTMLInputElement>('.search-input');
       searchInput?.focus();
     }
 

@@ -37,7 +37,7 @@
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
       if (msg?.type === 'rebaseCommitsData' && msg.payload?.base === base) {
-        rebaseCommits = msg.payload.commits as Commit[];
+        rebaseCommits = msg.payload.commits;
       }
     }
     const stopListening = onHostMessage(handleMessage);
