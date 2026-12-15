@@ -10,6 +10,11 @@ const H = vi.hoisted(() => ({
   showErrorMessage: vi.fn(),
   showInformationMessage: vi.fn(),
   showWarningMessage: vi.fn(async (): Promise<string | undefined> => undefined),
+  executeCommand: vi.fn(),
+  currentPanel: undefined as { postRefresh: () => Promise<void> } | undefined,
+  resolveDefaultWorktreePath: vi.fn(async () => '/repo-wt'),
+  openRemoteInBrowser: vi.fn(async () => {}),
+  openStashInMultiDiff: vi.fn(async () => {}),
 }));
 
 vi.mock('vscode', () => ({
@@ -18,7 +23,7 @@ vi.mock('vscode', () => ({
       H.commands.set(id, fn);
       return { dispose() {} };
     },
-    executeCommand: vi.fn(),
+    executeCommand: H.executeCommand,
   },
   window: {
     showErrorMessage: H.showErrorMessage,
@@ -30,8 +35,15 @@ vi.mock('vscode', () => ({
 }));
 
 vi.mock('../../panels/MainPanel', () => ({
-  MainPanel: { showModalWithPanel: H.showModalWithPanel, revealInGraph: H.revealInGraph, currentPanel: undefined },
+  MainPanel: {
+    showModalWithPanel: H.showModalWithPanel,
+    revealInGraph: H.revealInGraph,
+    get currentPanel() { return H.currentPanel; },
+  },
 }));
+vi.mock('../../utils/worktree-path', () => ({ resolveDefaultWorktreePath: H.resolveDefaultWorktreePath }));
+vi.mock('../../utils/open-remote', () => ({ openRemoteInBrowser: H.openRemoteInBrowser }));
+vi.mock('../../utils/stash-multi-diff', () => ({ openStashInMultiDiff: H.openStashInMultiDiff }));
 
 import { registerSidebarCommands } from '../sidebar-commands';
 import { GitError } from '../../git/git-error';
@@ -44,6 +56,9 @@ const git = {
   stashApply: vi.fn(async () => {}),
   removeRemote: vi.fn(async () => {}),
   searchByHash: vi.fn(async (): Promise<{ hash: string } | null> => null),
+  pushTag: vi.fn(async () => {}),
+  pushAllTags: vi.fn(async () => {}),
+  worktreePrune: vi.fn(async () => {}),
 };
 const refreshSidebar = vi.fn();
 const extensionUri = { fsPath: '/ext' };
@@ -54,6 +69,7 @@ function run(id: string, ...args: unknown[]): Promise<unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  H.currentPanel = undefined;
   H.commands.clear();
   registerSidebarCommands({
     extensionUri: extensionUri as never,
@@ -103,5 +119,135 @@ describe('sidebar commands', () => {
     expect(H.revealInGraph).toHaveBeenCalledWith(extensionUri, '/repo', 'abc1234full');
     await run('gitGraphPlus.showRefInGraph', { hash: 'def5678' });
     expect(H.revealInGraph).toHaveBeenLastCalledWith(extensionUri, '/repo', 'def5678');
+  });
+});
+
+describe('sidebar commands that open a modal', () => {
+  const remoteBranch = { name: 'origin/feat/x', remote: 'origin' };
+  const stash = { index: 1, message: 'WIP on main', hash: 'aaa' };
+
+  it.each([
+    ['gitGraphPlus.fetch', undefined, { modal: 'fetch' }],
+    ['gitGraphPlus.pull', undefined, { modal: 'pull' }],
+    ['gitGraphPlus.push', undefined, { modal: 'push' }],
+    ['gitGraphPlus.publishBranch', undefined, { modal: 'push' }],
+    ['gitGraphPlus.createBranch', undefined, { modal: 'createBranch' }],
+    ['gitGraphPlus.stashSave', undefined, { modal: 'stashSave' }],
+    ['gitGraphPlus.createTag', undefined, { modal: 'createTag' }],
+    ['gitGraphPlus.manageRemotes', undefined, { modal: 'manageRemotes' }],
+    ['gitGraphPlus.checkoutRemoteBranch', { branch: remoteBranch },
+      { modal: 'checkoutRemote', remoteName: 'origin/feat/x', localName: 'feat/x' }],
+    ['gitGraphPlus.checkoutRemoteBranchExplicit', remoteBranch,
+      { modal: 'checkoutRemote', remoteName: 'origin/feat/x', localName: 'feat/x' }],
+    ['gitGraphPlus.deleteRemoteBranchExplicit', remoteBranch,
+      { modal: 'deleteRemoteBranch', remote: 'origin', name: 'feat/x' }],
+    ['gitGraphPlus.mergeBranch', { branch: { name: 'dev' } }, { modal: 'mergeBranch', branchName: 'dev' }],
+    ['gitGraphPlus.deleteBranch', { branch: { name: 'dev' } }, { modal: 'deleteBranch', branchName: 'dev' }],
+    ['gitGraphPlus.renameBranch', { branch: { name: 'dev' } }, { modal: 'renameBranch', branchName: 'dev' }],
+    ['gitGraphPlus.deleteTag', { tag: { name: 'v1' } }, { modal: 'deleteTag', tagName: 'v1' }],
+    ['gitGraphPlus.deleteRemoteTag', { tag: { name: 'v1' } }, { modal: 'deleteRemoteTag', tagName: 'v1' }],
+    ['gitGraphPlus.stashPop', { stash }, { modal: 'stashPop', index: 1, message: 'WIP on main' }],
+    ['gitGraphPlus.stashDrop', { stash }, { modal: 'stashDrop', index: 1, message: 'WIP on main' }],
+    ['gitGraphPlus.removeWorktree', { worktree: { path: '/wt', branch: 'dev' } },
+      { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
+  ])('%s opens its modal with the item\'s details', async (id, arg, payload) => {
+    await run(id, arg);
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, payload);
+  });
+
+  it.each([
+    'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch',
+    'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
+    'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop',
+    'gitGraphPlus.removeWorktree', 'gitGraphPlus.checkoutRemoteBranchExplicit',
+    'gitGraphPlus.deleteRemoteBranchExplicit',
+  ])('%s does nothing without a sidebar item (command palette)', async (id) => {
+    await run(id, undefined);
+    expect(H.showModalWithPanel).not.toHaveBeenCalled();
+  });
+
+  it('names an unlabeled stash by its ref in the pop and drop modals', async () => {
+    await run('gitGraphPlus.stashPop', { stash: { index: 3, message: '' } });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'stashPop', index: 3, message: 'stash@{3}' });
+    await run('gitGraphPlus.stashDrop', { stash: { index: 0, message: '' } });
+    expect(H.showModalWithPanel).toHaveBeenLastCalledWith(extensionUri, { modal: 'stashDrop', index: 0, message: 'stash@{0}' });
+  });
+
+  it('prefills the add-worktree modal with the default path for the active repo', async () => {
+    await run('gitGraphPlus.addWorktree');
+    expect(H.resolveDefaultWorktreePath).toHaveBeenCalledWith(git, '/repo');
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'addWorktree', defaultPath: '/repo-wt' });
+  });
+});
+
+describe('sidebar commands that run git directly', () => {
+  it('refresh reloads both the sidebar and the open graph', async () => {
+    const postRefresh = vi.fn(async () => {});
+    H.currentPanel = { postRefresh };
+    await run('gitGraphPlus.refresh');
+    expect(refreshSidebar).toHaveBeenCalled();
+    expect(postRefresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, () => expect(git.pushTag).toHaveBeenCalledWith('v1'), "Pushed tag 'v1'"],
+    ['gitGraphPlus.pushAllTags', undefined, () => expect(git.pushAllTags).toHaveBeenCalled(), 'Pushed all tags'],
+    ['gitGraphPlus.pruneWorktrees', undefined, () => expect(git.worktreePrune).toHaveBeenCalled(), 'Pruned stale worktrees'],
+  ])('%s runs git, refreshes the graph and confirms', async (id, arg, ran, message) => {
+    const postRefresh = vi.fn(async () => {});
+    H.currentPanel = { postRefresh };
+    await run(id, arg);
+    // runSidebarOp is not awaited by these commands; let it settle.
+    await vi.waitFor(() => expect(H.showInformationMessage).toHaveBeenCalledWith(message));
+    ran();
+    expect(refreshSidebar).toHaveBeenCalled();
+    expect(postRefresh).toHaveBeenCalled();
+  });
+
+  it('pushTag does nothing without a tag item', async () => {
+    await run('gitGraphPlus.pushTag', undefined);
+    expect(git.pushTag).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the short hash when resolving it fails', async () => {
+    git.searchByHash.mockRejectedValueOnce(new Error('bad object'));
+    await run('gitGraphPlus.showRefInGraph', { hash: 'abc1234' });
+    expect(H.revealInGraph).toHaveBeenCalledWith(extensionUri, '/repo', 'abc1234');
+  });
+
+  it('reveals a clicked stash in the graph', async () => {
+    await run('gitGraphPlus.showStashInGraph', { stash: { index: 0, hash: 'stashhash' } });
+    expect(H.revealInGraph).toHaveBeenCalledWith(extensionUri, '/repo', 'stashhash');
+    await run('gitGraphPlus.showStashInGraph', { stash: { index: 0 } });
+    expect(H.revealInGraph).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sidebar commands that hand off to other tools', () => {
+  it('opens a remote in the browser and reports a failure', async () => {
+    await run('gitGraphPlus.openRemoteInBrowser', { remote: { name: 'origin' } });
+    expect(H.openRemoteInBrowser).toHaveBeenCalledWith(git, 'origin');
+    H.openRemoteInBrowser.mockRejectedValueOnce(new Error('no web URL'));
+    await run('gitGraphPlus.openRemoteInBrowser', { remote: { name: 'origin' } });
+    expect(H.showErrorMessage).toHaveBeenCalledWith('no web URL');
+  });
+
+  it('opens a stash in the multi-diff editor only when it has a hash, and reports a failure', async () => {
+    await run('gitGraphPlus.openStashInMultiDiff', { stash: { index: 0 } });
+    expect(H.openStashInMultiDiff).not.toHaveBeenCalled();
+    const stash = { index: 0, message: 'WIP', hash: 'h1' };
+    H.openStashInMultiDiff.mockRejectedValueOnce(new Error('diff failed'));
+    await run('gitGraphPlus.openStashInMultiDiff', { stash });
+    expect(H.openStashInMultiDiff).toHaveBeenCalledWith(git, stash);
+    expect(H.showErrorMessage).toHaveBeenCalledWith('diff failed');
+  });
+
+  it('opens a worktree in a new window, or reveals it in the OS file manager', async () => {
+    await run('gitGraphPlus.openWorktree', { worktree: { path: '/wt' } });
+    expect(H.executeCommand).toHaveBeenCalledWith('vscode.openFolder', { fsPath: '/wt' }, { forceNewWindow: true });
+    await run('gitGraphPlus.openWorktreeInFileExplorer', { worktree: { path: '/wt' } });
+    expect(H.executeCommand).toHaveBeenLastCalledWith('revealFileInOS', { fsPath: '/wt' });
+    await run('gitGraphPlus.openWorktree', undefined);
+    expect(H.executeCommand).toHaveBeenCalledTimes(2);
   });
 });
