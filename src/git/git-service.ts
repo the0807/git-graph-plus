@@ -564,7 +564,15 @@ export class GitService {
    * - `binary`: latin1, one char per byte, for patches that are fed back to
    *   git and must round-trip byte-exact whatever the file's encoding.
    */
-  private exec(args: string[], options?: { stdin?: string | Buffer; timeout?: number; silent?: boolean; maxBufferBytes?: number; decode?: 'utf8' | 'content' | 'binary' }): Promise<string> {
+  private exec(args: string[], options?: {
+    stdin?: string | Buffer;
+    timeout?: number;
+    silent?: boolean;
+    maxBufferBytes?: number;
+    decode?: 'utf8' | 'content' | 'binary';
+    /** Extra environment for this command only, on top of spawnEnv(). */
+    env?: Record<string, string>;
+  }): Promise<string> {
     const startTime = Date.now();
     const command = `git ${args.join(' ')}`;
     const timeoutMs = options?.timeout ?? this.defaultTimeoutMs;
@@ -582,7 +590,7 @@ export class GitService {
     return new Promise((resolve, reject) => {
       const proc = spawn(getGitBinaryPath(), spawnArgs, {
         cwd: this.repoPath,
-        env: this.spawnEnv(),
+        env: this.spawnEnv(options?.env),
       });
 
       const recordActivity = (success: boolean) => {
@@ -2179,55 +2187,28 @@ export class GitService {
       // is passed via env var rather than spliced into the command string so
       // that cmd.exe / sh expansion handles repo paths containing &, |, (, ),
       // ^, etc. safely without manual escaping.
-      await new Promise<void>((resolve, reject) => {
-        // Same environment as every other git call (askpass included, for
-        // hooks that reach a remote), plus the todo overlay.
-        const proc = spawn(getGitBinaryPath(), rebaseArgs, {
-          cwd: this.repoPath,
-          env: this.spawnEnv({
-            GHG_TODO_FILE: todoFile,
-            GIT_SEQUENCE_EDITOR: `cp -- "$GHG_TODO_FILE"`,
-          }),
+      try {
+        await this.exec(rebaseArgs, {
+          env: { GHG_TODO_FILE: todoFile, GIT_SEQUENCE_EDITOR: `cp -- "$GHG_TODO_FILE"` },
+          // A hook or `exec` line that waits for input would otherwise keep the
+          // UI busy forever. Long rebases are legitimate, so allow at least the
+          // network-operation budget.
+          timeout: Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS),
         });
-
-        // A hook or `exec` line that waits for input would otherwise keep this
-        // promise (and the UI's busy state) pending forever. Long rebases are
-        // legitimate, so allow at least the network-operation budget.
-        let settled = false;
-        const timeoutMs = Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS);
-        const timer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          try { proc.kill('SIGTERM'); } catch { /* already dead */ }
-          reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, rebaseArgs));
-        }, timeoutMs);
-
-        let stderr = '';
-        proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
-        proc.on('close', (code) => {
-          clearTimeout(timer);
-          if (settled) return;
-          settled = true;
-          if (code === 0) { resolve(); return; }
-          // git rebase -i exits non-zero when it intentionally pauses for an `edit`
-          // step or a conflict. In both cases `.git/rebase-merge` (or rebase-apply)
-          // remains on disk and the UI banner will guide the user to continue / abort.
-          // Treat that as a successful "paused" outcome instead of throwing, which
-          // would surface a redundant error dialog on top of the banner.
-          const gitDir = this.gitDir();
-          const paused =
-            existsSync(join(gitDir, 'rebase-merge')) ||
-            existsSync(join(gitDir, 'rebase-apply'));
-          if (paused) { resolve(); return; }
-          reject(new GitError(stderr, code, rebaseArgs));
-        });
-        proc.on('error', (err) => {
-          clearTimeout(timer);
-          if (settled) return;
-          settled = true;
-          reject(new GitError(err.message, null, rebaseArgs));
-        });
-      });
+      } catch (err) {
+        // git rebase -i exits non-zero when it intentionally pauses for an `edit`
+        // step or a conflict. In both cases `.git/rebase-merge` (or rebase-apply)
+        // remains on disk and the UI banner will guide the user to continue / abort.
+        // Treat that as a successful "paused" outcome instead of throwing, which
+        // would surface a redundant error dialog on top of the banner. A timeout
+        // or spawn failure (no exit code) is still an error.
+        if (!(err instanceof GitError) || err.exitCode === null) throw err;
+        const gitDir = this.gitDir();
+        const paused =
+          existsSync(join(gitDir, 'rebase-merge')) ||
+          existsSync(join(gitDir, 'rebase-apply'));
+        if (!paused) throw err;
+      }
     } finally {
       // Best effort: a leftover temp file is harmless and may already be gone.
       await unlink(todoFile).catch(() => {});

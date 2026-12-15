@@ -754,6 +754,8 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       // git log is reverse-chrono, so newest first
       expect(subjects[0]).toBe('commit A');
       expect(subjects[1]).toBe('commit B');
+      // It runs through exec() like every other command, so it is logged.
+      expect(svc.getActivityLog()[0]).toMatchObject({ command: `git rebase -i ${base}`, success: true });
     });
 
     it('drops commits marked drop', async () => {
