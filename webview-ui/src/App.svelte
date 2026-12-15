@@ -88,6 +88,19 @@ import AmendModal from './components/modals/AmendModal.svelte';
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict
   // or an error) instead of assuming success on click.
+  const CONFLICT_OP_KEYS: Record<string, string> = {
+    merge: 'conflict.op.merge',
+    rebase: 'conflict.op.rebase',
+    revert: 'conflict.op.revert',
+    'cherry-pick': 'conflict.op.cherryPick',
+  };
+
+  /** The localized name of a paused operation; an unknown one shows as-is. */
+  function conflictOpLabel(operation: string): string {
+    const key = CONFLICT_OP_KEYS[operation];
+    return key ? t(key) : operation;
+  }
+
   let pendingOp = $state<{ kind: 'continue' | 'abort'; operation: string } | null>(null);
 
   function runOperation(kind: 'continue' | 'abort', operation: string) {
@@ -258,7 +271,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
             vscode.postMessage({ type: 'showNotification', payload: { message: t('copiedToClipboard') } });
           }
           if (msg.payload.operation === 'continue' && pendingOp?.kind === 'continue' && msg.payload.success) {
-            vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: t(`conflict.op.${pendingOp.operation}`) }) } });
+            vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: conflictOpLabel(pendingOp.operation) }) } });
           }
           pendingOp = null;
           rebasePaused = false;
@@ -535,7 +548,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
         <div class="conflict-info">
           <i class="codicon codicon-warning conflict-icon"></i>
           <span class="conflict-title">
-            <strong>{t('conflict.banner.title', { operation: t(`conflict.op.${conflict.operation}`) })}</strong>
+            <strong>{t('conflict.banner.title', { operation: conflictOpLabel(conflict.operation) })}</strong>
           </span>
           <span class="conflict-count">{t('conflict.banner.resolved', { resolved: conflict.files.filter(f => f.resolved).length, total: conflict.files.length })}</span>
         </div>

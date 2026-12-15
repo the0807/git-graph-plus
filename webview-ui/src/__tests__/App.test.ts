@@ -276,6 +276,14 @@ describe('App — message handling', () => {
     });
   });
 
+  it('names a cherry-pick conflict in the banner (the host sends cherry-pick)', async () => {
+    const { container } = render(App);
+    postMsg('conflictData', { operation: 'cherry-pick', files: [{ path: 'a.ts', resolved: false }] });
+    await waitFor(() => {
+      expect(container.querySelector('.conflict-banner')?.textContent).toContain('Cherry-Pick Conflict');
+    });
+  });
+
   it('conflict keeps the search bar visible (issue #69)', async () => {
     const { container } = render(App);
     await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
