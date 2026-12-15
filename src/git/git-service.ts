@@ -13,7 +13,8 @@ import { isCredentialFailure } from './git-error-formatter';
 import { GitError } from './git-error';
 import { GitFlow } from './git-flow';
 import { GitLfs } from './git-lfs';
-import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, mapSignatureStatus, parseBisectCulprit } from './git-parser';
+import { GitBisect } from './git-bisect';
+import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
 import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, ConflictPrediction } from './types';
@@ -2791,69 +2792,24 @@ export class GitService {
     }
   }
 
-  // --- Bisect ---
-
-  async bisectStart(bad?: string, good?: string): Promise<string> {
-    const args = ['bisect', 'start'];
-    if (bad) { this.assertSafeRef(bad, 'bisect start'); args.push(bad); }
-    if (good) { this.assertSafeRef(good, 'bisect start'); args.push(good); }
-    return this.exec(args);
+  // --- Bisect (see GitBisect) ---
+  private bisectInstance: GitBisect | null = null;
+  private get bisect(): GitBisect {
+    // Calls go through `this` so a test that stubs exec on this instance reaches it.
+    return this.bisectInstance ??= new GitBisect({
+      exec: (args) => this.exec(args),
+      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
+      gitDir: () => this.gitDir(),
+    });
   }
 
-  async bisectGood(ref?: string): Promise<string> {
-    const args = ['bisect', 'good'];
-    if (ref) { this.assertSafeRef(ref, 'bisect good'); args.push(ref); }
-    return this.exec(args);
-  }
-
-  async bisectBad(ref?: string): Promise<string> {
-    const args = ['bisect', 'bad'];
-    if (ref) { this.assertSafeRef(ref, 'bisect bad'); args.push(ref); }
-    return this.exec(args);
-  }
-
-  async bisectSkip(): Promise<string> {
-    return this.exec(['bisect', 'skip']);
-  }
-
-  async bisectReset(): Promise<string> {
-    return this.exec(['bisect', 'reset']);
-  }
-
-  async bisectLog(): Promise<string> {
-    return this.exec(['bisect', 'log']);
-  }
-
-  /**
-   * The bisect banner's message, read from the repository itself so a bisect
-   * started, advanced or reset in a terminal shows the same way as one driven
-   * from the UI. Mirrors what `git bisect good/bad` print (the banner parses
-   * that text): `Bisecting: N revisions left to test after this (roughly K
-   * steps)` + `[<sha>] <subject>`, or `<sha> is the first bad commit`.
-   * `null` when no bisect is in progress.
-   */
-  async bisectStatus(): Promise<string | null> {
-    // Per-worktree state: BISECT_START lives in the worktree's own gitdir.
-    if (!existsSync(join(this.gitDir(), 'BISECT_START'))) return null;
-
-    const log = await this.exec(['bisect', 'log']).catch(() => '');
-    const found = parseBisectCulprit(log);
-    if (found) return `${found.sha} is the first bad commit\ncommit ${found.sha}\n\n    ${found.subject}`;
-
-    const refs = (await this.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/'])).split('\n').filter(Boolean);
-    const goods = refs.filter((r) => r.startsWith('refs/bisect/good-'));
-    if (!refs.includes('refs/bisect/bad') || goods.length === 0) {
-      return 'Bisecting: waiting for both good and bad commits';
-    }
-    const vars = await this.exec(['rev-list', '--bisect-vars', 'refs/bisect/bad', '--not', ...goods]);
-    const nr = Number(vars.match(/^bisect_nr=(\d+)/m)?.[1] ?? 0);
-    const steps = Number(vars.match(/^bisect_steps=(\d+)/m)?.[1] ?? 0);
-    const current = (await this.exec(['log', '-1', '--format=%H %s', 'HEAD'])).trim();
-    const space = current.indexOf(' ');
-    const sha = space < 0 ? current : current.slice(0, space);
-    const subject = space < 0 ? '' : current.slice(space + 1);
-    return `Bisecting: ${nr} ${nr === 1 ? 'revision' : 'revisions'} left to test after this (roughly ${steps} ${steps === 1 ? 'step' : 'steps'})\n[${sha}] ${subject}`;
-  }
+  bisectStart(bad?: string, good?: string): Promise<string> { return this.bisect.start(bad, good); }
+  bisectGood(ref?: string): Promise<string> { return this.bisect.mark('good', ref); }
+  bisectBad(ref?: string): Promise<string> { return this.bisect.mark('bad', ref); }
+  bisectSkip(): Promise<string> { return this.exec(['bisect', 'skip']); }
+  bisectReset(): Promise<string> { return this.exec(['bisect', 'reset']); }
+  bisectLog(): Promise<string> { return this.exec(['bisect', 'log']); }
+  bisectStatus(): Promise<string | null> { return this.bisect.status(); }
 
   // --- Submodules ---
 

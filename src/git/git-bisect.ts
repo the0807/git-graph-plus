@@ -1,0 +1,61 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
+import { parseBisectCulprit } from './git-parser';
+
+/** The git access GitBisect needs, provided by GitService. */
+export interface BisectGitHost {
+  exec(args: string[]): Promise<string>;
+  assertSafeRef(ref: string, context: string): void;
+  /** This worktree's own git dir (BISECT_START lives there). */
+  gitDir(): string;
+}
+
+/** `git bisect`: starting, marking commits and reading where it stands. */
+export class GitBisect {
+  constructor(private readonly git: BisectGitHost) {}
+
+  async start(bad?: string, good?: string): Promise<string> {
+    const args = ['bisect', 'start'];
+    if (bad) { this.git.assertSafeRef(bad, 'bisect start'); args.push(bad); }
+    if (good) { this.git.assertSafeRef(good, 'bisect start'); args.push(good); }
+    return this.git.exec(args);
+  }
+
+  /** Marks `ref` (HEAD when omitted) good or bad. */
+  async mark(verdict: 'good' | 'bad', ref?: string): Promise<string> {
+    const args = ['bisect', verdict];
+    if (ref) { this.git.assertSafeRef(ref, `bisect ${verdict}`); args.push(ref); }
+    return this.git.exec(args);
+  }
+
+  /**
+   * The bisect banner's message, read from the repository itself so a bisect
+   * started, advanced or reset in a terminal shows the same way as one driven
+   * from the UI. Mirrors what `git bisect good/bad` print (the banner parses
+   * that text): `Bisecting: N revisions left to test after this (roughly K
+   * steps)` + `[<sha>] <subject>`, or `<sha> is the first bad commit`.
+   * `null` when no bisect is in progress.
+   */
+  async status(): Promise<string | null> {
+    // Per-worktree state: BISECT_START lives in the worktree's own gitdir.
+    if (!existsSync(join(this.git.gitDir(), 'BISECT_START'))) return null;
+
+    const log = await this.git.exec(['bisect', 'log']).catch(() => '');
+    const found = parseBisectCulprit(log);
+    if (found) return `${found.sha} is the first bad commit\ncommit ${found.sha}\n\n    ${found.subject}`;
+
+    const refs = (await this.git.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/'])).split('\n').filter(Boolean);
+    const goods = refs.filter((r) => r.startsWith('refs/bisect/good-'));
+    if (!refs.includes('refs/bisect/bad') || goods.length === 0) {
+      return 'Bisecting: waiting for both good and bad commits';
+    }
+    const vars = await this.git.exec(['rev-list', '--bisect-vars', 'refs/bisect/bad', '--not', ...goods]);
+    const nr = Number(vars.match(/^bisect_nr=(\d+)/m)?.[1] ?? 0);
+    const steps = Number(vars.match(/^bisect_steps=(\d+)/m)?.[1] ?? 0);
+    const current = (await this.git.exec(['log', '-1', '--format=%H %s', 'HEAD'])).trim();
+    const space = current.indexOf(' ');
+    const sha = space < 0 ? current : current.slice(0, space);
+    const subject = space < 0 ? '' : current.slice(space + 1);
+    return `Bisecting: ${nr} ${nr === 1 ? 'revision' : 'revisions'} left to test after this (roughly ${steps} ${steps === 1 ? 'step' : 'steps'})\n[${sha}] ${subject}`;
+  }
+}
