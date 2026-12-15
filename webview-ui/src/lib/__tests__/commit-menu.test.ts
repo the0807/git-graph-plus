@@ -1,0 +1,120 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { buildCommitMenuGroups, type CommitMenuContext } from '../commit-menu';
+import { branchStore } from '../stores/branches.svelte';
+import { uiStore } from '../stores/ui.svelte';
+import type { Commit } from '../types';
+
+const person = { name: 'a', email: 'a@x', date: '' };
+function commit(over: Partial<Commit> = {}): Commit {
+  return { hash: 'c1', abbreviatedHash: 'c1', author: person, committer: person, subject: 's', body: '', parents: ['p'], refs: [], ...over };
+}
+
+function ctx(over: Partial<CommitMenuContext> = {}): CommitMenuContext {
+  return {
+    currentBranch: 'main',
+    isOnCurrentBranch: false,
+    isUnpushed: false,
+    bisectBadCommit: null,
+    fold: undefined,
+    mergeFoldState: { anyExpanded: false, anyCollapsed: false },
+    openModal: vi.fn(),
+    openInteractiveRebase: vi.fn(),
+    checkoutDetached: vi.fn(),
+    startBisect: vi.fn(),
+    setBisectBad: vi.fn(),
+    setMergeCollapsed: vi.fn(),
+    ...over,
+  };
+}
+
+const labels = (c: Commit, x: CommitMenuContext) => buildCommitMenuGroups(c, x).flat().map(i => i.label);
+const item = (c: Commit, x: CommitMenuContext, label: string) => {
+  const found = buildCommitMenuGroups(c, x).flat().find(i => i.label === label);
+  if (!found) throw new Error(`no "${label}" item`);
+  return found;
+};
+
+describe('buildCommitMenuGroups', () => {
+  beforeEach(() => {
+    branchStore.remotes = [];
+    uiStore.multiSelectArmed = false;
+    uiStore.pinnedHash = null;
+  });
+
+  it('offers cherry-pick and rebase for a commit off the current branch, but not revert or reset-only items', () => {
+    const l = labels(commit(), ctx());
+    expect(l).toContain('Cherry-Pick Commit');
+    expect(l).toContain("Rebase 'main' to Here");
+    expect(l).not.toContain('Revert Commit');
+    expect(l).not.toContain('Create Fixup Commit');
+  });
+
+  it('offers revert and fixup for an ancestor of HEAD, and no cherry-pick', () => {
+    const l = labels(commit(), ctx({ isOnCurrentBranch: true }));
+    expect(l).toContain('Revert Commit');
+    expect(l).toContain('Create Fixup Commit');
+    expect(l).not.toContain('Cherry-Pick Commit');
+  });
+
+  it('offers amend on HEAD but no reset to it', () => {
+    const l = labels(commit({ refs: [{ type: 'head', name: 'main' }] }), ctx({ isOnCurrentBranch: true }));
+    expect(l).toContain('Amend Last Commit');
+    expect(l).not.toContain("Reset 'main' to Here");
+  });
+
+  it('offers push up to here only for an unpushed commit with a remote', () => {
+    expect(labels(commit(), ctx({ isUnpushed: true }))).not.toContain("Push 'main' up to Here");
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }] as typeof branchStore.remotes;
+    expect(labels(commit(), ctx({ isUnpushed: true }))).toContain("Push 'main' up to Here");
+  });
+
+  it('offers an interactive rebase from root on a root commit of the current branch', () => {
+    const x = ctx({ isOnCurrentBranch: true });
+    item(commit({ parents: [] }), x, "Interactively Rebase 'main' from Root").action();
+    expect(x.openInteractiveRebase).toHaveBeenCalledWith(null);
+  });
+
+  it('opens graph modals through the context', () => {
+    const x = ctx({ isOnCurrentBranch: true });
+    item(commit(), x, 'Revert Commit').action();
+    item(commit(), x, "Reset 'main' to Here").action();
+    expect(x.openModal).toHaveBeenNthCalledWith(1, { kind: 'revert', hash: 'c1' });
+    expect(x.openModal).toHaveBeenNthCalledWith(2, { kind: 'reset', hash: 'c1' });
+    item(commit(), x, 'Checkout Commit').action();
+    expect(x.checkoutDetached).toHaveBeenCalledWith('c1');
+  });
+
+  it('walks bisect from picking the bad end to starting it', () => {
+    const pick = ctx();
+    item(commit(), pick, 'Bisect: Select as Bad').action();
+    expect(pick.setBisectBad).toHaveBeenCalledWith('c1');
+
+    const start = ctx({ bisectBadCommit: 'bad1' });
+    item(commit(), start, 'Bisect: Start (Good)').action();
+    expect(start.startBisect).toHaveBeenCalledWith('bad1', 'c1');
+    item(commit(), start, 'Cancel Bisect Selection').action();
+    expect(start.setBisectBad).toHaveBeenCalledWith(null);
+  });
+
+  it('keeps a reflog-only commit out of bisect and interactive rebase', () => {
+    const l = labels(commit({ unreachable: true }), ctx());
+    expect(l).not.toContain('Bisect: Select as Bad');
+    expect(l.some(label => label.startsWith('Interactively Rebase'))).toBe(false);
+  });
+
+  it('offers merge folding only when unpinned', () => {
+    const x = ctx({ fold: 'collapsed', mergeFoldState: { anyExpanded: true, anyCollapsed: false } });
+    expect(labels(commit(), x)).toEqual(expect.arrayContaining(['Expand Merge', 'Collapse All Merges']));
+    item(commit(), x, 'Expand Merge').action();
+    expect(x.setMergeCollapsed).toHaveBeenCalledWith('c1', false);
+    uiStore.pinnedHash = 'c1';
+    expect(labels(commit(), x)).not.toContain('Expand Merge');
+  });
+
+  it('gives a stash only compare and copy items', () => {
+    const l = labels(commit({ refs: [{ type: 'stash', name: 'stash@{0}' }] }), ctx());
+    expect(l[0]).toBe('Compare to Local Changes');
+    expect(l).not.toContain('Save as Patch');
+    expect(l).not.toContain('Checkout Commit');
+  });
+});
