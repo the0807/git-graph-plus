@@ -14,6 +14,7 @@ import { GitError } from './git-error';
 import { GitFlow } from './git-flow';
 import { GitLfs } from './git-lfs';
 import { GitBisect } from './git-bisect';
+import { ConflictPredictor } from './conflict-predictor';
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
@@ -34,7 +35,6 @@ const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
 /** A conflict prediction git could not make (see ConflictPrediction.unknown). */
-const UNKNOWN_PREDICTION: ConflictPrediction = { hasConflict: false, files: [], unknown: true };
 
 /** Max `git show` processes reading file contents for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
@@ -1329,204 +1329,24 @@ export class GitService {
     await this.exec(['branch', '-m', oldName, newName]);
   }
 
-  /** Tagged result so callers can distinguish "old git doesn't accept
-   *  --merge-base" (one-time capability probe, permanent fallback) from
-   *  "this particular call failed with a bad ref / missing object"
-   *  (transient, must not poison the capability flag). */
-  private async mergeTreeCheck(ours: string, theirs: string, mergeBase?: string): Promise<
-    | { kind: 'ok'; value: { hasConflict: boolean; files: string[]; tree?: string } }
-    | { kind: 'unknown-option' }
-    | { kind: 'error' }
-  > {
-    const args = mergeBase
-      ? ['merge-tree', '--write-tree', `--merge-base=${mergeBase}`, ours, theirs]
-      : ['merge-tree', '--write-tree', ours, theirs];
-
-    // Run through exec() rather than a hand-rolled spawn so we inherit its
-    // Buffer.concat (no UTF-8 split across chunks when reading conflicted
-    // non-ASCII paths), core.quotePath=false (literal paths), extraEnv (proxy/
-    // SSH), and memory cap. merge-tree exits non-zero on conflict/error, which
-    // exec surfaces as a GitError carrying stdout/stderr/exitCode.
-    let stdout: string;
-    let stderr = '';
-    let code: number | null = 0;
-    try {
-      stdout = await this.exec(args, { silent: true, timeout: 15000 });
-    } catch (err) {
-      if (!(err instanceof GitError)) return { kind: 'error' };
-      stdout = err.stdout;
-      stderr = err.stderr;
-      code = err.exitCode;
-    }
-
-    // merge-tree --write-tree output (no -z) is:
-    //   <tree OID>
-    //   <conflicted file info>   (one "<mode> <oid> <stage>\t<path>" per
-    //                             conflicted index entry; empty when clean)
-    //   <blank line>
-    //   <informational messages> ("CONFLICT (...)" prose, "Auto-merging …")
-    const lines = stdout.split('\n');
-    const firstLine = lines[0]?.trim();
-    // The first line is the merged tree OID (present on both clean and
-    // conflicted merges). Callers chain it as the `ours` of the next probe
-    // to simulate a sequential rebase.
-    const tree = firstLine && /^[0-9a-f]{7,64}$/.test(firstLine) ? firstLine : undefined;
-    if (code === 0) {
-      return { kind: 'ok', value: { hasConflict: false, files: [], tree } };
-    }
-    if (stderr.includes('unknown option') || stderr.includes('unrecognized argument')) {
-      return { kind: 'unknown-option' };
-    }
-    // git merge-tree exits 1 on a real conflict (with the file-info section
-    // populated) and ~128 on an error like a bad ref / missing object.
-    // Treating every non-zero exit as conflict produced phantom
-    // "0 conflicting files" banners; gate on real conflict output.
-    //
-    // Read the conflicting paths from the structured file-info section
-    // rather than the prose "CONFLICT (...)" lines: the prose wording
-    // varies by conflict type (content / modify-delete / rename / …), so
-    // scraping it mis-parsed everything except plain content conflicts
-    // (e.g. a modify/delete line yielded the commit hash, not the path).
-    const files: string[] = [];
-    const seen = new Set<string>();
-    for (let i = 1; i < lines.length; i++) {
-      if (lines[i] === '') break; // blank line terminates the file-info section
-      const m = lines[i].match(/^[0-7]{6} [0-9a-f]+ [1-3]\t(.+)$/);
-      if (m && !seen.has(m[1])) { seen.add(m[1]); files.push(m[1]); }
-    }
-    const hasConflictMsg = stdout.includes('CONFLICT');
-    if (code === 1 && (files.length > 0 || hasConflictMsg)) {
-      // files may be empty if a conflict was signaled but left no index
-      // entries (unusual) — still surface the conflict.
-      return { kind: 'ok', value: { hasConflict: true, files, tree } };
-    }
-    // Anything else is a transient error (invalid ref, missing object, OOM).
-    return { kind: 'error' };
+  // --- Conflict prediction (see ConflictPredictor) ---
+  private predictorInstance: ConflictPredictor | null = null;
+  private get predictor(): ConflictPredictor {
+    // Calls go through `this` so a test that stubs exec on this instance reaches it.
+    return this.predictorInstance ??= new ConflictPredictor({
+      exec: (args, options) => this.exec(args, options),
+      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
+    });
   }
 
-  async predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
-    this.assertSafeRef(ours, 'merge-tree');
-    this.assertSafeRef(theirs, 'merge-tree');
-    if (mergeBase) this.assertSafeRef(mergeBase, 'merge-tree');
-
-    if (mergeBase && this.mergeBaseSupported !== false) {
-      const result = await this.mergeTreeCheck(ours, theirs, mergeBase);
-      if (result.kind === 'ok') {
-        this.mergeBaseSupported = true;
-        return { hasConflict: result.value.hasConflict, files: result.value.files };
-      }
-      if (result.kind === 'unknown-option') {
-        // Old git (<2.40) — permanently fall back to the no-mergeBase form
-        // for the lifetime of this service.
-        this.mergeBaseSupported = false;
-      }
-      // For 'error' (bad ref / missing object / timeout) leave the flag
-      // alone and let the no-mergeBase fallback try; one transient failure
-      // must not disable per-commit isolation forever.
-    }
-    const fallback = await this.mergeTreeCheck(ours, theirs);
-    return fallback.kind === 'ok'
-      ? { hasConflict: fallback.value.hasConflict, files: fallback.value.files }
-      : UNKNOWN_PREDICTION;
+  predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
+    return this.predictor.predictMerge(ours, theirs, mergeBase);
   }
-
-  private mergeBaseSupported: boolean | null = null;
-
-  async predictRebaseConflicts(branch: string, onto: string): Promise<ConflictPrediction> {
-    this.assertSafeRef(branch, 'merge-tree');
-    this.assertSafeRef(onto, 'merge-tree');
-
-    let mergeBase: string;
-    try {
-      mergeBase = (await this.exec(['merge-base', onto, branch], { silent: true })).trim();
-    } catch {
-      const r = await this.mergeTreeCheck(onto, branch);
-      return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
-    }
-
-    let commitList: string[];
-    try {
-      commitList = (await this.exec(['log', '--format=%H', '--reverse', `${mergeBase}..${branch}`], { silent: true }))
-        .split('\n').filter(Boolean);
-    } catch {
-      const r = await this.mergeTreeCheck(onto, branch);
-      return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
-    }
-
-    if (commitList.length === 0) return { hasConflict: false, files: [] };
-
-    // Cap the per-commit conflict probe at 20 to keep the preview responsive.
-    // Surface `truncated` so the UI can tell the user the prediction only
-    // covers the first 20 commits instead of silently under-reporting.
-    const PROBE_LIMIT = 20;
-    const truncated = commitList.length > PROBE_LIMIT;
-    const commits = commitList.slice(0, PROBE_LIMIT);
-
-    return this.predictSequentialConflicts(onto, commits, truncated);
+  predictRebaseConflicts(branch: string, onto: string): Promise<ConflictPrediction> {
+    return this.predictor.predictRebase(branch, onto);
   }
-
-  /**
-   * Predicts conflicts for cherry-picking `commits` (oldest→newest) onto HEAD,
-   * replaying them in order the way `git cherry-pick a b c` applies them, so a
-   * commit that builds on an earlier selected one isn't flagged. Probes at most
-   * 20 commits (`truncated` says so).
-   */
-  async predictCherryPickConflicts(commits: string[]): Promise<ConflictPrediction> {
-    for (const c of commits) this.assertSafeRef(c, 'merge-tree');
-    if (commits.length === 0) return { hasConflict: false, files: [] };
-    const PROBE_LIMIT = 20;
-    return this.predictSequentialConflicts('HEAD', commits.slice(0, PROBE_LIMIT), commits.length > PROBE_LIMIT);
-  }
-
-  /** Replays `commits` onto `onto` one by one with merge-tree and reports the
-   *  first conflicting commit's files. Shared by rebase and cherry-pick. */
-  private async predictSequentialConflicts(onto: string, commits: string[], truncated: boolean): Promise<ConflictPrediction> {
-    // Replay each commit sequentially onto an accumulating tree, mirroring how
-    // a real rebase applies commits one after another. The key is *chaining*:
-    // merge-tree --write-tree prints the merged tree OID, which we feed as the
-    // `ours` of the next probe. That lets a commit see the files introduced by
-    // earlier commits on the same branch. Probing every commit against the
-    // original `onto` (the previous implementation) produced phantom conflicts
-    // for the common "add a file in one commit, edit it in the next" pattern —
-    // the editing commit looked like a modify/delete against an `onto` that
-    // never had the file. Like a real rebase, we stop at the first conflicting
-    // commit: once a step conflicts there is no resolved tree to chain from, so
-    // we report that commit's files and surface the conflict.
-    let ours = onto;
-    for (const commit of commits) {
-      if (this.mergeBaseSupported !== false) {
-        const result = await this.mergeTreeCheck(ours, commit, `${commit}^`);
-        if (result.kind === 'unknown-option') {
-          // Old git (<2.40): no --merge-base, so the isolation/chaining form
-          // is unavailable. Switch to the cumulative fallback for good.
-          this.mergeBaseSupported = false;
-        } else if (result.kind === 'ok') {
-          this.mergeBaseSupported = true;
-          if (result.value.hasConflict) {
-            return { hasConflict: true, files: result.value.files, truncated };
-          }
-          if (result.value.tree) {
-            ours = result.value.tree;
-            continue;
-          }
-          // No tree OID to chain (unexpected on 2.40+) — fall through to the
-          // cumulative probe so we don't silently skip this commit.
-        }
-        // 'error': fall through to the cumulative fallback for this commit only.
-      }
-      // Old git / fallback: cumulative merge-base..commit diff against the
-      // original `onto`. We can't chain trees here (a bare tree has no history
-      // for git to derive a merge base from), so this keeps the legacy, over-
-      // reporting behavior — acceptable for the rare pre-2.40 git.
-      const result = await this.mergeTreeCheck(onto, commit);
-      // A commit git could not probe leaves the whole replay unverified.
-      if (result.kind !== 'ok') return UNKNOWN_PREDICTION;
-      if (result.value.hasConflict) {
-        return { hasConflict: true, files: result.value.files, truncated };
-      }
-    }
-
-    return { hasConflict: false, files: [], truncated };
+  predictCherryPickConflicts(commits: string[]): Promise<ConflictPrediction> {
+    return this.predictor.predictCherryPick(commits);
   }
 
   async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean }): Promise<void> {
