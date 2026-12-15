@@ -1,4 +1,5 @@
 import type { WebviewMessage } from '../../../src/utils/message-bus';
+import { toPlain } from './utils/plain.svelte';
 
 export type { WebviewMessage };
 export type { ExtensionMessage } from '../../../src/utils/message-bus';
@@ -10,13 +11,26 @@ interface VsCodeApi {
   setState(state: unknown): void;
 }
 
-declare function acquireVsCodeApi(): VsCodeApi;
+/** The host's own API: it structured-clones what it is given. */
+interface RawVsCodeApi {
+  postMessage(message: unknown): void;
+  getState(): unknown;
+  setState(state: unknown): void;
+}
+
+declare function acquireVsCodeApi(): RawVsCodeApi;
 
 let api: VsCodeApi | undefined;
 
 export function getVsCodeApi(): VsCodeApi {
   if (!api) {
-    api = acquireVsCodeApi();
+    const raw = acquireVsCodeApi();
+    // Unwrap $state proxies here, once, so no caller has to remember to.
+    api = {
+      postMessage: message => raw.postMessage(toPlain(message)),
+      getState: () => raw.getState(),
+      setState: state => raw.setState(toPlain(state)),
+    };
   }
   return api;
 }

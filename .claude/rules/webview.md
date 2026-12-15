@@ -5,7 +5,7 @@ paths:
 
 # Webview
 
-- **Snapshot `$state` before posting it.** Svelte 5 `$state` values are reactive proxies. Passing one directly to `postMessage` throws `DataCloneError` and fails silently. Snapshot it first (`$state.snapshot(...)` or a spread).
+- **Post through `getVsCodeApi()`** (`lib/vscode-api.ts`), never a raw `acquireVsCodeApi()`. Svelte 5 `$state` values are reactive proxies, and a proxy passed to the host's `postMessage`/`setState` throws `DataCloneError` and fails silently; the wrapper snapshots every message and state for you.
 - **Promises end in `.catch()`.** The webview has no floating-promise lint, so a promise nobody awaits (e.g. `requestDirtyState()`) ends in `.catch()` with a comment saying why dropping the failure is safe (see `CommitGraph.svelte`).
 - **Modals go through `modalStore`** (`lib/stores/modals.svelte.ts`). A new modal gets a `{ show, ... }` field with `openXxx()` / `closeXxx()`, is added to `MODAL_KEYS` so `anyOpen` counts it (keyboard navigation is blocked while one is open), and is rendered only in `components/modals/ModalHost.svelte`. Don't mount a modal from another component with local `show` state: `anyOpen` won't see it.
 - **Clean up listeners and timers** in the `$effect` / `onMount` cleanup.

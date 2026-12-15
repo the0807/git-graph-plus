@@ -1653,9 +1653,7 @@
     branch={branchStore.currentBranchLabel}
     onClose={() => { closeGraphModal('cherryPick'); contextMenuHash = null; }}
     onCherryPick={({ noCommit, pushAfter }) => {
-      // Snapshot the $state proxy into a plain array — posting the proxy
-      // directly throws DataCloneError and the message silently never sends.
-      const commits = [...m.commits];
+      const commits = m.commits;
       closeGraphModal('cherryPick');
       contextMenuHash = null;
       if (commits.length > 1) {
