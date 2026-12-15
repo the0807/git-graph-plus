@@ -15,6 +15,11 @@ export class SequenceGuard {
     return ticket !== 0 && ticket === this.current;
   }
 
+  /** Make every outstanding ticket stale (e.g. on a repo switch). */
+  invalidate(): void {
+    this.current++;
+  }
+
   reset(): void {
     this.current = 0;
   }

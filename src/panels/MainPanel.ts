@@ -70,10 +70,10 @@ export class MainPanel {
   private rawLog: { commits: Commit[]; branches: BranchInfo[]; hasMore: boolean; remoteFilter: string[] | undefined; branchFilter: string[] | undefined; limit: number } | null = null;
   /** Layout of the unfiltered rawLog, reused when every view filter is off. */
   private fullGraphCache: { raw: Commit[]; data: FullGraphData } | null = null;
-  private logSequence = 0;
-  private searchSequence = 0;
-  private reflogSequence = 0;
-  private statsSequence = 0;
+  private logSequence = new SequenceGuard();
+  private searchSequence = new SequenceGuard();
+  private reflogSequence = new SequenceGuard();
+  private statsSequence = new SequenceGuard();
   private repoGeneration = 0;
   // Two independent guards: selecting a commit (loads its file list) and
   // selecting a file (loads that file's diff) are different axes, so a file
@@ -489,13 +489,13 @@ export class MainPanel {
    */
   private swapRepo(newPath: string): void {
     this.repoGeneration++;
-    this.logSequence++;
-    this.searchSequence++;
-    this.reflogSequence++;
-    this.statsSequence++;
-    this.commitFilesSequence.issue();
-    this.fileDiffSequence.issue();
-    this.multiCommitSectionsSequence.issue();
+    this.logSequence.invalidate();
+    this.searchSequence.invalidate();
+    this.reflogSequence.invalidate();
+    this.statsSequence.invalidate();
+    this.commitFilesSequence.invalidate();
+    this.fileDiffSequence.invalidate();
+    this.multiCommitSectionsSequence.invalidate();
 
     this.repoPath = newPath;
     this.gitService = this.createGitService(newPath);
@@ -757,12 +757,12 @@ export class MainPanel {
           this.currentRemoteFilter = effectiveFilter;
           this.currentBranchFilter = effectiveBranchFilter;
           const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
-          const seq = ++this.logSequence;
+          const seq = this.logSequence.issue();
           const [allFetched, logBranches] = await Promise.all([
             this.gitService.log(logPayload),
             this.gitService.branches(),
           ]);
-          if (seq !== this.logSequence) break;
+          if (!this.logSequence.isCurrent(seq)) break;
           const hasMore = allFetched.length > requestedLimit;
           const commits = hasMore ? allFetched.slice(0, requestedLimit) : allFetched;
           this.post({
@@ -816,12 +816,12 @@ export class MainPanel {
           };
           // Share the log sequence guard: a normal getLog/refresh arriving
           // while this fetch is in flight supersedes the pinned response.
-          const pinnedSeq = ++this.logSequence;
+          const pinnedSeq = this.logSequence.issue();
           const [pinnedCommits, pinnedBranches] = await Promise.all([
             this.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions),
             this.gitService.branches(),
           ]);
-          if (pinnedSeq !== this.logSequence) break;
+          if (!this.logSequence.isCurrent(pinnedSeq)) break;
           const pinnedColorResolver = this.makeBranchColorResolver();
           const pinnedGraph = pinnedCommits.length > 0
             ? buildFullGraph(pinnedCommits, pinnedBranches, pinnedColorResolver)
@@ -1687,27 +1687,27 @@ export class MainPanel {
         case 'searchCommits': {
           // searchSequence guards against a stale response overwriting a
           // newer one when the user types fast. Same pattern as getLog.
-          const seq = ++this.searchSequence;
+          const seq = this.searchSequence.issue();
           const results = await this.gitService.searchCommits(message.payload.query, {
             author: message.payload.author,
             after: message.payload.after,
             before: message.payload.before,
           });
-          if (seq !== this.searchSequence) break;
+          if (!this.searchSequence.isCurrent(seq)) break;
           this.post({ type: 'searchResults', payload: { commits: results, graph: [] } });
           break;
         }
         case 'searchByHash': {
-          const seq = ++this.searchSequence;
+          const seq = this.searchSequence.issue();
           const found = await this.gitService.searchByHash(message.payload.hash);
-          if (seq !== this.searchSequence) break;
+          if (!this.searchSequence.isCurrent(seq)) break;
           this.post({ type: 'searchResults', payload: { commits: found ? [found] : [], graph: [] } });
           break;
         }
         case 'searchByFile': {
-          const seq = ++this.searchSequence;
+          const seq = this.searchSequence.issue();
           const results = await this.gitService.searchByFile(message.payload.file);
-          if (seq !== this.searchSequence) break;
+          if (!this.searchSequence.isCurrent(seq)) break;
           this.post({ type: 'searchResults', payload: { commits: results, graph: [] } });
           break;
         }
@@ -1716,9 +1716,9 @@ export class MainPanel {
           break;
         }
         case 'getReflog': {
-          const seq = ++this.reflogSequence;
+          const seq = this.reflogSequence.issue();
           const result = await this.gitService.getReflog(message.payload?.limit ?? 200, message.payload?.ref ?? 'HEAD');
-          if (seq !== this.reflogSequence) break;
+          if (!this.reflogSequence.isCurrent(seq)) break;
           this.post({ type: 'reflogData', payload: result });
           break;
         }
@@ -1756,12 +1756,12 @@ export class MainPanel {
         }
         // --- Statistics ---
         case 'getStats': {
-          const seq = ++this.statsSequence;
+          const seq = this.statsSequence.issue();
           const [byAuthor, byWeekdayHour] = await Promise.all([
             this.gitService.statsCommitsByAuthor(),
             this.gitService.statsCommitsByWeekdayHour(),
           ]);
-          if (seq !== this.statsSequence) break;
+          if (!this.statsSequence.isCurrent(seq)) break;
           this.post({
             type: 'statsData',
             payload: { byAuthor, byWeekdayHour },

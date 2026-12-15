@@ -40,4 +40,12 @@ describe('SequenceGuard', () => {
     expect(guard.isCurrent(999)).toBe(false);
     expect(guard.isCurrent(0)).toBe(false);
   });
+
+  it('invalidate() makes the outstanding ticket stale', () => {
+    const guard = new SequenceGuard();
+    const t = guard.issue();
+    guard.invalidate();
+    expect(guard.isCurrent(t)).toBe(false);
+    expect(guard.isCurrent(guard.issue())).toBe(true);
+  });
 });
