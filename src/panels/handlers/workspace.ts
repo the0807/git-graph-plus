@@ -4,6 +4,7 @@ import { t } from '../../utils/l10n';
 import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
 import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
+import { isFlowType } from '../../git/git-flow';
 
 /** Stashes, worktrees, submodules, Git LFS and Git Flow. */
 export const workspaceHandlers = {
@@ -99,19 +100,10 @@ export const workspaceHandlers = {
 
   flowAction: async (ctx, message) => {
     const { flowType, action, name } = message.payload;
-    if (action === 'start') {
-      if (flowType === 'feature') await ctx.gitService.flowFeatureStart(name);
-      else if (flowType === 'release') await ctx.gitService.flowReleaseStart(name);
-      else if (flowType === 'hotfix') await ctx.gitService.flowHotfixStart(name);
-      else throw new Error(`Unknown flow type: ${flowType}`);
-    } else if (action === 'finish') {
-      if (flowType === 'feature') await ctx.gitService.flowFeatureFinish(name);
-      else if (flowType === 'release') await ctx.gitService.flowReleaseFinish(name);
-      else if (flowType === 'hotfix') await ctx.gitService.flowHotfixFinish(name);
-      else throw new Error(`Unknown flow type: ${flowType}`);
-    } else {
-      throw new Error(`Unknown flow action: ${action}`);
-    }
+    if (!isFlowType(flowType)) throw new Error(`Unknown flow type: ${flowType}`);
+    if (action === 'start') await ctx.gitService.flowStart(flowType, name);
+    else if (action === 'finish') await ctx.gitService.flowFinish(flowType, name);
+    else throw new Error(`Unknown flow action: ${action}`);
     ctx.postOperationComplete(`flow-${action}`);
     await ctx.refreshAll();
   },

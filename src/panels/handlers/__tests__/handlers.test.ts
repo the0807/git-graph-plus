@@ -176,8 +176,8 @@ describe('workspace handlers', () => {
   it('flowAction routes start/finish per flow type and rejects unknown ones', async () => {
     await send({ type: 'flowAction', payload: { flowType: 'release', action: 'start', name: '1.0' } });
     await send({ type: 'flowAction', payload: { flowType: 'hotfix', action: 'finish', name: '1.0.1' } });
-    expect(h.git.flowReleaseStart).toHaveBeenCalledWith('1.0');
-    expect(h.git.flowHotfixFinish).toHaveBeenCalledWith('1.0.1');
+    expect(h.git.flowStart).toHaveBeenCalledWith('release', '1.0');
+    expect(h.git.flowFinish).toHaveBeenCalledWith('hotfix', '1.0.1');
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('flow-finish');
 
     await expect(send({ type: 'flowAction', payload: { flowType: 'bugfix', action: 'start', name: 'x' } })).rejects.toThrow('Unknown flow type');

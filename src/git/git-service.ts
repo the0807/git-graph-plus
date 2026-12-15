@@ -18,7 +18,7 @@ import { ConflictPredictor } from './conflict-predictor';
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, ConflictPrediction } from './types';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction } from './types';
 import { logWarning } from '../utils/log';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -2743,12 +2743,9 @@ export class GitService {
   }
 
   flowInit(options: FlowConfig): Promise<string> { return this.flow.init(options); }
-  flowFeatureStart(name: string): Promise<string> { return this.flow.start('feature', name); }
-  flowFeatureFinish(name: string): Promise<string> { return this.flow.finish('feature', name); }
-  flowReleaseStart(version: string): Promise<string> { return this.flow.start('release', version); }
-  flowReleaseFinish(version: string): Promise<string> { return this.flow.finish('release', version); }
-  flowHotfixStart(version: string): Promise<string> { return this.flow.start('hotfix', version); }
-  flowHotfixFinish(version: string): Promise<string> { return this.flow.finish('hotfix', version); }
+  /** Start a flow branch: a feature name, or a release/hotfix version. */
+  flowStart(type: FlowType, name: string): Promise<string> { return this.flow.start(type, name); }
+  flowFinish(type: FlowType, name: string): Promise<string> { return this.flow.finish(type, name); }
   getFlowConfig(): Promise<FlowConfig | null> { return this.flow.config(); }
   getFlowBranches(): Promise<FlowBranches> { return this.flow.branches(); }
   isFlowInstalled(): Promise<boolean> { return this.flow.isInstalled(); }

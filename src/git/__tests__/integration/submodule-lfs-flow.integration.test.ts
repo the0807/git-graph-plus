@@ -270,7 +270,7 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
     }
   });
 
-  it('flowFeatureStart creates a feature branch with the configured prefix', async () => {
+  it('flowStart feature creates a feature branch with the configured prefix', async () => {
     await svc.flowInit({
       productionBranch: 'main',
       developBranch: 'develop',
@@ -279,7 +279,7 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
       hotfixPrefix: 'hotfix/',
       versionTagPrefix: 'v',
     });
-    await svc.flowFeatureStart('login');
+    await svc.flowStart('feature', 'login');
 
     const branches = await svc.getFlowBranches();
     expect(branches.features).toContain('feature/login');
@@ -301,13 +301,13 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
       });
     });
 
-    it('flowFeatureFinish merges the feature into develop and deletes the branch', async () => {
-      await svc.flowFeatureStart('login');
+    it('flowFinish feature merges the feature into develop and deletes the branch', async () => {
+      await svc.flowStart('feature', 'login');
       // Make at least one commit so the merge has content (git-flow tolerates
       // empty merges, but a real commit exercises the merge path properly).
       commit(repo.path, 'feature work', { 'login.ts': 'x\n' });
 
-      await svc.flowFeatureFinish('login');
+      await svc.flowFinish('feature', 'login');
 
       const branches = await svc.getFlowBranches();
       expect(branches.features).not.toContain('feature/login');
@@ -317,16 +317,16 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
       expect(log).toContain('feature work');
     });
 
-    it('flowReleaseStart + flowReleaseFinish tags the version and merges back', async () => {
+    it('flowStart release + flowFinish release tags the version and merges back', async () => {
       // Need a develop commit so release start has something to base off of.
       runGit(repo.path, ['checkout', 'develop']);
       commit(repo.path, 'pre-release work', { 'feat.ts': 'x\n' });
 
-      await svc.flowReleaseStart('1.0.0');
+      await svc.flowStart('release', '1.0.0');
       const branches1 = await svc.getFlowBranches();
       expect(branches1.releases).toContain('release/1.0.0');
 
-      await svc.flowReleaseFinish('1.0.0');
+      await svc.flowFinish('release', '1.0.0');
       // After finish, release branch should be gone and tag should exist.
       const branchesAfter = await svc.getFlowBranches();
       expect(branchesAfter.releases).not.toContain('release/1.0.0');
@@ -334,15 +334,15 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
       expect(tags).toContain('v1.0.0');
     });
 
-    it('flowHotfixStart + flowHotfixFinish tags from main and merges back', async () => {
-      await svc.flowHotfixStart('1.0.1');
+    it('flowStart hotfix + flowFinish hotfix tags from main and merges back', async () => {
+      await svc.flowStart('hotfix', '1.0.1');
       const branches1 = await svc.getFlowBranches();
       expect(branches1.hotfixes).toContain('hotfix/1.0.1');
 
       // git-flow requires at least one commit on the hotfix branch before finish.
       commit(repo.path, 'hotfix patch', { 'patch.ts': 'p\n' });
 
-      await svc.flowHotfixFinish('1.0.1');
+      await svc.flowFinish('hotfix', '1.0.1');
       const branchesAfter = await svc.getFlowBranches();
       expect(branchesAfter.hotfixes).not.toContain('hotfix/1.0.1');
       const tags = runGit(repo.path, ['tag', '-l']);

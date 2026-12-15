@@ -26,6 +26,11 @@ const FLOW_TYPES: Record<FlowType, {
   hotfix: { prefix: c => c.hotfixPrefix, startBase: c => [c.productionBranch], finishInto: c => [c.productionBranch, c.developBranch], tagged: true },
 };
 
+/** Whether `value` names a flow type; a webview message carries it as a plain string. */
+export function isFlowType(value: string): value is FlowType {
+  return Object.hasOwn(FLOW_TYPES, value);
+}
+
 /**
  * Git Flow through the `git flow` (git-flow AVH) CLI: init, start/finish of
  * feature, release and hotfix branches, and reading its config. Each step

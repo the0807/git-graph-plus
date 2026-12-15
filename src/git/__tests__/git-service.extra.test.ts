@@ -266,7 +266,7 @@ describe('GitService — git-flow shortcuts', () => {
     'config --local --get gitflow.prefix.versiontag': 'v',
   };
 
-  it('flowFeatureStart runs git flow feature start <name>', async () => {
+  it('flowStart feature runs git flow feature start <name>', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => {
       calls.push(args);
@@ -275,11 +275,11 @@ describe('GitService — git-flow shortcuts', () => {
       if (key === 'show-ref --verify --quiet refs/heads/feature/login') return '';
       return 'ok';
     });
-    await service.flowFeatureStart('login');
+    await service.flowStart('feature', 'login');
     expect(calls).toContainEqual(['flow', 'feature', 'start', 'login']);
   });
 
-  it('flowFeatureFinish runs git flow feature finish <name>', async () => {
+  it('flowFinish feature runs git flow feature finish <name>', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => {
       calls.push(args);
@@ -287,11 +287,11 @@ describe('GitService — git-flow shortcuts', () => {
       if (key in flowConfigResponses) return flowConfigResponses[key];
       return '';
     });
-    await service.flowFeatureFinish('login');
+    await service.flowFinish('feature', 'login');
     expect(calls).toContainEqual(['flow', 'feature', 'finish', 'login']);
   });
 
-  it('flowReleaseStart and flowReleaseFinish include -m message for finish', async () => {
+  it('flowStart release and flowFinish release include -m message for finish', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => {
       calls.push(args);
@@ -299,13 +299,13 @@ describe('GitService — git-flow shortcuts', () => {
       if (key in flowConfigResponses) return flowConfigResponses[key];
       return '';
     });
-    await service.flowReleaseStart('1.0');
-    await service.flowReleaseFinish('1.0');
+    await service.flowStart('release', '1.0');
+    await service.flowFinish('release', '1.0');
     expect(calls).toContainEqual(['flow', 'release', 'start', '1.0']);
     expect(calls).toContainEqual(['flow', 'release', 'finish', '-m', '1.0', '1.0']);
   });
 
-  it('flowHotfixStart and flowHotfixFinish behave the same way', async () => {
+  it('flowStart hotfix and flowFinish hotfix behave the same way', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => {
       calls.push(args);
@@ -313,13 +313,13 @@ describe('GitService — git-flow shortcuts', () => {
       if (key in flowConfigResponses) return flowConfigResponses[key];
       return '';
     });
-    await service.flowHotfixStart('1.0.1');
-    await service.flowHotfixFinish('1.0.1');
+    await service.flowStart('hotfix', '1.0.1');
+    await service.flowFinish('hotfix', '1.0.1');
     expect(calls).toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
     expect(calls).toContainEqual(['flow', 'hotfix', 'finish', '-m', '1.0.1', '1.0.1']);
   });
 
-  it('flowFeatureStart rejects when git-flow reports success but the branch is missing', async () => {
+  it('flowStart feature rejects when git-flow reports success but the branch is missing', async () => {
     mockExec(service, async (args) => {
       const key = args.join(' ');
       if (key in flowConfigResponses) return flowConfigResponses[key];
@@ -330,11 +330,11 @@ describe('GitService — git-flow shortcuts', () => {
       return '';
     });
 
-    await expect(service.flowFeatureStart('login'))
+    await expect(service.flowStart('feature', 'login'))
       .rejects.toThrow("branch 'feature/login' was not created");
   });
 
-  it('flowHotfixStart pulls with rebase when the production branch is behind upstream', async () => {
+  it('flowStart hotfix pulls with rebase when the production branch is behind upstream', async () => {
     (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
       branch('main', { upstream: 'origin/main', behind: 2 }),
       branch('develop', { current: true, upstream: 'origin/develop' }),
@@ -348,7 +348,7 @@ describe('GitService — git-flow shortcuts', () => {
       return '';
     });
 
-    await service.flowHotfixStart('1.0.1');
+    await service.flowStart('hotfix', '1.0.1');
 
     expect(calls).toContainEqual(['checkout', 'main']);
     expect(calls).toContainEqual(['pull', '--rebase']);
@@ -356,7 +356,7 @@ describe('GitService — git-flow shortcuts', () => {
     expect(calls).toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
   });
 
-  it('flowReleaseFinish pulls with rebase when a related branch is behind upstream', async () => {
+  it('flowFinish release pulls with rebase when a related branch is behind upstream', async () => {
     (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
       branch('main', { current: true, upstream: 'origin/main' }),
       branch('develop', { upstream: 'origin/develop', behind: 1 }),
@@ -370,7 +370,7 @@ describe('GitService — git-flow shortcuts', () => {
       return '';
     });
 
-    await service.flowReleaseFinish('1.0');
+    await service.flowFinish('release', '1.0');
 
     expect(calls).toContainEqual(['checkout', 'develop']);
     expect(calls).toContainEqual(['pull', '--rebase']);
@@ -378,7 +378,7 @@ describe('GitService — git-flow shortcuts', () => {
     expect(calls).toContainEqual(['flow', 'release', 'finish', '-m', '1.0', '1.0']);
   });
 
-  it('flowHotfixStart stops before git-flow when pull --rebase fails', async () => {
+  it('flowStart hotfix stops before git-flow when pull --rebase fails', async () => {
     (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
       branch('main', { current: true, upstream: 'origin/main', behind: 1 }),
     ];
@@ -391,28 +391,28 @@ describe('GitService — git-flow shortcuts', () => {
       return '';
     });
 
-    await expect(service.flowHotfixStart('1.0.1')).rejects.toThrow('rebase conflict');
+    await expect(service.flowStart('hotfix', '1.0.1')).rejects.toThrow('rebase conflict');
     expect(calls).not.toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
   });
 
   it('rejects flow names that start with "-" (CLI option injection)', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => { calls.push(args); return ''; });
-    await expect(service.flowFeatureStart('--upload-pack=evil')).rejects.toThrow();
-    await expect(service.flowFeatureFinish('-x')).rejects.toThrow();
-    await expect(service.flowReleaseStart('-rf')).rejects.toThrow();
-    await expect(service.flowReleaseFinish('--force')).rejects.toThrow();
-    await expect(service.flowHotfixStart('-d')).rejects.toThrow();
-    await expect(service.flowHotfixFinish('--help')).rejects.toThrow();
+    await expect(service.flowStart('feature', '--upload-pack=evil')).rejects.toThrow();
+    await expect(service.flowFinish('feature', '-x')).rejects.toThrow();
+    await expect(service.flowStart('release', '-rf')).rejects.toThrow();
+    await expect(service.flowFinish('release', '--force')).rejects.toThrow();
+    await expect(service.flowStart('hotfix', '-d')).rejects.toThrow();
+    await expect(service.flowFinish('hotfix', '--help')).rejects.toThrow();
     expect(calls).toHaveLength(0);
   });
 
   it('rejects empty / non-string flow names', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => { calls.push(args); return ''; });
-    await expect(service.flowFeatureStart('')).rejects.toThrow();
+    await expect(service.flowStart('feature', '')).rejects.toThrow();
     // @ts-expect-error - exercising runtime guard
-    await expect(service.flowReleaseStart(undefined)).rejects.toThrow();
+    await expect(service.flowStart('release', undefined)).rejects.toThrow();
     expect(calls).toHaveLength(0);
   });
 });
