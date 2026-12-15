@@ -10,9 +10,9 @@ export type DirtyPayload = {
 };
 
 /**
- * Translate a dirty-handling choice into the checkout/drag message payload.
- * Mirrors CheckoutCommitModal.buildDirtyPayload: keep→merge, stash→stash+untracked,
- * discard→force+clean. A clean tree yields an empty payload.
+ * Translate a dirty-handling choice into the checkout/drag message payload:
+ * keep→merge, stash→stash+untracked, discard→force+clean. A clean tree
+ * yields an empty payload.
  */
 export function dirtyPayload(option: DirtyOption, dirty: boolean): DirtyPayload {
   if (!dirty) return {};

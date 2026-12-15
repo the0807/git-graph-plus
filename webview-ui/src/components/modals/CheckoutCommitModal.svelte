@@ -10,8 +10,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
-
-  type DirtyPayload = { merge?: boolean; stash?: boolean; stashUntracked?: boolean; force?: boolean; clean?: boolean };
+  import { dirtyPayload, type DirtyOption, type DirtyPayload } from '../../lib/utils/dirty-payload';
 
   interface Props {
     hash: string;
@@ -32,7 +31,7 @@
   );
 
   let dirty = $state(false);
-  let dirtyOption = $state<'keep' | 'stash' | 'discard'>(defaultsStore.current.checkout.dirty);
+  let dirtyOption = $state<DirtyOption>(defaultsStore.current.checkout.dirty);
 
   onMount(() => {
     let cancelled = false;
@@ -40,15 +39,8 @@
     return () => { cancelled = true; };
   });
 
-  function buildDirtyPayload(): DirtyPayload {
-    if (!dirty) return {};
-    if (dirtyOption === 'stash')   return { stash: true, stashUntracked: true };
-    if (dirtyOption === 'discard') return { force: true, clean: true };
-    return { merge: true };
-  }
-
   function confirm() {
-    const payload = buildDirtyPayload();
+    const payload = dirtyPayload(dirtyOption, dirty);
     if (selectableBranches.length > 0) {
       onCheckout(selectedBranch, payload);
     } else if (linkedRemoteBranches.length > 0) {
