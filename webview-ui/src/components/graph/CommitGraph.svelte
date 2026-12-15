@@ -30,6 +30,7 @@
   import SquashModal from '../modals/SquashModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import type { Commit, GraphLinkData } from '../../lib/types';
+  import { computeBranchSets, type BranchSets } from '../../lib/utils/branch-sets';
   import { sortRefsForMenu, joinMenuGroups } from '../../lib/menu';
   import { buildRefMenuItems } from '../../lib/ref-menu';
   import { buildPathD } from '../../lib/graph-path';
@@ -76,19 +77,12 @@
   // but logically identical (e.g., file watcher refresh while only the synthesized
   // "Uncommitted changes" virtual node body changes — first/last hash, length, and
   // branch sync state stay stable).
-  type BranchSets = {
-    currentBranchCommits: Set<string>;
-    currentBranchLocalOnly: Set<string>;
-    currentBranchRemoteAhead: Set<string>;
-  };
   let branchSetsCache: { fp: string; value: BranchSets } | null = null;
 
-  // Single pass: build hashIndex once, run all BFS traversals together
   const branchSets = $derived.by<BranchSets>(() => {
     // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
     const commits = commitStore.graphCommits;
-    const empty: BranchSets = { currentBranchCommits: new Set(), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
-    if (commits.length === 0) return empty;
+    if (commits.length === 0) return computeBranchSets(commits, null);
 
     const current = branchStore.currentBranch;
     // HEAD's hash is part of the key: with a dirty tree the first row is always
@@ -97,77 +91,7 @@
     const fp = `${commits.length}|${commitStore.hiddenHashes.size}|${commitStore.headHash ?? ''}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
     if (branchSetsCache && branchSetsCache.fp === fp) return branchSetsCache.value;
 
-    const hashIndex = new Map<string, number>();
-    for (let i = 0; i < commits.length; i++) hashIndex.set(commits[i].hash, i);
-
-    // BFS 1: all commits reachable from HEAD
-    const currentBranchCommits = new Set<string>();
-    const headCommit = commits.find(c => c.refs.some(r => r.type === 'head'));
-    if (headCommit) {
-      const queue: string[] = [headCommit.hash];
-      let head = 0;
-      while (head < queue.length) {
-        const hash = queue[head++];
-        if (currentBranchCommits.has(hash)) continue;
-        currentBranchCommits.add(hash);
-        const idx = hashIndex.get(hash);
-        if (idx === undefined) continue;
-        for (const parent of commits[idx].parents) {
-          if (!currentBranchCommits.has(parent)) queue.push(parent);
-        }
-      }
-    }
-
-    const currentBranchLocalOnly = new Set<string>();
-    const currentBranchRemoteAhead = new Set<string>();
-
-    if (current?.upstream) {
-      const [remote, ...rest] = current.upstream.split('/');
-      const remoteBranchName = rest.join('/');
-      const remoteTipCommit = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && r.remote === remote && r.name === remoteBranchName));
-
-      if (remoteTipCommit) {
-        // BFS 2: commits reachable from upstream tip
-        const upstreamReachable = new Set<string>();
-        if (current.ahead > 0) {
-          const queue: string[] = [remoteTipCommit.hash];
-          let head = 0;
-          while (head < queue.length) {
-            const hash = queue[head++];
-            if (upstreamReachable.has(hash)) continue;
-            upstreamReachable.add(hash);
-            const idx = hashIndex.get(hash);
-            if (idx === undefined) continue;
-            for (const parent of commits[idx].parents) {
-              if (!upstreamReachable.has(parent)) queue.push(parent);
-            }
-          }
-          for (const hash of currentBranchCommits) {
-            if (!upstreamReachable.has(hash)) currentBranchLocalOnly.add(hash);
-          }
-        }
-
-        // BFS 3: commits reachable from upstream tip but not on current branch
-        if (current.behind > 0) {
-          const queue: string[] = [remoteTipCommit.hash];
-          let head = 0;
-          while (head < queue.length) {
-            const hash = queue[head++];
-            if (currentBranchRemoteAhead.has(hash) || currentBranchCommits.has(hash)) continue;
-            currentBranchRemoteAhead.add(hash);
-            const idx = hashIndex.get(hash);
-            if (idx === undefined) continue;
-            for (const parent of commits[idx].parents) {
-              if (!currentBranchRemoteAhead.has(parent) && !currentBranchCommits.has(parent)) {
-                queue.push(parent);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    const value: BranchSets = { currentBranchCommits, currentBranchLocalOnly, currentBranchRemoteAhead };
+    const value = computeBranchSets(commits, current);
     branchSetsCache = { fp, value };
     return value;
   });
