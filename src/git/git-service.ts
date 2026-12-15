@@ -2376,24 +2376,26 @@ export class GitService {
     await this.exec(args);
   }
 
-  async stashApply(index: number): Promise<void> {
+  /** `stash@{index}`, after checking that the index from the webview is a non-negative integer. */
+  private stashRef(index: number): string {
     if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
-    await this.exec(['stash', 'apply', `stash@{${index}}`]);
+    return `stash@{${index}}`;
+  }
+
+  async stashApply(index: number): Promise<void> {
+    await this.exec(['stash', 'apply', this.stashRef(index)]);
   }
 
   async stashPop(index: number): Promise<void> {
-    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
-    await this.exec(['stash', 'pop', `stash@{${index}}`]);
+    await this.exec(['stash', 'pop', this.stashRef(index)]);
   }
 
   async stashDrop(index: number): Promise<void> {
-    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
-    await this.exec(['stash', 'drop', `stash@{${index}}`]);
+    await this.exec(['stash', 'drop', this.stashRef(index)]);
   }
 
   async stashRename(index: number, newMessage: string): Promise<void> {
-    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
-    const ref = `stash@{${index}}`;
+    const ref = this.stashRef(index);
     const sha = (await this.exec(['rev-parse', ref])).trim();
     // Renaming a stash means re-storing the same commit under a new reflog
     // subject; `stash store` only prepends a fresh entry when the stored sha
@@ -2413,12 +2415,12 @@ export class GitService {
   }
 
   async stashRestoreFiles(index: number, paths: string[]): Promise<void> {
-    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
+    const ref = this.stashRef(index);
     if (!paths || paths.length === 0) throw new Error('No paths to restore');
     for (const p of paths) {
       this.assertSafePath(p, 'stash restore');
     }
-    await this.exec(['restore', `--source=stash@{${index}}`, '--', ...paths]);
+    await this.exec(['restore', `--source=${ref}`, '--', ...paths]);
   }
 
   async cherryPick(hashes: string | string[], options?: { noCommit?: boolean }): Promise<void> {
