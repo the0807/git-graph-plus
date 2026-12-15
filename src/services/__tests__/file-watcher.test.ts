@@ -172,3 +172,31 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     expect(onChange).toHaveBeenCalledWith('status');
   });
 });
+
+describe('FileWatcher refsOnly (sidebar)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    h.watchers.length = 0;
+    h.scm.onChange = null;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('watches refs but not the working tree, the index or the built-in git status', () => {
+    const onChange = vi.fn();
+    const fw = new FileWatcher(REPO, onChange, { refsOnly: true });
+    const patterns = h.watchers.map(w => w.pattern.pattern);
+    expect(patterns).toContain('refs/**');
+    expect(patterns).toContain('HEAD');
+    expect(patterns).not.toContain('**');
+    expect(patterns).not.toContain('index');
+    expect(h.scm.onChange).toBeNull();
+
+    fireOn('refs/**', `${REPO}/.git/refs/heads/main`);
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('refs');
+    fw.dispose();
+  });
+});

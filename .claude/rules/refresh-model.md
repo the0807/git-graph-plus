@@ -9,6 +9,6 @@ paths:
 
 Git Graph+ has no fetch timer of its own. Graph/sidebar updates come from `services/file-watcher.ts`, which watches the gitdir (`HEAD`, `index`, `MERGE_HEAD`, `REBASE_HEAD`), the common dir (`refs/**`, `packed-refs`, `config`, `worktrees/*/{HEAD,gitdir,locked}`) and the working tree. So an external fetch (e.g. VS Code's `git.autofetch`) shows up only when it actually moves a ref. Key details:
 
-- Two watchers exist: one in `extension.ts` that only refreshes the sidebar, and one per `MainPanel` that refreshes the graph. Both are gated by `gitGraphPlus.autoRefresh`.
+- Two watchers exist: one in `extension.ts` that only refreshes the sidebar (`refsOnly`: no working tree, index or built-in git status, since the sidebar shows refs alone), and one per `MainPanel` that refreshes the graph. Both are gated by `gitGraphPlus.autoRefresh`.
 - `file-watcher-helpers.ts` resolves the real gitdir/commondir for linked worktrees (`.git` is a file there) and classifies changes as `refs | status | operation | unknown`. A `status` change triggers a log-only partial refresh (the uncommitted row); `refs`/`unknown` trigger a full refresh.
 - Events are debounced, with a short cooldown after each refresh (values in `file-watcher.ts`). `MainPanel.refreshAll` calls `fileWatcher.suppress()` so the filesystem churn from the panel's own git operations does not cause a second refresh. Do not widen the watch globs carelessly: watching `worktrees/**` once caused a refresh loop from the panel's own `git status`.

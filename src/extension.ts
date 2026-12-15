@@ -183,8 +183,10 @@ export function activate(context: vscode.ExtensionContext) {
   // when it's closed there's no panel to refresh. So this only refreshes the
   // sidebar. (The sidebar refresh shares one debounce timer with the panel
   // watcher's onSidebarRefresh, so they coalesce rather than double up.)
+  // The sidebar shows refs only, so it skips the working tree and index:
+  // a save used to re-list branches, tags, remotes and stashes.
   const createFileWatcher = (repoPath: string): FileWatcher => {
-    const watcher = new FileWatcher(repoPath, sidebar.scheduleRefresh);
+    const watcher = new FileWatcher(repoPath, sidebar.scheduleRefresh, { refsOnly: true });
     watcher.enabled = readAutoRefresh();
     return watcher;
   };

@@ -13,11 +13,17 @@ export class FileWatcher implements vscode.Disposable {
   public enabled = true;
   private gitDir: string;
   private commonDir: string;
-  private scmWatch: vscode.Disposable;
+  private scmWatch: vscode.Disposable | null = null;
 
+  /**
+   * @param options.refsOnly Watch only what moves refs (no working tree, index
+   *   or built-in git status). For a consumer that shows refs alone, like the
+   *   sidebar: a working-tree save can't change what it shows.
+   */
   constructor(
     private readonly repoPath: string,
-    private onChange: (what: string) => void
+    private onChange: (what: string) => void,
+    options: { refsOnly?: boolean } = {},
   ) {
     const resolved = resolveGitDirs(repoPath);
     this.gitDir = resolved.gitDir;
@@ -27,7 +33,7 @@ export class FileWatcher implements vscode.Disposable {
     //   HEAD, index, MERGE_HEAD, REBASE_HEAD live in the per-worktree gitdir
     //   for linked worktrees, and in `.git` for regular repos (gitDir==commonDir).
     this.addWatcher(new vscode.RelativePattern(this.gitDir, 'HEAD'));
-    this.addWatcher(new vscode.RelativePattern(this.gitDir, 'index'));
+    if (!options.refsOnly) this.addWatcher(new vscode.RelativePattern(this.gitDir, 'index'));
     this.addWatcher(new vscode.RelativePattern(this.gitDir, 'MERGE_HEAD'));
     this.addWatcher(new vscode.RelativePattern(this.gitDir, 'REBASE_HEAD'));
 
@@ -47,6 +53,8 @@ export class FileWatcher implements vscode.Disposable {
     // that also restarted any in-flight history search. For a main repo it
     // meant every git command in a sibling worktree forced a full refresh.
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'worktrees/*/{HEAD,gitdir,locked}'));
+
+    if (options.refsOnly) return;
 
     // Watch working tree for file changes (exclude heavy dirs via specific patterns)
     // Using {src,lib,app,...}/** would be too restrictive, so we watch ** but filter
@@ -181,6 +189,6 @@ export class FileWatcher implements vscode.Disposable {
       clearTimeout(this.cooldownTimer);
     }
     this.watchers.forEach(w => w.dispose());
-    this.scmWatch.dispose();
+    this.scmWatch?.dispose();
   }
 }
