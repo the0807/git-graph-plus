@@ -5,6 +5,7 @@
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { t } from '../../lib/i18n/index.svelte';
 
   interface Props {
     commitHash: string;
@@ -95,7 +96,7 @@
         </button>
       {/each}
       {#if entries.length === 0}
-        <div class="tree-empty">Empty directory</div>
+        <div class="tree-empty">{t('fileTree.emptyDirectory')}</div>
       {/if}
     {/if}
   </div>

@@ -330,7 +330,7 @@ export class MainPanel {
     }
 
     if (!repoPath) {
-      vscode.window.showWarningMessage('Git Graph+: No workspace folder open.');
+      vscode.window.showWarningMessage(t('noWorkspaceFolder'));
       return;
     }
 

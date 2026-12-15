@@ -1638,7 +1638,7 @@
 {:else if graphModal?.kind === 'rebase'}
   {@const m = graphModal}
   <RebaseBranchModal
-    branch={branchStore.currentBranch?.name ?? 'current branch'}
+    branch={branchStore.currentBranchLabel}
     onto={m.onto}
     onClose={() => { closeGraphModal('rebase'); contextMenuHash = null; }}
     onRebase={(options) => { vscode.postMessage({ type: 'rebase', payload: { onto: m.onto, autostash: options.autostash, pushAfter: options.pushAfter } }); closeGraphModal('rebase'); contextMenuHash = null; }}
@@ -1650,7 +1650,7 @@
       const c = commitStore.getCommit(hash);
       return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '', author: c?.author.name, date: c?.author.date };
     })}
-    branch={branchStore.currentBranch?.name ?? 'current branch'}
+    branch={branchStore.currentBranchLabel}
     onClose={() => { closeGraphModal('cherryPick'); contextMenuHash = null; }}
     onCherryPick={({ noCommit, pushAfter }) => {
       // Snapshot the $state proxy into a plain array — posting the proxy
@@ -1674,7 +1674,7 @@
     subject={revertCommit?.subject}
     author={revertCommit?.author.name}
     date={revertCommit?.author.date}
-    branch={branchStore.currentBranch?.name ?? 'current branch'}
+    branch={branchStore.currentBranchLabel}
     onClose={() => { closeGraphModal('revert'); contextMenuHash = null; }}
     onRevert={({ noCommit, pushAfter }) => { vscode.postMessage({ type: 'revert', payload: { commit: m.hash, noCommit, pushAfter } }); closeGraphModal('revert'); contextMenuHash = null; }}
   />

@@ -28,7 +28,7 @@ function copyItem(label: string, text: string): MenuItem {
 function mergeIntoItem(source: string, ctx: RefMenuContext): MenuItem {
   return {
     label: t('graph.mergeInto', { branch: ctx.currentBranch }),
-    action: () => { modalStore.openMerge(source, branchStore.currentBranch?.name ?? 'current branch'); },
+    action: () => { modalStore.openMerge(source, branchStore.currentBranchLabel); },
   };
 }
 

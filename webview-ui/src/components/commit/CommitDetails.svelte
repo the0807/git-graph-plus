@@ -670,12 +670,12 @@
 
   function statusLabel(s?: string): string {
     switch (s) {
-      case 'A': return 'Added';
-      case 'M': return 'Modified';
-      case 'D': return 'Deleted';
-      case 'R': return 'Renamed';
-      case 'C': return 'Copied';
-      case 'U': return 'Untracked';
+      case 'A': return t('details.statusAdded');
+      case 'M': return t('details.statusModified');
+      case 'D': return t('details.statusDeleted');
+      case 'R': return t('details.statusRenamed');
+      case 'C': return t('details.statusCopied');
+      case 'U': return t('details.statusUntracked');
       case 'N': return t('details.nestedRepoLabel');
       default: return '';
     }

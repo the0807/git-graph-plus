@@ -71,13 +71,10 @@ export function activate(context: vscode.ExtensionContext) {
 
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {
+    const warnNoWorkspace = () => vscode.window.showWarningMessage(t('noWorkspaceFolder'));
     context.subscriptions.push(
-      vscode.commands.registerCommand('git-graph-plus.open', () => {
-        vscode.window.showWarningMessage('Git Graph+: No workspace folder open.');
-      }),
-      vscode.commands.registerCommand('gitGraphPlus.open', () => {
-        vscode.window.showWarningMessage('Git Graph+: No workspace folder open.');
-      }),
+      vscode.commands.registerCommand('git-graph-plus.open', warnNoWorkspace),
+      vscode.commands.registerCommand('gitGraphPlus.open', warnNoWorkspace),
     );
     // A graph tab restored from a previous session has nothing to show.
     context.subscriptions.push(

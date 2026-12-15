@@ -313,12 +313,12 @@
       <div class="dropdown">
         <button class="dd-item" class:active={!filterActive} onclick={clearFilter}>
           <input type="checkbox" checked={!filterActive} readonly />
-          All
+          {t('search.allBranches')}
         </button>
         <div class="dd-sep"></div>
         <button class="dd-item" class:active={remoteFilter.includes('local')} onclick={() => toggleFilter('local')}>
           <input type="checkbox" checked={remoteFilter.includes('local')} readonly />
-          Local
+          {t('search.local')}
         </button>
         {#if remotes.length > 0}
           <div class="dd-sep"></div>
@@ -365,7 +365,7 @@
         </button>
         {#if filteredByQuery(localBranches).length > 0}
           <div class="dd-sep"></div>
-          <div class="dd-section-header">LOCAL</div>
+          <div class="dd-section-header dd-section-header--caps">{t('search.local')}</div>
           {#each filteredByQuery(localBranches) as b}
             <button
               class="dd-item"
@@ -745,6 +745,9 @@
     color: var(--text-secondary);
     text-transform: uppercase;
     pointer-events: none;
+  }
+  .dd-section-header--caps {
+    text-transform: uppercase;
   }
 
 </style>

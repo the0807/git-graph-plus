@@ -81,5 +81,6 @@
   "tagPushed": "태그 '{0}'을(를) push했습니다",
   "allTagsPushed": "모든 태그를 push했습니다",
   "worktreesPruned": "오래된 worktree를 정리했습니다",
-  "backgroundTaskFailed": "일부 정보를 불러오지 못해 화면이 불완전할 수 있습니다. 자세한 내용은 Git Graph+ 출력에서 확인하세요."
+  "backgroundTaskFailed": "일부 정보를 불러오지 못해 화면이 불완전할 수 있습니다. 자세한 내용은 Git Graph+ 출력에서 확인하세요.",
+  "noWorkspaceFolder": "Git Graph+: 열린 워크스페이스 폴더가 없습니다."
 }

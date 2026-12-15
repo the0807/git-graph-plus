@@ -75,7 +75,7 @@
     index={modalStore.stashApply.index}
     message={modalStore.stashApply.message}
     drop={modalStore.stashApply.drop}
-    targetBranch={branchStore.currentBranch?.name ?? 'current branch'}
+    targetBranch={branchStore.currentBranchLabel}
     onClose={() => { modalStore.closeStashApply(); }}
     onApply={() => { const { index, drop } = modalStore.stashApply; modalStore.closeStashApply(); vscode.postMessage({ type: 'stashApply', payload: { index, drop } }); }}
   />
@@ -291,7 +291,7 @@
 {#if modalStore.pull.show}
   <PullModal
     upstream={branchStore.currentBranch?.upstream ?? 'origin'}
-    currentBranch={branchStore.currentBranch?.name ?? 'current branch'}
+    currentBranch={branchStore.currentBranchLabel}
     onClose={() => { modalStore.closePull(); }}
     onPull={({ rebase, stash }) => {
       modalStore.closePull();

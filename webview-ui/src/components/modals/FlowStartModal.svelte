@@ -48,7 +48,7 @@
         bind:this={nameInput}
         bind:value={name}
         onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
-        placeholder="name"
+        placeholder={t('flow.start.namePlaceholder')}
       />
     </div>
   </div>

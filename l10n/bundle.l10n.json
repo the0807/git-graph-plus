@@ -81,5 +81,6 @@
   "tagPushed": "Pushed tag '{0}'",
   "allTagsPushed": "Pushed all tags",
   "worktreesPruned": "Pruned stale worktrees",
-  "backgroundTaskFailed": "Some information could not be loaded, so the view may be incomplete. Details are in the Git Graph+ output."
+  "backgroundTaskFailed": "Some information could not be loaded, so the view may be incomplete. Details are in the Git Graph+ output.",
+  "noWorkspaceFolder": "Git Graph+: No workspace folder open."
 }

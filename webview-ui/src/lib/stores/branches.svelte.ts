@@ -1,4 +1,5 @@
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
+import { t } from '../i18n/index.svelte';
 
 const UNKNOWN_HEAD: HeadInfo = { detached: false, hash: '' };
 
@@ -28,6 +29,11 @@ class BranchStore {
 
   get currentBranch(): BranchInfo | undefined {
     return this._currentBranch;
+  }
+
+  /** The current branch's name for modal text, or a generic label on a detached HEAD. */
+  get currentBranchLabel(): string {
+    return this._currentBranch?.name ?? t('common.currentBranch');
   }
 
   setData(data: BranchData) {

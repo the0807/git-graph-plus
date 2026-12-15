@@ -81,5 +81,6 @@
   "tagPushed": "已推送标签 '{0}'",
   "allTagsPushed": "已推送所有标签",
   "worktreesPruned": "已清理失效的工作树",
-  "backgroundTaskFailed": "部分信息加载失败，视图可能不完整。详情请查看 Git Graph+ 输出。"
+  "backgroundTaskFailed": "部分信息加载失败，视图可能不完整。详情请查看 Git Graph+ 输出。",
+  "noWorkspaceFolder": "Git Graph+: 未打开工作区文件夹。"
 }
