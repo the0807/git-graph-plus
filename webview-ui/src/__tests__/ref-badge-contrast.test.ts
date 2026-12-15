@@ -4,15 +4,19 @@
 // fills — a hardcoded white made tags/branches/stashes unreadable. The rule
 // must use a theme color that is white in HC dark and dark in HC light.
 //
-// happy-dom does not apply component <style> blocks, so these assertions read
-// the component source: they pin the exact declarations that caused the bug.
+// happy-dom does not apply stylesheets, so these assertions read the source:
+// they pin the exact declarations that caused the bug. The badge colors live
+// in global.css, shared by the graph, the details panel and the hover card.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const COMPONENTS: Array<{ name: string; file: string }> = [
-  { name: 'CommitGraph', file: '../components/graph/CommitGraph.svelte' },
-  { name: 'CommitDetails', file: '../components/commit/CommitDetails.svelte' },
+const read = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+
+const COMPONENTS = [
+  '../components/graph/CommitGraph.svelte',
+  '../components/commit/CommitDetails.svelte',
+  '../components/common/CommitHoverCard.svelte',
 ];
 
 function escapeRegExp(value: string): string {
@@ -26,9 +30,8 @@ function ruleBody(source: string, selector: string): string {
   return match[1];
 }
 
-describe.each(COMPONENTS)('$name high-contrast ref badges (#80)', ({ file }) => {
-  const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
-  const body = ruleBody(source, ':global(body.vscode-high-contrast) .ref-badge');
+describe('high-contrast ref badges (#80)', () => {
+  const body = ruleBody(read('../styles/global.css'), 'body.vscode-high-contrast .ref-badge');
 
   it('does not hardcode a white text color', () => {
     expect(body).not.toMatch(/color:\s*(#fff\b|#ffffff\b|white\b)/i);
@@ -37,5 +40,9 @@ describe.each(COMPONENTS)('$name high-contrast ref badges (#80)', ({ file }) => 
   it('uses an adaptive theme foreground (white in HC dark, black in HC light)', () => {
     expect(body).toMatch(/color:\s*var\(--vscode-strongForeground/);
     expect(body).toContain('var(--vscode-foreground, #fff)');
+  });
+
+  it.each(COMPONENTS)('is not overridden by a component copy (%s)', (file) => {
+    expect(read(file)).not.toMatch(/vscode-high-contrast\)?\s*\.ref-badge/);
   });
 });
