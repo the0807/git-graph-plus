@@ -7,30 +7,11 @@ import { GitService } from './git/git-service';
 import { FileWatcher } from './services/file-watcher';
 import { StatusBarManager } from './views/status-bar';
 import { Sidebar } from './views/sidebar';
+import { registerSidebarCommands } from './views/sidebar-commands';
 import { RepoDiscoveryService } from './services/repo-discovery';
 import { samePath } from './utils/path';
-import { resolveDefaultWorktreePath } from './utils/worktree-path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
-import { openRemoteInBrowser } from './utils/open-remote';
-import { splitUpstreamRef } from './git/git-parser';
 import { initL10n, t } from './utils/l10n';
-import { openStashInMultiDiff } from './utils/stash-multi-diff';
-import { errorMessageOf } from './utils/error-message';
-import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from './git/types';
-
-// What a sidebar command receives: the clicked tree item, or undefined when it
-// runs from the command palette. Only the field each command reads is typed.
-type BranchArg = { branch?: BranchInfo } | undefined;
-type TagArg = { tag?: TagInfo } | undefined;
-type StashArg = { stash?: StashEntry } | undefined;
-type RemoteArg = { remote?: RemoteInfo } | undefined;
-type WorktreeArg = { worktree?: WorktreeInfo } | undefined;
-
-/** `origin/feat/x` → remote `origin`, branch `feat/x`. Uses the remote the
- *  branch list resolved (remote names may contain '/'), else the first segment. */
-function remoteBranchParts(branch: { name: string; remote?: string }): { remote: string; branch: string } {
-  return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []);
-}
 
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
@@ -64,11 +45,6 @@ export async function showGitNotFound(): Promise<void> {
 }
 
 /** Whether `dir` or one of its ancestors holds a `.git` entry (dir or file). */
-/** Report a failed sidebar operation the way the panel does. */
-function showOpError(err: unknown): void {
-  void vscode.window.showErrorMessage(errorMessageOf(err));
-}
-
 export function isInsideGitCheckout(dir: string): boolean {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     if (existsSync(path.join(d, '.git'))) return true;
@@ -251,16 +227,6 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
 
-  /** Run a git operation started from the sidebar: refresh the sidebar and
-   *  the graph after it, show `success` if given, and report a failure. */
-  function runSidebarOp(op: () => Promise<unknown>, success?: string): Promise<void> {
-    return op().then(() => {
-      sidebar.scheduleRefresh();
-      MainPanel.currentPanel?.postRefresh();
-      if (success) vscode.window.showInformationMessage(success);
-    }, showOpError);
-  }
-
   /** Make `repoPath` the repo the sidebar and its file watcher follow. */
   function setActiveRepo(repoPath: string) {
     activeRepoPath = repoPath;
@@ -283,25 +249,6 @@ export function activate(context: vscode.ExtensionContext) {
 
   MainPanel.onSidebarRefresh = sidebar.scheduleRefresh;
   MainPanel.onRepoChange = switchToRepo;
-
-  function getWorktreeUri(wtItem: { worktree?: { path?: string } } | undefined): vscode.Uri | undefined {
-    const wtPath = wtItem?.worktree?.path;
-    return wtPath ? vscode.Uri.file(wtPath) : undefined;
-  }
-
-  function openWorktree(wtItem: { worktree?: { path?: string } } | undefined): void {
-    const uri = getWorktreeUri(wtItem);
-    if (!uri) { return; }
-    vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: true });
-  }
-
-  function openWorktreeInFileExplorer(wtItem: { worktree?: { path?: string } } | undefined): void {
-    const uri = getWorktreeUri(wtItem);
-    if (!uri) { return; }
-    // VS Code's own Explorer action: shows the folder in Finder / Explorer /
-    // the Linux file manager the same way on every platform.
-    void vscode.commands.executeCommand('revealFileInOS', uri);
-  }
 
   /** Open the graph, for the repo of the Source Control view it ran from if any. */
   async function openGraph(sourceControl?: vscode.SourceControl): Promise<void> {
@@ -351,191 +298,11 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand('git-graph-plus.open', openGraph),
     vscode.commands.registerCommand('gitGraphPlus.open', openGraph),
-    vscode.commands.registerCommand('gitGraphPlus.refresh', () => {
-      sidebar.scheduleRefresh();
-      MainPanel.currentPanel?.postRefresh();
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.fetch', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'fetch' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.pull', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'pull' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.push', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'push' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'push' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: { branch?: BranchInfo; tag?: TagInfo } | undefined) => {
-      // Also bound to the Tags view: a tag checks out as a detached HEAD.
-      // The full ref keeps a same-named branch from winning the lookup.
-      const ref = item?.branch?.name
-        ?? (item?.tag?.name ? `refs/tags/${item.tag.name}` : undefined);
-      if (ref) {
-        void runSidebarOp(() => activeGitService.checkout(ref));
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {
-      if (branchItem?.branch) {
-        const ref = branchItem.branch.name; // e.g. origin/main
-        const localName = remoteBranchParts(branchItem.branch).branch;
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'checkoutRemote', remoteName: ref, localName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranch', (branchItem: BranchArg) => {
-      const branch = branchItem?.branch;
-      if (branch?.name) {
-        const { remote, branch: name } = remoteBranchParts(branch);
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteRemoteBranch', remote, name });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.mergeBranch', (branchItem: BranchArg) => {
-      const branchName = branchItem?.branch?.name;
-      if (branchName) {
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'mergeBranch', branchName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.stashApply', (stashItem: StashArg) => {
-      // Item-only command: without a stash item, do nothing rather than fall
-      // back to stash@{0} and apply a stash the user never picked.
-      const index = stashItem?.stash?.index;
-      if (typeof index !== 'number') return;
-      void runSidebarOp(() => activeGitService.stashApply(index));
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem: StashArg) => {
-      const stash = stashItem?.stash;
-      if (typeof stash?.index !== 'number') return;
-      const { index } = stash;
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashPop', index, message: stash.message || `stash@{${index}}` });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.createBranch', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'createBranch' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.stashSave', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashSave' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.createTag', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'createTag' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.pushTag', (tagItem: TagArg) => {
-      const tagName = tagItem?.tag?.name;
-      if (tagName) {
-        void runSidebarOp(() => activeGitService.pushTag(tagName), t('tagPushed', tagName));
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.pushAllTags', () => {
-      void runSidebarOp(() => activeGitService.pushAllTags(), t('allTagsPushed'));
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteTag', (tagItem: TagArg) => {
-      const tagName = tagItem?.tag?.name;
-      if (tagName) {
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteRemoteTag', tagName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteBranch', (branchItem: BranchArg) => {
-      const branchName = branchItem?.branch?.name;
-      if (branchName) {
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteBranch', branchName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.renameBranch', (branchItem: BranchArg) => {
-      const oldName = branchItem?.branch?.name;
-      if (oldName) {
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'renameBranch', branchName: oldName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteTag', (tagItem: TagArg) => {
-      const tagName = tagItem?.tag?.name;
-      if (tagName) {
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteTag', tagName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.stashDrop', (stashItem: StashArg) => {
-      const stash = stashItem?.stash;
-      if (typeof stash?.index !== 'number') return;
-      const { index } = stash;
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'stashDrop', index, message: stash.message || `stash@{${index}}` });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.addWorktree', async () => {
-      const defaultPath = await resolveDefaultWorktreePath(activeGitService, activeRepoPath);
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'addWorktree', defaultPath });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
-      MainPanel.showModalWithPanel(context.extensionUri, { modal: 'manageRemotes' });
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.openRemoteInBrowser', async (remoteItem: RemoteArg) => {
-      const name = remoteItem?.remote?.name;
-      if (!name) return;
-      try {
-        await openRemoteInBrowser(activeGitService, name);
-      } catch (err) {
-        showOpError(err);
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem: RemoteArg) => {
-      const name = remoteItem?.remote?.name;
-      if (!name) return;
-      const removeLabel = t('removeRemoteButton');
-      const choice = await vscode.window.showWarningMessage(
-        t('confirmRemoveRemote', name),
-        { modal: true },
-        removeLabel,
-      );
-      if (choice !== removeLabel) return;
-      await runSidebarOp(() => activeGitService.removeRemote(name), t('remoteRemoved', name));
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
-      void runSidebarOp(() => activeGitService.worktreePrune(), t('worktreesPruned'));
-    }),
-    // Sidebar branch/remote branch/tag click: show its commit in the graph.
-    // Tree data carries abbreviated hashes; resolve the full one so a commit
-    // already in the loaded log is selected in place rather than pinned.
-    vscode.commands.registerCommand('gitGraphPlus.showRefInGraph', async (arg?: { hash?: string }) => {
-      const short = arg?.hash;
-      if (!short) return;
-      const repoPath = activeRepoPath;
-      const found = await activeGitService.searchByHash(short).catch(() => null);
-      MainPanel.revealInGraph(context.extensionUri, repoPath, found?.hash ?? short);
-    }),
-    // Sidebar stash click: open the stash in the graph with its changes shown.
-    // Apply/Pop/Drop stay on the item's right-click menu.
-    vscode.commands.registerCommand('gitGraphPlus.showStashInGraph', (stashItem: StashArg) => {
-      const hash = stashItem?.stash?.hash;
-      if (hash) {
-        MainPanel.revealInGraph(context.extensionUri, activeRepoPath, hash);
-      }
-    }),
-    // Open a stash's changes in VS Code's multi-diff editor (#128).
-    vscode.commands.registerCommand('gitGraphPlus.openStashInMultiDiff', async (stashItem: StashArg) => {
-      const stash = stashItem?.stash;
-      if (!stash?.hash) return;
-      try {
-        await openStashInMultiDiff(activeGitService, { ...stash, hash: stash.hash });
-      } catch (err) {
-        showOpError(err);
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch: BranchInfo | undefined) => {
-      if (branch) {
-        const localName = remoteBranchParts(branch).branch;
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'checkoutRemote', remoteName: branch.name, localName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranchExplicit', (branch: BranchInfo | undefined) => {
-      if (branch) {
-        const { remote, branch: branchName } = remoteBranchParts(branch);
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'deleteRemoteBranch', remote, name: branchName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.openWorktree', openWorktree),
-    vscode.commands.registerCommand('gitGraphPlus.openWorktreeInFileExplorer', openWorktreeInFileExplorer),
-    vscode.commands.registerCommand('gitGraphPlus.removeWorktree', (wtItem: WorktreeArg) => {
-      if (wtItem?.worktree) {
-        const wtPath = wtItem.worktree.path;
-        const wtBranch = wtItem.worktree.branch;
-        MainPanel.showModalWithPanel(context.extensionUri, { modal: 'removeWorktree', path: wtPath, branch: wtBranch });
-      }
+    ...registerSidebarCommands({
+      extensionUri: context.extensionUri,
+      gitService: () => activeGitService,
+      repoPath: () => activeRepoPath,
+      refreshSidebar: sidebar.scheduleRefresh,
     }),
   );
 }
