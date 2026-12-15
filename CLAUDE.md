@@ -95,8 +95,9 @@ Git terms (commit, merge, rebase, push, pull, fetch, ...) are intentionally left
   exclusive state as one discriminated union rather than several flags.
   Avoid casts that hide a real mismatch.
 - **Treat user-facing text as product.** Localize every message in all
-  supported languages, and show errors in a consistent, cleaned-up form
-  rather than raw tool output.
+  supported languages, keeping git terms (commit, branch, merge, rebase, ...)
+  untranslated as described under Internationalization, and show errors in a
+  consistent, cleaned-up form rather than raw tool output.
 - **Handle failure explicitly.** Don't swallow errors silently unless failure
   is truly expected; then say why in a comment. Async results that can arrive
   out of order must be guarded against staleness.
