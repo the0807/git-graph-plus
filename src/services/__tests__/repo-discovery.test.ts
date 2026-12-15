@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { execSync } from 'child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, join } from 'path';
 import { RepoDiscoveryService } from '../repo-discovery';
+import { runGit as git } from '../../git/__tests__/integration/helpers';
 
 /**
  * Integration-style tests for `RepoDiscoveryService`. They create real git
@@ -11,22 +11,6 @@ import { RepoDiscoveryService } from '../repo-discovery';
  * because the value of this service is the interplay of git CLI + filesystem
  * traversal — mocking either side would just rehearse the implementation.
  */
-
-const ENV = {
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.com',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.com',
-  LC_ALL: 'C',
-};
-
-function git(cwd: string, args: string[]): string {
-  return execSync(`git ${args.map(a => `'${a.replace(/'/g, "'\\''")}'`).join(' ')}`, {
-    cwd, encoding: 'utf-8', env: { ...process.env, ...ENV }, stdio: ['pipe', 'pipe', 'pipe'],
-  });
-}
 
 function initRepo(path: string): void {
   mkdirSync(path, { recursive: true });

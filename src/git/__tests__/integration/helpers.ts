@@ -1,7 +1,8 @@
-import { execSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { delimiter, dirname, join } from 'path';
+import { setGitBinaryPath } from '../../git-binary';
 
 /**
  * Spins up a fresh git repository in a temp directory for one test, plus a
@@ -28,8 +29,30 @@ const NOISY_ENV_OVERRIDES = {
   LC_ALL: 'C',
 };
 
+/**
+ * Absolute path of the git on PATH. Spawning a bare `git` makes Node try each
+ * PATH entry in turn, and on macOS every miss is a costly failed posix_spawn:
+ * with the vitest worker's long PATH that added ~80ms to each git call.
+ */
+function resolveGitOnPath(): string {
+  const names = process.platform === 'win32' ? ['git.exe', 'git.cmd'] : ['git'];
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    for (const name of names) {
+      const candidate = join(dir, name);
+      if (dir && existsSync(candidate)) return candidate;
+    }
+  }
+  return 'git';
+}
+
+const GIT = resolveGitOnPath();
+// GitService spawns getGitBinaryPath(); point it at the same resolved binary.
+setGitBinaryPath(GIT);
+
+// execFileSync, not execSync: no shell per call and no POSIX quoting, which
+// cmd.exe on Windows would not understand.
 export function runGit(cwd: string, args: string[], input?: string): string {
-  return execSync(`git ${args.map(a => `'${a.replace(/'/g, "'\\''")}'`).join(' ')}`, {
+  return execFileSync(GIT, args, {
     cwd,
     encoding: 'utf-8',
     input,
@@ -59,8 +82,8 @@ export function createTempRepo(opts: { bare?: boolean } = {}): TempRepo {
 
 export function writeFile(repoPath: string, relPath: string, content: string): void {
   const full = join(repoPath, relPath);
-  const dir = full.substring(0, full.lastIndexOf('/'));
-  if (dir && dir !== repoPath) mkdirSync(dir, { recursive: true });
+  const dir = dirname(full);
+  if (dir !== repoPath) mkdirSync(dir, { recursive: true });
   writeFileSync(full, content);
 }
 

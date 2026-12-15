@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GitService } from '../git-service';
-
-// Access private exec method via prototype for mocking (same helper pattern as
-// git-service.test.ts).
-function mockExec(service: GitService, fn: (args: string[]) => Promise<string>) {
-  (service as any).exec = fn;
-}
+import { mockExec } from './git-service.helpers';
 
 const HASH = 'abcdef1234567890abcdef1234567890abcdef12';
 

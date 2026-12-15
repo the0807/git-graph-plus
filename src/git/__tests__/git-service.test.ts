@@ -1,17 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError, binCommitTime } from '../git-service';
-import { buildAmendCommandStr } from '../rebase-todo';
-import { parseNameStatus } from '../git-diff';
-import type { BranchInfo } from '../types';
-
-// Access private exec method via prototype for mocking
-function mockExec(service: GitService, fn: (args: string[]) => Promise<string>) {
-  (service as any).exec = fn;
-}
-
-function branch(name: string, over: Partial<BranchInfo> = {}): BranchInfo {
-  return { name, current: false, ahead: 0, behind: 0, hash: 'abc1234', ...over };
-}
+import { mockExec } from './git-service.helpers';
 
 describe('GitService', () => {
   let service: GitService;
@@ -165,18 +154,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('activity log truncation', () => {
-    it('truncates long command strings in activity log', async () => {
-      const longArg = 'x'.repeat(1000);
-      // We can't easily test the real exec without spawning git,
-      // so we verify the truncation logic inline
-      const command = `git checkout ${longArg}`;
-      const truncated = command.length > 500 ? command.substring(0, 500) + '…' : command;
-      expect(truncated.length).toBe(501);
-      expect(truncated.endsWith('…')).toBe(true);
-    });
-  });
-
   describe('GitError', () => {
     it('formats error message correctly', () => {
       const err = new GitError('not a git repo', 128, ['status']);
@@ -184,91 +161,6 @@ describe('GitService', () => {
       expect(err.message).toContain('exit 128');
       expect(err.stderr).toBe('not a git repo');
       expect(err.exitCode).toBe(128);
-    });
-  });
-
-  describe('log remoteFilter', () => {
-    let calls: string[][];
-
-    beforeEach(() => {
-      calls = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-    });
-
-    it('uses all globs by default', async () => {
-      await service.log({}).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('--glob=refs/heads');
-      expect(logCall).toContain('--glob=refs/remotes');
-      expect(logCall).toContain('--glob=refs/tags');
-    });
-
-    it('omits remotes and tags when remoteFilter is ["local"]', async () => {
-      await service.log({ remoteFilter: ['local'] }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('--glob=refs/heads');
-      expect(logCall).not.toContain('--glob=refs/remotes');
-      expect(logCall).not.toContain('--glob=refs/tags');
-    });
-
-    it('scopes to specific remote and omits tags when remoteFilter is ["origin"]', async () => {
-      await service.log({ remoteFilter: ['origin'] }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).not.toContain('--glob=refs/heads');
-      expect(logCall).toContain('--glob=refs/remotes/origin');
-      expect(logCall).not.toContain('--glob=refs/remotes'); // bare --glob=refs/remotes means "all remotes"
-      expect(logCall).not.toContain('--glob=refs/tags');
-    });
-
-    it('combines local and specific remote and omits tags when remoteFilter is ["local", "origin"]', async () => {
-      await service.log({ remoteFilter: ['local', 'origin'] }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('--glob=refs/heads');
-      expect(logCall).toContain('--glob=refs/remotes/origin');
-      expect(logCall).not.toContain('--glob=refs/remotes'); // bare --glob=refs/remotes means "all remotes"
-      expect(logCall).not.toContain('--glob=refs/tags');
-    });
-  });
-
-  describe('log branches filter', () => {
-    let calls: string[][];
-
-    beforeEach(() => {
-      calls = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-    });
-
-    it('passes branch names directly and omits glob args when branches is provided', async () => {
-      await service.log({ branches: ['main', 'develop'] }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('main');
-      expect(logCall).toContain('develop');
-      expect(logCall).not.toContain('--glob=refs/heads');
-      expect(logCall).not.toContain('--glob=refs/remotes');
-      expect(logCall).not.toContain('--glob=refs/tags');
-    });
-
-    it('passes remote branch ref correctly', async () => {
-      await service.log({ branches: ['origin/main'] }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('origin/main');
-      expect(logCall).not.toContain('--glob=refs/heads');
-    });
-
-    it('falls back to default globs when branches is empty array', async () => {
-      await service.log({ branches: [] }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('--glob=refs/heads');
-      expect(logCall).toContain('--glob=refs/remotes');
-      expect(logCall).toContain('--glob=refs/tags');
-    });
-
-    it('rejects branch name starting with -', async () => {
-      await expect(service.log({ branches: ['-bad'] })).rejects.toThrow("must not start with '-'");
     });
   });
 
@@ -473,39 +365,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('log() uncommitted node injection', () => {
-    const logLine = '\x01\x02\x03abc123\x00abc\x00Author\x00a@a.com\x002024-01-01T00:00:00Z\x00Author\x00a@a.com\x002024-01-01T00:00:00Z\x00feat: initial\x00\x00\x00\n';
-
-    it('prepends UNCOMMITTED commit when porcelain has output', async () => {
-      mockExec(service, async (args) => {
-        if (args.includes('--porcelain') && !args.includes('diff')) return ' M src/foo.ts\0?? new.ts\0';
-        if (args.includes('log') && !args.includes('--no-walk')) return logLine;
-        if (args.includes('remote')) return '';
-        if (args.includes('stash')) return '';
-        return '';
-      });
-
-      const commits = await service.log();
-      expect(commits[0].hash).toBe('UNCOMMITTED');
-      expect(commits[0].refs).toEqual([]);
-      expect(commits[0].parents).toEqual([]);
-      expect(commits[0].subject).toBe('Uncommitted changes (2)');
-    });
-
-    it('does NOT prepend UNCOMMITTED when working tree is clean', async () => {
-      mockExec(service, async (args) => {
-        if (args.includes('--porcelain') && !args.includes('diff')) return '';
-        if (args.includes('log') && !args.includes('--no-walk')) return logLine;
-        if (args.includes('remote')) return '';
-        if (args.includes('stash')) return '';
-        return '';
-      });
-
-      const commits = await service.log();
-      expect(commits[0]?.hash).not.toBe('UNCOMMITTED');
-    });
-  });
-
   describe('getUncommittedDiff', () => {
     it('returns staged and unstaged file lists', async () => {
       // porcelain format: XY PATH (X=staged, Y=unstaged)
@@ -662,6 +521,30 @@ describe('GitService', () => {
 
       await expect((service as any).execWithAuthRetry(['push'])).rejects.toThrow('Authentication failed');
       expect(calls).toBe(1); // handler threw → no retry
+    });
+
+    it('fetch goes through the auth retry path', async () => {
+      let attempts = 0;
+      mockExec(service, async (args) => {
+        attempts++;
+        if (attempts === 1) throw new GitError('fatal: Authentication failed', 128, args);
+        return '';
+      });
+      service.setAuthRetryHandler(async () => true);
+      await service.fetch('origin');
+      expect(attempts).toBe(2);
+    });
+
+    it('setAuthRetryHandler(null) clears a previously registered handler', async () => {
+      let attempts = 0;
+      mockExec(service, async (args) => {
+        attempts++;
+        throw new GitError('Authentication failed', 128, args);
+      });
+      service.setAuthRetryHandler(async () => true);
+      service.setAuthRetryHandler(null);
+      await expect(service.fetch('origin')).rejects.toThrow();
+      expect(attempts).toBe(1);
     });
   });
 
@@ -1096,24 +979,6 @@ describe('GitService', () => {
     it('starts empty', () => {
       expect(service.getActivityLog()).toEqual([]);
     });
-
-    it('records non-silent exec calls in reverse-chronological order', async () => {
-      // Hit the real exec path via a lightweight mock-free call. Easiest:
-      // monkey-patch only the spawn outcome by replacing `exec` with one that
-      // funnels through the same activityLog bookkeeping.
-      const realExec = (service as any).exec.bind(service);
-      // We can't easily call realExec without spawning git; instead push
-      // entries directly to mirror what exec records, since that's the
-      // observable contract.
-      (service as any).activityLog.unshift(
-        { command: 'git status', timestamp: '2026-05-17T00:00:01Z', success: true, duration: 5 },
-        { command: 'git log', timestamp: '2026-05-17T00:00:00Z', success: true, duration: 12 },
-      );
-      const log = service.getActivityLog();
-      expect(log).toHaveLength(2);
-      expect(log[0].command).toBe('git status');
-      void realExec;
-    });
   });
 
   describe('diff option combinations', () => {
@@ -1132,19 +997,6 @@ describe('GitService', () => {
       const sepIdx = calls[0].indexOf('--');
       expect(sepIdx).toBeGreaterThan(0);
       expect(calls[0][sepIdx + 1]).toBe('src/foo.ts');
-    });
-  });
-
-  describe('log({ skip })', () => {
-    it('passes --skip=<n> to git log', async () => {
-      const calls: string[][] = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.log({ skip: 50 }).catch(() => {});
-      const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
-      expect(logCall).toContain('--skip=50');
     });
   });
 
@@ -1172,82 +1024,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('parseNameStatus', () => {
-    it('returns the new path for renames and copies, exposing oldPath', () => {
-      // git emits `R<score>\t<old>\t<new>` / `C<score>\t<old>\t<new>` for
-      // renames and copies, and `<status>\t<path>` for everything else.
-      const raw = 'M\tsrc/foo.ts\nR100\told.ts\tnew.ts\nC50\tlib/a.ts\tlib/b.ts\nD\tgone.ts\n';
-      const result = parseNameStatus(raw);
-      expect(result).toEqual([
-        { path: 'src/foo.ts', status: 'M' },
-        { path: 'new.ts', status: 'R', oldPath: 'old.ts' },
-        { path: 'lib/b.ts', status: 'C', oldPath: 'lib/a.ts' },
-        { path: 'gone.ts', status: 'D' },
-      ]);
-    });
-  });
-
-  describe('Git Flow availability checks (mock-based)', () => {
-    // These cover the failure paths regardless of whether git-flow is
-    // installed locally — the integration tests cover the success paths.
-
-    it('isFlowInstalled returns false when `git flow version` rejects', async () => {
-      mockExec(service, async () => { throw new GitError('git: flow is not a git command', 1, ['flow', 'version']); });
-      expect(await service.isFlowInstalled()).toBe(false);
-    });
-
-    it('isFlowInitialized returns false when gitflow.branch.master is unset', async () => {
-      mockExec(service, async () => { throw new GitError('', 1, ['config', '--local', '--get', 'gitflow.branch.master']); });
-      expect(await service.isFlowInitialized()).toBe(false);
-    });
-
-    it('isFlowInitialized returns false when saved flow config points to a missing develop branch', async () => {
-      const responses: Record<string, string> = {
-        'config --local --get gitflow.branch.master': 'main',
-        'config --local --get gitflow.branch.develop': 'develop',
-        'config --local --get gitflow.prefix.feature': 'feature/',
-        'config --local --get gitflow.prefix.release': 'release/',
-        'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-        'config --local --get gitflow.prefix.versiontag': 'v',
-        'show-ref --verify --quiet refs/heads/main': '',
-      };
-      mockExec(service, async (args) => {
-        const key = args.join(' ');
-        if (key in responses) return responses[key];
-        throw new GitError('', 1, args);
-      });
-
-      expect(await service.isFlowInitialized()).toBe(false);
-    });
-
-    it('isFlowInitialized returns true only when config and required branches exist', async () => {
-      const responses: Record<string, string> = {
-        'config --local --get gitflow.branch.master': 'main',
-        'config --local --get gitflow.branch.develop': 'develop',
-        'config --local --get gitflow.prefix.feature': 'feature/',
-        'config --local --get gitflow.prefix.release': 'release/',
-        'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-        'config --local --get gitflow.prefix.versiontag': 'v',
-        'show-ref --verify --quiet refs/heads/main': '',
-        'show-ref --verify --quiet refs/heads/develop': '',
-      };
-      mockExec(service, async (args) => responses[args.join(' ')] ?? '');
-
-      expect(await service.isFlowInitialized()).toBe(true);
-    });
-
-    it('getFlowConfig returns null when any required key is missing', async () => {
-      // First config key resolves, second rejects → whole thing nulls out.
-      let calls = 0;
-      mockExec(service, async () => {
-        calls++;
-        if (calls === 1) return 'main\n';
-        throw new GitError('', 1, ['config', '--local', '--get', 'gitflow.branch.develop']);
-      });
-      expect(await service.getFlowConfig()).toBeNull();
-    });
-  });
-
   describe('warning handler', () => {
     it('routes warnings through registered handler', () => {
       const received: string[] = [];
@@ -1263,9 +1039,15 @@ describe('GitService', () => {
       expect(() => (service as any).warn('test')).not.toThrow();
     });
 
-    it('null handler is a no-op', () => {
+    it('setWarningHandler(null) silences future warnings', async () => {
+      let calls = 0;
+      service.setWarningHandler(() => { calls++; });
+      mockExec(service, async (args) => { throw new GitError('catastrophic', 1, args); });
+      await service.lfsLsFiles();
+      expect(calls).toBe(1);
       service.setWarningHandler(null);
-      expect(() => (service as any).warn('quiet')).not.toThrow();
+      await service.lfsLsFiles();
+      expect(calls).toBe(1);
     });
   });
 
@@ -1377,6 +1159,30 @@ describe('GitService', () => {
     it('rejects a scheme:// git would hand to a remote helper', async () => {
       await expect(service.addRemote('origin', 'evil://host/repo')).rejects.toThrow('Unsupported remote URL scheme');
     });
+
+    it('rejects empty URL', async () => {
+      await expect(service.addRemote('origin', '')).rejects.toThrow('Invalid remote URL');
+    });
+
+    it('rejects URL with control characters', async () => {
+      await expect(service.addRemote('origin', 'https://x.com/\x00evil'))
+        .rejects.toThrow('control characters');
+    });
+
+    it.each([
+      'file:///srv/git/repo.git',
+      '/srv/git/repo.git',
+      '../sibling-repo',
+      'C:\\repos\\repo.git',
+      'github-work:foo/bar.git',
+    ])('accepts a URL form git accepts: %s', async (url) => {
+      mockExec(service, async () => '');
+      await expect(service.addRemote('origin', url)).resolves.toBeUndefined();
+    });
+
+    it('rejects a blank URL', async () => {
+      await expect(service.addRemote('origin', '   ')).rejects.toThrow('Invalid remote URL');
+    });
   });
 
   describe('searchCommits', () => {
@@ -1430,47 +1236,32 @@ describe('GitService', () => {
     });
   });
 
-  describe('assertSafePath invalid input', () => {
+  describe('path safety validation', () => {
     it('stageFile rejects empty filePath', async () => {
       await expect(service.stageFile('')).rejects.toThrow('Invalid path');
     });
-  });
 
-  describe('addRemote URL validation', () => {
-    it('rejects empty URL', async () => {
-      await expect(service.addRemote('origin', '')).rejects.toThrow('Invalid remote URL');
+    it('assertSafePath rejects absolute paths', async () => {
+      await expect(service.lsTree('HEAD', '/etc/passwd')).rejects.toThrow(/Unsafe path/);
     });
 
-    it('rejects URL with control characters', async () => {
-      await expect(service.addRemote('origin', 'https://x.com/\x00evil'))
-        .rejects.toThrow('control characters');
+    it('assertSafePath rejects parent-traversal paths', async () => {
+      await expect(service.lsTree('HEAD', '../../../etc/passwd')).rejects.toThrow(/Unsafe path/);
+      await expect(service.lsTree('HEAD', 'src/../../../etc')).rejects.toThrow(/Unsafe path/);
     });
 
-    it.each([
-      'file:///srv/git/repo.git',
-      '/srv/git/repo.git',
-      '../sibling-repo',
-      'C:\\repos\\repo.git',
-      'github-work:foo/bar.git',
-    ])('accepts a URL form git accepts: %s', async (url) => {
+    it('assertSafePath rejects empty paths', async () => {
+      await expect(service.lsTree('HEAD', '')).rejects.toThrow();
+    });
+
+    it('assertSafePath accepts normal relative paths', async () => {
       mockExec(service, async () => '');
-      await expect(service.addRemote('origin', url)).resolves.toBeUndefined();
+      await expect(service.lsTree('HEAD', 'src/app.ts')).resolves.toEqual([]);
     });
 
-    it('rejects a blank URL', async () => {
-      await expect(service.addRemote('origin', '   ')).rejects.toThrow('Invalid remote URL');
-    });
-
-    it('accepts SSH shorthand (user@host:path)', async () => {
+    it('assertSafePath accepts paths with dots that are not traversal', async () => {
       mockExec(service, async () => '');
-      await expect(service.addRemote('origin', 'git@github.com:foo/bar.git'))
-        .resolves.toBeUndefined();
-    });
-
-    it('accepts https scheme', async () => {
-      mockExec(service, async () => '');
-      await expect(service.addRemote('origin', 'https://github.com/foo/bar.git'))
-        .resolves.toBeUndefined();
+      await expect(service.lsTree('HEAD', 'src/file.name.ts')).resolves.toEqual([]);
     });
   });
 
@@ -1521,169 +1312,48 @@ describe('GitService', () => {
       expect(aSecs[0].diff.file).toBe('a.txt');
     });
   });
+});
 
-  describe('flowInit develop branch bootstrap', () => {
-    const flowOpts = {
-      productionBranch: 'main',
-      developBranch: 'develop',
-      featurePrefix: 'feature/',
-      releasePrefix: 'release/',
-      hotfixPrefix: 'hotfix/',
-      versionTagPrefix: 'v',
-    };
-    const flowConfigResponses: Record<string, string> = {
-      'config --local --get gitflow.branch.master': 'main',
-      'config --local --get gitflow.branch.develop': 'develop',
-      'config --local --get gitflow.prefix.feature': 'feature/',
-      'config --local --get gitflow.prefix.release': 'release/',
-      'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-      'config --local --get gitflow.prefix.versiontag': 'v',
-    };
-    beforeEach(() => {
-      (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
-        branch('main', { upstream: 'origin/main' }),
-        branch('develop', { upstream: 'origin/develop' }),
-      ];
-    });
-
-    it('creates develop branch from production when develop is missing', async () => {
-      const calls: string[][] = [];
-      let developCreated = false;
-      mockExec(service, async (args) => {
-        calls.push(args);
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/main') return '';
-        if (key === 'show-ref --verify --quiet refs/heads/develop') {
-          if (developCreated) return '';
-          throw new GitError("unknown revision 'develop'", 1, args);
-        }
-        if (args[0] === 'branch') {
-          developCreated = true;
-          return '';
-        }
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      expect(calls).toContainEqual(['flow', 'init', '-f', '-d']);
-      const branchCreate = calls.find(c => c[0] === 'branch');
-      expect(branchCreate).toEqual(['branch', 'develop', 'main']);
-    });
-
-    it('clears stale flow branch config before forced git-flow init', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/main') return '';
-        if (key === 'show-ref --verify --quiet refs/heads/develop') return '';
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      const unsetMaster = calls.findIndex(c => c.join(' ') === 'config --local --unset-all gitflow.branch.master');
-      const unsetDevelop = calls.findIndex(c => c.join(' ') === 'config --local --unset-all gitflow.branch.develop');
-      const setMaster = calls.findIndex(c => c.join(' ') === 'config --local --replace-all gitflow.branch.master main');
-      const setDevelop = calls.findIndex(c => c.join(' ') === 'config --local --replace-all gitflow.branch.develop develop');
-      const init = calls.findIndex(c => c.join(' ') === 'flow init -f -d');
-      expect(unsetMaster).toBeGreaterThanOrEqual(0);
-      expect(unsetDevelop).toBeGreaterThanOrEqual(0);
-      expect(setMaster).toBeGreaterThanOrEqual(0);
-      expect(setDevelop).toBeGreaterThanOrEqual(0);
-      expect(init).toBeGreaterThan(unsetMaster);
-      expect(init).toBeGreaterThan(unsetDevelop);
-      expect(init).toBeGreaterThan(setMaster);
-      expect(init).toBeGreaterThan(setDevelop);
-    });
-
-    it('skips develop creation when develop already exists', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/main') return '';
-        if (key === 'show-ref --verify --quiet refs/heads/develop') return '';
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      const branchCreate = calls.find(c => c[0] === 'branch');
-      expect(branchCreate).toBeUndefined();
-    });
-
-    it('throws a helpful error when production branch is missing', async () => {
-      mockExec(service, async (args) => {
-        if (args.join(' ') === 'show-ref --verify --quiet refs/heads/main') {
-          throw new GitError('not found', 1, args);
-        }
-        return '';
-      });
-
-      await expect(service.flowInit(flowOpts))
-        .rejects.toThrow("Branch 'main' does not exist");
-    });
-
-    it('pulls with rebase before init when production branch is behind upstream', async () => {
-      (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
-        branch('main', { current: true, upstream: 'origin/main', behind: 1 }),
-      ];
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        if (args.join(' ') === 'show-ref --verify --quiet refs/heads/main') return '';
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/develop') return '';
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      expect(calls).toContainEqual(['pull', '--rebase']);
-      expect(calls).toContainEqual(['flow', 'init', '-f', '-d']);
-    });
-
-    it('rejects using the same production and develop branch', async () => {
-      await expect(service.flowInit({ ...flowOpts, developBranch: 'main' }))
-        .rejects.toThrow('production and develop branches must be different');
-    });
+describe('GitService.rootPath', () => {
+  it('returns the path passed to the constructor', () => {
+    const s = new GitService('/some/path');
+    expect(s.rootPath).toBe('/some/path');
   });
 });
 
-describe('buildAmendCommandStr', () => {
-  const escape = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+describe('GitService.stashList error handling', () => {
+  it('returns [] when stash list fails', async () => {
+    const s = new GitService('/tmp');
+    mockExec(s, async (args) => { throw new GitError('cannot list', 1, args); });
+    expect(await s.stashList()).toEqual([]);
+  });
+});
 
-  it('returns --no-edit -m for single-line messages', () => {
-    const cmd = buildAmendCommandStr('hello world', escape);
-    expect(cmd).toBe("git commit --amend --no-edit -m 'hello world'");
+describe('GitService.stashRestoreFiles', () => {
+  let svc: GitService;
+  beforeEach(() => { svc = new GitService('/tmp/repo'); });
+
+  it('runs git restore with the stash source and paths', async () => {
+    const exec = vi.spyOn(svc as any, 'exec').mockResolvedValue('');
+    await svc.stashRestoreFiles(0, ['src/a.ts', 'src/b.ts']);
+    expect(exec).toHaveBeenCalledWith([
+      'restore', '--source=stash@{0}', '--', 'src/a.ts', 'src/b.ts',
+    ]);
   });
 
-  it('returns printf pipeline for multi-line messages', () => {
-    const cmd = buildAmendCommandStr('subject\n\nbody line', escape);
-    expect(cmd).toContain('printf');
-    expect(cmd).toContain('git commit --amend -F -');
-    expect(cmd).toContain("'subject'");
-    expect(cmd).toContain("''");
-    expect(cmd).toContain("'body line'");
+  it('rejects a negative index', async () => {
+    await expect(svc.stashRestoreFiles(-1, ['a.ts'])).rejects.toThrow('Invalid stash index');
   });
 
-  it('escapes single quotes in multi-line messages', () => {
-    const cmd = buildAmendCommandStr("it's\nbroken", escape);
-    expect(cmd).toContain("'it'\\''s'");
-    expect(cmd).toContain("'broken'");
+  it('rejects a non-integer index', async () => {
+    await expect(svc.stashRestoreFiles(1.5, ['a.ts'])).rejects.toThrow('Invalid stash index');
   });
 
-  it('handles message with only newlines (empty lines)', () => {
-    const cmd = buildAmendCommandStr('\n\n', escape);
-    expect(cmd).toContain('printf');
-    const parts = cmd.split(' ');
-    // Three empty strings after split
-    expect(parts.filter(p => p === "''").length).toBe(3);
+  it('rejects an empty paths array', async () => {
+    await expect(svc.stashRestoreFiles(0, [])).rejects.toThrow('No paths');
+  });
+
+  it('rejects an unsafe path', async () => {
+    await expect(svc.stashRestoreFiles(0, ['../escape'])).rejects.toThrow('Unsafe path');
   });
 });
