@@ -25,7 +25,7 @@ describe('hash abbreviation', () => {
   });
 
   it('follows the shortest %h in the loaded log (core.abbrev / auto length)', () => {
-    commitStore.setData({ commits: [commitWith('0123456789a'), commitWith('0123456789')], graph: [] } as unknown as CommitGraphData);
+    commitStore.setData({ commits: [commitWith('0123456789a'), commitWith('0123456789')] } as unknown as CommitGraphData);
     expect(shortHash(FULL)).toBe('0123456789');
     expect(shortenRef(FULL)).toBe('0123456789');
     expect(shortenRef('feature/login')).toBe('feature/login');

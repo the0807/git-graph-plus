@@ -51,21 +51,6 @@ export interface UserDetails {
 
 export type UserConfigScope = 'local' | 'global';
 
-export interface GraphNode {
-  commit: string;
-  column: number;
-  color: string;
-  parents: ParentConnection[];
-}
-
-export interface ParentConnection {
-  hash: string;
-  column: number;
-  color: string;
-  /** Intermediate column positions between child and parent rows (for rail shifts) */
-  waypoints?: Array<{ row: number; column: number }>;
-}
-
 export interface GraphPathData {
   points: Array<{ x: number; y: number }>;
   color: number;
@@ -102,7 +87,6 @@ export interface GraphDotData {
 
 export interface CommitGraphData {
   commits: Commit[];
-  graph: GraphNode[];
   paths?: GraphPathData[];
   links?: GraphLinkData[];
   dots?: GraphDotData[];

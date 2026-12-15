@@ -1,7 +1,7 @@
 // Graph layout algorithm ported from SourceGit (https://github.com/sourcegit-scm/sourcegit)
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
-import type { BranchInfo, Commit, FoldState, GraphDotData, GraphLinkData, GraphNode, GraphPathData, ParentConnection } from './types';
+import type { BranchInfo, Commit, FoldState, GraphDotData, GraphLinkData, GraphPathData } from './types';
 
 const COLOR_PALETTE = [
   '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
@@ -514,42 +514,4 @@ export function buildFullGraph(
   }
 
   return result;
-}
-
-// ── Legacy adapter: convert FullGraphData to GraphNode[] for existing rendering ──
-
-export function buildGraphFromFullData(commits: Commit[], full: FullGraphData): GraphNode[] {
-  const nodes: GraphNode[] = [];
-  const hashIndex = new Map<string, number>();
-  for (let i = 0; i < commits.length; i++) {
-    hashIndex.set(commits[i].hash, i);
-  }
-  for (let i = 0; i < commits.length; i++) {
-    const dot = full.dots[i];
-    const commit = commits[i];
-    const color = COLOR_PALETTE[dot.color % COLOR_PALETTE.length];
-    const parentConns: ParentConnection[] = [];
-    for (let pi = 0; pi < commit.parents.length; pi++) {
-      const parentIdx = hashIndex.get(commit.parents[pi]) ?? -1;
-      if (parentIdx === -1) continue;
-      const parentDot = full.dots[parentIdx];
-      const pColor = COLOR_PALETTE[parentDot.color % COLOR_PALETTE.length];
-      parentConns.push({
-        hash: commit.parents[pi],
-        column: parentDot.center.x,
-        color: pi === 0 ? color : pColor,
-      });
-    }
-    nodes.push({
-      commit: commit.hash,
-      column: dot.center.x,
-      color,
-      parents: parentConns,
-    });
-  }
-  return nodes;
-}
-
-export function buildGraph(commits: Commit[], branches: BranchInfo[] = []): GraphNode[] {
-  return buildGraphFromFullData(commits, buildFullGraph(commits, branches));
 }

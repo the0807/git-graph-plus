@@ -819,8 +819,6 @@ export class MainPanel {
               // reloads with this limit, so history the user had loaded with
               // "Load more" comes back instead of resetting to the default.
               currentLimit: this.currentLimit || pinnedLimit,
-              // The webview renders from paths/links/dots; the legacy GraphNode[] is unused.
-              graph: [],
               paths: pinnedGraph.paths,
               links: pinnedGraph.links,
               dots: pinnedGraph.dots,
@@ -1588,21 +1586,21 @@ export class MainPanel {
             before: message.payload.before,
           });
           if (!this.searchSequence.isCurrent(seq)) break;
-          this.post({ type: 'searchResults', payload: { commits: results, graph: [] } });
+          this.post({ type: 'searchResults', payload: { commits: results } });
           break;
         }
         case 'searchByHash': {
           const seq = this.searchSequence.issue();
           const found = await this.gitService.searchByHash(message.payload.hash);
           if (!this.searchSequence.isCurrent(seq)) break;
-          this.post({ type: 'searchResults', payload: { commits: found ? [found] : [], graph: [] } });
+          this.post({ type: 'searchResults', payload: { commits: found ? [found] : [] } });
           break;
         }
         case 'searchByFile': {
           const seq = this.searchSequence.issue();
           const results = await this.gitService.searchByFile(message.payload.file);
           if (!this.searchSequence.isCurrent(seq)) break;
-          this.post({ type: 'searchResults', payload: { commits: results, graph: [] } });
+          this.post({ type: 'searchResults', payload: { commits: results } });
           break;
         }
         case 'getActivityLog': {
@@ -2281,9 +2279,6 @@ export class MainPanel {
       // The window size of the request that loaded this log, not a newer
       // in-flight Load more's (a toggle can re-post while one is running).
       currentLimit: limit,
-      // The webview renders from paths/links/dots; the legacy GraphNode[] is
-      // unused, so we skip building and sending it (saves CPU + IPC payload).
-      graph: [],
       paths: layout.paths,
       links: layout.links,
       dots: layout.dots,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGraph, buildFullGraph } from '../git-graph-builder';
+import { buildFullGraph } from '../git-graph-builder';
 import type { Commit, Ref, BranchInfo } from '../types';
 
 function branch(name: string, hash: string, over: Partial<BranchInfo> = {}): BranchInfo {
@@ -19,27 +19,26 @@ function makeCommit(hash: string, parents: string[] = [], refs: Ref[] = []): Com
   };
 }
 
-describe('buildGraph', () => {
-  it('should return empty array for no commits', () => {
-    expect(buildGraph([])).toEqual([]);
+describe('buildFullGraph layout', () => {
+  it('returns no dots for no commits', () => {
+    expect(buildFullGraph([], []).dots).toEqual([]);
   });
 
-  it('should place linear history in same column', () => {
+  it('places linear history in one column', () => {
     const commits = [
       makeCommit('c3', ['c2']),
       makeCommit('c2', ['c1']),
       makeCommit('c1', []),
     ];
 
-    const nodes = buildGraph(commits);
+    const { dots } = buildFullGraph(commits, []);
 
-    expect(nodes).toHaveLength(3);
-    // All on the same column
-    expect(nodes[0].column).toBe(nodes[1].column);
-    expect(nodes[1].column).toBe(nodes[2].column);
+    expect(dots).toHaveLength(3);
+    expect(dots[0].center.x).toBe(dots[1].center.x);
+    expect(dots[1].center.x).toBe(dots[2].center.x);
   });
 
-  it('should assign different columns for branches', () => {
+  it('puts a merged branch in its own column', () => {
     const commits = [
       makeCommit('c4', ['c3', 'c2']),
       makeCommit('c3', ['c1']),
@@ -47,24 +46,21 @@ describe('buildGraph', () => {
       makeCommit('c1', []),
     ];
 
-    const nodes = buildGraph(commits);
+    const { dots } = buildFullGraph(commits, []);
 
-    expect(nodes).toHaveLength(4);
-    expect(nodes[0].parents).toHaveLength(2);
-    // The second parent (c2) should be in a different column
-    expect(nodes[0].parents[1].column).not.toBe(nodes[0].parents[0].column);
+    expect(dots).toHaveLength(4);
+    expect(dots[0].type).toBe('merge');
+    expect(dots[2].center.x).not.toBe(dots[1].center.x);
   });
 
-  it('should handle root commit (no parents)', () => {
-    const commits = [makeCommit('root', [])];
-    const nodes = buildGraph(commits);
+  it('handles a root commit', () => {
+    const { dots } = buildFullGraph([makeCommit('root', [])], []);
 
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0].column).toBeGreaterThanOrEqual(0);
-    expect(nodes[0].parents).toEqual([]);
+    expect(dots).toHaveLength(1);
+    expect(dots[0].center.x).toBeGreaterThanOrEqual(0);
   });
 
-  it('should handle octopus merge', () => {
+  it('handles an octopus merge', () => {
     const commits = [
       makeCommit('merge', ['p1', 'p2', 'p3']),
       makeCommit('p1', ['root']),
@@ -73,23 +69,17 @@ describe('buildGraph', () => {
       makeCommit('root', []),
     ];
 
-    const nodes = buildGraph(commits);
+    const { dots } = buildFullGraph(commits, []);
 
-    expect(nodes).toHaveLength(5);
-    expect(nodes[0].parents).toHaveLength(3);
+    expect(dots).toHaveLength(5);
+    expect(dots[0].type).toBe('merge');
+    expect(new Set(dots.slice(1, 4).map(d => d.center.x)).size).toBe(3);
   });
 
-  it('should assign colors to nodes', () => {
-    const commits = [
-      makeCommit('c2', ['c1']),
-      makeCommit('c1', []),
-    ];
+  it('gives every dot a palette color index', () => {
+    const { dots } = buildFullGraph([makeCommit('c2', ['c1']), makeCommit('c1', [])], []);
 
-    const nodes = buildGraph(commits);
-
-    expect(nodes[0].color).toBeTruthy();
-    expect(typeof nodes[0].color).toBe('string');
-    expect(nodes[0].color.startsWith('#')).toBe(true);
+    for (const d of dots) expect(Number.isInteger(d.color)).toBe(true);
   });
 });
 

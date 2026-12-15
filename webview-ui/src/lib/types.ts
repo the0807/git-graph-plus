@@ -10,8 +10,6 @@ export type {
   UserIdentity,
   UserDetails,
   UserConfigScope,
-  GraphNode,
-  ParentConnection,
   GraphPathData,
   GraphLinkData,
   GraphDotData,

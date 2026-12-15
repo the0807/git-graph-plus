@@ -27,7 +27,6 @@ function makeCommit(hash: string, subject: string, parents: string[] = []): Comm
 function makeGraphData(commits: Commit[]): CommitGraphData {
   return {
     commits,
-    graph: commits.map(c => ({ commit: c.hash, column: 0, color: '#63b0f4', parents: [] })),
     paths: [],
     links: [],
     dots: commits.map((_, i) => ({ center: { x: 0, y: i }, color: 0, type: 'default' as const, localOnly: false, remoteTip: false })),
@@ -48,7 +47,6 @@ function makeStyledGraphData(): CommitGraphData {
   ];
   return {
     commits,
-    graph: commits.map((c, i) => ({ commit: c.hash, column: i, color: '#63b0f4', parents: [] })),
     paths: [
       { points: [{ x: 0, y: 0 }, { x: 2, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 }], color: 0 },
       { points: [{ x: 1, y: 0 }, { x: 0, y: 1 }], color: 0 },
@@ -73,7 +71,6 @@ beforeEach(() => {
   i18n.setLocale('en');
   // Reset shared singletons between tests.
   commitStore.commits = [];
-  commitStore.graphNodes = [];
   commitStore.paths = [];
   commitStore.links = [];
   commitStore.dots = [];

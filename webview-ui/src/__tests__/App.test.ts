@@ -74,7 +74,7 @@ describe('App — initial requests', () => {
 describe('App — message handling', () => {
   it('logData updates commitStore via setData', async () => {
     render(App);
-    postMsg('logData', { commits: [], graph: [], hasMore: false, currentLimit: 100 });
+    postMsg('logData', { commits: [], hasMore: false, currentLimit: 100 });
     await waitFor(() => {
       expect(commitStore.currentLimit).toBe(100);
     });
@@ -88,7 +88,7 @@ describe('App — message handling', () => {
     // A refresh that no longer contains the selected commit (e.g. after a
     // rebase/amend) must clear the selection rather than leaving the bottom
     // panel open and empty.
-    postMsg('logData', { commits: [], graph: [], hasMore: false, currentLimit: 100 });
+    postMsg('logData', { commits: [], hasMore: false, currentLimit: 100 });
 
     await waitFor(() => expect(uiStore.selectedCommitHash).toBeNull());
   });
@@ -99,7 +99,7 @@ describe('App — message handling', () => {
     uiStore.commitDetailFullscreen = true;
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('deadbeef'));
 
-    postMsg('logData', { commits: [], graph: [], hasMore: false, currentLimit: 100 });
+    postMsg('logData', { commits: [], hasMore: false, currentLimit: 100 });
 
     await waitFor(() => expect(uiStore.selectedCommitHash).toBeNull());
     expect(uiStore.commitDetailFullscreen).toBe(false);
@@ -738,7 +738,7 @@ describe('App — reflog Show in Graph', () => {
 
   it('hidden commit (#95): asks the extension to unhide it instead of pinning, then selects it', async () => {
     const { container } = render(App);
-    postMsg('logData', { commits: [commitRow('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
+    postMsg('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
     uiStore.viewMode = 'log';
     await waitFor(() => expect(container.querySelector('.log-container')).not.toBeNull());
     deliverReflog('bbbbbbb2');
@@ -752,14 +752,14 @@ describe('App — reflog Show in Graph', () => {
       m => (m.data as { type?: string }).type === 'revealCommitInGraph'
     )).toBe(false);
 
-    postMsg('logData', { commits: [commitRow('aaaaaaa1'), commitRow('bbbbbbb2')], graph: [], hasMore: false, currentLimit: 100 });
+    postMsg('logData', { commits: [commitRow('aaaaaaa1'), commitRow('bbbbbbb2')], hasMore: false, currentLimit: 100 });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('bbbbbbb2'));
   });
 
   it('jump to HEAD while HEAD is folded (#95) unhides it first', async () => {
     const { container } = render(App);
     branchStore.head = { detached: false, hash: 'bbbbbbb2' };
-    postMsg('logData', { commits: [commitRow('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
+    postMsg('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
     const btn = await waitFor(() => {
       const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
       expect(b).not.toBeNull();
@@ -775,7 +775,7 @@ describe('App — reflog Show in Graph', () => {
     const { container } = render(App);
     const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head', name: 'main' }] };
     branchStore.head = { detached: false, hash: 'aaaaaaa1' };
-    postMsg('logData', { commits: [head], graph: [], hasMore: false, currentLimit: 100 });
+    postMsg('logData', { commits: [head], hasMore: false, currentLimit: 100 });
     const btn = await waitFor(() => {
       const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
       expect(b!.disabled).toBe(false);
@@ -789,7 +789,7 @@ describe('App — reflog Show in Graph', () => {
   it('logData with pinnedHash stores the pin, selects the commit, and shows the banner', async () => {
     const { container } = render(App);
     postMsg('logData', {
-      commits: [commitRow('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100,
+      commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100,
       pinnedHash: 'aaaaaaa1',
     });
     await waitFor(() => {
@@ -802,18 +802,18 @@ describe('App — reflog Show in Graph', () => {
 
   it('a later logData without pinnedHash clears the pin', async () => {
     render(App);
-    postMsg('logData', { commits: [], graph: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
+    postMsg('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
     await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
-    postMsg('logData', { commits: [], graph: [], hasMore: false });
+    postMsg('logData', { commits: [], hasMore: false });
     await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
   });
 
   it('a fullRefresh also clears the pin (refreshAll restores the normal graph)', async () => {
     render(App);
-    postMsg('logData', { commits: [], graph: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
+    postMsg('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
     await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
     postMsg('fullRefresh', {
-      logData: { commits: [], graph: [], hasMore: false, currentLimit: 50 },
+      logData: { commits: [], hasMore: false, currentLimit: 50 },
       branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [] },
     });
     await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
@@ -822,7 +822,7 @@ describe('App — reflog Show in Graph', () => {
   it('Clear dismisses the banner and posts getLog to restore the normal graph', async () => {
     const { container } = render(App);
     postMsg('logData', {
-      commits: [], graph: [], hasMore: false, currentLimit: 100, pinnedHash: 'aaaaaaa1',
+      commits: [], hasMore: false, currentLimit: 100, pinnedHash: 'aaaaaaa1',
     });
     await waitFor(() => expect(container.querySelector('.pinned-banner')).not.toBeNull());
 
@@ -842,7 +842,7 @@ describe('App — fullRefresh and tagDetails', () => {
   it('fullRefresh seeds both branch and log stores in one shot', async () => {
     render(App);
     postMsg('fullRefresh', {
-      logData: { commits: [], graph: [], hasMore: false, currentLimit: 50, remoteFilter: ['origin'], branches: ['main'] },
+      logData: { commits: [], hasMore: false, currentLimit: 50, remoteFilter: ['origin'], branches: ['main'] },
       branchData: {
         branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }],
         tags: [], remotes: [], stashes: [], worktrees: [],
@@ -1871,7 +1871,7 @@ describe('App — search result highlighting', () => {
     const { container } = render(App);
     postMsg('logData', {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     const input = await waitFor(() => container.querySelector<HTMLInputElement>('.search-input')!);
     await fireEvent.input(input, { target: { value: 'findme' } });
@@ -1935,7 +1935,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
       m => (m.data as { type?: string }).type === 'revealCommitInGraph'
     )).toBe(false);
 
-    postMsg('logData', { commits: [row('aaaaaaa1')], graph: [], hasMore: false, currentLimit: 100 });
+    postMsg('logData', { commits: [row('aaaaaaa1')], hasMore: false, currentLimit: 100 });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
   });
 
@@ -1943,7 +1943,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     const { container } = render(App);
     postMsg('logData', {
       commits: [row('aaaaaaa1'), row('bbbbbbb2')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
 
@@ -1961,7 +1961,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     const { container } = render(App);
     postMsg('logData', {
       commits: [row('aaaaaaa1')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], graph: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
       pinnedHash: 'aaaaaaa1',
     });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));

@@ -1,4 +1,4 @@
-import type { Commit, GraphNode, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
+import type { Commit, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
 import { getVsCodeApi } from '../vscode-api';
 import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
 
@@ -8,7 +8,6 @@ class CommitStore {
   // in place. A deep $state proxy would wrap every commit/point on access and
   // make each one a DataCloneError waiting to happen in postMessage.
   commits = $state.raw<Commit[]>([]);
-  graphNodes = $state.raw<GraphNode[]>([]);
   paths = $state.raw<GraphPathData[]>([]);
   links = $state.raw<GraphLinkData[]>([]);
   dots = $state.raw<GraphDotData[]>([]);
@@ -33,19 +32,12 @@ class CommitStore {
     return this.commits.map(c => (overrides[c.hash] ? { ...c, parents: overrides[c.hash] } : c));
   });
 
-  // Hash → entry maps derived from the arrays so they auto-rebuild whether
-  // callers replace via setData() or assign `commits` / `graphNodes`
-  // directly (the latter happens in tests and in some webview flows).
-  // O(1) lookups replace the previous O(N) Array.find().
+  // Hash → commit map derived from the array so it auto-rebuilds whether
+  // callers replace via setData() or assign `commits` directly (the latter
+  // happens in tests and in some webview flows).
   private commitByHash = $derived.by(() => {
     const m = new Map<string, Commit>();
     for (const c of this.commits) m.set(c.hash, c);
-    return m;
-  });
-
-  private nodeByHash = $derived.by(() => {
-    const m = new Map<string, GraphNode>();
-    for (const n of this.graphNodes) m.set(n.commit, n);
     return m;
   });
 
@@ -59,7 +51,6 @@ class CommitStore {
       if (n > 0 && (abbrev === 0 || n < abbrev)) abbrev = n;
     }
     if (abbrev > 0) setAbbrevLength(abbrev);
-    this.graphNodes = data.graph;
     this.paths = data.paths ?? [];
     this.links = data.links ?? [];
     this.dots = data.dots ?? [];
@@ -128,10 +119,6 @@ class CommitStore {
   /** Hash of the loaded commit currently at HEAD. */
   get headHash(): string | null {
     return this._headHash;
-  }
-
-  getGraphNode(hash: string): GraphNode | undefined {
-    return this.nodeByHash.get(hash);
   }
 }
 

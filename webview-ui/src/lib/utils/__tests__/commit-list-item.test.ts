@@ -18,7 +18,6 @@ function data(): CommitGraphData {
   };
   return {
     commits: [c],
-    graph: [{ commit: c.hash, column: 0, color: '#63b0f4', parents: [] }],
     paths: [],
     links: [],
     dots: [{ center: { x: 0, y: 0 }, color: 0, type: 'default' as const, localOnly: false, remoteTip: false }],
