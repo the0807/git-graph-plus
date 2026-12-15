@@ -36,6 +36,7 @@
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
+  import { buildFileTree, collectFilePaths, type FileTreeNode } from '../../lib/utils/fileTree';
   import FileIcon from '../common/FileIcon.svelte';
   import Markdown from '../common/Markdown.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
@@ -481,79 +482,7 @@
     hoveredHash = null;
   }
 
-  // File tree structure
-  interface FileTreeNode {
-    name: string;
-    path: string;
-    children: FileTreeNode[];
-    isFile: boolean;
-    status?: string;
-  }
-
   let expandedDirs = $state<Set<string>>(new Set());
-
-  function buildFileTree(commitFiles: CommitFile[]): FileTreeNode[] {
-    const root: FileTreeNode = { name: '', path: '', children: [], isFile: false };
-
-    for (const { path: filePath, status } of commitFiles) {
-      const parts = filePath.split('/');
-      let node = root;
-      for (let i = 0; i < parts.length; i++) {
-        const isLast = i === parts.length - 1;
-        let child = node.children.find(c => c.name === parts[i] && c.isFile === isLast);
-        if (!child) {
-          child = {
-            name: parts[i],
-            path: isLast ? filePath : parts.slice(0, i + 1).join('/'),
-            children: [],
-            isFile: isLast,
-            status: isLast ? status : undefined,
-          };
-          node.children.push(child);
-        }
-        node = child;
-      }
-    }
-
-    function sortTree(nodes: FileTreeNode[]): FileTreeNode[] {
-      nodes.sort((a, b) => {
-        if (a.isFile !== b.isFile) return a.isFile ? 1 : -1;
-        return a.name.localeCompare(b.name);
-      });
-      for (const n of nodes) {
-        if (!n.isFile) sortTree(n.children);
-      }
-      return nodes;
-    }
-
-    function compactDirectoryChains(nodes: FileTreeNode[]): FileTreeNode[] {
-      return nodes.map((node) => {
-        if (node.isFile) return node;
-
-        const names = [node.name];
-        let current = node;
-        while (true) {
-          const onlyChild = current.children.length === 1 ? current.children[0] : undefined;
-          if (!onlyChild || onlyChild.isFile) break;
-          current = onlyChild;
-          names.push(current.name);
-        }
-
-        return {
-          ...current,
-          name: names.join('/'),
-          children: compactDirectoryChains(current.children),
-        };
-      });
-    }
-
-    return compactDirectoryChains(sortTree(root.children));
-  }
-
-  // All changed-file paths under a tree node (the node itself if it's a file).
-  function collectFilePaths(node: FileTreeNode): string[] {
-    return node.isFile ? [node.path] : node.children.flatMap(collectFilePaths);
-  }
 
   // A collapsed folder counts as selected when every changed file under it is
   // selected. An expanded folder is never highlighted: its files are visible and
