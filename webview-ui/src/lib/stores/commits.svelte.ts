@@ -70,6 +70,14 @@ class CommitStore {
     this.settlePendingUnhide();
   }
 
+  /** Swap in a new "Uncommitted changes" row (its count changed) without
+   *  touching the graph. A no-op when the shown log has no such row, e.g. a
+   *  pinned "Show in Graph" slice. */
+  replaceUncommittedRow(row: Commit) {
+    if (this.commits[0]?.hash !== 'UNCOMMITTED') return;
+    this.commits = [row, ...this.commits.slice(1)];
+  }
+
   // A jump whose target is hidden by Simplify or a collapsed merge (#95): the
   // extension is asked to unhide it, and the jump runs on the next payload if
   // that shows the commit. Any next payload settles it, so it never fires late.

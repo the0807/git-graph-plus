@@ -1293,6 +1293,36 @@ describe('MainPanel status-only refresh', () => {
     expect(after).toEqual(['a', 'b']);
   });
 
+  it('sends only the row when it stays, and nothing when it is unchanged', async () => {
+    H.git.log.mockResolvedValue([uncommitted, commit('a'), commit('b')]);
+    H.git.uncommittedRow.mockResolvedValue(uncommitted);
+    await dispatch({ type: 'getLog', payload: {} });
+    const logsBefore = postedOfType('logData').length;
+    const panel = MainPanel.currentPanel as unknown as Refresh;
+
+    await panel.refreshAll('status'); // same count
+    expect(postedOfType('uncommittedRow')).toHaveLength(0);
+
+    const two = { ...uncommitted, subject: 'Uncommitted changes (2)' };
+    H.git.uncommittedRow.mockResolvedValue(two);
+    await panel.refreshAll('status');
+    expect(postedOfType('uncommittedRow').map(m => m.payload)).toEqual([{ row: two }]);
+    expect(postedOfType('logData')).toHaveLength(logsBefore);
+
+    // The kept log carries the new row, so a later view toggle shows it.
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: false } });
+    const shown = postedOfType('logData').at(-1)!.payload!.commits as Array<{ subject: string }>;
+    expect(shown[0].subject).toBe('Uncommitted changes (2)');
+  });
+
+  it('posts nothing when a clean tree stays clean', async () => {
+    H.git.log.mockResolvedValue([commit('a')]);
+    await dispatch({ type: 'getLog', payload: {} });
+    const before = H.panel!.webview.postMessage.mock.calls.length;
+    await (MainPanel.currentPanel as unknown as Refresh).refreshAll('status');
+    expect(H.panel!.webview.postMessage.mock.calls.length).toBe(before);
+  });
+
   it('falls back to git log before the first getLog', async () => {
     await (MainPanel.currentPanel as unknown as Refresh).refreshAll('status');
     expect(H.git.log).toHaveBeenCalled();

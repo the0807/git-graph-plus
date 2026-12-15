@@ -932,12 +932,22 @@ export class MainPanel {
         // `git log` over the whole loaded window on every save.
         const row = await this.gitService.uncommittedRow();
         if (repoGeneration !== this.repoGeneration || this.rawLog !== raw) return;
-        const real = raw.commits[0]?.hash === 'UNCOMMITTED' ? raw.commits.slice(1) : raw.commits;
+        const old = raw.commits[0]?.hash === 'UNCOMMITTED' ? raw.commits[0] : null;
+        const real = old ? raw.commits.slice(1) : raw.commits;
         const commits = row ? [row, ...real] : real;
-        this.post({
-          type: 'logData',
-          payload: this.buildLogPayload(commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit),
-        });
+        if (old && row) {
+          // The row stays, so the layout does too: send just the row instead
+          // of re-laying out and re-posting the whole loaded log on every save.
+          if (old.subject === row.subject && old.body === row.body) return;
+          if (this.fullGraphCache?.raw === raw.commits) this.fullGraphCache = { raw: commits, data: this.fullGraphCache.data };
+          this.rawLog = { ...raw, commits };
+          this.post({ type: 'uncommittedRow', payload: { row } });
+        } else if (old || row) {
+          this.post({
+            type: 'logData',
+            payload: this.buildLogPayload(commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit),
+          });
+        }
       } else if (scope === 'status') {
         // branches is still needed to colour the graph, but the rest of the ref
         // data and the sidebar can't have changed from a working-tree edit.

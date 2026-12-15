@@ -10,10 +10,11 @@ import { signatureStore } from './stores/signatures.svelte';
 import { uiPrefs } from './stores/uiPrefs.svelte';
 import { fileIconStore } from './stores/fileIcons.svelte';
 import { syntaxStore } from './stores/syntax.svelte';
+import { commitStore } from './stores/commits.svelte';
 
 /**
  * Apply a host message that only updates a shared store: settings, themes,
- * avatars, signature statuses. Returns false for every other message, which
+ * avatars, signature statuses, the uncommitted row. Returns false for every other message, which
  * App.svelte handles because it touches the app's own view state.
  */
 export function applyStoreMessage(msg: ExtensionMessage): boolean {
@@ -83,6 +84,9 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       return true;
     case 'setSyntaxTheme':
       syntaxStore.set(msg.payload.theme, msg.payload.languages);
+      return true;
+    case 'uncommittedRow':
+      commitStore.replaceUncommittedRow(msg.payload.row);
       return true;
     case 'setUiPrefs':
       uiPrefs.hydrate(msg.payload);

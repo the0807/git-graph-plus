@@ -174,3 +174,22 @@ describe('commitStore view-only payloads and ensureVisible (#95)', () => {
     expect(ran).toBe(0);
   });
 });
+
+describe('commitStore.replaceUncommittedRow', () => {
+  it('swaps the top uncommitted row and keeps the graph', () => {
+    const paths = [{ points: [{ x: 0, y: 0 }], color: 0 }];
+    commitStore.setData({ commits: [makeCommit('UNCOMMITTED'), makeCommit('a')], paths });
+    const row = { ...makeCommit('UNCOMMITTED'), subject: 'Uncommitted changes (2)' };
+    commitStore.replaceUncommittedRow(row);
+    expect(commitStore.commits.map(c => c.subject)).toEqual(['Uncommitted changes (2)', 'c a']);
+    expect(commitStore.getCommit('UNCOMMITTED')).toBe(row);
+    expect(commitStore.paths).toBe(paths);
+  });
+
+  it('leaves a log without that row (a pinned slice) alone', () => {
+    commitStore.setData({ commits: [makeCommit('a')] });
+    const before = commitStore.commits;
+    commitStore.replaceUncommittedRow(makeCommit('UNCOMMITTED'));
+    expect(commitStore.commits).toBe(before);
+  });
+});

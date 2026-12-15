@@ -138,6 +138,9 @@ export type WebviewMessage =
 // Messages from Extension → Webview
 export type ExtensionMessage =
   | { type: 'logData'; payload: CommitGraphData }
+  /** The "Uncommitted changes" row's new count, when the row stays on screen:
+   *  the graph is unchanged, so only that row is sent, not the whole log. */
+  | { type: 'uncommittedRow'; payload: { row: Commit } }
   | { type: 'branchData'; payload: BranchData }
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData } }
   | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string; oldPath?: string }> } }
