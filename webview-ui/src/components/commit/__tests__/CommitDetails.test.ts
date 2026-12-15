@@ -1558,7 +1558,9 @@ describe('CommitDetails — uncommitted file context menu actions', () => {
 });
 
 describe('CommitDetails — side-by-side scroll sync', () => {
-  it('scrolling left pane syncs right pane scrollTop', async () => {
+  // Both panes share .diff-panel's vertical scroller; only horizontal scroll
+  // is per-pane, and it is mirrored to the other pane.
+  it('scrolling left pane horizontally syncs right pane scrollLeft', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
@@ -1578,9 +1580,9 @@ describe('CommitDetails — side-by-side scroll sync', () => {
     await waitFor(() => container.querySelector('.sbs-pane'));
     const panes = container.querySelectorAll<HTMLDivElement>('.sbs-pane');
     expect(panes.length).toBe(2);
-    panes[0].scrollTop = 75;
+    panes[0].scrollLeft = 75;
     await fireEvent.scroll(panes[0]);
-    expect(panes[1].scrollTop).toBe(75);
+    expect(panes[1].scrollLeft).toBe(75);
   });
 });
 
