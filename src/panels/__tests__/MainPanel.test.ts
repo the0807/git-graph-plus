@@ -868,6 +868,27 @@ describe('MainPanel orchestration logic', () => {
     expect((stats.at(-1)!.payload!.byAuthor as Array<{ author: string }>)[0].author).toBe('New');
   });
 
+  it('a refresh that lands after a newer Load more does not shrink the graph back', async () => {
+    await dispatch({ type: 'getLog', payload: { limit: 1 } });
+    // The refresh starts first, with the 1-commit window, and is held in flight.
+    let resolveRefresh!: (v: unknown) => void;
+    H.git.log
+      .mockImplementationOnce(() => new Promise(r => { resolveRefresh = r as (v: unknown) => void; }))
+      .mockResolvedValueOnce([commit('aaaaaaa1'), commit('bbbbbbb2'), commit('ccccccc3')] as never);
+    const panel = MainPanel.currentPanel as unknown as { refreshAll(): Promise<void> };
+    const pRefresh = panel.refreshAll();
+    await dispatch({ type: 'getLog', payload: { limit: 2 } }); // Load more
+    resolveRefresh([commit('aaaaaaa1'), commit('bbbbbbb2')]);
+    await pRefresh;
+
+    const lastLog = postedOfType('logData').at(-1)!.payload as { commits: Array<{ hash: string }>; currentLimit: number };
+    expect(lastLog.commits.map(c => c.hash)).toEqual(['aaaaaaa1', 'bbbbbbb2']);
+    expect(lastLog.currentLimit).toBe(2);
+    expect(postedOfType('fullRefresh')).toHaveLength(0);
+    // The superseded refresh still delivers its (fresh) ref data.
+    expect(postedOfType('branchData').length).toBeGreaterThan(0);
+  });
+
   it('refreshAll applies the saved filter before the first getLog so it does not flash the full unfiltered graph', async () => {
     const M = MainPanel as unknown as { savedRemoteFilter?: string[]; savedBranchFilter?: string[] };
     const prevRemote = M.savedRemoteFilter;

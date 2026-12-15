@@ -915,7 +915,7 @@ export class MainPanel {
         const allCommits = hasMore ? allFetched.slice(0, refreshLimit) : allFetched;
         // Until the first getLog, mirror the graph view state it will restore.
         if (this.isFirstGetLog) this.restoreGraphState();
-        return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, branchFilter, this.currentLimit);
+        return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, branchFilter, refreshLimit);
       };
 
       const raw = this.rawLog;
@@ -941,27 +941,37 @@ export class MainPanel {
       } else if (scope === 'status') {
         // branches is still needed to colour the graph, but the rest of the ref
         // data and the sidebar can't have changed from a working-tree edit.
+        const logSeq = this.sequences.log.issue();
         const [allFetched, branches] = await Promise.all([
           this.gitService.log(logArgs),
           this.gitService.branches(),
         ]);
-        if (repoGeneration !== this.repoGeneration) return;
+        if (repoGeneration !== this.repoGeneration || !this.sequences.log.isCurrent(logSeq)) return;
         this.post({ type: 'logData', payload: buildLogData(allFetched, branches) });
       } else {
+        // Shares getLog's guard both ways: a Load more issued while this git log
+        // runs supersedes it (otherwise the older, shorter window lands last and
+        // shrinks the graph back), and this refresh supersedes an older getLog.
+        const logSeq = this.sequences.log.issue();
         const [allFetched, branchData, bisect] = await Promise.all([
           this.gitService.log(logArgs),
           this.fetchBranchData(),
           this.gitService.bisectStatus().catch(() => null),
         ]);
         if (repoGeneration !== this.repoGeneration) return;
-        // Send as single combined message to ensure atomic update
-        this.post({
-          type: 'fullRefresh',
-          payload: {
-            logData: buildLogData(allFetched, branchData.branches),
-            branchData,
-          },
-        });
+        if (this.sequences.log.isCurrent(logSeq)) {
+          // Send as single combined message to ensure atomic update
+          this.post({
+            type: 'fullRefresh',
+            payload: {
+              logData: buildLogData(allFetched, branchData.branches),
+              branchData,
+            },
+          });
+        } else {
+          // A newer getLog owns the graph; the ref data is still fresh.
+          this.post({ type: 'branchData', payload: branchData });
+        }
         // A bisect started, advanced or reset in a terminal moves HEAD, which
         // lands here: keep the banner in step with the repository.
         this.post({ type: 'bisectState', payload: { message: bisect } });
