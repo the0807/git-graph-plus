@@ -119,6 +119,9 @@ describe('GitService.logPinnedCommit', () => {
     mockExec(service, async (args) => { calls.push(args); return ''; });
 
     await service.logPinnedCommit(HASH, 5);
+    expect(lastLog()).toContain('--topo-order');
+
+    await service.logPinnedCommit(HASH, 5, { sortOrder: 'author-date' });
     expect(lastLog()).toContain('--author-date-order');
 
     await service.logPinnedCommit(HASH, 5, { sortOrder: 'topological' });

@@ -841,14 +841,24 @@ describe('GitService — log() arg construction', () => {
     expect(captured).toContain('--date-order');
   });
 
-  it('uses --author-date-order by default', async () => {
+  it('uses --author-date-order when sortOrder=author-date', async () => {
+    let captured: string[] = [];
+    mockExec(service, async (args) => {
+      if (args[0] === 'log' && !args.includes('--no-walk')) { captured = args; return ''; }
+      return '';
+    });
+    await service.log({ sortOrder: 'author-date' });
+    expect(captured).toContain('--author-date-order');
+  });
+
+  it('uses --topo-order by default', async () => {
     let captured: string[] = [];
     mockExec(service, async (args) => {
       if (args[0] === 'log' && !args.includes('--no-walk')) { captured = args; return ''; }
       return '';
     });
     await service.log();
-    expect(captured).toContain('--author-date-order');
+    expect(captured).toContain('--topo-order');
   });
 
   it('passes --max-count when limit option is provided', async () => {

@@ -757,10 +757,14 @@ export class GitService {
     }
   }
 
+  /** Unset falls back to topological, matching the `gitGraphPlus.graphSortOrder`
+   *  default. It is also the cheap order on large repos: the commit-graph file
+   *  holds generation numbers and committer dates but no author dates, so
+   *  --author-date-order must read every commit object. */
   private static sortOrderFlag(sortOrder: LogOptions['sortOrder']): string {
-    return sortOrder === 'topological' ? '--topo-order'
+    return sortOrder === 'author-date' ? '--author-date-order'
       : sortOrder === 'date' ? '--date-order'
-      : '--author-date-order';
+      : '--topo-order';
   }
 
   async log(options?: LogOptions): Promise<Commit[]> {
