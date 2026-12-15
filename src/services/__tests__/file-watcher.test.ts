@@ -140,6 +140,12 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     expect(patterns).not.toContain('worktrees/**');
   });
 
+  it('creates each watch pattern once (refs/** already covers refs/stash)', () => {
+    const patterns = h.watchers.map(w => w.pattern.pattern);
+    expect(patterns).not.toContain('refs/stash');
+    expect(new Set(patterns).size).toBe(patterns.length);
+  });
+
   it('does not fire when disabled', () => {
     fw.enabled = false;
     fireOn('**', `${REPO}/src/a.ts`);

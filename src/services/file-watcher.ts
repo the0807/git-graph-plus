@@ -41,7 +41,6 @@ export class FileWatcher implements vscode.Disposable {
     //   refs/, packed-refs, config, worktrees/ are shared across all worktrees
     //   so we watch them at the main gitdir.
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'refs/**'));
-    this.addWatcher(new vscode.RelativePattern(this.commonDir, 'refs/stash'));
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'packed-refs'));
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'config'));
     // Only the registry entries `git worktree list` reports: the admin dir
