@@ -22,7 +22,7 @@ export interface SquashTodo {
  */
 export function getSquashChain(
   selectedHashes: string[],
-  commitsByHash: Map<string, Commit>
+  commitsByHash: ReadonlyMap<string, Commit>
 ): Commit[] | null {
   if (selectedHashes.length < 2) return null;
 

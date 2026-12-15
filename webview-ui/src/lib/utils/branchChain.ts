@@ -10,7 +10,7 @@ import type { Commit } from '../types';
  */
 export function chainBranches(
   chainHeadHash: string,
-  commitsByHash: Map<string, Commit>,
+  commitsByHash: ReadonlyMap<string, Commit>,
   localBranchTips: Array<{ name: string; hash: string }>,
 ): string[] {
   const result: string[] = [];

@@ -33,10 +33,9 @@
   import { sortRefsForMenu, joinMenuGroups } from '../../lib/menu';
   import { buildRefMenuItems } from '../../lib/ref-menu';
   import { buildCommitMenuGroups } from '../../lib/commit-menu';
+  import { buildMultiSelectMenu, buildUncommittedMenu } from '../../lib/graph-menus';
   import { buildPathD } from '../../lib/graph-path';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { getSquashChain } from '../../lib/utils/squash';
-  import { chainBranches } from '../../lib/utils/branchChain';
   import RebaseTargetModal from '../modals/RebaseTargetModal.svelte';
   import { resolveDrop } from '../../lib/utils/dragDrop';
   import type { DirtyPayload } from '../../lib/utils/dirty-payload';
@@ -911,7 +910,13 @@
     if (uiStore.multiSelectArmed
       && uiStore.selectedCommitHashes.length >= 2
       && uiStore.selectedCommitHashes.includes(commit.hash)) {
-      contextMenu = { x: e.clientX, y: e.clientY, items: buildMultiSelectMenu() };
+      contextMenu = { x: e.clientX, y: e.clientY, items: buildMultiSelectMenu({
+        displayCommits,
+        currentBranchCommits,
+        openSquash: chain => { graphModal = { kind: 'squash', chain }; },
+        openCherryPick: commits => { graphModal = { kind: 'cherryPick', commits }; },
+        startSelectionRebase,
+      }) };
       return;
     }
 
@@ -951,106 +956,10 @@
     contextMenu = { x: e.clientX, y: e.clientY, items };
   }
 
-  /** The menu for a right-click inside a multi-commit selection: only actions
-   *  that operate on the whole selection. */
-  function buildMultiSelectMenu(): MenuItem[] {
-    const sel = uiStore.selectedCommitHashes;
-    // Order the selection oldest→newest (display order is newest-first),
-    // excluding the synthetic uncommitted-changes row.
-    const orderedOldestFirst = displayCommits
-      .filter(c => c.hash !== 'UNCOMMITTED' && sel.includes(c.hash))
-      .map(c => c.hash)
-      .reverse();
-    const multiItems: MenuItem[] = [];
-
-    // Toggle the bottom panel showing the comparison of the selected commits.
-    multiItems.push({
-      label: uiStore.showBottomPanel ? t('graph.hideChanges') : t('graph.viewChanges'),
-      action: () => { uiStore.showBottomPanel = !uiStore.showBottomPanel; },
-    });
-    multiItems.push({ separator: true, label: '', action: () => {} });
-
-    const chain = getSquashChain(sel, commitStore.commitMap as Map<string, Commit>);
-    if (chain) {
-      multiItems.push({
-        label: t('graph.squashCommits', { count: String(chain.length) }),
-        action: () => { graphModal = { kind: 'squash', chain }; },
-      });
-      const head = chain[chain.length - 1].hash;
-      // BranchInfo.hash is the abbreviated object name; commitMap is keyed by
-      // the full hash. Resolve each local branch tip to its full hash so the
-      // first-parent walk can start, falling back to the abbreviated value
-      // (no match) when the tip is outside the loaded commit range.
-      const fullByAbbrev = new Map(commitStore.commits.map(c => [c.abbreviatedHash, c.hash]));
-      const localBranchTips = branchStore.localBranches.map(b => ({
-        name: b.name,
-        hash: fullByAbbrev.get(b.hash) ?? b.hash,
-      }));
-      const candidates = chainBranches(
-        head,
-        commitStore.commitMap as Map<string, Commit>,
-        localBranchTips,
-      );
-      if (candidates.length >= 1) {
-        multiItems.push({
-          label: t('graph.interactiveRebaseSelection', { count: String(chain.length) }),
-          action: () => { startSelectionRebase(chain, candidates); },
-        });
-      }
-    }
-    // Commits already in HEAD's history have nothing to apply, so a
-    // selection that includes any of them is not offered for cherry-pick.
-    if (!sel.some(h => currentBranchCommits.has(h))) {
-      multiItems.push({
-        label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-        action: () => { graphModal = { kind: 'cherryPick', commits: orderedOldestFirst }; },
-      });
-    }
-    multiItems.push({ separator: true, label: '', action: () => {} });
-    multiItems.push({
-      label: t('graph.cancelSelection'),
-      action: () => { uiStore.exitMultiSelect(); },
-    });
-
-    return multiItems;
-  }
-
-  /** One submenu per branch, remote branch, tag, stash and worktree on the commit. */
-  /** The commit's own actions, as groups the menu separates with lines. */
-  // Context menu for the uncommitted-changes row: stash the changes, and amend
-  // the last commit when there is one.
+  // Context menu for the uncommitted-changes row.
   function onUncommittedContextMenu(e: MouseEvent) {
     e.preventDefault();
-    const items: MenuItem[] = [];
-
-    // Stash is always available: the row only renders when there are uncommitted
-    // changes to stash.
-    items.push({
-      label: t('graph.stash'),
-      action: () => {
-        contextMenu = null;
-        modalStore.openStashSave();
-      },
-    });
-
-    const headCommit = commitStore.commits.find(c => c.refs.some(r => r.type === 'head'));
-    if (headCommit) { // amend needs a HEAD commit (skip on empty repo / no HEAD loaded)
-      const cur = branchStore.currentBranch;
-      // HEAD is "pushed" when the branch tracks an existing upstream and is not ahead of it.
-      const isPushed = !!cur?.upstream && !cur?.upstreamGone && (cur?.ahead ?? 0) === 0;
-      const fullMessage = headCommit.body ? `${headCommit.subject}\n\n${headCommit.body}` : headCommit.subject;
-      const ref = cur?.name ?? headCommit.abbreviatedHash;
-      items.push({
-        label: t('graph.amendRef', { ref }),
-        action: () => {
-          contextMenu = null;
-          modalStore.openAmend({ hash: headCommit.hash, subject: headCommit.subject, message: fullMessage, isPushed });
-          vscode.postMessage({ type: 'openScmView', payload: { returnFocus: true } });
-        },
-      });
-    }
-
-    contextMenu = { x: e.clientX, y: e.clientY, items };
+    contextMenu = { x: e.clientX, y: e.clientY, items: buildUncommittedMenu(() => { contextMenu = null; }) };
   }
 
   // Keep the viewport size in sync with the actual container. Its height changes

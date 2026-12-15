@@ -42,6 +42,7 @@
   import { hasMarkdown } from '../../lib/markdown-detect';
   import { trackDrag } from '../../lib/utils/drag';
   import { MENU_SEPARATOR } from '../../lib/menu';
+  import { buildCommitFileMenu, buildUncommittedFileMenu } from '../../lib/file-menu';
   import { uncommittedKey, parseUncommittedKey } from '../../lib/utils/uncommitted-key';
 
   interface Props {
@@ -692,15 +693,6 @@
 
   // ── File list rows ──
 
-  /** Reveal and copy-path items that end every file menu. */
-  function pathMenuItems(path: string): MenuItem[] {
-    return [
-      { label: t('file.revealInExplorer'), action: () => vscode.postMessage({ type: 'revealInExplorer', payload: { file: path } }) },
-      { label: t('file.copyPath'), action: () => vscode.postMessage({ type: 'copyFilePath', payload: { file: path } }) },
-      { label: t('file.copyRelativePath'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: path } }) },
-    ];
-  }
-
   /** Open a changed file's diff in the editor, for whatever this view shows:
    *  a commit, a comparison of two refs, a ref against the working tree. */
   function openFileDiff(path: string) {
@@ -752,85 +744,16 @@
   function onCommitFileContextMenu(e: MouseEvent, path: string) {
     e.preventDefault();
     contextMenuRowKey = path;
-    const items: MenuItem[] = [];
-
-    // The ref lets the backend fall back to the file at this commit when it's
-    // no longer in the working tree (#122).
-    items.push({
-      label: t('file.open'),
-      action: () => {
-        const ref = commit
-          ? commit.hash
-          : uiStore.comparing
-            ? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1)
-            : undefined;
-        vscode.postMessage({ type: 'openFile', payload: ref ? { file: path, ref } : { file: path } });
-      },
+    const items = buildCommitFileMenu(path, {
+      commit,
+      stashIndex,
+      canReverse: canReverseInThisView,
+      selectedPaths: selectedPatchFiles,
+      lfsFiles: lfsFileSet,
+      lfsLocks: lfsLockMap,
+      openDiff: openFileDiff,
+      reverseFile: (hash, file) => postReverse(hash, file),
     });
-    items.push({ label: t('file.openChanges'), action: () => openFileDiff(path) });
-
-    // External diff tool - the escape hatch for binary files the built-in text
-    // diff can't render (#83). Committed view only: the action needs a commit
-    // hash to diff against its parent.
-    if (commit) {
-      const hash = commit.hash;
-      items.push({
-        label: t('file.openExternalDiff'),
-        action: () => vscode.postMessage({ type: 'openExternalDiff', payload: { hash, file: path } }),
-      });
-    }
-
-    // Reverse this file's change against the working tree.
-    if (commit && canReverseInThisView) {
-      const hash = commit.hash;
-      items.push(MENU_SEPARATOR);
-      items.push({ label: t('file.reverseFile'), danger: true, action: () => postReverse(hash, path) });
-    }
-
-    // Create Patch (committed view only)
-    if (commit) {
-      const hash = commit.hash;
-      const multi = selectedPatchFiles.has(path) && selectedPatchFiles.size >= 2;
-      const paths = multi ? [...selectedPatchFiles] : [path];
-      items.push(MENU_SEPARATOR);
-      items.push({
-        label: multi
-          ? t('file.createPatchFromSelected', { count: String(selectedPatchFiles.size) })
-          : t('file.createPatch'),
-        action: () => vscode.postMessage({ type: 'saveCommitPatch', payload: { hash, paths } }),
-      });
-    }
-
-    // Restore from stash (stash commits only)
-    if (stashIndex !== null) {
-      const index = stashIndex;
-      const restoreMulti = selectedPatchFiles.has(path) && selectedPatchFiles.size >= 2;
-      const restorePaths = restoreMulti ? [...selectedPatchFiles] : [path];
-      items.push(MENU_SEPARATOR);
-      items.push({
-        label: restoreMulti
-          ? t('file.restoreStashFromSelected', { count: String(selectedPatchFiles.size) })
-          : t('file.restoreStashFile'),
-        action: () => modalStore.openStashRestore(index, commit?.subject ?? '', restorePaths),
-      });
-    }
-
-    // LFS actions - only for LFS files
-    if (lfsFileSet.has(path)) {
-      items.push(MENU_SEPARATOR);
-      if (lfsLockMap.has(path)) {
-        items.push({ label: t('lfs.unlock'), action: () => vscode.postMessage({ type: 'lfsUnlock', payload: { file: path } }) });
-        items.push({
-          label: t('lfs.unlockForce'),
-          danger: true,
-          action: () => vscode.postMessage({ type: 'lfsUnlock', payload: { file: path, force: true } }),
-        });
-      } else {
-        items.push({ label: t('lfs.lock'), action: () => vscode.postMessage({ type: 'lfsLock', payload: { file: path } }) });
-      }
-    }
-
-    items.push(MENU_SEPARATOR, ...pathMenuItems(path));
     fileContextMenu = { x: e.clientX, y: e.clientY, items };
   }
 
@@ -904,13 +827,7 @@
   function onUncommittedFileContextMenu(e: MouseEvent, node: { path: string; status?: string }, staged: boolean) {
     e.preventDefault();
     contextMenuRowKey = uncommittedKey(node.path, staged);
-    const items: MenuItem[] = [
-      { label: t('file.open'), action: () => vscode.postMessage({ type: 'openFile', payload: { file: node.path } }) },
-    ];
-    if (node.status !== 'N') {
-      items.push({ label: t('file.openChanges'), action: () => openUncommittedDiff(node, staged) });
-    }
-    items.push(MENU_SEPARATOR, ...pathMenuItems(node.path));
+    const items = buildUncommittedFileMenu(node, () => openUncommittedDiff(node, staged));
     fileContextMenu = { x: e.clientX, y: e.clientY, items };
   }
 
