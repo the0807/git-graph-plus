@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git-error-formatter';
+import { formatGitError, isAuthFailure, isCredentialFailure, transportFromRemoteUrl } from '../git-error-formatter';
 
 describe('formatGitError', () => {
   describe('prefix stripping', () => {
@@ -205,6 +205,9 @@ describe('isAuthFailure', () => {
     'git@github.com: Permission denied (publickey).',
     'Host key verification failed.',
     'fatal: Could not read from remote repository.',
+    'remote: Invalid username or password.',
+    'remote: HTTP Basic: Access denied',
+    'fatal: Authentication required',
   ])('flags credential/auth failures: %s', (stderr) => {
     expect(isAuthFailure(stderr)).toBe(true);
   });
@@ -215,6 +218,20 @@ describe('isAuthFailure', () => {
     'CONFLICT (content): Merge conflict in a.txt',
   ])('does not flag unrelated errors: %s', (stderr) => {
     expect(isAuthFailure(stderr)).toBe(false);
+  });
+});
+
+describe('isCredentialFailure', () => {
+  it('flags HTTP(S) credential failures a credential prompt can fix', () => {
+    expect(isCredentialFailure('fatal: Authentication failed for \'https://x/y.git/\'')).toBe(true);
+    expect(isCredentialFailure('remote: HTTP Basic: Access denied')).toBe(true);
+  });
+
+  it('does not flag SSH-key failures, which every auth failure check does', () => {
+    for (const stderr of ['git@github.com: Permission denied (publickey).', 'Host key verification failed.']) {
+      expect(isCredentialFailure(stderr)).toBe(false);
+      expect(isAuthFailure(stderr)).toBe(true);
+    }
   });
 });
 

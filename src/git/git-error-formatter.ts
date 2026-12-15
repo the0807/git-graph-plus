@@ -1,11 +1,20 @@
-/** Fragments git emits when a remote operation fails for credential reasons.
- *  Used to decide whether to surface the credential-help UI. SSH-key failures
- *  (`Permission denied (publickey)`, `Host key verification failed`) are
- *  included because the UI still has useful SSH guidance for them. */
-const AUTH_FAILURE_RE = /terminal prompts disabled|Authentication failed|could not read Username|could not read Password|Permission denied.*publickey|Host key verification failed|Could not read from remote/;
+/** Credential failures git reports for HTTP(S) remotes. VS Code's askpass can
+ *  fix these, so a remote command that hits one is retried after the prompt. */
+const CREDENTIAL_FAILURE_RE = /authentication failed|authentication required|could not read username|could not read password|terminal prompts disabled|invalid username or password|http basic: access denied/i;
 
+/** SSH-key failures. Askpass can't resolve these, so they are not retried,
+ *  but the UI still has useful SSH guidance for them. */
+const SSH_FAILURE_RE = /permission denied.*publickey|host key verification failed|could not read from remote/i;
+
+/** True for an HTTP(S) credential failure that a credential prompt can fix. */
+export function isCredentialFailure(stderr: string): boolean {
+  return CREDENTIAL_FAILURE_RE.test(stderr);
+}
+
+/** True for any authentication failure (credentials or SSH key), to decide
+ *  whether to show the credential-help UI. */
 export function isAuthFailure(stderr: string): boolean {
-  return AUTH_FAILURE_RE.test(stderr);
+  return isCredentialFailure(stderr) || SSH_FAILURE_RE.test(stderr);
 }
 
 /** Classify a remote URL's transport so the UI can show the right hint

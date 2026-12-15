@@ -9,6 +9,7 @@ import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { mapLimit } from '../utils/map-limit';
 import { parseRemoteHost } from './commit-link-rules';
+import { isCredentialFailure } from './git-error-formatter';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -180,24 +181,11 @@ export class GitService {
     try { this.warningHandler?.(message); } catch { /* never let a handler break a git call */ }
   }
 
-  /**
-   * Heuristic match against stderr fragments git emits when credentials are
-   * missing or wrong. SSH-key failures (`Permission denied (publickey)`) are
-   * intentionally excluded — VS Code's askpass can't resolve those, so a
-   * retry would just fail again.
-   */
+  /** Whether a failed command hit an HTTP(S) credential failure that VS
+   *  Code's credential prompt can fix. SSH-key failures are excluded: askpass
+   *  can't resolve those, so a retry would just fail again. */
   private isAuthError(err: unknown): boolean {
-    if (!(err instanceof GitError)) return false;
-    const text = `${err.stderr ?? ''}\n${err.message ?? ''}`.toLowerCase();
-    return (
-      text.includes('authentication failed') ||
-      text.includes('could not read username') ||
-      text.includes('could not read password') ||
-      text.includes('terminal prompts disabled') ||
-      text.includes('invalid username or password') ||
-      text.includes('authentication required') ||
-      text.includes('http basic: access denied')
-    );
+    return err instanceof GitError && isCredentialFailure(`${err.stderr}\n${err.message}`);
   }
 
   /**
