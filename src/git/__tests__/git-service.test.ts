@@ -306,6 +306,23 @@ describe('GitService', () => {
     });
   });
 
+  describe('cherry-pick command construction', () => {
+    it('checks every picked commit for a merge in one git call (#99)', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => {
+        calls.push(args);
+        return args[0] === 'rev-list' ? 'bbbbbbb\n' : '';
+      });
+
+      await service.cherryPick(['aaaaaaa', 'bbbbbbb', 'ccccccc']);
+
+      expect(calls.filter(c => c[0] !== 'cherry-pick')).toEqual([
+        ['rev-list', '--no-walk', '--min-parents=2', 'aaaaaaa', 'bbbbbbb', 'ccccccc', '--'],
+      ]);
+      expect(calls.find(c => c[0] === 'cherry-pick')).toEqual(['cherry-pick', '-m', '1', 'aaaaaaa', 'bbbbbbb', 'ccccccc']);
+    });
+  });
+
   describe('revert command construction', () => {
     function mockWithParents(parents: string) {
       const calls: string[][] = [];

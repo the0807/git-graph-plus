@@ -1147,6 +1147,18 @@ export class GitService {
   multiCommitSections(...args: Parameters<GitDiff['multiCommitSections']>): ReturnType<GitDiff['multiCommitSections']> { return this.diffs.multiCommitSections(...args); }
   diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
 
+  /** Whether any of `hashes` is a merge commit, in one git call however many
+   *  there are. False when git can't tell (an unknown hash): the command that
+   *  follows reports that itself. */
+  private async anyMergeCommit(hashes: string[]): Promise<boolean> {
+    try {
+      const raw = await this.exec(['rev-list', '--no-walk', '--min-parents=2', ...hashes, '--'], { silent: true });
+      return raw.trim().length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   private async commitParents(hash: string): Promise<string[]> {
     try {
       const raw = await this.exec(['log', '-1', '--format=%P', hash], { silent: true });
@@ -1899,8 +1911,7 @@ export class GitService {
     // (`${commit}^`) and merge diffs use (#99). -m applies to the whole
     // sequence, and git (2.21+) accepts it on non-merge commits too, so a
     // mixed selection works. Pure non-merge picks keep the plain command.
-    const parents = await Promise.all(list.map(h => this.commitParents(h)));
-    if (parents.some(p => p.length > 1)) {
+    if (await this.anyMergeCommit(list)) {
       args.push('-m', '1');
     }
     // git applies the listed commits in order, so callers pass them oldest→newest.
