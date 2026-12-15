@@ -9,7 +9,7 @@
   import { commitStore } from './lib/stores/commits.svelte';
   import { branchStore } from './lib/stores/branches.svelte';
   import { uiStore, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
-  import { i18n, t } from './lib/i18n/index.svelte';
+  import { t } from './lib/i18n/index.svelte';
   import CommitGraph from './components/graph/CommitGraph.svelte';
   import BottomPanel from './components/layout/BottomPanel.svelte';
   import Toolbar from './components/layout/Toolbar.svelte';
@@ -42,10 +42,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
   import UserDetailsModal from './components/modals/UserDetailsModal.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
-  import { defaultsStore } from './lib/stores/defaults.svelte';
-  import { graphColorsStore } from './lib/stores/graph-colors.svelte';
-  import { commitLinkRulesStore } from './lib/stores/commit-link-rules.svelte';
-  import { avatarStore } from './lib/stores/avatars.svelte';
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import SetUpstreamModal from './components/modals/SetUpstreamModal.svelte';
@@ -57,9 +53,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { tooltip } from './lib/actions/tooltip';
   import DirtyActionModal from './components/modals/DirtyActionModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
-  import { uiPrefs } from './lib/stores/uiPrefs.svelte';
-  import { fileIconStore } from './lib/stores/fileIcons.svelte';
-  import { syntaxStore } from './lib/stores/syntax.svelte';
+  import { applyStoreMessage } from './lib/store-messages';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
   import { trackDrag } from './lib/utils/drag';
 
@@ -170,6 +164,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   onMount(() => {
     function handleMessage(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
+      if (applyStoreMessage(msg)) return;
       switch (msg.type) {
         case 'logData':
           if (msg.payload.remoteFilter !== undefined) remoteFilter = msg.payload.remoteFilter;
@@ -208,62 +203,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
           // A full refresh carries a normal (unpinned) graph, so end any
           // pinned view — otherwise the banner would outlive the pin.
           uiStore.pinnedHash = null;
-          break;
-        case 'setLocale':
-          i18n.setLocale(msg.payload.locale);
-          if (msg.payload.homeDir) uiStore.homeDir = msg.payload.homeDir;
-          break;
-        case 'setDefaults':
-          defaultsStore.set(msg.payload);
-          break;
-        case 'setBadgeBarThickness':
-          uiStore.badgeBarWidth = msg.payload.width;
-          break;
-        case 'setLoadMoreCount':
-          uiStore.loadMoreCount = msg.payload.count;
-          break;
-        case 'setGraphStyle':
-          uiStore.graphStyle = msg.payload.style;
-          break;
-        case 'setAutoLoadHistory':
-          uiStore.autoLoadHistory = msg.payload.enabled;
-          break;
-        case 'setCommitDetailsDefaultTab':
-          uiStore.commitDetailsDefaultTab = msg.payload.tab;
-          break;
-        case 'setShowReflogCommits':
-          uiStore.showReflogCommits = msg.payload.enabled;
-          break;
-        case 'setRenderMarkdownInGraph':
-          uiStore.renderMarkdownInGraph = msg.payload.enabled;
-          break;
-        case 'setDoubleClickCheckout':
-          uiStore.dblClickCheckoutCommitRow = msg.payload.commitRow;
-          uiStore.dblClickCheckoutRefBadge = msg.payload.refBadge;
-          break;
-        case 'setShowSignatureStatus':
-          uiStore.showSignatureStatus = msg.payload.enabled;
-          break;
-        case 'setAvatarMode':
-          avatarStore.setMode(msg.payload.mode);
-          break;
-        case 'setDateFormat':
-          dateFormatStore.set(msg.payload);
-          break;
-        case 'signatureStatuses':
-          signatureStore.receive(msg.payload.statuses);
-          break;
-        case 'setInteractiveRebaseMode':
-          uiStore.interactiveRebaseMode = msg.payload.mode;
-          break;
-        case 'setGraphColors':
-          graphColorsStore.set(msg.payload.colors);
-          break;
-        case 'setCommitLinkRules':
-          commitLinkRulesStore.set(msg.payload.rules);
-          break;
-        case 'avatarData':
-          avatarStore.receive(msg.payload.email, msg.payload.dataUri, msg.payload.mode);
           break;
         case 'repoList':
           // Signature cache is per repo; drop it when the active repo changes.
@@ -369,16 +308,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
             modalStore.openManageRemotes();
           }
           break;
-        case 'setTreeSettings':
-          uiStore.treeIndent = msg.payload.indent;
-          uiStore.treeIndentGuides = msg.payload.renderIndentGuides;
-          break;
-        case 'setFileIconTheme':
-          fileIconStore.set(msg.payload.theme, msg.payload.kind);
-          break;
-        case 'setSyntaxTheme':
-          syntaxStore.set(msg.payload.theme, msg.payload.languages);
-          break;
         case 'revealCommit':
           if (msg.payload.detailsTab) uiStore.detailsTabRequest = { hash: msg.payload.hash, tab: msg.payload.detailsTab };
           if (commitStore.commits.length === 0) {
@@ -386,9 +315,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
           } else {
             handleShowInGraph(msg.payload.hash);
           }
-          break;
-        case 'setUiPrefs':
-          uiPrefs.hydrate(msg.payload);
           break;
       }
     }
