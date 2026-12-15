@@ -29,7 +29,9 @@
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import type { Commit, GraphStyle, GraphLinkData } from '../../lib/types';
+  import type { Commit, GraphLinkData, Ref } from '../../lib/types';
+  import { sortRefsForMenu, joinMenuGroups } from '../../lib/graph-menu';
+  import { buildPathD } from '../../lib/graph-path';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getSquashChain } from '../../lib/utils/squash';
   import { chainBranches } from '../../lib/utils/branchChain';
@@ -42,62 +44,6 @@
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
 
-
-  /**
-   * Build SVG path `d` string from SourceGit Path points.
-   * Rounded (default) exactly mirrors SourceGit's DrawCurves rendering (Q/C
-   * beziers); angular draws straight lines with right-angled elbows.
-   */
-  function buildPathD(points: Array<{ x: number; y: number }>, style: GraphStyle): string {
-    if (points.length < 2) return '';
-
-    const parts: string[] = [];
-    let last = { x: laneX(points[0].x), y: points[0].y * ROW_HEIGHT };
-    parts.push(`M ${last.x} ${last.y}`);
-
-    for (let i = 1; i < points.length; i++) {
-      const cur = { x: laneX(points[i].x), y: points[i].y * ROW_HEIGHT };
-
-      if (style === 'angular') {
-        // Elbows sit where the rounded curves bend, so both styles trace the
-        // same route: right turns at the start row, a final left turn at the
-        // end row (vertical first, so it never runs along the target lane's
-        // line), and a mid-path lane shift as a step between the two rows.
-        if (cur.x > last.x) {
-          parts.push(`L ${cur.x} ${last.y} L ${cur.x} ${cur.y}`);
-        } else if (cur.x < last.x) {
-          if (i < points.length - 1) {
-            const midY = (last.y + cur.y) / 2;
-            parts.push(`L ${last.x} ${midY} L ${cur.x} ${midY} L ${cur.x} ${cur.y}`);
-          } else {
-            parts.push(`L ${last.x} ${cur.y} L ${cur.x} ${cur.y}`);
-          }
-        } else {
-          // Same X: straight line
-          parts.push(`L ${cur.x} ${cur.y}`);
-        }
-      } else if (cur.x > last.x) {
-        // Going right: QuadraticBezier with control at (cur.x, last.y)
-        parts.push(`Q ${cur.x} ${last.y}, ${cur.x} ${cur.y}`);
-      } else if (cur.x < last.x) {
-        if (i < points.length - 1) {
-          // Middle: CubicBezier S-curve
-          const midY = (last.y + cur.y) / 2;
-          parts.push(`C ${last.x} ${midY + 4}, ${cur.x} ${midY - 4}, ${cur.x} ${cur.y}`);
-        } else {
-          // Last: QuadraticBezier with control at (last.x, cur.y)
-          parts.push(`Q ${last.x} ${cur.y}, ${cur.x} ${cur.y}`);
-        }
-      } else {
-        // Same X: straight line
-        parts.push(`L ${cur.x} ${cur.y}`);
-      }
-
-      last = cur;
-    }
-
-    return parts.join(' ');
-  }
 
   interface Props {
     searchMatchedHashes?: Set<string> | null;
@@ -683,7 +629,7 @@
 
   // Path geometry never changes, only which paths are on screen does. Precompute the
   // SVG "d" string once per path (on data change) so scrolling never rebuilds them.
-  let pathDs = $derived(displayPaths.map(p => buildPathD(p.points, uiStore.graphStyle)));
+  let pathDs = $derived(displayPaths.map(p => buildPathD(p.points, uiStore.graphStyle, X_SCALE, ROW_HEIGHT)));
   // Miter joins keep angular elbows sharp; rounded mode leaves the attribute unset (prior DOM).
   let lineJoin = $derived(uiStore.graphStyle === 'angular' ? ('miter' as const) : undefined);
 
@@ -1166,92 +1112,92 @@
     if (uiStore.multiSelectArmed
       && uiStore.selectedCommitHashes.length >= 2
       && uiStore.selectedCommitHashes.includes(commit.hash)) {
-      const sel = uiStore.selectedCommitHashes;
-      // Order the selection oldest→newest (display order is newest-first),
-      // excluding the synthetic uncommitted-changes row.
-      const orderedOldestFirst = displayCommits
-        .filter(c => c.hash !== 'UNCOMMITTED' && sel.includes(c.hash))
-        .map(c => c.hash)
-        .reverse();
-      const multiItems: MenuItem[] = [];
-
-      // Toggle the bottom panel showing the comparison of the selected commits.
-      multiItems.push({
-        label: uiStore.showBottomPanel ? t('graph.hideChanges') : t('graph.viewChanges'),
-        action: () => { uiStore.showBottomPanel = !uiStore.showBottomPanel; },
-      });
-      multiItems.push({ separator: true, label: '', action: () => {} });
-
-      const chain = getSquashChain(sel, commitStore.commitMap as Map<string, Commit>);
-      if (chain) {
-        multiItems.push({
-          label: t('graph.squashCommits', { count: String(chain.length) }),
-          action: () => { squashChain = chain; },
-        });
-        const head = chain[chain.length - 1].hash;
-        // BranchInfo.hash is the abbreviated object name; commitMap is keyed by
-        // the full hash. Resolve each local branch tip to its full hash so the
-        // first-parent walk can start, falling back to the abbreviated value
-        // (no match) when the tip is outside the loaded commit range.
-        const fullByAbbrev = new Map(commitStore.commits.map(c => [c.abbreviatedHash, c.hash]));
-        const localBranchTips = branchStore.localBranches.map(b => ({
-          name: b.name,
-          hash: fullByAbbrev.get(b.hash) ?? b.hash,
-        }));
-        const candidates = chainBranches(
-          head,
-          commitStore.commitMap as Map<string, Commit>,
-          localBranchTips,
-        );
-        if (candidates.length >= 1) {
-          multiItems.push({
-            label: t('graph.interactiveRebaseSelection', { count: String(chain.length) }),
-            action: () => { startSelectionRebase(chain, candidates); },
-          });
-        }
-      }
-      // Commits already in HEAD's history have nothing to apply, so a
-      // selection that includes any of them is not offered for cherry-pick.
-      if (!sel.some(h => currentBranchCommits.has(h))) {
-        multiItems.push({
-          label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-          action: () => { cherryPickTargets = orderedOldestFirst; },
-        });
-      }
-      multiItems.push({ separator: true, label: '', action: () => {} });
-      multiItems.push({
-        label: t('graph.cancelSelection'),
-        action: () => { uiStore.exitMultiSelect(); },
-      });
-
-      contextMenu = { x: e.clientX, y: e.clientY, items: multiItems };
+      contextMenu = { x: e.clientX, y: e.clientY, items: buildMultiSelectMenu() };
       return;
     }
 
-    const items: MenuItem[] = [];
-
-    // ── Ref submenus ──
-    const refs = commit.refs.filter(r => {
-      if (r.type === 'remote-branch' && r.name === 'HEAD') return false;
-      return true;
-    }).sort((a, b) => {
-      const order = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4, 'working-dir': 5 };
-      const typeOrder = (order[a.type] ?? 4) - (order[b.type] ?? 4);
-      if (typeOrder !== 0) return typeOrder;
-      // Alphabetical within same type for branches, tags, worktrees
-      const nameA = a.type === 'remote-branch' ? `${a.remote}/${a.name}` : a.name;
-      const nameB = b.type === 'remote-branch' ? `${b.remote}/${b.name}` : b.name;
-      return nameA.localeCompare(nameB);
-    });
-
+    const refs = sortRefsForMenu(commit.refs);
     // Ancestors of HEAD (HEAD included): their changes are already in the
     // current branch, so merge / cherry-pick / revert are offered only where
     // they would do something.
     const isOnCurrentBranch = currentBranchCommits.has(commit.hash);
+    const items = [
+      ...buildRefMenuItems(commit, refs, head.detached, currentBranch, isOnCurrentBranch),
+      ...joinMenuGroups(buildCommitMenuGroups(commit, currentBranch, isOnCurrentBranch), refs.length > 0),
+    ];
+    contextMenu = { x: e.clientX, y: e.clientY, items };
+  }
 
+  /** The menu for a right-click inside a multi-commit selection: only actions
+   *  that operate on the whole selection. */
+  function buildMultiSelectMenu(): MenuItem[] {
+    const sel = uiStore.selectedCommitHashes;
+    // Order the selection oldest→newest (display order is newest-first),
+    // excluding the synthetic uncommitted-changes row.
+    const orderedOldestFirst = displayCommits
+      .filter(c => c.hash !== 'UNCOMMITTED' && sel.includes(c.hash))
+      .map(c => c.hash)
+      .reverse();
+    const multiItems: MenuItem[] = [];
+
+    // Toggle the bottom panel showing the comparison of the selected commits.
+    multiItems.push({
+      label: uiStore.showBottomPanel ? t('graph.hideChanges') : t('graph.viewChanges'),
+      action: () => { uiStore.showBottomPanel = !uiStore.showBottomPanel; },
+    });
+    multiItems.push({ separator: true, label: '', action: () => {} });
+
+    const chain = getSquashChain(sel, commitStore.commitMap as Map<string, Commit>);
+    if (chain) {
+      multiItems.push({
+        label: t('graph.squashCommits', { count: String(chain.length) }),
+        action: () => { squashChain = chain; },
+      });
+      const head = chain[chain.length - 1].hash;
+      // BranchInfo.hash is the abbreviated object name; commitMap is keyed by
+      // the full hash. Resolve each local branch tip to its full hash so the
+      // first-parent walk can start, falling back to the abbreviated value
+      // (no match) when the tip is outside the loaded commit range.
+      const fullByAbbrev = new Map(commitStore.commits.map(c => [c.abbreviatedHash, c.hash]));
+      const localBranchTips = branchStore.localBranches.map(b => ({
+        name: b.name,
+        hash: fullByAbbrev.get(b.hash) ?? b.hash,
+      }));
+      const candidates = chainBranches(
+        head,
+        commitStore.commitMap as Map<string, Commit>,
+        localBranchTips,
+      );
+      if (candidates.length >= 1) {
+        multiItems.push({
+          label: t('graph.interactiveRebaseSelection', { count: String(chain.length) }),
+          action: () => { startSelectionRebase(chain, candidates); },
+        });
+      }
+    }
+    // Commits already in HEAD's history have nothing to apply, so a
+    // selection that includes any of them is not offered for cherry-pick.
+    if (!sel.some(h => currentBranchCommits.has(h))) {
+      multiItems.push({
+        label: t('graph.cherryPickCommits', { count: String(sel.length) }),
+        action: () => { cherryPickTargets = orderedOldestFirst; },
+      });
+    }
+    multiItems.push({ separator: true, label: '', action: () => {} });
+    multiItems.push({
+      label: t('graph.cancelSelection'),
+      action: () => { uiStore.exitMultiSelect(); },
+    });
+
+    return multiItems;
+  }
+
+  /** One submenu per branch, remote branch, tag, stash and worktree on the commit. */
+  function buildRefMenuItems(commit: Commit, refs: Ref[], headDetached: boolean, currentBranch: string, isOnCurrentBranch: boolean): MenuItem[] {
+    const items: MenuItem[] = [];
     for (const ref of refs) {
       // A detached HEAD is not a branch: no branch submenu for it.
-      if (ref.type === 'head' && head.detached) continue;
+      if (ref.type === 'head' && headDetached) continue;
       if (ref.type === 'head' || ref.type === 'branch') {
         const branchName = ref.name;
         // Checking out or deleting the checked-out branch is a no-op / refused.
@@ -1435,9 +1381,12 @@
         });
       }
     }
+    return items;
+  }
 
+  /** The commit's own actions, as groups the menu separates with lines. */
+  function buildCommitMenuGroups(commit: Commit, currentBranch: string, isOnCurrentBranch: boolean): MenuItem[][] {
     const isStashCommit = commit.refs.some(r => r.type === 'stash');
-    const sep = { separator: true, label: '', action: () => {} };
 
     // Groups are collected separately, then joined with separators at the end.
     // Each non-empty group gets a separator before it (after the refs block).
@@ -1645,16 +1594,7 @@
       { label: t('graph.copyCommitInfo'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: `${commit.abbreviatedHash} - ${commit.subject}` } }) },
     );
     groups.push(copyGroup);
-
-
-    // Flatten groups with separators between them, preceded by a separator if there were refs
-    if (refs.length > 0) items.push(sep);
-    for (let i = 0; i < groups.length; i++) {
-      if (i > 0) items.push(sep);
-      items.push(...groups[i]);
-    }
-
-    contextMenu = { x: e.clientX, y: e.clientY, items };
+    return groups;
   }
 
   // Context menu for the uncommitted-changes row: stash the changes, and amend
