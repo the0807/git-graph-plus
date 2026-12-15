@@ -1,4 +1,6 @@
-import type { Commit } from './types';
+import type { Commit, FoldState } from './types';
+
+export type { FoldState };
 
 // Graph view filters applied to an already-fetched log (#95 + collapsible merges).
 // Both hide some commits and reconnect the remaining ones across the gap, so
@@ -8,7 +10,6 @@ import type { Commit } from './types';
 // thousands of commits long, which would overflow the stack if walked
 // recursively.
 
-export type FoldState = 'collapsed' | 'expanded';
 
 /** hiddenBy value for commits hidden by Simplify (not by a collapsed merge). */
 export const SIMPLIFIED = '__simplified__';

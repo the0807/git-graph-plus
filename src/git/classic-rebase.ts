@@ -1,5 +1,7 @@
+import type { InteractiveRebaseMode } from './types';
+
 /** Which interactive-rebase experience the user gets. */
-export type InteractiveRebaseMode = 'ui' | 'classic';
+export type { InteractiveRebaseMode };
 
 /** Map a raw setting value to a valid mode, defaulting to the GUI. */
 export function normalizeInteractiveRebaseMode(raw: unknown): InteractiveRebaseMode {

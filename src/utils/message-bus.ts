@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode } from '../git/types';
 
 export interface LinkRule {
   pattern: string;
@@ -103,7 +103,7 @@ export type WebviewMessage =
   | { type: 'getStats' }
   | { type: 'lsTree'; payload: { ref: string; path?: string } }
   | { type: 'checkFlowStatus' }
-  | { type: 'flowInit'; payload: { productionBranch: string; developBranch: string; featurePrefix: string; releasePrefix: string; hotfixPrefix: string; versionTagPrefix: string } }
+  | { type: 'flowInit'; payload: FlowConfig }
   | { type: 'flowAction'; payload: { flowType: string; action: string; name: string } }
   | { type: 'getFlowBranches' }
   | { type: 'getDefaultBranch' }
@@ -183,10 +183,10 @@ export type ExtensionMessage =
   | { type: 'lfsData'; payload: { files: Array<{ oid: string; path: string }>; locks: Array<{ path: string; owner: string; id: string }> } }
   | { type: 'tagDetailsData'; payload: { name: string; hash: string; message?: string; isAnnotated: boolean } }
   | { type: 'setLocale'; payload: { locale: string; homeDir?: string } }
-  | { type: 'setInteractiveRebaseMode'; payload: { mode: 'ui' | 'classic' } }
+  | { type: 'setInteractiveRebaseMode'; payload: { mode: InteractiveRebaseMode } }
   | { type: 'setDefaults'; payload: ModalDefaults }
   | { type: 'setLoadMoreCount'; payload: { count: number } }
-  | { type: 'setGraphStyle'; payload: { style: 'rounded' | 'angular' } }
+  | { type: 'setGraphStyle'; payload: { style: GraphStyle } }
   | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
@@ -211,8 +211,8 @@ export type ExtensionMessage =
   | { type: 'grammarData'; payload: { requestId: number; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
   | { type: 'revealCommit'; payload: { hash: string; detailsTab?: 'commit' | 'changes' } }
   | { type: 'setUiPrefs'; payload: { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } }
-  | { type: 'flowStatus'; payload: { installed: boolean; initialized: boolean; config: { productionBranch: string; developBranch: string; featurePrefix: string; releasePrefix: string; hotfixPrefix: string; versionTagPrefix: string } | null } }
-  | { type: 'flowBranches'; payload: { features: string[]; releases: string[]; hotfixes: string[] } }
+  | { type: 'flowStatus'; payload: FlowStatus }
+  | { type: 'flowBranches'; payload: FlowBranches }
   | { type: 'defaultBranch'; payload: { name: string | null } }
   | { type: 'userDetailsData'; payload: UserDetails }
   | { type: 'showModal'; payload:

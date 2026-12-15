@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
+import type { GraphStyle } from '../git/types';
 
 /**
  * Reads the `gitGraphPlus.timeout` setting (in seconds) and returns the
@@ -103,7 +104,7 @@ export function readInteractiveRebaseMode(): InteractiveRebaseMode {
 }
 
 /** Line style used when drawing the commit graph. */
-export type GraphStyle = 'rounded' | 'angular';
+export type { GraphStyle };
 
 /** Default value of `gitGraphPlus.graphStyle`. */
 export const DEFAULT_GRAPH_STYLE: GraphStyle = 'rounded';

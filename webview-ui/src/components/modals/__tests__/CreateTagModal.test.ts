@@ -8,7 +8,7 @@ import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 import type { TagInfo } from '../../../lib/types';
 
 function setTags(tags: TagInfo[] = []) {
-  branchStore.setData({ branches: [], tags, remotes: [], stashes: [], worktrees: [] });
+  branchStore.setData({ head: { detached: false, hash: '' }, branches: [], tags, remotes: [], stashes: [], worktrees: [] });
 }
 
 beforeEach(() => {

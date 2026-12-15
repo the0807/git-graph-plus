@@ -32,16 +32,7 @@ export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope } from './types';
-
-type GitFlowConfig = {
-  productionBranch: string;
-  developBranch: string;
-  featurePrefix: string;
-  releasePrefix: string;
-  hotfixPrefix: string;
-  versionTagPrefix: string;
-};
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches } from './types';
 
 type FileContentSource =
   | { kind: 'empty' }
@@ -3092,7 +3083,7 @@ export class GitService {
     }
   }
 
-  private async requireFlowConfig(): Promise<GitFlowConfig> {
+  private async requireFlowConfig(): Promise<FlowConfig> {
     const config = await this.getFlowConfig();
     if (!config) {
       throw new GitError('Git Flow is not initialized for this repository.', 1, ['flow']);
@@ -3100,7 +3091,7 @@ export class GitService {
     return config;
   }
 
-  private flowConfigMatches(config: GitFlowConfig, options: GitFlowConfig): boolean {
+  private flowConfigMatches(config: FlowConfig, options: FlowConfig): boolean {
     return config.productionBranch === options.productionBranch
       && config.developBranch === options.developBranch
       && config.featurePrefix === options.featurePrefix
@@ -3116,7 +3107,7 @@ export class GitService {
     ]);
   }
 
-  private async writeFlowConfig(options: GitFlowConfig): Promise<void> {
+  private async writeFlowConfig(options: FlowConfig): Promise<void> {
     await this.exec(['config', '--local', '--replace-all', 'gitflow.branch.master', options.productionBranch]);
     await this.exec(['config', '--local', '--replace-all', 'gitflow.branch.develop', options.developBranch]);
     await this.exec(['config', '--local', '--replace-all', 'gitflow.prefix.feature', options.featurePrefix]);
@@ -3225,7 +3216,7 @@ export class GitService {
     return this.exec(['flow', 'hotfix', 'finish', '-m', version, version]);
   }
 
-  async getFlowConfig(): Promise<GitFlowConfig | null> {
+  async getFlowConfig(): Promise<FlowConfig | null> {
     try {
       const [production, develop, feature, release, hotfix, versionTag] = await Promise.all([
         this.exec(['config', '--local', '--get', 'gitflow.branch.master']).then(s => s.trim()),
@@ -3250,7 +3241,7 @@ export class GitService {
     }
   }
 
-  async getFlowBranches(): Promise<{ features: string[]; releases: string[]; hotfixes: string[] }> {
+  async getFlowBranches(): Promise<FlowBranches> {
     const config = await this.getFlowConfig();
     if (!config) return { features: [], releases: [], hotfixes: [] };
 

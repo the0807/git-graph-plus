@@ -1,8 +1,7 @@
 // Graph layout algorithm ported from SourceGit (https://github.com/sourcegit-scm/sourcegit)
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
-import type { BranchInfo, Commit, GraphNode, ParentConnection } from './types';
-import type { FoldState } from './commit-filter';
+import type { BranchInfo, Commit, FoldState, GraphDotData, GraphLinkData, GraphNode, GraphPathData, ParentConnection } from './types';
 
 const COLOR_PALETTE = [
   '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
@@ -12,36 +11,9 @@ const COLOR_PALETTE = [
 
 // ── SourceGit-faithful data structures ──
 
-export interface GraphPath {
-  points: Array<{ x: number; y: number }>;
-  color: number;
-  colorOverride?: string;
-  /** Reflog-only segment (#64): drawn as a gray line. */
-  unreachable?: boolean;
-}
-
-export interface GraphLink {
-  start: { x: number; y: number };
-  control: { x: number; y: number };
-  end: { x: number; y: number };
-  color: number;
-  colorOverride?: string;
-  /** Leaves a reflog-only commit (#64). */
-  unreachable?: boolean;
-}
-
-export interface GraphDot {
-  center: { x: number; y: number };
-  color: number;
-  colorOverride?: string;
-  type: 'default' | 'head' | 'merge';
-  localOnly: boolean;
-  remoteTip: boolean;
-  /** Set on merges that can be folded. */
-  fold?: FoldState;
-  /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
-  unreachable?: boolean;
-}
+export type GraphPath = GraphPathData;
+export type GraphLink = GraphLinkData;
+export type GraphDot = GraphDotData;
 
 export interface BuildGraphOptions {
   foldState?: ReadonlyMap<string, FoldState>;

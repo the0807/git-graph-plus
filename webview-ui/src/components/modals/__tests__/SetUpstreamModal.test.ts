@@ -7,6 +7,7 @@ import type { BranchInfo, RemoteInfo, BranchData } from '../../../lib/types';
 
 function setRemoteState(remotes: RemoteInfo[], remoteBranches: BranchInfo[] = []) {
   const data: BranchData = {
+    head: { detached: false, hash: '' },
     branches: remoteBranches,
     tags: [], remotes, stashes: [], worktrees: [],
   };

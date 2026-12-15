@@ -7,7 +7,7 @@ import { i18n } from '../../../lib/i18n/index.svelte';
 import type { BranchInfo, WorktreeInfo } from '../../../lib/types';
 
 function setBranches(branches: BranchInfo[], worktrees: WorktreeInfo[] = []) {
-  branchStore.setData({ branches, tags: [], remotes: [], stashes: [], worktrees });
+  branchStore.setData({ head: { detached: false, hash: '' }, branches, tags: [], remotes: [], stashes: [], worktrees });
 }
 
 beforeEach(() => {

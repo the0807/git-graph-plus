@@ -15,7 +15,7 @@ function makeBranch(overrides: Partial<BranchInfo>): BranchInfo {
   };
 }
 
-const emptyData: BranchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
+const emptyData: BranchData = { head: { detached: false, hash: '' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
 
 beforeEach(() => {
   branchStore.setData(emptyData);
@@ -24,6 +24,7 @@ beforeEach(() => {
 describe('branchStore.setData', () => {
   it('replaces all fields from the payload', () => {
     branchStore.setData({
+      head: { detached: false, hash: '' },
       branches: [makeBranch({ name: 'main', current: true })],
       tags: [{ name: 'v1.0', hash: 'abc', isAnnotated: false }],
       remotes: [{ name: 'origin', fetchUrl: 'git@x', pushUrl: 'git@x' }],

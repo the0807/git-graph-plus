@@ -8,7 +8,7 @@ import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 import type { BranchData, BranchInfo, TagInfo } from '../../../lib/types';
 
 function setBranches(branches: BranchInfo[] = [], tags: TagInfo[] = []) {
-  const data: BranchData = { branches, tags, remotes: [], stashes: [], worktrees: [] };
+  const data: BranchData = { head: { detached: false, hash: '' }, branches, tags, remotes: [], stashes: [], worktrees: [] };
   branchStore.setData(data);
 }
 

@@ -70,6 +70,7 @@ export interface GraphPathData {
   points: Array<{ x: number; y: number }>;
   color: number;
   colorOverride?: string;
+  /** Reflog-only segment (#64): drawn as a gray line. */
   unreachable?: boolean;
 }
 
@@ -79,14 +80,23 @@ export interface GraphLinkData {
   end: { x: number; y: number };
   color: number;
   colorOverride?: string;
+  /** Leaves a reflog-only commit (#64). */
   unreachable?: boolean;
 }
+
+/** Fold state of a merge that can be collapsed in the graph. */
+export type FoldState = 'collapsed' | 'expanded';
 
 export interface GraphDotData {
   center: { x: number; y: number };
   color: number;
   colorOverride?: string;
-  type: 'default' | 'head' | 'merge' | 'remote-tip';
+  type: 'default' | 'head' | 'merge';
+  localOnly: boolean;
+  remoteTip: boolean;
+  /** Set on merges that can be folded. */
+  fold?: FoldState;
+  /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
   unreachable?: boolean;
 }
 
@@ -227,3 +237,33 @@ export interface LogOptions {
    *  (e.g. pre-rebase copies) appear in the graph, flagged `unreachable`. */
   includeReflog?: boolean;
 }
+
+
+/** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */
+export type GraphStyle = 'rounded' | 'angular';
+
+/** How interactive rebase runs (`gitGraphPlus.interactiveRebaseMode`). */
+export type InteractiveRebaseMode = 'ui' | 'classic';
+
+export interface FlowConfig {
+  productionBranch: string;
+  developBranch: string;
+  featurePrefix: string;
+  releasePrefix: string;
+  hotfixPrefix: string;
+  versionTagPrefix: string;
+}
+
+export interface FlowStatus {
+  installed: boolean;
+  initialized: boolean;
+  config: FlowConfig | null;
+}
+
+export interface FlowBranches {
+  features: string[];
+  releases: string[];
+  hotfixes: string[];
+}
+
+export type FlowType = 'feature' | 'release' | 'hotfix';
