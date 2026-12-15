@@ -3,29 +3,9 @@
 // longest to shortest, then language id, then the default icon. Names are
 // matched lowercased; light/high-contrast overrides win for those themes.
 
-export interface IconAssociations {
-  file?: string;
-  folder?: string;
-  folderExpanded?: string;
-  fileExtensions?: Record<string, string>;
-  fileNames?: Record<string, string>;
-  folderNames?: Record<string, string>;
-  folderNamesExpanded?: Record<string, string>;
-  languageIds?: Record<string, string>;
-}
+import type { ColorThemeKind, FileIconTheme, IconAssociations } from '../../../../src/utils/theme-types';
 
-export interface FileIconTheme extends IconAssociations {
-  /** Icon definition id -> webview URI of its image. */
-  iconUris: Record<string, string>;
-  light?: IconAssociations;
-  highContrast?: IconAssociations;
-  /** Lowercased file name -> language id (from contributes.languages). */
-  languageByFileName: Record<string, string>;
-  /** Lowercased extension without the dot -> language id. */
-  languageByExtension: Record<string, string>;
-}
-
-export type ColorThemeKind = 'light' | 'dark' | 'highContrast' | 'highContrastLight';
+export type { ColorThemeKind, FileIconTheme };
 
 function layers(theme: FileIconTheme, kind: ColorThemeKind): IconAssociations[] {
   const override = kind === 'light' ? theme.light

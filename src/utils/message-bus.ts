@@ -189,8 +189,8 @@ export type ExtensionMessage =
   | { type: 'avatarData'; payload: { email: string; mode: 'online' | 'local' | 'off'; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: string; files: Array<{ path: string; resolved: boolean }> } }
   | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: 'none' | 'onHover' | 'always' } }
-  | { type: 'setFileIconTheme'; payload: { theme: import('./icon-theme').FileIconTheme | null; kind: 'light' | 'dark' | 'highContrast' | 'highContrastLight' } }
-  | { type: 'setSyntaxTheme'; payload: { theme: import('./color-theme').SyntaxTheme | null; languages: import('./icon-theme').LanguageMaps } }
+  | { type: 'setFileIconTheme'; payload: { theme: import('./theme-types').FileIconTheme | null; kind: import('./theme-types').ColorThemeKind } }
+  | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }
   | { type: 'grammarData'; payload: { requestId: string; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
   | { type: 'revealCommit'; payload: { hash: string; detailsTab?: 'commit' | 'changes' } }
   | { type: 'setUiPrefs'; payload: { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } }

@@ -1,16 +1,10 @@
 import * as path from 'path';
 import { parse as parseJsonc } from 'jsonc-parser';
+import type { SyntaxTheme } from './theme-types';
 
 // Read the user's VS Code color theme so the diff view highlights code with the
 // same token colors as the editor (issue #60). Pure: no vscode import; the
 // caller injects the extension list and a file reader.
-
-export interface SyntaxTheme {
-  name: string;
-  type: 'light' | 'dark';
-  colors: Record<string, string>;
-  tokenColors: unknown[];
-}
 
 type ThemeContribution = { id?: string; label?: string; uiTheme?: string; path: string };
 /** vscode.Extension's packageJSON is untyped; we read contributes.themes. */

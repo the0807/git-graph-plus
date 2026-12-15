@@ -26,7 +26,8 @@ import { SequenceGuard } from '../utils/sequence-guard';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
 import { loadFileIconTheme } from '../services/file-icon-theme';
-import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
+import { buildLanguageMaps } from '../utils/icon-theme';
+import type { ColorThemeKind, FileIconTheme } from '../utils/theme-types';
 import { findColorTheme, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { t } from '../utils/l10n';
@@ -491,7 +492,7 @@ export class MainPanel {
     });
   }
 
-  private static colorThemeKind(): 'light' | 'dark' | 'highContrast' | 'highContrastLight' {
+  private static colorThemeKind(): ColorThemeKind {
     switch (vscode.window.activeColorTheme?.kind) {
       case 1: return 'light';
       case 3: return 'highContrast';

@@ -1,5 +1,6 @@
 import * as path from 'path';
-import { buildFileIconTheme, buildLanguageMaps, isSvgIconTheme, type FileIconTheme } from '../utils/icon-theme';
+import { buildFileIconTheme, buildLanguageMaps, isSvgIconTheme } from '../utils/icon-theme';
+import type { FileIconTheme } from '../utils/theme-types';
 
 // Locate the file icon theme for the commit details file list (issue #60): the
 // user's active theme when it is image-based, otherwise the bundled Material

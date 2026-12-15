@@ -3,30 +3,7 @@
 // it stays unit-testable; finding and reading the theme lives in
 // services/file-icon-theme.ts.
 
-export interface IconAssociations {
-  file?: string;
-  folder?: string;
-  folderExpanded?: string;
-  fileExtensions?: Record<string, string>;
-  fileNames?: Record<string, string>;
-  folderNames?: Record<string, string>;
-  folderNamesExpanded?: Record<string, string>;
-  languageIds?: Record<string, string>;
-}
-
-/** Mirrors webview-ui/src/lib/utils/fileIcons.ts FileIconTheme. */
-export interface FileIconTheme extends IconAssociations {
-  iconUris: Record<string, string>;
-  light?: IconAssociations;
-  highContrast?: IconAssociations;
-  languageByFileName: Record<string, string>;
-  languageByExtension: Record<string, string>;
-}
-
-export interface LanguageMaps {
-  languageByFileName: Record<string, string>;
-  languageByExtension: Record<string, string>;
-}
+import type { FileIconTheme, IconAssociations, LanguageMaps } from './theme-types';
 
 type IconThemeDocument = IconAssociations & {
   iconDefinitions?: Record<string, { iconPath?: string; fontCharacter?: string }>;
