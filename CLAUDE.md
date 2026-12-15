@@ -43,7 +43,7 @@ Branches: day-to-day work and all PRs go to `develop`. `main` holds released cod
 - **`git/git-service.ts`**: the central hub (~3.2k lines). Every git command goes through it via `spawn(getGitBinaryPath(), ...)` with explicit argv (never a shell). Network ops (fetch/pull/push) go through `execWithAuthRetry`, which uses a 10-minute timeout and, on an auth failure, asks the injected auth handler (`vscode-git-bridge.ts`) to drive VS Code's credential prompt before retrying once.
 - **`git/git-parser.ts`** parses raw git output; **`git/git-graph-builder.ts`** assigns rails/lines for the graph; **`git/patch-builder.ts`** builds reverse-change and export patches; **`git/git-error-formatter.ts`** turns stderr into user-facing messages.
 - **`panels/MainPanel.ts`**: the WebviewPanel host and message router. It dispatches each webview message to a handler in `panels/handlers/` (see `.claude/rules/messaging.md`).
-- **`services/file-watcher.ts`**: drives graph/sidebar refreshes; there is no fetch timer of its own (see `.claude/rules/refresh-model.md`).
+- **`services/file-watcher.ts`**: drives graph/sidebar refreshes (see `.claude/rules/refresh-model.md`).
 
 ### Webview (`webview-ui/src/`)
 
