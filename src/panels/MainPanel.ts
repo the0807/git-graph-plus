@@ -9,7 +9,7 @@ import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAut
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
-import type { BranchData, BranchInfo, Commit, CommitGraphData } from '../git/types';
+import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
@@ -638,6 +638,22 @@ export class MainPanel {
     return 'origin';
   }
 
+  /**
+   * Answer a conflict prediction request. A prediction is advisory: when it
+   * fails the modal says it could not check, instead of an error toast (or
+   * no answer, which would leave the modal checking forever).
+   */
+  private async postConflictPrediction(requestId: string | undefined, predict: () => Promise<ConflictPrediction>): Promise<void> {
+    let result: ConflictPrediction;
+    try {
+      result = await predict();
+    } catch (err) {
+      console.warn('Git Graph+: conflict prediction failed:', err instanceof Error ? err.message : err);
+      result = { hasConflict: false, files: [], unknown: true };
+    }
+    this.post({ type: 'conflictPrediction', payload: { ...result, requestId } });
+  }
+
   /** Tell the webview an operation succeeded (closes its modal / progress). */
   private postOperationComplete(operation: string): void {
     this.post({ type: 'operationComplete', payload: { operation, success: true } });
@@ -908,18 +924,15 @@ export class MainPanel {
           break;
         }
         case 'predictConflicts': {
-          const result = message.payload.mode === 'rebase'
-            ? await this.gitService.predictRebaseConflicts(message.payload.ours, message.payload.theirs)
-            : await this.gitService.predictConflicts(message.payload.ours, message.payload.theirs, message.payload.mergeBase);
-          this.post({
-            type: 'conflictPrediction',
-            payload: { ...result, requestId: message.payload.requestId },
-          });
+          const { ours, theirs, mode, mergeBase, requestId } = message.payload;
+          await this.postConflictPrediction(requestId, () => mode === 'rebase'
+            ? this.gitService.predictRebaseConflicts(ours, theirs)
+            : this.gitService.predictConflicts(ours, theirs, mergeBase));
           break;
         }
         case 'predictCherryPickConflicts': {
-          const result = await this.gitService.predictCherryPickConflicts(message.payload.commits);
-          this.post({ type: 'conflictPrediction', payload: { ...result, requestId: message.payload.requestId } });
+          const { commits, requestId } = message.payload;
+          await this.postConflictPrediction(requestId, () => this.gitService.predictCherryPickConflicts(commits));
           break;
         }
         case 'checkout': {

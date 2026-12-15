@@ -647,6 +647,14 @@ describe('MainPanel error handling', () => {
     expect(postedOfType('error').length).toBeGreaterThan(0);
   });
 
+  it('answers a failed conflict prediction with unknown, not an error', async () => {
+    H.git.predictCherryPickConflicts.mockRejectedValue(new GitError('fatal: bad object', 128, ['merge-tree']));
+    await dispatch({ type: 'predictCherryPickConflicts', payload: { commits: ['a1'], requestId: 'r1' } });
+    const reply = postedOfType('conflictPrediction').at(-1)!;
+    expect(reply.payload).toMatchObject({ hasConflict: false, unknown: true, requestId: 'r1' });
+    expect(postedOfType('error')).toHaveLength(0);
+  });
+
   it('picks the auth hint from the remote the failed op named, not origin', async () => {
     H.git.fetch.mockRejectedValue(new GitError('fatal: Authentication failed for x', 128, ['fetch']));
     await dispatch({ type: 'fetch', payload: { remote: 'upstream' } });

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
-  import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
+  import ConflictStatus from './ConflictStatus.svelte';
   import CommitList, { type CommitListItem } from '../common/CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -59,35 +59,9 @@
     </div>
   {/if}
   <div class="form-actions">
-    <div class="conflict-status" class:is-warning={conflictPrediction?.hasConflict} class:is-success={conflictPrediction !== null && !conflictPrediction?.hasConflict}>
-      {#if conflictPrediction === null}
-        <span class="spinner"></span>
-        <span>{t('cherryPick.checkingConflicts')}</span>
-      {:else if conflictPrediction.hasConflict}
-        <ConflictFilesPopover files={conflictPrediction.files}>
-          <i class="codicon codicon-warning"></i>
-          <span>{t('cherryPick.conflictWarning', { count: String(conflictPrediction.files.length) })}</span>
-        </ConflictFilesPopover>
-      {:else}
-        <i class="codicon codicon-check modal-status-check"></i>
-        <span>{t('cherryPick.noConflict')}</span>
-      {/if}
-    </div>
+    <ConflictStatus prediction={conflictPrediction} operation="cherryPick" />
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" bind:this={cherryPickBtn} onclick={() => onCherryPick({ noCommit, pushAfter: !noCommit && pushAfter })}>{t('cherryPick.cherryPick')}</button>
   </div>
 </Modal>
 
-<style>
-  .conflict-status {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: inherit;
-    margin-right: auto;
-    color: var(--text-secondary);
-  }
-
-  .conflict-status.is-warning { color: var(--status-warning); }
-  .conflict-status.is-success { color: var(--status-success); }
-</style>

@@ -534,6 +534,7 @@ export const en: Record<string, string> = {
   // Common
   'common.commitCount': '{count} commits',
   'common.commitCountOne': '1 commit',
+  'common.conflictCheckUnavailable': "Couldn't check for conflicts",
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.closeEsc': 'Close (Esc)',

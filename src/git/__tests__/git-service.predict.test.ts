@@ -130,7 +130,8 @@ describe('predictConflicts fallbacks', () => {
     expect(result.files).toEqual([]);
   });
 
-  it('returns no-conflict when both the primary and fallback checks error out', async () => {
+  // Not "no conflict": git never got to compare the trees.
+  it('reports unknown when both the primary and fallback checks error out', async () => {
     const service = new GitService('/tmp/repo');
     responses = [
       // Primary (with --merge-base): a real error, not an unknown-option.
@@ -139,8 +140,20 @@ describe('predictConflicts fallbacks', () => {
       { stderr: 'fatal: not a valid object name', code: 128 },
     ];
     const result = await service.predictConflicts('ours', 'theirs', 'base');
-    expect(result).toEqual({ hasConflict: false, files: [] });
+    expect(result).toEqual({ hasConflict: false, files: [], unknown: true });
     expect(spawnArgs).toHaveLength(2);
+  });
+});
+
+describe('predictCherryPickConflicts fallbacks', () => {
+  it('reports unknown when a commit cannot be probed', async () => {
+    const service = new GitService('/tmp/repo');
+    responses = [
+      { stderr: 'fatal: not a valid object name', code: 128 },
+      { stderr: 'fatal: not a valid object name', code: 128 },
+    ];
+    const result = await service.predictCherryPickConflicts(['c1']);
+    expect(result).toEqual({ hasConflict: false, files: [], unknown: true });
   });
 });
 
@@ -172,5 +185,16 @@ describe('predictRebaseConflicts fallbacks', () => {
     expect(result).toEqual({ hasConflict: false, files: [] });
     const mergeTreeCalls = execMock.mock.calls.filter(c => (c[0] as string[])[0] === 'merge-tree');
     expect(mergeTreeCalls).toHaveLength(1);
+  });
+
+  it('reports unknown when there is no merge base and the single check errors out', async () => {
+    const service = new GitService('/tmp/repo');
+    (service as never as { exec: (a: string[]) => Promise<string> }).exec = vi.fn(async (args: string[]) => {
+      if (args[0] === 'merge-base') throw new Error('no merge base');
+      throw Object.assign(new Error('merge-tree failed'), { stdout: '', stderr: 'fatal: bad object', exitCode: 128 });
+    });
+    const result = await service.predictRebaseConflicts('branch', 'onto');
+    expect(result.unknown).toBe(true);
+    expect(result.hasConflict).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
-  import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
+  import ConflictStatus from './ConflictStatus.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -53,40 +53,9 @@
     <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('rebase.pushAfterWarning')}</span></p>
   {/if}
   <div class="form-actions">
-    <div class="conflict-status" class:is-warning={conflictPrediction?.hasConflict} class:is-success={conflictPrediction !== null && !conflictPrediction?.hasConflict}>
-      {#if conflictPrediction === null}
-        <span class="spinner"></span>
-        <span>{t('rebase.checkingConflicts')}</span>
-      {:else if conflictPrediction.hasConflict}
-        <ConflictFilesPopover files={conflictPrediction.files} truncated={conflictPrediction.truncated}>
-          <i class="codicon codicon-warning"></i>
-          <span>{@html t('rebase.conflictWarning', { count: String(conflictPrediction.files.length) })}</span>
-        </ConflictFilesPopover>
-        {#if conflictPrediction.truncated}<span class="conflict-truncated">({t('rebase.predictionTruncated')})</span>{/if}
-      {:else}
-        <i class="codicon codicon-check modal-status-check"></i>
-        <span>{t('rebase.noConflict')}</span>
-        {#if conflictPrediction.truncated}<span class="conflict-truncated">({t('rebase.predictionTruncated')})</span>{/if}
-      {/if}
-    </div>
+    <ConflictStatus prediction={conflictPrediction} operation="rebase" />
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" bind:this={rebaseBtn} onclick={() => onRebase({ autostash, pushAfter })}>{t('rebaseBranch.rebase')}</button>
   </div>
 </Modal>
 
-<style>
-  .conflict-status {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: inherit;
-    margin-right: auto;
-    color: var(--text-secondary);
-  }
-
-  .conflict-status.is-warning { color: var(--status-warning); }
-  .conflict-status.is-success { color: var(--status-success); }
-
-  .conflict-truncated { color: var(--text-secondary); font-size: 0.9em; }
-
-</style>

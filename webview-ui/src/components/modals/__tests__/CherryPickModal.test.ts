@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { CONFLICT_PREDICTION_TIMEOUT_MS } from '../../../lib/utils/conflict-prediction';
 import CherryPickModal from '../CherryPickModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
@@ -69,22 +70,40 @@ describe('CherryPickModal', () => {
     expect(container.querySelector('.spinner')).not.toBeNull();
   });
 
-  it('falls back to no-conflict after 5s if no response arrives', async () => {
+  it('keeps checking past 5s, then says it could not check (never "no conflict")', async () => {
     vi.useFakeTimers();
     try {
       const { container } = render(CherryPickModal, {
         commits: ONE, branch: 'main',
         onClose: vi.fn(), onCherryPick: vi.fn(),
       });
-      expect(container.querySelector('.spinner')).not.toBeNull();
       vi.advanceTimersByTime(5000);
       await tick();
-      // Spinner gone, success banner shown so the user can still proceed.
+      expect(container.querySelector('.spinner')).not.toBeNull();
+      vi.advanceTimersByTime(CONFLICT_PREDICTION_TIMEOUT_MS);
+      await tick();
       expect(container.querySelector('.spinner')).toBeNull();
-      expect(container.querySelector('.conflict-status.is-success')).not.toBeNull();
+      expect(container.querySelector('.conflict-status.is-success')).toBeNull();
+      expect(container.querySelector('.conflict-status .codicon-question')).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows "could not check" when the host answers unknown', async () => {
+    const { container } = render(CherryPickModal, {
+      commits: ONE, branch: 'main',
+      onClose: vi.fn(), onCherryPick: vi.fn(),
+    });
+    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
+    const requestId = posted.find(p => p.type === 'predictCherryPickConflicts')!.payload!.requestId;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'conflictPrediction', payload: { hasConflict: false, files: [], unknown: true, requestId } },
+    }));
+    await tick();
+    await tick();
+    expect(container.querySelector('.conflict-status.is-success')).toBeNull();
+    expect(container.textContent).toContain("Couldn't check for conflicts");
   });
 
   it('forwards the noCommit checkbox state to onCherryPick (hiding pushAfter)', async () => {

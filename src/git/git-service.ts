@@ -23,6 +23,9 @@ const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
  *  shipping megabytes over IPC. */
 export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
+/** A conflict prediction git could not make (see ConflictPrediction.unknown). */
+const UNKNOWN_PREDICTION: ConflictPrediction = { hasConflict: false, files: [], unknown: true };
+
 /** Max `git show` processes reading file contents for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
 
@@ -32,7 +35,7 @@ export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches } from './types';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, ConflictPrediction } from './types';
 
 type FileContentSource =
   | { kind: 'empty' }
@@ -1407,7 +1410,7 @@ export class GitService {
     return { kind: 'error' };
   }
 
-  async predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<{ hasConflict: boolean; files: string[] }> {
+  async predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
     this.assertSafeRef(ours, 'merge-tree');
     this.assertSafeRef(theirs, 'merge-tree');
     if (mergeBase) this.assertSafeRef(mergeBase, 'merge-tree');
@@ -1430,23 +1433,21 @@ export class GitService {
     const fallback = await this.mergeTreeCheck(ours, theirs);
     return fallback.kind === 'ok'
       ? { hasConflict: fallback.value.hasConflict, files: fallback.value.files }
-      : { hasConflict: false, files: [] };
+      : UNKNOWN_PREDICTION;
   }
 
   private mergeBaseSupported: boolean | null = null;
 
-  async predictRebaseConflicts(branch: string, onto: string): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
+  async predictRebaseConflicts(branch: string, onto: string): Promise<ConflictPrediction> {
     this.assertSafeRef(branch, 'merge-tree');
     this.assertSafeRef(onto, 'merge-tree');
-
-    const noPrediction = { hasConflict: false, files: [] };
 
     let mergeBase: string;
     try {
       mergeBase = (await this.exec(['merge-base', onto, branch], { silent: true })).trim();
     } catch {
       const r = await this.mergeTreeCheck(onto, branch);
-      return r.kind === 'ok' ? r.value : noPrediction;
+      return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
     }
 
     let commitList: string[];
@@ -1455,7 +1456,7 @@ export class GitService {
         .split('\n').filter(Boolean);
     } catch {
       const r = await this.mergeTreeCheck(onto, branch);
-      return r.kind === 'ok' ? r.value : noPrediction;
+      return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
     }
 
     if (commitList.length === 0) return { hasConflict: false, files: [] };
@@ -1476,7 +1477,7 @@ export class GitService {
    * commit that builds on an earlier selected one isn't flagged. Probes at most
    * 20 commits (`truncated` says so).
    */
-  async predictCherryPickConflicts(commits: string[]): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
+  async predictCherryPickConflicts(commits: string[]): Promise<ConflictPrediction> {
     for (const c of commits) this.assertSafeRef(c, 'merge-tree');
     if (commits.length === 0) return { hasConflict: false, files: [] };
     const PROBE_LIMIT = 20;
@@ -1485,7 +1486,7 @@ export class GitService {
 
   /** Replays `commits` onto `onto` one by one with merge-tree and reports the
    *  first conflicting commit's files. Shared by rebase and cherry-pick. */
-  private async predictSequentialConflicts(onto: string, commits: string[], truncated: boolean): Promise<{ hasConflict: boolean; files: string[]; truncated?: boolean }> {
+  private async predictSequentialConflicts(onto: string, commits: string[], truncated: boolean): Promise<ConflictPrediction> {
     // Replay each commit sequentially onto an accumulating tree, mirroring how
     // a real rebase applies commits one after another. The key is *chaining*:
     // merge-tree --write-tree prints the merged tree OID, which we feed as the
@@ -1524,7 +1525,9 @@ export class GitService {
       // for git to derive a merge base from), so this keeps the legacy, over-
       // reporting behavior — acceptable for the rare pre-2.40 git.
       const result = await this.mergeTreeCheck(onto, commit);
-      if (result.kind === 'ok' && result.value.hasConflict) {
+      // A commit git could not probe leaves the whole replay unverified.
+      if (result.kind !== 'ok') return UNKNOWN_PREDICTION;
+      if (result.value.hasConflict) {
         return { hasConflict: true, files: result.value.files, truncated };
       }
     }

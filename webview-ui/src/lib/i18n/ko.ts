@@ -534,6 +534,7 @@ export const ko: Record<string, string> = {
   // Common
   'common.commitCount': 'commit {count}개',
   'common.commitCountOne': 'commit 1개',
+  'common.conflictCheckUnavailable': '충돌 여부를 확인하지 못함',
   'common.cancel': '취소',
   'common.close': '닫기',
   'common.closeEsc': '닫기 (Esc)',

@@ -534,6 +534,7 @@ export const zh: Record<string, string> = {
   // Common
   'common.commitCount': '{count} 个提交',
   'common.commitCountOne': '1 个提交',
+  'common.conflictCheckUnavailable': '无法检查冲突',
   'common.cancel': '取消',
   'common.close': '关闭',
   'common.closeEsc': '关闭 (Esc)',
