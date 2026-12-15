@@ -30,7 +30,7 @@
   import SquashModal from '../modals/SquashModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import type { Commit, GraphLinkData, Ref } from '../../lib/types';
-  import { sortRefsForMenu, joinMenuGroups } from '../../lib/graph-menu';
+  import { sortRefsForMenu, joinMenuGroups } from '../../lib/menu';
   import { buildPathD } from '../../lib/graph-path';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getSquashChain } from '../../lib/utils/squash';

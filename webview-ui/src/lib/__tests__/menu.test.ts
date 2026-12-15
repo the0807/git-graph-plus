@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortRefsForMenu, joinMenuGroups, MENU_SEPARATOR } from '../graph-menu';
+import { sortRefsForMenu, joinMenuGroups, MENU_SEPARATOR } from '../menu';
 import type { Ref } from '../types';
 
 describe('sortRefsForMenu', () => {
