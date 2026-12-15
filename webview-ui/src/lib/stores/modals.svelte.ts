@@ -1,7 +1,7 @@
 /**
  * Centralized modal state store.
  * Any component can call modalStore.openXxx() to show a modal.
- * Only App.svelte renders the modals, preventing duplication.
+ * Only ModalHost.svelte (mounted once by App.svelte) renders them.
  */
 
 import { getVsCodeApi } from '../vscode-api';
@@ -164,7 +164,7 @@ class ModalStore {
 
   // ── Drag rebase/merge (shared by graph drop and toolbar Lean Branching) ──
   // Clean tree → post the op immediately. Dirty tree → stash the pending op so
-  // App.svelte renders DirtyActionModal; on confirm it posts with the chosen
+  // ModalHost.svelte renders DirtyActionModal; on confirm it posts with the chosen
   // dirty payload. Mirrors the original CommitGraph runDrag/dragDirty flow.
   dragAction = $state<{ op: 'rebase' | 'merge'; source: string; target: string } | null>(null);
   runDrag(op: 'rebase' | 'merge', source: string, target: string, dirty: boolean) {
