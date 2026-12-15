@@ -18,7 +18,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readAvatarMode, readDateFormat } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -240,5 +240,33 @@ describe('readDateFormat', () => {
     h.values.dateFormatPattern = 42;
     h.values.dateLocale = null;
     expect(readDateFormat()).toMatchObject({ pattern: '', locale: '' });
+  });
+});
+
+describe('readAutoRefresh / readGraphSortOrder / readBranchBadgeBarWidth', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it('auto-refresh defaults on and follows the setting', () => {
+    expect(readAutoRefresh()).toBe(true);
+    h.values.autoRefresh = false;
+    expect(readAutoRefresh()).toBe(false);
+  });
+
+  it('sort order accepts known values and falls back to topological', () => {
+    expect(readGraphSortOrder()).toBe('topological');
+    h.values.graphSortOrder = 'date';
+    expect(readGraphSortOrder()).toBe('date');
+    h.values.graphSortOrder = 'author-date';
+    expect(readGraphSortOrder()).toBe('author-date');
+    h.values.graphSortOrder = 'bogus';
+    expect(readGraphSortOrder()).toBe('topological');
+  });
+
+  it('maps badge bar thickness to a width in px', () => {
+    expect(readBranchBadgeBarWidth()).toBe(4);
+    h.values.branchBadgeBarThickness = 'medium';
+    expect(readBranchBadgeBarWidth()).toBe(6);
+    h.values.branchBadgeBarThickness = 'thick';
+    expect(readBranchBadgeBarWidth()).toBe(8);
   });
 });

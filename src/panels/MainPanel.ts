@@ -5,20 +5,19 @@ import { GitService, GitError } from '../git/git-service';
 import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readDoubleClickCheckout, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readDoubleClickCheckout, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readBranchColorsSetting, readGraphColors, readCommitLinkSettings, readLocaleSetting, readModalDefaults } from '../utils/config';
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
-import { resolveGraphColors } from '../git/graph-colors';
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache, AVATAR_SIZE } from '../services/avatar-cache';
 import { localAvatar } from '../services/local-avatar';
 import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
-import type { WebviewMessage, ExtensionMessage, ModalDefaults, ShowModalPayload } from '../utils/message-bus';
+import type { WebviewMessage, ExtensionMessage, ShowModalPayload } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
 import { openRemoteInBrowser } from '../utils/open-remote';
 import {
@@ -168,30 +167,6 @@ export class MainPanel {
     return svc;
   }
 
-  private readModalDefaults(): ModalDefaults {
-    const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
-    const g = <T>(key: string, fallback: T): T => cfg.get<T>(`defaults.${key}`, fallback);
-    return {
-      push: { force: g('push.force', 'none'), setUpstream: g('push.setUpstream', true), allTags: g('push.allTags', false) },
-      pull: { rebase: g('pull.rebase', true), stash: g('pull.stash', false) },
-      fetch: { allRemotes: g('fetch.allRemotes', false) },
-      merge: { mode: g('merge.mode', 'default'), pushAfter: g('merge.pushAfter', false), deleteSource: g('merge.deleteSource', false) },
-      rebase: { autostash: g('rebase.autostash', false), pushAfter: g('rebase.pushAfter', false) },
-      amend: { keepMessage: g('amend.keepMessage', true), resetDate: g('amend.resetDate', false), resetAuthor: g('amend.resetAuthor', false), only: g('amend.only', false), pushAfter: g('amend.pushAfter', false) },
-      checkout: { dirty: g('checkout.dirty', 'keep') },
-      checkoutRemote: { dirty: g('checkoutRemote.dirty', 'keep') },
-      createBranch: { checkout: g('createBranch.checkout', true), publish: g('createBranch.publish', false) },
-      createTag: { push: g('createTag.push', true) },
-      cherryPick: { noCommit: g('cherryPick.noCommit', false), pushAfter: g('cherryPick.pushAfter', false) },
-      revert: { noCommit: g('revert.noCommit', false), pushAfter: g('revert.pushAfter', false) },
-      reset: { mode: g('reset.mode', 'mixed') },
-      stashSave: { includeUntracked: g('stashSave.includeUntracked', true), keepIndex: g('stashSave.keepIndex', false) },
-      deleteBranch: { force: g('deleteBranch.force', false), deleteRemote: g('deleteBranch.deleteRemote', false) },
-      deleteTag: { deleteRemote: g('deleteTag.deleteRemote', false) },
-      removeWorktree: { deleteBranch: g('removeWorktree.deleteBranch', false) },
-    } as ModalDefaults;
-  }
-
   /**
    * Use VS Code's built-in Git extension as an authoritative source for repos
    * already discovered by the editor. The filesystem scanner below is still
@@ -220,31 +195,13 @@ export class MainPanel {
     }
   }
 
-  // Width (px) of the colored branch-badge bar, mapped from the user setting.
-  private readBadgeBarWidth(): number {
-    const level = vscode.workspace
-      .getConfiguration('gitGraphPlus')
-      .get<'thin' | 'medium' | 'thick'>('branchBadgeBarThickness', 'thin');
-    return level === 'thick' ? 8 : level === 'medium' ? 6 : 4;
-  }
-
   private makeBranchColorResolver(): (name: string) => string | undefined {
-    const raw = vscode.workspace.getConfiguration('gitGraphPlus').get('branchColors');
-    return makeBranchColorResolver(compileBranchColorRules(raw));
-  }
-
-  // Validated graph rail palette from the user setting (falls back to default).
-  private readGraphColors(): string[] {
-    const raw = vscode.workspace.getConfiguration('gitGraphPlus').get('graphColors');
-    return resolveGraphColors(raw);
+    return makeBranchColorResolver(compileBranchColorRules(readBranchColorsSetting()));
   }
 
   // Resolve commit-message link rules from settings + the origin remote URL.
   private async getCommitLinkRules(): Promise<LinkRule[]> {
-    const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
-    const custom = cfg.get('commitMessageLinks');
-    const autoDetect = cfg.get<boolean>('autoDetectRepoLinks', true);
-    const forgeHosts = cfg.get('repoLinkHosts');
+    const { custom, autoDetect, forgeHosts } = readCommitLinkSettings();
     let remoteUrl: string | null = null;
     if (autoDetect) {
       try {
@@ -275,13 +232,13 @@ export class MainPanel {
     this.fileWatcher = new FileWatcher(repoPath, (what) => {
       this.onRepoChanged(what);
     });
-    this.fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+    this.fileWatcher.enabled = readAutoRefresh();
     this.disposables.push(this.fileWatcher);
 
     this.disposables.push(
       vscode.workspace.onDidChangeConfiguration(e => {
         if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) {
-          this.fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+          this.fileWatcher.enabled = readAutoRefresh();
         }
         if (e.affectsConfiguration('gitGraphPlus.graphSortOrder')) {
           this.refreshAll();
@@ -293,10 +250,10 @@ export class MainPanel {
           this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
         }
         if (e.affectsConfiguration('gitGraphPlus.defaults')) {
-          this.post({ type: 'setDefaults', payload: this.readModalDefaults() });
+          this.post({ type: 'setDefaults', payload: readModalDefaults() });
         }
         if (e.affectsConfiguration('gitGraphPlus.branchBadgeBarThickness')) {
-          this.post({ type: 'setBadgeBarThickness', payload: { width: this.readBadgeBarWidth() } });
+          this.post({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } });
         }
         if (e.affectsConfiguration('gitGraphPlus.loadMoreCommitCount')) {
           this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
@@ -339,7 +296,7 @@ export class MainPanel {
           this.refreshAll();
         }
         if (e.affectsConfiguration('gitGraphPlus.graphColors')) {
-          this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
+          this.post({ type: 'setGraphColors', payload: { colors: readGraphColors() } });
         }
         if (
           e.affectsConfiguration('gitGraphPlus.commitMessageLinks') ||
@@ -514,7 +471,7 @@ export class MainPanel {
     const oldIdx = this.disposables.indexOf(oldWatcher);
     if (oldIdx >= 0) { this.disposables.splice(oldIdx, 1); }
     this.fileWatcher = new FileWatcher(newPath, (what) => this.onRepoChanged(what));
-    this.fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+    this.fileWatcher.enabled = readAutoRefresh();
     this.disposables.push(this.fileWatcher);
 
     MainPanel.onRepoChange?.(newPath);
@@ -713,9 +670,9 @@ export class MainPanel {
     const locale = MainPanel.resolveLocale();
     const homeDir = process.env.HOME || process.env.USERPROFILE || '';
     this.post({ type: 'setLocale', payload: { locale, homeDir } });
-    this.post({ type: 'setDefaults', payload: this.readModalDefaults() });
-    this.post({ type: 'setBadgeBarThickness', payload: { width: this.readBadgeBarWidth() } });
-    this.post({ type: 'setGraphColors', payload: { colors: this.readGraphColors() } });
+    this.post({ type: 'setDefaults', payload: readModalDefaults() });
+    this.post({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } });
+    this.post({ type: 'setGraphColors', payload: { colors: readGraphColors() } });
     this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
     this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
     this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
@@ -741,8 +698,7 @@ export class MainPanel {
           this.postInitialSettings();
           break;
         case 'getLog': {
-          const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
-          const sortOrder = cfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological');
+          const sortOrder = readGraphSortOrder();
           const requestedLimit = message.payload.limit ?? readInitialCommitCount();
           this.currentLimit = requestedLimit;
           // On first load, apply saved filter if the webview didn't specify one.
@@ -810,10 +766,7 @@ export class MainPanel {
           const pinnedStash = (await this.gitService.stashList()).find(s => s.hash === found.hash);
           const pinnedStart = pinnedStash?.parentHash ?? found.hash;
           const pinnedLimit = readInitialCommitCount();
-          const pinnedCfg = vscode.workspace.getConfiguration('gitGraphPlus');
-          const pinnedOptions = {
-            sortOrder: pinnedCfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological'),
-          };
+          const pinnedOptions = { sortOrder: readGraphSortOrder() };
           // Share the log sequence guard: a normal getLog/refresh arriving
           // while this fetch is in flight supersedes the pinned response.
           const pinnedSeq = this.logSequence.issue();
@@ -2448,8 +2401,7 @@ export class MainPanel {
     // would arrive ~immediately after; absorb them so they don't fire a second pass.
     this.fileWatcher.suppress();
     try {
-      const refreshCfg = vscode.workspace.getConfiguration('gitGraphPlus');
-      const sortOrder = refreshCfg.get<'author-date' | 'date' | 'topological'>('graphSortOrder', 'topological');
+      const sortOrder = readGraphSortOrder();
       const refreshLimit = this.currentLimit || readInitialCommitCount();
       // Until the webview's first getLog establishes this session's filter,
       // mirror the saved filter that getLog will apply (same logic as the
@@ -2690,7 +2642,7 @@ export class MainPanel {
 
   /** gitGraphPlus.locale, with 'auto' following VS Code's display language. */
   private static resolveLocale(): string {
-    const localeSetting = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('locale', 'auto');
+    const localeSetting = readLocaleSetting();
     return localeSetting === 'auto' ? (vscode.env.language || 'en') : localeSetting;
   }
 

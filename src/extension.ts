@@ -14,7 +14,7 @@ import { StatusBarManager } from './views/status-bar';
 import { RepoDiscoveryService } from './services/repo-discovery';
 import { samePath } from './utils/path';
 import { resolveDefaultWorktreePath } from './utils/worktree-path';
-import { readTimeoutMs } from './utils/config';
+import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { openRemoteInBrowser } from './utils/open-remote';
 import { splitUpstreamRef } from './git/git-parser';
 import { initL10n, t } from './utils/l10n';
@@ -165,7 +165,7 @@ export function activate(context: vscode.ExtensionContext) {
       // The panel's watcher follows this setting live; the sidebar's must too,
       // or turning auto-refresh off (or back on) only reached it after a reload.
       if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) {
-        fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+        fileWatcher.enabled = readAutoRefresh();
       }
     }),
   );
@@ -222,7 +222,7 @@ export function activate(context: vscode.ExtensionContext) {
   let fileWatcher = new FileWatcher(activeRepoPath, () => {
     refreshAll();
   });
-  fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+  fileWatcher.enabled = readAutoRefresh();
   context.subscriptions.push({ dispose: () => fileWatcher.dispose() });
 
   // Working-tree saves are already caught by FileWatcher's '**' watcher (it
@@ -271,7 +271,7 @@ export function activate(context: vscode.ExtensionContext) {
       fileWatcher = new FileWatcher(activeRepoPath, () => {
         refreshAll();
       });
-      fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+      fileWatcher.enabled = readAutoRefresh();
     }
   }).catch((err) => { console.warn('Git Graph+: repo discovery failed:', err instanceof Error ? err.message : err); });
 
@@ -409,7 +409,7 @@ export function activate(context: vscode.ExtensionContext) {
     fileWatcher = new FileWatcher(newPath, () => {
       refreshAll();
     });
-    fileWatcher.enabled = vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoRefresh', true);
+    fileWatcher.enabled = readAutoRefresh();
 
     // If the webview panel is open, sync it to the new repo as well.
     // MainPanel.switchRepo() will call onRepoChange → switchToRepo again,

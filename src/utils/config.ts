@@ -1,6 +1,12 @@
 import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
-import type { GraphStyle } from '../git/types';
+import type { GraphStyle, LogOptions } from '../git/types';
+import type { ModalDefaults } from './message-bus';
+import { resolveGraphColors } from '../git/graph-colors';
+
+function cfg(): vscode.WorkspaceConfiguration {
+  return vscode.workspace.getConfiguration('gitGraphPlus');
+}
 
 /**
  * Reads the `gitGraphPlus.timeout` setting (in seconds) and returns the
@@ -200,4 +206,73 @@ export function readDateFormat(): DateFormatSettings {
  */
 export function readAutoWriteCommitGraph(): boolean {
   return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoWriteCommitGraph', true) !== false;
+}
+
+/** gitGraphPlus.autoRefresh: refresh the graph and sidebar on repository changes (default on). */
+export function readAutoRefresh(): boolean {
+  return cfg().get<boolean>('autoRefresh', true) !== false;
+}
+
+export type GraphSortOrder = NonNullable<LogOptions['sortOrder']>;
+
+/** gitGraphPlus.graphSortOrder: commit order in the graph (default topological). */
+export function readGraphSortOrder(): GraphSortOrder {
+  const raw = cfg().get<string>('graphSortOrder', 'topological');
+  return raw === 'author-date' || raw === 'date' ? raw : 'topological';
+}
+
+/** gitGraphPlus.branchBadgeBarThickness, as the badge bar width in px. */
+export function readBranchBadgeBarWidth(): number {
+  const level = cfg().get<string>('branchBadgeBarThickness', 'thin');
+  return level === 'thick' ? 8 : level === 'medium' ? 6 : 4;
+}
+
+/** Raw gitGraphPlus.branchColors rules (validated by compileBranchColorRules). */
+export function readBranchColorsSetting(): unknown {
+  return cfg().get('branchColors');
+}
+
+/** gitGraphPlus.graphColors, validated (falls back to the default palette). */
+export function readGraphColors(): string[] {
+  return resolveGraphColors(cfg().get('graphColors'));
+}
+
+/** The raw settings commit-message link rules are built from. */
+export function readCommitLinkSettings(): { custom: unknown; autoDetect: boolean; forgeHosts: unknown } {
+  const c = cfg();
+  return {
+    custom: c.get('commitMessageLinks'),
+    autoDetect: c.get<boolean>('autoDetectRepoLinks', true) !== false,
+    forgeHosts: c.get('repoLinkHosts'),
+  };
+}
+
+/** gitGraphPlus.locale: a locale id, or 'auto' to follow VS Code. */
+export function readLocaleSetting(): string {
+  return cfg().get<string>('locale', 'auto');
+}
+
+/** gitGraphPlus.defaults.*: the initial choices of each modal. */
+export function readModalDefaults(): ModalDefaults {
+  const c = cfg();
+  const g = <T>(key: string, fallback: T): T => c.get<T>(`defaults.${key}`, fallback);
+  return {
+    push: { force: g('push.force', 'none'), setUpstream: g('push.setUpstream', true), allTags: g('push.allTags', false) },
+    pull: { rebase: g('pull.rebase', true), stash: g('pull.stash', false) },
+    fetch: { allRemotes: g('fetch.allRemotes', false) },
+    merge: { mode: g('merge.mode', 'default'), pushAfter: g('merge.pushAfter', false), deleteSource: g('merge.deleteSource', false) },
+    rebase: { autostash: g('rebase.autostash', false), pushAfter: g('rebase.pushAfter', false) },
+    amend: { keepMessage: g('amend.keepMessage', true), resetDate: g('amend.resetDate', false), resetAuthor: g('amend.resetAuthor', false), only: g('amend.only', false), pushAfter: g('amend.pushAfter', false) },
+    checkout: { dirty: g('checkout.dirty', 'keep') },
+    checkoutRemote: { dirty: g('checkoutRemote.dirty', 'keep') },
+    createBranch: { checkout: g('createBranch.checkout', true), publish: g('createBranch.publish', false) },
+    createTag: { push: g('createTag.push', true) },
+    cherryPick: { noCommit: g('cherryPick.noCommit', false), pushAfter: g('cherryPick.pushAfter', false) },
+    revert: { noCommit: g('revert.noCommit', false), pushAfter: g('revert.pushAfter', false) },
+    reset: { mode: g('reset.mode', 'mixed') },
+    stashSave: { includeUntracked: g('stashSave.includeUntracked', true), keepIndex: g('stashSave.keepIndex', false) },
+    deleteBranch: { force: g('deleteBranch.force', false), deleteRemote: g('deleteBranch.deleteRemote', false) },
+    deleteTag: { deleteRemote: g('deleteTag.deleteRemote', false) },
+    removeWorktree: { deleteBranch: g('removeWorktree.deleteBranch', false) },
+  } as ModalDefaults;
 }
