@@ -207,6 +207,25 @@ describe('RepoDiscoveryService', () => {
       expect(second).toBe(first);
     });
 
+    it('shares one scan between concurrent callers', async () => {
+      initRepo(root);
+      const [first, second] = await Promise.all([
+        RepoDiscoveryService.discoverRepos([root]),
+        RepoDiscoveryService.discoverRepos([root]),
+      ]);
+      expect(second).toBe(first);
+    });
+
+    it('clearCache() during a scan starts a fresh one for the next caller', async () => {
+      initRepo(root);
+      const inFlight = RepoDiscoveryService.discoverRepos([root]);
+      RepoDiscoveryService.clearCache();
+      const fresh = RepoDiscoveryService.discoverRepos([root]);
+      const [a, b] = await Promise.all([inFlight, fresh]);
+      expect(b).not.toBe(a);
+      expect(await RepoDiscoveryService.discoverRepos([root])).toBe(b);
+    });
+
     it('clearCache() forces a fresh discovery', async () => {
       initRepo(root);
       const first = await RepoDiscoveryService.discoverRepos([root]);

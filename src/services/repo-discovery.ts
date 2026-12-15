@@ -20,6 +20,9 @@ const MAX_DEPTH = 3;
 
 export class RepoDiscoveryService {
   private static cache: { repos: RepoInfo[]; cacheKey: string } | null = null;
+  // A scan still running, so concurrent callers (activation, the panel) share
+  // one walk of the workspace instead of each starting their own.
+  private static pending: { promise: Promise<RepoInfo[]>; cacheKey: string } | null = null;
 
   /**
    * Discover all git repositories within the given workspace folders.
@@ -31,7 +34,22 @@ export class RepoDiscoveryService {
     if (this.cache && this.cache.cacheKey === cacheKey) {
       return this.cache.repos;
     }
+    if (this.pending && this.pending.cacheKey === cacheKey) {
+      return this.pending.promise;
+    }
+    const pending = { promise: this.scan(folderPaths), cacheKey };
+    this.pending = pending;
+    try {
+      const repos = await pending.promise;
+      // Only a scan clearCache() didn't discard becomes the cached answer.
+      if (this.pending === pending) this.cache = { repos, cacheKey };
+      return repos;
+    } finally {
+      if (this.pending === pending) this.pending = null;
+    }
+  }
 
+  private static async scan(folderPaths: string[]): Promise<RepoInfo[]> {
     const repos: RepoInfo[] = [];
     const seen = new Set<string>();
     // Case-folded only where the filesystem usually is case-insensitive; on
@@ -127,12 +145,12 @@ export class RepoDiscoveryService {
       }
     }
 
-    this.cache = { repos, cacheKey };
     return repos;
   }
 
   static clearCache(): void {
     this.cache = null;
+    this.pending = null;
   }
 
   private static async discoverNestedRepos(
