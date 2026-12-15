@@ -1,0 +1,168 @@
+import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { Commit, Ref } from './types';
+import { MENU_SEPARATOR } from './menu';
+import { t } from './i18n/index.svelte';
+import { branchStore } from './stores/branches.svelte';
+import { modalStore } from './stores/modals.svelte';
+import { getVsCodeApi } from './vscode-api';
+
+/** What the ref submenus need from the graph around them. */
+export interface RefMenuContext {
+  headDetached: boolean;
+  /** The checked-out branch's name. */
+  currentBranch: string;
+  /** Whether the right-clicked commit is already in the current branch. */
+  isOnCurrentBranch: boolean;
+  /** Check out a local branch (the graph runs its worktree/behind/dirty checks). */
+  checkout(branch: string): void;
+  /** Check out a remote branch, e.g. `origin/feat` with local name `feat`. */
+  checkoutRemote(fullName: string, branch: string): void;
+}
+
+const noop = () => {};
+
+function copyItem(label: string, text: string): MenuItem {
+  return { label, action: () => getVsCodeApi().postMessage({ type: 'copyToClipboard', payload: { text } }) };
+}
+
+function mergeIntoItem(source: string, ctx: RefMenuContext): MenuItem {
+  return {
+    label: t('graph.mergeInto', { branch: ctx.currentBranch }),
+    action: () => { modalStore.openMerge(source, branchStore.currentBranch?.name ?? 'current branch'); },
+  };
+}
+
+/** A local branch's submenu. A branch checked out in a linked worktree offers
+ *  to remove the worktree instead of creating one or setting its upstream. */
+function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext): MenuItem {
+  const worktree = branchStore.worktrees.find(w => !w.isMain && w.branch === branch);
+  const mergeable = branch !== ctx.currentBranch && !ctx.isOnCurrentBranch;
+  const vscode = getVsCodeApi();
+  return {
+    label: branch,
+    icon: worktree ? 'worktree' : 'git-branch',
+    action: noop,
+    children: [
+      // Checking out or deleting the checked-out branch is a no-op / refused.
+      ...(isCurrentRef ? [] : [{ label: t('sidebar.checkout'), action: () => ctx.checkout(branch) }]),
+      ...(worktree ? [] : [{
+        label: t('graph.createWorktree'),
+        action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branch } }),
+      }]),
+      ...(mergeable ? [mergeIntoItem(branch, ctx)] : []),
+      ...(worktree ? [] : [{
+        label: t('graph.setUpstream'),
+        action: () => {
+          const info = branchStore.branches.find(b => !b.remote && b.name === branch);
+          modalStore.openSetUpstream(branch, info?.upstream);
+        },
+      }]),
+      MENU_SEPARATOR,
+      { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
+      ...(worktree ? [{
+        label: t('graph.removeWorktree'),
+        action: () => { modalStore.openRemoveWorktree(worktree.path, branch); },
+        danger: true,
+      }] : []),
+      ...(isCurrentRef ? [] : [{
+        label: t('graph.deleteBranch'),
+        action: () => { modalStore.openDeleteBranch(branch); },
+        danger: true,
+      }]),
+      MENU_SEPARATOR,
+      copyItem(t('graph.copyBranchName'), branch),
+    ],
+  };
+}
+
+function remoteBranchMenu(ref: Ref, ctx: RefMenuContext): MenuItem {
+  const fullName = `${ref.remote}/${ref.name}`;
+  return {
+    label: fullName,
+    icon: 'cloud',
+    action: noop,
+    children: [
+      { label: t('sidebar.checkout'), action: () => ctx.checkoutRemote(fullName, ref.name) },
+      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(fullName, ctx)]),
+      MENU_SEPARATOR,
+      {
+        label: t('graph.deleteRemoteBranch'),
+        action: () => { modalStore.openDeleteRemoteBranch(ref.remote!, ref.name); },
+        danger: true,
+      },
+      MENU_SEPARATOR,
+      copyItem(t('graph.copyBranchName'), fullName),
+    ],
+  };
+}
+
+function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
+  const defaultRemote = branchStore.remotes[0]?.name ?? 'origin';
+  return {
+    label: tag,
+    icon: 'tag',
+    action: noop,
+    children: [
+      {
+        label: t('graph.showTagDetails', { tag }),
+        action: () => getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: tag } }),
+      },
+      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(tag, ctx)]),
+      {
+        label: t('graph.pushTag', { tag, remote: defaultRemote }),
+        action: () => modalStore.openPushTag(tag, defaultRemote),
+      },
+      MENU_SEPARATOR,
+      { label: t('graph.deleteTag'), action: () => { modalStore.openDeleteTag(tag); }, danger: true },
+      MENU_SEPARATOR,
+      copyItem(t('graph.copyTagName'), tag),
+    ],
+  };
+}
+
+function stashMenu(commit: Commit, name: string): MenuItem {
+  const index = parseInt(name.match(/\{(\d+)\}/)?.[1] ?? '0', 10);
+  const entry = branchStore.stashes.find(s => s.index === index);
+  const vscode = getVsCodeApi();
+  return {
+    label: name,
+    icon: 'archive',
+    action: noop,
+    children: [
+      {
+        label: t('graph.openStashInMultiDiff'),
+        action: () => vscode.postMessage({ type: 'openStashInMultiDiff', payload: { index, hash: commit.hash, message: entry?.message } }),
+      },
+      MENU_SEPARATOR,
+      { label: t('sidebar.apply'), action: () => modalStore.openStashApply(index, name, false) },
+      { label: t('sidebar.pop'), action: () => modalStore.openStashApply(index, name, true) },
+      MENU_SEPARATOR,
+      { label: t('sidebar.rename'), action: () => modalStore.openStashRename(index, entry?.message ?? '') },
+      MENU_SEPARATOR,
+      {
+        label: t('sidebar.drop'),
+        action: () => vscode.postMessage({ type: 'stashDrop', payload: { index } }),
+        danger: true,
+      },
+    ],
+  };
+}
+
+/** One submenu per ref on the right-clicked commit (in the order given). */
+export function buildRefMenuItems(commit: Commit, refs: readonly Ref[], ctx: RefMenuContext): MenuItem[] {
+  const items: MenuItem[] = [];
+  for (const ref of refs) {
+    if (ref.type === 'head' || ref.type === 'branch') {
+      // A detached HEAD is not a branch: no branch submenu for it.
+      if (ref.type === 'head' && ctx.headDetached) continue;
+      items.push(branchMenu(ref.name, ref.type === 'head', ctx));
+    } else if (ref.type === 'remote-branch') {
+      items.push(remoteBranchMenu(ref, ctx));
+    } else if (ref.type === 'tag') {
+      items.push(tagMenu(ref.name, ctx));
+    } else if (ref.type === 'stash') {
+      items.push(stashMenu(commit, ref.name));
+    }
+  }
+  return items;
+}

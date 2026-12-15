@@ -1,0 +1,87 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { buildRefMenuItems, type RefMenuContext } from '../ref-menu';
+import { branchStore } from '../stores/branches.svelte';
+import { modalStore } from '../stores/modals.svelte';
+import type { Commit, Ref, WorktreeInfo } from '../types';
+
+const commit = { hash: 'c1' } as Commit;
+
+function ctx(over: Partial<RefMenuContext> = {}): RefMenuContext {
+  return {
+    headDetached: false,
+    currentBranch: 'main',
+    isOnCurrentBranch: false,
+    checkout: vi.fn(),
+    checkoutRemote: vi.fn(),
+    ...over,
+  };
+}
+
+const labels = (refs: Ref[], c = ctx()) =>
+  buildRefMenuItems(commit, refs, c).map(i => ({
+    label: i.label,
+    icon: i.icon,
+    children: (i.children ?? []).filter(ch => !ch.separator).map(ch => ch.label),
+  }));
+
+describe('buildRefMenuItems', () => {
+  beforeEach(() => {
+    branchStore.worktrees = [];
+    branchStore.stashes = [];
+    branchStore.remotes = [];
+    modalStore.closeAll();
+  });
+
+  it('gives a branch checkout, worktree, merge, upstream, rename, delete and copy', () => {
+    expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
+      label: 'feat',
+      icon: 'git-branch',
+      children: ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch', 'Delete Branch', 'Copy Branch Name'],
+    }]);
+  });
+
+  it('offers neither checkout nor delete for the checked-out branch', () => {
+    expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['New Worktree', 'Set Upstream', 'Rename Branch', 'Copy Branch Name']);
+  });
+
+  it('skips a detached HEAD', () => {
+    expect(labels([{ type: 'head', name: 'HEAD' }], ctx({ headDetached: true }))).toEqual([]);
+  });
+
+  it('offers to remove the worktree of a branch checked out in one', () => {
+    branchStore.worktrees = [{ path: '/wt/feat', branch: 'feat', isMain: false } as WorktreeInfo];
+    expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
+      label: 'feat',
+      icon: 'worktree',
+      children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Remove Worktree', 'Delete Branch', 'Copy Branch Name'],
+    }]);
+  });
+
+  it('leaves merge out for a commit already in the current branch', () => {
+    const c = ctx({ isOnCurrentBranch: true });
+    for (const ref of [{ type: 'branch', name: 'feat' }, { type: 'remote-branch', name: 'feat', remote: 'origin' }, { type: 'tag', name: 'v1' }] as Ref[]) {
+      expect(labels([ref], c)[0].children).not.toContain("Merge into 'main'");
+    }
+  });
+
+  it('routes checkout through the graph and opens modals through the store', () => {
+    const c = ctx();
+    const [local, remote] = buildRefMenuItems(commit, [
+      { type: 'branch', name: 'feat' },
+      { type: 'remote-branch', name: 'dev', remote: 'origin' },
+    ], c);
+    local.children![0].action();
+    expect(c.checkout).toHaveBeenCalledWith('feat');
+    remote.children![0].action();
+    expect(c.checkoutRemote).toHaveBeenCalledWith('origin/dev', 'dev');
+    local.children!.find(i => i.label === 'Delete Branch')!.action();
+    expect(modalStore.deleteBranch).toEqual({ show: true, name: 'feat' });
+  });
+
+  it('reads the stash index from its name', () => {
+    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
+    stash.children!.find(i => i.label === 'Pop (Apply & Drop)')!.action();
+    expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
+  });
+});

@@ -29,8 +29,9 @@
   import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import SquashModal from '../modals/SquashModal.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import type { Commit, GraphLinkData, Ref } from '../../lib/types';
+  import type { Commit, GraphLinkData } from '../../lib/types';
   import { sortRefsForMenu, joinMenuGroups } from '../../lib/menu';
+  import { buildRefMenuItems } from '../../lib/ref-menu';
   import { buildPathD } from '../../lib/graph-path';
   import { tooltip } from '../../lib/actions/tooltip';
   import { getSquashChain } from '../../lib/utils/squash';
@@ -1099,7 +1100,13 @@
     // they would do something.
     const isOnCurrentBranch = currentBranchCommits.has(commit.hash);
     const items = [
-      ...buildRefMenuItems(commit, refs, head.detached, currentBranch, isOnCurrentBranch),
+      ...buildRefMenuItems(commit, refs, {
+        headDetached: head.detached,
+        currentBranch,
+        isOnCurrentBranch,
+        checkout: (branch) => doCheckout(branch),
+        checkoutRemote: (fullName, branch) => doCheckoutRemote(fullName, branch),
+      }),
       ...joinMenuGroups(buildCommitMenuGroups(commit, currentBranch, isOnCurrentBranch), refs.length > 0),
     ];
     contextMenu = { x: e.clientX, y: e.clientY, items };
@@ -1170,197 +1177,6 @@
   }
 
   /** One submenu per branch, remote branch, tag, stash and worktree on the commit. */
-  function buildRefMenuItems(commit: Commit, refs: Ref[], headDetached: boolean, currentBranch: string, isOnCurrentBranch: boolean): MenuItem[] {
-    const items: MenuItem[] = [];
-    for (const ref of refs) {
-      // A detached HEAD is not a branch: no branch submenu for it.
-      if (ref.type === 'head' && headDetached) continue;
-      if (ref.type === 'head' || ref.type === 'branch') {
-        const branchName = ref.name;
-        // Checking out or deleting the checked-out branch is a no-op / refused.
-        const isCurrentRef = ref.type === 'head';
-        const linkedWt = branchStore.worktrees.find(w => !w.isMain && w.branch === branchName);
-
-        if (linkedWt) {
-          // Worktree-linked branch: show worktree menu
-          items.push({
-            label: branchName,
-            icon: 'worktree',
-            action: () => {},
-            children: [
-              ...(isCurrentRef ? [] : [{
-                label: t('sidebar.checkout'),
-                action: () => doCheckout(branchName),
-              }]),
-              ...(branchName !== currentBranch && !isOnCurrentBranch ? [{
-                label: t('graph.mergeInto', { branch: currentBranch }),
-                action: () => { modalStore.openMerge(branchName, branchStore.currentBranch?.name ?? 'current branch'); },
-              }] : []),
-              { separator: true, label: '', action: () => {} },
-              {
-                label: t('graph.rename'),
-                action: () => { modalStore.openRenameBranch(branchName); },
-              },
-              {
-                label: t('graph.removeWorktree'),
-                action: () => { modalStore.openRemoveWorktree(linkedWt.path, branchName); },
-                danger: true,
-              },
-              ...(isCurrentRef ? [] : [{
-                label: t('graph.deleteBranch'),
-                action: () => { modalStore.openDeleteBranch(branchName); },
-                danger: true,
-              }]),
-              { separator: true, label: '', action: () => {} },
-              {
-                label: t('graph.copyBranchName'),
-                action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: branchName } }),
-              },
-            ],
-          });
-        } else {
-          // Regular branch
-          items.push({
-            label: branchName,
-            icon: 'git-branch',
-            action: () => {},
-            children: [
-              ...(isCurrentRef ? [] : [{
-                label: t('sidebar.checkout'),
-                action: () => doCheckout(branchName),
-              }]),
-              {
-                label: t('graph.createWorktree'),
-                action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branchName } }),
-              },
-              ...(branchName !== currentBranch && !isOnCurrentBranch ? [{
-                label: t('graph.mergeInto', { branch: currentBranch }),
-                action: () => { modalStore.openMerge(branchName, branchStore.currentBranch?.name ?? 'current branch'); },
-              }] : []),
-              {
-                label: t('graph.setUpstream'),
-                action: () => {
-                  const branchInfo = localBranchMap.get(branchName);
-                  modalStore.openSetUpstream(branchName, branchInfo?.upstream);
-                },
-              },
-              { separator: true, label: '', action: () => {} },
-              {
-                label: t('graph.rename'),
-                action: () => { modalStore.openRenameBranch(branchName); },
-              },
-              ...(isCurrentRef ? [] : [{
-                label: t('graph.deleteBranch'),
-                action: () => { modalStore.openDeleteBranch(branchName); },
-                danger: true,
-              }]),
-              { separator: true, label: '', action: () => {} },
-              {
-                label: t('graph.copyBranchName'),
-                action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: branchName } }),
-              },
-            ],
-          });
-        }
-      } else if (ref.type === 'remote-branch') {
-        const fullName = `${ref.remote}/${ref.name}`;
-        items.push({
-          label: fullName,
-          icon: 'cloud',
-          action: () => {},
-          children: [
-            {
-              label: t('sidebar.checkout'),
-              action: () => doCheckoutRemote(fullName, ref.name),
-            },
-            ...(isOnCurrentBranch ? [] : [{
-              label: t('graph.mergeInto', { branch: currentBranch }),
-              action: () => { modalStore.openMerge(fullName, branchStore.currentBranch?.name ?? 'current branch'); },
-            }]),
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('graph.deleteRemoteBranch'),
-              action: () => { modalStore.openDeleteRemoteBranch(ref.remote!, ref.name); },
-              danger: true,
-            },
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('graph.copyBranchName'),
-              action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: fullName } }),
-            },
-          ],
-        });
-      } else if (ref.type === 'tag') {
-        const defaultRemote = branchStore.remotes[0]?.name ?? 'origin';
-        items.push({
-          label: ref.name,
-          icon: 'tag',
-          action: () => {},
-          children: [
-            {
-              label: t('graph.showTagDetails', { tag: ref.name }),
-              action: () => vscode.postMessage({ type: 'showTagDetails', payload: { name: ref.name } }),
-            },
-            ...(isOnCurrentBranch ? [] : [{
-              label: t('graph.mergeInto', { branch: currentBranch }),
-              action: () => { modalStore.openMerge(ref.name, branchStore.currentBranch?.name ?? 'current branch'); },
-            }]),
-            {
-              label: t('graph.pushTag', { tag: ref.name, remote: defaultRemote }),
-              action: () => modalStore.openPushTag(ref.name, defaultRemote),
-            },
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('graph.deleteTag'),
-              action: () => { modalStore.openDeleteTag(ref.name); },
-              danger: true,
-            },
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('graph.copyTagName'),
-              action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: ref.name } }),
-            },
-          ],
-        });
-      } else if (ref.type === 'stash') {
-        const stashIndex = parseInt(ref.name.match(/\{(\d+)\}/)?.[1] ?? '0', 10);
-        const stashEntry = branchStore.stashes.find(s => s.index === stashIndex);
-        items.push({
-          label: ref.name,
-          icon: 'archive',
-          action: () => {},
-          children: [
-            {
-              label: t('graph.openStashInMultiDiff'),
-              action: () => vscode.postMessage({ type: 'openStashInMultiDiff', payload: { index: stashIndex, hash: commit.hash, message: stashEntry?.message } }),
-            },
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('sidebar.apply'),
-              action: () => modalStore.openStashApply(stashIndex, ref.name, false),
-            },
-            {
-              label: t('sidebar.pop'),
-              action: () => modalStore.openStashApply(stashIndex, ref.name, true),
-            },
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('sidebar.rename'),
-              action: () => modalStore.openStashRename(stashIndex, stashEntry?.message ?? ''),
-            },
-            { separator: true, label: '', action: () => {} },
-            {
-              label: t('sidebar.drop'),
-              action: () => vscode.postMessage({ type: 'stashDrop', payload: { index: stashIndex } }),
-              danger: true,
-            },
-          ],
-        });
-      }
-    }
-    return items;
-  }
-
   /** The commit's own actions, as groups the menu separates with lines. */
   function buildCommitMenuGroups(commit: Commit, currentBranch: string, isOnCurrentBranch: boolean): MenuItem[][] {
     const isStashCommit = commit.refs.some(r => r.type === 'stash');
