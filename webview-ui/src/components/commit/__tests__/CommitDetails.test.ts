@@ -497,6 +497,13 @@ describe('CommitDetails — refs rendering', () => {
   });
 });
 
+// A real double-click is click(detail 1), click(detail 2), dblclick.
+async function realDblClick(el: HTMLElement) {
+  await fireEvent.click(el, { detail: 1 });
+  await fireEvent.click(el, { detail: 2 });
+  await fireEvent.dblClick(el, { detail: 2 });
+}
+
 describe('CommitDetails — file tree & diff', () => {
   it('clicking a file sets selectedFile and renders the diff toolbar', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
@@ -534,7 +541,24 @@ describe('CommitDetails — file tree & diff', () => {
     await fireEvent.click(fileBtn);
     expect(fileBtn.classList.contains('selected')).toBe(true);
     await fireEvent.click(fileBtn);
-    expect(fileBtn.classList.contains('selected')).toBe(false);
+    // The collapse waits out the double-click window.
+    await waitFor(() => expect(fileBtn.classList.contains('selected')).toBe(false));
+  });
+
+  it('double-clicking a file leaves its inline diff open, whether it was open or closed', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => container.querySelector('.file-item'));
+    const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    await realDblClick(fileBtn);
+    expect(fileBtn.classList.contains('selected')).toBe(true);
+    await realDblClick(fileBtn);
+    expect(fileBtn.classList.contains('selected')).toBe(true);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(fileBtn.classList.contains('selected')).toBe(true);
   });
 
   it('double-clicking a file posts openDiff', async () => {
@@ -743,6 +767,18 @@ describe('CommitDetails — uncommitted (staged/unstaged)', () => {
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'getUncommittedFileDiff'
     )).toBe(false);
+  });
+
+  it('double-clicking an uncommitted file leaves its inline diff open, whether it was open or closed', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    deliverUncommitted([{ path: 'a.ts', status: 'M' }], []);
+    await waitFor(() => container.querySelector('.file-item'));
+    const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    await realDblClick(fileBtn);
+    expect(fileBtn.classList.contains('selected')).toBe(true);
+    await realDblClick(fileBtn);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(fileBtn.classList.contains('selected')).toBe(true);
   });
 
   it('double-clicking an unstaged file opens its working-tree diff', async () => {

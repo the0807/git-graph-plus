@@ -259,7 +259,28 @@
     document.body.style.cursor = '';
   }
 
+  // A click on the already-open file collapses its inline diff, but the first
+  // click of a double-click must not: the double-click opens the editor diff and
+  // should leave the inline diff open. So collapsing waits out the double-click
+  // window, and a double-click cancels it (no close-then-reopen flicker).
+  const COLLAPSE_DELAY_MS = 250;
+  let pendingCollapse: ReturnType<typeof setTimeout> | null = null;
+  function deferCollapse(collapse: () => void) {
+    cancelPendingCollapse();
+    pendingCollapse = setTimeout(() => {
+      pendingCollapse = null;
+      collapse();
+    }, COLLAPSE_DELAY_MS);
+  }
+  function cancelPendingCollapse() {
+    if (pendingCollapse) {
+      clearTimeout(pendingCollapse);
+      pendingCollapse = null;
+    }
+  }
+
   onDestroy(() => {
+    cancelPendingCollapse();
     document.removeEventListener('mousemove', onResizeMove);
     document.removeEventListener('mouseup', stopResize);
     document.body.style.userSelect = '';
@@ -1020,16 +1041,26 @@
                 class:selected={selectedFile === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 class:context-active={contextMenuRowKey === `${staged ? 'staged' : 'unstaged'}:${node.path}`}
                 style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
-                onclick={() => {
+                onclick={(e) => {
+                  // The second click of a double-click: ondblclick handles it.
+                  if (e.detail > 1) return;
                   const key = `${staged ? 'staged' : 'unstaged'}:${node.path}`;
-                  selectedFile = selectedFile === key ? null : key;
+                  if (selectedFile === key) {
+                    deferCollapse(() => { if (selectedFile === key) selectedFile = null; });
+                    return;
+                  }
+                  cancelPendingCollapse();
+                  selectedFile = key;
                   // Nested repos can't be diffed from the parent — skip the fetch
                   // and let the UI render the dedicated hint pane instead.
-                  if (selectedFile && node.status !== 'N' && !uncommittedDiffCache.has(key)) {
+                  if (node.status !== 'N' && !uncommittedDiffCache.has(key)) {
                     vscode.postMessage({ type: 'getUncommittedFileDiff', payload: { file: node.path, staged } });
                   }
                 }}
                 ondblclick={() => {
+                  // Keep the inline diff open (the first click opened it, or a
+                  // collapse is pending and gets cancelled here).
+                  cancelPendingCollapse();
                   // Open the change in the editor: staged → HEAD↔index, unstaged → index↔working.
                   // Nested repos ('N') can't be diffed from the parent — skip them. New/added files
                   // are handled backend-side (diffed against the empty tree when a ref lacks them).
@@ -1136,6 +1167,8 @@
               class:context-active={contextMenuRowKey === node.path}
               style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
               onclick={(e) => {
+                // The second click of a double-click: ondblclick handles it.
+                if (e.detail > 1) return;
                 if ((e.ctrlKey || e.metaKey) && commit) {
                   // Add/remove this file from the selection; reassign for reactivity.
                   const next = new Set(selectedPatchFiles);
@@ -1154,14 +1187,21 @@
                 }
                 // Plain click: select just this file (toggle off if it's the sole selection).
                 if (selectedFile === node.path && selectedPatchFiles.size <= 1) {
-                  selectedFile = null;
-                  selectedPatchFiles = new Set();
+                  deferCollapse(() => {
+                    if (selectedFile === node.path && selectedPatchFiles.size <= 1) {
+                      selectedFile = null;
+                      selectedPatchFiles = new Set();
+                    }
+                  });
                 } else {
+                  cancelPendingCollapse();
                   selectedFile = node.path;
                   selectedPatchFiles = new Set([node.path]);
                 }
               }}
               ondblclick={() => {
+                // Keep the inline diff open (see deferCollapse).
+                cancelPendingCollapse();
                 if (commit) {
                   vscode.postMessage({ type: 'openDiff', payload: { file: node.path, commitHash: commit.hash } });
                 } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
