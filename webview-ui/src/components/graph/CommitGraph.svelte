@@ -18,7 +18,6 @@
   import ContextMenu from '../common/ContextMenu.svelte';
   import type { MenuItem } from '../common/ContextMenu.svelte';
   import InteractiveRebase from '../rebase/InteractiveRebase.svelte';
-  import PullAfterCheckoutModal from '../modals/PullAfterCheckoutModal.svelte';
   import FastForwardModal from '../modals/FastForwardModal.svelte';
   import WorktreeBlockedModal from '../modals/WorktreeBlockedModal.svelte';
   import RebaseBranchModal from '../modals/RebaseBranchModal.svelte';
@@ -249,10 +248,6 @@
     }).catch(() => {});
   }
 
-  let showPullAfterCheckoutModal = $state(false);
-  let pullAfterCheckoutRef = $state('');
-  let pullAfterCheckoutBehind = $state(0);
-
   let showFastForwardModal = $state(false);
   let fastForwardLocalBranch = $state('');
   let fastForwardRemote = $state('');
@@ -273,7 +268,7 @@
   const anyModalOpen = $derived(
     modalStore.anyOpen
     || showResetModal || showRebaseModal || !!cherryPickTargets || showRevertModal || !!autosquashTarget
-    || showCheckoutCommitModal || showFastForwardModal || showPullAfterCheckoutModal || showWorktreeBlockedModal
+    || showCheckoutCommitModal || showFastForwardModal || showWorktreeBlockedModal
     || !!squashChain || !!interactiveRebaseTarget
     || !!rebaseTargetBranches,
   );
@@ -2338,16 +2333,6 @@
       pendingCheckoutDirtyPayload = {};
       vscode.postMessage({ type: 'fastForward', payload: { local, remote, noCheckout, ...dp } });
     }}
-  />
-{/if}
-
-{#if showPullAfterCheckoutModal}
-  <PullAfterCheckoutModal
-    branchName={pullAfterCheckoutRef}
-    behind={pullAfterCheckoutBehind}
-    onClose={() => { showPullAfterCheckoutModal = false; }}
-    onCheckoutOnly={() => { showPullAfterCheckoutModal = false; doCheckout(pullAfterCheckoutRef, false, pendingCheckoutDirtyPayload, true); }}
-    onCheckoutAndPull={() => { showPullAfterCheckoutModal = false; doCheckout(pullAfterCheckoutRef, true, pendingCheckoutDirtyPayload, true); }}
   />
 {/if}
 

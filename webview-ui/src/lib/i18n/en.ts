@@ -346,11 +346,6 @@ export const en = {
   'fastForward.noCheckout': 'Fast-forward without checking out',
 
   // Checkout branch modal (pull after checkout)
-  'checkoutBranch.title': 'Checkout Branch',
-  'checkoutBranch.desc': 'This branch is {count} commit(s) behind the remote. Pull after checkout?',
-  'checkoutBranch.behind': '{count} behind',
-  'checkoutBranch.checkoutOnly': 'Checkout Only',
-  'checkoutBranch.checkoutAndPull': 'Checkout & Pull',
 
   // Fetch modal
   'fetch.title': 'Fetch',

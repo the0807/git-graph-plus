@@ -348,11 +348,6 @@ export const zh: Record<I18nKey, string> = {
   'fastForward.noCheckout': '不检出直接快进',
 
   // Checkout branch modal (pull after checkout)
-  'checkoutBranch.title': '检出分支',
-  'checkoutBranch.desc': '此分支落后远程 {count} 个提交。检出后拉取？',
-  'checkoutBranch.behind': '落后 {count}',
-  'checkoutBranch.checkoutOnly': '仅检出',
-  'checkoutBranch.checkoutAndPull': '检出并拉取',
 
   // Fetch modal
   'fetch.title': '抓取',

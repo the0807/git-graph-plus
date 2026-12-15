@@ -348,11 +348,6 @@ export const ko: Record<I18nKey, string> = {
   'fastForward.noCheckout': '체크아웃 없이 fast-forward',
 
   // Checkout branch modal (pull after checkout)
-  'checkoutBranch.title': '브랜치 Checkout',
-  'checkoutBranch.desc': '이 브랜치는 리모트보다 {count}개의 commit이 뒤처져 있습니다. Checkout 후 pull 하시겠습니까?',
-  'checkoutBranch.behind': '{count} 뒤처짐',
-  'checkoutBranch.checkoutOnly': 'Checkout만',
-  'checkoutBranch.checkoutAndPull': 'Checkout & Pull',
 
   // Fetch modal
   'fetch.title': 'Fetch',
