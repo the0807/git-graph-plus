@@ -12,13 +12,15 @@ afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS
 // Helper: respond to the dirty-state request the modal fires on mount. The
 // modal awaits this before rendering the dirty-handling radio group, so most
 // tests must drive the response explicitly.
-function respondToDirtyCheck(dirty: boolean) {
+async function respondToDirtyCheck(dirty: boolean) {
   const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
   const req = posted.find(p => p.type === 'checkDirty');
   if (!req) return;
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'dirtyState', payload: { requestId: req.payload!.requestId, dirty } },
   }));
+  // Let the reply travel through requestDirtyState's promise chain.
+  await new Promise(resolve => setTimeout(resolve, 0));
 }
 
 describe('CheckoutCommitModal — target selection', () => {
@@ -31,7 +33,7 @@ describe('CheckoutCommitModal — target selection', () => {
       currentBranch: 'main',
       onCheckout, onClose,
     });
-    respondToDirtyCheck(false);
+    await respondToDirtyCheck(false);
     await tick();
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
@@ -48,7 +50,7 @@ describe('CheckoutCommitModal — target selection', () => {
       currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(false);
+    await respondToDirtyCheck(false);
     await tick();
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
@@ -65,7 +67,7 @@ describe('CheckoutCommitModal — target selection', () => {
       currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(false);
+    await respondToDirtyCheck(false);
     await tick();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onCheckout).toHaveBeenCalledWith('origin/feature/x', {});
@@ -80,7 +82,7 @@ describe('CheckoutCommitModal — target selection', () => {
       currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(false);
+    await respondToDirtyCheck(false);
     await tick();
     expect(container.querySelector('.modal-warning')).not.toBeNull();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
@@ -95,7 +97,7 @@ describe('CheckoutCommitModal — defaults store', () => {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
       onCheckout: vi.fn(), onClose: vi.fn(),
     });
-    respondToDirtyCheck(true);
+    await respondToDirtyCheck(true);
     await tick();
     const stashRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="stash"]')!;
     expect(stashRadio.checked).toBe(true);
@@ -109,7 +111,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(true);
+    await respondToDirtyCheck(true);
     await tick();
     // 'keep' is the initial radio value, so just submit.
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
@@ -122,7 +124,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(true);
+    await respondToDirtyCheck(true);
     await tick();
     const stash = container.querySelector<HTMLInputElement>('input[type="radio"][value="stash"]')!;
     await fireEvent.click(stash);
@@ -136,7 +138,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(true);
+    await respondToDirtyCheck(true);
     await tick();
     const discard = container.querySelector<HTMLInputElement>('input[type="radio"][value="discard"]')!;
     await fireEvent.click(discard);
@@ -154,7 +156,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
       currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(false);
+    await respondToDirtyCheck(false);
     await tick();
     // Open the branch picker and pick "feature/z"
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
@@ -171,7 +173,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
       onCheckout, onClose: vi.fn(),
     });
-    respondToDirtyCheck(false);
+    await respondToDirtyCheck(false);
     await tick();
     // No radio group rendered.
     expect(container.querySelector('input[type="radio"]')).toBeNull();

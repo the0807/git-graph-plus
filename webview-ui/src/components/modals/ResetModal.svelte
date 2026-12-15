@@ -1,8 +1,7 @@
 <script lang="ts">
-  import type { ExtensionMessage } from '../../lib/vscode-api';
+  import { requestFromHost } from '../../lib/utils/host-request';
   import { onMount } from 'svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
@@ -10,6 +9,9 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
+
+  /** How long to wait for the lost-commits count before showing no warning. */
+  const RESET_IMPACT_TIMEOUT_MS = 30_000;
 
   interface Props {
     hash: string;
@@ -35,16 +37,10 @@
   // from the loaded graph, so paging and filters can't skew it.
   let lostCommits = $state(0);
   onMount(() => {
-    const requestId = `reset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const handler = (event: MessageEvent<ExtensionMessage>) => {
-      if (event.data?.type !== 'resetImpact' || event.data.payload?.requestId !== requestId) return;
-      window.removeEventListener('message', handler);
-      const { lost, isAncestor } = event.data.payload as { lost: number; isAncestor: boolean };
-      lostCommits = isAncestor ? 0 : lost;
-    };
-    window.addEventListener('message', handler);
-    getVsCodeApi().postMessage({ type: 'getResetImpact', payload: { ref: hash, requestId } });
-    return () => window.removeEventListener('message', handler);
+    // Best effort: without an answer the modal simply shows no warning.
+    const req = requestFromHost('resetImpact', requestId => ({ type: 'getResetImpact', payload: { ref: hash, requestId } }), RESET_IMPACT_TIMEOUT_MS);
+    req.promise.then(({ lost, isAncestor }) => { lostCommits = isAncestor ? 0 : lost; }, () => {});
+    return req.cancel;
   });
 </script>
 

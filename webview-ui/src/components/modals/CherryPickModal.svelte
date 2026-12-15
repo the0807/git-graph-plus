@@ -1,12 +1,11 @@
 <script lang="ts">
-  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
+  import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
   import CommitList, { type CommitListItem } from '../common/CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   export type CherryPickCommit = CommitListItem;
@@ -25,38 +24,13 @@
   let noCommit = $state(defaultsStore.current.cherryPick.noCommit);
   let pushAfter = $state(defaultsStore.current.cherryPick.pushAfter);
   let cherryPickBtn: HTMLButtonElement | undefined = $state();
-  let conflictPrediction = $state<{ hasConflict: boolean; files: string[] } | null>(null);
+  let conflictPrediction = $state<ConflictPrediction | null>(null);
 
   onMount(() => {
     cherryPickBtn?.focus();
-    const vscode = getVsCodeApi();
-    const requestId = `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     // Replayed in order like `git cherry-pick a b c`, so a commit building on
     // an earlier selected one isn't flagged.
-    vscode.postMessage({ type: 'predictCherryPickConflicts', payload: { commits: commits.map(c => c.hash), requestId } });
-    // Bound the wait. If the backend can't compute a prediction (e.g. the
-    // merge-tree call fails), no `conflictPrediction` message will arrive
-    // and the spinner would otherwise spin forever. After 5s, fall back to
-    // "no conflict known" so the user can still proceed.
-    const timeoutId = window.setTimeout(() => {
-      if (conflictPrediction === null) {
-        conflictPrediction = { hasConflict: false, files: [] };
-      }
-      window.removeEventListener('message', handler);
-    }, 5000);
-    const handler = (event: MessageEvent<ExtensionMessage>) => {
-      if (event.data.type !== 'conflictPrediction') { return; }
-      // Reject stale responses from prior mounts (modal closed and reopened before reply arrived).
-      if (event.data.payload?.requestId !== requestId) { return; }
-      conflictPrediction = event.data.payload;
-      window.clearTimeout(timeoutId);
-      window.removeEventListener('message', handler);
-    };
-    window.addEventListener('message', handler);
-    return () => {
-      window.clearTimeout(timeoutId);
-      window.removeEventListener('message', handler);
-    };
+    return predictConflicts(requestId => ({ type: 'predictCherryPickConflicts', payload: { commits: commits.map(c => c.hash), requestId } }), p => { conflictPrediction = p; });
   });
 </script>
 

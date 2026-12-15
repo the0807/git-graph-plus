@@ -34,7 +34,8 @@ async function answerDirty(dirty: boolean) {
   for (const r of reqs) {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'dirtyState', payload: { requestId: r.payload!.requestId, dirty } } }));
   }
-  await tick();
+  // Let the replies travel through requestDirtyState's promise chain.
+  await new Promise(resolve => setTimeout(resolve, 0));
   await tick();
 }
 

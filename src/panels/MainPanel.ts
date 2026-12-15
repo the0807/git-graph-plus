@@ -632,7 +632,7 @@ export class MainPanel {
     this.post({ type: 'setSyntaxTheme', payload: { theme, languages } });
   }
 
-  private async postGrammar(requestId: number, languageId: string): Promise<void> {
+  private async postGrammar(requestId: string, languageId: string): Promise<void> {
     this.grammars ??= collectGrammars(vscode.extensions?.all ?? []);
     const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch(() => null);
     this.post({ type: 'grammarData', payload: { requestId, languageId, registrations } });

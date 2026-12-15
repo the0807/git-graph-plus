@@ -1,11 +1,10 @@
 <script lang="ts">
-  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
+  import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { isCommitHash, shortenRef } from '../../lib/utils/git-ref';
 
@@ -21,21 +20,11 @@
   let pushAfter = $state(defaultsStore.current.rebase.pushAfter);
   let rebaseBtn: HTMLButtonElement | undefined = $state();
 
-  let conflictPrediction = $state<{ hasConflict: boolean; files: string[]; truncated?: boolean } | null>(null);
+  let conflictPrediction = $state<ConflictPrediction | null>(null);
 
   onMount(() => {
     rebaseBtn?.focus();
-    const vscode = getVsCodeApi();
-    const requestId = `rb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    vscode.postMessage({ type: 'predictConflicts', payload: { ours: branch, theirs: onto, mode: 'rebase', requestId } });
-    const handler = (event: MessageEvent<ExtensionMessage>) => {
-      if (event.data.type !== 'conflictPrediction') { return; }
-      if (event.data.payload?.requestId !== requestId) { return; }
-      conflictPrediction = event.data.payload;
-      window.removeEventListener('message', handler);
-    };
-    window.addEventListener('message', handler);
-    return () => window.removeEventListener('message', handler);
+    return predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: branch, theirs: onto, mode: 'rebase', requestId } }), p => { conflictPrediction = p; });
   });
 </script>
 
