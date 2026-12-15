@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
+import { homeDir as getHomeDir } from '../utils/home';
 import type { WorktreeInfo } from '../git/types';
 
 export class WorktreesViewProvider implements vscode.TreeDataProvider<WorktreeItem> {
@@ -57,7 +58,7 @@ class WorktreeItem extends vscode.TreeItem {
     this.iconPath = new vscode.ThemeIcon(
       worktree.locked ? 'lock' : worktree.isMain ? 'home' : 'worktree'
     );
-    const homeDir = process.env.HOME || process.env.USERPROFILE || '';
+    const homeDir = getHomeDir();
     const repoPathWithSlash = repoPath.endsWith('/') ? repoPath : repoPath + '/';
     let displayPath: string;
     if (worktree.path.startsWith(repoPathWithSlash)) {

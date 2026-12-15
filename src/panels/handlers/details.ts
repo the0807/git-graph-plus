@@ -221,13 +221,7 @@ export const detailsHandlers = {
     try {
       let base64: string;
       if (ref === 'working') {
-        // Read from working tree
-        const fullPath = path.join(ctx.repoPath, filePath);
-        const relative = path.relative(ctx.repoPath, fullPath);
-        if (relative.startsWith('..') || path.isAbsolute(relative)) {
-          throw new Error('Invalid file path');
-        }
-        const buffer = await readFile(fullPath);
+        const buffer = await readFile(ctx.resolveRepoRelativePath(filePath, 'getImageAtRef'));
         base64 = buffer.toString('base64');
       } else {
         base64 = await ctx.gitService.getImageBase64(ref, filePath);

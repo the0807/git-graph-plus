@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { resolveDefaultWorktreePath } from '../../utils/worktree-path';
 import { t } from '../../utils/l10n';
 import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
+import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
 
 /** Stashes, worktrees, submodules, Git LFS and Git Flow. */
@@ -52,11 +53,7 @@ export const workspaceHandlers = {
   },
 
   worktreeAdd: async (ctx, message) => {
-    const homeDir = process.env.HOME || process.env.USERPROFILE || '';
-    const wtPath = ctx.assertSafeArgPath(
-      message.payload.path.replace(/^~/, homeDir),
-      'worktreeAdd',
-    );
+    const wtPath = ctx.assertSafeArgPath(expandHome(message.payload.path), 'worktreeAdd');
     await ctx.gitService.worktreeAdd(wtPath, message.payload.branch, message.payload.newBranch);
     ctx.postOperationComplete('worktreeAdd');
     vscode.window.showInformationMessage(t('worktreeAdded', message.payload.path));
@@ -75,10 +72,7 @@ export const workspaceHandlers = {
   },
 
   openWorktreeInNewWindow: async (ctx, message) => {
-    const resolved = ctx.assertSafeArgPath(
-      message.payload.path.replace(/^~/, process.env.HOME || process.env.USERPROFILE || ''),
-      'openWorktreeInNewWindow',
-    );
+    const resolved = ctx.assertSafeArgPath(expandHome(message.payload.path), 'openWorktreeInNewWindow');
     const wtUri = vscode.Uri.file(resolved);
     await vscode.commands.executeCommand('vscode.openFolder', wtUri, true);
   },

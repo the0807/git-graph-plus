@@ -23,6 +23,7 @@ import {
   assertSafeArgPath as assertSafeArgPathUtil,
 } from '../utils/path-validation';
 import { SequenceGuard } from '../utils/sequence-guard';
+import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
 import { loadFileIconTheme } from '../services/file-icon-theme';
 import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
@@ -712,8 +713,7 @@ export class MainPanel {
   postInitialSettings(): void {
     // The html already carries the locale for the first paint; this also delivers homeDir.
     const locale = MainPanel.resolveLocale();
-    const homeDir = process.env.HOME || process.env.USERPROFILE || '';
-    this.post({ type: 'setLocale', payload: { locale, homeDir } });
+    this.post({ type: 'setLocale', payload: { locale, homeDir: homeDir() } });
     this.post({ type: 'setDefaults', payload: readModalDefaults() });
     this.post({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } });
     this.post({ type: 'setGraphColors', payload: { colors: readGraphColors() } });
