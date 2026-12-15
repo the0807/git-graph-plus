@@ -12,6 +12,7 @@ test-results.xml
 
 docs
 .superpowers
-.claude/
+.claude/*
+!.claude/rules/
 test-repo/
 _workspace/
