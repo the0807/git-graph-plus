@@ -6,34 +6,30 @@ import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/gi
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readDoubleClickCheckout, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readBranchColorsSetting, readGraphColors, readCommitLinkSettings, readLocaleSetting, readModalDefaults } from '../utils/config';
-import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
-import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
+import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
-import { AvatarCache, AVATAR_SIZE } from '../services/avatar-cache';
-import { localAvatar } from '../services/local-avatar';
+import { AvatarCache } from '../services/avatar-cache';
 import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
-import { openRemoteInBrowser } from '../utils/open-remote';
 import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
   assertSafeArgPath as assertSafeArgPathUtil,
 } from '../utils/path-validation';
 import { SequenceGuard } from '../utils/sequence-guard';
+import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
 import { loadFileIconTheme } from '../services/file-icon-theme';
 import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
 import { findColorTheme, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
-import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { t } from '../utils/l10n';
 import { webviewCsp } from '../utils/webview-csp';
 import { toGitUri } from '../utils/git-uri';
-import { openStashInMultiDiff } from '../utils/stash-multi-diff';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -51,28 +47,28 @@ export class MainPanel {
   private static avatarCacheDir: string | undefined = undefined;
   private static avatarCache: AvatarCache | undefined = undefined;
 
-  private readonly panel: vscode.WebviewPanel;
+  readonly panel: vscode.WebviewPanel;
   private readonly extensionUri: vscode.Uri;
-  private repoPath: string;
-  private gitService: GitService;
+  repoPath: string;
+  gitService: GitService;
   private fileWatcher: FileWatcher;
   private disposables: vscode.Disposable[] = [];
-  private allConflictFiles: string[] = [];
-  private currentLimit = 1000;
-  private currentRemoteFilter: string[] | undefined = undefined;
-  private currentBranchFilter: string[] | undefined = undefined;
-  private isFirstGetLog = true;
+  allConflictFiles: string[] = [];
+  currentLimit = 1000;
+  currentRemoteFilter: string[] | undefined = undefined;
+  currentBranchFilter: string[] | undefined = undefined;
+  isFirstGetLog = true;
   private graphStateRestored = false;
-  private simplifyGraph = false;
-  private collapsedMerges = new Set<string>();
+  simplifyGraph = false;
+  collapsedMerges = new Set<string>();
   /** Last normal (unpinned) log, so view toggles re-render without git log. */
-  private rawLog: { commits: Commit[]; branches: BranchInfo[]; hasMore: boolean; remoteFilter: string[] | undefined; branchFilter: string[] | undefined; limit: number } | null = null;
+  rawLog: { commits: Commit[]; branches: BranchInfo[]; hasMore: boolean; remoteFilter: string[] | undefined; branchFilter: string[] | undefined; limit: number } | null = null;
   /** Layout of the unfiltered rawLog, reused when every view filter is off. */
   private fullGraphCache: { raw: Commit[]; data: FullGraphData } | null = null;
-  private logSequence = new SequenceGuard();
-  private searchSequence = new SequenceGuard();
-  private reflogSequence = new SequenceGuard();
-  private statsSequence = new SequenceGuard();
+  logSequence = new SequenceGuard();
+  searchSequence = new SequenceGuard();
+  reflogSequence = new SequenceGuard();
+  statsSequence = new SequenceGuard();
   private repoGeneration = 0;
   // Two independent guards: selecting a commit (loads its file list) and
   // selecting a file (loads that file's diff) are different axes, so a file
@@ -80,10 +76,10 @@ export class MainPanel {
   // getFileDiff and getUncommittedFileDiff share `fileDiffSequence` because
   // both deliver `fileDiffData` to the same panel — a newer file selection
   // should supersede an older one regardless of committed/uncommitted source.
-  private commitFilesSequence = new SequenceGuard();
-  private fileDiffSequence = new SequenceGuard();
-  private multiCommitSectionsSequence = new SequenceGuard();
-  private cachedRepos: RepoInfo[] = [];
+  commitFilesSequence = new SequenceGuard();
+  fileDiffSequence = new SequenceGuard();
+  multiCommitSectionsSequence = new SequenceGuard();
+  cachedRepos: RepoInfo[] = [];
   private disposed = false;
   public static onSidebarRefresh: (() => void) | null = null;
   public static onRepoChange: ((repoPath: string) => void) | null = null;
@@ -91,7 +87,7 @@ export class MainPanel {
   /** Safe postMessage: drops messages after disposal and swallows the throw
    *  that VS Code raises if the underlying webview has gone away. Use this
    *  in every async path that may resolve after the user closes the panel. */
-  private post(msg: ExtensionMessage): void {
+  post(msg: ExtensionMessage): void {
     if (this.disposed) return;
     try {
       this.panel.webview.postMessage(msg);
@@ -106,7 +102,7 @@ export class MainPanel {
    * requested when the repo actually tracks LFS files, so repos without LFS
    * never touch the lock server (issue #70).
    */
-  private async postLfsData(): Promise<void> {
+  async postLfsData(): Promise<void> {
     const files = await this.gitService.lfsLsFiles();
     const locks = files.length > 0 ? await this.gitService.lfsLocks() : [];
     this.post({ type: 'lfsData', payload: { files, locks } });
@@ -141,11 +137,11 @@ export class MainPanel {
     return this.avatarCache;
   }
 
-  private resolveRepoRelativePath(rel: unknown, op: string): string {
+  resolveRepoRelativePath(rel: unknown, op: string): string {
     return resolveRepoRelativePathUtil(this.repoPath, rel, op);
   }
 
-  private assertSafeArgPath(p: unknown, op: string): string {
+  assertSafeArgPath(p: unknown, op: string): string {
     return assertSafeArgPathUtil(p, op);
   }
 
@@ -195,7 +191,7 @@ export class MainPanel {
     }
   }
 
-  private makeBranchColorResolver(): (name: string) => string | undefined {
+  makeBranchColorResolver(): (name: string) => string | undefined {
     return makeBranchColorResolver(compileBranchColorRules(readBranchColorsSetting()));
   }
 
@@ -444,7 +440,7 @@ export class MainPanel {
    * are advanced on repo switches so any request still in flight against the old
    * repo cannot paint stale data over the current repo.
    */
-  private swapRepo(newPath: string): void {
+  swapRepo(newPath: string): void {
     this.repoGeneration++;
     this.logSequence.invalidate();
     this.searchSequence.invalidate();
@@ -589,7 +585,7 @@ export class MainPanel {
     this.post({ type: 'setSyntaxTheme', payload: { theme, languages } });
   }
 
-  private async postGrammar(requestId: string, languageId: string): Promise<void> {
+  async postGrammar(requestId: string, languageId: string): Promise<void> {
     this.grammars ??= collectGrammars(vscode.extensions?.all ?? []);
     const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch(() => null);
     this.post({ type: 'grammarData', payload: { requestId, languageId, registrations } });
@@ -643,7 +639,7 @@ export class MainPanel {
    * fails the modal says it could not check, instead of an error toast (or
    * no answer, which would leave the modal checking forever).
    */
-  private async postConflictPrediction(requestId: string | undefined, predict: () => Promise<ConflictPrediction>): Promise<void> {
+  async postConflictPrediction(requestId: string | undefined, predict: () => Promise<ConflictPrediction>): Promise<void> {
     let result: ConflictPrediction;
     try {
       result = await predict();
@@ -655,12 +651,12 @@ export class MainPanel {
   }
 
   /** Tell the webview an operation succeeded (closes its modal / progress). */
-  private postOperationComplete(operation: string): void {
+  postOperationComplete(operation: string): void {
     this.post({ type: 'operationComplete', payload: { operation, success: true } });
   }
 
   /** The ref data a branchData message carries, fetched in parallel. */
-  private async fetchBranchData(): Promise<BranchData> {
+  async fetchBranchData(): Promise<BranchData> {
     const [head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
       this.gitService.head(),
       this.gitService.branches(),
@@ -677,7 +673,7 @@ export class MainPanel {
    * stash the local changes (they stay in the stash) and/or clean untracked
    * files.
    */
-  private async setAsideLocalChanges(
+  async setAsideLocalChanges(
     choice: { stash?: boolean; stashUntracked?: boolean; clean?: boolean },
     stashMessage = 'Auto-stash before checkout',
   ): Promise<void> {
@@ -687,7 +683,7 @@ export class MainPanel {
 
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
-  private async abbrev(ref: string): Promise<string> {
+  async abbrev(ref: string): Promise<string> {
     return /^[0-9a-f]{40}$/i.test(ref) ? this.gitService.shortHash(ref) : ref;
   }
 
@@ -695,7 +691,7 @@ export class MainPanel {
     this.post({ type: 'revealCommit', payload: { hash, detailsTab: 'changes' } });
   }
 
-  private processPendingReveal(): void {
+  processPendingReveal(): void {
     if (MainPanel.pendingReveal) {
       const hash = MainPanel.pendingReveal;
       MainPanel.pendingReveal = null;
@@ -712,7 +708,7 @@ export class MainPanel {
   }
 
   /** Every setting the webview mirrors; sent on creation and when it reports ready. */
-  private postInitialSettings(): void {
+  postInitialSettings(): void {
     // The html already carries the locale for the first paint; this also delivers homeDir.
     const locale = MainPanel.resolveLocale();
     const homeDir = process.env.HOME || process.env.USERPROFILE || '';
@@ -738,1305 +734,27 @@ export class MainPanel {
     void this.postCommitLinkRules();
   }
 
+  /** The graph filters a previous panel saved; the first getLog applies them. */
+  savedFilters(): { remote: string[] | undefined; branches: string[] | undefined } {
+    return { remote: MainPanel.savedRemoteFilter, branches: MainPanel.savedBranchFilter };
+  }
+
+  /** A Gravatar (or the cached miss) for `email`, as a data URI. */
+  fetchOnlineAvatar(email: string): Promise<string | null> {
+    return MainPanel.getAvatarCache().get(email);
+  }
+
+  /** Merge changed diff/file-list view preferences into the saved ones. */
+  saveUiPrefs(change: Partial<ReturnType<typeof MainPanel.readUiPrefs>>): void {
+    void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', { ...MainPanel.readUiPrefs(), ...change });
+  }
+
   private async handleMessage(message: WebviewMessage): Promise<void> {
     try {
-      switch (message.type) {
-        case 'webviewReady':
-          this.postInitialSettings();
-          break;
-        case 'getLog': {
-          const sortOrder = readGraphSortOrder();
-          const requestedLimit = message.payload.limit ?? readInitialCommitCount();
-          this.currentLimit = requestedLimit;
-          // On first load, apply saved filter if the webview didn't specify one.
-          const effectiveFilter = this.isFirstGetLog && message.payload.remoteFilter === undefined
-            ? MainPanel.savedRemoteFilter
-            : message.payload.remoteFilter;
-          const effectiveBranchFilter = this.isFirstGetLog && message.payload.branches === undefined
-            ? MainPanel.savedBranchFilter
-            : message.payload.branches;
-          this.isFirstGetLog = false;
-          this.restoreGraphState();
-          this.currentRemoteFilter = effectiveFilter;
-          this.currentBranchFilter = effectiveBranchFilter;
-          const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
-          const seq = this.logSequence.issue();
-          const [allFetched, logBranches] = await Promise.all([
-            this.gitService.log(logPayload),
-            this.gitService.branches(),
-          ]);
-          if (!this.logSequence.isCurrent(seq)) break;
-          const hasMore = allFetched.length > requestedLimit;
-          const commits = hasMore ? allFetched.slice(0, requestedLimit) : allFetched;
-          this.post({
-            type: 'logData',
-            payload: this.buildLogPayload(commits, logBranches, hasMore, effectiveFilter, effectiveBranchFilter, requestedLimit),
-          });
-          break;
-        }
-        case 'setSimplifyGraph': {
-          this.simplifyGraph = message.payload.enabled === true;
-          this.postFilteredLog();
-          break;
-        }
-        case 'setMergeCollapsed': {
-          if (message.payload.collapsed) this.collapsedMerges.add(message.payload.hash);
-          else this.collapsedMerges.delete(message.payload.hash);
-          this.postFilteredLog();
-          break;
-        }
-        case 'setAllMergesCollapsed': {
-          this.collapsedMerges = message.payload.collapsed && this.rawLog
-            ? expandableMerges(this.rawLog.commits)
-            : new Set();
-          this.postFilteredLog();
-          break;
-        }
-        case 'revealHidden': {
-          this.unhide(message.payload.hash);
-          this.postFilteredLog();
-          break;
-        }
-        case 'revealCommitInGraph': {
-          // Reflog "Show in Graph" for a commit outside the loaded window
-          // (older or dangling). Resolve the hash first so an unknown/stale
-          // entry produces a clean error instead of a git failure, then walk
-          // history from that commit alone and pin the resulting slice.
-          const found = await this.gitService.searchByHash(message.payload.hash);
-          if (!found) {
-            this.post({ type: 'error', payload: { message: `Commit not found: ${message.payload.hash}` } });
-            break;
-          }
-          // A stash isn't reachable from its own ancestry walk the way the graph
-          // draws it, so pin from its base commit; insertStashRows then shows
-          // the stash attached right above that base.
-          const pinnedStash = (await this.gitService.stashList()).find(s => s.hash === found.hash);
-          const pinnedStart = pinnedStash?.parentHash ?? found.hash;
-          const pinnedLimit = readInitialCommitCount();
-          const pinnedOptions = { sortOrder: readGraphSortOrder() };
-          // Share the log sequence guard: a normal getLog/refresh arriving
-          // while this fetch is in flight supersedes the pinned response.
-          const pinnedSeq = this.logSequence.issue();
-          const [pinnedCommits, pinnedBranches] = await Promise.all([
-            this.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions),
-            this.gitService.branches(),
-          ]);
-          if (!this.logSequence.isCurrent(pinnedSeq)) break;
-          const pinnedColorResolver = this.makeBranchColorResolver();
-          const pinnedGraph = pinnedCommits.length > 0
-            ? buildFullGraph(pinnedCommits, pinnedBranches, pinnedColorResolver)
-            : { paths: [], links: [], dots: [], commitLeftMargin: [] };
-          this.post({
-            type: 'logData',
-            payload: {
-              commits: pinnedCommits,
-              hasMore: false,
-              // Keep the normal graph's window size, not the slice's: Clear
-              // reloads with this limit, so history the user had loaded with
-              // "Load more" comes back instead of resetting to the default.
-              currentLimit: this.currentLimit || pinnedLimit,
-              paths: pinnedGraph.paths,
-              links: pinnedGraph.links,
-              dots: pinnedGraph.dots,
-              commitLeftMargin: pinnedGraph.commitLeftMargin,
-              pinnedHash: found.hash,
-            },
-          });
-          break;
-        }
-        case 'getBranches': {
-          this.post({ type: 'branchData', payload: await this.fetchBranchData() });
-          // Follow the repository's own bisect state so a bisect started or
-          // reset in a terminal shows/clears the banner like a UI-driven one.
-          this.post({ type: 'bisectState', payload: { message: await this.gitService.bisectStatus().catch(() => null) } });
-          this.processPendingModal();
-          this.processPendingReveal();
-          break;
-        }
-        case 'getRepoList': {
-          await this.sendRepoList(true);
-          break;
-        }
-        case 'getCommitDiff': {
-          // Guard against rapid clicks on different commits: only the most
-          // recently requested file list is delivered to the webview.
-          const ticket = this.commitFilesSequence.issue();
-          const commitFiles = await this.gitService.showCommitFiles(message.payload.hash);
-          if (!this.commitFilesSequence.isCurrent(ticket)) break;
-          this.post({
-            type: 'commitDiffData',
-            payload: { hash: message.payload.hash, files: commitFiles },
-          });
-          break;
-        }
-        case 'getGrammar': {
-          await this.postGrammar(message.payload.requestId, message.payload.languageId);
-          break;
-        }
-        case 'getFileDiff': {
-          const ticket = this.fileDiffSequence.issue();
-          const diffs = await this.gitService.showCommitDiff(message.payload.hash, message.payload.file);
-          if (!this.fileDiffSequence.isCurrent(ticket)) break;
-          this.post({
-            type: 'fileDiffData',
-            payload: { hash: message.payload.hash, file: message.payload.file, diff: diffs[0] || null },
-          });
-          break;
-        }
-        case 'getMultiCommitSections': {
-          const ticket = this.multiCommitSectionsSequence.issue();
-          const result = await this.gitService.multiCommitSections(message.payload.hashes);
-          if (!this.multiCommitSectionsSequence.isCurrent(ticket)) break;
-          this.post({
-            type: 'multiCommitSectionsData',
-            payload: {
-              files: result.files.map(f => ({ path: f.path, status: f.status })),
-              sections: result.sections,
-            },
-          });
-          break;
-        }
-        case 'getResetImpact': {
-          // Best effort: on failure the modal simply shows no warning.
-          const impact = await this.gitService.resetImpact(message.payload.ref)
-            .catch(() => ({ lost: 0, isAncestor: true }));
-          this.post({ type: 'resetImpact', payload: { requestId: message.payload.requestId, ...impact } });
-          break;
-        }
-        case 'checkDirty': {
-          const dirty = await this.gitService.isDirty();
-          this.post({ type: 'dirtyState', payload: { dirty, requestId: message.payload?.requestId } });
-          break;
-        }
-        case 'getUncommittedDiff': {
-          const result = await this.gitService.getUncommittedDiff();
-          this.post({ type: 'uncommittedDiffData', payload: result });
-          break;
-        }
-        case 'getUncommittedFileDiff': {
-          // Same guard as getFileDiff: rapid switching between uncommitted files
-          // must not let a slow earlier diff overwrite the current selection.
-          const ticket = this.fileDiffSequence.issue();
-          const diff = await this.gitService.getUncommittedFileDiff(message.payload.file, message.payload.staged);
-          if (!this.fileDiffSequence.isCurrent(ticket)) break;
-          const key = (message.payload.staged ? 'staged' : 'unstaged') + ':' + message.payload.file;
-          this.post({ type: 'fileDiffData', payload: { hash: 'UNCOMMITTED', file: message.payload.file, key, diff } });
-          break;
-        }
-        case 'predictConflicts': {
-          const { ours, theirs, mode, mergeBase, requestId } = message.payload;
-          await this.postConflictPrediction(requestId, () => mode === 'rebase'
-            ? this.gitService.predictRebaseConflicts(ours, theirs)
-            : this.gitService.predictConflicts(ours, theirs, mergeBase));
-          break;
-        }
-        case 'predictCherryPickConflicts': {
-          const { commits, requestId } = message.payload;
-          await this.postConflictPrediction(requestId, () => this.gitService.predictCherryPickConflicts(commits));
-          break;
-        }
-        case 'checkout': {
-          // "Stash and checkout" sets the local changes aside and leaves them
-          // in the stash — it must not pop them back, which would carry them
-          // onto the target branch (identical to "keep changes and checkout").
-          await this.setAsideLocalChanges(message.payload);
-          await this.gitService.checkout(message.payload.ref, { force: message.payload.force, merge: message.payload.merge });
-          if (message.payload.pullAfter) {
-            await this.gitService.pull();
-          }
-          this.postOperationComplete('checkout');
-          const checkedOutRef = await this.abbrev(message.payload.ref);
-          vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
-          if (message.payload.stash) {
-            vscode.window.showInformationMessage(t('changesStashed'));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'createBranch': {
-          if (message.payload.checkout) {
-            // Same as checkout: stashing sets changes aside; do not pop them back.
-            await this.setAsideLocalChanges(message.payload);
-            await this.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, { merge: message.payload.merge });
-          } else {
-            await this.gitService.createBranch(message.payload.name, message.payload.startPoint);
-          }
-          // Optional follow-up: publish the new branch to the default remote
-          // with -u. Non-fatal — the branch already exists locally.
-          if (message.payload.publish) {
-            try {
-              await this.gitService.publishBranch(message.payload.name);
-            } catch (err) {
-              this.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          this.postOperationComplete('createBranch');
-          vscode.window.showInformationMessage(
-            message.payload.checkout
-              ? t('branchCreatedAndCheckedOut', message.payload.name)
-              : t('branchCreated', message.payload.name)
-          );
-          if (message.payload.checkout && message.payload.stash) {
-            vscode.window.showInformationMessage(t('changesStashed'));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'deleteBranch': {
-          // Remove linked worktree first (branch can't be deleted while in use by a worktree)
-          if (message.payload.worktreePath) {
-            await this.gitService.worktreeRemove(message.payload.worktreePath, true);
-          }
-          await this.gitService.deleteBranch(message.payload.name, message.payload.force);
-          // Delete remote branch if requested
-          if (message.payload.deleteRemote) {
-            const branches = await this.gitService.branches();
-            const localInfo = branches.find(b => !b.remote && b.name === message.payload.name);
-            if (localInfo?.upstream) {
-              const remoteNames = (await this.gitService.remotes()).map(r => r.name);
-              const { remote, branch } = splitUpstreamRef(localInfo.upstream, remoteNames);
-              await this.gitService.deleteRemoteBranch(branch, remote);
-            } else {
-              // Fallback: try origin
-              try { await this.gitService.deleteRemoteBranch(message.payload.name); } catch { /* ignore */ }
-            }
-          }
-          this.postOperationComplete('deleteBranch');
-          vscode.window.showInformationMessage(t('branchDeleted', message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'deleteRemoteBranch': {
-          await this.gitService.deleteRemoteBranch(message.payload.name, message.payload.remote);
-          this.postOperationComplete('deleteRemoteBranch');
-          vscode.window.showInformationMessage(t('remoteBranchDeleted', message.payload.remote, message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'renameBranch': {
-          await this.gitService.renameBranch(message.payload.oldName, message.payload.newName);
-          this.postOperationComplete('renameBranch');
-          vscode.window.showInformationMessage(t('branchRenamed', message.payload.newName));
-          await this.refreshAll();
-          break;
-        }
-        case 'setUpstream': {
-          await this.gitService.setUpstream(message.payload.branch, message.payload.remote, message.payload.remoteBranch, { createRemote: message.payload.createRemote });
-          this.postOperationComplete('setUpstream');
-          await this.refreshAll();
-          break;
-        }
-        case 'fastForward': {
-          if (message.payload.noCheckout) {
-            // Update the (non-current) branch in place without switching to it.
-            // Pure ref fast-forward — the working tree and current branch are
-            // untouched, so no stash/clean dance is needed.
-            await this.gitService.fastForwardRef(message.payload.local, message.payload.remote);
-          } else {
-            // Fast-forward is a sync (like pull, and git's `merge --autostash`):
-            // stash so the working tree is clean for the ff-merge, then pop to
-            // restore the changes — unlike a plain checkout, which sets them aside.
-            await this.setAsideLocalChanges(message.payload, 'Auto-stash before fast-forward');
-            try {
-              await this.gitService.checkout(message.payload.local, {});
-              await this.gitService.merge(message.payload.remote, { ffOnly: true });
-            } finally {
-              if (message.payload.stash) {
-                try {
-                  await this.gitService.stashPop(0);
-                } catch {
-                  this.post({ type: 'error', payload: { message: t('stashPopAfterFastForwardFailed') } });
-                }
-              }
-            }
-          }
-          this.postOperationComplete('checkout');
-          vscode.window.showInformationMessage(t('fastForwarded', message.payload.local, message.payload.remote));
-          await this.refreshAll();
-          break;
-        }
-        case 'merge': {
-          await this.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, ffOnly: message.payload.ffOnly, squash: message.payload.squash });
-          // Optional follow-ups. A merge creates a new commit (no history
-          // rewrite) so the push needs no force. Both follow-ups are non-fatal:
-          // the merge already succeeded, so surface failures separately.
-          if (message.payload.deleteSource) {
-            try {
-              await this.gitService.deleteBranch(message.payload.branch);
-            } catch (err) {
-              this.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          let pushFailed = false;
-          if (message.payload.pushAfter) {
-            try {
-              await this.gitService.pushCurrentBranch();
-            } catch (err) {
-              pushFailed = true;
-              this.post({ type: 'error', payload: { message: t('pushAfterMergeFailed', err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          this.postOperationComplete('merge');
-          if (message.payload.pushAfter && !pushFailed) {
-            vscode.window.showInformationMessage(t('mergedAndPushed', message.payload.branch));
-          } else {
-            vscode.window.showInformationMessage(t('merged', message.payload.branch));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'abortMerge': {
-          await this.gitService.abortMerge();
-          this.postOperationComplete('abortMerge');
-          await this.refreshAll();
-          break;
-        }
-        case 'openDiff': {
-          if (message.payload.ref1 && message.payload.ref2) {
-            await this.openCompareDiffInEditor(message.payload.file, message.payload.ref1, message.payload.ref2);
-          } else {
-            await this.openDiffInEditor(
-              message.payload.file,
-              message.payload.staged ?? false,
-              message.payload.commitHash,
-            );
-          }
-          break;
-        }
-        case 'openExternalDiff': {
-          // Hand one changed file to git's configured difftool (#83) - binary
-          // files in particular can't be shown in VS Code's text diff. The
-          // service spawns the GUI detached and returns once it has launched;
-          // with no difftool configured it launches nothing and returns false.
-          try {
-            const file = this.assertSafeArgPath(message.payload.file, 'openExternalDiff');
-            this.resolveRepoRelativePath(file, 'openExternalDiff');
-            const launched = await this.gitService.openExternalDiff(message.payload.hash, file);
-            if (!launched) {
-              vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
-            }
-          } catch (err) {
-            vscode.window.showErrorMessage(
-              t('externalDiffFailed', err instanceof Error ? err.message : String(err)),
-            );
-          }
-          break;
-        }
-        case 'openFile': {
-          await this.openFileInEditor(message.payload.file, message.payload.ref);
-          break;
-        }
-        case 'revealInExplorer': {
-          const fullPath = this.resolveRepoRelativePath(message.payload.file, 'revealInExplorer');
-          await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(fullPath));
-          break;
-        }
-        case 'copyFilePath': {
-          const fullPath = this.resolveRepoRelativePath(message.payload.file, 'copyFilePath');
-          await vscode.env.clipboard.writeText(fullPath);
-          this.postOperationComplete('copied');
-          break;
-        }
-        case 'openScmView': {
-          await vscode.commands.executeCommand('workbench.view.scm');
-          // When opened alongside the amend modal, return focus to the webview
-          // so the modal stays keyboard-interactive (Escape to close, typing in
-          // the message). Without this, focus stays in the SCM view.
-          if (message.payload?.returnFocus) {
-            this.panel.reveal(this.panel.viewColumn, false);
-          }
-          break;
-        }
-        case 'openExternalUrl': {
-          const url = message.payload?.url;
-          if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
-            await vscode.env.openExternal(vscode.Uri.parse(url));
-          }
-          break;
-        }
-        case 'toggleReflogCommits': {
-          // Search-bar toggle (#64). Persist it as a setting, in the most
-          // specific scope that already defines it (otherwise a workspace value
-          // would silently override a global write); the configuration
-          // listener then re-posts the state and refreshes the graph.
-          const reflogCfg = vscode.workspace.getConfiguration('gitGraphPlus');
-          const scope = reflogCfg.inspect<boolean>('showReflogCommits');
-          const target = scope?.workspaceFolderValue !== undefined
-            ? vscode.ConfigurationTarget.WorkspaceFolder
-            : scope?.workspaceValue !== undefined
-              ? vscode.ConfigurationTarget.Workspace
-              : vscode.ConfigurationTarget.Global;
-          await reflogCfg.update('showReflogCommits', message.payload.enabled === true, target);
-          break;
-        }
-        case 'openRemoteInBrowser': {
-          await openRemoteInBrowser(this.gitService, message.payload.remote);
-          break;
-        }
-        case 'openExtensionSettings': {
-          // Opens VS Code Settings pre-filtered to this extension's settings.
-          await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:the0807.git-graph-plus');
-          break;
-        }
-        case 'getUserDetails': {
-          this.post({ type: 'userDetailsData', payload: await this.gitService.getUserDetails() });
-          break;
-        }
-        case 'setUserDetails': {
-          const { scope, name, email } = message.payload;
-          await this.gitService.setUserIdentity(scope, name, email);
-          this.postOperationComplete('setUserDetails');
-          vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
-          break;
-        }
-        case 'removeUserDetails': {
-          const { scope } = message.payload;
-          await this.gitService.unsetUserIdentity(scope);
-          this.postOperationComplete('removeUserDetails');
-          vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
-          break;
-        }
-        case 'amendCommit': {
-          await this.gitService.amendCommit(message.payload);
-          // Optional follow-up: amend rewrites HEAD, so the push force-pushes
-          // with --force-with-lease. Non-fatal — the amend already succeeded.
-          let amendPushFailed = false;
-          if (message.payload.pushAfter) {
-            try {
-              await this.gitService.pushCurrentBranch({ force: 'with-lease' });
-            } catch (err) {
-              amendPushFailed = true;
-              this.post({ type: 'error', payload: { message: t('pushAfterAmendFailed', err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          this.postOperationComplete('amendCommit');
-          if (message.payload.pushAfter && !amendPushFailed) {
-            vscode.window.showInformationMessage(t('commitAmendedAndPushed'));
-          } else {
-            vscode.window.showInformationMessage(t('commitAmended'));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'fetch': {
-          await this.gitService.fetch(message.payload.remote, { prune: message.payload.prune });
-          this.postOperationComplete('fetch');
-          vscode.window.showInformationMessage(t('fetched'));
-          this.maybeWriteCommitGraph();
-          await this.refreshAll();
-          break;
-        }
-        case 'pull': {
-          if (message.payload.stash) {
-            await this.gitService.stashSave('Auto-stash before pull');
-          }
-          try {
-            await this.gitService.pull(message.payload.remote, message.payload.branch, { rebase: message.payload.rebase });
-          } finally {
-            if (message.payload.stash) {
-              try {
-                await this.gitService.stashPop(0);
-              } catch {
-                this.post({ type: 'error', payload: { message: t('stashPopAfterPullFailed') } });
-              }
-            }
-          }
-          this.postOperationComplete('pull');
-          vscode.window.showInformationMessage(t('pulled'));
-          this.maybeWriteCommitGraph();
-          await this.refreshAll();
-          break;
-        }
-        case 'push': {
-          if (message.payload.commit) {
-            // "Push up to here": only the commits up to this one leave.
-            await this.gitService.pushCommit(message.payload.commit, message.payload.remote, { force: message.payload.force });
-          } else if (!message.payload.remote && !message.payload.branch) {
-            // The webview omits remote/branch when it detects an upstream.
-            // Route through the branch-aware helper so a branch renamed since
-            // the upstream was configured is published under its real name
-            // (a bare `git push` is rejected by git in that case, #97).
-            await this.gitService.pushCurrentBranch({ force: message.payload.force });
-          } else {
-            await this.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
-          }
-          this.postOperationComplete('push');
-          vscode.window.showInformationMessage(t('pushed'));
-          await this.refreshAll();
-          break;
-        }
-        case 'addRemote': {
-          await this.gitService.addRemote(message.payload.name, message.payload.url);
-          this.postOperationComplete('addRemote');
-          vscode.window.showInformationMessage(t('remoteAdded', message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'removeRemote': {
-          await this.gitService.removeRemote(message.payload.name);
-          this.postOperationComplete('removeRemote');
-          vscode.window.showInformationMessage(t('remoteRemoved', message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'setRemoteUrl': {
-          await this.gitService.setRemoteUrl(message.payload.name, message.payload.url);
-          this.postOperationComplete('setRemoteUrl');
-          vscode.window.showInformationMessage(t('remoteUrlChanged', message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'rebase': {
-          await this.gitService.rebase(message.payload.onto, { autostash: message.payload.autostash });
-          // Optional follow-up: push the rebased branch. Rebase rewrites history,
-          // so this force-pushes with --force-with-lease. A push failure here is
-          // non-fatal — the rebase already succeeded — so surface it separately.
-          let pushOutcome: 'pushed' | 'no-remote' | 'failed' | null = null;
-          if (message.payload.pushAfter) {
-            try {
-              const result = await this.gitService.pushCurrentBranch({ force: 'with-lease' });
-              pushOutcome = result.pushed ? 'pushed' : 'no-remote';
-            } catch (err) {
-              pushOutcome = 'failed';
-              this.post({ type: 'error', payload: { message: t('pushAfterRebaseFailed', err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          this.postOperationComplete('rebase');
-          const onto = await this.abbrev(message.payload.onto);
-          if (pushOutcome === 'pushed') {
-            vscode.window.showInformationMessage(t('rebasedAndPushed', onto));
-          } else if (pushOutcome === 'no-remote') {
-            vscode.window.showInformationMessage(t('pushAfterRebaseNoRemote', onto));
-          } else {
-            vscode.window.showInformationMessage(t('rebased', onto));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'dragRebase': {
-          // Drag A onto B = rebase A onto B, leaving A current. Check out the
-          // source directly (not via the checkout message) so no "Checked out"
-          // notification fires — only the rebase result is announced.
-          await this.setAsideLocalChanges(message.payload);
-          const dragCurrent = (await this.gitService.branches()).find(b => b.current)?.name;
-          if (dragCurrent !== message.payload.source) {
-            await this.gitService.checkout(message.payload.source, { force: message.payload.force, merge: message.payload.merge });
-          }
-          await this.gitService.rebase(message.payload.target);
-          this.postOperationComplete('rebase');
-          vscode.window.showInformationMessage(
-            t('rebasedBranchOnto', message.payload.source, message.payload.target),
-          );
-          await this.refreshAll();
-          break;
-        }
-        case 'dragMerge': {
-          // Drag A onto B = merge A into B (always --no-ff), leaving B current.
-          // Check out the target directly so no "Checked out" notification fires.
-          await this.setAsideLocalChanges(message.payload);
-          const mergeCurrent = (await this.gitService.branches()).find(b => b.current)?.name;
-          if (mergeCurrent !== message.payload.target) {
-            await this.gitService.checkout(message.payload.target, { force: message.payload.force, merge: message.payload.merge });
-          }
-          await this.gitService.merge(message.payload.source, { noFf: true });
-          this.postOperationComplete('merge');
-          vscode.window.showInformationMessage(
-            t('mergedBranchInto', message.payload.source, message.payload.target),
-          );
-          await this.refreshAll();
-          break;
-        }
-        case 'abortRebase': {
-          await this.gitService.abortRebase();
-          this.postOperationComplete('abortRebase');
-          await this.refreshAll();
-          break;
-        }
-        case 'continueRebase': {
-          await this.gitService.continueRebase();
-          this.postOperationComplete('continueRebase');
-          await this.refreshAll();
-          break;
-        }
-        case 'skipRebase': {
-          await this.gitService.skipRebase();
-          this.postOperationComplete('skipRebase');
-          await this.refreshAll();
-          break;
-        }
-        case 'interactiveRebase': {
-          await this.gitService.interactiveRebase(message.payload.base, message.payload.todos, { autostash: message.payload.autostash });
-          this.postOperationComplete('interactiveRebase');
-          // A squash routes through this same backend; surface a dedicated
-          // confirmation, otherwise a generic one so the rebase never completes
-          // silently.
-          if (message.payload.squashCount) {
-            vscode.window.showInformationMessage(t('squashed', String(message.payload.squashCount)));
-          } else {
-            vscode.window.showInformationMessage(t('interactiveRebaseComplete'));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'runClassicRebase': {
-          const command = buildClassicRebaseCommand(message.payload.base);
-          if (!command) { break; }
-          const name = 'Git Graph+ Rebase';
-          const terminal =
-            vscode.window.terminals.find(t => t.name === name && t.exitStatus === undefined)
-            ?? vscode.window.createTerminal({ name, cwd: this.repoPath });
-          terminal.show();
-          terminal.sendText(command, true);
-          break;
-        }
-        case 'getRebaseCommits': {
-          const rebaseCommits = await this.gitService.getRebaseCommits(message.payload.base);
-          this.post({ type: 'rebaseCommitsData', payload: { base: message.payload.base, commits: rebaseCommits } });
-          break;
-        }
-        case 'reset': {
-          await this.gitService.reset(message.payload.ref, message.payload.mode);
-          this.postOperationComplete('reset');
-          vscode.window.showInformationMessage(t('resetComplete', await this.abbrev(message.payload.ref)));
-          await this.refreshAll();
-          break;
-        }
-        case 'stashSave': {
-          const beforeCount = (await this.gitService.stashList()).length;
-          await this.gitService.stashSave(message.payload.message, message.payload.includeUntracked, message.payload.keepIndex);
-          const afterCount = (await this.gitService.stashList()).length;
-          if (afterCount > beforeCount) {
-            this.postOperationComplete('stashSave');
-            vscode.window.showInformationMessage(t('changesStashed'));
-          } else {
-            this.post({ type: 'error', payload: { message: t('noChangesToStash') } });
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'stashApply': {
-          if (message.payload.drop) {
-            await this.gitService.stashPop(message.payload.index);
-          } else {
-            await this.gitService.stashApply(message.payload.index);
-          }
-          this.postOperationComplete('stashApply');
-          vscode.window.showInformationMessage(t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
-          await this.refreshAll();
-          break;
-        }
-        case 'stashDrop': {
-          await this.gitService.stashDrop(message.payload.index);
-          this.postOperationComplete('stashDrop');
-          vscode.window.showInformationMessage(t('stashDropped'));
-          await this.refreshAll();
-          break;
-        }
-        case 'stashRename': {
-          await this.gitService.stashRename(message.payload.index, message.payload.message);
-          await this.refreshAll();
-          break;
-        }
-        case 'openStashInMultiDiff': {
-          await openStashInMultiDiff(this.gitService, message.payload);
-          break;
-        }
-        case 'worktreeAddModalRequest': {
-          const defaultPath = await resolveDefaultWorktreePath(this.gitService, this.gitService.rootPath);
-          this.postShowModal({ modal: 'addWorktree', defaultPath, startPoint: message.payload.startPoint });
-          break;
-        }
-        case 'worktreeAdd': {
-          const homeDir = process.env.HOME || process.env.USERPROFILE || '';
-          const wtPath = this.assertSafeArgPath(
-            message.payload.path.replace(/^~/, homeDir),
-            'worktreeAdd',
-          );
-          await this.gitService.worktreeAdd(wtPath, message.payload.branch, message.payload.newBranch);
-          this.postOperationComplete('worktreeAdd');
-          vscode.window.showInformationMessage(t('worktreeAdded', message.payload.path));
-          await this.refreshAll();
-          break;
-        }
-        case 'worktreeRemove': {
-          await this.gitService.worktreeRemove(message.payload.path);
-          // Delete linked branch after worktree is removed
-          if (message.payload.deleteBranch) {
-            await this.gitService.deleteBranch(message.payload.deleteBranch, true);
-          }
-          this.postOperationComplete('worktreeRemove');
-          vscode.window.showInformationMessage(t('worktreeRemoved'));
-          await this.refreshAll();
-          break;
-        }
-        case 'openWorktreeInNewWindow': {
-          const resolved = this.assertSafeArgPath(
-            message.payload.path.replace(/^~/, process.env.HOME || process.env.USERPROFILE || ''),
-            'openWorktreeInNewWindow',
-          );
-          const wtUri = vscode.Uri.file(resolved);
-          await vscode.commands.executeCommand('vscode.openFolder', wtUri, true);
-          break;
-        }
-        case 'cherryPick': {
-          // `commits` (oldest→newest) carries a multi-commit selection; fall back
-          // to the single `commit` for the original single-commit flow.
-          const picks = message.payload.commits ?? [message.payload.commit];
-          await this.gitService.cherryPick(picks, { noCommit: message.payload.noCommit });
-          // Optional follow-up push (only meaningful when a commit was created).
-          // A cherry-pick adds a new commit, so the push needs no force.
-          let cherryPushFailed = false;
-          if (message.payload.pushAfter && !message.payload.noCommit) {
-            try {
-              await this.gitService.pushCurrentBranch();
-            } catch (err) {
-              cherryPushFailed = true;
-              this.post({ type: 'error', payload: { message: t('pushAfterCherryPickFailed', err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          this.postOperationComplete('cherryPick');
-          const cherryLabel = picks.length > 1
-            ? t('nCommits', String(picks.length))
-            : await this.abbrev(picks[0]);
-          if (message.payload.pushAfter && !message.payload.noCommit && !cherryPushFailed) {
-            vscode.window.showInformationMessage(t('cherryPickedAndPushed', cherryLabel));
-          } else {
-            vscode.window.showInformationMessage(t('cherryPicked', cherryLabel));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'revert': {
-          await this.gitService.revert(message.payload.commit, { noCommit: message.payload.noCommit });
-          // Optional follow-up push (only meaningful when a commit was created).
-          // A revert adds a new commit, so the push needs no force.
-          let revertPushFailed = false;
-          if (message.payload.pushAfter && !message.payload.noCommit) {
-            try {
-              await this.gitService.pushCurrentBranch();
-            } catch (err) {
-              revertPushFailed = true;
-              this.post({ type: 'error', payload: { message: t('pushAfterRevertFailed', err instanceof Error ? err.message : String(err)) } });
-            }
-          }
-          this.postOperationComplete('revert');
-          if (message.payload.pushAfter && !message.payload.noCommit && !revertPushFailed) {
-            vscode.window.showInformationMessage(t('revertedAndPushed', await this.abbrev(message.payload.commit)));
-          } else {
-            vscode.window.showInformationMessage(t('reverted', await this.abbrev(message.payload.commit)));
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'commitFixup': {
-          await this.gitService.commitFixup(message.payload.commit);
-          this.postOperationComplete('commitFixup');
-          vscode.window.showInformationMessage(t('committedFixup', await this.abbrev(message.payload.commit)));
-          await this.refreshAll();
-          break;
-        }
-        case 'commitSquash': {
-          await this.gitService.commitSquash(message.payload.commit);
-          this.postOperationComplete('commitSquash');
-          vscode.window.showInformationMessage(t('committedSquash', await this.abbrev(message.payload.commit)));
-          await this.refreshAll();
-          break;
-        }
-        case 'commitAmendFixup': {
-          await this.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
-          this.postOperationComplete('commitAmendFixup');
-          vscode.window.showInformationMessage(t('committedAmendFixup', await this.abbrev(message.payload.commit)));
-          await this.refreshAll();
-          break;
-        }
-        case 'createTag': {
-          await this.gitService.createTag(message.payload.name, message.payload.ref, message.payload.message);
-          this.postOperationComplete('createTag');
-          vscode.window.showInformationMessage(t('tagCreated', message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'deleteTag': {
-          await this.gitService.deleteTag(message.payload.name);
-          this.postOperationComplete('deleteTag');
-          vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
-          await this.refreshAll();
-          break;
-        }
-        case 'showTagDetails': {
-          const tags = await this.gitService.tags();
-          const tag = tags.find(t => t.name === message.payload.name);
-          if (tag) {
-            this.post({ type: 'tagDetailsData', payload: tag });
-          }
-          break;
-        }
-        case 'getCommitData': {
-          const commit = await this.gitService.searchByHash(message.payload.hash);
-          if (commit) {
-            this.post({ type: 'commitData', payload: { commit } });
-          }
-          break;
-        }
-        case 'getSignatureStatuses': {
-          // Visible graph rows, batched by the webview (issue #73).
-          const statuses = await this.gitService.getSignatureStatuses(message.payload.hashes);
-          this.post({ type: 'signatureStatuses', payload: { statuses } });
-          break;
-        }
-        case 'getCommitSignature': {
-          const signature = await this.gitService.getCommitSignature(message.payload.hash);
-          this.post({ type: 'commitSignatureData', payload: { hash: message.payload.hash, signature } });
-          break;
-        }
-        case 'searchCommits': {
-          // searchSequence guards against a stale response overwriting a
-          // newer one when the user types fast. Same pattern as getLog.
-          const seq = this.searchSequence.issue();
-          const results = await this.gitService.searchCommits(message.payload.query, {
-            author: message.payload.author,
-            after: message.payload.after,
-            before: message.payload.before,
-          });
-          if (!this.searchSequence.isCurrent(seq)) break;
-          this.post({ type: 'searchResults', payload: { commits: results } });
-          break;
-        }
-        case 'searchByHash': {
-          const seq = this.searchSequence.issue();
-          const found = await this.gitService.searchByHash(message.payload.hash);
-          if (!this.searchSequence.isCurrent(seq)) break;
-          this.post({ type: 'searchResults', payload: { commits: found ? [found] : [] } });
-          break;
-        }
-        case 'searchByFile': {
-          const seq = this.searchSequence.issue();
-          const results = await this.gitService.searchByFile(message.payload.file);
-          if (!this.searchSequence.isCurrent(seq)) break;
-          this.post({ type: 'searchResults', payload: { commits: results } });
-          break;
-        }
-        case 'getActivityLog': {
-          this.post({ type: 'activityLogData', payload: this.gitService.getActivityLog() });
-          break;
-        }
-        case 'getReflog': {
-          const seq = this.reflogSequence.issue();
-          const result = await this.gitService.getReflog(message.payload?.limit ?? 200, message.payload?.ref ?? 'HEAD');
-          if (!this.reflogSequence.isCurrent(seq)) break;
-          this.post({ type: 'reflogData', payload: result });
-          break;
-        }
-        // --- Bisect ---
-        case 'bisectStart': {
-          const result = await this.gitService.bisectStart(message.payload.bad, message.payload.good);
-          this.postOperationComplete('bisectStart');
-          this.post({ type: 'bisectResult', payload: { message: result } });
-          await this.refreshAll();
-          break;
-        }
-        case 'bisectGood': {
-          const result = await this.gitService.bisectGood(message.payload.ref);
-          this.post({ type: 'bisectResult', payload: { message: result } });
-          await this.refreshAll();
-          break;
-        }
-        case 'bisectBad': {
-          const result = await this.gitService.bisectBad(message.payload.ref);
-          this.post({ type: 'bisectResult', payload: { message: result } });
-          await this.refreshAll();
-          break;
-        }
-        case 'bisectSkip': {
-          const result = await this.gitService.bisectSkip();
-          this.post({ type: 'bisectResult', payload: { message: result } });
-          await this.refreshAll();
-          break;
-        }
-        case 'bisectReset': {
-          await this.gitService.bisectReset();
-          this.postOperationComplete('bisectReset');
-          await this.refreshAll();
-          break;
-        }
-        // --- Statistics ---
-        case 'getStats': {
-          const seq = this.statsSequence.issue();
-          const [byAuthor, byWeekdayHour] = await Promise.all([
-            this.gitService.statsCommitsByAuthor(),
-            this.gitService.statsCommitsByWeekdayHour(),
-          ]);
-          if (!this.statsSequence.isCurrent(seq)) break;
-          this.post({
-            type: 'statsData',
-            payload: { byAuthor, byWeekdayHour },
-          });
-          break;
-        }
-        case 'copyToClipboard': {
-          await vscode.env.clipboard.writeText(message.payload.text);
-          this.postOperationComplete('copied');
-          break;
-        }
-        case 'showNotification': {
-          vscode.window.showInformationMessage(message.payload.message);
-          break;
-        }
-        case 'saveCommitPatch': {
-          const { hash, paths } = message.payload;
-          const patch = await this.gitService.formatPatch(hash, paths);
-          const isSubset = Array.isArray(paths) && paths.length > 0;
-          const fileName = `${await this.abbrev(hash)}${isSubset ? '-partial' : ''}.patch`;
-          const uri = await vscode.window.showSaveDialog({
-            defaultUri: vscode.Uri.file(path.join(this.repoPath, fileName)),
-            filters: { 'Patch files': ['patch'] },
-          });
-          if (uri) {
-            await vscode.workspace.fs.writeFile(uri, Buffer.from(patch, 'latin1'));
-          }
-          break;
-        }
-        case 'restoreStashFiles': {
-          const { index, paths: stashPaths } = message.payload;
-          await this.gitService.stashRestoreFiles(index, stashPaths);
-          this.postOperationComplete('restoreStashFiles');
-          // List up to 3 file names; collapse the rest into a "+N more" suffix
-          // so the toast stays a single readable line.
-          const MAX_LISTED = 3;
-          const names = stashPaths.map(p => path.basename(p));
-          let fileList = names.slice(0, MAX_LISTED).join(', ');
-          if (names.length > MAX_LISTED) {
-            fileList += t('stashFilesRestoredMore', String(names.length - MAX_LISTED));
-          }
-          vscode.window.showInformationMessage(
-            t('stashFilesRestored', String(stashPaths.length), `stash@{${index}}`, fileList),
-          );
-          await this.refreshAll();
-          break;
-        }
-        case 'reverseCommitChanges': {
-          const { commit, file, hunkIndex, lineIndices } = message.payload;
-          await this.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices });
-          this.postOperationComplete('reverseCommitChanges');
-          vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
-          await this.refreshAll();
-          break;
-        }
-        // Compare mode sends the file list only; each file's diff is fetched
-        // when it is opened (getCompareFileDiff). Shipping every diff with both
-        // sides' full text up front spawned two `git show` per changed file and
-        // could push hundreds of MB over IPC for distant commits.
-        case 'compareToWorking': {
-          const workingFiles = await this.gitService.diffFiles(message.payload.hash);
-          this.post({ type: 'commitDiffData', payload: { hash: '', files: workingFiles } });
-          break;
-        }
-        case 'compareCommits': {
-          const compareFiles = await this.gitService.diffFiles(message.payload.ref1, message.payload.ref2);
-          this.post({ type: 'commitDiffData', payload: { hash: '', files: compareFiles } });
-          break;
-        }
-        case 'getCompareFileDiff': {
-          const { ref1, ref2, file, oldPath } = message.payload;
-          const paths = oldPath && oldPath !== file ? [oldPath, file] : [file];
-          const ticket = this.fileDiffSequence.issue();
-          const diffs = ref2
-            ? await this.gitService.diffCommits(ref1, ref2, paths)
-            : await this.gitService.diffCommitToWorking(ref1, paths);
-          if (!this.fileDiffSequence.isCurrent(ticket)) break;
-          const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
-          // Keyed by the requested path: the webview caches diffs by `file`, and a
-          // mismatch would make it ask for the same file again.
-          const diff = found ? { ...found, file } : null;
-          this.post({ type: 'fileDiffData', payload: { hash: '', file, diff, compare: { ref1, ref2 } } });
-          break;
-        }
-        // --- File tree at commit ---
-        case 'lsTree': {
-          const entries = await this.gitService.lsTree(message.payload.ref, message.payload.path);
-          this.post({ type: 'lsTreeData', payload: { ref: message.payload.ref, path: message.payload.path, entries } });
-          break;
-        }
-        // --- Git Flow ---
-        case 'checkFlowStatus': {
-          const installed = await this.gitService.isFlowInstalled();
-          let initialized = false;
-          let config = null;
-          if (installed) {
-            initialized = await this.gitService.isFlowInitialized();
-            if (initialized) {
-              config = await this.gitService.getFlowConfig();
-            }
-          }
-          this.post({ type: 'flowStatus', payload: { installed, initialized, config } });
-          break;
-        }
-        case 'flowInit': {
-          await this.gitService.flowInit(message.payload);
-          this.postOperationComplete('flowInit');
-          await this.refreshAll();
-          break;
-        }
-        case 'flowAction': {
-          const { flowType, action, name } = message.payload;
-          if (action === 'start') {
-            if (flowType === 'feature') await this.gitService.flowFeatureStart(name);
-            else if (flowType === 'release') await this.gitService.flowReleaseStart(name);
-            else if (flowType === 'hotfix') await this.gitService.flowHotfixStart(name);
-            else throw new Error(`Unknown flow type: ${flowType}`);
-          } else if (action === 'finish') {
-            if (flowType === 'feature') await this.gitService.flowFeatureFinish(name);
-            else if (flowType === 'release') await this.gitService.flowReleaseFinish(name);
-            else if (flowType === 'hotfix') await this.gitService.flowHotfixFinish(name);
-            else throw new Error(`Unknown flow type: ${flowType}`);
-          } else {
-            throw new Error(`Unknown flow action: ${action}`);
-          }
-          this.postOperationComplete(`flow-${action}`);
-          await this.refreshAll();
-          break;
-        }
-        case 'getFlowBranches': {
-          const branches = await this.gitService.getFlowBranches();
-          this.post({ type: 'flowBranches', payload: branches });
-          break;
-        }
-        case 'getDefaultBranch': {
-          const name = await this.gitService.defaultBranch();
-          this.post({ type: 'defaultBranch', payload: { name } });
-          break;
-        }
-        // --- Submodule ---
-        case 'getSubmodules': {
-          const submodules = await this.gitService.submoduleStatus();
-          this.post({ type: 'submoduleData', payload: submodules });
-          break;
-        }
-        case 'submoduleUpdate': {
-          await this.gitService.submoduleUpdate(true);
-          this.postOperationComplete('submoduleUpdate');
-          break;
-        }
-        // --- LFS ---
-        case 'getLfsFiles': {
-          if (message.payload?.recheckLocks) { this.gitService.resetLfsLocksBackoff(); }
-          await this.postLfsData();
-          break;
-        }
-        case 'lfsLock': {
-          await this.gitService.lfsLock(message.payload.file);
-          this.postOperationComplete('lfsLock');
-          // Refresh LFS data
-          await this.postLfsData();
-          break;
-        }
-        case 'lfsUnlock': {
-          await this.gitService.lfsUnlock(message.payload.file, message.payload.force);
-          this.postOperationComplete('lfsUnlock');
-          // Refresh LFS data
-          await this.postLfsData();
-          break;
-        }
-        // --- Worktree ---
-        case 'getWorktrees': {
-          const worktrees = await this.gitService.worktreeList();
-          this.post({ type: 'worktreeData', payload: worktrees });
-          break;
-        }
-        case 'pruneWorktrees': {
-          await this.gitService.worktreePrune();
-          this.postOperationComplete('pruneWorktrees');
-          await this.refreshAll();
-          break;
-        }
-        // --- Tag Push ---
-        case 'pushTag': {
-          if (message.payload.remote) {
-            await this.gitService.pushTag(message.payload.name, message.payload.remote);
-          } else {
-            await this.gitService.pushTagToAllRemotes(message.payload.name);
-          }
-          this.postOperationComplete('pushTag');
-          break;
-        }
-        case 'pushAllTags': {
-          await this.gitService.pushAllTags(message.payload.remote);
-          this.postOperationComplete('pushAllTags');
-          break;
-        }
-        case 'deleteRemoteTag': {
-          if (message.payload.remote) {
-            await this.gitService.deleteRemoteTag(message.payload.name, message.payload.remote);
-          } else {
-            await this.gitService.deleteTagFromAllRemotes(message.payload.name);
-          }
-          this.postOperationComplete('deleteRemoteTag');
-          await this.refreshAll();
-          break;
-        }
-        // --- Avatar (cached in the extension host; see AvatarCache) ---
-        case 'getAvatar': {
-          // The reply names the mode it was resolved in, so the webview can
-          // drop a slow Gravatar fetch that lands after a switch to local/off.
-          const { email } = message.payload;
-          const mode = readAvatarMode();
-          const dataUri = mode === 'online'
-            ? await MainPanel.getAvatarCache().get(email)
-            : mode === 'local' ? localAvatar(email, AVATAR_SIZE) : null;
-          this.post({ type: 'avatarData', payload: { email, mode, dataUri } });
-          break;
-        }
-        // --- Image Diff ---
-        case 'getImageAtRef': {
-          const { ref, path: filePath } = message.payload;
-          const mimeMap: Record<string, string> = {
-            '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-            '.gif': 'image/gif', '.bmp': 'image/bmp', '.svg': 'image/svg+xml',
-            '.webp': 'image/webp', '.ico': 'image/x-icon',
-          };
-          const ext = '.' + filePath.split('.').pop()?.toLowerCase();
-          const mimeType = mimeMap[ext] || 'image/png';
-
-          try {
-            let base64: string;
-            if (ref === 'working') {
-              // Read from working tree
-              const fullPath = path.join(this.repoPath, filePath);
-              const relative = path.relative(this.repoPath, fullPath);
-              if (relative.startsWith('..') || path.isAbsolute(relative)) {
-                throw new Error('Invalid file path');
-              }
-              const buffer = await readFile(fullPath);
-              base64 = buffer.toString('base64');
-            } else {
-              base64 = await this.gitService.getImageBase64(ref, filePath);
-            }
-            this.post({
-              type: 'imageData',
-              payload: { ref, path: filePath, base64, mimeType },
-            });
-          } catch {
-            this.post({
-              type: 'imageData',
-              payload: { ref, path: filePath, base64: '', mimeType },
-            });
-          }
-          break;
-        }
-        // --- Repo Switch ---
-        case 'switchRepo': {
-          const newPath = message.payload.path;
-          // Constrain to repos we discovered for the workspace. Without this
-          // guard the webview could point the extension at any directory on
-          // disk and every subsequent git command would run there.
-          if (typeof newPath !== 'string' || newPath.length === 0) {
-            throw new Error('Invalid path for switchRepo');
-          }
-          const allowed = this.cachedRepos.some(r => r.path === newPath);
-          if (!allowed) {
-            throw new Error(`Repo not in discovered list: ${newPath}`);
-          }
-          this.swapRepo(newPath);
-
-          // Update repo list in webview with cached repos but new active path.
-          // Send this BEFORE refreshAll so the dropdown updates instantly.
-          this.post({
-            type: 'repoList',
-            payload: { repos: this.cachedRepos, active: this.repoPath },
-          });
-
-          await this.refreshAll();
-          break;
-        }
-        case 'stageFile': {
-          await this.gitService.stageFile(message.payload.file);
-          // Refresh conflict status after staging
-          if (this.allConflictFiles.length > 0) {
-            const [stillConflicting, opState] = await Promise.all([
-              this.gitService.getConflictFiles(),
-              this.gitService.getOperationState(),
-            ]);
-            const conflictSet = new Set(stillConflicting);
-            if (opState.type) {
-              this.post({
-                type: 'conflictData',
-                payload: {
-                  operation: opState.type,
-                  files: this.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
-                },
-              });
-            }
-          }
-          break;
-        }
-        case 'refreshConflicts': {
-          if (this.allConflictFiles.length > 0) {
-            const [stillConflicting, opState] = await Promise.all([
-              this.gitService.getConflictFiles(),
-              this.gitService.getOperationState(),
-            ]);
-            const conflictSet = new Set(stillConflicting);
-            if (opState.type) {
-              this.post({
-                type: 'conflictData',
-                payload: {
-                  operation: opState.type,
-                  files: this.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
-                },
-              });
-            }
-          }
-          break;
-        }
-        case 'continueOperation': {
-          await this.gitService.continueOperation();
-          // A step can succeed without finishing the operation: `rebase --continue`
-          // stops at the next `edit` commit with exit 0. Report what git actually
-          // left behind, not a blanket success. (A new conflict exits non-zero and
-          // is reported by the catch below.)
-          const opState = await this.gitService.getOperationState();
-          this.allConflictFiles = [];
-          if (opState.type === 'rebase') {
-            this.post({ type: 'operationPaused', payload: { operation: 'rebase' } });
-          } else {
-            this.postOperationComplete('continue');
-          }
-          await this.refreshAll();
-          break;
-        }
-        case 'abortOperation': {
-          await this.gitService.abortOperation();
-          this.allConflictFiles = [];
-          this.postOperationComplete('abort');
-          await this.refreshAll();
-          break;
-        }
-        case 'openConflictFile': {
-          const fullPath = this.resolveRepoRelativePath(message.payload.file, 'openConflictFile');
-          const fileUri = vscode.Uri.file(fullPath);
-          // Follow the native git.mergeEditor preference (#67): only try the
-          // 3-way merge editor when it is enabled (the VS Code default).
-          const useMergeEditor = vscode.workspace.getConfiguration('git').get<boolean>('mergeEditor', true);
-          if (useMergeEditor) {
-            // Try to open in VS Code's 3-way merge editor, fallback to normal editor
-            try {
-              await vscode.commands.executeCommand('git.openMergeEditor', fileUri);
-            } catch {
-              await vscode.window.showTextDocument(fileUri);
-            }
-          } else {
-            await vscode.window.showTextDocument(fileUri);
-          }
-          break;
-        }
-        case 'setUiPref': {
-          const current = MainPanel.readUiPrefs();
-          void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', { ...current, ...message.payload });
-          break;
-        }
-        default:
-          break;
-      }
+      // Narrowed per message type in the table; TypeScript can't relate the
+      // looked-up handler to this message's type, hence the cast.
+      const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
+      await handler(this, message);
     } catch (err: unknown) {
       // Use stderr directly for GitError (cleaner than the full "git xxx failed (exit N): ..." message)
       const errorMessage = err instanceof GitError ? formatGitError(err.stderr) : err instanceof Error ? err.message : String(err);
@@ -2154,7 +872,7 @@ export class MainPanel {
    * branch) fall back to a read-only `git:` view of the file at `ref`, or at
    * its parent when `ref` itself deleted the file.
    */
-  private async openFileInEditor(file: string, ref?: string): Promise<void> {
+  async openFileInEditor(file: string, ref?: string): Promise<void> {
     const fullPath = this.resolveRepoRelativePath(file, 'openFile');
     let uri: vscode.Uri | undefined;
     try {
@@ -2182,7 +900,7 @@ export class MainPanel {
     await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
   }
 
-  private async openDiffInEditor(
+  async openDiffInEditor(
     file: string,
     staged?: boolean,
     commitHash?: string,
@@ -2213,7 +931,7 @@ export class MainPanel {
     }
   }
 
-  private async openCompareDiffInEditor(file: string, ref1: string, ref2: string): Promise<void> {
+  async openCompareDiffInEditor(file: string, ref1: string, ref2: string): Promise<void> {
     // Same validation as openDiffInEditor — the path must stay inside the repo
     // before being embedded in the diff editor and the content-provider URI.
     const fullPath = this.resolveRepoRelativePath(file, 'openCompareDiff');
@@ -2238,7 +956,7 @@ export class MainPanel {
   // 'status' so a branch/ref change never gets downgraded to a log-only update.
   private queuedScope: 'full' | 'status' = 'status';
 
-  private restoreGraphState(): void {
+  restoreGraphState(): void {
     if (this.graphStateRestored) return;
     this.graphStateRestored = true;
     this.simplifyGraph = MainPanel.savedSimplifyGraph;
@@ -2251,7 +969,7 @@ export class MainPanel {
    * log's await, so a response that lands after a toggle still renders with
    * the toggle applied.
    */
-  private buildLogPayload(
+  buildLogPayload(
     commits: Commit[],
     branches: BranchInfo[],
     hasMore: boolean,
@@ -2309,7 +1027,7 @@ export class MainPanel {
   }
 
   /** Re-render the last log with the current view state (no git call). */
-  private postFilteredLog(): void {
+  postFilteredLog(): void {
     const raw = this.rawLog;
     if (!raw) return;
     this.post({
@@ -2319,7 +1037,7 @@ export class MainPanel {
   }
 
   /** Expand folds (outermost first) and/or turn Simplify off until `hash` shows. */
-  private unhide(hash: string): void {
+  unhide(hash: string): void {
     const raw = this.rawLog;
     if (!raw) return;
     for (let guard = this.collapsedMerges.size + 1; guard >= 0; guard--) {
@@ -2337,7 +1055,7 @@ export class MainPanel {
    *   (for the uncommitted summary row) — skipping four git spawns and the
    *   sidebar refresh — and sends a logData message that leaves branchData as-is.
    */
-  private async refreshAll(scope: 'full' | 'status' = 'full'): Promise<void> {
+  async refreshAll(scope: 'full' | 'status' = 'full'): Promise<void> {
     if (this.refreshing) {
       this.refreshQueued = true;
       if (scope === 'full') this.queuedScope = 'full';
@@ -2441,7 +1159,7 @@ export class MainPanel {
    * GitService.ensureCommitGraph): on open, on repo switch, and after a fetch
    * or pull brought in new commits. Fire-and-forget; it never surfaces an error.
    */
-  private maybeWriteCommitGraph(): void {
+  maybeWriteCommitGraph(): void {
     if (!readAutoWriteCommitGraph()) return;
     void this.gitService.ensureCommitGraph().catch(() => {});
   }
