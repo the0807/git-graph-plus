@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import { splitUpstreamRef } from '../../git/git-parser';
+import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
+import { announceWithPush, pushAfter } from './push-after';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -61,7 +63,7 @@ export const branchesHandlers = {
       try {
         await ctx.gitService.publishBranch(message.payload.name);
       } catch (err) {
-        ctx.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, err instanceof Error ? err.message : String(err)) } });
+        ctx.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, errorMessageOf(err)) } });
       }
     }
     ctx.postOperationComplete('createBranch');
@@ -158,24 +160,15 @@ export const branchesHandlers = {
       try {
         await ctx.gitService.deleteBranch(message.payload.branch);
       } catch (err) {
-        ctx.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, err instanceof Error ? err.message : String(err)) } });
+        ctx.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, errorMessageOf(err)) } });
       }
     }
-    let pushFailed = false;
-    if (message.payload.pushAfter) {
-      try {
-        await ctx.gitService.pushCurrentBranch();
-      } catch (err) {
-        pushFailed = true;
-        ctx.post({ type: 'error', payload: { message: t('pushAfterMergeFailed', err instanceof Error ? err.message : String(err)) } });
-      }
-    }
+    const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterMergeFailed') : null;
     ctx.postOperationComplete('merge');
-    if (message.payload.pushAfter && !pushFailed) {
-      vscode.window.showInformationMessage(t('mergedAndPushed', message.payload.branch));
-    } else {
-      vscode.window.showInformationMessage(t('merged', message.payload.branch));
-    }
+    announceWithPush(pushOutcome, {
+      done: t('merged', message.payload.branch),
+      pushed: t('mergedAndPushed', message.payload.branch),
+    });
     await ctx.refreshAll();
   },
 
@@ -189,21 +182,9 @@ export const branchesHandlers = {
     await ctx.gitService.amendCommit(message.payload);
     // Optional follow-up: amend rewrites HEAD, so the push force-pushes
     // with --force-with-lease. Non-fatal — the amend already succeeded.
-    let amendPushFailed = false;
-    if (message.payload.pushAfter) {
-      try {
-        await ctx.gitService.pushCurrentBranch({ force: 'with-lease' });
-      } catch (err) {
-        amendPushFailed = true;
-        ctx.post({ type: 'error', payload: { message: t('pushAfterAmendFailed', err instanceof Error ? err.message : String(err)) } });
-      }
-    }
+    const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterAmendFailed', 'with-lease') : null;
     ctx.postOperationComplete('amendCommit');
-    if (message.payload.pushAfter && !amendPushFailed) {
-      vscode.window.showInformationMessage(t('commitAmendedAndPushed'));
-    } else {
-      vscode.window.showInformationMessage(t('commitAmended'));
-    }
+    announceWithPush(pushOutcome, { done: t('commitAmended'), pushed: t('commitAmendedAndPushed') });
     await ctx.refreshAll();
   },
 
@@ -221,24 +202,14 @@ export const branchesHandlers = {
     await ctx.gitService.cherryPick(picks, { noCommit: message.payload.noCommit });
     // Optional follow-up push (only meaningful when a commit was created).
     // A cherry-pick adds a new commit, so the push needs no force.
-    let cherryPushFailed = false;
-    if (message.payload.pushAfter && !message.payload.noCommit) {
-      try {
-        await ctx.gitService.pushCurrentBranch();
-      } catch (err) {
-        cherryPushFailed = true;
-        ctx.post({ type: 'error', payload: { message: t('pushAfterCherryPickFailed', err instanceof Error ? err.message : String(err)) } });
-      }
-    }
+    const pushOutcome = message.payload.pushAfter && !message.payload.noCommit
+      ? await pushAfter(ctx, 'pushAfterCherryPickFailed')
+      : null;
     ctx.postOperationComplete('cherryPick');
     const cherryLabel = picks.length > 1
       ? t('nCommits', String(picks.length))
       : await ctx.abbrev(picks[0]);
-    if (message.payload.pushAfter && !message.payload.noCommit && !cherryPushFailed) {
-      vscode.window.showInformationMessage(t('cherryPickedAndPushed', cherryLabel));
-    } else {
-      vscode.window.showInformationMessage(t('cherryPicked', cherryLabel));
-    }
+    announceWithPush(pushOutcome, { done: t('cherryPicked', cherryLabel), pushed: t('cherryPickedAndPushed', cherryLabel) });
     await ctx.refreshAll();
   },
 
@@ -246,21 +217,12 @@ export const branchesHandlers = {
     await ctx.gitService.revert(message.payload.commit, { noCommit: message.payload.noCommit });
     // Optional follow-up push (only meaningful when a commit was created).
     // A revert adds a new commit, so the push needs no force.
-    let revertPushFailed = false;
-    if (message.payload.pushAfter && !message.payload.noCommit) {
-      try {
-        await ctx.gitService.pushCurrentBranch();
-      } catch (err) {
-        revertPushFailed = true;
-        ctx.post({ type: 'error', payload: { message: t('pushAfterRevertFailed', err instanceof Error ? err.message : String(err)) } });
-      }
-    }
+    const pushOutcome = message.payload.pushAfter && !message.payload.noCommit
+      ? await pushAfter(ctx, 'pushAfterRevertFailed')
+      : null;
     ctx.postOperationComplete('revert');
-    if (message.payload.pushAfter && !message.payload.noCommit && !revertPushFailed) {
-      vscode.window.showInformationMessage(t('revertedAndPushed', await ctx.abbrev(message.payload.commit)));
-    } else {
-      vscode.window.showInformationMessage(t('reverted', await ctx.abbrev(message.payload.commit)));
-    }
+    const reverted = await ctx.abbrev(message.payload.commit);
+    announceWithPush(pushOutcome, { done: t('reverted', reverted), pushed: t('revertedAndPushed', reverted) });
     await ctx.refreshAll();
   },
 

@@ -36,6 +36,7 @@ import { SequenceGuard } from '../../../utils/sequence-guard';
 import { resolveRepoRelativePath, assertSafeArgPath } from '../../../utils/path-validation';
 import { initL10n } from '../../../utils/l10n';
 import type { ExtensionMessage, WebviewMessage } from '../../../utils/message-bus';
+import { GitError } from '../../../git/git-error';
 
 initL10n(path.resolve(__dirname, '../../../..'));
 
@@ -280,5 +281,45 @@ describe('details handlers', () => {
   it('copyFilePath copies the absolute path inside the repo', async () => {
     await send({ type: 'copyFilePath', payload: { file: 'src/a.ts' } });
     expect(V.writeText).toHaveBeenCalledWith(path.join(REPO, 'src/a.ts'));
+  });
+});
+
+describe('push after an operation', () => {
+  const cases: Array<{ name: string; message: WebviewMessage; done: string; force?: 'with-lease' }> = [
+    { name: 'merge', message: { type: 'merge', payload: { branch: 'feat', pushAfter: true } }, done: "Merged 'feat'" },
+    { name: 'rebase', message: { type: 'rebase', payload: { onto: 'main', pushAfter: true } }, done: "Rebased onto 'main'", force: 'with-lease' },
+    { name: 'amendCommit', message: { type: 'amendCommit', payload: { pushAfter: true } }, done: 'Last commit amended', force: 'with-lease' },
+    { name: 'cherryPick', message: { type: 'cherryPick', payload: { commit: 'abcdef123', pushAfter: true } }, done: 'Cherry-picked abcdef1' },
+    { name: 'revert', message: { type: 'revert', payload: { commit: 'abcdef123', pushAfter: true } }, done: 'Reverted abcdef1' },
+  ];
+
+  it.each(cases)('$name pushes with the right force and says so', async ({ message, force }) => {
+    gitReturns('pushCurrentBranch', { pushed: true });
+    await send(message);
+    expect(h.git.pushCurrentBranch).toHaveBeenCalledWith({ force });
+    expect(V.showInformationMessage).toHaveBeenCalledWith(expect.stringMatching(/ and pushed$/));
+  });
+
+  it.each(cases)('$name with no remote says the push was skipped, not that it pushed', async ({ message, done }) => {
+    gitReturns('pushCurrentBranch', { pushed: false, reason: 'no-remote' });
+    await send(message);
+    expect(V.showInformationMessage).toHaveBeenCalledWith(`${done}. Skipped push - no remote configured.`);
+  });
+
+  it.each(cases)('$name reports a failed push with the cleaned-up git error', async ({ message, done }) => {
+    (h.gitProxy as Record<string, Mock>).pushCurrentBranch.mockRejectedValueOnce(
+      new GitError('fatal: rejected\n', 1, ['push']),
+    );
+    await send(message);
+    const error = h.posted.find(m => m.type === 'error');
+    // Not the raw "git push failed (exit 1): fatal: rejected" text.
+    expect(error).toMatchObject({ payload: { message: expect.stringMatching(/the follow-up push failed: rejected$/) } });
+    expect(V.showInformationMessage).toHaveBeenCalledWith(done);
+  });
+
+  it('does not push after a cherry-pick or revert that made no commit', async () => {
+    await send({ type: 'cherryPick', payload: { commit: 'abc', noCommit: true, pushAfter: true } });
+    await send({ type: 'revert', payload: { commit: 'abc', noCommit: true, pushAfter: true } });
+    expect(h.git.pushCurrentBranch).toBeUndefined();
   });
 });

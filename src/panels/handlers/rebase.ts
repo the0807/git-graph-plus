@@ -2,33 +2,18 @@ import * as vscode from 'vscode';
 import { buildClassicRebaseCommand } from '../../git/classic-rebase';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
+import { announceWithPush, pushAfter } from './push-after';
 
 /** Rebase (plain, drag and interactive), conflict resolution and bisect. */
 export const rebaseHandlers = {
   rebase: async (ctx, message) => {
     await ctx.gitService.rebase(message.payload.onto, { autostash: message.payload.autostash });
     // Optional follow-up: push the rebased branch. Rebase rewrites history,
-    // so this force-pushes with --force-with-lease. A push failure here is
-    // non-fatal — the rebase already succeeded — so surface it separately.
-    let pushOutcome: 'pushed' | 'no-remote' | 'failed' | null = null;
-    if (message.payload.pushAfter) {
-      try {
-        const result = await ctx.gitService.pushCurrentBranch({ force: 'with-lease' });
-        pushOutcome = result.pushed ? 'pushed' : 'no-remote';
-      } catch (err) {
-        pushOutcome = 'failed';
-        ctx.post({ type: 'error', payload: { message: t('pushAfterRebaseFailed', err instanceof Error ? err.message : String(err)) } });
-      }
-    }
+    // so this force-pushes with --force-with-lease.
+    const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterRebaseFailed', 'with-lease') : null;
     ctx.postOperationComplete('rebase');
     const onto = await ctx.abbrev(message.payload.onto);
-    if (pushOutcome === 'pushed') {
-      vscode.window.showInformationMessage(t('rebasedAndPushed', onto));
-    } else if (pushOutcome === 'no-remote') {
-      vscode.window.showInformationMessage(t('pushAfterRebaseNoRemote', onto));
-    } else {
-      vscode.window.showInformationMessage(t('rebased', onto));
-    }
+    announceWithPush(pushOutcome, { done: t('rebased', onto), pushed: t('rebasedAndPushed', onto) });
     await ctx.refreshAll();
   },
 

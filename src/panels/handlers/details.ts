@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { readFile } from 'fs/promises';
+import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 
@@ -86,7 +87,7 @@ export const detailsHandlers = {
       }
     } catch (err) {
       vscode.window.showErrorMessage(
-        t('externalDiffFailed', err instanceof Error ? err.message : String(err)),
+        t('externalDiffFailed', errorMessageOf(err)),
       );
     }
   },
