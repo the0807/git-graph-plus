@@ -6,7 +6,7 @@ import { isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatte
 import { errorMessageOf } from '../utils/error-message';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readDoubleClickCheckout, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readBranchColorsSetting, readGraphColors, readCommitLinkSettings, readLocaleSetting, readModalDefaults } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
@@ -30,6 +30,7 @@ import { buildLanguageMaps, type FileIconTheme } from '../utils/icon-theme';
 import { findColorTheme, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { t } from '../utils/l10n';
+import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
 import { toGitUri } from '../utils/git-uri';
 
@@ -247,57 +248,14 @@ export class MainPanel {
         if (e.affectsConfiguration('gitGraphPlus.locale')) {
           this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } });
         }
-        if (e.affectsConfiguration('gitGraphPlus.interactiveRebase.mode')) {
-          this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.defaults')) {
-          this.post({ type: 'setDefaults', payload: readModalDefaults() });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.branchBadgeBarThickness')) {
-          this.post({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.loadMoreCommitCount')) {
-          this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.graphStyle')) {
-          this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.autoLoadHistory')) {
-          this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.commitDetails.defaultTab')) {
-          this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.showSignatureStatus')) {
-          // Icons are fetched lazily by the webview, so no log reload is needed.
-          this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.renderMarkdownInGraph')) {
-          this.post({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.doubleClickCheckout')) {
-          this.post({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() });
-        }
-        if (e.affectsConfiguration('gitGraphPlus.avatars') || e.affectsConfiguration('gitGraphPlus.showAvatars')) {
-          this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
-        }
-        if (
-          e.affectsConfiguration('gitGraphPlus.dateType') ||
-          e.affectsConfiguration('gitGraphPlus.dateFormat') ||
-          e.affectsConfiguration('gitGraphPlus.dateFormatPattern') ||
-          e.affectsConfiguration('gitGraphPlus.dateLocale')
-        ) {
-          this.post({ type: 'setDateFormat', payload: readDateFormat() });
+        for (const setting of changedWebviewSettings(key => e.affectsConfiguration(key))) {
+          this.post(setting.message());
         }
         if (e.affectsConfiguration('gitGraphPlus.showReflogCommits')) {
-          this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
           this.refreshAll();
         }
         if (e.affectsConfiguration('gitGraphPlus.branchColors')) {
           this.refreshAll();
-        }
-        if (e.affectsConfiguration('gitGraphPlus.graphColors')) {
-          this.post({ type: 'setGraphColors', payload: { colors: readGraphColors() } });
         }
         if (
           e.affectsConfiguration('gitGraphPlus.commitMessageLinks') ||
@@ -711,20 +669,7 @@ export class MainPanel {
     // The html already carries the locale for the first paint; this also delivers homeDir.
     const locale = MainPanel.resolveLocale();
     this.post({ type: 'setLocale', payload: { locale, homeDir: homeDir() } });
-    this.post({ type: 'setDefaults', payload: readModalDefaults() });
-    this.post({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } });
-    this.post({ type: 'setGraphColors', payload: { colors: readGraphColors() } });
-    this.post({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } });
-    this.post({ type: 'setGraphStyle', payload: { style: readGraphStyle() } });
-    this.post({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } });
-    this.post({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } });
-    this.post({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } });
-    this.post({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } });
-    this.post({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } });
-    this.post({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() });
-    this.post({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } });
-    this.post({ type: 'setDateFormat', payload: readDateFormat() });
-    this.post({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } });
+    for (const setting of WEBVIEW_SETTINGS) this.post(setting.message());
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.postTreeSettings();
     void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
