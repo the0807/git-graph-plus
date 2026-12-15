@@ -2418,7 +2418,7 @@ export class MainPanel {
         this.refreshQueued = false;
         const next = this.queuedScope;
         this.queuedScope = 'status';
-        this.refreshAll(next);
+        void this.refreshAll(next);
       }
     }
   }

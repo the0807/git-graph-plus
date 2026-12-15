@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
 import type { GraphStyle, LogOptions } from '../git/types';
-import type { ModalDefaults } from './message-bus';
+import { DEFAULT_MODAL_DEFAULTS, type ModalDefaults } from './modal-defaults';
 import { resolveGraphColors } from '../git/graph-colors';
 
 function cfg(): vscode.WorkspaceConfiguration {
@@ -255,24 +255,12 @@ export function readLocaleSetting(): string {
 /** gitGraphPlus.defaults.*: the initial choices of each modal. */
 export function readModalDefaults(): ModalDefaults {
   const c = cfg();
-  const g = <T>(key: string, fallback: T): T => c.get<T>(`defaults.${key}`, fallback);
-  return {
-    push: { force: g('push.force', 'none'), setUpstream: g('push.setUpstream', true), allTags: g('push.allTags', false) },
-    pull: { rebase: g('pull.rebase', true), stash: g('pull.stash', false) },
-    fetch: { allRemotes: g('fetch.allRemotes', false) },
-    merge: { mode: g('merge.mode', 'default'), pushAfter: g('merge.pushAfter', false), deleteSource: g('merge.deleteSource', false) },
-    rebase: { autostash: g('rebase.autostash', false), pushAfter: g('rebase.pushAfter', false) },
-    amend: { keepMessage: g('amend.keepMessage', true), resetDate: g('amend.resetDate', false), resetAuthor: g('amend.resetAuthor', false), only: g('amend.only', false), pushAfter: g('amend.pushAfter', false) },
-    checkout: { dirty: g('checkout.dirty', 'keep') },
-    checkoutRemote: { dirty: g('checkoutRemote.dirty', 'keep') },
-    createBranch: { checkout: g('createBranch.checkout', true), publish: g('createBranch.publish', false) },
-    createTag: { push: g('createTag.push', true) },
-    cherryPick: { noCommit: g('cherryPick.noCommit', false), pushAfter: g('cherryPick.pushAfter', false) },
-    revert: { noCommit: g('revert.noCommit', false), pushAfter: g('revert.pushAfter', false) },
-    reset: { mode: g('reset.mode', 'mixed') },
-    stashSave: { includeUntracked: g('stashSave.includeUntracked', true), keepIndex: g('stashSave.keepIndex', false) },
-    deleteBranch: { force: g('deleteBranch.force', false), deleteRemote: g('deleteBranch.deleteRemote', false) },
-    deleteTag: { deleteRemote: g('deleteTag.deleteRemote', false) },
-    removeWorktree: { deleteBranch: g('removeWorktree.deleteBranch', false) },
-  } as ModalDefaults;
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [section, fields] of Object.entries(DEFAULT_MODAL_DEFAULTS)) {
+    out[section] = {};
+    for (const [key, fallback] of Object.entries(fields as Record<string, unknown>)) {
+      out[section][key] = c.get(`defaults.${section}.${key}`, fallback);
+    }
+  }
+  return out as unknown as ModalDefaults;
 }

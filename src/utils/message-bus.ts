@@ -1,29 +1,12 @@
 import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode } from '../git/types';
+import type { ModalDefaults } from './modal-defaults';
 
 export interface LinkRule {
   pattern: string;
   url: string;
 }
 
-export interface ModalDefaults {
-  push: { force: 'none' | 'with-lease' | 'force'; setUpstream: boolean; allTags: boolean };
-  pull: { rebase: boolean; stash: boolean };
-  fetch: { allRemotes: boolean };
-  merge: { mode: 'default' | 'no-ff' | 'squash'; pushAfter: boolean; deleteSource: boolean };
-  rebase: { autostash: boolean; pushAfter: boolean };
-  amend: { keepMessage: boolean; resetDate: boolean; resetAuthor: boolean; only: boolean; pushAfter: boolean };
-  checkout: { dirty: 'keep' | 'stash' | 'discard' };
-  checkoutRemote: { dirty: 'keep' | 'stash' | 'discard' };
-  createBranch: { checkout: boolean; publish: boolean };
-  createTag: { push: boolean };
-  cherryPick: { noCommit: boolean; pushAfter: boolean };
-  revert: { noCommit: boolean; pushAfter: boolean };
-  reset: { mode: 'soft' | 'mixed' | 'hard' };
-  stashSave: { includeUntracked: boolean; keepIndex: boolean };
-  deleteBranch: { force: boolean; deleteRemote: boolean };
-  deleteTag: { deleteRemote: boolean };
-  removeWorktree: { deleteBranch: boolean };
-}
+export type { ModalDefaults };
 
 // Messages from Webview → Extension
 export type WebviewMessage =
