@@ -64,12 +64,13 @@ describe('modalStore.anyOpen', () => {
     expect(modalStore.anyOpen).toBe(true);
   });
 
-  it('returns true while an interactive rebase is open', () => {
-    // The interactive rebase overlay is rendered locally by CommitGraph, but it
-    // must still register as "open" so the graph's ↑/↓ navigation stands down.
-    modalStore.openInteractiveRebase();
+  it('returns true while a graph modal is open', () => {
+    // CommitGraph renders its own modals (reset, revert, interactive rebase,
+    // ...), but they must still register as "open" so the graph's ↑/↓
+    // navigation stands down.
+    modalStore.setGraphModalOpen(true);
     expect(modalStore.anyOpen).toBe(true);
-    modalStore.closeInteractiveRebase();
+    modalStore.setGraphModalOpen(false);
     expect(modalStore.anyOpen).toBe(false);
   });
 

@@ -325,6 +325,60 @@ describe('CommitGraph smoke', () => {
     expect(await menuLabels(2)).toContain('Revert Commit');     // h1, an ancestor of HEAD
   });
 
+  it.each([
+    ['Revert Commit', 'revert', { commit: 'h1' }],
+    ["Rebase 'main' to Here", 'rebase', { onto: 'f1' }],
+  ] as const)('%s confirms with the right-clicked commit', async (label, type, payload) => {
+    const feature = makeCommit('f1', 'feature work', ['h1']);
+    feature.refs = [{ type: 'branch', name: 'feature' }];
+    const head = makeCommit('h2', 'latest', ['h1']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    commitStore.setData(makeGraphData([feature, head, makeCommit('h1', 'first')]));
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h2' },
+      { name: 'feature', current: false, ahead: 0, behind: 0, hash: 'f1' },
+    ];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const row = type === 'revert' ? 2 : 0;
+    await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[row], { clientX: 10, clientY: 10 });
+    await tick();
+    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && el.textContent?.trim() === label)!;
+    await fireEvent.click(item);
+    await tick(); await tick();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal-overlay button.primary')!);
+    await tick();
+    const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload: Record<string, unknown> });
+    expect(sent.find(m => m.type === type)?.payload).toMatchObject(payload);
+    expect(document.querySelector('.modal-overlay')).toBeNull();
+  });
+
+  it('keeps ↑/↓ off the graph while a modal it opened itself is showing', async () => {
+    const head = makeCommit('h2', 'latest', ['h1']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    commitStore.setData(makeGraphData([head, makeCommit('h1', 'first')]));
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h2' }];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[1], { clientX: 10, clientY: 10 });
+    await tick();
+    const revert = Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && el.textContent?.trim() === 'Revert Commit')!;
+    await fireEvent.click(revert);
+    await tick(); await tick();
+    expect(document.querySelector('.modal-overlay')).not.toBeNull();
+    uiStore.selectedCommitHash = 'h2';
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await tick();
+    expect(uiStore.selectedCommitHash).toBe('h2');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await tick(); await tick();
+    expect(modalStore.anyOpen).toBe(false);
+    uiStore.selectedCommitHash = null;
+  });
+
   describe('menu items that would do nothing on HEAD history', () => {
     // feature (f1) is off h1; main (h2, HEAD) → h1, which also carries the merged branch `done`.
     function setup() {

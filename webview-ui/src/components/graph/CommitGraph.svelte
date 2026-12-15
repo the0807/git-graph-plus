@@ -190,51 +190,52 @@
   // it out (#134). Clicks select at once; the second click of a double-click
   // (MouseEvent.detail >= 2) is ignored instead of toggling the row off again.
   let dblClickHash: string | null = null;
-  // Open interactive-rebase modal; `base: null` = from the root commit (#129).
-  let interactiveRebaseTarget = $state<{ base: string | null } | null>(null);
-  // Mirror the locally-rendered interactive rebase overlay into modalStore so
-  // anyOpen sees it — otherwise the graph's ↑/↓ nav keeps scrolling underneath.
+  // The modal this component renders itself, if any; one at a time. App.svelte
+  // renders the modalStore ones.
+  type GraphModal =
+    // `base: null` = from the root commit (#129).
+    | { kind: 'interactiveRebase'; base: string | null }
+    // Candidates for the branch+dirty modal of "Interactive Rebase selected commits".
+    | { kind: 'rebaseTarget'; branches: string[] }
+    | { kind: 'reset'; hash: string }
+    | { kind: 'rebase'; onto: string }
+    // Commits to cherry-pick (oldest→newest): one from the commit menu, or the
+    // multi-selection.
+    | { kind: 'cherryPick'; commits: string[] }
+    | { kind: 'revert'; hash: string }
+    // The shared fixup/squash/amend! modal. `message` is the target's full
+    // message (prefills the amend! textarea).
+    | { kind: 'autosquash'; hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' }
+    // Squash selected commits: the validated chain (oldest→newest).
+    | { kind: 'squash'; chain: Commit[] }
+    // `detached`: the modal checks out the commit itself (detached HEAD), so the
+    // branches at it are not offered.
+    | { kind: 'checkoutCommit'; hash: string; detached: boolean }
+    | { kind: 'fastForward'; localBranch: string; remote: string }
+    | { kind: 'worktreeBlocked'; ref: string; path: string; displayPath: string };
+  // Note: a template `{@const m = graphModal}` re-reads graphModal, so a modal
+  // callback must use `m` before it closes the modal, not after.
+  let graphModal = $state<GraphModal | null>(null);
+
+  /** Close the graph modal if it is still `kind`. A modal's action may open the
+   *  next one (checkout → fast-forward) before the modal reports its own close. */
+  function closeGraphModal(kind: GraphModal['kind']) {
+    if (graphModal?.kind === kind) graphModal = null;
+  }
+
+  // Tell modalStore whether a graph modal is open, so anyOpen (and with it the
+  // graph's ↑/↓ nav and the details' key handling) sees it too.
   $effect(() => {
-    if (interactiveRebaseTarget) { modalStore.openInteractiveRebase(); }
-    else { modalStore.closeInteractiveRebase(); }
+    modalStore.setGraphModalOpen(graphModal !== null);
+    return () => modalStore.setGraphModalOpen(false);
   });
-  let showResetModal = $state(false);
-  let resetTarget = $state('');
 
-  // Confirmation modals
-  let showRebaseModal = $state(false);
-  let rebaseTarget = $state('');
-
-  // Commits to cherry-pick (oldest→newest): one from the commit menu, or the
-  // multi-selection. Both open the same modal.
-  let cherryPickTargets = $state<string[] | null>(null);
-
-  let showRevertModal = $state(false);
-  let revertTarget = $state('');
-
-  // Single target for the shared fixup/squash/amend! modal; null when closed.
-  // `message` is the target's full message (prefills the amend! textarea).
-  let autosquashTarget = $state<{ hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' } | null>(null);
-
-  // Squash selected commits: the validated chain (oldest→newest) when open.
-  let squashChain = $state<Commit[] | null>(null);
-  // Multi cherry-pick: the selected hashes (oldest→newest) when the modal is open.
-
-  // Interactive-rebase-from-selection state.
-  // rebaseTargetBranches: candidates for the branch+dirty modal (branch pick needed).
-  // pendingRebaseBase: rebase base held across the checkout round-trip until the editor opens.
-  let rebaseTargetBranches = $state<string[] | null>(null);
+  // Rebase base held across the checkout round-trip of "Interactive Rebase
+  // selected commits" until the editor opens.
   let pendingRebaseBase = $state<string | null>(null);
-  let showCheckoutCommitModal = $state(false);
-  let checkoutCommitHash = $state('');
-  // True when the modal checks out the commit itself (detached HEAD), so the
-  // branches at it are not offered.
-  let checkoutCommitDetached = $state(false);
 
   function openCheckoutCommitModal(hash: string, detached = false) {
-    checkoutCommitHash = hash;
-    checkoutCommitDetached = detached;
-    showCheckoutCommitModal = true;
+    graphModal = { kind: 'checkoutCommit', hash, detached };
   }
 
   // "Checkout Commit" checks out the commit itself (detached HEAD) even when
@@ -248,30 +249,15 @@
     }).catch(() => {});
   }
 
-  let showFastForwardModal = $state(false);
-  let fastForwardLocalBranch = $state('');
-  let fastForwardRemote = $state('');
-
   let pendingCheckoutDirtyPayload: Record<string, boolean> = {};
-
-  let showWorktreeBlockedModal = $state(false);
-  let worktreeBlockedRef = $state('');
-  let worktreeBlockedPath = $state('');
-  let worktreeBlockedAbsPath = $state('');
 
   // Keep the right-clicked commit outlined while a follow-up modal opened from
   // its context menu is showing, then drop the outline once every modal closes.
   // Covers both modalStore-managed modals (rendered in App.svelte, so they can't
   // clear contextMenuHash themselves) and the modals rendered locally below.
-  // interactiveRebaseTarget is only mirrored into modalStore via an $effect (runs
-  // after the synchronous menu onClose), so it must be ORed in directly here.
-  const anyModalOpen = $derived(
-    modalStore.anyOpen
-    || showResetModal || showRebaseModal || !!cherryPickTargets || showRevertModal || !!autosquashTarget
-    || showCheckoutCommitModal || showFastForwardModal || showWorktreeBlockedModal
-    || !!squashChain || !!interactiveRebaseTarget
-    || !!rebaseTargetBranches,
-  );
+  // graphModal reaches modalStore only via an $effect (runs after the
+  // synchronous menu onClose), so it must be ORed in directly here.
+  const anyModalOpen = $derived(modalStore.anyOpen || graphModal !== null);
   $effect(() => {
     if (!anyModalOpen) { contextMenuHash = null; }
   });
@@ -280,20 +266,16 @@
     // Check if branch is used by a worktree
     const wt = branchStore.worktrees.find(w => !w.isMain && w.branch === ref);
     if (wt) {
-      worktreeBlockedRef = ref;
-      worktreeBlockedAbsPath = wt.path;
-      worktreeBlockedPath = uiStore.homeDir && wt.path.startsWith(uiStore.homeDir) ? '~' + wt.path.substring(uiStore.homeDir.length) : wt.path;
-      showWorktreeBlockedModal = true;
+      const displayPath = uiStore.homeDir && wt.path.startsWith(uiStore.homeDir) ? '~' + wt.path.substring(uiStore.homeDir.length) : wt.path;
+      graphModal = { kind: 'worktreeBlocked', ref, path: wt.path, displayPath };
       return;
     }
     // Check if local branch is behind remote - offer fast-forward
     if (!skipBehindCheck) {
       const branch = localBranchMap.get(ref);
       if (branch?.behind && branch.behind > 0 && branch.upstream) {
-        fastForwardLocalBranch = ref;
-        fastForwardRemote = branch.upstream;
         pendingCheckoutDirtyPayload = dirtyPayload;
-        showFastForwardModal = true;
+        graphModal = { kind: 'fastForward', localBranch: ref, remote: branch.upstream };
         return;
       }
     }
@@ -1039,7 +1021,7 @@
       // GUI mode keeps the multi-selection armed while the modal is open (the
       // modal clears it on close, like squash/cherry-pick). Classic mode hands
       // off to the terminal with no modal, so clear the selection now.
-      openModal: (b) => { interactiveRebaseTarget = { base: b }; },
+      openModal: (b) => { graphModal = { kind: 'interactiveRebase', base: b }; },
       runClassic: (b) => {
         vscode.postMessage({ type: 'runClassicRebase', payload: { base: b } });
         uiStore.exitMultiSelect();
@@ -1059,7 +1041,7 @@
       contextMenuHash = null;
     } else {
       pendingRebaseBase = base;
-      rebaseTargetBranches = candidates;
+      graphModal = { kind: 'rebaseTarget', branches: candidates };
     }
   }
 
@@ -1146,7 +1128,7 @@
     if (chain) {
       multiItems.push({
         label: t('graph.squashCommits', { count: String(chain.length) }),
-        action: () => { squashChain = chain; },
+        action: () => { graphModal = { kind: 'squash', chain }; },
       });
       const head = chain[chain.length - 1].hash;
       // BranchInfo.hash is the abbreviated object name; commitMap is keyed by
@@ -1175,7 +1157,7 @@
     if (!sel.some(h => currentBranchCommits.has(h))) {
       multiItems.push({
         label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-        action: () => { cherryPickTargets = orderedOldestFirst; },
+        action: () => { graphModal = { kind: 'cherryPick', commits: orderedOldestFirst }; },
       });
     }
     multiItems.push({ separator: true, label: '', action: () => {} });
@@ -1415,7 +1397,7 @@
         }
       }
       if (!isOnCurrentBranch) {
-        branchOps.push({ label: t('graph.rebaseTo', { branch: currentBranch }), action: () => { rebaseTarget = commit.hash; showRebaseModal = true; } });
+        branchOps.push({ label: t('graph.rebaseTo', { branch: currentBranch }), action: () => { graphModal = { kind: 'rebase', onto: commit.hash }; } });
       }
       // A reflog-only commit (#64) is no ancestor of HEAD, so an interactive
       // rebase onto it would move the branch rather than edit its history.
@@ -1449,7 +1431,7 @@
         });
       }
       if (!isHead) {
-        pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { resetTarget = commit.hash; showResetModal = true; } });
+        pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { graphModal = { kind: 'reset', hash: commit.hash }; } });
       }
       if (pushResetGroup.length > 0) groups.push(pushResetGroup);
 
@@ -1473,7 +1455,7 @@
       // Open the SCM view so the user can stage changes before committing the
       // marker; the modal tracks the staged count live.
       const openAutosquash = (mode: 'fixup' | 'squash' | 'amend') => {
-        autosquashTarget = { hash: commit.hash, subject: commit.subject, message: amendPrefillMessage(commit.subject, commit.body), mode };
+        graphModal = { kind: 'autosquash', hash: commit.hash, subject: commit.subject, message: amendPrefillMessage(commit.subject, commit.body), mode };
         vscode.postMessage({ type: 'openScmView', payload: { returnFocus: true } });
       };
       // fixup!/squash! markers are committed on top of HEAD and only fold into
@@ -1497,10 +1479,10 @@
           action: () => checkoutCommitDetachedHead(commit.hash),
         },
         ...(isOnCurrentBranch ? [] : [
-          { label: t('graph.cherryPickCommit'), action: () => { cherryPickTargets = [commit.hash]; } },
+          { label: t('graph.cherryPickCommit'), action: () => { graphModal = { kind: 'cherryPick', commits: [commit.hash] }; } },
         ]),
         ...(!isOnCurrentBranch ? [] : [
-          { label: t('graph.revertCommit'),     action: () => { revertTarget = commit.hash; showRevertModal = true; } },
+          { label: t('graph.revertCommit'),     action: () => { graphModal = { kind: 'revert', hash: commit.hash }; } },
         ]),
       ]);
 
@@ -2024,9 +2006,7 @@
                       if (ref.type === 'remote-branch') {
                         const trackingLocal = upstreamBranchMap.get(`${ref.remote}/${ref.name}`);
                         if (trackingLocal) {
-                          fastForwardLocalBranch = trackingLocal.name;
-                          fastForwardRemote = `${ref.remote}/${ref.name}`;
-                          showFastForwardModal = true;
+                          graphModal = { kind: 'fastForward', localBranch: trackingLocal.name, remote: `${ref.remote}/${ref.name}` };
                         } else {
                           doCheckoutRemote(`${ref.remote}/${ref.name}`, ref.name);
                         }
@@ -2043,9 +2023,7 @@
                         if (ref.type === 'remote-branch') {
                           const trackingLocal = upstreamBranchMap.get(`${ref.remote}/${ref.name}`);
                           if (trackingLocal) {
-                            fastForwardLocalBranch = trackingLocal.name;
-                            fastForwardRemote = `${ref.remote}/${ref.name}`;
-                            showFastForwardModal = true;
+                            graphModal = { kind: 'fastForward', localBranch: trackingLocal.name, remote: `${ref.remote}/${ref.name}` };
                           } else {
                             doCheckoutRemote(`${ref.remote}/${ref.name}`, ref.name);
                           }
@@ -2180,66 +2158,62 @@
   />
 {/if}
 
-{#if interactiveRebaseTarget}
+{#if graphModal?.kind === 'interactiveRebase'}
+  {@const m = graphModal}
   <InteractiveRebase
-    base={interactiveRebaseTarget.base}
+    base={m.base}
     branchName={branchStore.currentBranch?.name ?? 'HEAD'}
-    baseSubject={interactiveRebaseTarget.base ? (commitStore.getCommit(interactiveRebaseTarget.base)?.subject ?? '') : ''}
-    onClose={() => { interactiveRebaseTarget = null; uiStore.exitMultiSelect(); contextMenuHash = null; }}
+    baseSubject={m.base ? (commitStore.getCommit(m.base)?.subject ?? '') : ''}
+    onClose={() => { closeGraphModal('interactiveRebase'); uiStore.exitMultiSelect(); contextMenuHash = null; }}
   />
-{/if}
-
-{#if rebaseTargetBranches}
+{:else if graphModal?.kind === 'rebaseTarget'}
   <RebaseTargetModal
-    branches={rebaseTargetBranches}
+    branches={graphModal.branches}
     currentBranch={branchStore.currentBranch?.name ?? ''}
     base={pendingRebaseBase ?? ''}
     onConfirm={(branch, dirty) => {
-      rebaseTargetBranches = null;
+      closeGraphModal('rebaseTarget');
       vscode.postMessage({ type: 'checkout', payload: { ref: branch, ...dirty } });
     }}
     onClose={() => {
-      if (rebaseTargetBranches) {
-        rebaseTargetBranches = null;
+      if (graphModal?.kind === 'rebaseTarget') {
+        graphModal = null;
         pendingRebaseBase = null;
         uiStore.exitMultiSelect();
         contextMenuHash = null;
       }
     }}
   />
-{/if}
-
-{#if showResetModal}
+{:else if graphModal?.kind === 'reset'}
+  {@const m = graphModal}
   <ResetModal
-    hash={resetTarget}
+    hash={m.hash}
     branchName={branchStore.currentBranch?.name ?? 'HEAD'}
-    onConfirm={(mode) => { vscode.postMessage({ type: 'reset', payload: { ref: resetTarget, mode } }); contextMenuHash = null; }}
-    onClose={() => { showResetModal = false; contextMenuHash = null; }}
+    onConfirm={(mode) => { vscode.postMessage({ type: 'reset', payload: { ref: m.hash, mode } }); contextMenuHash = null; }}
+    onClose={() => { closeGraphModal('reset'); contextMenuHash = null; }}
   />
-{/if}
-
-{#if showRebaseModal}
+{:else if graphModal?.kind === 'rebase'}
+  {@const m = graphModal}
   <RebaseBranchModal
     branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onto={rebaseTarget}
-    onClose={() => { showRebaseModal = false; contextMenuHash = null; }}
-    onRebase={(options) => { showRebaseModal = false; contextMenuHash = null; vscode.postMessage({ type: 'rebase', payload: { onto: rebaseTarget, autostash: options.autostash, pushAfter: options.pushAfter } }); }}
+    onto={m.onto}
+    onClose={() => { closeGraphModal('rebase'); contextMenuHash = null; }}
+    onRebase={(options) => { vscode.postMessage({ type: 'rebase', payload: { onto: m.onto, autostash: options.autostash, pushAfter: options.pushAfter } }); closeGraphModal('rebase'); contextMenuHash = null; }}
   />
-{/if}
-
-{#if cherryPickTargets}
+{:else if graphModal?.kind === 'cherryPick'}
+  {@const m = graphModal}
   <CherryPickModal
-    commits={cherryPickTargets.map(hash => {
+    commits={m.commits.map(hash => {
       const c = commitStore.getCommit(hash);
       return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '', author: c?.author.name, date: c?.author.date };
     })}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onClose={() => { cherryPickTargets = null; contextMenuHash = null; }}
+    onClose={() => { closeGraphModal('cherryPick'); contextMenuHash = null; }}
     onCherryPick={({ noCommit, pushAfter }) => {
       // Snapshot the $state proxy into a plain array — posting the proxy
       // directly throws DataCloneError and the message silently never sends.
-      const commits = [...cherryPickTargets!];
-      cherryPickTargets = null;
+      const commits = [...m.commits];
+      closeGraphModal('cherryPick');
       contextMenuHash = null;
       if (commits.length > 1) {
         uiStore.exitMultiSelect();
@@ -2249,57 +2223,52 @@
       }
     }}
   />
-{/if}
-
-{#if showRevertModal}
-  {@const revertCommit = commitStore.getCommit(revertTarget)}
+{:else if graphModal?.kind === 'revert'}
+  {@const m = graphModal}
+  {@const revertCommit = commitStore.getCommit(m.hash)}
   <RevertModal
-    commit={revertTarget}
+    commit={m.hash}
     subject={revertCommit?.subject}
     author={revertCommit?.author.name}
     date={revertCommit?.author.date}
     branch={branchStore.currentBranch?.name ?? 'current branch'}
-    onClose={() => { showRevertModal = false; contextMenuHash = null; }}
-    onRevert={({ noCommit, pushAfter }) => { showRevertModal = false; contextMenuHash = null; vscode.postMessage({ type: 'revert', payload: { commit: revertTarget, noCommit, pushAfter } }); }}
+    onClose={() => { closeGraphModal('revert'); contextMenuHash = null; }}
+    onRevert={({ noCommit, pushAfter }) => { vscode.postMessage({ type: 'revert', payload: { commit: m.hash, noCommit, pushAfter } }); closeGraphModal('revert'); contextMenuHash = null; }}
   />
-{/if}
-
-{#if autosquashTarget}
+{:else if graphModal?.kind === 'autosquash'}
+  {@const m = graphModal}
   <AutosquashCommitModal
-    mode={autosquashTarget.mode}
-    commit={autosquashTarget.hash}
-    subject={autosquashTarget.subject}
-    message={autosquashTarget.message}
-    onClose={() => { autosquashTarget = null; contextMenuHash = null; }}
+    mode={m.mode}
+    commit={m.hash}
+    subject={m.subject}
+    message={m.message}
+    onClose={() => { closeGraphModal('autosquash'); contextMenuHash = null; }}
     onConfirm={(message) => {
-      const target = autosquashTarget!;
-      autosquashTarget = null;
-      contextMenuHash = null;
-      if (target.mode === 'amend') {
-        vscode.postMessage({ type: 'commitAmendFixup', payload: { commit: target.hash, message: message ?? '' } });
+      if (m.mode === 'amend') {
+        vscode.postMessage({ type: 'commitAmendFixup', payload: { commit: m.hash, message: message ?? '' } });
       } else {
-        vscode.postMessage({ type: target.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: target.hash } });
+        vscode.postMessage({ type: m.mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit: m.hash } });
       }
+      closeGraphModal('autosquash');
+      contextMenuHash = null;
     }}
   />
-{/if}
-
-{#if squashChain}
+{:else if graphModal?.kind === 'squash'}
+  {@const m = graphModal}
   <SquashModal
-    chain={squashChain}
-    base={squashChain[0].parents[0]}
+    chain={m.chain}
+    base={m.chain[0].parents[0]}
     hasPushedCommits={!!branchStore.currentBranch?.upstream
-      && squashChain.some(c => !currentBranchLocalOnly.has(c.hash))}
-    onClose={() => { squashChain = null; uiStore.exitMultiSelect(); contextMenuHash = null; }}
+      && m.chain.some(c => !currentBranchLocalOnly.has(c.hash))}
+    onClose={() => { closeGraphModal('squash'); uiStore.exitMultiSelect(); contextMenuHash = null; }}
   />
-{/if}
-
-{#if showCheckoutCommitModal}
-  {@const commitForHash = commitStore.getCommit(checkoutCommitHash)}
-  {@const linkedBranches = commitForHash && !checkoutCommitDetached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
-  {@const linkedRemoteBranches = commitForHash && !checkoutCommitDetached ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
+{:else if graphModal?.kind === 'checkoutCommit'}
+  {@const m = graphModal}
+  {@const commitForHash = commitStore.getCommit(m.hash)}
+  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
+  {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
   <CheckoutCommitModal
-    hash={checkoutCommitHash}
+    hash={m.hash}
     {linkedBranches}
     {linkedRemoteBranches}
     currentBranch={branchStore.currentBranch?.name}
@@ -2313,37 +2282,33 @@
         doCheckout(ref, false, dirty);
       }
     }}
-    onClose={() => { showCheckoutCommitModal = false; }}
+    onClose={() => { closeGraphModal('checkoutCommit'); }}
   />
-{/if}
-
-{#if showFastForwardModal}
+{:else if graphModal?.kind === 'fastForward'}
+  {@const m = graphModal}
   <FastForwardModal
-    localBranch={fastForwardLocalBranch}
-    remote={fastForwardRemote}
-    isCurrentBranch={fastForwardLocalBranch === branchStore.currentBranch?.name}
-    onClose={() => { showFastForwardModal = false; }}
+    localBranch={m.localBranch}
+    remote={m.remote}
+    isCurrentBranch={m.localBranch === branchStore.currentBranch?.name}
+    onClose={() => { closeGraphModal('fastForward'); }}
     onConfirm={(noCheckout) => {
-      showFastForwardModal = false;
-      const local = fastForwardLocalBranch;
-      const remote = fastForwardRemote;
       // A no-checkout fast-forward leaves the working tree alone, so the dirty
       // (stash/clean) payload is irrelevant there.
       const dp = noCheckout ? {} : { ...pendingCheckoutDirtyPayload };
       pendingCheckoutDirtyPayload = {};
-      vscode.postMessage({ type: 'fastForward', payload: { local, remote, noCheckout, ...dp } });
+      vscode.postMessage({ type: 'fastForward', payload: { local: m.localBranch, remote: m.remote, noCheckout, ...dp } });
+      closeGraphModal('fastForward');
     }}
   />
-{/if}
-
-{#if showWorktreeBlockedModal}
+{:else if graphModal?.kind === 'worktreeBlocked'}
+  {@const m = graphModal}
   <WorktreeBlockedModal
-    branchRef={worktreeBlockedRef}
-    displayPath={worktreeBlockedPath}
-    onClose={() => { showWorktreeBlockedModal = false; }}
+    branchRef={m.ref}
+    displayPath={m.displayPath}
+    onClose={() => { closeGraphModal('worktreeBlocked'); }}
     onOpenInNewWindow={() => {
-      vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path: worktreeBlockedAbsPath } });
-      showWorktreeBlockedModal = false;
+      vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path: m.path } });
+      closeGraphModal('worktreeBlocked');
     }}
   />
 {/if}

@@ -132,12 +132,14 @@ class ModalStore {
   openPushTag(tagName: string, remote = 'origin') { this.pushTag = { show: true, tagName, remote }; }
   closePushTag() { this.pushTag = { show: false, tagName: '', remote: 'origin' }; }
 
-  // ── Interactive Rebase ──
-  // Rendered locally by CommitGraph (props live there, not here). This flag only
-  // tracks open/closed so anyOpen — and the graph's ↑/↓ nav guard — sees it.
-  interactiveRebase = $state({ show: false });
-  openInteractiveRebase() { this.interactiveRebase = { show: true }; }
-  closeInteractiveRebase() { this.interactiveRebase = { show: false }; }
+  // ── Graph modals ──
+  // CommitGraph renders its own modals (reset, revert, cherry-pick, interactive
+  // rebase, ...; their props live there). This flag only tracks whether one is
+  // open, so anyOpen (and the graph's ↑/↓ nav guard) sees it.
+  graphModal = $state({ show: false });
+  setGraphModalOpen(open: boolean) {
+    if (this.graphModal.show !== open) this.graphModal = { show: open };
+  }
 
   // ── Drag rebase/merge (shared by graph drop and toolbar Lean Branching) ──
   // Clean tree → post the op immediately. Dirty tree → stash the pending op so
@@ -163,7 +165,7 @@ class ModalStore {
     'deleteBranch', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
-    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'interactiveRebase', 'manageRemotes',
+    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'graphModal', 'manageRemotes',
     'userDetails',
   ] as const;
 
@@ -242,7 +244,6 @@ class ModalStore {
     this.closeFlowStart();
     this.closeFlowFinish();
     this.closePushTag();
-    this.closeInteractiveRebase();
     this.closeManageRemotes();
     this.closeUserDetails();
     this.closeDragAction();
