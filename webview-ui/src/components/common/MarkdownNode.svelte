@@ -5,6 +5,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import Self from './MarkdownNode.svelte';
+  import { decodeMarkedText } from '../../lib/utils/html';
 
   const { tokens }: { tokens: Token[] } = $props();
   const vscode = getVsCodeApi();
@@ -23,16 +24,6 @@
   // ever carry a real href.
   function safeHref(href: string): string | undefined {
     return /^https?:\/\//i.test(href) ? href : undefined;
-  }
-
-  // Marked escapes display text for insertion into an HTML string. This
-  // renderer uses Svelte text nodes instead, so reverse exactly that one
-  // escaping pass; Svelte still keeps the resulting text inert in the DOM.
-  const MARKED_ENTITIES: Record<string, string> = {
-    '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'",
-  };
-  function decodeMarkedText(text: string): string {
-    return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => MARKED_ENTITIES[entity]);
   }
 
   // `<https://...>` autolinks are the one link form whose href marked also

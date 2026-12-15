@@ -1,16 +1,10 @@
 import { en } from './en';
 import { ko } from './ko';
 import { zh } from './zh';
+import { escapeHtml } from '../utils/html';
 
 const dictionaries: Record<string, Record<string, string>> = { en, ko, zh };
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-}
 
 class I18n {
   locale = $state('en');

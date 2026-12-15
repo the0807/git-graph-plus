@@ -38,6 +38,7 @@
   import FileIcon from '../common/FileIcon.svelte';
   import Markdown from '../common/Markdown.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
+  import { trackDrag } from '../../lib/utils/drag';
 
   interface Props {
     commit?: Commit;
@@ -202,9 +203,8 @@
   const canReverseInThisView = $derived(!!commit && stashIndex === null);
 
   let filesPanelWidth = $state(300);
-  let isResizing = $state(false);
-  let resizeStartX = 0;
-  let resizeStartWidth = 0;
+  // Ends the files-panel resize drag; set while one is in progress.
+  let endResize = $state<(() => void) | null>(null);
   // svelte-ignore state_referenced_locally
   let activeTab = $state<'commit' | 'changes'>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
   let uncommittedTab = $state<'staged' | 'unstaged'>('staged');
@@ -236,28 +236,10 @@
   });
 
   function startResize(e: MouseEvent) {
-    isResizing = true;
-    resizeStartX = e.clientX;
-    resizeStartWidth = filesPanelWidth;
-    document.addEventListener('mousemove', onResizeMove);
-    document.addEventListener('mouseup', stopResize);
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'col-resize';
-  }
-
-  function onResizeMove(e: MouseEvent) {
-    if (!isResizing) return;
-    const delta = e.clientX - resizeStartX;
-    filesPanelWidth = Math.min(480, Math.max(120, resizeStartWidth + delta));
-  }
-
-  function stopResize() {
-    if (!isResizing) return;
-    isResizing = false;
-    document.removeEventListener('mousemove', onResizeMove);
-    document.removeEventListener('mouseup', stopResize);
-    document.body.style.userSelect = '';
-    document.body.style.cursor = '';
+    const startWidth = filesPanelWidth;
+    endResize = trackDrag(e, (dx) => {
+      filesPanelWidth = Math.min(480, Math.max(120, startWidth + dx));
+    }, { cursor: 'col-resize', onEnd: () => { endResize = null; } });
   }
 
   // A click on the already-open file collapses its inline diff, but the first
@@ -282,10 +264,7 @@
 
   onDestroy(() => {
     cancelPendingCollapse();
-    document.removeEventListener('mousemove', onResizeMove);
-    document.removeEventListener('mouseup', stopResize);
-    document.body.style.userSelect = '';
-    document.body.style.cursor = '';
+    endResize?.();
     // A hover-preview timer may still be pending when the panel closes; without
     // this it fires post-unmount and posts a now-pointless getCommitData.
     if (previewTimeout) clearTimeout(previewTimeout);
@@ -1443,7 +1422,7 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="resize-handle"
-        class:resizing={isResizing}
+        class:resizing={endResize !== null}
         onmousedown={startResize}
       ></div>
 

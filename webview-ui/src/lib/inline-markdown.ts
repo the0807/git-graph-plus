@@ -1,4 +1,5 @@
 import { marked, type Token, type Tokens } from 'marked';
+import { decodeMarkedText } from './utils/html';
 
 /**
  * Inline Markdown for single-line commit subjects in the graph (issue #133).
@@ -26,15 +27,6 @@ function pushAll(out: InlineNode[], nodes: InlineNode[]): void {
   }
 }
 
-// Marked escapes text for HTML output; we render Svelte text nodes instead,
-// so undo exactly that one escaping pass.
-const MARKED_ENTITIES: Record<string, string> = {
-  '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'",
-};
-function decode(text: string): string {
-  return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => MARKED_ENTITIES[entity]);
-}
-
 function pushText(out: InlineNode[], text: string): void {
   if (!text) return;
   const last = out[out.length - 1];
@@ -55,21 +47,21 @@ function convert(tokens: Token[]): InlineNode[] {
         break;
       }
       case 'codespan':
-        out.push({ type: 'code', text: decode((tok as Tokens.Codespan).text) });
+        out.push({ type: 'code', text: decodeMarkedText((tok as Tokens.Codespan).text) });
         break;
       case 'text': {
         const txt = tok as Tokens.Text;
         if (txt.tokens && txt.tokens.length > 0) {
           pushAll(out, convert(txt.tokens));
         } else {
-          pushText(out, decode(txt.text));
+          pushText(out, decodeMarkedText(txt.text));
         }
         break;
       }
       case 'link': {
         const l = tok as Tokens.Link;
         // `<https://...>` autolinks are the one form whose href marked escapes.
-        const href = l.raw.startsWith('<') ? decode(l.href) : l.href;
+        const href = l.raw.startsWith('<') ? decodeMarkedText(l.href) : l.href;
         const children = convert(l.tokens);
         if (isHttpUrl(href)) out.push({ type: 'link', href, children: children.length > 0 ? children : [{ type: 'text', text: href }] });
         else pushAll(out, children);
@@ -77,13 +69,13 @@ function convert(tokens: Token[]): InlineNode[] {
       }
       case 'image': {
         const img = tok as Tokens.Image;
-        const label = img.text ? decode(img.text) : img.href;
+        const label = img.text ? decodeMarkedText(img.text) : img.href;
         if (isHttpUrl(img.href)) out.push({ type: 'link', href: img.href, children: [{ type: 'text', text: label }] });
         else pushText(out, label);
         break;
       }
       case 'escape':
-        pushText(out, decode((tok as Tokens.Escape).text));
+        pushText(out, decodeMarkedText((tok as Tokens.Escape).text));
         break;
       default:
         pushText(out, (tok as { raw: string }).raw);

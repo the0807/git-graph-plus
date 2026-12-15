@@ -1,4 +1,5 @@
 import type { GrammarState, HighlighterCore, RegexEngine, ThemedToken, TokensResult, LanguageRegistration } from 'shiki';
+import { escapeHtml } from './html';
 
 /** Mirrors src/utils/color-theme.ts SyntaxTheme. */
 export interface SyntaxTheme {
@@ -291,14 +292,6 @@ export function activeShikiTheme(): 'dark-plus' | 'light-plus' {
     : 'dark-plus';
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 function tokensToHtml(tokens: ThemedToken[] | undefined, fallback: string): string {
   if (!tokens) return escapeHtml(fallback);
   return tokens
@@ -407,4 +400,3 @@ export async function highlightLine(content: string, lang: string): Promise<stri
   }
 }
 
-export { escapeHtml };

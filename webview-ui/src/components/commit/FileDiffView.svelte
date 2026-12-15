@@ -12,8 +12,8 @@
     ensureFileLanguage,
     ensureSyntaxTheme,
     activeShikiTheme,
-    escapeHtml,
   } from '../../lib/utils/highlighter';
+  import { escapeHtml } from '../../lib/utils/html';
   import { requestGrammar } from '../../lib/utils/grammar-request';
   import { syntaxStore } from '../../lib/stores/syntax.svelte';
   import ImageDiff from '../common/ImageDiff.svelte';

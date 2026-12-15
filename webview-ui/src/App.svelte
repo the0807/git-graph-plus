@@ -61,6 +61,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { fileIconStore } from './lib/stores/fileIcons.svelte';
   import { syntaxStore } from './lib/stores/syntax.svelte';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
+  import { trackDrag } from './lib/utils/drag';
 
   // Banners slide in and out, unless the OS asks for reduced motion.
   const bannerSlideMs = $derived(prefersReducedMotion.current ? 0 : 150);
@@ -570,27 +571,18 @@ import AmendModal from './components/modals/AmendModal.svelte';
   function startResize(e: MouseEvent) {
     e.preventDefault();
     resizing = true;
-    const startY = e.clientY;
     const startRatio = uiStore.bottomPanelRatio;
     const container = (e.currentTarget as HTMLElement).parentElement;
     const containerHeight = container?.clientHeight || window.innerHeight;
-
-    function onMouseMove(e: MouseEvent) {
-      const delta = startY - e.clientY;
-      const nextRatio = startRatio + delta / containerHeight;
+    resizeCleanup = trackDrag(e, (_dx, dy) => {
+      const nextRatio = startRatio - dy / containerHeight;
       uiStore.bottomPanelRatio = Math.max(BOTTOM_PANEL_MIN_RATIO, Math.min(BOTTOM_PANEL_MAX_RATIO, nextRatio));
-    }
-
-    function onMouseUp() {
-      resizing = false;
-      resizeCleanup = null;
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    }
-
-    resizeCleanup = onMouseUp;
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    }, {
+      onEnd: () => {
+        resizing = false;
+        resizeCleanup = null;
+      },
+    });
   }
 
   onDestroy(() => { resizeCleanup?.(); });
