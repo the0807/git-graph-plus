@@ -10,6 +10,10 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { mapLimit } from '../utils/map-limit';
 import { parseRemoteHost } from './commit-link-rules';
 import { isCredentialFailure } from './git-error-formatter';
+import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from './git-parser';
+import { buildReversePatch } from './patch-builder';
+import { markUnreachable } from './reachability';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, ConflictPrediction } from './types';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -33,11 +37,6 @@ const DIFF_CONTENT_CONCURRENCY = 8;
 /** How long {@link GitService.lfsLocks} stays quiet after the lock server
  *  failed (e.g. a host without the LFS locking API) before asking again. */
 export const LFS_LOCKS_RETRY_MS = 30 * 60 * 1000;
-import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from './git-parser';
-import { buildReversePatch } from './patch-builder';
-import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, ConflictPrediction } from './types';
-
 type FileContentSource =
   | { kind: 'empty' }
   | { kind: 'ref'; ref: string }
@@ -68,6 +67,16 @@ export type CommitGraphResult =
   | 'disabled-by-config'
   | 'managed-chain'
   | 'failed';
+
+/** ASCII control characters (NUL, newline, ESC, DEL, ...). */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
+
+/** Whether a user-supplied value carries control characters, which never
+ *  belong in a ref, URL, config value or search term passed to git. */
+function hasControlChars(value: string): boolean {
+  return CONTROL_CHARS_RE.test(value);
+}
 
 export class GitError extends Error {
   constructor(
@@ -2101,8 +2110,7 @@ export class GitService {
     if (url.startsWith('-')) {
       throw new GitError(`Remote URL must not start with '-': ${url}`, null, []);
     }
-    // eslint-disable-next-line no-control-regex
-    if (/[\x00-\x1f\x7f]/.test(url)) {
+    if (hasControlChars(url)) {
       throw new GitError('Remote URL contains control characters', null, []);
     }
     const helper = url.match(/^([A-Za-z0-9][A-Za-z0-9+.-]*)::/);
@@ -2212,8 +2220,7 @@ export class GitService {
     if (value.startsWith('-')) {
       throw new GitError(`${key} must not start with '-'`, null, []);
     }
-    // eslint-disable-next-line no-control-regex
-    if (/[\x00-\x1f\x7f]/.test(value)) {
+    if (hasControlChars(value)) {
       throw new GitError(`${key} contains control characters`, null, []);
     }
   }
@@ -2417,7 +2424,7 @@ export class GitService {
     if (base !== null) this.assertSafeRef(base, 'log');
     const args = [
       'log',
-      '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      `--format=${GitService.BASE_LOG_FORMAT}`,
       '--decorate=full',
       '--topo-order',
       '--reverse',
@@ -2717,16 +2724,13 @@ export class GitService {
     const reject = (v: string) => { throw new GitError(`Invalid search input: ${v}`, null, ['log']); };
     // Reject ASCII control chars (newline, CR, NUL, etc.). Spaces and printable
     // punctuation are legitimate in user queries.
-    // eslint-disable-next-line no-control-regex
-    const hasControl = (v: string) => /[\x00-\x1f\x7f]/.test(v);
-    if (query && hasControl(query)) reject(query);
-    if (options?.author && hasControl(options.author)) reject(options.author);
-    if (options?.after && hasControl(options.after)) reject(options.after);
-    if (options?.before && hasControl(options.before)) reject(options.before);
+    for (const v of [query, options?.author, options?.after, options?.before]) {
+      if (v && hasControlChars(v)) reject(v);
+    }
 
     const args = [
       'log',
-      '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      `--format=${GitService.BASE_LOG_FORMAT}`,
       '--decorate=full',
       '--all',
       '--topo-order',
@@ -2759,7 +2763,7 @@ export class GitService {
     this.assertSafePath(filePath, 'log');
     const args = [
       'log',
-      '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
+      `--format=${GitService.BASE_LOG_FORMAT}`,
       '--decorate=full',
       '--all',
       `--max-count=${limit}`,
@@ -2776,7 +2780,7 @@ export class GitService {
       this.assertSafeRef(hash, 'log');
       const args = [
         'log',
-        '--format=%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b',
+        `--format=${GitService.BASE_LOG_FORMAT}`,
         '--decorate=full',
         '-1',
         hash,
