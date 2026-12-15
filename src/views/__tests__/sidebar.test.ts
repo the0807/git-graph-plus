@@ -1,0 +1,125 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// Sidebar owns the five tree views; the providers are stubbed so this tests
+// only its own work: descriptions, refresh of visible views, stale hidden
+// views, and the debounced/queued refresh.
+const H = vi.hoisted(() => ({
+  views: [] as Array<{
+    id: string;
+    description: string;
+    message: string | undefined;
+    visible: boolean;
+    fireVisibility(visible: boolean): void;
+    reveal: ReturnType<typeof vi.fn>;
+  }>,
+  providers: [] as Array<{ refresh: ReturnType<typeof vi.fn>; setGitService: ReturnType<typeof vi.fn> }>,
+}));
+
+vi.mock('vscode', () => ({
+  window: {
+    createTreeView: (id: string) => {
+      let listener: (e: { visible: boolean }) => void = () => {};
+      const view = {
+        id,
+        description: '',
+        message: undefined,
+        visible: true,
+        reveal: vi.fn(async () => {}),
+        onDidChangeVisibility: (cb: typeof listener) => { listener = cb; return { dispose() {} }; },
+        fireVisibility(visible: boolean) { view.visible = visible; listener({ visible }); },
+        dispose() {},
+      };
+      H.views.push(view);
+      return view;
+    },
+  },
+}));
+
+function stubProvider() {
+  return class {
+    refresh = vi.fn(async () => {});
+    setGitService = vi.fn();
+    prefetch = vi.fn(async () => {});
+    getCurrentItem = () => null;
+    dispose() {}
+    constructor() { H.providers.push(this); }
+  };
+}
+vi.mock('../branches-view', () => ({ BranchesViewProvider: stubProvider() }));
+vi.mock('../remotes-view', () => ({ RemotesViewProvider: stubProvider() }));
+vi.mock('../tags-view', () => ({ TagsViewProvider: stubProvider() }));
+vi.mock('../stashes-view', () => ({ StashesViewProvider: stubProvider() }));
+vi.mock('../worktrees-view', () => ({ WorktreesViewProvider: stubProvider() }));
+
+import { Sidebar } from '../sidebar';
+import type { GitService } from '../../git/git-service';
+
+const svc = {} as GitService;
+
+beforeEach(() => {
+  H.views = [];
+  H.providers = [];
+});
+
+describe('Sidebar', () => {
+  it('creates the five views, described by the repo folder name', () => {
+    const sidebar = new Sidebar(svc, '/work/my-repo');
+    expect(H.views.map(v => v.id)).toEqual([
+      'gitGraphPlus.branches', 'gitGraphPlus.remotes', 'gitGraphPlus.tags', 'gitGraphPlus.stashes', 'gitGraphPlus.worktrees',
+    ]);
+    expect(H.views.every(v => v.description === 'my-repo')).toBe(true);
+
+    const other = {} as GitService;
+    sidebar.setRepo(other, '/work/other');
+    expect(H.views.every(v => v.description === 'other')).toBe(true);
+    expect(H.providers.every(p => p.setGitService.mock.calls[0][0] === other)).toBe(true);
+  });
+
+  it('refreshes visible views now and a hidden one when it is shown', async () => {
+    const sidebar = new Sidebar(svc, '/repo');
+    H.views[2].visible = false;
+    await sidebar.refresh();
+    expect(H.providers.map(p => p.refresh.mock.calls.length)).toEqual([1, 1, 0, 1, 1]);
+
+    H.views[2].fireVisibility(true);
+    expect(H.providers[2].refresh).toHaveBeenCalledTimes(1);
+    // Shown again without a change in between: nothing to refresh.
+    H.views[2].fireVisibility(true);
+    expect(H.providers[2].refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs a refresh requested mid-refresh once more afterwards', async () => {
+    const sidebar = new Sidebar(svc, '/repo');
+    let release!: () => void;
+    H.providers[0].refresh.mockImplementationOnce(() => new Promise<void>(r => { release = r; }));
+    const first = sidebar.refresh();
+    void sidebar.refresh();
+    void sidebar.refresh();
+    release();
+    await first;
+    await vi.waitFor(() => expect(H.providers[1].refresh).toHaveBeenCalledTimes(2));
+  });
+
+  describe('scheduleRefresh', () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('coalesces requests within the debounce window', async () => {
+      const sidebar = new Sidebar(svc, '/repo');
+      sidebar.scheduleRefresh();
+      sidebar.scheduleRefresh();
+      await vi.advanceTimersByTimeAsync(299);
+      expect(H.providers[0].refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(H.providers[0].refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a pending refresh on dispose', async () => {
+      const sidebar = new Sidebar(svc, '/repo');
+      sidebar.scheduleRefresh();
+      sidebar.dispose();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(H.providers[0].refresh).not.toHaveBeenCalled();
+    });
+  });
+});
