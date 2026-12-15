@@ -10,7 +10,7 @@
   import { commitStore } from './lib/stores/commits.svelte';
   import { branchStore } from './lib/stores/branches.svelte';
   import { uiStore, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
-  import { t } from './lib/i18n/index.svelte';
+  import { t, type I18nKey } from './lib/i18n/index.svelte';
   import CommitGraph from './components/graph/CommitGraph.svelte';
   import BottomPanel from './components/layout/BottomPanel.svelte';
   import Toolbar from './components/layout/Toolbar.svelte';
@@ -88,7 +88,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict
   // or an error) instead of assuming success on click.
-  const CONFLICT_OP_KEYS: Record<string, string> = {
+  const CONFLICT_OP_KEYS: Record<string, I18nKey> = {
     merge: 'conflict.op.merge',
     rebase: 'conflict.op.rebase',
     revert: 'conflict.op.revert',

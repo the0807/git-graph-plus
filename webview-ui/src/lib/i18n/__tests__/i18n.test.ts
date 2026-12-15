@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { i18n, t, initLocaleFromDocument } from '../index.svelte';
+import { i18n, t, initLocaleFromDocument, type I18nKey } from '../index.svelte';
 
 describe('I18n', () => {
   beforeEach(() => {
@@ -7,7 +7,7 @@ describe('I18n', () => {
   });
 
   it('returns the key itself when not found in any dictionary', () => {
-    expect(t('does.not.exist.anywhere')).toBe('does.not.exist.anywhere');
+    expect(t('does.not.exist.anywhere' as I18nKey)).toBe('does.not.exist.anywhere');
   });
 
   it('falls back to en when key missing in selected locale', () => {

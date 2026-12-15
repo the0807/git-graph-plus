@@ -4,7 +4,7 @@ import FlowStartModal from '../FlowStartModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 
 const baseProps = {
-  flowType: 'feature',
+  flowType: 'feature' as const,
   prefix: 'feature/',
   baseBranch: 'develop',
   onClose: vi.fn(),

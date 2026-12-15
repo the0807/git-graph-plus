@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { en } from '../en';
+import { en, type I18nKey } from '../en';
 import { ko } from '../ko';
 import { zh } from '../zh';
 
@@ -9,7 +9,7 @@ import { zh } from '../zh';
 // dropped). These checks catch drift the moment a contributor adds a string
 // to one file but forgets the others.
 
-const enKeys = new Set(Object.keys(en));
+const enKeys = new Set(Object.keys(en) as I18nKey[]);
 const koKeys = new Set(Object.keys(ko));
 const zhKeys = new Set(Object.keys(zh));
 

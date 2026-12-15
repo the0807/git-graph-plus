@@ -1,11 +1,12 @@
 <script lang="ts">
+  import type { FlowType } from '../../lib/types';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
 
   interface Props {
-    flowType: string;
+    flowType: FlowType;
     prefix: string;
     baseBranch: string;
     onClose: () => void;
@@ -18,8 +19,8 @@
 
   onMount(() => { nameInput?.focus(); });
 
-  const titleKey = $derived(`flow.start.${flowType}.title`);
-  const descKey = $derived(`flow.start.${flowType}.desc`);
+  const titleKey = $derived(`flow.start.${flowType}.title` as const);
+  const descKey = $derived(`flow.start.${flowType}.desc` as const);
 
   function handleSubmit() {
     if (name.trim()) {

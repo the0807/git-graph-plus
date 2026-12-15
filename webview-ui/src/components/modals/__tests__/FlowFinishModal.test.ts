@@ -14,7 +14,7 @@ const config: FlowConfig = {
 };
 
 const baseProps = {
-  flowType: 'feature',
+  flowType: 'feature' as const,
   branchName: 'feature/login',
   config,
   onClose: vi.fn(),

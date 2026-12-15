@@ -1,3 +1,4 @@
+import type { I18nKey } from '../i18n/en';
 import { shortHash } from './hash-abbrev.svelte';
 
 /** True when `ref` looks like an (abbreviated or full) commit hash: 7-40 hex
@@ -27,7 +28,7 @@ export function shortenRef(ref: string): string {
  *  - Cannot be exactly `@`
  *  - Per slash-separated component: non-empty, cannot start with `.`, cannot end with `.lock`
  */
-export function validateGitRefName(name: string): string | null {
+export function validateGitRefName(name: string): I18nKey | null {
   if (!name || name.length === 0) { return 'gitRef.empty'; }
   if (name === '@') { return 'gitRef.atOnly'; }
   // eslint-disable-next-line no-control-regex

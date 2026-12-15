@@ -1,14 +1,16 @@
-import { en } from './en';
+import { en, type I18nKey } from './en';
 import { ko } from './ko';
 import { zh } from './zh';
 import { escapeHtml } from '../utils/html';
 
-const dictionaries: Record<string, Record<string, string>> = { en, ko, zh };
+export type { I18nKey };
+
+const dictionaries: Record<string, Record<I18nKey, string>> = { en, ko, zh };
 
 
 class I18n {
   locale = $state('en');
-  private dict = $state<Record<string, string>>(en);
+  private dict = $state<Record<I18nKey, string>>(en);
 
   setLocale(loc: string) {
     // Extract language code from locale string (e.g., 'ko-KR' -> 'ko')
@@ -17,7 +19,7 @@ class I18n {
     this.dict = dictionaries[lang] ?? en;
   }
 
-  t(key: string, params?: Record<string, string | number>): string {
+  t(key: I18nKey, params?: Record<string, string | number>): string {
     let str = this.dict[key] ?? en[key] ?? key;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
@@ -33,7 +35,7 @@ class I18n {
 
 export const i18n = new I18n();
 
-export function t(key: string, params?: Record<string, string | number>): string {
+export function t(key: I18nKey, params?: Record<string, string | number>): string {
   return i18n.t(key, params);
 }
 

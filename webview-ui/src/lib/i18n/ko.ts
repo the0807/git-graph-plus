@@ -1,4 +1,6 @@
-export const ko: Record<string, string> = {
+import type { I18nKey } from './en';
+
+export const ko: Record<I18nKey, string> = {
   // Toolbar
   'toolbar.history': 'Graph',
   'toolbar.log': 'Reflog',

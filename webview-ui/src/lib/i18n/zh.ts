@@ -1,4 +1,6 @@
-export const zh: Record<string, string> = {
+import type { I18nKey } from './en';
+
+export const zh: Record<I18nKey, string> = {
   // Toolbar
   'toolbar.history': 'Graph',
   'toolbar.log': 'Reflog',

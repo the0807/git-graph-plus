@@ -2,10 +2,10 @@
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import type { FlowConfig } from '../../lib/types';
+  import type { FlowConfig, FlowType } from '../../lib/types';
 
   interface Props {
-    flowType: string;
+    flowType: FlowType;
     branchName: string;
     config: FlowConfig;
     onClose: () => void;
@@ -14,7 +14,7 @@
 
   let { flowType, branchName, config, onClose, onFinish }: Props = $props();
 
-  const titleKey = $derived(`flow.finish.${flowType}.title`);
+  const titleKey = $derived(`flow.finish.${flowType}.title` as const);
 
   const tagName = $derived.by(() => {
     const prefixMap: Record<string, string> = {

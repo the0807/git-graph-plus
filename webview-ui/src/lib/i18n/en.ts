@@ -1,4 +1,4 @@
-export const en: Record<string, string> = {
+export const en = {
   // Toolbar
   'toolbar.history': 'Graph',
   'toolbar.log': 'Reflog',
@@ -678,4 +678,7 @@ export const en: Record<string, string> = {
   'userDetails.removeLocal': 'Remove from repository',
   'userDetails.removeGlobal': 'Remove global',
   'userDetails.confirmRemove': 'Remove?',
-};
+} satisfies Record<string, string>;
+
+/** A key of the webview string table. */
+export type I18nKey = keyof typeof en;
