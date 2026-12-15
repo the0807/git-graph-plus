@@ -662,6 +662,25 @@ export class MainPanel {
     MainPanel.createOrShow(extensionUri, repoPath);
   }
 
+  /**
+   * The remote a failed network op talked to, for picking the SSH/HTTPS auth
+   * hint: the one the message named, else the current branch's upstream remote
+   * (what a bare fetch/pull/push uses), else origin.
+   */
+  private async remoteOfFailedOp(message: WebviewMessage): Promise<string> {
+    const payload = 'payload' in message ? message.payload as { remote?: unknown } | undefined : undefined;
+    if (typeof payload?.remote === 'string' && payload.remote) return payload.remote;
+    try {
+      const [branches, remotes] = await Promise.all([this.gitService.branches(), this.gitService.remotes()]);
+      const upstream = branches.find(b => b.current && !b.remote)?.upstream;
+      if (upstream) {
+        const { remote } = splitUpstreamRef(upstream, remotes.map(r => r.name));
+        if (remote) return remote;
+      }
+    } catch { /* fall back to origin */ }
+    return 'origin';
+  }
+
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
   private async abbrev(ref: string): Promise<string> {
@@ -2127,7 +2146,7 @@ export class MainPanel {
       if (err instanceof GitError && isAuthFailure(err.stderr)) {
         let remoteUrl = '';
         try {
-          remoteUrl = await this.gitService.getRemoteUrl('origin');
+          remoteUrl = await this.gitService.getRemoteUrl(await this.remoteOfFailedOp(message));
         } catch { /* ignore */ }
 
         const transport = transportFromRemoteUrl(remoteUrl);

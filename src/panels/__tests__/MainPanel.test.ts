@@ -647,6 +647,20 @@ describe('MainPanel error handling', () => {
     expect(postedOfType('error').length).toBeGreaterThan(0);
   });
 
+  it('picks the auth hint from the remote the failed op named, not origin', async () => {
+    H.git.fetch.mockRejectedValue(new GitError('fatal: Authentication failed for x', 128, ['fetch']));
+    await dispatch({ type: 'fetch', payload: { remote: 'upstream' } });
+    expect(H.git.getRemoteUrl).toHaveBeenCalledWith('upstream');
+  });
+
+  it('picks the auth hint from the current branch upstream when no remote is named', async () => {
+    H.git.pull.mockRejectedValue(new GitError('fatal: Authentication failed for x', 128, ['pull']));
+    H.git.branches.mockResolvedValue([{ name: 'main', current: true, upstream: 'fork/main', ahead: 0, behind: 0, hash: 'h' }]);
+    H.git.remotes.mockResolvedValue([{ name: 'origin' }, { name: 'fork' }]);
+    await dispatch({ type: 'pull', payload: {} });
+    expect(H.git.getRemoteUrl).toHaveBeenCalledWith('fork');
+  });
+
   it('posts conflictData when a failing mutation leaves conflicted files', async () => {
     H.git.merge.mockRejectedValue(new GitError('CONFLICT', 1, ['merge']));
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
