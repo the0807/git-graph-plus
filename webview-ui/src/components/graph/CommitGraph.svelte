@@ -247,6 +247,8 @@
     requestDirtyState().then(dirty => {
       if (dirty) { openCheckoutCommitModal(hash, true); }
       else       { vscode.postMessage({ type: 'checkout', payload: { ref: hash, pullAfter: false } }); }
+    // No dirty-state reply within the timeout (host busy or panel closing):
+    // checking out without knowing could lose changes, so do nothing.
     }).catch(() => {});
   }
 
@@ -295,6 +297,7 @@
       } else {
         vscode.postMessage({ type: 'checkout', payload: { ref, pullAfter } });
       }
+    // No dirty-state reply: do nothing rather than check out blind (see above).
     }).catch(() => {});
   }
 
@@ -310,6 +313,7 @@
       // No local branch → check dirty, then show create modal
       requestDirtyState()
         .then(dirty => modalStore.openCheckoutRemote(remoteName, branchName, dirty))
+        // No dirty-state reply: do nothing rather than check out blind (see above).
         .catch(() => {});
     }
   }

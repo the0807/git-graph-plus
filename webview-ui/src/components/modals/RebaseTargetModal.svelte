@@ -32,6 +32,7 @@
   onMount(() => {
     confirmBtn?.focus();
     let cancelled = false;
+    // On timeout the dirty options stay hidden, as for a clean tree.
     requestDirtyState().then(d => { if (!cancelled) dirty = d; }).catch(() => {});
     return () => { cancelled = true; };
   });

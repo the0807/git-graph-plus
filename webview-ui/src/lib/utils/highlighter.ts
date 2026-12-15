@@ -270,6 +270,7 @@ export async function ensureSyntaxTheme(h: HighlighterCore, theme: SyntaxTheme |
 export function warmHighlighterLanguages(langs: string[] = ['vue', 'svelte', 'astro']): void {
   void getHighlighter()
     .then(h => Promise.all(langs.map(lang => ensureLanguage(h, lang))))
+    // Only a warm-up: a language that fails here is loaded again on first use.
     .catch(() => {});
 }
 

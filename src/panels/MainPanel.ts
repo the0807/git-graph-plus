@@ -270,7 +270,7 @@ export class MainPanel {
           this.postTreeSettings();
         }
         if (e.affectsConfiguration('workbench.iconTheme')) {
-          void this.postFileIconTheme().catch(() => {});
+          runInBackground(this.postFileIconTheme(), 'file icon theme load');
         }
         if (e.affectsConfiguration('gitGraphPlus.timeout')) {
           this.gitService.setDefaultTimeout(readTimeoutMs());
@@ -285,7 +285,7 @@ export class MainPanel {
     // Light/high-contrast themes pick different icon variants; resend the kind.
     const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
       this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
-      void this.postSyntaxTheme().catch(() => {});
+      runInBackground(this.postSyntaxTheme(), 'syntax theme load');
     });
     if (colorThemeSub) this.disposables.push(colorThemeSub);
 
@@ -661,8 +661,8 @@ export class MainPanel {
     for (const setting of WEBVIEW_SETTINGS) this.post(setting.message());
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.postTreeSettings();
-    void this.postFileIconTheme().catch(err => console.warn('Git Graph+: file icon theme load failed:', err));
-    void this.postSyntaxTheme().catch(err => console.warn('Git Graph+: syntax theme load failed:', err));
+    runInBackground(this.postFileIconTheme(), 'file icon theme load');
+    runInBackground(this.postSyntaxTheme(), 'syntax theme load');
     void this.postCommitLinkRules();
   }
 
@@ -1104,7 +1104,7 @@ export class MainPanel {
    */
   maybeWriteCommitGraph(): void {
     if (!readAutoWriteCommitGraph()) return;
-    void this.gitService.ensureCommitGraph().catch(() => {});
+    runInBackground(this.gitService.ensureCommitGraph(), 'commit-graph write');
   }
 
   private repoListPending: Promise<void> | null = null;

@@ -141,6 +141,8 @@ export function activate(context: vscode.ExtensionContext) {
           applyGitPath();
         }
       } catch { /* built-in git extension API unavailable */ }
+    // The built-in git extension is disabled or failed to activate: keep our
+    // own git.path resolution and the default environment.
     }).catch(() => {});
   }
 
@@ -223,7 +225,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       RepoDiscoveryService.clearCache();
-      MainPanel.currentPanel?.sendRepoList(true).catch(() => {});
+      runInBackground(MainPanel.currentPanel?.sendRepoList(true), 'repo discovery');
       void sidebar.refresh();
     }),
   );
@@ -293,6 +295,7 @@ export function activate(context: vscode.ExtensionContext) {
           })
         );
       } catch { /* git API unavailable */ }
+    // Without the built-in git extension there is no SCM selection to follow.
     }).catch(() => {});
   }
 

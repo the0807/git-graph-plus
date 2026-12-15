@@ -2410,6 +2410,7 @@ export class GitService {
         });
       });
     } finally {
+      // Best effort: a leftover temp file is harmless and may already be gone.
       await unlink(todoFile).catch(() => {});
     }
   }

@@ -6,6 +6,7 @@ import { RemotesViewProvider } from './remotes-view';
 import { TagsViewProvider } from './tags-view';
 import { StashesViewProvider } from './stashes-view';
 import { WorktreesViewProvider } from './worktrees-view';
+import { runInBackground } from '../utils/background';
 
 interface SidebarProvider extends vscode.Disposable {
   setGitService(gitService: GitService): void;
@@ -137,7 +138,7 @@ export class Sidebar implements vscode.Disposable {
     }
     if (entry.stale) {
       entry.stale = false;
-      entry.provider.refresh().catch(() => {});
+      runInBackground(entry.provider.refresh(), 'sidebar refresh');
     }
   }
 }

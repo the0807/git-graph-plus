@@ -423,6 +423,7 @@
         if (stale()) return;
         highlightedLines = newMap;
       })
+      // Highlighting is cosmetic: on failure the diff stays as plain text.
       .catch(() => {});
     return () => { cancelled = true; };
   });
