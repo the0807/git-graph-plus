@@ -757,81 +757,93 @@ export class MainPanel {
       const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
       await handler(this, message);
     } catch (err: unknown) {
-      const errorMessage = errorMessageOf(err);
+      await this.handleOperationError(err, message);
+    }
+  }
 
-      // Detect non-git-repo errors early to avoid unnecessary follow-up git calls
-      if (err instanceof GitError && /not a git repository/.test(err.stderr)) {
-        this.post({ type: 'notGitRepo' });
-        return;
-      }
+  /** Report a failed message handler: a non-repo, an auth failure (with a
+   *  hint), a merge/rebase conflict (opens the conflict UI) or a plain error. */
+  private async handleOperationError(err: unknown, message: WebviewMessage): Promise<void> {
+    const errorMessage = errorMessageOf(err);
 
-      // Detect authentication errors and show a helpful message
-      if (err instanceof GitError && isAuthFailure(err.stderr)) {
-        let remoteUrl = '';
-        try {
-          remoteUrl = await this.gitService.getRemoteUrl(await this.remoteOfFailedOp(message));
-        } catch { /* ignore */ }
+    // Detect non-git-repo errors early to avoid unnecessary follow-up git calls
+    if (err instanceof GitError && /not a git repository/.test(err.stderr)) {
+      this.post({ type: 'notGitRepo' });
+      return;
+    }
 
-        const transport = transportFromRemoteUrl(remoteUrl);
+    // Authentication failures get a hint for the remote's transport.
+    if (err instanceof GitError && isAuthFailure(err.stderr)) {
+      await this.showAuthFailure(err, message);
+      return;
+    }
 
-        let msg: string;
-        let hint: string;
-        if (transport === 'ssh') {
-          msg = t('authFailedSsh');
-          hint = 'ssh-add ~/.ssh/id_ed25519  (or your key path)';
-        } else if (transport === 'https') {
-          msg = t('authFailedHttps');
-          hint = 'gh auth login  (or reconfigure your credential helper)';
-        } else {
-          msg = t('authRequired');
-          hint = '';
-        }
-
-        const detail = err.stderr.trim().split('\n')[0];
-        this.post({ type: 'error', payload: { message: msg } });
-
-        const action = await vscode.window.showErrorMessage(
-          `${msg}${hint ? `\n→ ${hint}` : ''}`,
-          { detail, modal: false },
-          t('openTerminal'),
-          t('showError'),
-        );
-        if (action === t('openTerminal')) {
-          vscode.commands.executeCommand('workbench.action.terminal.new');
-        } else if (action === t('showError')) {
-          vscode.window.showErrorMessage(err.stderr.trim());
-        }
-        return;
-      }
-
-      // Check if this is a merge/rebase conflict
-      const conflictFiles = await this.gitService.getConflictFiles();
-      if (conflictFiles.length > 0) {
-        this.allConflictFiles = conflictFiles;
-        const opState = await this.gitService.getOperationState();
-        this.post({
-          type: 'conflictData',
-          payload: { operation: (opState.type === 'squash' ? 'merge' : opState.type) ?? 'merge', files: conflictFiles.map(f => ({ path: f, resolved: false })) },
-        });
-        // If we entered the catch with an existing conflict (e.g. stageFile / refreshConflicts
-        // failed while in a paused merge, or an abort failed), still surface the underlying
-        // error — otherwise the failure is invisible because the conflict UI just re-renders
-        // unchanged.
-        if (message.type === 'stageFile' || message.type === 'refreshConflicts' || message.type === 'abortOperation') {
-          this.post({
-            type: 'error',
-            payload: { message: errorMessage, source: message.type },
-          });
-        }
-        // Focus the Source Control sidebar so the user can resolve conflicts
-        vscode.commands.executeCommand('workbench.view.scm');
-        await this.refreshAll();
-      } else {
+    // Check if this is a merge/rebase conflict
+    const conflictFiles = await this.gitService.getConflictFiles();
+    if (conflictFiles.length > 0) {
+      this.allConflictFiles = conflictFiles;
+      const opState = await this.gitService.getOperationState();
+      this.post({
+        type: 'conflictData',
+        payload: { operation: (opState.type === 'squash' ? 'merge' : opState.type) ?? 'merge', files: conflictFiles.map(f => ({ path: f, resolved: false })) },
+      });
+      // If we entered the catch with an existing conflict (e.g. stageFile / refreshConflicts
+      // failed while in a paused merge, or an abort failed), still surface the underlying
+      // error — otherwise the failure is invisible because the conflict UI just re-renders
+      // unchanged.
+      if (message.type === 'stageFile' || message.type === 'refreshConflicts' || message.type === 'abortOperation') {
         this.post({
           type: 'error',
           payload: { message: errorMessage, source: message.type },
         });
       }
+      // Focus the Source Control sidebar so the user can resolve conflicts
+      vscode.commands.executeCommand('workbench.view.scm');
+      await this.refreshAll();
+    } else {
+      this.post({
+        type: 'error',
+        payload: { message: errorMessage, source: message.type },
+      });
+    }
+  }
+
+  /** Explain an authentication failure with a fix for the remote's transport
+   *  (SSH key or HTTPS credential helper) and offer a terminal. */
+  private async showAuthFailure(err: GitError, message: WebviewMessage): Promise<void> {
+    let remoteUrl = '';
+    try {
+      remoteUrl = await this.gitService.getRemoteUrl(await this.remoteOfFailedOp(message));
+    } catch { /* ignore */ }
+
+    const transport = transportFromRemoteUrl(remoteUrl);
+
+    let msg: string;
+    let hint: string;
+    if (transport === 'ssh') {
+      msg = t('authFailedSsh');
+      hint = 'ssh-add ~/.ssh/id_ed25519  (or your key path)';
+    } else if (transport === 'https') {
+      msg = t('authFailedHttps');
+      hint = 'gh auth login  (or reconfigure your credential helper)';
+    } else {
+      msg = t('authRequired');
+      hint = '';
+    }
+
+    const detail = err.stderr.trim().split('\n')[0];
+    this.post({ type: 'error', payload: { message: msg } });
+
+    const action = await vscode.window.showErrorMessage(
+      `${msg}${hint ? `\n→ ${hint}` : ''}`,
+      { detail, modal: false },
+      t('openTerminal'),
+      t('showError'),
+    );
+    if (action === t('openTerminal')) {
+      vscode.commands.executeCommand('workbench.action.terminal.new');
+    } else if (action === t('showError')) {
+      vscode.window.showErrorMessage(err.stderr.trim());
     }
   }
 
