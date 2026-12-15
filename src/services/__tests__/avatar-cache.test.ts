@@ -76,6 +76,20 @@ describe('AvatarCache', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('downloads at most six avatars at once (#38)', async () => {
+    let active = 0, peak = 0;
+    const fetcher: AvatarFetcher = async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise(r => setTimeout(r, 1));
+      active--;
+      return { data: Buffer.from('x'), contentType: 'image/png' };
+    };
+    const cache = new AvatarCache(null, fetcher);
+    const uris = await Promise.all(Array.from({ length: 20 }, (_, i) => cache.get(`u${i}@example.com`)));
+    expect(uris.every(u => u?.startsWith('data:image/png'))).toBe(true);
+    expect(peak).toBe(6);
+  });
+
   it('persists to disk so a fresh instance avoids the network', async () => {
     const { fetcher: f1, calls: c1 } = makeFetcher();
     const first = new AvatarCache(tmpDir, f1);

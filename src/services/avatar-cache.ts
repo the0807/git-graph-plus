@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as https from 'https';
 import { localAvatar } from './local-avatar';
+import { createLimiter } from '../utils/map-limit';
 
 /** Fetches the raw bytes for an avatar URL. Resolves to `'missing'` when the
  *  server says there is no avatar (404), and to null on any other failure so
@@ -13,6 +14,9 @@ export type AvatarFetcher = (url: string) => Promise<{ data: Buffer; contentType
 const MAX_MEMORY_ENTRIES = 500;
 const FETCH_TIMEOUT_MS = 10000;
 const MAX_AVATAR_BYTES = 256 * 1024; // avatars are tiny; cap to avoid abuse
+// Downloads in flight at once. Scrolling past many authors asks for every
+// avatar on screen; without a cap each one opened its own connection (#38).
+const MAX_CONCURRENT_FETCHES = 6;
 // Cap the on-disk cache so it can't grow without bound across many repos and
 // contributors over time. ~1000 tiny files is a few MB at most.
 const DEFAULT_MAX_DISK_ENTRIES = 1000;
@@ -80,6 +84,7 @@ function normalizeEmail(email: string): string {
 export class AvatarCache {
   private memory = new Map<string, string>(); // key -> data URI
   private inflight = new Map<string, Promise<string | null>>();
+  private fetchSlot = createLimiter(MAX_CONCURRENT_FETCHES);
   private maxDiskEntries: number;
   private ttlMs: number;
 
@@ -134,7 +139,7 @@ export class AvatarCache {
       }
     }
 
-    const res = await this.fetcher(avatarUrl(normEmail));
+    const res = await this.fetchSlot(() => this.fetcher(avatarUrl(normEmail)));
     if (!res) {
       // Refresh failed (e.g. offline). Fall back to the stale copy if we have
       // one so the avatar doesn't disappear; cache it for the session so we

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapLimit } from '../map-limit';
+import { mapLimit, createLimiter } from '../map-limit';
 
 describe('mapLimit', () => {
   it('keeps input order', async () => {
@@ -26,5 +26,28 @@ describe('mapLimit', () => {
 
   it('rejects when a call rejects', async () => {
     await expect(mapLimit([1, 2], 2, async n => { if (n === 2) throw new Error('boom'); return n; })).rejects.toThrow('boom');
+  });
+});
+
+describe('createLimiter', () => {
+  it('never runs more than `limit` calls at once, including calls that arrive later', async () => {
+    const run = createLimiter(2);
+    let active = 0, peak = 0;
+    const task = () => run(async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise(r => setTimeout(r, 1));
+      active--;
+    });
+    const first = Array.from({ length: 5 }, task);
+    await first[0];
+    const late = [task(), task()];
+    await Promise.all([...first, ...late]);
+    expect(peak).toBe(2);
+  });
+
+  it('frees the slot when a call rejects', async () => {
+    const run = createLimiter(1);
+    await expect(run(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    expect(await run(async () => 7)).toBe(7);
   });
 });

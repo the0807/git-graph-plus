@@ -16,3 +16,29 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
   await Promise.all(Array.from({ length: workers }, worker));
   return results;
 }
+
+/**
+ * Runs independent async calls with at most `limit` in flight; the rest wait
+ * in arrival order. For calls that arrive one by one (e.g. per-row avatar
+ * requests) rather than as one list like {@link mapLimit}.
+ */
+export function createLimiter(limit: number): <R>(fn: () => Promise<R>) => Promise<R> {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  // A finished call hands its slot straight to the next waiter instead of
+  // freeing it, so the count never depends on when the waiter resumes.
+  const release = () => {
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
+  };
+  return async <R>(fn: () => Promise<R>): Promise<R> => {
+    if (active >= Math.max(1, limit)) await new Promise<void>(resolve => waiting.push(resolve));
+    else active++;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  };
+}
