@@ -41,7 +41,7 @@ Branches: day-to-day work and all PRs go to `develop`. `main` holds released cod
 - **`git/git-service.ts`**: the central hub (~3.4k lines). Every git command goes through it via `spawn(getGitBinaryPath(), ...)` with explicit argv (never a shell). Network ops (fetch/pull/push) go through `execWithAuthRetry`, which uses a 10-minute timeout and, on an auth failure, asks the injected auth handler (`vscode-git-bridge.ts`) to drive VS Code's credential prompt before retrying once.
 - **`git/git-parser.ts`** parses raw git output; **`git/git-graph-builder.ts`** assigns rails/lines for the graph; **`git/patch-builder.ts`** builds reverse-change and export patches; **`git/git-error-formatter.ts`** turns stderr into user-facing messages.
 - **`panels/MainPanel.ts`**: the WebviewPanel host and message router. `handleMessage` is a large `switch` over `WebviewMessage` types (~120 cases) that calls GitService and posts results back. After a mutating op it usually posts `operationComplete` and calls `refreshAll()`.
-- **`utils/message-bus.ts`**: the typed protocol. `WebviewMessage` (webview -> extension) and `ExtensionMessage` (extension -> webview) are discriminated unions. Adding a message means updating this file, the `MainPanel` switch, and the webview handler (`App.svelte`'s `handleMessage` or the relevant component).
+- **`utils/message-bus.ts`**: the typed protocol. `WebviewMessage` (webview -> extension) and `ExtensionMessage` (extension -> webview) are discriminated unions, type-checked on both sides (`MainPanel.post`, the webview's `postMessage` and its `MessageEvent<ExtensionMessage>` listeners). Adding a message means updating this file, the `MainPanel` switch, and the webview handler (`App.svelte`'s `handleMessage` or the relevant component). Payload types come from `git/types.ts` and `utils/modal-defaults.ts`, which the webview imports directly, so they must not import `vscode`.
 
 ### Refresh model (no own auto-fetch)
 
@@ -56,7 +56,7 @@ Git Graph+ has no fetch timer of its own. Graph/sidebar updates come from `servi
 - Svelte 5 with runes. Shared state lives in `lib/stores/*.svelte.ts` (rune-based modules, not classic Svelte stores).
 - `App.svelte` is the root and the main `message` listener; it routes between the Graph, Reflog and Stats views.
 - The graph is canvas-rendered (`components/graph/`); diffs use Shiki (`lib/utils/highlighter.ts`).
-- `lib/vscode-api.ts` wraps `acquireVsCodeApi()` for typed `postMessage`.
+- `lib/vscode-api.ts` wraps `acquireVsCodeApi()` for typed `postMessage`. A request that waits for a reply (matched by `requestId`) goes through `lib/utils/host-request.ts`.
 
 > Svelte 5 `$state` values are reactive proxies. Passing one directly to `postMessage` throws `DataCloneError` and fails silently. Snapshot it first (`$state.snapshot(...)` or a spread).
 
