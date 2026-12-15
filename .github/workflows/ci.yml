@@ -1,9 +1,12 @@
 name: CI
 
 # Docs-only changes skip CI: they cannot affect type checks, tests or the build.
+# No push trigger on main: it only fast-forwards to develop, so its commits were
+# already checked there, and release.yml re-runs the checks before publishing.
+# PRs against main still run CI before retarget-pr.yml moves them to develop.
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'
