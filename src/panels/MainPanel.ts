@@ -1113,8 +1113,10 @@ export class MainPanel {
     }
 
     // Detect conflict state (from external terminal operations or index changes)
-    const conflictFiles = await this.gitService.getConflictFiles();
-    const opState = await this.gitService.getOperationState();
+    const [conflictFiles, opState] = await Promise.all([
+      this.gitService.getConflictFiles(),
+      this.gitService.getOperationState(),
+    ]);
 
     if (conflictFiles.length > 0 && opState.type) {
       // New or updated conflict (merge/rebase started externally or in-progress)
