@@ -2,7 +2,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { readFile, access } from 'fs/promises';
 import { GitService, GitError } from '../git/git-service';
-import { formatGitError, isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
+import { isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
+import { errorMessageOf } from '../utils/error-message';
 import { splitUpstreamRef } from '../git/git-parser';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readInteractiveRebaseMode, readShowReflogCommits, readShowSignatureStatus, readRenderMarkdownInGraph, readDoubleClickCheckout, readAvatarMode, readDateFormat, readCommitDetailsDefaultTab, readDiffEncoding, readGraphStyle, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readBranchColorsSetting, readGraphColors, readCommitLinkSettings, readLocaleSetting, readModalDefaults } from '../utils/config';
@@ -756,8 +757,7 @@ export class MainPanel {
       const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
       await handler(this, message);
     } catch (err: unknown) {
-      // Use stderr directly for GitError (cleaner than the full "git xxx failed (exit N): ..." message)
-      const errorMessage = err instanceof GitError ? formatGitError(err.stderr) : err instanceof Error ? err.message : String(err);
+      const errorMessage = errorMessageOf(err);
 
       // Detect non-git-repo errors early to avoid unnecessary follow-up git calls
       if (err instanceof GitError && /not a git repository/.test(err.stderr)) {

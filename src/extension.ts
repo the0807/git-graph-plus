@@ -19,6 +19,7 @@ import { openRemoteInBrowser } from './utils/open-remote';
 import { splitUpstreamRef } from './git/git-parser';
 import { initL10n, t } from './utils/l10n';
 import { openStashInMultiDiff } from './utils/stash-multi-diff';
+import { errorMessageOf } from './utils/error-message';
 
 /** `origin/feat/x` → remote `origin`, branch `feat/x`. Uses the remote the
  *  branch list resolved (remote names may contain '/'), else the first segment. */
@@ -58,6 +59,11 @@ export async function showGitNotFound(): Promise<void> {
 }
 
 /** Whether `dir` or one of its ancestors holds a `.git` entry (dir or file). */
+/** Report a failed sidebar operation the way the panel does. */
+function showOpError(err: unknown): void {
+  void vscode.window.showErrorMessage(errorMessageOf(err));
+}
+
 export function isInsideGitCheckout(dir: string): boolean {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     if (existsSync(path.join(d, '.git'))) return true;
@@ -368,6 +374,16 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }
   }
+  /** Run a git operation started from the sidebar: refresh the sidebar and
+   *  the graph after it, show `success` if given, and report a failure. */
+  function runSidebarOp(op: () => Promise<unknown>, success?: string): Promise<void> {
+    return op().then(() => {
+      refreshAll();
+      MainPanel.currentPanel?.postRefresh();
+      if (success) vscode.window.showInformationMessage(success);
+    }, showOpError);
+  }
+
   function refreshAll() {
     if (sidebarRefreshTimer) { clearTimeout(sidebarRefreshTimer); }
     sidebarRefreshTimer = setTimeout(() => {
@@ -513,10 +529,7 @@ export function activate(context: vscode.ExtensionContext) {
       const ref: string | undefined = item?.branch?.name
         ?? (item?.tag?.name ? `refs/tags/${item.tag.name}` : undefined);
       if (ref) {
-        activeGitService.checkout(ref).then(() => {
-          refreshAll();
-          MainPanel.currentPanel?.postRefresh();
-        }).catch(err => vscode.window.showErrorMessage(err.message));
+        void runSidebarOp(() => activeGitService.checkout(ref));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem) => {
@@ -544,10 +557,7 @@ export function activate(context: vscode.ExtensionContext) {
       // back to stash@{0} and apply a stash the user never picked.
       const index = stashItem?.stash?.index;
       if (typeof index !== 'number') return;
-      activeGitService.stashApply(index).then(() => {
-        refreshAll();
-        MainPanel.currentPanel?.postRefresh();
-      }).catch(err => vscode.window.showErrorMessage(err.message));
+      void runSidebarOp(() => activeGitService.stashApply(index));
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem) => {
       const index = stashItem?.stash?.index;
@@ -566,19 +576,11 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('gitGraphPlus.pushTag', (tagItem) => {
       const tagName = tagItem?.tag?.name;
       if (tagName) {
-        activeGitService.pushTag(tagName).then(() => {
-          refreshAll();
-          MainPanel.currentPanel?.postRefresh();
-          vscode.window.showInformationMessage(`Pushed tag ${tagName}`);
-        }).catch(err => vscode.window.showErrorMessage(err.message));
+        void runSidebarOp(() => activeGitService.pushTag(tagName), t('tagPushed', tagName));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.pushAllTags', () => {
-      activeGitService.pushAllTags().then(() => {
-        refreshAll();
-        MainPanel.currentPanel?.postRefresh();
-        vscode.window.showInformationMessage(`Pushed all tags`);
-      }).catch(err => vscode.window.showErrorMessage(err.message));
+      void runSidebarOp(() => activeGitService.pushAllTags(), t('allTagsPushed'));
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteRemoteTag', (tagItem) => {
       const tagName = tagItem?.tag?.name;
@@ -622,7 +624,7 @@ export function activate(context: vscode.ExtensionContext) {
       try {
         await openRemoteInBrowser(activeGitService, name);
       } catch (err) {
-        vscode.window.showErrorMessage((err as Error).message);
+        showOpError(err);
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem) => {
@@ -635,21 +637,10 @@ export function activate(context: vscode.ExtensionContext) {
         removeLabel,
       );
       if (choice !== removeLabel) return;
-      try {
-        await activeGitService.removeRemote(name);
-        refreshAll();
-        MainPanel.currentPanel?.postRefresh();
-        vscode.window.showInformationMessage(t('remoteRemoved', name));
-      } catch (err) {
-        vscode.window.showErrorMessage((err as Error).message);
-      }
+      await runSidebarOp(() => activeGitService.removeRemote(name), t('remoteRemoved', name));
     }),
     vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
-      activeGitService.worktreePrune().then(() => {
-        refreshAll();
-        MainPanel.currentPanel?.postRefresh();
-        vscode.window.showInformationMessage(`Pruned worktrees`);
-      }).catch((err: Error) => vscode.window.showErrorMessage(err.message));
+      void runSidebarOp(() => activeGitService.worktreePrune(), t('worktreesPruned'));
     }),
     // Sidebar branch/remote branch/tag click: show its commit in the graph.
     // Tree data carries abbreviated hashes; resolve the full one so a commit
@@ -676,7 +667,7 @@ export function activate(context: vscode.ExtensionContext) {
       try {
         await openStashInMultiDiff(activeGitService, stash);
       } catch (err) {
-        vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err));
+        showOpError(err);
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch) => {

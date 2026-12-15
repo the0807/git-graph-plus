@@ -77,5 +77,8 @@
   "openTerminal": "Open Terminal",
   "showError": "Show Error",
   "reloadForNewFolder": "Git Graph+: Reload window to activate the extension for the newly opened folder?",
-  "reload": "Reload"
+  "reload": "Reload",
+  "tagPushed": "Pushed tag '{0}'",
+  "allTagsPushed": "Pushed all tags",
+  "worktreesPruned": "Pruned stale worktrees"
 }

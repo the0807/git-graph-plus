@@ -77,5 +77,8 @@
   "openTerminal": "打开终端",
   "showError": "显示错误",
   "reloadForNewFolder": "Git Graph+: 是否重新加载窗口以在新打开的文件夹中激活扩展？",
-  "reload": "重新加载"
+  "reload": "重新加载",
+  "tagPushed": "已推送标签 '{0}'",
+  "allTagsPushed": "已推送所有标签",
+  "worktreesPruned": "已清理失效的工作树"
 }
