@@ -31,6 +31,8 @@ npm run package            # vsce package -> .vsix
 
 CI (`.github/workflows/ci.yml`) runs lint, both type checks, and `vitest run --coverage`. It installs `git-flow` first: without it the Git Flow integration tests auto-skip. Releases are published by `release.yml` when a `v*` tag on `main` is pushed (the `deploy` skill drives this).
 
+Branches: day-to-day work and all PRs go to `develop`. `main` holds released code only and moves at release time by fast-forwarding to `develop`. `retarget-pr.yml` moves a PR opened against `main` to `develop` (see `CONTRIBUTING.md`).
+
 ## Architecture
 
 ### Extension host (`src/`)

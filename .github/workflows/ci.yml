@@ -3,12 +3,12 @@ name: CI
 # Docs-only changes skip CI: they cannot affect type checks, tests or the build.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'

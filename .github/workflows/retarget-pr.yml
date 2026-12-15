@@ -1,0 +1,30 @@
+name: Retarget PR to develop
+
+# Pull requests go to develop; main only receives releases (see CONTRIBUTING.md).
+# GitHub cannot force a PR's base branch, so a PR opened against main is moved
+# to develop here. pull_request_target runs with a token that can edit PRs from
+# forks; this job never checks out or runs the PR's code, so that is safe.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+    branches: [main]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  retarget:
+    # A develop -> main PR in this repo is a release, not a mistake.
+    if: >-
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'develop')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Change base to develop and explain
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api -X PATCH "repos/$REPO/pulls/$PR" -f base=develop
+          gh api "repos/$REPO/issues/$PR/comments" -f body="Thanks for the pull request! Pull requests target the \`develop\` branch, so this one has been retargeted from \`main\` to \`develop\` automatically. If you see conflicts, please rebase your branch onto \`develop\`. See [CONTRIBUTING.md](https://github.com/$REPO/blob/main/CONTRIBUTING.md) for details."

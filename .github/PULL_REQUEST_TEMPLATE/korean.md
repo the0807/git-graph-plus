@@ -1,5 +1,7 @@
 # Pull Request
 
+<!-- PR은 `develop` 브랜치를 대상으로 합니다. CONTRIBUTING.md를 참고해주세요. -->
+
 ## 1. 작업 요약
 
 이번 PR에서 수행한 작업을 간단히 설명해주세요.
@@ -52,8 +54,8 @@ UI 변경이 있는 경우 Before/After 스크린샷을 첨부해주세요.
 ## 7. 체크리스트
 
 - [ ] 새 메시지 타입 추가 시 `message-bus.ts`에 정의 완료
-- [ ] UI 문자열 추가 시 `en.ts`, `ko.ts` 모두 업데이트
-- [ ] Extension 측 문자열 추가 시 `l10n/bundle.l10n.json`, `bundle.l10n.ko.json` 모두 업데이트
+- [ ] UI 문자열 추가 시 `en.ts`, `ko.ts`, `zh.ts` 모두 업데이트
+- [ ] Extension 측 문자열 추가 시 `l10n/bundle.l10n.json`, `bundle.l10n.ko.json`, `bundle.l10n.zh-cn.json` 모두 업데이트
 - [ ] 불필요한 `console.log` 또는 디버그 코드 제거
 
 ## 8. 참고 사항 (선택)
