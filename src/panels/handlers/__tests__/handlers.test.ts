@@ -1,0 +1,282 @@
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { homedir } from 'os';
+import * as path from 'path';
+import { mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+
+// The handlers' own logic (routing between git calls, stash-around-pull,
+// stale-response guards, path checks, toasts) tested against a fake
+// PanelContext. Wiring through MainPanel is covered by MainPanel.test.ts.
+const V = vi.hoisted(() => ({
+  showInformationMessage: vi.fn(),
+  showWarningMessage: vi.fn(),
+  showErrorMessage: vi.fn(),
+  showSaveDialog: vi.fn(async (): Promise<unknown> => undefined),
+  executeCommand: vi.fn(async () => undefined),
+  writeText: vi.fn(async () => undefined),
+  writeFile: vi.fn(async () => undefined),
+}));
+
+vi.mock('vscode', () => ({
+  window: {
+    showInformationMessage: V.showInformationMessage,
+    showWarningMessage: V.showWarningMessage,
+    showErrorMessage: V.showErrorMessage,
+    showSaveDialog: V.showSaveDialog,
+  },
+  commands: { executeCommand: V.executeCommand },
+  env: { clipboard: { writeText: V.writeText } },
+  workspace: { fs: { writeFile: V.writeFile } },
+  Uri: { file: (fsPath: string) => ({ fsPath }) },
+  l10n: { t: (id: string) => id },
+}));
+
+import { MESSAGE_HANDLERS, type PanelContext } from '..';
+import { SequenceGuard } from '../../../utils/sequence-guard';
+import { resolveRepoRelativePath, assertSafeArgPath } from '../../../utils/path-validation';
+import { initL10n } from '../../../utils/l10n';
+import type { ExtensionMessage, WebviewMessage } from '../../../utils/message-bus';
+
+initL10n(path.resolve(__dirname, '../../../..'));
+
+const REPO = mkdtempSync(path.join(tmpdir(), 'ggp-handlers-'));
+
+function makeCtx() {
+  const calls: Record<string, Mock> = {};
+  // Any GitService method is a mock resolving to undefined unless a test sets it.
+  const git = new Proxy(calls, {
+    get: (target, key: string) => (target[key] ??= vi.fn(async () => undefined)),
+  });
+  const posted: ExtensionMessage[] = [];
+  const ctx = {
+    gitService: git,
+    repoPath: REPO,
+    post: vi.fn((m: ExtensionMessage) => { posted.push(m); }),
+    postOperationComplete: vi.fn(),
+    refreshAll: vi.fn(async () => {}),
+    maybeWriteCommitGraph: vi.fn(),
+    postLfsData: vi.fn(async () => {}),
+    abbrev: vi.fn(async (ref: string) => ref.slice(0, 7)),
+    resolveRepoRelativePath: (rel: unknown, op: string) => resolveRepoRelativePath(REPO, rel, op),
+    assertSafeArgPath: (p: unknown, op: string) => assertSafeArgPath(p, op),
+    commitFilesSequence: new SequenceGuard(),
+    fileDiffSequence: new SequenceGuard(),
+    multiCommitSectionsSequence: new SequenceGuard(),
+  };
+  return { ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };
+}
+
+let h: ReturnType<typeof makeCtx>;
+
+function send(message: WebviewMessage): Promise<void> {
+  const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, m: WebviewMessage) => Promise<void> | void;
+  return Promise.resolve(handler(h.ctx, message));
+}
+
+/** Make the next call to a GitService method resolve with `value`. */
+function gitReturns(method: string, ...values: unknown[]) {
+  const fn = (h.gitProxy as Record<string, Mock>)[method];
+  for (const v of values) fn.mockResolvedValueOnce(v);
+  return fn;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h = makeCtx();
+});
+
+describe('remotes handlers', () => {
+  it('fetch passes prune, then completes, writes the commit-graph and refreshes', async () => {
+    await send({ type: 'fetch', payload: { remote: 'origin', prune: true } });
+    expect(h.git.fetch).toHaveBeenCalledWith('origin', { prune: true });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('fetch');
+    expect(h.ctxMocks.maybeWriteCommitGraph).toHaveBeenCalled();
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+  });
+
+  it('pull with stash sets changes aside and restores them even when pull fails', async () => {
+    (h.gitProxy as Record<string, Mock>).pull.mockRejectedValueOnce(new Error('conflict'));
+    await expect(send({ type: 'pull', payload: { stash: true } })).rejects.toThrow('conflict');
+    expect(h.git.stashSave).toHaveBeenCalled();
+    expect(h.git.stashPop).toHaveBeenCalledWith(0);
+    expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();
+  });
+
+  it('pull reports a stash that could not be restored but still completes', async () => {
+    (h.gitProxy as Record<string, Mock>).stashPop.mockRejectedValueOnce(new Error('conflict'));
+    await send({ type: 'pull', payload: { stash: true, rebase: true } });
+    expect(h.git.pull).toHaveBeenCalledWith(undefined, undefined, { rebase: true });
+    expect(h.posted).toContainEqual({ type: 'error', payload: { message: expect.stringContaining('failed to restore stashed changes') } });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
+  });
+
+  it('push picks push-up-to-commit, the current branch, or an explicit remote/branch', async () => {
+    await send({ type: 'push', payload: { commit: 'abc', remote: 'origin', force: 'with-lease' } });
+    expect(h.git.pushCommit).toHaveBeenCalledWith('abc', 'origin', { force: 'with-lease' });
+
+    await send({ type: 'push', payload: {} });
+    expect(h.git.pushCurrentBranch).toHaveBeenCalledWith({ force: undefined });
+
+    await send({ type: 'push', payload: { remote: 'fork', branch: 'feat', setUpstream: true } });
+    expect(h.git.push).toHaveBeenCalledWith('fork', 'feat', { force: undefined, setUpstream: true });
+  });
+
+  it('tag push and remote tag delete go to one remote, or to all without one', async () => {
+    await send({ type: 'pushTag', payload: { name: 'v1', remote: 'origin' } });
+    await send({ type: 'pushTag', payload: { name: 'v2' } });
+    expect(h.git.pushTag).toHaveBeenCalledWith('v1', 'origin');
+    expect(h.git.pushTagToAllRemotes).toHaveBeenCalledWith('v2');
+
+    await send({ type: 'deleteRemoteTag', payload: { name: 'v1', remote: 'origin' } });
+    await send({ type: 'deleteRemoteTag', payload: { name: 'v2' } });
+    expect(h.git.deleteRemoteTag).toHaveBeenCalledWith('v1', 'origin');
+    expect(h.git.deleteTagFromAllRemotes).toHaveBeenCalledWith('v2');
+  });
+});
+
+describe('workspace handlers', () => {
+  it('stashSave reports "no changes" when no stash was created', async () => {
+    gitReturns('stashList', [], []);
+    await send({ type: 'stashSave', payload: { message: 'wip' } });
+    expect(h.posted).toContainEqual({ type: 'error', payload: { message: 'No local changes to stash' } });
+    expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();
+  });
+
+  it('stashSave completes when the stash list grew', async () => {
+    gitReturns('stashList', [], [{ index: 0 }]);
+    await send({ type: 'stashSave', payload: { message: 'wip', includeUntracked: true } });
+    expect(h.git.stashSave).toHaveBeenCalledWith('wip', true, undefined);
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('stashSave');
+  });
+
+  it('stashApply pops when asked to drop, applies otherwise', async () => {
+    await send({ type: 'stashApply', payload: { index: 1, drop: true } });
+    await send({ type: 'stashApply', payload: { index: 2, drop: false } });
+    expect(h.git.stashPop).toHaveBeenCalledWith(1);
+    expect(h.git.stashApply).toHaveBeenCalledWith(2);
+  });
+
+  it('worktreeAdd expands ~ and refuses an option-like path', async () => {
+    await send({ type: 'worktreeAdd', payload: { path: '~/wt/feat', branch: 'feat' } });
+    expect(h.git.worktreeAdd).toHaveBeenCalledWith(homedir() + '/wt/feat', 'feat', undefined);
+
+    await expect(send({ type: 'worktreeAdd', payload: { path: '--upload-pack=x', branch: 'feat' } })).rejects.toThrow();
+    expect(h.git.worktreeAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('worktreeRemove deletes the linked branch after the worktree', async () => {
+    await send({ type: 'worktreeRemove', payload: { path: '/wt/feat', deleteBranch: 'feat' } });
+    expect(h.git.worktreeRemove).toHaveBeenCalledWith('/wt/feat');
+    expect(h.git.deleteBranch).toHaveBeenCalledWith('feat', true);
+  });
+
+  it('flowAction routes start/finish per flow type and rejects unknown ones', async () => {
+    await send({ type: 'flowAction', payload: { flowType: 'release', action: 'start', name: '1.0' } });
+    await send({ type: 'flowAction', payload: { flowType: 'hotfix', action: 'finish', name: '1.0.1' } });
+    expect(h.git.flowReleaseStart).toHaveBeenCalledWith('1.0');
+    expect(h.git.flowHotfixFinish).toHaveBeenCalledWith('1.0.1');
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('flow-finish');
+
+    await expect(send({ type: 'flowAction', payload: { flowType: 'bugfix', action: 'start', name: 'x' } })).rejects.toThrow('Unknown flow type');
+    await expect(send({ type: 'flowAction', payload: { flowType: 'feature', action: 'publish', name: 'x' } })).rejects.toThrow('Unknown flow action');
+  });
+
+  it('checkFlowStatus asks no further when git-flow is not installed', async () => {
+    gitReturns('isFlowInstalled', false);
+    await send({ type: 'checkFlowStatus' });
+    expect(h.git.isFlowInitialized).toBeUndefined();
+    expect(h.posted).toContainEqual({ type: 'flowStatus', payload: { installed: false, initialized: false, config: null } });
+  });
+
+  it('getLfsFiles resets the lock backoff only when asked to recheck', async () => {
+    await send({ type: 'getLfsFiles' });
+    expect(h.git.resetLfsLocksBackoff).toBeUndefined();
+    await send({ type: 'getLfsFiles', payload: { recheckLocks: true } });
+    expect(h.git.resetLfsLocksBackoff).toHaveBeenCalled();
+    expect(h.ctxMocks.postLfsData).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('details handlers', () => {
+  it('getCommitDiff drops a file list that arrives after a newer request', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    const showCommitFiles = (h.gitProxy as Record<string, Mock>).showCommitFiles;
+    showCommitFiles
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }))
+      .mockResolvedValueOnce([{ path: 'b.ts' }]);
+    const first = send({ type: 'getCommitDiff', payload: { hash: 'old' } });
+    await send({ type: 'getCommitDiff', payload: { hash: 'new' } });
+    releaseFirst([{ path: 'a.ts' }]);
+    await first;
+    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: 'new', files: [{ path: 'b.ts' }] } }]);
+  });
+
+  it('getUncommittedFileDiff keys the diff by side and file', async () => {
+    gitReturns('getUncommittedFileDiff', { file: 'a.ts' });
+    await send({ type: 'getUncommittedFileDiff', payload: { file: 'a.ts', staged: true } });
+    expect(h.posted[0]).toEqual({ type: 'fileDiffData', payload: { hash: 'UNCOMMITTED', file: 'a.ts', key: 'staged:a.ts', diff: { file: 'a.ts' } } });
+  });
+
+  it('getCompareFileDiff asks for both sides of a rename and keys the diff by the requested path', async () => {
+    gitReturns('diffCommits', [{ file: 'other.ts' }, { file: 'old.ts', newFile: 'new.ts' }]);
+    await send({ type: 'getCompareFileDiff', payload: { ref1: 'a', ref2: 'b', file: 'new.ts', oldPath: 'old.ts' } });
+    expect(h.git.diffCommits).toHaveBeenCalledWith('a', 'b', ['old.ts', 'new.ts']);
+    expect(h.posted[0]).toMatchObject({ type: 'fileDiffData', payload: { file: 'new.ts', diff: { file: 'new.ts', newFile: 'new.ts' }, compare: { ref1: 'a', ref2: 'b' } } });
+  });
+
+  it('getCompareFileDiff compares to the working tree without ref2', async () => {
+    gitReturns('diffCommitToWorking', []);
+    await send({ type: 'getCompareFileDiff', payload: { ref1: 'a', ref2: null, file: 'x.ts' } });
+    expect(h.git.diffCommitToWorking).toHaveBeenCalledWith('a', ['x.ts']);
+    expect(h.posted[0]).toMatchObject({ payload: { file: 'x.ts', diff: null } });
+  });
+
+  it('openExternalDiff warns when no difftool is configured and reports a bad path', async () => {
+    gitReturns('openExternalDiff', false);
+    await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: 'a.bin' } });
+    expect(V.showWarningMessage).toHaveBeenCalled();
+
+    await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: '../outside' } });
+    expect(V.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('escapes repository'));
+    expect(h.git.openExternalDiff).toHaveBeenCalledTimes(1);
+  });
+
+  it('restoreStashFiles lists at most three names in its toast', async () => {
+    await send({ type: 'restoreStashFiles', payload: { index: 0, paths: ['a/1.ts', '2.ts', '3.ts', '4.ts', '5.ts'] } });
+    expect(V.showInformationMessage).toHaveBeenCalledWith('Restored 5 file(s) from stash@{0}: 1.ts, 2.ts, 3.ts +2 more');
+  });
+
+  it('saveCommitPatch names a partial patch and writes nothing when cancelled', async () => {
+    gitReturns('formatPatch', 'PATCH');
+    await send({ type: 'saveCommitPatch', payload: { hash: 'abcdef1234', paths: ['a.ts'] } });
+    expect(V.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({ defaultUri: { fsPath: path.join(REPO, 'abcdef1-partial.patch') } }));
+    expect(V.writeFile).not.toHaveBeenCalled();
+
+    V.showSaveDialog.mockResolvedValueOnce({ fsPath: '/out.patch' });
+    gitReturns('formatPatch', 'PATCH');
+    await send({ type: 'saveCommitPatch', payload: { hash: 'abcdef1234' } });
+    expect(V.writeFile).toHaveBeenCalledWith({ fsPath: '/out.patch' }, Buffer.from('PATCH', 'latin1'));
+  });
+
+  it('getImageAtRef reads a working-tree image inside the repo only', async () => {
+    writeFileSync(path.join(REPO, 'logo.png'), Buffer.from([1, 2, 3]));
+    await send({ type: 'getImageAtRef', payload: { ref: 'working', path: 'logo.png' } });
+    await send({ type: 'getImageAtRef', payload: { ref: 'working', path: '../secret.png' } });
+    expect(h.posted).toEqual([
+      { type: 'imageData', payload: { ref: 'working', path: 'logo.png', base64: 'AQID', mimeType: 'image/png' } },
+      { type: 'imageData', payload: { ref: 'working', path: '../secret.png', base64: '', mimeType: 'image/png' } },
+    ]);
+  });
+
+  it('getImageAtRef reads other refs through git and picks the MIME type by extension', async () => {
+    gitReturns('getImageBase64', 'Zm9v');
+    await send({ type: 'getImageAtRef', payload: { ref: 'HEAD', path: 'a/pic.JPG' } });
+    expect(h.git.getImageBase64).toHaveBeenCalledWith('HEAD', 'a/pic.JPG');
+    expect(h.posted[0]).toMatchObject({ payload: { base64: 'Zm9v', mimeType: 'image/jpeg' } });
+  });
+
+  it('copyFilePath copies the absolute path inside the repo', async () => {
+    await send({ type: 'copyFilePath', payload: { file: 'src/a.ts' } });
+    expect(V.writeText).toHaveBeenCalledWith(path.join(REPO, 'src/a.ts'));
+  });
+});
