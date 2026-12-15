@@ -55,6 +55,20 @@ describe('modalStore.open/close', () => {
 });
 
 describe('modalStore.anyOpen', () => {
+  // These four used to live as App.svelte locals, outside anyOpen, so ↑/↓
+  // moved the graph selection and Esc cleared it behind the open modal.
+  it.each([
+    ['stash drop', () => modalStore.openStashDrop(1, 'wip')],
+    ['delete remote tag', () => modalStore.openDeleteRemoteTag('v1')],
+    ['add worktree', () => modalStore.openAddWorktree('/tmp/wt', 'main')],
+    ['tag details', () => modalStore.openTagDetails('v1', 'note')],
+  ])('counts the %s modal as open, and closeAll closes it', (_name, open) => {
+    open();
+    expect(modalStore.anyOpen).toBe(true);
+    modalStore.closeAll();
+    expect(modalStore.anyOpen).toBe(false);
+  });
+
   it('returns false when nothing is open', () => {
     expect(modalStore.anyOpen).toBe(false);
   });

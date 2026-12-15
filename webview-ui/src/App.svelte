@@ -126,15 +126,6 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   // Non-shared modals (unique to Activity Bar)
-  let showStashDropModal = $state(false);
-  let stashDropIndex = $state(0);
-  let stashDropMessage = $state('');
-  let showDeleteRemoteTagModal = $state(false);
-  let deleteRemoteTagName = $state('');
-  let showAddWorktreeModal = $state(false);
-  let addWorktreeDefaultPath = $state('');
-  let addWorktreeStartPoint = $state<string | undefined>(undefined);
-  let tagDetails = $state<{ name: string; hash: string; message?: string; isAnnotated: boolean } | null>(null);
 
   // Expose the branch-badge bar thickness globally so every badge surface
   // (graph, commit details, modal pills) scales with the setting consistently.
@@ -226,7 +217,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           commitStore.notGitRepo = false;
           break;
         case 'tagDetailsData':
-          tagDetails = msg.payload;
+          modalStore.openTagDetails(msg.payload.name, msg.payload.message);
           break;
         case 'conflictData':
           conflict = msg.payload;
@@ -284,9 +275,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
           } else if (msg.payload.modal === 'deleteTag') {
             modalStore.openDeleteTag(msg.payload.tagName);
           } else if (msg.payload.modal === 'stashDrop') {
-            stashDropIndex = msg.payload.index;
-            stashDropMessage = msg.payload.message;
-            showStashDropModal = true;
+            modalStore.openStashDrop(msg.payload.index, msg.payload.message);
           } else if (msg.payload.modal === 'stashPop') {
             modalStore.openStashApply(msg.payload.index, msg.payload.message, true);
           } else if (msg.payload.modal === 'renameBranch') {
@@ -302,16 +291,13 @@ import AmendModal from './components/modals/AmendModal.svelte';
           } else if (msg.payload.modal === 'checkoutRemote') {
             modalStore.openCheckoutRemote(msg.payload.remoteName, msg.payload.localName);
           } else if (msg.payload.modal === 'deleteRemoteTag') {
-            deleteRemoteTagName = msg.payload.tagName;
-            showDeleteRemoteTagModal = true;
+            modalStore.openDeleteRemoteTag(msg.payload.tagName);
           } else if (msg.payload.modal === 'deleteRemoteBranch') {
             modalStore.openDeleteRemoteBranch(msg.payload.remote, msg.payload.name);
           } else if (msg.payload.modal === 'removeWorktree') {
             modalStore.openRemoveWorktree(msg.payload.path, msg.payload.branch);
           } else if (msg.payload.modal === 'addWorktree') {
-            addWorktreeDefaultPath = msg.payload.defaultPath;
-            addWorktreeStartPoint = msg.payload.startPoint;
-            showAddWorktreeModal = true;
+            modalStore.openAddWorktree(msg.payload.defaultPath, msg.payload.startPoint);
           } else if (msg.payload.modal === 'fetch') {
             modalStore.openFetch();
           } else if (msg.payload.modal === 'pull') {
@@ -716,11 +702,11 @@ import AmendModal from './components/modals/AmendModal.svelte';
   />
 {/if}
 
-{#if showStashDropModal}
+{#if modalStore.stashDrop.show}
   <StashDropModal
-    message={stashDropMessage}
-    onClose={() => { showStashDropModal = false; }}
-    onDrop={() => { showStashDropModal = false; vscode.postMessage({ type: 'stashDrop', payload: { index: stashDropIndex } }); }}
+    message={modalStore.stashDrop.message}
+    onClose={() => { modalStore.closeStashDrop(); }}
+    onDrop={() => { const { index } = modalStore.stashDrop; modalStore.closeStashDrop(); vscode.postMessage({ type: 'stashDrop', payload: { index } }); }}
   />
 {/if}
 
@@ -844,28 +830,28 @@ import AmendModal from './components/modals/AmendModal.svelte';
   />
 {/if}
 
-{#if tagDetails}
+{#if modalStore.tagDetails.show}
   <TagDetailsModal
-    name={tagDetails.name}
-    message={tagDetails.message}
-    onClose={() => { tagDetails = null; }}
+    name={modalStore.tagDetails.name}
+    message={modalStore.tagDetails.message}
+    onClose={() => { modalStore.closeTagDetails(); }}
   />
 {/if}
 
-{#if showDeleteRemoteTagModal}
+{#if modalStore.deleteRemoteTag.show}
   <DeleteRemoteTagModal
-    tagName={deleteRemoteTagName}
-    onClose={() => { showDeleteRemoteTagModal = false; }}
-    onDelete={() => { showDeleteRemoteTagModal = false; vscode.postMessage({ type: 'deleteRemoteTag', payload: { name: deleteRemoteTagName } }); }}
+    tagName={modalStore.deleteRemoteTag.tagName}
+    onClose={() => { modalStore.closeDeleteRemoteTag(); }}
+    onDelete={() => { const name = modalStore.deleteRemoteTag.tagName; modalStore.closeDeleteRemoteTag(); vscode.postMessage({ type: 'deleteRemoteTag', payload: { name } }); }}
   />
 {/if}
 
-{#if showAddWorktreeModal}
+{#if modalStore.addWorktree.show}
   <AddWorktreeModal
-    defaultPath={addWorktreeDefaultPath}
-    startPoint={addWorktreeStartPoint}
-    onClose={() => { showAddWorktreeModal = false; }}
-    onAdd={(path, branch, newBranch) => { showAddWorktreeModal = false; vscode.postMessage({ type: 'worktreeAdd', payload: { path, branch, newBranch } }); }}
+    defaultPath={modalStore.addWorktree.defaultPath}
+    startPoint={modalStore.addWorktree.startPoint}
+    onClose={() => { modalStore.closeAddWorktree(); }}
+    onAdd={(path, branch, newBranch) => { modalStore.closeAddWorktree(); vscode.postMessage({ type: 'worktreeAdd', payload: { path, branch, newBranch } }); }}
   />
 {/if}
 

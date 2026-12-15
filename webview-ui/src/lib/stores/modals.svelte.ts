@@ -57,6 +57,26 @@ class ModalStore {
   openRemoveWorktree(path: string, branch: string) { this.removeWorktree = { show: true, path, branch }; }
   closeRemoveWorktree() { this.removeWorktree = { show: false, path: '', branch: '' }; }
 
+  // ── Stash Drop ──
+  stashDrop = $state({ show: false, index: 0, message: '' });
+  openStashDrop(index: number, message: string) { this.stashDrop = { show: true, index, message }; }
+  closeStashDrop() { this.stashDrop = { show: false, index: 0, message: '' }; }
+
+  // ── Delete Remote Tag ──
+  deleteRemoteTag = $state({ show: false, tagName: '' });
+  openDeleteRemoteTag(tagName: string) { this.deleteRemoteTag = { show: true, tagName }; }
+  closeDeleteRemoteTag() { this.deleteRemoteTag = { show: false, tagName: '' }; }
+
+  // ── Add Worktree ──
+  addWorktree = $state<{ show: boolean; defaultPath: string; startPoint?: string }>({ show: false, defaultPath: '' });
+  openAddWorktree(defaultPath: string, startPoint?: string) { this.addWorktree = { show: true, defaultPath, startPoint }; }
+  closeAddWorktree() { this.addWorktree = { show: false, defaultPath: '' }; }
+
+  // ── Tag Details ──
+  tagDetails = $state<{ show: boolean; name: string; message?: string }>({ show: false, name: '' });
+  openTagDetails(name: string, message?: string) { this.tagDetails = { show: true, name, message }; }
+  closeTagDetails() { this.tagDetails = { show: false, name: '' }; }
+
   // ── Stash Apply/Pop ──
   stashApply = $state({ show: false, index: 0, message: '', drop: false });
   openStashApply(index: number, message: string, drop: boolean) { this.stashApply = { show: true, index, message, drop }; }
@@ -167,7 +187,7 @@ class ModalStore {
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
     'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'graphModal', 'manageRemotes',
-    'userDetails',
+    'userDetails', 'stashDrop', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
   ] as const;
 
   get anyOpen(): boolean {
@@ -183,7 +203,7 @@ class ModalStore {
     const map: Record<string, () => void> = {
       deleteBranch: () => this.closeDeleteBranch(),
       deleteTag: () => this.closeDeleteTag(),
-      deleteRemoteTag: () => this.closeDeleteTag(),
+      deleteRemoteTag: () => { this.closeDeleteTag(); this.closeDeleteRemoteTag(); },
       createBranch: () => this.closeCreateBranch(),
       createTag: () => this.closeCreateTag(),
       merge: () => this.closeMerge(),
@@ -191,11 +211,11 @@ class ModalStore {
       checkoutRemote: () => this.closeCheckoutRemote(),
       renameBranch: () => this.closeRenameBranch(),
       deleteRemoteBranch: () => this.closeDeleteRemoteBranch(),
-      worktreeAdd: () => { /* no AddWorktree modal in modalStore; handled in-component */ },
+      worktreeAdd: () => this.closeAddWorktree(),
       worktreeRemove: () => this.closeRemoveWorktree(),
       stashApply: () => this.closeStashApply(),
       stashPop: () => this.closeStashApply(),
-      stashDrop: () => this.closeStashApply(),
+      stashDrop: () => { this.closeStashApply(); this.closeStashDrop(); },
       stashRename: () => this.closeStashRename(),
       stashSave: () => this.closeStashSave(),
       amendCommit: () => this.closeAmend(),
@@ -248,6 +268,10 @@ class ModalStore {
     this.closeManageRemotes();
     this.closeUserDetails();
     this.closeDragAction();
+    this.closeStashDrop();
+    this.closeDeleteRemoteTag();
+    this.closeAddWorktree();
+    this.closeTagDetails();
   }
 }
 
