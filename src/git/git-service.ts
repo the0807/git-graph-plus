@@ -780,15 +780,11 @@ export class GitService {
       args.push(options.branch);
     }
 
-    // Resolve stashes before running the log: their base commits may need to be
-    // added as extra walk start points (below). stashList() is deduped/cached,
     // The uncommitted summary is independent of the walk, so start `git status`
     // now and let it run alongside the stash list and the log rather than after
     // them. It never rejects (failures become a warning). Pages past the first
     // don't show it.
     const uncommittedRow = options?.skip ? Promise.resolve(null) : this.uncommittedRow();
-    // so awaiting it here doesn't add a round-trip versus the old Promise.all.
-    const stashes = await this.stashList();
 
     // Include each stash's base commit as an extra rev-list start point so git
     // walks the stash's ancestry down to where it rejoins the main history.
@@ -802,6 +798,15 @@ export class GitService {
       !options?.branch &&
       (!options?.branches || options.branches.length === 0) &&
       (!options?.remoteFilter || options.remoteFilter.length === 0);
+
+    // Resolve stashes before running the log: their base commits may become
+    // extra walk start points (below). "Show reflog commits" (#64): every
+    // commit the HEAD/local-branch reflogs remember becomes one too, so
+    // pre-rebase/amend/reset copies show up. Neither depends on the other.
+    const [stashes, reflogTips] = await Promise.all([
+      this.stashList(),
+      unfiltered && options?.includeReflog ? this.reflogTips() : Promise.resolve([]),
+    ]);
     if (unfiltered) {
       const seen = new Set<string>();
       for (const s of stashes) {
@@ -813,11 +818,8 @@ export class GitService {
       }
     }
 
-    // "Show reflog commits" (#64): every commit the HEAD/local-branch reflogs
-    // remember becomes an extra start point, so pre-rebase/amend/reset copies
-    // show up. Fed through --stdin: a long reflog would overflow the Windows
+    // Reflog tips go through --stdin: a long reflog would overflow the Windows
     // command-line limit as arguments.
-    const reflogTips = unfiltered && options?.includeReflog ? await this.reflogTips() : [];
     if (reflogTips.length > 0) args.push('--stdin');
 
     // A selected branch can share its name with a working-tree path. Must come

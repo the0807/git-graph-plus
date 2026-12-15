@@ -53,6 +53,19 @@ describe('GitService.log with includeReflog (issue #64)', () => {
     expect(call.opts?.stdin).toBe(`${MAIN}\n${DANGLING}\n`);
   });
 
+  it('reads the reflog alongside the stash list, not after it', async () => {
+    let releaseStash!: (v: string) => void;
+    mock(`${MAIN}\n`);
+    const mocked = (service as any).exec;
+    (service as any).exec = (args: string[], opts?: ExecOpts) =>
+      args[0] === 'stash' ? new Promise<string>(r => { releaseStash = r; }) : mocked(args, opts);
+    const pending = service.log({ limit: 10, includeReflog: true });
+    await new Promise(r => setTimeout(r, 0));
+    expect(calls.some(c => c.args.includes('-g'))).toBe(true);
+    releaseStash('');
+    await pending;
+  });
+
   it('flags commits no ref reaches as unreachable', async () => {
     mock(`${DANGLING}\n`);
     const commits = await service.log({ limit: 10, includeReflog: true });
