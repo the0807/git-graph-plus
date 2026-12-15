@@ -4,6 +4,7 @@ import { readFile } from 'fs/promises';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
+import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor } from '../open-in-editor';
 
 /** The commit details panel: file lists, diffs, opening files and diffs in the editor, patches, signatures. */
 export const detailsHandlers = {
@@ -63,9 +64,10 @@ export const detailsHandlers = {
 
   openDiff: async (ctx, message) => {
     if (message.payload.ref1 && message.payload.ref2) {
-      await ctx.openCompareDiffInEditor(message.payload.file, message.payload.ref1, message.payload.ref2);
+      await openCompareDiffInEditor(ctx, message.payload.file, message.payload.ref1, message.payload.ref2);
     } else {
-      await ctx.openDiffInEditor(
+      await openDiffInEditor(
+        ctx,
         message.payload.file,
         message.payload.staged ?? false,
         message.payload.commitHash,
@@ -93,7 +95,7 @@ export const detailsHandlers = {
   },
 
   openFile: async (ctx, message) => {
-    await ctx.openFileInEditor(message.payload.file, message.payload.ref);
+    await openFileInEditor(ctx, message.payload.file, message.payload.ref);
   },
 
   revealInExplorer: async (ctx, message) => {
