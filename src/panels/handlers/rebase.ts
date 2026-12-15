@@ -1,8 +1,29 @@
 import * as vscode from 'vscode';
 import { buildClassicRebaseCommand } from '../../git/classic-rebase';
 import { t } from '../../utils/l10n';
-import type { MessageHandlers } from './context';
+import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
+
+/**
+ * Re-posts which of the operation's conflicted files are resolved, while an
+ * operation is still in progress. Without known conflicts there is nothing to report.
+ */
+async function postConflictStatus(ctx: PanelContext): Promise<void> {
+  if (ctx.allConflictFiles.length === 0) return;
+  const [stillConflicting, opState] = await Promise.all([
+    ctx.gitService.getConflictFiles(),
+    ctx.gitService.getOperationState(),
+  ]);
+  if (!opState.type) return;
+  const conflictSet = new Set(stillConflicting);
+  ctx.post({
+    type: 'conflictData',
+    payload: {
+      operation: opState.type,
+      files: ctx.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
+    },
+  });
+}
 
 /** Rebase (plain, drag and interactive), conflict resolution and bisect. */
 export const rebaseHandlers = {
@@ -132,42 +153,11 @@ export const rebaseHandlers = {
 
   stageFile: async (ctx, message) => {
     await ctx.gitService.stageFile(message.payload.file);
-    // Refresh conflict status after staging
-    if (ctx.allConflictFiles.length > 0) {
-      const [stillConflicting, opState] = await Promise.all([
-        ctx.gitService.getConflictFiles(),
-        ctx.gitService.getOperationState(),
-      ]);
-      const conflictSet = new Set(stillConflicting);
-      if (opState.type) {
-        ctx.post({
-          type: 'conflictData',
-          payload: {
-            operation: opState.type,
-            files: ctx.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
-          },
-        });
-      }
-    }
+    await postConflictStatus(ctx);
   },
 
   refreshConflicts: async (ctx) => {
-    if (ctx.allConflictFiles.length > 0) {
-      const [stillConflicting, opState] = await Promise.all([
-        ctx.gitService.getConflictFiles(),
-        ctx.gitService.getOperationState(),
-      ]);
-      const conflictSet = new Set(stillConflicting);
-      if (opState.type) {
-        ctx.post({
-          type: 'conflictData',
-          payload: {
-            operation: opState.type,
-            files: ctx.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
-          },
-        });
-      }
-    }
+    await postConflictStatus(ctx);
   },
 
   continueOperation: async (ctx) => {

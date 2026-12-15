@@ -323,3 +323,31 @@ describe('push after an operation', () => {
     expect(h.git.pushCurrentBranch).toBeUndefined();
   });
 });
+
+describe('conflict status', () => {
+  it('stageFile and refreshConflicts re-post which conflicted files are resolved', async () => {
+    (h.ctxMocks as Record<string, unknown>).allConflictFiles = ['a.ts', 'b.ts'];
+    gitReturns('getConflictFiles', ['b.ts'], []);
+    gitReturns('getOperationState', { type: 'rebase' }, { type: 'rebase' });
+
+    await send({ type: 'stageFile', payload: { file: 'a.ts' } });
+    await send({ type: 'refreshConflicts' });
+    expect(h.git.stageFile).toHaveBeenCalledWith('a.ts');
+    expect(h.posted).toEqual([
+      { type: 'conflictData', payload: { operation: 'rebase', files: [{ path: 'a.ts', resolved: true }, { path: 'b.ts', resolved: false }] } },
+      { type: 'conflictData', payload: { operation: 'rebase', files: [{ path: 'a.ts', resolved: true }, { path: 'b.ts', resolved: true }] } },
+    ]);
+  });
+
+  it('posts nothing without known conflicts or once the operation has ended', async () => {
+    (h.ctxMocks as Record<string, unknown>).allConflictFiles = [];
+    await send({ type: 'refreshConflicts' });
+    expect(h.git.getConflictFiles).toBeUndefined();
+
+    (h.ctxMocks as Record<string, unknown>).allConflictFiles = ['a.ts'];
+    gitReturns('getConflictFiles', []);
+    gitReturns('getOperationState', { type: null });
+    await send({ type: 'refreshConflicts' });
+    expect(h.posted).toEqual([]);
+  });
+});
