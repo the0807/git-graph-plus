@@ -9,7 +9,7 @@ import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAut
 import { buildClassicRebaseCommand } from '../git/classic-rebase';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../git/commit-filter';
-import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
+import type { BranchData, BranchInfo, Commit, CommitGraphData } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
@@ -638,6 +638,37 @@ export class MainPanel {
     return 'origin';
   }
 
+  /** Tell the webview an operation succeeded (closes its modal / progress). */
+  private postOperationComplete(operation: string): void {
+    this.post({ type: 'operationComplete', payload: { operation, success: true } });
+  }
+
+  /** The ref data a branchData message carries, fetched in parallel. */
+  private async fetchBranchData(): Promise<BranchData> {
+    const [head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
+      this.gitService.head(),
+      this.gitService.branches(),
+      this.gitService.tags(),
+      this.gitService.remotes(),
+      this.gitService.stashList(),
+      this.gitService.worktreeList(),
+    ]);
+    return { head, branches, tags, remotes, stashes, worktrees };
+  }
+
+  /**
+   * Apply the dirty-tree choice made before switching the working tree:
+   * stash the local changes (they stay in the stash) and/or clean untracked
+   * files.
+   */
+  private async setAsideLocalChanges(
+    choice: { stash?: boolean; stashUntracked?: boolean; clean?: boolean },
+    stashMessage = 'Auto-stash before checkout',
+  ): Promise<void> {
+    if (choice.stash) await this.gitService.stashSave(stashMessage, choice.stashUntracked);
+    if (choice.clean) await this.gitService.clean();
+  }
+
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
   private async abbrev(ref: string): Promise<string> {
@@ -800,18 +831,7 @@ export class MainPanel {
           break;
         }
         case 'getBranches': {
-          const [head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
-            this.gitService.head(),
-            this.gitService.branches(),
-            this.gitService.tags(),
-            this.gitService.remotes(),
-            this.gitService.stashList(),
-            this.gitService.worktreeList(),
-          ]);
-          this.post({
-            type: 'branchData',
-            payload: { head, branches, tags, remotes, stashes, worktrees },
-          });
+          this.post({ type: 'branchData', payload: await this.fetchBranchData() });
           // Follow the repository's own bisect state so a bisect started or
           // reset in a terminal shows/clears the banner like a UI-driven one.
           this.post({ type: 'bisectState', payload: { message: await this.gitService.bisectStatus().catch(() => null) } });
@@ -908,20 +928,12 @@ export class MainPanel {
           // "Stash and checkout" sets the local changes aside and leaves them
           // in the stash — it must not pop them back, which would carry them
           // onto the target branch (identical to "keep changes and checkout").
-          if (message.payload.stash) {
-            await this.gitService.stashSave('Auto-stash before checkout', message.payload.stashUntracked);
-          }
-          if (message.payload.clean) {
-            await this.gitService.clean();
-          }
+          await this.setAsideLocalChanges(message.payload);
           await this.gitService.checkout(message.payload.ref, { force: message.payload.force, merge: message.payload.merge });
           if (message.payload.pullAfter) {
             await this.gitService.pull();
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'checkout', success: true },
-          });
+          this.postOperationComplete('checkout');
           const checkedOutRef = await this.abbrev(message.payload.ref);
           vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
           if (message.payload.stash) {
@@ -933,12 +945,7 @@ export class MainPanel {
         case 'createBranch': {
           if (message.payload.checkout) {
             // Same as checkout: stashing sets changes aside; do not pop them back.
-            if (message.payload.stash) {
-              await this.gitService.stashSave('Auto-stash before checkout', message.payload.stashUntracked);
-            }
-            if (message.payload.clean) {
-              await this.gitService.clean();
-            }
+            await this.setAsideLocalChanges(message.payload);
             await this.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, { merge: message.payload.merge });
           } else {
             await this.gitService.createBranch(message.payload.name, message.payload.startPoint);
@@ -952,10 +959,7 @@ export class MainPanel {
               this.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, err instanceof Error ? err.message : String(err)) } });
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'createBranch', success: true },
-          });
+          this.postOperationComplete('createBranch');
           vscode.window.showInformationMessage(
             message.payload.checkout
               ? t('branchCreatedAndCheckedOut', message.payload.name)
@@ -986,37 +990,28 @@ export class MainPanel {
               try { await this.gitService.deleteRemoteBranch(message.payload.name); } catch { /* ignore */ }
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'deleteBranch', success: true },
-          });
+          this.postOperationComplete('deleteBranch');
           vscode.window.showInformationMessage(t('branchDeleted', message.payload.name));
           await this.refreshAll();
           break;
         }
         case 'deleteRemoteBranch': {
           await this.gitService.deleteRemoteBranch(message.payload.name, message.payload.remote);
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'deleteRemoteBranch', success: true },
-          });
+          this.postOperationComplete('deleteRemoteBranch');
           vscode.window.showInformationMessage(t('remoteBranchDeleted', message.payload.remote, message.payload.name));
           await this.refreshAll();
           break;
         }
         case 'renameBranch': {
           await this.gitService.renameBranch(message.payload.oldName, message.payload.newName);
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'renameBranch', success: true },
-          });
+          this.postOperationComplete('renameBranch');
           vscode.window.showInformationMessage(t('branchRenamed', message.payload.newName));
           await this.refreshAll();
           break;
         }
         case 'setUpstream': {
           await this.gitService.setUpstream(message.payload.branch, message.payload.remote, message.payload.remoteBranch, { createRemote: message.payload.createRemote });
-          this.post({ type: 'operationComplete', payload: { operation: 'setUpstream', success: true } });
+          this.postOperationComplete('setUpstream');
           await this.refreshAll();
           break;
         }
@@ -1030,12 +1025,7 @@ export class MainPanel {
             // Fast-forward is a sync (like pull, and git's `merge --autostash`):
             // stash so the working tree is clean for the ff-merge, then pop to
             // restore the changes — unlike a plain checkout, which sets them aside.
-            if (message.payload.stash) {
-              await this.gitService.stashSave('Auto-stash before fast-forward', message.payload.stashUntracked);
-            }
-            if (message.payload.clean) {
-              await this.gitService.clean();
-            }
+            await this.setAsideLocalChanges(message.payload, 'Auto-stash before fast-forward');
             try {
               await this.gitService.checkout(message.payload.local, {});
               await this.gitService.merge(message.payload.remote, { ffOnly: true });
@@ -1049,10 +1039,7 @@ export class MainPanel {
               }
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'checkout', success: true },
-          });
+          this.postOperationComplete('checkout');
           vscode.window.showInformationMessage(t('fastForwarded', message.payload.local, message.payload.remote));
           await this.refreshAll();
           break;
@@ -1078,10 +1065,7 @@ export class MainPanel {
               this.post({ type: 'error', payload: { message: t('pushAfterMergeFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'merge', success: true },
-          });
+          this.postOperationComplete('merge');
           if (message.payload.pushAfter && !pushFailed) {
             vscode.window.showInformationMessage(t('mergedAndPushed', message.payload.branch));
           } else {
@@ -1092,10 +1076,7 @@ export class MainPanel {
         }
         case 'abortMerge': {
           await this.gitService.abortMerge();
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'abortMerge', success: true },
-          });
+          this.postOperationComplete('abortMerge');
           await this.refreshAll();
           break;
         }
@@ -1142,7 +1123,7 @@ export class MainPanel {
         case 'copyFilePath': {
           const fullPath = this.resolveRepoRelativePath(message.payload.file, 'copyFilePath');
           await vscode.env.clipboard.writeText(fullPath);
-          this.post({ type: 'operationComplete', payload: { operation: 'copied', success: true } });
+          this.postOperationComplete('copied');
           break;
         }
         case 'openScmView': {
@@ -1193,14 +1174,14 @@ export class MainPanel {
         case 'setUserDetails': {
           const { scope, name, email } = message.payload;
           await this.gitService.setUserIdentity(scope, name, email);
-          this.post({ type: 'operationComplete', payload: { operation: 'setUserDetails', success: true } });
+          this.postOperationComplete('setUserDetails');
           vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
           break;
         }
         case 'removeUserDetails': {
           const { scope } = message.payload;
           await this.gitService.unsetUserIdentity(scope);
-          this.post({ type: 'operationComplete', payload: { operation: 'removeUserDetails', success: true } });
+          this.postOperationComplete('removeUserDetails');
           vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
           break;
         }
@@ -1217,10 +1198,7 @@ export class MainPanel {
               this.post({ type: 'error', payload: { message: t('pushAfterAmendFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'amendCommit', success: true },
-          });
+          this.postOperationComplete('amendCommit');
           if (message.payload.pushAfter && !amendPushFailed) {
             vscode.window.showInformationMessage(t('commitAmendedAndPushed'));
           } else {
@@ -1231,10 +1209,7 @@ export class MainPanel {
         }
         case 'fetch': {
           await this.gitService.fetch(message.payload.remote, { prune: message.payload.prune });
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'fetch', success: true },
-          });
+          this.postOperationComplete('fetch');
           vscode.window.showInformationMessage(t('fetched'));
           this.maybeWriteCommitGraph();
           await this.refreshAll();
@@ -1255,10 +1230,7 @@ export class MainPanel {
               }
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'pull', success: true },
-          });
+          this.postOperationComplete('pull');
           vscode.window.showInformationMessage(t('pulled'));
           this.maybeWriteCommitGraph();
           await this.refreshAll();
@@ -1277,40 +1249,28 @@ export class MainPanel {
           } else {
             await this.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'push', success: true },
-          });
+          this.postOperationComplete('push');
           vscode.window.showInformationMessage(t('pushed'));
           await this.refreshAll();
           break;
         }
         case 'addRemote': {
           await this.gitService.addRemote(message.payload.name, message.payload.url);
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'addRemote', success: true },
-          });
+          this.postOperationComplete('addRemote');
           vscode.window.showInformationMessage(t('remoteAdded', message.payload.name));
           await this.refreshAll();
           break;
         }
         case 'removeRemote': {
           await this.gitService.removeRemote(message.payload.name);
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'removeRemote', success: true },
-          });
+          this.postOperationComplete('removeRemote');
           vscode.window.showInformationMessage(t('remoteRemoved', message.payload.name));
           await this.refreshAll();
           break;
         }
         case 'setRemoteUrl': {
           await this.gitService.setRemoteUrl(message.payload.name, message.payload.url);
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'setRemoteUrl', success: true },
-          });
+          this.postOperationComplete('setRemoteUrl');
           vscode.window.showInformationMessage(t('remoteUrlChanged', message.payload.name));
           await this.refreshAll();
           break;
@@ -1330,10 +1290,7 @@ export class MainPanel {
               this.post({ type: 'error', payload: { message: t('pushAfterRebaseFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'rebase', success: true },
-          });
+          this.postOperationComplete('rebase');
           const onto = await this.abbrev(message.payload.onto);
           if (pushOutcome === 'pushed') {
             vscode.window.showInformationMessage(t('rebasedAndPushed', onto));
@@ -1349,18 +1306,13 @@ export class MainPanel {
           // Drag A onto B = rebase A onto B, leaving A current. Check out the
           // source directly (not via the checkout message) so no "Checked out"
           // notification fires — only the rebase result is announced.
-          if (message.payload.stash) {
-            await this.gitService.stashSave('Auto-stash before checkout', message.payload.stashUntracked);
-          }
-          if (message.payload.clean) {
-            await this.gitService.clean();
-          }
+          await this.setAsideLocalChanges(message.payload);
           const dragCurrent = (await this.gitService.branches()).find(b => b.current)?.name;
           if (dragCurrent !== message.payload.source) {
             await this.gitService.checkout(message.payload.source, { force: message.payload.force, merge: message.payload.merge });
           }
           await this.gitService.rebase(message.payload.target);
-          this.post({ type: 'operationComplete', payload: { operation: 'rebase', success: true } });
+          this.postOperationComplete('rebase');
           vscode.window.showInformationMessage(
             t('rebasedBranchOnto', message.payload.source, message.payload.target),
           );
@@ -1370,18 +1322,13 @@ export class MainPanel {
         case 'dragMerge': {
           // Drag A onto B = merge A into B (always --no-ff), leaving B current.
           // Check out the target directly so no "Checked out" notification fires.
-          if (message.payload.stash) {
-            await this.gitService.stashSave('Auto-stash before checkout', message.payload.stashUntracked);
-          }
-          if (message.payload.clean) {
-            await this.gitService.clean();
-          }
+          await this.setAsideLocalChanges(message.payload);
           const mergeCurrent = (await this.gitService.branches()).find(b => b.current)?.name;
           if (mergeCurrent !== message.payload.target) {
             await this.gitService.checkout(message.payload.target, { force: message.payload.force, merge: message.payload.merge });
           }
           await this.gitService.merge(message.payload.source, { noFf: true });
-          this.post({ type: 'operationComplete', payload: { operation: 'merge', success: true } });
+          this.postOperationComplete('merge');
           vscode.window.showInformationMessage(
             t('mergedBranchInto', message.payload.source, message.payload.target),
           );
@@ -1390,31 +1337,25 @@ export class MainPanel {
         }
         case 'abortRebase': {
           await this.gitService.abortRebase();
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'abortRebase', success: true },
-          });
+          this.postOperationComplete('abortRebase');
           await this.refreshAll();
           break;
         }
         case 'continueRebase': {
           await this.gitService.continueRebase();
-          this.post({
-            type: 'operationComplete',
-            payload: { operation: 'continueRebase', success: true },
-          });
+          this.postOperationComplete('continueRebase');
           await this.refreshAll();
           break;
         }
         case 'skipRebase': {
           await this.gitService.skipRebase();
-          this.post({ type: 'operationComplete', payload: { operation: 'skipRebase', success: true } });
+          this.postOperationComplete('skipRebase');
           await this.refreshAll();
           break;
         }
         case 'interactiveRebase': {
           await this.gitService.interactiveRebase(message.payload.base, message.payload.todos, { autostash: message.payload.autostash });
-          this.post({ type: 'operationComplete', payload: { operation: 'interactiveRebase', success: true } });
+          this.postOperationComplete('interactiveRebase');
           // A squash routes through this same backend; surface a dedicated
           // confirmation, otherwise a generic one so the rebase never completes
           // silently.
@@ -1444,7 +1385,7 @@ export class MainPanel {
         }
         case 'reset': {
           await this.gitService.reset(message.payload.ref, message.payload.mode);
-          this.post({ type: 'operationComplete', payload: { operation: 'reset', success: true } });
+          this.postOperationComplete('reset');
           vscode.window.showInformationMessage(t('resetComplete', await this.abbrev(message.payload.ref)));
           await this.refreshAll();
           break;
@@ -1454,7 +1395,7 @@ export class MainPanel {
           await this.gitService.stashSave(message.payload.message, message.payload.includeUntracked, message.payload.keepIndex);
           const afterCount = (await this.gitService.stashList()).length;
           if (afterCount > beforeCount) {
-            this.post({ type: 'operationComplete', payload: { operation: 'stashSave', success: true } });
+            this.postOperationComplete('stashSave');
             vscode.window.showInformationMessage(t('changesStashed'));
           } else {
             this.post({ type: 'error', payload: { message: t('noChangesToStash') } });
@@ -1468,14 +1409,14 @@ export class MainPanel {
           } else {
             await this.gitService.stashApply(message.payload.index);
           }
-          this.post({ type: 'operationComplete', payload: { operation: 'stashApply', success: true } });
+          this.postOperationComplete('stashApply');
           vscode.window.showInformationMessage(t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
           await this.refreshAll();
           break;
         }
         case 'stashDrop': {
           await this.gitService.stashDrop(message.payload.index);
-          this.post({ type: 'operationComplete', payload: { operation: 'stashDrop', success: true } });
+          this.postOperationComplete('stashDrop');
           vscode.window.showInformationMessage(t('stashDropped'));
           await this.refreshAll();
           break;
@@ -1501,7 +1442,7 @@ export class MainPanel {
             'worktreeAdd',
           );
           await this.gitService.worktreeAdd(wtPath, message.payload.branch, message.payload.newBranch);
-          this.post({ type: 'operationComplete', payload: { operation: 'worktreeAdd', success: true } });
+          this.postOperationComplete('worktreeAdd');
           vscode.window.showInformationMessage(t('worktreeAdded', message.payload.path));
           await this.refreshAll();
           break;
@@ -1512,7 +1453,7 @@ export class MainPanel {
           if (message.payload.deleteBranch) {
             await this.gitService.deleteBranch(message.payload.deleteBranch, true);
           }
-          this.post({ type: 'operationComplete', payload: { operation: 'worktreeRemove', success: true } });
+          this.postOperationComplete('worktreeRemove');
           vscode.window.showInformationMessage(t('worktreeRemoved'));
           await this.refreshAll();
           break;
@@ -1542,7 +1483,7 @@ export class MainPanel {
               this.post({ type: 'error', payload: { message: t('pushAfterCherryPickFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
-          this.post({ type: 'operationComplete', payload: { operation: 'cherryPick', success: true } });
+          this.postOperationComplete('cherryPick');
           const cherryLabel = picks.length > 1
             ? t('nCommits', String(picks.length))
             : await this.abbrev(picks[0]);
@@ -1567,7 +1508,7 @@ export class MainPanel {
               this.post({ type: 'error', payload: { message: t('pushAfterRevertFailed', err instanceof Error ? err.message : String(err)) } });
             }
           }
-          this.post({ type: 'operationComplete', payload: { operation: 'revert', success: true } });
+          this.postOperationComplete('revert');
           if (message.payload.pushAfter && !message.payload.noCommit && !revertPushFailed) {
             vscode.window.showInformationMessage(t('revertedAndPushed', await this.abbrev(message.payload.commit)));
           } else {
@@ -1578,35 +1519,35 @@ export class MainPanel {
         }
         case 'commitFixup': {
           await this.gitService.commitFixup(message.payload.commit);
-          this.post({ type: 'operationComplete', payload: { operation: 'commitFixup', success: true } });
+          this.postOperationComplete('commitFixup');
           vscode.window.showInformationMessage(t('committedFixup', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'commitSquash': {
           await this.gitService.commitSquash(message.payload.commit);
-          this.post({ type: 'operationComplete', payload: { operation: 'commitSquash', success: true } });
+          this.postOperationComplete('commitSquash');
           vscode.window.showInformationMessage(t('committedSquash', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'commitAmendFixup': {
           await this.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
-          this.post({ type: 'operationComplete', payload: { operation: 'commitAmendFixup', success: true } });
+          this.postOperationComplete('commitAmendFixup');
           vscode.window.showInformationMessage(t('committedAmendFixup', await this.abbrev(message.payload.commit)));
           await this.refreshAll();
           break;
         }
         case 'createTag': {
           await this.gitService.createTag(message.payload.name, message.payload.ref, message.payload.message);
-          this.post({ type: 'operationComplete', payload: { operation: 'createTag', success: true } });
+          this.postOperationComplete('createTag');
           vscode.window.showInformationMessage(t('tagCreated', message.payload.name));
           await this.refreshAll();
           break;
         }
         case 'deleteTag': {
           await this.gitService.deleteTag(message.payload.name);
-          this.post({ type: 'operationComplete', payload: { operation: 'deleteTag', success: true } });
+          this.postOperationComplete('deleteTag');
           vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
           await this.refreshAll();
           break;
@@ -1678,7 +1619,7 @@ export class MainPanel {
         // --- Bisect ---
         case 'bisectStart': {
           const result = await this.gitService.bisectStart(message.payload.bad, message.payload.good);
-          this.post({ type: 'operationComplete', payload: { operation: 'bisectStart', success: true } });
+          this.postOperationComplete('bisectStart');
           this.post({ type: 'bisectResult', payload: { message: result } });
           await this.refreshAll();
           break;
@@ -1703,7 +1644,7 @@ export class MainPanel {
         }
         case 'bisectReset': {
           await this.gitService.bisectReset();
-          this.post({ type: 'operationComplete', payload: { operation: 'bisectReset', success: true } });
+          this.postOperationComplete('bisectReset');
           await this.refreshAll();
           break;
         }
@@ -1723,7 +1664,7 @@ export class MainPanel {
         }
         case 'copyToClipboard': {
           await vscode.env.clipboard.writeText(message.payload.text);
-          this.post({ type: 'operationComplete', payload: { operation: 'copied', success: true } });
+          this.postOperationComplete('copied');
           break;
         }
         case 'showNotification': {
@@ -1747,7 +1688,7 @@ export class MainPanel {
         case 'restoreStashFiles': {
           const { index, paths: stashPaths } = message.payload;
           await this.gitService.stashRestoreFiles(index, stashPaths);
-          this.post({ type: 'operationComplete', payload: { operation: 'restoreStashFiles', success: true } });
+          this.postOperationComplete('restoreStashFiles');
           // List up to 3 file names; collapse the rest into a "+N more" suffix
           // so the toast stays a single readable line.
           const MAX_LISTED = 3;
@@ -1765,7 +1706,7 @@ export class MainPanel {
         case 'reverseCommitChanges': {
           const { commit, file, hunkIndex, lineIndices } = message.payload;
           await this.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices });
-          this.post({ type: 'operationComplete', payload: { operation: 'reverseCommitChanges', success: true } });
+          this.postOperationComplete('reverseCommitChanges');
           vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
           await this.refreshAll();
           break;
@@ -1821,7 +1762,7 @@ export class MainPanel {
         }
         case 'flowInit': {
           await this.gitService.flowInit(message.payload);
-          this.post({ type: 'operationComplete', payload: { operation: 'flowInit', success: true } });
+          this.postOperationComplete('flowInit');
           await this.refreshAll();
           break;
         }
@@ -1840,7 +1781,7 @@ export class MainPanel {
           } else {
             throw new Error(`Unknown flow action: ${action}`);
           }
-          this.post({ type: 'operationComplete', payload: { operation: `flow-${action}`, success: true } });
+          this.postOperationComplete(`flow-${action}`);
           await this.refreshAll();
           break;
         }
@@ -1862,7 +1803,7 @@ export class MainPanel {
         }
         case 'submoduleUpdate': {
           await this.gitService.submoduleUpdate(true);
-          this.post({ type: 'operationComplete', payload: { operation: 'submoduleUpdate', success: true } });
+          this.postOperationComplete('submoduleUpdate');
           break;
         }
         // --- LFS ---
@@ -1873,14 +1814,14 @@ export class MainPanel {
         }
         case 'lfsLock': {
           await this.gitService.lfsLock(message.payload.file);
-          this.post({ type: 'operationComplete', payload: { operation: 'lfsLock', success: true } });
+          this.postOperationComplete('lfsLock');
           // Refresh LFS data
           await this.postLfsData();
           break;
         }
         case 'lfsUnlock': {
           await this.gitService.lfsUnlock(message.payload.file, message.payload.force);
-          this.post({ type: 'operationComplete', payload: { operation: 'lfsUnlock', success: true } });
+          this.postOperationComplete('lfsUnlock');
           // Refresh LFS data
           await this.postLfsData();
           break;
@@ -1893,7 +1834,7 @@ export class MainPanel {
         }
         case 'pruneWorktrees': {
           await this.gitService.worktreePrune();
-          this.post({ type: 'operationComplete', payload: { operation: 'pruneWorktrees', success: true } });
+          this.postOperationComplete('pruneWorktrees');
           await this.refreshAll();
           break;
         }
@@ -1904,12 +1845,12 @@ export class MainPanel {
           } else {
             await this.gitService.pushTagToAllRemotes(message.payload.name);
           }
-          this.post({ type: 'operationComplete', payload: { operation: 'pushTag', success: true } });
+          this.postOperationComplete('pushTag');
           break;
         }
         case 'pushAllTags': {
           await this.gitService.pushAllTags(message.payload.remote);
-          this.post({ type: 'operationComplete', payload: { operation: 'pushAllTags', success: true } });
+          this.postOperationComplete('pushAllTags');
           break;
         }
         case 'deleteRemoteTag': {
@@ -1918,7 +1859,7 @@ export class MainPanel {
           } else {
             await this.gitService.deleteTagFromAllRemotes(message.payload.name);
           }
-          this.post({ type: 'operationComplete', payload: { operation: 'deleteRemoteTag', success: true } });
+          this.postOperationComplete('deleteRemoteTag');
           await this.refreshAll();
           break;
         }
@@ -2047,7 +1988,7 @@ export class MainPanel {
           if (opState.type === 'rebase') {
             this.post({ type: 'operationPaused', payload: { operation: 'rebase' } });
           } else {
-            this.post({ type: 'operationComplete', payload: { operation: 'continue', success: true } });
+            this.postOperationComplete('continue');
           }
           await this.refreshAll();
           break;
@@ -2055,7 +1996,7 @@ export class MainPanel {
         case 'abortOperation': {
           await this.gitService.abortOperation();
           this.allConflictFiles = [];
-          this.post({ type: 'operationComplete', payload: { operation: 'abort', success: true } });
+          this.postOperationComplete('abort');
           await this.refreshAll();
           break;
         }
@@ -2452,14 +2393,9 @@ export class MainPanel {
         if (repoGeneration !== this.repoGeneration) return;
         this.post({ type: 'logData', payload: buildLogData(allFetched, branches) });
       } else {
-        const [allFetched, head, branches, tags, remotes, stashes, worktrees, bisect] = await Promise.all([
+        const [allFetched, branchData, bisect] = await Promise.all([
           this.gitService.log(logArgs),
-          this.gitService.head(),
-          this.gitService.branches(),
-          this.gitService.tags(),
-          this.gitService.remotes(),
-          this.gitService.stashList(),
-          this.gitService.worktreeList(),
+          this.fetchBranchData(),
           this.gitService.bisectStatus().catch(() => null),
         ]);
         if (repoGeneration !== this.repoGeneration) return;
@@ -2467,8 +2403,8 @@ export class MainPanel {
         this.post({
           type: 'fullRefresh',
           payload: {
-            logData: buildLogData(allFetched, branches),
-            branchData: { head, branches, tags, remotes, stashes, worktrees },
+            logData: buildLogData(allFetched, branchData.branches),
+            branchData,
           },
         });
         // A bisect started, advanced or reset in a terminal moves HEAD, which
@@ -2633,10 +2569,7 @@ export class MainPanel {
     } else if (this.allConflictFiles.length > 0 && !opState.type) {
       // Operation was completed or aborted externally - notify webview to dismiss conflict UI
       this.allConflictFiles = [];
-      this.post({
-        type: 'operationComplete',
-        payload: { operation: 'merge', success: true },
-      });
+      this.postOperationComplete('merge');
     }
   }
 
