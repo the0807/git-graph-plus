@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { displayName } from '../../lib/utils/github-login';
@@ -37,7 +38,7 @@
   }
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       if (event.data.type === 'statsData') {
         byAuthor = event.data.payload.byAuthor;
         byWeekdayHour = event.data.payload.byWeekdayHour;

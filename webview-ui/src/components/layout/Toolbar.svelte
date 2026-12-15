@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { onMount } from 'svelte';
@@ -125,7 +126,7 @@
     // nothing from each other, so the registration order is irrelevant. If a future
     // change introduces cross-dependency between them, route everything through a
     // single dispatcher instead.
-    function handler(event: MessageEvent) {
+    function handler(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
       if ((msg.type === 'operationComplete' || msg.type === 'error') && uiStore.operating) {
         uiStore.operating = null;

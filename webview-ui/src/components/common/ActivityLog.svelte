@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
@@ -54,7 +55,7 @@
   }
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       if (event.data.type === 'activityLogData') {
         allEntries = event.data.payload;
       }

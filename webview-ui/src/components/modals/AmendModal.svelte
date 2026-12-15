@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
@@ -40,7 +41,7 @@
   onMount(() => {
     const vscode = getVsCodeApi();
     const request = () => vscode.postMessage({ type: 'getUncommittedDiff' });
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       const msg = event.data;
       if (msg?.type === 'uncommittedDiffData') {
         stagedCount = (msg.payload?.staged ?? []).length;

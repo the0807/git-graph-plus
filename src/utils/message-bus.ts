@@ -215,20 +215,26 @@ export type ExtensionMessage =
   | { type: 'flowBranches'; payload: FlowBranches }
   | { type: 'defaultBranch'; payload: { name: string | null } }
   | { type: 'userDetailsData'; payload: UserDetails }
-  | { type: 'showModal'; payload:
-    | { modal: 'deleteBranch'; branchName: string }
-    | { modal: 'deleteTag'; tagName: string }
-    | { modal: 'stashDrop'; index: number; message: string }
-    | { modal: 'stashPop'; index: number; message: string }
-    | { modal: 'renameBranch'; branchName: string }
-    | { modal: 'mergeBranch'; branchName: string }
-    | { modal: 'createBranch' }
-    | { modal: 'createTag' }
-    | { modal: 'stashSave' }
-    | { modal: 'checkoutRemote'; remoteName: string; localName: string }
-    | { modal: 'deleteRemoteTag'; tagName: string }
-    | { modal: 'removeWorktree'; path: string; branch: string }
-    | { modal: 'deleteRemoteBranch'; remote: string; name: string }
-    | { modal: 'addWorktree'; defaultPath: string; startPoint?: string }
-    | { modal: 'manageRemotes' }
-  };
+  | { type: 'commitData'; payload: { commit: Commit } }
+  | { type: 'showModal'; payload: ShowModalPayload };
+
+/** A sidebar/command request to open one of the webview's modals. */
+export type ShowModalPayload =
+  | { modal: 'deleteBranch'; branchName: string }
+  | { modal: 'deleteTag'; tagName: string }
+  | { modal: 'stashDrop'; index: number; message: string }
+  | { modal: 'stashPop'; index: number; message: string }
+  | { modal: 'renameBranch'; branchName: string }
+  | { modal: 'mergeBranch'; branchName: string }
+  | { modal: 'createBranch' }
+  | { modal: 'createTag' }
+  | { modal: 'stashSave' }
+  | { modal: 'checkoutRemote'; remoteName: string; localName: string }
+  | { modal: 'deleteRemoteTag'; tagName: string }
+  | { modal: 'removeWorktree'; path: string; branch: string }
+  | { modal: 'deleteRemoteBranch'; remote: string; name: string }
+  | { modal: 'addWorktree'; defaultPath: string; startPoint?: string }
+  | { modal: 'manageRemotes' }
+  | { modal: 'fetch' }
+  | { modal: 'pull' }
+  | { modal: 'push' };

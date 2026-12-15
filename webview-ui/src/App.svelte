@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from './lib/vscode-api';
   import { shortHash } from './lib/utils/hash-abbrev.svelte';
   import { isShortcutKey } from './lib/utils/shortcut-key';
   import { onMount, onDestroy } from 'svelte';
@@ -166,7 +167,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
       switch (msg.type) {
         case 'logData':

@@ -1,3 +1,4 @@
+import type { ExtensionMessage } from '../vscode-api';
 import { getVsCodeApi } from '../vscode-api';
 
 let counter = 0;
@@ -14,7 +15,7 @@ export function requestDirtyState(): Promise<boolean> {
 
   return new Promise<boolean>((resolve, reject) => {
     let settled = false;
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       if (event.data?.type !== 'dirtyState') return;
       if (event.data.payload?.requestId !== requestId) return;
       if (settled) return;

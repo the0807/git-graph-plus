@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -26,7 +27,7 @@
   let displayPath = $derived(currentPath.length > 0 ? currentPath.join('/') : '/');
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       if (event.data.type === 'lsTreeData') {
         entries = event.data.payload.entries;
         loading = false;

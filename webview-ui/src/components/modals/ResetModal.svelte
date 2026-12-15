@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -35,7 +36,7 @@
   let lostCommits = $state(0);
   onMount(() => {
     const requestId = `reset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       if (event.data?.type !== 'resetImpact' || event.data.payload?.requestId !== requestId) return;
       window.removeEventListener('message', handler);
       const { lost, isAncestor } = event.data.payload as { lost: number; isAncestor: boolean };

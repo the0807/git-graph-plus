@@ -1,3 +1,4 @@
+import type { ExtensionMessage } from '../vscode-api';
 import type { LanguageRegistration } from 'shiki';
 import { getVsCodeApi } from '../vscode-api';
 
@@ -17,10 +18,12 @@ export function requestGrammar(languageId: string): Promise<LanguageRegistration
       clearTimeout(timer);
       resolve(value);
     };
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       if (event.data?.type !== 'grammarData' || event.data.payload?.requestId !== requestId) return;
       const regs = event.data.payload.registrations;
-      done(Array.isArray(regs) && regs.length > 0 ? regs : null);
+      // The host only knows a grammar's name/scopeName; the rest is the raw
+      // TextMate JSON Shiki consumes.
+      done(Array.isArray(regs) && regs.length > 0 ? regs as unknown as LanguageRegistration[] : null);
     };
     const timer = setTimeout(() => done(null), REQUEST_TIMEOUT_MS);
     window.addEventListener('message', handler);

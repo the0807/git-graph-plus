@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
@@ -49,7 +50,7 @@
   });
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
       if (msg.type === 'imageData' && msg.payload.path === file) {
         const dataUrl = msg.payload.base64

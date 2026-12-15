@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -32,7 +33,7 @@
     const vscode = getVsCodeApi();
     const requestId = `rv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     vscode.postMessage({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: commit + '^', mergeBase: commit, requestId } });
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       if (event.data.type !== 'conflictPrediction') { return; }
       if (event.data.payload?.requestId !== requestId) { return; }
       conflictPrediction = event.data.payload;

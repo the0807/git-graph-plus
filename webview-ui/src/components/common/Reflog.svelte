@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
@@ -169,7 +170,7 @@
   $effect(() => { if (active) untrack(() => load()); });
 
   onMount(() => {
-    function handleMessage(e: MessageEvent) {
+    function handleMessage(e: MessageEvent<ExtensionMessage>) {
       const msg = e.data;
       if (msg.type === 'reflogData') {
         entries = msg.payload.entries;

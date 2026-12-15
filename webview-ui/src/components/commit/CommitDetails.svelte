@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, DiffData, CommitSignature } from '../../lib/types';
@@ -384,7 +385,7 @@
   });
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
       if (msg.type === 'uncommittedDiffData') {
         // Discard stale responses that arrive after the user has navigated to a

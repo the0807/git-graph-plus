@@ -18,7 +18,7 @@ import { AvatarCache, AVATAR_SIZE } from '../services/avatar-cache';
 import { localAvatar } from '../services/local-avatar';
 import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
-import type { WebviewMessage, ModalDefaults } from '../utils/message-bus';
+import type { WebviewMessage, ExtensionMessage, ModalDefaults, ShowModalPayload } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
 import { openRemoteInBrowser } from '../utils/open-remote';
 import {
@@ -92,7 +92,7 @@ export class MainPanel {
   /** Safe postMessage: drops messages after disposal and swallows the throw
    *  that VS Code raises if the underlying webview has gone away. Use this
    *  in every async path that may resolve after the user closes the panel. */
-  private post(msg: unknown): void {
+  private post(msg: ExtensionMessage): void {
     if (this.disposed) return;
     try {
       this.panel.webview.postMessage(msg);
@@ -542,14 +542,14 @@ export class MainPanel {
     await this.refreshAll();
   }
 
-  public postShowModal(payload: { modal: string; [key: string]: unknown }): void {
+  public postShowModal(payload: ShowModalPayload): void {
     this.panel.reveal();
     this.post({ type: 'showModal', payload });
   }
 
-  private static pendingModal: { modal: string; [key: string]: unknown } | null = null;
+  private static pendingModal: ShowModalPayload | null = null;
 
-  public static showModalWithPanel(extensionUri: vscode.Uri, payload: { modal: string; [key: string]: unknown }): void {
+  public static showModalWithPanel(extensionUri: vscode.Uri, payload: ShowModalPayload): void {
     if (MainPanel.currentPanel) {
       MainPanel.currentPanel.postShowModal(payload);
     } else {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
@@ -27,7 +28,7 @@
     const vscode = getVsCodeApi();
     const requestId = `rb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     vscode.postMessage({ type: 'predictConflicts', payload: { ours: branch, theirs: onto, mode: 'rebase', requestId } });
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       if (event.data.type !== 'conflictPrediction') { return; }
       if (event.data.payload?.requestId !== requestId) { return; }
       conflictPrediction = event.data.payload;

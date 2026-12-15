@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -36,7 +37,7 @@
   }
 
   onMount(() => {
-    function handler(event: MessageEvent) {
+    function handler(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
       if (msg?.type !== 'userDetailsData' || details) return;
       details = msg.payload as UserDetails;

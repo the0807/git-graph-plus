@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ConflictFilesPopover from '../common/ConflictFilesPopover.svelte';
@@ -43,7 +44,7 @@
       }
       window.removeEventListener('message', handler);
     }, 5000);
-    const handler = (event: MessageEvent) => {
+    const handler = (event: MessageEvent<ExtensionMessage>) => {
       if (event.data.type !== 'conflictPrediction') { return; }
       // Reject stale responses from prior mounts (modal closed and reopened before reply arrived).
       if (event.data.payload?.requestId !== requestId) { return; }

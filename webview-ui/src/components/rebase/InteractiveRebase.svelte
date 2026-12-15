@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -202,7 +203,7 @@
   });
 
   onMount(() => {
-    function handleMessage(event: MessageEvent) {
+    function handleMessage(event: MessageEvent<ExtensionMessage>) {
       const msg = event.data;
       // The panel refreshes the graph after any working-tree change (logData)
       // or ref change such as a commit or stash (fullRefresh), so changes made
