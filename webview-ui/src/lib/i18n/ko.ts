@@ -3,9 +3,6 @@ export const ko: Record<string, string> = {
   'toolbar.history': 'Graph',
   'toolbar.log': 'Reflog',
   'toolbar.stats': '통계',
-  'toolbar.fetch': 'Fetch',
-  'toolbar.pull': 'Pull',
-  'toolbar.push': 'Push',
   'toolbar.refresh': '새로고침',
   'toolbar.stashDesc': 'Stash (커밋되지 않은 변경 사항 저장)',
   'toolbar.fetchAll': 'Fetch All (원격 변경 사항 다운로드)',
@@ -13,7 +10,6 @@ export const ko: Record<string, string> = {
   'toolbar.pushDesc': 'Push (로컬 commit 업로드)',
   'toolbar.behindCount': '받을 commit {count}개',
   'toolbar.aheadCount': '보낼 commit {count}개',
-  'toolbar.refreshDesc': '새로고침 (Ctrl+R)',
   'toolbar.settings': '확장 프로그램 설정',
   'toolbar.settingsMenu': '설정',
   'toolbar.userDetails': '사용자 정보',
@@ -25,47 +21,26 @@ export const ko: Record<string, string> = {
 
   // Push modal
   'push.title': 'Push',
-  'push.confirm': '{branch}을(를) 리모트에 push 하시겠습니까?',
   'push.forceWithLease': 'Force with lease',
   'push.forceWithLeaseWarning': 'fetch하지 않은 커밋이 원격에 있으면 실패하지만, 로컬 ref가 일치하면 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
   'push.force': 'Force',
   'push.forceWarning': 'Force push는 원격 변경 사항을 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
-  'push.cancel': '취소',
   'push.push': 'Push',
-  'push.forcePushBtn': 'Force Push',
-  'push.branch': '브랜치',
-  'push.to': '대상',
   'push.new': 'new ({target})',
   'push.createTracking': 'Upstream 설정',
   'push.pushAllTags': '모든 태그 Push',
 
-  // Sidebar sections
-  'sidebar.local': '로컬',
-  'sidebar.remotes': 'Remotes',
-  'sidebar.tags': 'Tags',
-  'sidebar.stashes': 'Stashes',
-  'sidebar.worktrees': 'Worktrees',
-
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
-  'sidebar.mergeInto': '현재 브랜치에 Merge',
-  'sidebar.rebaseOnto': '이 브랜치 위에 현재 브랜치를 Rebase',
   'sidebar.rename': '이름 변경',
   'sidebar.delete': '삭제',
-  'sidebar.fetchRemote': '{name} Fetch',
-  'sidebar.removeRemote': '{name} 제거',
   'sidebar.apply': '적용',
   'sidebar.pop': '팝 (적용 후 삭제)',
   'sidebar.drop': '삭제',
-  'sidebar.deleteTag': '태그 삭제',
-  'sidebar.pushTag': '리모트에 Push',
-  'sidebar.pushAllTags': '모든 태그 Push',
-  'sidebar.deleteRemoteTag': '리모트에서 삭제',
 
   // Create branch modal
   'createBranch.title': '브랜치 생성',
   'createBranch.desc': '새 브랜치 생성',
-  'createBranch.createAt': '브랜치 생성 위치:',
   'createBranch.name': '브랜치 이름:',
   'createBranch.namePlaceholder': '브랜치 이름 입력',
   'createBranch.startPoint': '시작 지점 (선택 사항)',
@@ -85,7 +60,6 @@ export const ko: Record<string, string> = {
 
   // Rename branch modal
   'renameBranch.title': '브랜치 이름 변경',
-  'renameBranch.desc': '브랜치 {name} 이름 변경',
   'renameBranch.newName': '새 이름',
   'renameBranch.rename': '이름 변경',
 
@@ -111,8 +85,6 @@ export const ko: Record<string, string> = {
   'push.remote': '리모트',
 
   // Stash modal
-  'stash.title': '변경 사항 Stash',
-  'stash.message': '메시지 (선택 사항)',
   'stash.includeUntracked': '추적되지 않는 파일 포함',
   'stash.keepIndex': 'Staged 변경 사항 유지',
   'stash.stash': 'Stash',
@@ -120,7 +92,6 @@ export const ko: Record<string, string> = {
   // Create tag modal
   'createTag.title': '태그 생성',
   'createTag.desc': 'Annotated 태그 생성',
-  'createTag.createAt': '태그 생성 위치:',
   'createTag.name': '태그 이름:',
   'createTag.namePlaceholder': '태그 이름 입력',
   'createTag.message': '메시지:',
@@ -140,7 +111,6 @@ export const ko: Record<string, string> = {
   'graph.notGitRepo': 'Git 레포지토리가 아닙니다.',
   'graph.noResults': '일치하는 commit이 없습니다',
   'graph.loadMore': 'Commit 더 불러오기',
-  'graph.searchResults': '검색 결과 {count}개{plural}',
   'graph.description': '설명',
   'graph.author': '작성자',
   'graph.date': '날짜',
@@ -167,12 +137,7 @@ export const ko: Record<string, string> = {
   'graph.dblClickCheckout': '더블클릭으로 Checkout: {ref}',
 
   // Graph context menu
-  'graph.checkoutHash': '{hash} Checkout',
   'graph.createBranchHere': '새 브랜치 생성',
-  'graph.cherryPick': 'Cherry-Pick',
-  'graph.revert': 'Revert',
-  'graph.interactiveRebase': '여기서부터 Interactive Rebase',
-  'graph.resetToHere': '현재 브랜치를 여기로 Reset',
   'graph.addToSelection': '선택에 추가',
   'graph.cancelSelection': '선택 취소',
   'graph.newTag': '새 태그 생성',
@@ -211,24 +176,12 @@ export const ko: Record<string, string> = {
   'graph.pushTag': "'{tag}'을(를) '{remote}'에 푸시",
   'pushTag.title': '태그 푸시',
   'pushTag.desc': '태그를 리모트 저장소에 푸시',
-  'pushTag.remote': '리모트',
   'pushTag.push': '푸시',
   'graph.rename': '브랜치 이름 변경',
   'graph.deleteBranch': '브랜치 삭제',
   'graph.deleteRemoteBranch': '리모트 브랜치 삭제',
   'graph.removeWorktree': 'Worktree 삭제',
   'graph.setUpstream': 'Upstream 설정',
-
-  // Reset modal
-  'reset.title': '{hash}(으)로 Reset',
-  'reset.confirm': '현재 브랜치를 {hash}(으)로 Reset',
-  'reset.soft': 'Soft',
-  'reset.softDesc': '모든 변경 사항을 staged 상태로 유지',
-  'reset.mixed': 'Mixed',
-  'reset.mixedDesc': '변경 사항 유지하되 unstaged',
-  'reset.hard': 'Hard',
-  'reset.hardDesc': '모든 변경 사항 삭제',
-  'reset.reset': 'Reset {mode}',
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
@@ -271,7 +224,6 @@ export const ko: Record<string, string> = {
   'dirtyAction.title': '커밋되지 않은 변경사항',
   'graph.dragRebaseOnto': "'{source}'을(를) '{target}' 위로 rebase",
   'graph.dragMergeInto': "'{source}'을(를) '{target}'에 merge",
-  'graph.dragDropUncommitted': '브랜치를 드래그하기 전에 변경 사항을 commit하거나 stash하세요.',
   'squash.title': 'Commit Squash',
   'squash.description': '선택한 {count}개의 commit을 하나로 합칩니다.',
   'squash.message': '커밋 메시지',
@@ -283,20 +235,15 @@ export const ko: Record<string, string> = {
   'details.commit': 'Commit',
   'details.author': '작성자',
   'details.committer': 'Committer',
-  'details.date': '날짜',
   'details.sha': 'SHA',
   'details.parents': '부모',
   'details.refs': '참조',
   'details.signature': '서명',
   'signature.verified': '검증됨',
   'signature.unverified': '검증 안 됨',
-  'signature.none': '서명 없음',
-  'signature.signer': '서명자',
-  'signature.keyId': '키 ID',
   'details.changes': '변경 사항',
   'details.copyFullSha': '전체 SHA 복사',
   'details.copyShortSha': 'Short SHA 복사 (7자)',
-  'details.browseFiles': '파일 탐색',
   'details.inline': '인라인',
   'details.sideBySide': '나란히 보기',
   'details.viewMarkdown': 'Markdown',
@@ -320,7 +267,6 @@ export const ko: Record<string, string> = {
 
   // Search bar
   'search.placeholder': 'Commit 검색 (메시지, 작성자, 해시, 브랜치, 태그)',
-  'search.search': '검색',
   'search.clear': '지우기',
   'search.noResults': '결과 없음',
   'search.prev': '이전 결과 (Shift+Enter)',
@@ -331,8 +277,6 @@ export const ko: Record<string, string> = {
   'search.simplifyGraph': '그래프 단순화 (일직선 커밋 숨기기)',
   'search.showFullGraph': '전체 그래프 보기',
   'search.reflogFiltered': '필터 사용 중에는 표시되지 않음',
-  'search.filters': '필터',
-  'search.authorFilter': '작성자 필터',
   'search.sourceFilter': '소스',
   'search.sourceFilterTooltip': '소스로 필터 (로컬 / 원격)',
   'search.branchFilter': 'Branch',
@@ -348,10 +292,8 @@ export const ko: Record<string, string> = {
   'activityLog.empty': '실행된 명령이 없습니다',
 
   // Reflog
-  'reflog.title': 'Reflog',
   'reflog.loading': 'Reflog 불러오는 중',
   'reflog.empty': 'Reflog 항목이 없습니다',
-  'reflog.refresh': '새로고침',
   'reflog.action': '액션',
   'reflog.elapsed': '경과',
   'reflog.subAction': '상세 액션',
@@ -359,12 +301,10 @@ export const ko: Record<string, string> = {
   'reflog.showInGraph': '그래프에서 보기',
   'graph.pinnedBanner': '고정된 커밋 {hash} 표시 중',
   'graph.clearPinned': '해제',
-  'reflog.dangling': 'Dangling 커밋 - 어떤 브랜치에서도 도달할 수 없음',
   'reflog.danglingTooltip': 'Dangling 커밋 - 어떤 브랜치에서도 도달할 수 없습니다.\n우클릭 → Reset으로 복원할 수 있습니다.',
   'reflog.searchPlaceholder': 'Reflog 검색 (메시지, 해시)',
   'reflog.matchCount': '{n}개 일치',
   'reflog.noMatches': '일치하는 항목 없음',
-  'reflog.filter': '필터',
   'reflog.filterRef': 'Ref',
   'reflog.filterAction': '액션',
   'reflog.filterAll': '전체',
@@ -385,17 +325,13 @@ export const ko: Record<string, string> = {
   // Checkout remote branch modal
   'checkoutRemote.title': '리모트 브랜치 Checkout',
   'checkoutRemote.desc': '"{remote}"을(를) 추적하는 로컬 브랜치를 생성하고 전환합니다.',
-  'checkoutRemote.remote': '리모트',
   'checkoutRemote.localName': '로컬 브랜치',
   'checkoutRemote.checkout': 'Checkout',
 
   // Checkout commit modal
   'checkoutCommit.title': 'Checkout',
-  'checkoutCommit.desc': 'Commit Checkout',
-  'checkoutCommit.branchDesc': '이 브랜치로 전환합니다.',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': '브랜치',
-  'checkoutCommit.checkoutBranch': '{name} Checkout',
   'checkoutCommit.checkoutRemote': '{name} Checkout',
   'checkoutCommit.detachedWarning': 'Detached HEAD 상태가 됩니다.',
 
@@ -421,13 +357,11 @@ export const ko: Record<string, string> = {
   'fetch.desc': '리모트 저장소에서 최신 변경 사항을 가져옵니다.',
   'fetch.remote': '리모트',
   'fetch.allRemotes': '모든 리모트',
-  'fetch.prune': '삭제된 리모트 브랜치 정리',
   'fetch.fetch': 'Fetch',
 
   // Push modal (inline)
   'push.desc': '로컬 commit을 리모트 저장소에 push합니다.',
   'push.descUpToCommit': '{commit}까지의 commit만 리모트에 push합니다. 이후 commit은 로컬에 남습니다.',
-  'push.forcePushOption': 'Force push',
 
   // Pull modal
   'pull.title': 'Pull',
@@ -477,7 +411,6 @@ export const ko: Record<string, string> = {
   'merge.mergeType': 'Merge 유형:',
   'merge.default': '기본 - 가능하면 fast-forward',
   'merge.noFf': 'No Fast-forward - 항상 Merge commit 생성',
-  'merge.ffOnly': 'Fast-forward Only - 불가능하면 실패',
   'merge.squash': 'Squash - 모든 commit을 하나로 합침',
   'merge.squashWarning': '원본 commit이 히스토리에 <span class="modal-emph modal-emph--danger">보존되지 않습니다</span>.',
   'merge.checkingConflicts': 'Merge 충돌 확인 중',
@@ -505,8 +438,6 @@ export const ko: Record<string, string> = {
   // Reset modal
   'reset.modalTitle': '브랜치를 리비전으로 Reset',
   'reset.desc': '브랜치 헤드를 선택한 리비전으로 이동합니다.',
-  'reset.branch': '브랜치:',
-  'reset.moveTo': '이동 대상:',
   'reset.resetType': 'Reset 유형:',
   'reset.softOption': 'Soft - 모든 변경 사항을 staged 상태로 유지',
   'reset.mixedOption': 'Mixed - 모든 변경 사항을 unstaged 상태로 유지',
@@ -514,12 +445,6 @@ export const ko: Record<string, string> = {
   'reset.hardWarning': '커밋되지 않은 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 손실</span>됩니다.',
   'reset.lostCommitsWarning': "'{branch}'에는 이 commit의 히스토리에 없는 commit이 {count}개 있습니다. 이 commit들은 브랜치에서 빠지며 reflog로만 되찾을 수 있습니다.",
   'reset.resetBtn': 'Reset',
-
-  // Common labels
-  'common.commit': '커밋:',
-  'common.onto': '대상:',
-  'common.branch': '브랜치:',
-  'common.options': '옵션:',
 
   // Delete branch confirmation
   'deleteBranch.title': '브랜치 삭제',
@@ -551,7 +476,6 @@ export const ko: Record<string, string> = {
   'stashApply.apply': 'Apply',
   'stashPop.title': 'Stash Pop',
   'stashPop.desc': 'Stash를 적용하고 삭제합니다. 적용 후 stash 항목이 <span class="modal-emph modal-emph--danger">삭제</span>됩니다.',
-  'stashPop.confirm': 'Stash "{message}"을(를) 적용하고 삭제하시겠습니까? 적용 후 stash 항목이 삭제됩니다.',
   'stashPop.pop': 'Pop',
   'stashRestore.title': 'Stash에서 파일 복원',
   'stashRestore.desc': '선택한 파일을 stash에서 복원합니다. 작업 트리의 동일한 파일은 <span class="modal-emph modal-emph--danger">덮어쓰여집니다</span>.',
@@ -561,7 +485,6 @@ export const ko: Record<string, string> = {
   'stashSave.title': '변경사항 Stash',
   'stashSave.message': '메시지 (선택)',
   'stashSave.placeholder': 'Stash 메시지',
-  'stashSave.save': 'Stash',
 
   // Stash rename modal
   'stashRename.title': 'Stash 이름 변경',
@@ -623,11 +546,7 @@ export const ko: Record<string, string> = {
   'common.dismiss': '닫기',
   'common.error': '오류',
 
-  // Repo selector
-  'repo.switchRepo': '리포지토리 전환',
-
   // Git Flow
-  'flow.button': 'Git Flow',
   'flow.newBranch': '새 브랜치 생성',
   'flow.newWorktree': '새 워크트리 생성',
   'flow.group': 'Git Flow',
@@ -638,7 +557,6 @@ export const ko: Record<string, string> = {
   'flow.startFeature': 'Feature 생성',
   'flow.startRelease': 'Release 생성',
   'flow.startHotfix': 'Hotfix 생성',
-  'flow.finish': '{name} 완료',
   'flow.finishFeature': 'Feature 완료',
   'flow.finishRelease': 'Release 완료',
   'flow.finishHotfix': 'Hotfix 완료',
@@ -713,15 +631,11 @@ export const ko: Record<string, string> = {
   'lfs.lock': 'LFS 잠금',
   'lfs.unlock': 'LFS 잠금 해제',
   'lfs.unlockForce': 'LFS 강제 잠금 해제',
-  'lfs.fileHistory': '파일 변경 이력 보기',
-  'checkout.blockedTitle': 'Checkout Branch',
-  'checkout.blockedDesc': '커밋되지 않은 로컬 변경 사항이 있습니다.',
   'checkout.localChanges': '로컬 변경 사항:',
   'checkout.keepChanges': '변경 사항 유지하고 Checkout',
   'checkout.stash': 'Stash 후 Checkout',
   'checkout.discardAll': '모든 변경 사항 삭제',
   'checkout.discardWarning': '수정 및 새 파일을 포함한 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 삭제</span>됩니다.',
-  'checkout.checkout': 'Checkout',
   'checkout.worktreeBlockedTitle': '브랜치 사용 중',
   'checkout.worktreeBlockedDesc': '이 브랜치는 다른 worktree에서 사용 중입니다.',
   'checkout.openInNewWindow': '새 창에서 열기',

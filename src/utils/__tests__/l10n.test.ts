@@ -31,7 +31,7 @@ describe('t', () => {
 
   it('formats positional arguments in the English fallback', () => {
     expect(t('checkedOut', 'main')).toBe('Checked out main');
-    expect(t('fetchFailed', 'boom')).toBe('Fetch failed: boom');
+    expect(t('pushAfterAmendFailed', 'boom')).toBe('Amend succeeded, but the follow-up push failed: boom');
   });
 
   it('uses the translated string when VS Code has a bundle for the locale', () => {

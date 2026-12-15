@@ -3,9 +3,6 @@ export const zh: Record<string, string> = {
   'toolbar.history': 'Graph',
   'toolbar.log': 'Reflog',
   'toolbar.stats': '统计',
-  'toolbar.fetch': '抓取',
-  'toolbar.pull': '拉取',
-  'toolbar.push': '推送',
   'toolbar.refresh': '刷新',
   'toolbar.stashDesc': '储藏（保存未提交的更改）',
   'toolbar.fetchAll': '抓取全部（下载远程更改）',
@@ -13,7 +10,6 @@ export const zh: Record<string, string> = {
   'toolbar.pushDesc': '推送（上传本地提交）',
   'toolbar.behindCount': '{count} 个待拉取的提交',
   'toolbar.aheadCount': '{count} 个待推送的提交',
-  'toolbar.refreshDesc': '刷新（Ctrl+R）',
   'toolbar.settings': '扩展设置',
   'toolbar.settingsMenu': '设置',
   'toolbar.userDetails': '用户信息',
@@ -25,47 +21,26 @@ export const zh: Record<string, string> = {
 
   // Push modal
   'push.title': '推送',
-  'push.confirm': '将 {branch} 推送到远程仓库？',
   'push.forceWithLease': 'Force with lease',
   'push.forceWithLeaseWarning': '如果远程有未拉取的提交则失败，但若本地引用匹配则可能<span class="modal-emph modal-emph--danger">覆盖</span>远程更改。请谨慎使用。',
   'push.force': '强制推送',
   'push.forceWarning': '强制推送可能会<span class="modal-emph modal-emph--danger">覆盖</span>远程更改。请谨慎使用。',
-  'push.cancel': '取消',
   'push.push': '推送',
-  'push.forcePushBtn': '强制推送',
-  'push.branch': '分支',
-  'push.to': '到',
   'push.new': '新建（{target}）',
   'push.createTracking': '创建跟踪引用',
   'push.pushAllTags': '推送所有标签',
 
-  // Sidebar sections
-  'sidebar.local': '本地',
-  'sidebar.remotes': '远程仓库',
-  'sidebar.tags': '标签',
-  'sidebar.stashes': '储藏',
-  'sidebar.worktrees': '工作树',
-
   // Sidebar context menu
   'sidebar.checkout': '检出',
-  'sidebar.mergeInto': '合并到当前分支',
-  'sidebar.rebaseOnto': '将当前分支变基到此处',
   'sidebar.rename': '重命名',
   'sidebar.delete': '删除',
-  'sidebar.fetchRemote': '抓取 {name}',
-  'sidebar.removeRemote': '移除 {name}',
   'sidebar.apply': '应用',
   'sidebar.pop': '应用并删除储藏',
   'sidebar.drop': '删除',
-  'sidebar.deleteTag': '删除标签',
-  'sidebar.pushTag': '推送到远程仓库',
-  'sidebar.pushAllTags': '推送所有标签',
-  'sidebar.deleteRemoteTag': '从远程仓库删除',
 
   // Create branch modal
   'createBranch.title': '创建分支',
   'createBranch.desc': '创建新分支',
-  'createBranch.createAt': '基于：',
   'createBranch.name': '分支名：',
   'createBranch.namePlaceholder': '输入分支名',
   'createBranch.startPoint': '起点（可选）',
@@ -85,7 +60,6 @@ export const zh: Record<string, string> = {
 
   // Rename branch modal
   'renameBranch.title': '重命名分支',
-  'renameBranch.desc': '重命名分支 {name}',
   'renameBranch.newName': '新名称',
   'renameBranch.rename': '重命名',
 
@@ -111,8 +85,6 @@ export const zh: Record<string, string> = {
   'push.remote': '远程仓库',
 
   // Stash modal
-  'stash.title': '储藏更改',
-  'stash.message': '消息（可选）',
   'stash.includeUntracked': '包含未跟踪的文件',
   'stash.keepIndex': '保留已暂存的更改',
   'stash.stash': '储藏',
@@ -120,7 +92,6 @@ export const zh: Record<string, string> = {
   // Create tag modal
   'createTag.title': '创建标签',
   'createTag.desc': '创建附注标签',
-  'createTag.createAt': '基于：',
   'createTag.name': '标签名：',
   'createTag.namePlaceholder': '输入标签名',
   'createTag.message': '消息：',
@@ -140,7 +111,6 @@ export const zh: Record<string, string> = {
   'graph.notGitRepo': '此文件夹不是 Git 仓库。',
   'graph.noResults': '无匹配提交',
   'graph.loadMore': '加载更多提交',
-  'graph.searchResults': '显示 {count} 条搜索结果',
   'graph.description': '描述',
   'graph.author': '作者',
   'graph.date': '日期',
@@ -167,12 +137,7 @@ export const zh: Record<string, string> = {
   'graph.dblClickCheckout': '双击 Checkout：{ref}',
 
   // Graph context menu
-  'graph.checkoutHash': '检出 {hash}',
   'graph.createBranchHere': '新建分支',
-  'graph.cherryPick': '遴选',
-  'graph.revert': '还原',
-  'graph.interactiveRebase': '从此处交互式变基',
-  'graph.resetToHere': '将当前分支重置到此处',
   'graph.addToSelection': '加入选择',
   'graph.cancelSelection': '取消选择',
   'graph.newTag': '新建标签',
@@ -211,24 +176,12 @@ export const zh: Record<string, string> = {
   'graph.pushTag': "推送 '{tag}' 到 '{remote}'",
   'pushTag.title': '推送标签',
   'pushTag.desc': '将标签推送到远程仓库',
-  'pushTag.remote': '远程',
   'pushTag.push': '推送',
   'graph.rename': '重命名分支',
   'graph.deleteBranch': '删除分支',
   'graph.deleteRemoteBranch': '删除远程分支',
   'graph.removeWorktree': '移除工作树',
   'graph.setUpstream': '设置上游',
-
-  // Reset modal
-  'reset.title': '重置到 {hash}',
-  'reset.confirm': '将当前分支重置到 {hash}',
-  'reset.soft': '软重置',
-  'reset.softDesc': '保留所有更改并暂存',
-  'reset.mixed': '混合重置',
-  'reset.mixedDesc': '保留更改但不暂存',
-  'reset.hard': '硬重置',
-  'reset.hardDesc': '丢弃所有更改',
-  'reset.reset': '执行 {mode} 重置',
 
   // Interactive rebase
   'rebase.title': '交互式变基',
@@ -271,7 +224,6 @@ export const zh: Record<string, string> = {
   'dirtyAction.title': '未提交的更改',
   'graph.dragRebaseOnto': "将 '{source}' 变基到 '{target}'",
   'graph.dragMergeInto': "将 '{source}' 合并到 '{target}'",
-  'graph.dragDropUncommitted': '拖动分支前请先提交或贮藏更改。',
   'squash.title': 'Squash 提交',
   'squash.description': '将选中的 {count} 个提交合并为一个提交。',
   'squash.message': '提交消息',
@@ -283,20 +235,15 @@ export const zh: Record<string, string> = {
   'details.commit': '提交',
   'details.author': '作者',
   'details.committer': '提交者',
-  'details.date': '日期',
   'details.sha': 'SHA',
   'details.parents': '父提交',
   'details.refs': '引用',
   'details.signature': '签名',
   'signature.verified': '已验证',
   'signature.unverified': '未验证',
-  'signature.none': '无签名',
-  'signature.signer': '签名者',
-  'signature.keyId': '密钥 ID',
   'details.changes': '更改',
   'details.copyFullSha': '复制完整 SHA',
   'details.copyShortSha': '复制短 SHA (7 位)',
-  'details.browseFiles': '浏览文件',
   'details.inline': '内联',
   'details.sideBySide': '并排',
   'details.viewMarkdown': 'Markdown',
@@ -320,7 +267,6 @@ export const zh: Record<string, string> = {
 
   // Search bar
   'search.placeholder': '搜索提交（消息、作者、哈希、分支、标签）',
-  'search.search': '搜索',
   'search.clear': '清除',
   'search.noResults': '无结果',
   'search.prev': '上一个匹配（Shift+Enter）',
@@ -331,8 +277,6 @@ export const zh: Record<string, string> = {
   'search.simplifyGraph': '简化图表（隐藏线性提交）',
   'search.showFullGraph': '显示完整图表',
   'search.reflogFiltered': '启用筛选时不显示',
-  'search.filters': '筛选',
-  'search.authorFilter': '作者筛选',
   'search.sourceFilter': '来源',
   'search.sourceFilterTooltip': '按来源筛选（本地 / 远程）',
   'search.branchFilter': 'Branch',
@@ -348,10 +292,8 @@ export const zh: Record<string, string> = {
   'activityLog.empty': '尚未执行任何命令',
 
   // Reflog
-  'reflog.title': 'Reflog',
   'reflog.loading': '加载引用日志中',
   'reflog.empty': '未找到引用日志条目',
-  'reflog.refresh': '刷新',
   'reflog.action': '操作',
   'reflog.elapsed': '经过',
   'reflog.subAction': '子操作',
@@ -359,12 +301,10 @@ export const zh: Record<string, string> = {
   'reflog.showInGraph': '在图表中显示',
   'graph.pinnedBanner': '正在显示固定的提交 {hash}',
   'graph.clearPinned': '清除',
-  'reflog.dangling': 'Dangling 提交 - 无法从任何分支到达',
   'reflog.danglingTooltip': 'Dangling 提交 - 无法从任何分支到达。\n右键 → Reset 可恢复。',
   'reflog.searchPlaceholder': '搜索引用日志（消息、哈希）',
   'reflog.matchCount': '{n} 条匹配',
   'reflog.noMatches': '无匹配条目',
-  'reflog.filter': '筛选',
   'reflog.filterRef': '引用',
   'reflog.filterAction': '操作类型',
   'reflog.filterAll': '全部',
@@ -385,17 +325,13 @@ export const zh: Record<string, string> = {
   // Checkout remote branch modal
   'checkoutRemote.title': '检出远程分支',
   'checkoutRemote.desc': '创建跟踪远程仓库“{remote}”的本地分支并切换到它。',
-  'checkoutRemote.remote': '远程仓库',
   'checkoutRemote.localName': '本地分支',
   'checkoutRemote.checkout': '检出',
 
   // Checkout commit modal
   'checkoutCommit.title': '检出',
-  'checkoutCommit.desc': '检出提交',
-  'checkoutCommit.branchDesc': '切换到该分支。',
   'checkoutCommit.checkout': '检出',
   'checkoutCommit.selectBranch': '分支',
-  'checkoutCommit.checkoutBranch': '检出 {name}',
   'checkoutCommit.checkoutRemote': '检出 {name}',
   'checkoutCommit.detachedWarning': '您将处于分离头指针状态。',
 
@@ -421,13 +357,11 @@ export const zh: Record<string, string> = {
   'fetch.desc': '从远程仓库抓取最新更改。',
   'fetch.remote': '远程仓库',
   'fetch.allRemotes': '所有远程仓库',
-  'fetch.prune': '修剪已删除的远程分支',
   'fetch.fetch': '抓取',
 
   // Push modal (inline)
   'push.desc': '将本地提交推送到远程仓库。',
   'push.descUpToCommit': '仅将截至 {commit} 的提交推送到远程仓库，之后的提交保留在本地。',
-  'push.forcePushOption': '强制推送',
 
   // Pull modal
   'pull.title': '拉取',
@@ -477,7 +411,6 @@ export const zh: Record<string, string> = {
   'merge.mergeType': '合并类型：',
   'merge.default': '默认 - 尽可能快进',
   'merge.noFf': '禁用快进 - 始终创建合并提交',
-  'merge.ffOnly': '仅快进 - 无法快进时失败',
   'merge.squash': '压缩 - 将所有提交合并为一个',
   'merge.squashWarning': '原始提交在历史中<span class="modal-emph modal-emph--danger">将不会被保留</span>。',
   'merge.checkingConflicts': '正在检查 Merge 冲突',
@@ -505,8 +438,6 @@ export const zh: Record<string, string> = {
   // Reset modal
   'reset.modalTitle': '将分支重置到修订版本',
   'reset.desc': '将分支头移动到选定的修订版本。',
-  'reset.branch': '分支：',
-  'reset.moveTo': '移动到：',
   'reset.resetType': '重置类型：',
   'reset.softOption': '软重置 - 保留所有更改并暂存',
   'reset.mixedOption': '混合重置 - 保留所有更改但不暂存',
@@ -514,12 +445,6 @@ export const zh: Record<string, string> = {
   'reset.hardWarning': '所有未提交的更改将<span class="modal-emph modal-emph--danger">永久丢失</span>。',
   'reset.lostCommitsWarning': "'{branch}' 中有 {count} 个提交不在此提交的历史中。它们将从分支中移除，只能通过 reflog 找回。",
   'reset.resetBtn': '重置',
-
-  // Common labels
-  'common.commit': '提交：',
-  'common.onto': '变基到：',
-  'common.branch': '分支：',
-  'common.options': '选项：',
 
   // Delete branch confirmation
   'deleteBranch.title': '删除分支',
@@ -551,7 +476,6 @@ export const zh: Record<string, string> = {
   'stashApply.apply': '应用',
   'stashPop.title': '应用并删除储藏',
   'stashPop.desc': '应用并删除储藏。应用后储藏条目将<span class="modal-emph modal-emph--danger">被删除</span>。',
-  'stashPop.confirm': '应用并删除储藏“{message}”？应用后储藏条目将被删除。',
   'stashPop.pop': '应用并删除',
   'stashRestore.title': '从储藏恢复文件',
   'stashRestore.desc': '从储藏恢复选中的文件。工作区中的同名文件将被<span class="modal-emph modal-emph--danger">覆盖</span>。',
@@ -561,7 +485,6 @@ export const zh: Record<string, string> = {
   'stashSave.title': '储藏更改',
   'stashSave.message': '消息（可选）',
   'stashSave.placeholder': '储藏消息',
-  'stashSave.save': '储藏',
 
   // Stash rename modal
   'stashRename.title': '重命名储藏',
@@ -623,11 +546,7 @@ export const zh: Record<string, string> = {
   'common.dismiss': '忽略',
   'common.error': '错误',
 
-  // Repo selector
-  'repo.switchRepo': '切换仓库',
-
   // Git Flow
-  'flow.button': 'Git Flow',
   'flow.newBranch': '新建分支',
   'flow.newWorktree': '新建工作树',
   'flow.group': 'Git Flow',
@@ -638,7 +557,6 @@ export const zh: Record<string, string> = {
   'flow.startFeature': '开始功能',
   'flow.startRelease': '开始发布',
   'flow.startHotfix': '开始热修复',
-  'flow.finish': '完成 {name}',
   'flow.finishFeature': '完成 Feature',
   'flow.finishRelease': '完成 Release',
   'flow.finishHotfix': '完成 Hotfix',
@@ -713,15 +631,11 @@ export const zh: Record<string, string> = {
   'lfs.lock': 'LFS 锁定',
   'lfs.unlock': 'LFS 解锁',
   'lfs.unlockForce': 'LFS 强制解锁',
-  'lfs.fileHistory': '显示文件历史',
-  'checkout.blockedTitle': '检出分支',
-  'checkout.blockedDesc': '您有未提交的本地更改。',
   'checkout.localChanges': '本地更改：',
   'checkout.keepChanges': '保留更改并检出',
   'checkout.stash': '储藏并检出',
   'checkout.discardAll': '丢弃所有更改',
   'checkout.discardWarning': '所有更改（包括新文件）将<span class="modal-emph modal-emph--danger">永久丢失</span>。',
-  'checkout.checkout': '检出',
   'checkout.worktreeBlockedTitle': '分支正在使用',
   'checkout.worktreeBlockedDesc': '此分支已在另一个工作树中检出。',
   'checkout.openInNewWindow': '在新窗口中打开',

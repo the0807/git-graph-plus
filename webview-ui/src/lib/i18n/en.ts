@@ -3,9 +3,6 @@ export const en: Record<string, string> = {
   'toolbar.history': 'Graph',
   'toolbar.log': 'Reflog',
   'toolbar.stats': 'Stats',
-  'toolbar.fetch': 'Fetch',
-  'toolbar.pull': 'Pull',
-  'toolbar.push': 'Push',
   'toolbar.refresh': 'Refresh',
   'toolbar.stashDesc': 'Stash (save uncommitted changes)',
   'toolbar.fetchAll': 'Fetch All (download remote changes)',
@@ -13,7 +10,6 @@ export const en: Record<string, string> = {
   'toolbar.pushDesc': 'Push (upload local commits)',
   'toolbar.behindCount': '{count} commits to pull',
   'toolbar.aheadCount': '{count} commits to push',
-  'toolbar.refreshDesc': 'Refresh (Ctrl+R)',
   'toolbar.settings': 'Extension Settings',
   'toolbar.settingsMenu': 'Settings',
   'toolbar.userDetails': 'User Details',
@@ -25,47 +21,26 @@ export const en: Record<string, string> = {
 
   // Push modal
   'push.title': 'Push',
-  'push.confirm': 'Push {branch} to remote?',
   'push.forceWithLease': 'Force with lease',
   'push.forceWithLeaseWarning': 'Force with lease will fail if the remote has commits you haven\'t fetched, but will <span class="modal-emph modal-emph--danger">overwrite</span> if your local ref matches. Use with caution.',
   'push.force': 'Force',
   'push.forceWarning': 'Force push may <span class="modal-emph modal-emph--danger">overwrite</span> remote changes. Use with caution.',
-  'push.cancel': 'Cancel',
   'push.push': 'Push',
-  'push.forcePushBtn': 'Force Push',
-  'push.branch': 'Branch',
-  'push.to': 'To',
   'push.new': 'new ({target})',
   'push.createTracking': 'Create tracking reference',
   'push.pushAllTags': 'Push all tags',
 
-  // Sidebar sections
-  'sidebar.local': 'Local',
-  'sidebar.remotes': 'Remotes',
-  'sidebar.tags': 'Tags',
-  'sidebar.stashes': 'Stashes',
-  'sidebar.worktrees': 'Worktrees',
-
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
-  'sidebar.mergeInto': 'Merge into current branch',
-  'sidebar.rebaseOnto': 'Rebase current branch onto this',
   'sidebar.rename': 'Rename',
   'sidebar.delete': 'Delete',
-  'sidebar.fetchRemote': 'Fetch {name}',
-  'sidebar.removeRemote': 'Remove {name}',
   'sidebar.apply': 'Apply',
   'sidebar.pop': 'Pop (Apply & Drop)',
   'sidebar.drop': 'Drop',
-  'sidebar.deleteTag': 'Delete Tag',
-  'sidebar.pushTag': 'Push to Remote',
-  'sidebar.pushAllTags': 'Push All Tags',
-  'sidebar.deleteRemoteTag': 'Delete from Remote',
 
   // Create branch modal
   'createBranch.title': 'Create Branch',
   'createBranch.desc': 'Create new branch',
-  'createBranch.createAt': 'Create branch at:',
   'createBranch.name': 'Branch name:',
   'createBranch.namePlaceholder': 'Enter Branch Name',
   'createBranch.startPoint': 'Start point (optional)',
@@ -85,7 +60,6 @@ export const en: Record<string, string> = {
 
   // Rename branch modal
   'renameBranch.title': 'Rename Branch',
-  'renameBranch.desc': 'Rename branch {name}',
   'renameBranch.newName': 'New name',
   'renameBranch.rename': 'Rename',
 
@@ -111,8 +85,6 @@ export const en: Record<string, string> = {
   'push.remote': 'Remote',
 
   // Stash modal
-  'stash.title': 'Stash Changes',
-  'stash.message': 'Message (optional)',
   'stash.includeUntracked': 'Include untracked files',
   'stash.keepIndex': 'Keep staged changes',
   'stash.stash': 'Stash',
@@ -120,7 +92,6 @@ export const en: Record<string, string> = {
   // Create tag modal
   'createTag.title': 'Create Tag',
   'createTag.desc': 'Create annotated tag',
-  'createTag.createAt': 'Create tag at:',
   'createTag.name': 'Tag name:',
   'createTag.namePlaceholder': 'Enter Tag Name',
   'createTag.message': 'Message:',
@@ -140,7 +111,6 @@ export const en: Record<string, string> = {
   'graph.notGitRepo': 'This folder is not a Git repository.',
   'graph.noResults': 'No matching commits',
   'graph.loadMore': 'Load more commits',
-  'graph.searchResults': 'Showing {count} search result{plural}',
   'graph.description': 'Description',
   'graph.author': 'Author',
   'graph.date': 'Date',
@@ -167,12 +137,7 @@ export const en: Record<string, string> = {
   'graph.dblClickCheckout': 'Double-click to checkout: {ref}',
 
   // Graph context menu
-  'graph.checkoutHash': 'Checkout {hash}',
   'graph.createBranchHere': 'New Branch',
-  'graph.cherryPick': 'Cherry-Pick',
-  'graph.revert': 'Revert',
-  'graph.interactiveRebase': 'Interactive Rebase from here',
-  'graph.resetToHere': 'Reset current branch to here',
   'graph.addToSelection': 'Add to selection',
   'graph.cancelSelection': 'Cancel selection',
   'graph.newTag': 'New Tag',
@@ -211,24 +176,12 @@ export const en: Record<string, string> = {
   'graph.pushTag': "Push '{tag}' to '{remote}'",
   'pushTag.title': 'Push Tag',
   'pushTag.desc': 'Push tag to remote repository',
-  'pushTag.remote': 'Remote',
   'pushTag.push': 'Push',
   'graph.rename': 'Rename Branch',
   'graph.deleteBranch': 'Delete Branch',
   'graph.deleteRemoteBranch': 'Delete Remote Branch',
   'graph.removeWorktree': 'Remove Worktree',
   'graph.setUpstream': 'Set Upstream',
-
-  // Reset modal
-  'reset.title': 'Reset to {hash}',
-  'reset.confirm': 'Reset current branch to {hash}',
-  'reset.soft': 'Soft',
-  'reset.softDesc': 'keep all changes staged',
-  'reset.mixed': 'Mixed',
-  'reset.mixedDesc': 'keep changes but unstaged',
-  'reset.hard': 'Hard',
-  'reset.hardDesc': 'discard all changes',
-  'reset.reset': 'Reset {mode}',
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
@@ -271,7 +224,6 @@ export const en: Record<string, string> = {
   'dirtyAction.title': 'Uncommitted changes',
   'graph.dragRebaseOnto': "Rebase '{source}' onto '{target}'",
   'graph.dragMergeInto': "Merge '{source}' into '{target}'",
-  'graph.dragDropUncommitted': 'Commit or stash your changes before dragging branches.',
   'squash.title': 'Squash Commits',
   'squash.description': 'Combine these {count} commits into a single commit.',
   'squash.message': 'Commit message',
@@ -283,20 +235,15 @@ export const en: Record<string, string> = {
   'details.commit': 'Commit',
   'details.author': 'Author',
   'details.committer': 'Committer',
-  'details.date': 'Date',
   'details.sha': 'SHA',
   'details.parents': 'Parents',
   'details.refs': 'Refs',
   'details.signature': 'Signature',
   'signature.verified': 'Verified',
   'signature.unverified': 'Unverified',
-  'signature.none': 'No signature',
-  'signature.signer': 'Signer',
-  'signature.keyId': 'Key ID',
   'details.changes': 'Changes',
   'details.copyFullSha': 'Copy Full SHA',
   'details.copyShortSha': 'Copy Short SHA (7 chars)',
-  'details.browseFiles': 'Browse Files',
   'details.inline': 'Inline',
   'details.sideBySide': 'Side by Side',
   'details.viewMarkdown': 'Markdown',
@@ -320,7 +267,6 @@ export const en: Record<string, string> = {
 
   // Search bar
   'search.placeholder': 'Search commits (message, author, hash, branch, tag)',
-  'search.search': 'Search',
   'search.clear': 'Clear',
   'search.noResults': 'No results',
   'search.prev': 'Previous match (Shift+Enter)',
@@ -331,8 +277,6 @@ export const en: Record<string, string> = {
   'search.simplifyGraph': 'Simplify graph (hide linear commits)',
   'search.showFullGraph': 'Show full graph',
   'search.reflogFiltered': 'not shown while a filter is active',
-  'search.filters': 'Filters',
-  'search.authorFilter': 'Author filter',
   'search.sourceFilter': 'Source',
   'search.sourceFilterTooltip': 'Filter by source (local / remote)',
   'search.branchFilter': 'Branch',
@@ -348,10 +292,8 @@ export const en: Record<string, string> = {
   'activityLog.empty': 'No commands executed yet',
 
   // Reflog
-  'reflog.title': 'Reflog',
   'reflog.loading': 'Loading reflog',
   'reflog.empty': 'No reflog entries found',
-  'reflog.refresh': 'Refresh',
   'reflog.action': 'Action',
   'reflog.elapsed': 'Elapsed',
   'reflog.subAction': 'Sub-action',
@@ -359,12 +301,10 @@ export const en: Record<string, string> = {
   'reflog.showInGraph': 'Show in Graph',
   'graph.pinnedBanner': 'Showing pinned commit {hash}',
   'graph.clearPinned': 'Clear',
-  'reflog.dangling': 'Dangling commit - not reachable from any branch',
   'reflog.danglingTooltip': 'Dangling commit - not reachable from any branch.\nRight-click → Reset to recover it.',
   'reflog.searchPlaceholder': 'Search reflog (message, hash)',
   'reflog.matchCount': '{n} matches',
   'reflog.noMatches': 'No matching entries',
-  'reflog.filter': 'Filter',
   'reflog.filterRef': 'Ref',
   'reflog.filterAction': 'Action',
   'reflog.filterAll': 'All',
@@ -385,17 +325,13 @@ export const en: Record<string, string> = {
   // Checkout remote branch modal
   'checkoutRemote.title': 'Checkout Remote Branch',
   'checkoutRemote.desc': 'Create a local branch tracking "{remote}" and switch to it.',
-  'checkoutRemote.remote': 'Remote',
   'checkoutRemote.localName': 'Local branch',
   'checkoutRemote.checkout': 'Checkout',
 
   // Checkout commit modal
   'checkoutCommit.title': 'Checkout',
-  'checkoutCommit.desc': 'Checkout commit',
-  'checkoutCommit.branchDesc': 'Switch to this branch.',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': 'Branch',
-  'checkoutCommit.checkoutBranch': 'Checkout {name}',
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
   'checkoutCommit.detachedWarning': 'You will be in detached HEAD state.',
 
@@ -421,13 +357,11 @@ export const en: Record<string, string> = {
   'fetch.desc': 'Fetch latest changes from remote repository.',
   'fetch.remote': 'Remote',
   'fetch.allRemotes': 'All remotes',
-  'fetch.prune': 'Prune deleted remote branches',
   'fetch.fetch': 'Fetch',
 
   // Push modal (inline)
   'push.desc': 'Push local commits to the remote repository.',
   'push.descUpToCommit': 'Push commits up to {commit} to the remote. Later commits stay local.',
-  'push.forcePushOption': 'Force push',
 
   // Pull modal
   'pull.title': 'Pull',
@@ -477,7 +411,6 @@ export const en: Record<string, string> = {
   'merge.mergeType': 'Merge Type:',
   'merge.default': 'Default - Fast-forward if possible',
   'merge.noFf': 'No Fast-forward - Always create merge commit',
-  'merge.ffOnly': 'Fast-forward Only - Fail if not possible',
   'merge.squash': 'Squash - Combine all commits into one',
   'merge.squashWarning': 'Original commits will <span class="modal-emph modal-emph--danger">not be preserved</span> in the history.',
   'merge.checkingConflicts': 'Checking for merge conflicts',
@@ -505,8 +438,6 @@ export const en: Record<string, string> = {
   // Reset modal
   'reset.modalTitle': 'Reset Branch to Revision',
   'reset.desc': 'Move the branch head to the selected revision.',
-  'reset.branch': 'Branch:',
-  'reset.moveTo': 'Move to:',
   'reset.resetType': 'Reset Type:',
   'reset.softOption': 'Soft - Keep all changes staged',
   'reset.mixedOption': 'Mixed - Keep all changes unstaged',
@@ -514,12 +445,6 @@ export const en: Record<string, string> = {
   'reset.hardWarning': 'All uncommitted changes will be <span class="modal-emph modal-emph--danger">permanently lost</span>.',
   'reset.lostCommitsWarning': "'{branch}' has {count} commit(s) that are not in this commit's history. They will leave the branch and can only be recovered from the reflog.",
   'reset.resetBtn': 'Reset',
-
-  // Common labels
-  'common.commit': 'Commit:',
-  'common.onto': 'Onto:',
-  'common.branch': 'Branch:',
-  'common.options': 'Options:',
 
   // Delete branch confirmation
   'deleteBranch.title': 'Delete Branch',
@@ -551,7 +476,6 @@ export const en: Record<string, string> = {
   'stashApply.apply': 'Apply',
   'stashPop.title': 'Pop Stash',
   'stashPop.desc': 'Apply and remove stash. The stash entry will be <span class="modal-emph modal-emph--danger">deleted</span> after applying.',
-  'stashPop.confirm': 'Apply and remove stash "{message}"? The stash entry will be deleted after applying.',
   'stashPop.pop': 'Pop',
   'stashRestore.title': 'Restore Files from Stash',
   'stashRestore.desc': 'Restore the selected files from the stash. Matching files in your working tree will be <span class="modal-emph modal-emph--danger">overwritten</span>.',
@@ -561,7 +485,6 @@ export const en: Record<string, string> = {
   'stashSave.title': 'Stash Changes',
   'stashSave.message': 'Message (optional)',
   'stashSave.placeholder': 'Stash message',
-  'stashSave.save': 'Stash',
 
   // Stash rename modal
   'stashRename.title': 'Rename Stash',
@@ -623,11 +546,7 @@ export const en: Record<string, string> = {
   'common.dismiss': 'Dismiss',
   'common.error': 'Error',
 
-  // Repo selector
-  'repo.switchRepo': 'Switch Repository',
-
   // Git Flow
-  'flow.button': 'Git Flow',
   'flow.newBranch': 'New Branch',
   'flow.newWorktree': 'New Worktree',
   'flow.group': 'Git Flow',
@@ -638,7 +557,6 @@ export const en: Record<string, string> = {
   'flow.startFeature': 'Start Feature',
   'flow.startRelease': 'Start Release',
   'flow.startHotfix': 'Start Hotfix',
-  'flow.finish': 'Finish {name}',
   'flow.finishFeature': 'Finish Feature',
   'flow.finishRelease': 'Finish Release',
   'flow.finishHotfix': 'Finish Hotfix',
@@ -715,15 +633,11 @@ export const en: Record<string, string> = {
   'lfs.lock': 'LFS Lock',
   'lfs.unlock': 'LFS Unlock',
   'lfs.unlockForce': 'LFS Force Unlock',
-  'lfs.fileHistory': 'Show File History',
-  'checkout.blockedTitle': 'Checkout Branch',
-  'checkout.blockedDesc': 'You have uncommitted local changes.',
   'checkout.localChanges': 'Local changes:',
   'checkout.keepChanges': 'Keep changes and checkout',
   'checkout.stash': 'Stash and checkout',
   'checkout.discardAll': 'Discard all changes',
   'checkout.discardWarning': 'All changes including new files will be <span class="modal-emph modal-emph--danger">permanently lost</span>.',
-  'checkout.checkout': 'Checkout',
   'checkout.worktreeBlockedTitle': 'Branch In Use',
   'checkout.worktreeBlockedDesc': 'This branch is already checked out in another worktree.',
   'checkout.openInNewWindow': 'Open in New Window',
