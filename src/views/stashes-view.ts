@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { StashEntry } from '../git/types';
 import { formatRelativeAndAbsolute } from '../utils/relative-date';
+import { runInBackground } from '../utils/background';
 
 export class StashesViewProvider implements vscode.TreeDataProvider<StashItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<StashItem | undefined | void>();
@@ -14,7 +15,7 @@ export class StashesViewProvider implements vscode.TreeDataProvider<StashItem> {
   public setGitService(gitService: GitService): void {
     this.gitService = gitService;
     this.cache = null;
-    this.refresh();
+    runInBackground(this.refresh(), 'sidebar refresh');
   }
 
   private fetchId = 0;

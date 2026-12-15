@@ -3,6 +3,7 @@ import { GitService } from '../git/git-service';
 import type { RemoteInfo, BranchInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/git-parser';
 import { t } from '../utils/l10n';
+import { runInBackground } from '../utils/background';
 
 type RemoteTreeItem = RemoteItem | RemoteFolderItem | RemoteBranchItem;
 
@@ -19,7 +20,7 @@ export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeIt
     this.gitService = gitService;
     this.rootCache = null;
     this.branchCache.clear();
-    this.refresh();
+    runInBackground(this.refresh(), 'sidebar refresh');
   }
 
   private fetchId = 0;

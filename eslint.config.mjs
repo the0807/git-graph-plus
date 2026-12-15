@@ -32,6 +32,17 @@ export default tseslint.config(
     files: ['src/**/*.ts', '*.mjs', '*.mts'],
     languageOptions: { globals: globals.node },
   },
+  // Extension host: type-aware promise checks. A bare call to an async method
+  // (e.g. `this.refreshAll()`) would hide its rejection.
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/__tests__/**', '**/*.test.ts'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+    },
+  },
   // Webview (browser).
   {
     files: ['webview-ui/**/*.{ts,js,svelte}'],

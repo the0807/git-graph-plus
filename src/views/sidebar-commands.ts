@@ -8,6 +8,7 @@ import { openRemoteInBrowser } from '../utils/open-remote';
 import { openStashInMultiDiff } from '../utils/stash-multi-diff';
 import { errorMessageOf } from '../utils/error-message';
 import { t } from '../utils/l10n';
+import { runInBackground } from '../utils/background';
 
 // What a sidebar command receives: the clicked tree item, or undefined when it
 // runs from the command palette. Only the field each command reads is typed.
@@ -56,7 +57,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
   function runSidebarOp(op: () => Promise<unknown>, success?: string): Promise<void> {
     return op().then(() => {
       deps.refreshSidebar();
-      MainPanel.currentPanel?.postRefresh();
+      runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
       if (success) vscode.window.showInformationMessage(success);
     }, showOpError);
   }
@@ -64,7 +65,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
   return [
     vscode.commands.registerCommand('gitGraphPlus.refresh', () => {
       deps.refreshSidebar();
-      MainPanel.currentPanel?.postRefresh();
+      runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
     }),
     vscode.commands.registerCommand('gitGraphPlus.fetch', () => {
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'fetch' });

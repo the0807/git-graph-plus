@@ -9,6 +9,11 @@ import { GitService, GitError } from '../git-service';
 // host, so they're worth exercising even though they can't run real git.
 import * as childProcess from 'child_process';
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
+import * as textDecoding from '../text-decoding';
+vi.mock('../text-decoding', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../text-decoding')>();
+  return { ...actual, decodeContent: vi.fn(actual.decodeContent) };
+});
 
 // Minimal stream stand-in. bufferStream only uses on('data'|'end'|'error') and
 // destroy(), so a plain EventEmitter avoids the real Readable's internal
@@ -102,6 +107,17 @@ describe('GitService.exec safety guards', () => {
     const assertion = expect(p).rejects.toThrow(/timed out after 60000ms/);
     await vi.advanceTimersByTimeAsync(60000);
     await assertion;
+  });
+
+  it('rejects instead of hanging when decoding the output throws', async () => {
+    vi.mocked(textDecoding.decodeContent).mockImplementationOnce(() => { throw new Error('bad encoding'); });
+    const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
+      .exec(['show', 'HEAD:a.txt'], { decode: 'content', silent: true });
+    proc.stdout.emit('data', Buffer.from('x'));
+    proc.stdout.emit('end');
+    proc.stderr.emit('end');
+    proc.emit('close', 0);
+    await expect(p).rejects.toThrow('bad encoding');
   });
 
   it('resolves with stdout on a clean exit (control case)', async () => {

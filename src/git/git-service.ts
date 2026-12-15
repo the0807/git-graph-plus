@@ -651,28 +651,34 @@ export class GitService {
       stdoutP.catch(onOverflow('stdout'));
       stderrP.catch(onOverflow('stderr'));
 
-      proc.on('close', async (code) => {
+      proc.on('close', (code) => {
         clearTimeout(timer);
-        // If overflow already rejected, these awaits resolve to empty
-        // buffers via the swallow below; the prior reject() wins.
-        const [stdoutBuf, stderrBuf] = await Promise.all([
+        // If overflow already rejected, these resolve to empty buffers via the
+        // swallow below; the prior reject() wins.
+        void Promise.all([
           stdoutP.catch(() => Buffer.alloc(0)),
           stderrP.catch(() => Buffer.alloc(0)),
-        ]);
-        // A timeout or overflow may have already settled while we awaited the
-        // buffers; if so, don't log or resolve a second time.
-        if (settled) return;
-        settled = true;
-        const stdout = options?.decode === 'content'
-          ? decodeContent(stdoutBuf, this.fallbackEncoding)
-          : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : 'utf8');
-        const stderr = stderrBuf.toString();
-        recordActivity(code === 0);
-        if (code === 0) {
-          resolve(stdout);
-        } else {
-          reject(new GitError(stderr, code, args, stdout));
-        }
+        ]).then(([stdoutBuf, stderrBuf]) => {
+          // A timeout or overflow may have already settled while we awaited the
+          // buffers; if so, don't log or resolve a second time.
+          if (settled) return;
+          settled = true;
+          recordActivity(code === 0);
+          // `settled` is already set, so a throw while decoding must still
+          // reject here or the caller would wait forever.
+          try {
+            const stdout = options?.decode === 'content'
+              ? decodeContent(stdoutBuf, this.fallbackEncoding)
+              : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : 'utf8');
+            if (code === 0) {
+              resolve(stdout);
+            } else {
+              reject(new GitError(stderrBuf.toString(), code, args, stdout));
+            }
+          } catch (err) {
+            reject(err instanceof Error ? err : new Error(String(err)));
+          }
+        });
       });
 
       proc.on('error', (err) => {
@@ -2379,7 +2385,7 @@ export class GitService {
 
         let stderr = '';
         proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
-        proc.on('close', async (code) => {
+        proc.on('close', (code) => {
           clearTimeout(timer);
           if (settled) return;
           settled = true;

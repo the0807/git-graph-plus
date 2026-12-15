@@ -26,8 +26,10 @@
 - **Handle failure explicitly.** Don't swallow errors silently unless failure
   is truly expected; then say why in a comment. Async results that can arrive
   out of order must be guarded against staleness.
-  Every promise is awaited, returned, or marked `void` with a `.catch` that
-  logs; a bare call like `this.refreshAll()` hides its rejection.
+  Every promise is awaited, returned, or handed to `runInBackground()`
+  (`utils/background.ts`), which logs its failure; a bare call like
+  `this.refreshAll()` hides its rejection. In `src/` the type-aware lint rules
+  `no-floating-promises` / `no-misused-promises` enforce this.
 - **Remove dead code.** Delete unused components, strings, branches and
   parameters instead of leaving them behind.
 - **Name and comment for the reader.** Use names that say what something is

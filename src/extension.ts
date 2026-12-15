@@ -12,6 +12,7 @@ import { RepoDiscoveryService } from './services/repo-discovery';
 import { samePath } from './utils/path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';
+import { runInBackground } from './utils/background';
 
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
@@ -243,7 +244,7 @@ export function activate(context: vscode.ExtensionContext) {
     // If the webview panel is open, sync it to the new repo as well.
     // MainPanel.switchRepo() will call onRepoChange → switchToRepo again,
     // but the samePath guard above prevents an infinite loop.
-    MainPanel.currentPanel?.switchRepo(newPath);
+    runInBackground(MainPanel.currentPanel?.switchRepo(newPath), 'repo switch');
     sidebar.scheduleRefresh();
   }
 

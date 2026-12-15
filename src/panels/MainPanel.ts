@@ -34,6 +34,7 @@ import { t } from '../utils/l10n';
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
 import { toGitUri } from '../utils/git-uri';
+import { runInBackground } from '../utils/background';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -233,7 +234,7 @@ export class MainPanel {
     this.gitService = this.createGitService(repoPath);
 
     this.fileWatcher = new FileWatcher(repoPath, (what) => {
-      this.onRepoChanged(what);
+      runInBackground(this.onRepoChanged(what), 'refresh after a repo change');
     });
     this.fileWatcher.enabled = readAutoRefresh();
     this.disposables.push(this.fileWatcher);
@@ -244,7 +245,7 @@ export class MainPanel {
           this.fileWatcher.enabled = readAutoRefresh();
         }
         if (e.affectsConfiguration('gitGraphPlus.graphSortOrder')) {
-          this.refreshAll();
+          runInBackground(this.refreshAll(), 'refresh');
         }
         if (e.affectsConfiguration('gitGraphPlus.locale')) {
           this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } });
@@ -253,10 +254,10 @@ export class MainPanel {
           this.post(setting.message());
         }
         if (e.affectsConfiguration('gitGraphPlus.showReflogCommits')) {
-          this.refreshAll();
+          runInBackground(this.refreshAll(), 'refresh');
         }
         if (e.affectsConfiguration('gitGraphPlus.branchColors')) {
-          this.refreshAll();
+          runInBackground(this.refreshAll(), 'refresh');
         }
         if (
           e.affectsConfiguration('gitGraphPlus.commitMessageLinks') ||
@@ -304,7 +305,7 @@ export class MainPanel {
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
 
     // Discover repos (including submodules) once on init
-    this.sendRepoList();
+    runInBackground(this.sendRepoList(), 'repo discovery');
     this.maybeWriteCommitGraph();
   }
 
@@ -335,7 +336,7 @@ export class MainPanel {
     if (MainPanel.currentPanel) {
       // If a specific repo is requested, switch to it before revealing
       if (repoPathHint && MainPanel.currentPanel.repoPath !== repoPathHint) {
-        MainPanel.currentPanel.switchRepo(repoPathHint);
+        runInBackground(MainPanel.currentPanel.switchRepo(repoPathHint), 'repo switch');
       }
       // No column: reveal where the user left it instead of pulling it back
       // into the first editor group.
@@ -424,7 +425,7 @@ export class MainPanel {
     oldWatcher.dispose();
     const oldIdx = this.disposables.indexOf(oldWatcher);
     if (oldIdx >= 0) { this.disposables.splice(oldIdx, 1); }
-    this.fileWatcher = new FileWatcher(newPath, (what) => this.onRepoChanged(what));
+    this.fileWatcher = new FileWatcher(newPath, (what) => { runInBackground(this.onRepoChanged(what), 'refresh after a repo change'); });
     this.fileWatcher.enabled = readAutoRefresh();
     this.disposables.push(this.fileWatcher);
 
@@ -1158,7 +1159,7 @@ export class MainPanel {
         this.swapRepo(active);
 
         // Full refresh of the graph
-        this.refreshAll();
+        runInBackground(this.refreshAll(), 'refresh');
       }
 
       this.post({
