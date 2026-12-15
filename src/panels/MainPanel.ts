@@ -35,6 +35,7 @@ import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
 import { toGitUri } from '../utils/git-uri';
 import { runInBackground } from '../utils/background';
+import { logWarning } from '../utils/log';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -156,10 +157,11 @@ export class MainPanel {
   private createGitService(repoPath: string): GitService {
     const svc = new GitService(repoPath);
     if (MainPanel.extraEnv) svc.setExtraEnv(MainPanel.extraEnv);
-    svc.setWarningHandler(msg => {
-      // Surface non-fatal git failures (e.g., stash log / uncommitted status / remote list
-      // failures) to the webview so the user knows the displayed graph may be incomplete.
-      this.post({ type: 'error', payload: { message: `Git Graph+: ${msg}` } });
+    svc.setWarningHandler(() => {
+      // A non-fatal git failure (stash log, uncommitted status, remote list...)
+      // may leave the graph incomplete. Say so in the user's language; the raw
+      // detail is already in the Git Graph+ output channel (logWarning).
+      this.post({ type: 'error', payload: { message: t('backgroundTaskFailed') } });
     });
     // On auth failure (missing/invalid HTTPS credentials), route through the
     // built-in `vscode.git` extension so the user sees the same credential
@@ -603,7 +605,7 @@ export class MainPanel {
     try {
       result = await predict();
     } catch (err) {
-      console.warn('Git Graph+: conflict prediction failed:', err instanceof Error ? err.message : err);
+      logWarning('conflict prediction failed', err);
       result = { hasConflict: false, files: [], unknown: true };
     }
     this.post({ type: 'conflictPrediction', payload: { ...result, requestId } });
@@ -1082,7 +1084,7 @@ export class MainPanel {
         MainPanel.onSidebarRefresh?.();
       }
     } catch (err) {
-      console.warn('Git Graph+: refresh failed:', err instanceof Error ? err.message : err);
+      logWarning('refresh failed', err);
       if (repoGeneration === this.repoGeneration && err instanceof GitError && /not a git repository/.test(err.stderr)) {
         try { this.post({ type: 'notGitRepo' }); } catch { /* panel disposed */ }
       }

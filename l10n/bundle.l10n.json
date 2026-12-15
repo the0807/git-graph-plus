@@ -80,5 +80,6 @@
   "reload": "Reload",
   "tagPushed": "Pushed tag '{0}'",
   "allTagsPushed": "Pushed all tags",
-  "worktreesPruned": "Pruned stale worktrees"
+  "worktreesPruned": "Pruned stale worktrees",
+  "backgroundTaskFailed": "Some information could not be loaded, so the view may be incomplete. Details are in the Git Graph+ output."
 }

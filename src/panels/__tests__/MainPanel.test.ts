@@ -245,6 +245,13 @@ describe('MainPanel construction', () => {
     expect(html).toContain(`<html lang="${locale.replace(/[^A-Za-z0-9_-]/g, '') || 'en'}">`);
   });
 
+  // The raw git detail goes to the output channel; the user sees one localized line.
+  it('reports a non-fatal git warning with a localized message, not the raw text', () => {
+    const handler = vi.mocked(H.git.setWarningHandler).mock.calls.at(-1)![0] as (m: string) => void;
+    handler('failed to get remote names: fatal: bad config');
+    expect(postedOfType('error').at(-1)!.payload).toEqual({ message: 'backgroundTaskFailed' });
+  });
+
   it('posts the auto-load-history setting on init (default on)', () => {
     expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
   });

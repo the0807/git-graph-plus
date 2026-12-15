@@ -1,5 +1,6 @@
 import { GitError } from './git-error';
 import type { BranchInfo, FlowBranches, FlowConfig, FlowType } from './types';
+import { logWarning } from '../utils/log';
 
 /** The git access GitFlow needs, provided by GitService. */
 export interface FlowGitHost {
@@ -39,7 +40,7 @@ export class GitFlow {
       await this.git.exec(['flow', 'version']);
       return true;
     } catch (err) {
-      console.warn('Git Graph+: flow version check failed:', err instanceof Error ? err.message : err);
+      logWarning('flow version check failed', err);
       return false;
     }
   }
@@ -55,7 +56,7 @@ export class GitFlow {
       return productionExists && developExists;
     } catch (err) {
       if (err instanceof GitError && err.exitCode === 1) return false;
-      console.warn('Git Graph+: flow init check failed:', err instanceof Error ? err.message : err);
+      logWarning('flow init check failed', err);
       return false;
     }
   }
@@ -138,7 +139,7 @@ export class GitFlow {
       };
     } catch (err) {
       if (err instanceof GitError && err.exitCode === 1) return null;
-      console.warn('Git Graph+: failed to get flow config:', err instanceof Error ? err.message : err);
+      logWarning('failed to get flow config', err);
       return null;
     }
   }

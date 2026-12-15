@@ -31,6 +31,7 @@ vi.mock('vscode', () => ({
     registerTextDocumentContentProvider: () => ({ dispose() {} }),
   },
   window: {
+    createOutputChannel: () => ({ warn: vi.fn(), dispose() {} }),
     createTreeView: (id: string) => { H.treeViewsCreated.push(id); return { description: '', visible: true, onDidChangeVisibility: () => ({ dispose() {} }), dispose() {} }; },
     showWarningMessage: vi.fn(),
     showInformationMessage: vi.fn(async () => undefined),

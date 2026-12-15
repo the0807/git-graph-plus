@@ -16,6 +16,7 @@ import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes
 import { buildReversePatch } from './patch-builder';
 import { markUnreachable } from './reachability';
 import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, ConflictPrediction } from './types';
+import { logWarning } from '../utils/log';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -177,8 +178,9 @@ export class GitService {
     this.authRetryHandler = handler;
   }
 
+  /** Logs a non-fatal failure and tells the warning handler (the panel) about it. */
   private warn(message: string): void {
-    console.warn(`Git Graph+: ${message}`);
+    logWarning(message);
     try { this.warningHandler?.(message); } catch { /* never let a handler break a git call */ }
   }
 
@@ -551,7 +553,7 @@ export class GitService {
       } catch (err) {
         // Console only, not warn(): that surfaces an error toast, and a missing
         // status just means no icon. The webview retries on the next refresh.
-        console.warn('Git Graph+: failed to get signature statuses:', err instanceof Error ? err.message : err);
+        logWarning('failed to get signature statuses', err);
       }
     }
     return result;
@@ -921,7 +923,7 @@ export class GitService {
       });
       return 'written';
     } catch (err) {
-      console.warn('Git Graph+: commit-graph write skipped:', err instanceof Error ? err.message : err);
+      logWarning('commit-graph write skipped', err);
       return 'failed';
     }
   }
@@ -1130,7 +1132,7 @@ export class GitService {
         ]);
         return parseStashList(raw);
       } catch (err) {
-        console.warn('Git Graph+: failed to list stashes:', err instanceof Error ? err.message : err);
+        logWarning('failed to list stashes', err);
         return [];
       }
     });
@@ -2499,7 +2501,7 @@ export class GitService {
       const raw = await this.exec(['diff', '--name-only', '-z', '--diff-filter=U']);
       return [...new Set(raw.split('\0').filter(Boolean))];
     } catch (err) {
-      console.warn('Git Graph+: failed to get conflict files:', err instanceof Error ? err.message : err);
+      logWarning('failed to get conflict files', err);
       return [];
     }
   }
@@ -2788,7 +2790,7 @@ export class GitService {
       const commits = parseLog(raw, remoteNames);
       return commits[0] ?? null;
     } catch (err) {
-      console.warn('Git Graph+: failed to get commit by hash:', err instanceof Error ? err.message : err);
+      logWarning('failed to get commit by hash', err);
       return null;
     }
   }
@@ -2904,8 +2906,9 @@ export class GitService {
       // surface unexpected failures so the warning channel stays signal.
       if (err instanceof GitError && err.exitCode !== null && !this.isExpectedLfsFailure(err.stderr)) {
         this.warn(`LFS ls-files failed: ${err.stderr || err.message}`);
+      } else {
+        logWarning('LFS ls-files failed', err);
       }
-      console.warn('Git Graph+: LFS ls-files failed:', err instanceof Error ? err.message : err);
       return [];
     }
   }
@@ -2951,7 +2954,7 @@ export class GitService {
       return parseLfsLocks(raw);
     } catch (err) {
       this.lfsLocksRetryAt = Date.now() + LFS_LOCKS_RETRY_MS;
-      console.warn('Git Graph+: LFS locks unavailable, retrying later:', err instanceof Error ? err.message : err);
+      logWarning('LFS locks unavailable, retrying later', err);
       return [];
     }
   }

@@ -13,6 +13,7 @@ import { samePath } from './utils/path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';
 import { runInBackground } from './utils/background';
+import { logWarning, setLogSink } from './utils/log';
 
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
@@ -55,6 +56,10 @@ export function isInsideGitCheckout(dir: string): boolean {
 
 export function activate(context: vscode.ExtensionContext) {
   initL10n(context.extensionPath);
+  // Diagnostic log (logWarning) shown as "Git Graph+" in the Output panel.
+  const logChannel = vscode.window.createOutputChannel('Git Graph+', { log: true });
+  context.subscriptions.push(logChannel, { dispose: () => setLogSink(null) });
+  setLogSink(message => logChannel.warn(message));
   // Status bar is always visible regardless of workspace state
   const statusBar = new StatusBarManager();
   context.subscriptions.push(statusBar);
@@ -172,7 +177,7 @@ export function activate(context: vscode.ExtensionContext) {
   // --- Sidebar tree views ---
   const sidebar = new Sidebar(activeGitService, activeRepoPath);
   context.subscriptions.push(sidebar);
-  sidebar.prefetch().catch((err) => { console.warn('Git Graph+: sidebar prefetch failed:', err instanceof Error ? err.message : err); });
+  sidebar.prefetch().catch((err) => { logWarning('sidebar prefetch failed', err); });
 
   // --- File Watcher ---
   // This watcher owns the sidebar; the graph panel runs its own FileWatcher
@@ -204,7 +209,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (repos.length > 0 && !repos.some(r => samePath(r.path, activeRepoPath))) {
       setActiveRepo(repos[0].path);
     }
-  }).catch((err) => { console.warn('Git Graph+: repo discovery failed:', err instanceof Error ? err.message : err); });
+  }).catch((err) => { logWarning('repo discovery failed', err); });
 
   // Restore the graph tab VS Code kept open across a window reload, once repo
   // discovery has settled which repo it should show.
