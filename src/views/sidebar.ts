@@ -77,7 +77,7 @@ export class Sidebar implements vscode.Disposable {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
-      void this.refresh();
+      runInBackground(this.refresh(), 'sidebar refresh');
     }, REFRESH_DEBOUNCE_MS);
   };
 
@@ -109,7 +109,7 @@ export class Sidebar implements vscode.Disposable {
       this.refreshing = false;
       if (this.refreshQueued) {
         this.refreshQueued = false;
-        void this.refresh();
+        runInBackground(this.refresh(), 'sidebar refresh');
       }
     }
   }

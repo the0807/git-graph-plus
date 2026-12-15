@@ -265,7 +265,7 @@ export class MainPanel {
           e.affectsConfiguration('gitGraphPlus.autoDetectRepoLinks') ||
           e.affectsConfiguration('gitGraphPlus.repoLinkHosts')
         ) {
-          void this.postCommitLinkRules();
+          runInBackground(this.postCommitLinkRules(), 'commit link rules');
         }
         if (e.affectsConfiguration('workbench.tree.indent') || e.affectsConfiguration('workbench.tree.renderIndentGuides')) {
           this.postTreeSettings();
@@ -568,7 +568,7 @@ export class MainPanel {
     }
     if (current) {
       current.panel.reveal();
-      void current.switchRepo(repoPath).then(() => current.postRevealCommit(hash));
+      runInBackground(current.switchRepo(repoPath).then(() => current.postRevealCommit(hash)), 'repo switch');
       return;
     }
     MainPanel.pendingReveal = hash;
@@ -664,7 +664,7 @@ export class MainPanel {
     this.postTreeSettings();
     runInBackground(this.postFileIconTheme(), 'file icon theme load');
     runInBackground(this.postSyntaxTheme(), 'syntax theme load');
-    void this.postCommitLinkRules();
+    runInBackground(this.postCommitLinkRules(), 'commit link rules');
   }
 
   /** The graph filters a previous panel saved; the first getLog applies them. */
@@ -998,7 +998,7 @@ export class MainPanel {
         this.refreshQueued = false;
         const next = this.queuedScope;
         this.queuedScope = 'status';
-        void this.refreshAll(next);
+        runInBackground(this.refreshAll(next), 'refresh');
       }
     }
   }
@@ -1091,7 +1091,7 @@ export class MainPanel {
     }
     // Commit-link rules derive from the remote URL, which a working-tree edit
     // can't change; only re-derive on ref/config-level changes.
-    if (what !== 'status') void this.postCommitLinkRules();
+    if (what !== 'status') runInBackground(this.postCommitLinkRules(), 'commit link rules');
 
     // Skip the conflict + operation state probe (2 git subprocess spawns)
     // when we already know no operation is in progress: nothing in memory

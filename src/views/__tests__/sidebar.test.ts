@@ -13,6 +13,7 @@ const H = vi.hoisted(() => ({
     reveal: ReturnType<typeof vi.fn>;
   }>,
   providers: [] as Array<{ refresh: ReturnType<typeof vi.fn>; setGitService: ReturnType<typeof vi.fn> }>,
+  logWarning: vi.fn(),
 }));
 
 vi.mock('vscode', () => ({
@@ -45,6 +46,7 @@ function stubProvider() {
     constructor() { H.providers.push(this); }
   };
 }
+vi.mock('../../utils/log', () => ({ logWarning: H.logWarning }));
 vi.mock('../branches-view', () => ({ BranchesViewProvider: stubProvider() }));
 vi.mock('../remotes-view', () => ({ RemotesViewProvider: stubProvider() }));
 vi.mock('../tags-view', () => ({ TagsViewProvider: stubProvider() }));
@@ -112,6 +114,14 @@ describe('Sidebar', () => {
       expect(H.providers[0].refresh).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       expect(H.providers[0].refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs a failed scheduled refresh instead of leaving it unhandled', async () => {
+      const sidebar = new Sidebar(svc, '/repo');
+      H.providers[0].refresh.mockRejectedValueOnce(new Error('git failed'));
+      sidebar.scheduleRefresh();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(H.logWarning).toHaveBeenCalledWith('sidebar refresh failed', expect.any(Error));
     });
 
     it('drops a pending refresh on dispose', async () => {

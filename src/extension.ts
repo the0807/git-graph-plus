@@ -230,7 +230,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       RepoDiscoveryService.clearCache();
       runInBackground(MainPanel.currentPanel?.sendRepoList(true), 'repo discovery');
-      void sidebar.refresh();
+      runInBackground(sidebar.refresh(), 'sidebar refresh');
     }),
   );
 
