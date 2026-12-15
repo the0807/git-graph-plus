@@ -256,12 +256,16 @@ export class RepoDiscoveryService {
         reject(new Error(`git ${args[0]} timed out after ${timeoutMs}ms`));
       }, timeoutMs);
 
-      let stdout = '';
-      let stderr = '';
-      proc.stdout.on('data', (data: Buffer) => { stdout += data.toString(); });
-      proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+      // Decode once at the end: a chunk boundary can split a multi-byte
+      // UTF-8 character (a non-ASCII path), which per-chunk toString() mangles.
+      const out: Buffer[] = [];
+      const err: Buffer[] = [];
+      proc.stdout.on('data', (data: Buffer) => { out.push(data); });
+      proc.stderr.on('data', (data: Buffer) => { err.push(data); });
       proc.on('close', (code) => {
         clearTimeout(timer);
+        const stdout = Buffer.concat(out).toString('utf8');
+        const stderr = Buffer.concat(err).toString('utf8');
         if (code === 0) {
           resolve(stdout.trim());
         } else {
