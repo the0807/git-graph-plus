@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -365,8 +366,7 @@
   });
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handleMessage(msg: ExtensionMessage) {
       if (msg.type === 'uncommittedDiffData') {
         // Discard stale responses that arrive after the user has navigated to a
         // real commit — the data is only meaningful while viewing UNCOMMITTED.
@@ -443,8 +443,8 @@
         }
       }
     }
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
+    return stopListening;
   });
 
   function formatFullDate(dateStr: string): string {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -37,8 +38,7 @@
   }
 
   onMount(() => {
-    function handler(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handler(msg: ExtensionMessage) {
       if (msg?.type !== 'userDetailsData' || details) return;
       details = msg.payload as UserDetails;
       // Always open on local: changing every repository's identity should be
@@ -46,9 +46,9 @@
       selectScope('local');
       requestAnimationFrame(() => nameInput?.focus());
     }
-    window.addEventListener('message', handler);
+    const stopListening = onHostMessage(handler);
     vscode.postMessage({ type: 'getUserDetails' });
-    return () => window.removeEventListener('message', handler);
+    return stopListening;
   });
 
   const trimmedName = $derived(name.trim());

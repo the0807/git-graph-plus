@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from './lib/utils/host-request';
   import type { ExtensionMessage } from './lib/vscode-api';
   import { shortHash } from './lib/utils/hash-abbrev.svelte';
   import { isShortcutKey } from './lib/utils/shortcut-key';
@@ -162,8 +163,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   }
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handleMessage(msg: ExtensionMessage) {
       if (applyStoreMessage(msg)) return;
       switch (msg.type) {
         case 'logData':
@@ -319,7 +319,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       }
     }
 
-    window.addEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
     // Settings posted before this listener existed were dropped; ask for them again.
     vscode.postMessage({ type: 'webviewReady' });
     const cancelHighlighterWarmup = scheduleHighlighterWarmup();
@@ -345,7 +345,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
     const stopDateClock = dateFormatStore.startClock();
     return () => {
       stopDateClock();
-      window.removeEventListener('message', handleMessage);
+      stopListening();
       window.removeEventListener('keydown', handleGlobalKeydown);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleVisibility);

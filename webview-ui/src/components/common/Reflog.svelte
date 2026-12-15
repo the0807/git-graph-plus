@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -170,8 +171,7 @@
   $effect(() => { if (active) untrack(() => load()); });
 
   onMount(() => {
-    function handleMessage(e: MessageEvent<ExtensionMessage>) {
-      const msg = e.data;
+    function handleMessage(msg: ExtensionMessage) {
       if (msg.type === 'reflogData') {
         entries = msg.payload.entries;
         hasMore = msg.payload.hasMore;
@@ -186,8 +186,8 @@
         if (active) load();
       }
     }
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
+    return stopListening;
   });
 
   function clearSearch() {

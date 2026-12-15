@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { requestFromHost, HostRequestTimeout } from '../host-request';
+import { requestFromHost, HostRequestTimeout, onHostMessage } from '../host-request';
 
 function reply(type: string, payload: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
@@ -55,5 +55,17 @@ describe('requestFromHost', () => {
     vi.advanceTimersByTime(5000);
     await Promise.resolve();
     expect(settled).not.toHaveBeenCalled();
+  });
+});
+
+describe('onHostMessage', () => {
+  it('hands each host message to the handler until stopped', () => {
+    const seen: string[] = [];
+    const stop = onHostMessage(msg => seen.push(msg.type));
+    reply('repoChanged', undefined);
+    window.dispatchEvent(new MessageEvent('message', { data: null }));
+    stop();
+    reply('repoChanged', undefined);
+    expect(seen).toEqual(['repoChanged']);
   });
 });

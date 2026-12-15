@@ -20,6 +20,18 @@ export class HostRequestTimeout extends Error {
   }
 }
 
+/**
+ * Listen to every message the extension host posts. Returns the function that
+ * stops listening, to return from `onMount`/`$effect` or call on teardown.
+ */
+export function onHostMessage(handler: (msg: ExtensionMessage) => void): () => void {
+  const listener = (event: MessageEvent<ExtensionMessage>) => {
+    if (event.data) handler(event.data);
+  };
+  window.addEventListener('message', listener);
+  return () => window.removeEventListener('message', listener);
+}
+
 let counter = 0;
 
 /**

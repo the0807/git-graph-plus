@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -34,15 +35,14 @@
   const canSquash = $derived(rebaseCommits !== null && editedMessage.trim().length > 0);
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handleMessage(msg: ExtensionMessage) {
       if (msg?.type === 'rebaseCommitsData' && msg.payload?.base === base) {
         rebaseCommits = msg.payload.commits as Commit[];
       }
     }
-    window.addEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
     vscode.postMessage({ type: 'getRebaseCommits', payload: { base } });
-    return () => window.removeEventListener('message', handleMessage);
+    return stopListening;
   });
 
   function submit() {

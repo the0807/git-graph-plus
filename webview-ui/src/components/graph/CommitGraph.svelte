@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -1071,8 +1072,7 @@
   // tip; open the editor with the held base so getRebaseCommits(base)→base..HEAD
   // resolves correctly.
   onMount(() => {
-    function handleCheckoutForRebase(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handleCheckoutForRebase(msg: ExtensionMessage) {
       if (!pendingRebaseBase) { return; }
       if (msg?.type === 'operationComplete' && msg.payload?.operation === 'checkout') {
         const resumeBase = pendingRebaseBase;
@@ -1087,9 +1087,9 @@
         contextMenuHash = null;
       }
     }
-    window.addEventListener('message', handleCheckoutForRebase);
+    const stopListening = onHostMessage(handleCheckoutForRebase);
     return () => {
-      window.removeEventListener('message', handleCheckoutForRebase);
+      stopListening();
       if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
       endBranchDrag();
     };
@@ -1757,8 +1757,6 @@
   {:else if displayCommits.length === 0}
     <div class="empty">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
-    {#if false}{/if}
-
     <!-- Author / hash / date cells, shared by the in-row meta (normal mode) and the
          pinned overlay (horizontal-scroll mode). -->
     {#snippet metaCells(commit: typeof displayCommits[0])}

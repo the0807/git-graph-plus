@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -50,8 +51,7 @@
   });
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handleMessage(msg: ExtensionMessage) {
       if (msg.type === 'imageData' && msg.payload.path === file) {
         const dataUrl = msg.payload.base64
           ? `data:${msg.payload.mimeType};base64,${msg.payload.base64}`
@@ -77,8 +77,8 @@
         }
       }
     }
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
+    return stopListening;
   });
 
   function loadImageInfo(src: string, bytes: number, cb: (info: { width: number; height: number; bytes: number }) => void) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -203,8 +204,7 @@
   });
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handleMessage(msg: ExtensionMessage) {
       // The panel refreshes the graph after any working-tree change (logData)
       // or ref change such as a commit or stash (fullRefresh), so changes made
       // elsewhere update the warning live.
@@ -228,7 +228,7 @@
         rebuildTodos(hasAutosquashTargets(picks));
       }
     }
-    window.addEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
     vscode.postMessage({ type: 'getRebaseCommits', payload: { base } });
     void refreshDirty();
 
@@ -239,7 +239,7 @@
     window.addEventListener('keydown', handleKeydown);
 
     return () => {
-      window.removeEventListener('message', handleMessage);
+      stopListening();
       window.removeEventListener('click', handleClickOutside);
       window.removeEventListener('keydown', handleKeydown);
     };

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
@@ -126,8 +127,7 @@
     // nothing from each other, so the registration order is irrelevant. If a future
     // change introduces cross-dependency between them, route everything through a
     // single dispatcher instead.
-    function handler(event: MessageEvent<ExtensionMessage>) {
-      const msg = event.data;
+    function handler(msg: ExtensionMessage) {
       if ((msg.type === 'operationComplete' || msg.type === 'error') && uiStore.operating) {
         uiStore.operating = null;
       }
@@ -138,8 +138,8 @@
       if (msg.type === 'flowBranches') flowBranches = msg.payload;
       if (msg.type === 'defaultBranch') defaultBranch = msg.payload.name;
     }
-    window.addEventListener('message', handler);
-    return () => window.removeEventListener('message', handler);
+    const stopListening = onHostMessage(handler);
+    return stopListening;
   });
 
   // A "gone" upstream (remote branch deleted) is treated as no upstream so the

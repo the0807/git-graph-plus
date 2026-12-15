@@ -1,12 +1,11 @@
 <script lang="ts">
-  import type { ExtensionMessage } from '../../lib/vscode-api';
+  import { watchStagedCount } from '../../lib/utils/staged-count';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import { shortenRef } from '../../lib/utils/git-ref';
 
   interface Props {
@@ -54,19 +53,7 @@
   let stagedCount = $state<number | null>(null);
   onMount(() => {
     if (isAmend) messageInput?.focus();
-    const vscode = getVsCodeApi();
-    const request = () => vscode.postMessage({ type: 'getUncommittedDiff' });
-    const handler = (event: MessageEvent<ExtensionMessage>) => {
-      const msg = event.data;
-      if (msg?.type === 'uncommittedDiffData') {
-        stagedCount = (msg.payload?.staged ?? []).length;
-      } else if (msg?.type === 'repoChanged') {
-        request();
-      }
-    };
-    window.addEventListener('message', handler);
-    request();
-    return () => window.removeEventListener('message', handler);
+    return watchStagedCount((count) => { stagedCount = count; });
   });
 
   // amend! may be message-only (nothing staged), but then the message must change.

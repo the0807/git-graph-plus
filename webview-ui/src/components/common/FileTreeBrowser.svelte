@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
@@ -27,15 +28,15 @@
   let displayPath = $derived(currentPath.length > 0 ? currentPath.join('/') : '/');
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      if (event.data.type === 'lsTreeData') {
-        entries = event.data.payload.entries;
+    function handleMessage(msg: ExtensionMessage) {
+      if (msg.type === 'lsTreeData') {
+        entries = msg.payload.entries;
         loading = false;
       }
     }
-    window.addEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
     loadTree();
-    return () => window.removeEventListener('message', handleMessage);
+    return stopListening;
   });
 
   function loadTree(subpath?: string) {

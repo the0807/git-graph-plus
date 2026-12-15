@@ -1,12 +1,11 @@
 <script lang="ts">
-  import type { ExtensionMessage } from '../../lib/vscode-api';
+  import { watchStagedCount } from '../../lib/utils/staged-count';
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { shortenRef } from '../../lib/utils/git-ref';
 
@@ -39,19 +38,7 @@
   // index changes — e.g. the user stages/unstages in the SCM view we opened.
   let stagedCount = $state<number | null>(null);
   onMount(() => {
-    const vscode = getVsCodeApi();
-    const request = () => vscode.postMessage({ type: 'getUncommittedDiff' });
-    const handler = (event: MessageEvent<ExtensionMessage>) => {
-      const msg = event.data;
-      if (msg?.type === 'uncommittedDiffData') {
-        stagedCount = (msg.payload?.staged ?? []).length;
-      } else if (msg?.type === 'repoChanged') {
-        request();
-      }
-    };
-    window.addEventListener('message', handler);
-    request();
-    return () => window.removeEventListener('message', handler);
+    return watchStagedCount((count) => { stagedCount = count; });
   });
 
   function submit() {

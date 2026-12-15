@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -55,12 +56,12 @@
   }
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      if (event.data.type === 'activityLogData') {
-        allEntries = event.data.payload;
+    function handleMessage(msg: ExtensionMessage) {
+      if (msg.type === 'activityLogData') {
+        allEntries = msg.payload;
       }
     }
-    window.addEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
     refresh();
 
     const interval = setInterval(() => {
@@ -68,7 +69,7 @@
     }, 2000);
 
     return () => {
-      window.removeEventListener('message', handleMessage);
+      stopListening();
       clearInterval(interval);
     };
   });

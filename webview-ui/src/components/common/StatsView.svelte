@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -38,18 +39,18 @@
   }
 
   onMount(() => {
-    function handleMessage(event: MessageEvent<ExtensionMessage>) {
-      if (event.data.type === 'statsData') {
-        byAuthor = event.data.payload.byAuthor;
-        byWeekdayHour = event.data.payload.byWeekdayHour;
+    function handleMessage(msg: ExtensionMessage) {
+      if (msg.type === 'statsData') {
+        byAuthor = msg.payload.byAuthor;
+        byWeekdayHour = msg.payload.byWeekdayHour;
         loading = false;
-      } else if (event.data.type === 'repoChanged') {
+      } else if (msg.type === 'repoChanged') {
         load();
       }
     }
-    window.addEventListener('message', handleMessage);
+    const stopListening = onHostMessage(handleMessage);
     load();
-    return () => window.removeEventListener('message', handleMessage);
+    return stopListening;
   });
 
   function getHeatColor(count: number): string {
