@@ -42,6 +42,7 @@
   import { hasMarkdown } from '../../lib/markdown-detect';
   import { trackDrag } from '../../lib/utils/drag';
   import { MENU_SEPARATOR } from '../../lib/menu';
+  import { uncommittedKey, parseUncommittedKey } from '../../lib/utils/uncommitted-key';
 
   interface Props {
     commit?: Commit;
@@ -232,8 +233,7 @@
   // instead of an empty diff pane.
   let selectedIsNestedRepo = $derived.by(() => {
     if (activeHash !== 'UNCOMMITTED' || !selectedFile || !uncommittedFiles) return false;
-    const isStaged = selectedFile.startsWith('staged:');
-    const filePath = selectedFile.replace(/^(staged|unstaged):/, '');
+    const { path: filePath, staged: isStaged } = parseUncommittedKey(selectedFile);
     const list = isStaged ? uncommittedFiles.staged : uncommittedFiles.unstaged;
     return list.some(f => f.path === filePath && f.status === 'N');
   });
@@ -374,8 +374,7 @@
         if (activeHash !== 'UNCOMMITTED') return;
         uncommittedFiles = msg.payload;
         if (selectedFile) {
-          const isStaged = selectedFile.startsWith('staged:');
-          const filePath = selectedFile.replace(/^(staged|unstaged):/, '');
+          const { path: filePath, staged: isStaged } = parseUncommittedKey(selectedFile);
           const list = isStaged ? msg.payload.staged : msg.payload.unstaged;
           if (!list.some((f: { path: string }) => f.path === filePath)) {
             selectedFile = null;
@@ -387,8 +386,7 @@
           uncommittedDiffCache = new Map();
           vscode.postMessage({ type: 'getUncommittedDiff' });
           if (selectedFile) {
-            const isStaged = selectedFile.startsWith('staged:');
-            const filePath = selectedFile.replace(/^(staged|unstaged):/, '');
+            const { path: filePath, staged: isStaged } = parseUncommittedKey(selectedFile);
             vscode.postMessage({ type: 'getUncommittedFileDiff', payload: { file: filePath, staged: isStaged } });
           }
         }
@@ -512,7 +510,7 @@
   // drawn highlighted, as in VS Code trees.
   let activeGuideDir = $derived.by(() => {
     if (!selectedFile) return null;
-    const p = selectedFile.replace(/^(staged|unstaged):/, '');
+    const p = parseUncommittedKey(selectedFile).path;
     const i = p.lastIndexOf('/');
     return i >= 0 ? p.slice(0, i) : null;
   });
@@ -658,11 +656,11 @@
       const dirs = new Set<string>();
       for (const { path: p } of uncommittedFiles.staged) {
         const parts = p.split('/');
-        parts.slice(0, -1).forEach((_, i) => dirs.add('staged:' + parts.slice(0, i + 1).join('/')));
+        parts.slice(0, -1).forEach((_, i) => dirs.add(uncommittedKey(parts.slice(0, i + 1).join('/'), true)));
       }
       for (const { path: p } of uncommittedFiles.unstaged) {
         const parts = p.split('/');
-        parts.slice(0, -1).forEach((_, i) => dirs.add('unstaged:' + parts.slice(0, i + 1).join('/')));
+        parts.slice(0, -1).forEach((_, i) => dirs.add(uncommittedKey(parts.slice(0, i + 1).join('/'), false)));
       }
       expandedDirs = dirs;
     }
@@ -693,11 +691,6 @@
 
 
   // ── File list rows ──
-
-  /** Row key of an uncommitted file: one path can be both staged and unstaged. */
-  function uncommittedKey(path: string, staged: boolean): string {
-    return `${staged ? 'staged' : 'unstaged'}:${path}`;
-  }
 
   /** Reveal and copy-path items that end every file menu. */
   function pathMenuItems(path: string): MenuItem[] {
@@ -1341,7 +1334,7 @@
         <FileDiffView
           diff={selectedDiff}
           commitHash={commit?.hash}
-          staged={selectedFile?.startsWith('staged:') ?? false}
+          staged={selectedFile ? parseUncommittedKey(selectedFile).staged : false}
           onReverse={canReverseInThisView ? handleDiffReverse : undefined}
           onReverseHunk={canReverseInThisView ? handleHunkReverse : undefined}
           onReverseLines={canReverseInThisView ? handleLinesReverse : undefined}
