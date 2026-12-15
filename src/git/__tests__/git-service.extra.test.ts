@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GitService, GitError, LFS_LOCKS_RETRY_MS } from '../git-service';
+import { GitService, GitError } from '../git-service';
+import { LFS_LOCKS_RETRY_MS } from '../git-lfs';
 import type { BranchInfo } from '../types';
 
 function mockExec(service: GitService, fn: (args: string[]) => Promise<string>) {
