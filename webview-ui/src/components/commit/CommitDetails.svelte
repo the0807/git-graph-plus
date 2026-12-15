@@ -1704,73 +1704,13 @@
     text-decoration: underline;
   }
 
-  /* Mirrors the graph ref-badge: neutral fill + colored left accent bar
-     (::before, clipped to the rounded corners) with light tint for fixed-color
-     refs and a stronger tint + bold for the current branch. */
+  /* Details size; the look is the shared .ref-badge (global.css). */
   .ref-badge {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
     gap: 4px;
-    padding: 1px 6px 1px calc(var(--badge-bar-width, 4px) + 6px);
-    border-radius: 4px;
     font-size: 0.9em;
-    font-weight: normal;
     margin-right: 6px;
     cursor: default;
-    white-space: nowrap;
     line-height: 1.4;
-    overflow: hidden;
-    /* Dark theme defaults: neutral fill */
-    background: rgba(255, 255, 255, 0.05);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-  }
-
-  .ref-badge::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--badge-bar-width, 4px);
-    background: var(--badge-color);
-  }
-
-  .ref-badge.badge-fixed {
-    background: color-mix(in srgb, var(--badge-color) var(--fixed-tint, 20%), transparent);
-  }
-
-  .ref-badge.badge-head {
-    background: color-mix(in srgb, var(--badge-color) 55%, transparent);
-    font-weight: 600;
-  }
-
-  /* Light theme overrides */
-  :global(body.vscode-light) .ref-badge {
-    background: rgba(0, 0, 0, 0.04);
-    color: #000;
-    border: 1px solid rgba(0, 0, 0, 0.15);
-  }
-
-  :global(body.vscode-light) .ref-badge.badge-fixed {
-    background: color-mix(in srgb, var(--badge-color) var(--fixed-tint, 20%), #fff);
-  }
-
-  :global(body.vscode-light) .ref-badge.badge-head {
-    background: color-mix(in srgb, var(--badge-color) 70%, #fff);
-    color: #000;
-  }
-
-  /* High contrast overrides. HC light themes put both vscode-light and
-     vscode-high-contrast on <body>, so this rule supplies the text color while
-     the light rules above supply pale fills — a hardcoded white was unreadable
-     there (#80). strongForeground is white in HC dark and black in HC light;
-     the foreground fallback covers VS Code builds without strongForeground. */
-  :global(body.vscode-high-contrast) .ref-badge {
-    background: transparent;
-    color: var(--vscode-strongForeground, var(--vscode-foreground, #fff));
-    border: 1px solid var(--badge-color);
   }
 
   .ref-icon {

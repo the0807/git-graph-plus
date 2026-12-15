@@ -224,50 +224,12 @@
     margin: -4px 0 10px;
   }
 
-  /* Same look as the details panel's Refs row (CommitDetails .ref-badge):
-     neutral fill + colored left bar, tinted for tags, bold for HEAD. */
+  /* Hover card size; the look is the shared .ref-badge (global.css). */
   .ref-badge {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
     gap: 4px;
     max-width: 100%;
-    padding: 1px 6px 1px calc(var(--badge-bar-width, 4px) + 6px);
-    border-radius: 4px;
     font-size: 0.85em;
     line-height: 1.4;
-    white-space: nowrap;
-    overflow: hidden;
-    background: rgba(255, 255, 255, 0.05);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-  }
-
-  .ref-badge::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--badge-bar-width, 4px);
-    background: var(--badge-color);
-  }
-
-  .ref-badge.badge-fixed { background: color-mix(in srgb, var(--badge-color) 20%, transparent); }
-  .ref-badge.badge-head { background: color-mix(in srgb, var(--badge-color) 55%, transparent); font-weight: 600; }
-
-  :global(body.vscode-light) .ref-badge {
-    background: rgba(0, 0, 0, 0.04);
-    color: #000;
-    border: 1px solid rgba(0, 0, 0, 0.15);
-  }
-  :global(body.vscode-light) .ref-badge.badge-fixed { background: color-mix(in srgb, var(--badge-color) 20%, #fff); }
-  :global(body.vscode-light) .ref-badge.badge-head { background: color-mix(in srgb, var(--badge-color) 70%, #fff); }
-
-  :global(body.vscode-high-contrast) .ref-badge {
-    background: transparent;
-    color: var(--vscode-strongForeground, var(--vscode-foreground, #fff));
-    border: 1px solid var(--badge-color);
   }
 
   .ref-name {

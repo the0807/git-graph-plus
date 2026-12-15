@@ -2500,54 +2500,20 @@
     box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
   }
 
+  /* Graph size and behavior; the look is the shared .ref-badge (global.css). */
   .ref-badge {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
     gap: 3px;
     padding: 1px 7px 1px calc(var(--badge-bar-width, 4px) + 6px);
-    border-radius: 4px;
     font-size: 0.95em;
-    font-weight: normal;
-    white-space: nowrap;
     flex-shrink: 0;
     line-height: 17px;
     cursor: pointer;
-    overflow: hidden;
     transition: box-shadow 0.1s;
-    /* Dark theme defaults: neutral fill */
-    background: rgba(255, 255, 255, 0.05);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-  }
-
-  /* Colored accent bar. Clipped to the badge's rounded corners by its
-     overflow:hidden, so it reads as an integrated edge accent. Painted above the
-     hover overlay (inset box-shadow) while text/icons stay above both. */
-  .ref-badge::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--badge-bar-width, 4px);
-    background: var(--badge-color);
   }
 
   /* No focus ring on click/keyboard focus. Otherwise clicking a badge and then
      pressing Esc flips it into :focus-visible, drawing an unwanted outline. */
   .ref-badge:focus-visible { outline: none; }
-
-  /* Fixed-color refs: tag/worktree 20%, stash 28% (via inline --fixed-tint). */
-  .ref-badge.badge-fixed {
-    background: color-mix(in srgb, var(--badge-color) var(--fixed-tint, 20%), transparent);
-  }
-
-  /* Current branch: strongest tint + bold — the most prominent badge. */
-  .ref-badge.badge-head {
-    background: color-mix(in srgb, var(--badge-color) 55%, transparent);
-    font-weight: 600;
-  }
 
   /* Only the current-branch check mark gets a heavier stroke for emphasis.
      Other icons (cloud/worktree/tag/…) keep their normal weight — a text-stroke
@@ -2562,33 +2528,6 @@
   }
   .ref-badge.badge-no-bar::before {
     content: none;
-  }
-
-  /* Light theme overrides */
-  :global(body.vscode-light) .ref-badge {
-    background: rgba(0, 0, 0, 0.04);
-    color: #000;
-    border: 1px solid rgba(0, 0, 0, 0.15);
-  }
-
-  :global(body.vscode-light) .ref-badge.badge-fixed {
-    background: color-mix(in srgb, var(--badge-color) var(--fixed-tint, 20%), #fff);
-  }
-
-  :global(body.vscode-light) .ref-badge.badge-head {
-    background: color-mix(in srgb, var(--badge-color) 70%, #fff);
-    color: #000;
-  }
-
-  /* High contrast overrides. HC light themes put both vscode-light and
-     vscode-high-contrast on <body>, so this rule supplies the text color while
-     the light rules above supply pale fills — a hardcoded white was unreadable
-     there (#80). strongForeground is white in HC dark and black in HC light;
-     the foreground fallback covers VS Code builds without strongForeground. */
-  :global(body.vscode-high-contrast) .ref-badge {
-    background: transparent;
-    color: var(--vscode-strongForeground, var(--vscode-foreground, #fff));
-    border: 1px solid var(--badge-color);
   }
 
   .badge-cloud-only {
