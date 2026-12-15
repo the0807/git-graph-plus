@@ -81,6 +81,11 @@ export class GitService {
   private cachedRemoteNames: string[] | null = null;
   private remoteNamesCacheTime = 0;
   private pendingRemoteNames: Promise<string[]> | null = null;
+  // Bumped when a remote is added or removed, per repo path and shared by
+  // every instance: the sidebar's and the panel's caches both drop the old
+  // list, not just the one belonging to the instance that made the change.
+  private static remotesGeneration = new Map<string, number>();
+  private remoteNamesGeneration = 0;
   private extraEnv: Record<string, string> = {};
   // Default per-command timeout (ms). Callers can override per call via the
   // `timeout` option; this is the fallback used when they don't. Configurable
@@ -996,9 +1001,15 @@ export class GitService {
     return commits;
   }
 
+  private invalidateRemoteNames(): void {
+    this.cachedRemoteNames = null;
+    GitService.remotesGeneration.set(this.repoPath, (GitService.remotesGeneration.get(this.repoPath) ?? 0) + 1);
+  }
+
   private async getRemoteNames(): Promise<string[]> {
     const now = Date.now();
-    if (this.cachedRemoteNames && now - this.remoteNamesCacheTime < 30000) {
+    const generation = GitService.remotesGeneration.get(this.repoPath) ?? 0;
+    if (this.cachedRemoteNames && now - this.remoteNamesCacheTime < 30000 && this.remoteNamesGeneration === generation) {
       return this.cachedRemoteNames;
     }
     // Dedupe concurrent callers: if a request is already in flight, await it
@@ -1012,6 +1023,9 @@ export class GitService {
         const names = raw.trim().split('\n').filter(Boolean);
         this.cachedRemoteNames = names;
         this.remoteNamesCacheTime = Date.now();
+        // The generation this list was read under: a change made while
+        // `git remote` ran leaves it stale, so it is read again next time.
+        this.remoteNamesGeneration = generation;
         return names;
       } catch (err) {
         this.warn('failed to get remote names', err);
@@ -1519,7 +1533,7 @@ export class GitService {
     this.assertSafeRef(name, 'remote add');
     this.assertSafeRemoteUrl(url);
     await this.exec(['remote', 'add', name, url]);
-    this.cachedRemoteNames = null;
+    this.invalidateRemoteNames();
   }
 
   /** Accept the URL forms git itself takes for a remote (git-clone(1) "GIT
@@ -1582,7 +1596,7 @@ export class GitService {
   async removeRemote(name: string): Promise<void> {
     this.assertSafeRef(name, 'remote remove');
     await this.exec(['remote', 'remove', name]);
-    this.cachedRemoteNames = null;
+    this.invalidateRemoteNames();
   }
 
   /** Point an existing remote at a new URL (fetch and push both follow it,

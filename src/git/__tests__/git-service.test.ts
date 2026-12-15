@@ -983,6 +983,23 @@ describe('GitService', () => {
       expect((service as any).cachedRemoteNames).toBeNull();
     });
 
+    it('a remote added through one instance reaches the other instances of that repo', async () => {
+      const panel = new GitService('/tmp/remote-cache-shared');
+      const sidebar = new GitService('/tmp/remote-cache-shared');
+      let remotes = 'origin\n';
+      const git = async (args: string[]) => {
+        if (args[0] === 'remote' && args[1] === 'add') { remotes += `${args[2]}\n`; return ''; }
+        return args[0] === 'remote' ? remotes : '';
+      };
+      mockExec(panel, git);
+      mockExec(sidebar, git);
+      expect(await (sidebar as any).getRemoteNames()).toEqual(['origin']);
+
+      await panel.addRemote('upstream', 'https://example.com/u.git');
+
+      expect(await (sidebar as any).getRemoteNames()).toEqual(['origin', 'upstream']);
+    });
+
     it('removeRemote invalidates the cache', async () => {
       (service as any).cachedRemoteNames = ['origin'];
       (service as any).remoteNamesCacheTime = Date.now();
