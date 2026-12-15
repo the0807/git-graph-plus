@@ -8,6 +8,9 @@ import { join } from 'path';
 // unchanged. `t` fills that gap from the English bundle, and also covers ids a
 // translated bundle is missing.
 
+/** A message id from the English bundle; ids missing from it don't compile. */
+export type L10nKey = keyof typeof import('../../l10n/bundle.l10n.json');
+
 let english: Record<string, string> = {};
 
 /** Loads the English bundle; call once on activation with the extension's root path. */
@@ -27,7 +30,7 @@ function format(template: string, args: Array<string | number | boolean>): strin
 }
 
 /** Localized string for `id`, falling back to English when VS Code returns the id itself. */
-export function t(id: string, ...args: Array<string | number | boolean>): string {
+export function t(id: L10nKey, ...args: Array<string | number | boolean>): string {
   const localized = vscode.l10n.t(id, ...args);
   if (localized !== id) return localized;
   const fallback = english[id];

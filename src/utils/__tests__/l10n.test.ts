@@ -15,7 +15,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { initL10n, t } from '../l10n';
+import { initL10n, t, type L10nKey } from '../l10n';
 
 const projectRoot = resolve(__dirname, '../../..');
 
@@ -46,7 +46,8 @@ describe('t', () => {
   });
 
   it('returns an unknown id unchanged', () => {
-    expect(t('noSuchKey')).toBe('noSuchKey');
+    // The type rejects unknown ids; at runtime one still comes back as is.
+    expect(t('noSuchKey' as L10nKey)).toBe('noSuchKey');
   });
 
   it('returns ids unchanged before initL10n has loaded the bundle', () => {

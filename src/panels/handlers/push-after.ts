@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { errorMessageOf } from '../../utils/error-message';
-import { t } from '../../utils/l10n';
+import { t, type L10nKey } from '../../utils/l10n';
 import type { PanelContext } from './context';
 
 /** What the optional "push after" follow-up of an operation did. */
@@ -14,7 +14,7 @@ export type PushAfterOutcome = 'pushed' | 'no-remote' | 'failed';
  */
 export async function pushAfter(
   ctx: PanelContext,
-  failedMessageId: string,
+  failedMessageId: L10nKey,
   force?: 'with-lease',
 ): Promise<PushAfterOutcome> {
   try {
