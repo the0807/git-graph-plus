@@ -221,13 +221,17 @@
   let sbsRightEl = $state<HTMLElement | undefined>();
   let isSyncing = false;
 
+  // Vertical scroll needs no syncing: both panes sit in one vertical scroller
+  // (.diff-panel), so they always move together. Syncing scrollTop between two
+  // scrollers from the scroll event lags a frame behind the compositor, which
+  // made the panes drift apart while scrolling. Only horizontal scroll is
+  // per-pane, and that is mirrored here.
   function handleSbsScroll(e: Event) {
     if (isSyncing) return;
     const target = e.target as HTMLElement;
     const other = target === sbsLeftEl ? sbsRightEl : sbsLeftEl;
     if (other) {
       isSyncing = true;
-      other.scrollTop = target.scrollTop;
       other.scrollLeft = target.scrollLeft;
       requestAnimationFrame(() => { isSyncing = false; });
     }
@@ -997,16 +1001,19 @@
   }
 
   /* Side-by-side */
+  /* Grows to its content inside .diff-panel, the single vertical scroller for */
+  /* both panes; each pane scrolls only horizontally.                          */
   .diff-sbs {
     display: flex;
-    height: 100%;
+    min-height: 100%;
     width: 100%;
   }
 
   .sbs-pane {
     flex: 1;
     min-width: 0;
-    overflow: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
     background: var(--bg-primary);
   }
 
@@ -1037,12 +1044,6 @@
   .diff-wrapper.stacked .diff-panel {
     overflow: visible;
     max-height: none;
-  }
-
-  /* In SBS mode, .diff-sbs uses height:100% which resolves to 0 when the     */
-  /* parent has no fixed height. Switch to auto so both panes size to content. */
-  .diff-wrapper.stacked .diff-sbs {
-    height: auto;
   }
 
   /* The toolbar (commit label + file name) sticks to the top while scrolling  */
