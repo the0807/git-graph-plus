@@ -45,6 +45,15 @@ describe('computeBranchSets', () => {
     expect(gone.currentBranchRemoteAhead.size).toBe(0);
   });
 
+  it('finds the upstream tip when the remote name contains a slash', () => {
+    const forked = commits.map(c => c.hash === 'R1'
+      ? commit('R1', ['B'], [{ type: 'remote-branch', name: 'main', remote: 'my/fork' }])
+      : c);
+    const sets = computeBranchSets(forked, branch({ upstream: 'my/fork/main', ahead: 2, behind: 1 }));
+    expect([...sets.currentBranchLocalOnly].sort()).toEqual(['L1', 'L2']);
+    expect([...sets.currentBranchRemoteAhead]).toEqual(['R1']);
+  });
+
   it('returns empty sets for no commits or no HEAD row', () => {
     expect(computeBranchSets([], branch({})).currentBranchCommits.size).toBe(0);
     expect(computeBranchSets([commit('A', [])], null).currentBranchCommits.size).toBe(0);

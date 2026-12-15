@@ -4,7 +4,7 @@ import { readFile, access } from 'fs/promises';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { errorMessageOf } from '../utils/error-message';
-import { splitUpstreamRef } from '../git/git-parser';
+import { splitUpstreamRef } from '../git/upstream-ref';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';

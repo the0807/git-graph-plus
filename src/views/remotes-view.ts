@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { RemoteInfo, BranchInfo } from '../git/types';
-import { splitUpstreamRef } from '../git/git-parser';
+import { splitUpstreamRef } from '../git/upstream-ref';
 import { t } from '../utils/l10n';
 import { runInBackground } from '../utils/background';
 

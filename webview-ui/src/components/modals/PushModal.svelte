@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
@@ -28,17 +29,9 @@
 
   let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, commit = null, onClose, onPush }: Props = $props();
 
-  /** The remote part of `upstream`. Remote names may contain '/', so match
-   *  against the configured remotes (longest wins) instead of splitting. */
-  function upstreamRemoteOf(up: string, list: Array<{ name: string }>): string {
-    let best = '';
-    for (const r of list) {
-      if (up.startsWith(r.name + '/') && r.name.length > best.length) best = r.name;
-    }
-    if (best) return best;
-    const slash = up.indexOf('/');
-    return slash > 0 ? up.slice(0, slash) : '';
-  }
+  /** The remote part of `upstream`; remote names may contain '/'. */
+  const upstreamRemoteOf = (up: string, list: Array<{ name: string }>) =>
+    splitUpstreamRef(up, list.map(r => r.name)).remote;
 
   const upstreamRemote = $derived(hasUpstream ? upstreamRemoteOf(upstream, remotes) : '');
 

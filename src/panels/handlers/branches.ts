@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { splitUpstreamRef } from '../../git/git-parser';
+import { splitUpstreamRef } from '../../git/upstream-ref';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';

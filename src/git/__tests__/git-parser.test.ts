@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseLog, parseStatusPorcelainZ, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, splitUpstreamRef, mapSignatureStatus, parseBisectCulprit } from '../git-parser';
+import { parseLog, parseStatusPorcelainZ, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from '../git-parser';
+import { splitUpstreamRef } from '../upstream-ref';
 
 
 describe('parseLog', () => {

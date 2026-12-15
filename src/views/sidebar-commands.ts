@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { MainPanel } from '../panels/MainPanel';
 import type { GitService } from '../git/git-service';
 import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
-import { splitUpstreamRef } from '../git/git-parser';
+import { splitUpstreamRef } from '../git/upstream-ref';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { openRemoteInBrowser } from '../utils/open-remote';
 import { openStashInMultiDiff } from '../utils/stash-multi-diff';

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -16,23 +17,8 @@
 
   const remoteNames = $derived([...new Set(branchStore.remotes.map(r => r.name))]);
 
-  /** Remote names may contain '/', so the longest configured remote that
-   *  prefixes the upstream wins; otherwise the first segment. */
-  function parseUpstream(upstream: string) {
-    let remote = '';
-    for (const r of remoteNames) {
-      if (upstream.startsWith(r + '/') && r.length > remote.length) remote = r;
-    }
-    if (!remote) {
-      const slashIdx = upstream.indexOf('/');
-      if (slashIdx === -1) return { remote: '', branch: upstream };
-      remote = upstream.slice(0, slashIdx);
-    }
-    return { remote, branch: upstream.slice(remote.length + 1) };
-  }
-
   // svelte-ignore state_referenced_locally
-  const parsed = parseUpstream(currentUpstream);
+  const parsed = splitUpstreamRef(currentUpstream, remoteNames);
   // svelte-ignore state_referenced_locally
   let selectedRemote = $state(parsed.remote || remoteNames[0] || 'origin');
 

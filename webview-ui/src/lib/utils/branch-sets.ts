@@ -54,9 +54,10 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
   const currentBranchCommits = headCommit ? reachable(headCommit.hash, commits, hashIndex) : new Set<string>();
 
   if (current?.upstream) {
-    const [remote, ...rest] = current.upstream.split('/');
-    const remoteBranchName = rest.join('/');
-    const remoteTip = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && r.remote === remote && r.name === remoteBranchName));
+    // Compare whole names: splitting the upstream at its first '/' would
+    // misread a remote whose name contains one (`my/fork/main`).
+    const upstream = current.upstream;
+    const remoteTip = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === upstream));
     if (remoteTip) {
       if (current.ahead > 0) {
         const upstreamReachable = reachable(remoteTip.hash, commits, hashIndex);
