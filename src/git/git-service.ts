@@ -1,13 +1,12 @@
 import { spawn } from 'child_process';
 import { existsSync } from 'fs';
-import { readFile, writeFile, unlink, stat } from 'fs/promises';
+import { writeFile, unlink, stat } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath, getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
-import { mapLimit } from '../utils/map-limit';
 import { parseRemoteHost } from './commit-link-rules';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError } from './git-error';
@@ -15,11 +14,14 @@ import { GitFlow } from './git-flow';
 import { GitLfs } from './git-lfs';
 import { GitBisect } from './git-bisect';
 import { ConflictPredictor } from './conflict-predictor';
-import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, mapSignatureStatus } from './git-parser';
-import { buildReversePatch } from './patch-builder';
+import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, DiffData, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserIdentity, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction } from './types';
-import { logWarning } from '../utils/log';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction } from './types';
+import { formatWarning, logWarning } from '../utils/log';
+import { hasControlChars } from './control-chars';
+import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
+import { GitUserConfig } from './git-user-config';
+import { GitDiff } from './git-diff';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -28,29 +30,7 @@ import { logWarning } from '../utils/log';
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
-/** Largest file side whose full text rides along with a diff (for whole-file
- *  syntax highlighting). The webview stops highlighting whole files at a few
- *  thousand lines anyway, so bigger files are sent as hunks only instead of
- *  shipping megabytes over IPC. */
-export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
-
 /** A conflict prediction git could not make (see ConflictPrediction.unknown). */
-
-/** Max `git show` processes reading file contents for one diff at a time. */
-const DIFF_CONTENT_CONCURRENCY = 8;
-
-type FileContentSource =
-  | { kind: 'empty' }
-  | { kind: 'ref'; ref: string }
-  | { kind: 'index' }
-  | { kind: 'working' };
-
-type CommitFileDiffResult = {
-  raw: string;
-  parsed: DiffData[];
-  oldSource: FileContentSource;
-  newSource: FileContentSource;
-};
 
 /** Oldest git trusted to write commit-graph files. 2.36 fixed how generation
  *  number v2 data was handled, and 2.37.2 fixed upgrading generation data from
@@ -71,16 +51,6 @@ export type CommitGraphResult =
   | 'failed';
 
 export { GitError };
-
-/** ASCII control characters (NUL, newline, ESC, DEL, ...). */
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
-
-/** Whether a user-supplied value carries control characters, which never
- *  belong in a ref, URL, config value or search term passed to git. */
-function hasControlChars(value: string): boolean {
-  return CONTROL_CHARS_RE.test(value);
-}
 
 /**
  * Bin an ISO-8601 timestamp (`%aI` from `git log`) by the *author's* local
@@ -176,7 +146,8 @@ export class GitService {
   }
 
   /** Logs a non-fatal failure and tells the warning handler (the panel) about it. */
-  private warn(message: string): void {
+  private warn(what: string, err?: unknown): void {
+    const message = formatWarning(what, err);
     logWarning(message);
     try { this.warningHandler?.(message); } catch { /* never let a handler break a git call */ }
   }
@@ -479,7 +450,7 @@ export class GitService {
               entry.dangling = missing.has(entry.hash);
             }
           } catch (err) {
-            this.warn(`reflog dangling detection failed: ${err instanceof Error ? err.message : err}`);
+            this.warn('reflog dangling detection failed', err);
           }
         }
       }
@@ -488,7 +459,7 @@ export class GitService {
     } catch (err) {
       // Surface real failures so the user sees that the reflog tab didn't load
       // for a reason (bad ref, permission, missing HEAD), not just an empty list.
-      this.warn(`failed to get reflog: ${err instanceof Error ? err.message : err}`);
+      this.warn('failed to get reflog', err);
       return { entries: [], hasMore: false };
     }
   }
@@ -514,7 +485,7 @@ export class GitService {
       if (keyIdTrimmed) sig.keyId = keyIdTrimmed;
       return sig;
     } catch (err) {
-      this.warn(`failed to get commit signature: ${err instanceof Error ? err.message : err}`);
+      this.warn('failed to get commit signature', err);
       return { status: 'none' };
     }
   }
@@ -548,7 +519,7 @@ export class GitService {
           if (hash) result[hash] = mapSignatureStatus(code) ?? 'none';
         }
       } catch (err) {
-        // Console only, not warn(): that surfaces an error toast, and a missing
+        // Log only, not warn(): that surfaces an error toast, and a missing
         // status just means no icon. The webview retries on the next refresh.
         logWarning('failed to get signature statuses', err);
       }
@@ -749,7 +720,7 @@ export class GitService {
         for (const { idx, commit } of insertions) {
           commits.splice(idx, 0, commit);
         }
-      } catch (err) { this.warn(`stash log error: ${err instanceof Error ? err.message : err}`); }
+      } catch (err) { this.warn('stash log error', err); }
     }
   }
 
@@ -967,7 +938,7 @@ export class GitService {
         committer: { name: '', email: '', date: '' },
       };
     } catch (err) {
-      this.warn(`failed to check uncommitted status: ${err instanceof Error ? err.message : err}`);
+      this.warn('failed to check uncommitted status', err);
       return null;
     }
   }
@@ -1041,7 +1012,7 @@ export class GitService {
         this.remoteNamesCacheTime = Date.now();
         return names;
       } catch (err) {
-        this.warn(`failed to get remote names: ${err instanceof Error ? err.message : err}`);
+        this.warn('failed to get remote names', err);
         return [];
       } finally {
         this.pendingRemoteNames = null;
@@ -1145,35 +1116,44 @@ export class GitService {
     });
   }
 
-  // --- Diff ---
-
-  async diff(options?: { file?: string; ref1?: string; ref2?: string }): Promise<DiffData[]> {
-    const args = ['diff', '--no-color'];
-
-    if (options?.ref1) {
-      this.assertSafeRef(options.ref1, 'diff');
-      args.push(options.ref1);
-      if (options?.ref2) {
-        this.assertSafeRef(options.ref2, 'diff');
-        args.push(options.ref2);
-      }
-    }
-
-    if (options?.file) {
-      this.assertSafePath(options.file, 'diff');
-      args.push('--', options.file);
-    }
-
-    const raw = await this.exec(args, { decode: 'content' });
-    const parsed = parseDiff(raw, options?.file);
-    if (options?.ref1 && options?.ref2) {
-      return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'ref', ref: options.ref2 });
-    }
-    if (options?.ref1) {
-      return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'working' });
-    }
-    return this.attachDiffContent(parsed, { kind: 'index' }, { kind: 'working' });
+  // --- Diff (see GitDiff) ---
+  private diffsInstance: GitDiff | null = null;
+  private get diffs(): GitDiff {
+    // Calls go through `this` so a test that stubs exec (or a helper) on this
+    // instance reaches them.
+    return this.diffsInstance ??= new GitDiff({
+      repoPath: this.repoPath,
+      fallbackEncoding: () => this.fallbackEncoding,
+      exec: (args, options) => this.exec(args, options),
+      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
+      assertSafePath: (path, context) => this.assertSafePath(path, context),
+      commitParents: hash => this.commitParents(hash),
+      stashList: () => this.stashList(),
+      shortHash: hash => this.shortHash(hash),
+      getEmptyTreeRef: () => this.getEmptyTreeRef(),
+    });
   }
+
+  diff(...args: Parameters<GitDiff['diff']>): ReturnType<GitDiff['diff']> { return this.diffs.diff(...args); }
+  getUncommittedFileDiff(...args: Parameters<GitDiff['getUncommittedFileDiff']>): ReturnType<GitDiff['getUncommittedFileDiff']> { return this.diffs.getUncommittedFileDiff(...args); }
+  diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
+  diffFiles(...args: Parameters<GitDiff['diffFiles']>): ReturnType<GitDiff['diffFiles']> { return this.diffs.diffFiles(...args); }
+  showCommitFiles(...args: Parameters<GitDiff['showCommitFiles']>): ReturnType<GitDiff['showCommitFiles']> { return this.diffs.showCommitFiles(...args); }
+  getStashDiffEntries(...args: Parameters<GitDiff['getStashDiffEntries']>): ReturnType<GitDiff['getStashDiffEntries']> { return this.diffs.getStashDiffEntries(...args); }
+  showCommitDiff(...args: Parameters<GitDiff['showCommitDiff']>): ReturnType<GitDiff['showCommitDiff']> { return this.diffs.showCommitDiff(...args); }
+  reverseCommitChanges(...args: Parameters<GitDiff['reverseCommitChanges']>): ReturnType<GitDiff['reverseCommitChanges']> { return this.diffs.reverseCommitChanges(...args); }
+  multiCommitSections(...args: Parameters<GitDiff['multiCommitSections']>): ReturnType<GitDiff['multiCommitSections']> { return this.diffs.multiCommitSections(...args); }
+  diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
+
+  private async commitParents(hash: string): Promise<string[]> {
+    try {
+      const raw = await this.exec(['log', '-1', '--format=%P', hash], { silent: true });
+      return raw.trim().split(/\s+/).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
 
   // --- Branch Management ---
 
@@ -1199,83 +1179,6 @@ export class GitService {
       if (x === '?' && y === '?') unstaged.push({ path, status: isNestedRepo ? 'N' : 'U' });
     }
     return { staged, unstaged };
-  }
-
-  async getUncommittedFileDiff(file: string, staged: boolean): Promise<DiffData | null> {
-    this.assertSafePath(file, 'diff');
-    if (staged) {
-      const raw = await this.exec(['diff', '--no-color', '--cached', '--', file], { decode: 'content' }).catch(() => '');
-      const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'ref', ref: 'HEAD' }, { kind: 'index' });
-      return parsed[0] ?? null;
-    }
-    const isTracked = await this.exec(['ls-files', '--error-unmatch', '--', file]).then(() => true).catch(() => false);
-    if (!isTracked) {
-      // --no-index exits with code 1 when differences found (normal); stdout has the diff
-      const raw = await this.exec(['diff', '--no-color', '--no-index', '--', '/dev/null', file], { decode: 'content' })
-        .catch(err => (err instanceof GitError && err.exitCode === 1) ? err.stdout : '');
-      const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'empty' }, { kind: 'working' });
-      return parsed[0] ?? null;
-    }
-    const raw = await this.exec(['diff', '--no-color', '--', file], { decode: 'content' }).catch(() => '');
-    const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'index' }, { kind: 'working' });
-    return parsed[0] ?? null;
-  }
-
-  /** File text for one side of a diff; null when it is larger than
-   *  {@link MAX_DIFF_CONTENT_BYTES} (the diff is then sent without content). */
-  private async readFileContent(source: FileContentSource, file: string): Promise<string | null> {
-    this.assertSafePath(file, 'read file content');
-    try {
-      if (source.kind === 'empty') return '';
-      if (source.kind === 'working') {
-        const full = join(this.repoPath, file);
-        if ((await stat(full)).size > MAX_DIFF_CONTENT_BYTES) return null;
-        return decodeContent(await readFile(full), this.fallbackEncoding);
-      }
-      const spec = source.kind === 'index' ? `:${file}` : `${source.ref}:${file}`;
-      if (source.kind === 'ref') this.assertSafeRef(source.ref, 'read file content');
-      return await this.exec(['show', spec], { silent: true, decode: 'content', maxBufferBytes: MAX_DIFF_CONTENT_BYTES });
-    } catch (err) {
-      if (err instanceof GitError && err.exitCode === null && / exceeded \d+ bytes$/.test(err.stderr)) return null;
-      // Added/deleted/renamed files may be absent on one side. Treat that side as
-      // empty so full-file tokenization can still map the present side accurately.
-      return '';
-    }
-  }
-
-  private async attachDiffContent(
-    diffs: DiffData[],
-    oldSource: FileContentSource,
-    newSource: FileContentSource,
-  ): Promise<DiffData[]> {
-    // Bounded: a diff over thousands of files would otherwise spawn two
-    // `git show` processes per file all at once.
-    return mapLimit(diffs, DIFF_CONTENT_CONCURRENCY, async diff => {
-      if (diff.isBinary) return diff;
-      const oldPath = diff.oldFile ?? diff.file;
-      const newPath = diff.newFile ?? diff.file;
-      const [oldText, newText] = await Promise.all([
-        this.readFileContent(oldSource, oldPath),
-        this.readFileContent(newSource, newPath),
-      ]);
-      if (oldText === null || newText === null) return diff;
-      return {
-        ...diff,
-        content: { oldText, newText, oldPath, newPath },
-      };
-    });
-  }
-
-  private parseNameStatus(raw: string): Array<{ path: string; status: string; oldPath?: string }> {
-    return raw.trim().split('\n').filter(Boolean).map(line => {
-      const parts = line.split('\t');
-      const status = parts[0].charAt(0);
-      // Renames/copies: `Rxxx\told\tnew` — expose the new path and old path.
-      if ((status === 'R' || status === 'C') && parts.length >= 3) {
-        return { path: parts[parts.length - 1], status, oldPath: parts[1] };
-      }
-      return { path: parts.slice(1).join('\t'), status };
-    });
   }
 
   async checkout(ref: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
@@ -1392,325 +1295,7 @@ export class GitService {
     await this.exec(['fetch', '.', `${sourceRef}:${localBranch}`]);
   }
 
-  /** Diff between two refs; `paths` narrows it to those files (pass a
-   *  rename's old and new path together so git still pairs them). */
-  async diffCommits(ref1: string, ref2: string, paths?: string[]): Promise<DiffData[]> {
-    this.assertSafeRef(ref1, 'diff');
-    this.assertSafeRef(ref2, 'diff');
-    const args = ['diff', '--no-color', ref1, ref2];
-    if (paths?.length) {
-      for (const p of paths) this.assertSafePath(p, 'diff');
-      args.push('--', ...paths);
-    }
-    const raw = await this.exec(args, { decode: 'content' });
-    return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
-  }
-
-  async diffFiles(ref1: string, ref2?: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
-    this.assertSafeRef(ref1, 'diff');
-    if (ref2) this.assertSafeRef(ref2, 'diff');
-    const args = ['diff', '--name-status'];
-    args.push(ref1);
-    if (ref2) args.push(ref2);
-    const raw = await this.exec(args);
-    return this.parseNameStatus(raw);
-  }
-
-  private async commitParents(hash: string): Promise<string[]> {
-    try {
-      const raw = await this.exec(['log', '-1', '--format=%P', hash], { silent: true });
-      return raw.trim().split(/\s+/).filter(Boolean);
-    } catch {
-      return [];
-    }
-  }
-
-  private mergeNameStatus(
-    lists: Array<Array<{ path: string; status: string; oldPath?: string }>>,
-  ): Array<{ path: string; status: string; oldPath?: string }> {
-    const priority: Record<string, number> = { R: 5, C: 4, A: 3, D: 2, M: 1 };
-    const merged = new Map<string, { path: string; status: string; oldPath?: string }>();
-    for (const entries of lists) {
-      for (const e of entries) {
-        const existing = merged.get(e.path);
-        if (!existing || (priority[e.status] ?? 0) > (priority[existing.status] ?? 0)) {
-          merged.set(e.path, e);
-        }
-      }
-    }
-    return Array.from(merged.values());
-  }
-
-  /**
-   * If `hash` is one of the repo's stashes, returns its parent hashes
-   * (parent 1 = base commit, parent 2 = index snapshot, parent 3 = untracked
-   * snapshot when the stash was created with --include-untracked). Returns
-   * null for ordinary commits.
-   *
-   * A stash is internally a merge commit, so the generic merge-diff path would
-   * union the diff against every parent — including the untracked snapshot,
-   * which is a parentless commit holding only the untracked files. Diffing the
-   * stash against that snapshot reports nearly every tracked file as "added"
-   * and the untracked files as "deleted" (issue #45). Callers special-case
-   * stashes so the changes view shows only what the stash actually changed.
-   */
-  private async stashParents(hash: string): Promise<string[] | null> {
-    const stashes = await this.stashList();
-    const isStash = stashes.some(s =>
-      s.hash && (s.hash === hash || s.hash.startsWith(hash) || hash.startsWith(s.hash)),
-    );
-    if (!isStash) return null;
-    return this.commitParents(hash);
-  }
-
-  async showCommitFiles(hash: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
-    this.assertSafeRef(hash, 'show');
-
-    const stashParents = await this.stashParents(hash);
-    if (stashParents) {
-      return this.showStashFiles(hash, stashParents);
-    }
-
-    const parents = await this.commitParents(hash);
-
-    if (parents.length === 0) {
-      // Root commit has no parent - --root compares against empty tree
-      const raw = await this.exec(['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', hash]);
-      return this.parseNameStatus(raw);
-    }
-
-    // Single-parent and merge commits alike: diff against the first parent.
-    // For a merge that is exactly what the merge brought into the branch it
-    // landed on (a PR merge shows the PR's changes), matching `git show
-    // --first-parent`, GitHub and other git GUIs. Diffing against every parent
-    // and unioning the results would also list everything the target branch
-    // gained since the fork point, none of which the merge introduced (#98).
-    const raw = await this.exec(['diff', '--name-status', `${hash}^..${hash}`]);
-    return this.parseNameStatus(raw);
-  }
-
-  /**
-   * File list for a stash: tracked changes vs the base commit (first parent),
-   * plus the untracked snapshot (third parent, when present) whose files are
-   * all additions. See {@link stashParents} for why the generic path is wrong.
-   */
-  private async showStashFiles(
-    hash: string,
-    parents: string[],
-  ): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
-    const lists: Array<Array<{ path: string; status: string; oldPath?: string }>> = [];
-
-    this.assertSafeRef(parents[0], 'diff');
-    const tracked = await this.exec(['diff', '--name-status', `${parents[0]}..${hash}`]);
-    lists.push(this.parseNameStatus(tracked));
-
-    if (parents.length >= 3) {
-      this.assertSafeRef(parents[2], 'diff');
-      const untracked = await this.exec(
-        ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', parents[2]],
-      );
-      lists.push(this.parseNameStatus(untracked));
-    }
-
-    return this.mergeNameStatus(lists);
-  }
-
-  /**
-   * Per-file revision pairs for opening a stash in VS Code's multi-diff editor
-   * (#128). Each entry names the revision for the left (before) and right
-   * (after) side as a concrete object name: the base commit for the left, the
-   * stash itself for the right, and the untracked snapshot (third parent) for
-   * an untracked file, which the stash commit's own tree doesn't hold. A side
-   * where the file doesn't exist (added/deleted) uses the empty tree, the only
-   * ref the built-in `git:` content provider renders as empty instead of
-   * failing with "file not found".
-   */
-  async getStashDiffEntries(hash: string): Promise<Array<{
-    path: string; status: string; oldPath?: string; leftRef: string; rightRef: string;
-  }>> {
-    this.assertSafeRef(hash, 'getStashDiffEntries');
-    const parents = await this.commitParents(hash);
-    if (parents.length === 0) throw new GitError(`Not a stash: ${hash}`, null, []);
-    const [base, , untrackedSnapshot] = parents;
-    this.assertSafeRef(base, 'getStashDiffEntries');
-    const empty = await this.getEmptyTreeRef();
-
-    const entries = this.parseNameStatus(
-      await this.exec(['diff', '--name-status', `${base}..${hash}`]),
-    ).map(f => ({
-      ...f,
-      leftRef: f.status === 'A' ? empty : base,
-      rightRef: f.status === 'D' ? empty : hash,
-    }));
-
-    if (untrackedSnapshot) {
-      this.assertSafeRef(untrackedSnapshot, 'getStashDiffEntries');
-      const seen = new Set(entries.map(e => e.path));
-      const untracked = this.parseNameStatus(await this.exec(
-        ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', untrackedSnapshot],
-      ));
-      for (const f of untracked) {
-        if (seen.has(f.path)) continue;
-        entries.push({ path: f.path, status: 'A', leftRef: empty, rightRef: untrackedSnapshot });
-      }
-    }
-    return entries;
-  }
-
-  async showCommitDiff(hash: string, file?: string): Promise<DiffData[]> {
-    this.assertSafeRef(hash, 'show');
-    if (file) this.assertSafePath(file, 'show');
-
-    const stashParents = await this.stashParents(hash);
-    if (stashParents) {
-      return this.showStashDiff(hash, stashParents, file);
-    }
-
-    if (file) {
-      const result = await this.commitFileDiff(hash, file);
-      return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
-    }
-
-    // Overview (no specific file).
-    const parents = await this.commitParents(hash);
-    if (parents.length === 0) {
-      // Root commit: diff against empty tree.
-      const parsed = parseDiff(await this.exec(['show', '--no-color', '--format=', hash], { decode: 'content' }));
-      return this.attachDiffContent(parsed, { kind: 'empty' }, { kind: 'ref', ref: hash });
-    }
-    // Single-parent commit, or merge overview (first-parent diff).
-    const parsed = parseDiff(await this.exec(['diff', '--no-color', `${hash}^..${hash}`], { decode: 'content' }));
-    return this.attachDiffContent(parsed, { kind: 'ref', ref: parents[0] }, { kind: 'ref', ref: hash });
-  }
-
-  /**
-   * Diff for a single file in a commit, against the appropriate parent, returned
-   * as both the raw unified text and its parsed form. Centralising the parent
-   * selection here guarantees the displayed diff ({@link showCommitDiff}) and the
-   * patch we reverse ({@link reverseCommitChanges}) can never pick different
-   * parents.
-   */
-  private async commitFileDiff(hash: string, file: string, decode: 'content' | 'binary' = 'content'): Promise<CommitFileDiffResult> {
-    this.assertSafeRef(hash, 'diff');
-    this.assertSafePath(file, 'diff');
-    const parents = await this.commitParents(hash);
-
-    if (parents.length === 0) {
-      // Root commit: diff against the empty tree.
-      const raw = await this.exec(['show', '--no-color', '--format=', hash, '--', file], { decode });
-      return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
-    }
-
-    // Merge commits use the first parent too, matching showCommitFiles and the
-    // whole-commit overview, so the file list, its diffs and the reverse patch
-    // all describe the same change (#98).
-    const raw = await this.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file], { decode });
-    return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
-  }
-
-  /**
-   * Reverse-apply (undo) a commit's change to one file in the working tree.
-   * With no selection, undoes the whole file's change; with a hunk index,
-   * undoes that hunk; with line indices, undoes just those changed lines.
-   * The result lands in the working tree (unstaged) so the user can review it.
-   *
-   * `hunkIndex`/`lineIndices` index the diff the way the webview rendered it
-   * (see patch-builder / git-parser). Throws if there is nothing to reverse or
-   * the patch doesn't apply cleanly (e.g. the working tree has diverged).
-   */
-  async reverseCommitChanges(
-    hash: string,
-    file: string,
-    selection?: { hunkIndex?: number; lineIndices?: number[] },
-  ): Promise<void> {
-    this.assertSafeRef(hash, 'apply');
-    this.assertSafePath(file, 'apply');
-
-    // Read the diff as latin1 (one char per byte) and send it back the same way,
-    // so the patch git applies is byte-identical to the file's real content
-    // whatever its encoding (UTF-8, EUC-KR, ...). The hunk/line selection only
-    // looks at diff structure, which is ASCII.
-    const { raw } = await this.commitFileDiff(hash, file, 'binary');
-    if (!raw.trim()) {
-      throw new GitError(`No changes to reverse for ${file} in ${await this.shortHash(hash)}`, null, []);
-    }
-
-    const patch = selection && selection.hunkIndex !== undefined
-      ? buildReversePatch(raw, selection.hunkIndex, selection.lineIndices)
-      : raw;
-
-    // --recount lets git fix up the line counts of our reconstructed hunks;
-    // applying without --cached touches only the working tree.
-    await this.exec(['apply', '--reverse', '--recount'], { stdin: Buffer.from(patch, 'latin1') });
-  }
-
-  /**
-   * Diff for a stash: tracked changes vs the base commit (first parent), plus
-   * the untracked snapshot (third parent, when present) shown as additions.
-   * See {@link stashParents} for why the generic path is wrong.
-   */
-  private async showStashDiff(hash: string, parents: string[], file?: string): Promise<DiffData[]> {
-    this.assertSafeRef(parents[0], 'diff');
-    const trackedArgs = ['diff', '--no-color', `${parents[0]}..${hash}`];
-    if (file) trackedArgs.push('--', file);
-    const tracked = await this.attachDiffContent(
-      parseDiff(await this.exec(trackedArgs, { decode: 'content' })),
-      { kind: 'ref', ref: parents[0] },
-      { kind: 'ref', ref: hash },
-    );
-
-    // A requested file that lives in the tracked diff needs no untracked lookup.
-    if (file && tracked.length > 0) return tracked;
-
-    let untracked: DiffData[] = [];
-    if (parents.length >= 3) {
-      this.assertSafeRef(parents[2], 'diff');
-      const untrackedArgs = ['show', '--no-color', '--format=', parents[2]];
-      if (file) untrackedArgs.push('--', file);
-      untracked = await this.attachDiffContent(
-        parseDiff(await this.exec(untrackedArgs, { decode: 'content' })),
-        { kind: 'empty' },
-        { kind: 'ref', ref: parents[2] },
-      );
-    }
-
-    if (file) return untracked;
-    return [...tracked, ...untracked];
-  }
-
-  // 3+ multi-select: union file list + per-commit diff sections. Every union file
-  // has ≥1 section (it's in the union because some selected commit changed it),
-  // so no file is left without a diff. `hashes` is newest-first; sections preserve
-  // that order per file.
-  async multiCommitSections(hashes: string[]): Promise<{
-    files: Array<{ path: string; status: string; oldPath?: string }>;
-    sections: Array<{ file: string; commit: string; diff: DiffData }>;
-  }> {
-    if (hashes.length === 0) throw new GitError('multiCommitSections requires at least one commit', null, []);
-    for (const h of hashes) this.assertSafeRef(h, 'diff');
-    const perCommit = await Promise.all(
-      hashes.map(async commit => ({ commit, files: await this.showCommitFiles(commit) })),
-    );
-    const files = this.mergeNameStatus(perCommit.map(p => p.files));
-    const sections: Array<{ file: string; commit: string; diff: DiffData }> = [];
-    for (const { commit, files: cf } of perCommit) {
-      const allDiffs = await this.showCommitDiff(commit);          // whole-commit diff, 1 git call
-      const byFile = new Map(allDiffs.map(d => [d.file, d]));
-      for (const f of cf) {
-        let d = byFile.get(f.path);
-        if (!d) {
-          // Safety net: a file in the list that the whole-commit diff parse did
-          // not key by the same path. Fetch that file's diff on its own.
-          const perFile = await this.showCommitDiff(commit, f.path);
-          d = perFile[0];
-        }
-        if (d) sections.push({ file: f.path, commit, diff: d });
-      }
-    }
-    return { files, sections };
-  }
-
-  // --- Phase 4: Remote Management, Rebase ---
+  // --- Remote Management, Rebase ---
 
   async fetch(remote?: string, options?: { prune?: boolean }): Promise<string> {
     const args = ['fetch'];
@@ -1994,63 +1579,18 @@ export class GitService {
     await this.exec(['remote', 'set-url', name, url]);
   }
 
-  /** Reads `user.name` / `user.email` from the local and global scopes, plus
-   *  the effective value git resolves for this repo. Unset keys are `null`. */
-  async getUserDetails(): Promise<UserDetails> {
-    const get = async (key: 'user.name' | 'user.email', scope?: UserConfigScope): Promise<string | null> => {
-      try {
-        const args = scope ? ['config', `--${scope}`, '--get', key] : ['config', '--get', key];
-        const v = (await this.exec(args, { silent: true })).trim();
-        return v || null;
-      } catch {
-        return null; // exit 1: key not set
-      }
-    };
-    const read = async (scope?: UserConfigScope): Promise<UserIdentity> => {
-      const [name, email] = await Promise.all([get('user.name', scope), get('user.email', scope)]);
-      return { name, email };
-    };
-    const [local, global, effective] = await Promise.all([read('local'), read('global'), read()]);
-    return { local, global, effective };
+  // --- User identity (see GitUserConfig) ---
+  private userConfigInstance: GitUserConfig | null = null;
+  private get userConfig(): GitUserConfig {
+    // Calls go through `this` so a test that stubs exec on this instance reaches it.
+    return this.userConfigInstance ??= new GitUserConfig({
+      exec: (args, options) => this.exec(args, options),
+    });
   }
 
-  /** Writes `user.name` and `user.email` to the given scope. Both values are
-   *  validated before anything is written, so a bad email can't leave the
-   *  scope with only the name changed. */
-  async setUserIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> {
-    const n = name.trim();
-    const e = email.trim();
-    this.assertSafeConfigValue(n, 'user.name');
-    this.assertSafeConfigValue(e, 'user.email');
-    await this.exec(['config', `--${scope}`, 'user.name', n]);
-    await this.exec(['config', `--${scope}`, 'user.email', e]);
-  }
-
-  /** Removes `user.name` and `user.email` from the given scope. A key that is
-   *  already unset is not an error (`git config --unset-all` exits 5). */
-  async unsetUserIdentity(scope: UserConfigScope): Promise<void> {
-    for (const key of ['user.name', 'user.email']) {
-      try {
-        await this.exec(['config', `--${scope}`, '--unset-all', key], { silent: true });
-      } catch (err) {
-        if (!(err instanceof GitError && err.exitCode === 5)) throw err;
-      }
-    }
-  }
-
-  /** Rejects config values git would misread (a leading `-` is parsed as an
-   *  option even through spawn argv) or that make no sense as an identity. */
-  private assertSafeConfigValue(value: string, key: string): void {
-    if (value.length === 0) {
-      throw new GitError(`${key} must not be empty`, null, []);
-    }
-    if (value.startsWith('-')) {
-      throw new GitError(`${key} must not start with '-'`, null, []);
-    }
-    if (hasControlChars(value)) {
-      throw new GitError(`${key} contains control characters`, null, []);
-    }
-  }
+  getUserDetails(): Promise<UserDetails> { return this.userConfig.details(); }
+  setUserIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> { return this.userConfig.setIdentity(scope, name, email); }
+  unsetUserIdentity(scope: UserConfigScope): Promise<void> { return this.userConfig.unsetIdentity(scope); }
 
   async setUpstream(localBranch: string, remote: string, remoteBranch: string, options?: { createRemote?: boolean }): Promise<void> {
     this.assertSafeRef(localBranch, 'setUpstream');
@@ -2085,16 +1625,6 @@ export class GitService {
     await this.exec(['rebase', '--skip']);
   }
 
-  private shellEscapeForExec(s: string): string {
-    return `'${s.replace(/'/g, "'\\''")}'`;
-  }
-  /** Build amend command for interactive rebase exec lines.
-   *  Single-line → `git commit --amend --no-edit -m 'msg'`.
-   *  Multi-line → `printf '%s\n' ... | git commit --amend -F -` (POSIX, no temp files). */
-  private buildAmendCommand(message: string): string {
-    return buildAmendCommandStr(message, s => this.shellEscapeForExec(s));
-  }
-
   /**
    * Interactive rebase: takes a list of todo entries and applies them.
    * Each entry: { action: 'pick'|'squash'|'fixup'|'edit'|'reword'|'drop', hash: string }
@@ -2104,82 +1634,12 @@ export class GitService {
    */
   async interactiveRebase(
     base: string | null,
-    todos: Array<{ action: string; hash: string; subject: string; message?: string }>,
+    todos: RebaseTodoInput[],
     options?: { autostash?: boolean }
   ): Promise<void> {
     if (base !== null) this.assertSafeRef(base, 'rebase -i');
     const rebaseArgs = ['rebase', '-i', ...(options?.autostash ? ['--autostash'] : []), base ?? '--root'];
-    // Validate inputs to prevent injection
-    const validActions = ['pick', 'squash', 'fixup', 'reword', 'edit', 'drop'];
-    for (const todo of todos) {
-      if (!validActions.includes(todo.action)) {
-        throw new GitError(`Invalid rebase action: ${todo.action}`, null, ['rebase', '-i']);
-      }
-      if (!/^[0-9a-f]+$/i.test(todo.hash)) {
-        throw new GitError(`Invalid commit hash: ${todo.hash}`, null, ['rebase', '-i']);
-      }
-    }
-
-    if (todos.length > 0 && (todos[0].action === 'squash' || todos[0].action === 'fixup')) {
-      throw new GitError(
-        'First rebase entry cannot be squash or fixup',
-        null,
-        ['rebase', '-i']
-      );
-    }
-
-    const isSquashLike = (a: string) => a === 'squash' || a === 'fixup';
-    const lines: string[] = [];
-    let i = 0;
-
-    while (i < todos.length) {
-      const todo = todos[i];
-
-      // Squash group: a non-squash target followed by one or more squash/fixup members.
-      // Checked before the standalone reword path so that "reword + squash" honors the
-      // user's typed final message instead of letting git's default-editor combine messages.
-      const isGroupTarget =
-        !isSquashLike(todo.action) &&
-        i + 1 < todos.length &&
-        isSquashLike(todos[i + 1].action);
-
-      if (isGroupTarget) {
-        // reword as a group target is equivalent to pick + amend, which we already do via exec below.
-        const targetAction = todo.action === 'reword' ? 'pick' : todo.action;
-        lines.push(`${targetAction} ${todo.hash}`);
-
-        const finalMessage = (todo.message ?? todo.subject).trim();
-        const messageChanged = finalMessage !== todo.subject.trim();
-        const userWantsReword = todo.action === 'reword';
-        i++;
-        while (i < todos.length && isSquashLike(todos[i].action)) {
-          lines.push(`${todos[i].action} ${todos[i].hash}`);
-          i++;
-        }
-        // Force the final message when the user changed it OR explicitly chose reword on the target.
-        // Without this, fixup-only groups would silently discard the user's edited message, and
-        // squash groups would inherit git's default-editor combined message.
-        if (finalMessage && (messageChanged || userWantsReword)) {
-          lines.push(`exec ${this.buildAmendCommand(finalMessage)}`);
-        }
-        continue;
-      }
-
-      // Standalone reword (no squash/fixup following).
-      if (todo.action === 'reword') {
-        const msg = (todo.message ?? todo.subject).trim();
-        lines.push(`pick ${todo.hash}`);
-        if (msg) {
-          lines.push(`exec ${this.buildAmendCommand(msg)}`);
-        }
-        i++;
-        continue;
-      }
-      lines.push(`${todo.action} ${todo.hash}`);
-      i++;
-    }
-
-    const todoContent = lines.join('\n') + '\n';
+    const todoContent = buildRebaseTodo(todos);
     const todoFile = join(this.gitDir(), `ghg-rebase-todo-${randomUUID()}`);
 
     try {
@@ -2360,7 +1820,7 @@ export class GitService {
     }
   }
 
-  // --- Phase 5: Stash, Cherry-pick, Revert, Tags ---
+  // --- Stash, Cherry-pick, Revert, Tags ---
 
   async stashSave(message?: string, includeUntracked?: boolean, keepIndex?: boolean): Promise<void> {
     const args = ['stash', 'push'];
@@ -2517,7 +1977,7 @@ export class GitService {
     await this.exec(['tag', '-d', name]);
   }
 
-  // --- Phase 6: Search, Commit Template ---
+  // --- Search ---
 
   async searchCommits(query: string, options?: { author?: string; after?: string; before?: string; limit?: number }): Promise<Commit[]> {
     // Defense-in-depth: reject control characters that could inject extra git
@@ -2716,20 +2176,6 @@ export class GitService {
     return this.exec(args, { decode: 'binary' });
   }
 
-  /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
-  async diffCommitToWorking(hash: string, paths?: string[]): Promise<DiffData[]> {
-    this.assertSafeRef(hash, 'diff');
-    const args = ['diff', '--no-color', hash];
-    if (paths?.length) {
-      for (const p of paths) this.assertSafePath(p, 'diff');
-      args.push('--', ...paths);
-    }
-    const raw = await this.exec(args, { decode: 'content' });
-    return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
-  }
-
-  // --- Git Flow ---
-
   // --- Git Flow (see GitFlow) ---
   private flowInstance: GitFlow | null = null;
   private get flow(): GitFlow {
@@ -2910,19 +2356,4 @@ export class GitService {
       });
     });
   }
-
-
-}
-
-/**
- * Build a `git commit --amend` command for use in interactive rebase exec lines.
- * Single-line messages → `--no-edit -m 'msg'`.
- * Multi-line messages → POSIX printf pipeline to preserve newlines.
- */
-export function buildAmendCommandStr(message: string, escape: (s: string) => string): string {
-  if (!message.includes('\n')) {
-    return `git commit --amend --no-edit -m ${escape(message)}`;
-  }
-  const parts = message.split('\n').map(l => escape(l));
-  return `printf '%s\\n' ${parts.join(' ')} | git commit --amend -F -`;
 }

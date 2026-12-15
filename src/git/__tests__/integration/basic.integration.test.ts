@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
-import { GitService, MAX_DIFF_CONTENT_BYTES } from '../../git-service';
+import { GitService } from '../../git-service';
+import { MAX_DIFF_CONTENT_BYTES } from '../../git-diff';
 import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch } from './helpers';
 
 describe('GitService integration — basic queries', () => {
