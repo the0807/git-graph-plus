@@ -131,5 +131,12 @@
   "openGitPathSetting": "Open git.path Setting",
   "branchCurrent": "current",
   "showInGraph": "Show in Git Graph+",
-  "stashNoChanges": "Git Graph+: {0} has no changes to show."
+  "stashNoChanges": "Git Graph+: {0} has no changes to show.",
+  "authFailedSsh": "SSH authentication failed. Check that your SSH key is configured correctly.",
+  "authFailedHttps": "HTTPS authentication failed. Your credentials may have expired.",
+  "authRequired": "Authentication required. Please configure your Git credentials.",
+  "openTerminal": "Open Terminal",
+  "showError": "Show Error",
+  "reloadForNewFolder": "Git Graph+: Reload window to activate the extension for the newly opened folder?",
+  "reload": "Reload"
 }

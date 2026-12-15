@@ -2135,13 +2135,13 @@ export class MainPanel {
         let msg: string;
         let hint: string;
         if (transport === 'ssh') {
-          msg = t('SSH authentication failed. Check that your SSH key is configured correctly.');
+          msg = t('authFailedSsh');
           hint = 'ssh-add ~/.ssh/id_ed25519  (or your key path)';
         } else if (transport === 'https') {
-          msg = t('HTTPS authentication failed. Your credentials may have expired.');
+          msg = t('authFailedHttps');
           hint = 'gh auth login  (or reconfigure your credential helper)';
         } else {
-          msg = t('Authentication required. Please configure your Git credentials.');
+          msg = t('authRequired');
           hint = '';
         }
 
@@ -2151,12 +2151,12 @@ export class MainPanel {
         const action = await vscode.window.showErrorMessage(
           `${msg}${hint ? `\n→ ${hint}` : ''}`,
           { detail, modal: false },
-          t('Open Terminal'),
-          t('Show Error'),
+          t('openTerminal'),
+          t('showError'),
         );
-        if (action === t('Open Terminal')) {
+        if (action === t('openTerminal')) {
           vscode.commands.executeCommand('workbench.action.terminal.new');
-        } else if (action === t('Show Error')) {
+        } else if (action === t('showError')) {
           vscode.window.showErrorMessage(err.stderr.trim());
         }
         return;

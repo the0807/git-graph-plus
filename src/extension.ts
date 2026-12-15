@@ -101,8 +101,8 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.workspace.onDidChangeWorkspaceFolders(async (e) => {
         if (e.added.length === 0) return;
         const reload = await vscode.window.showInformationMessage(
-          t('Git Graph+: Reload window to activate the extension for the newly opened folder?'),
-          t('Reload'),
+          t('reloadForNewFolder'),
+          t('reload'),
         );
         if (reload) {
           vscode.commands.executeCommand('workbench.action.reloadWindow');

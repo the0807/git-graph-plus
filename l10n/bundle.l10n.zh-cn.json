@@ -131,5 +131,12 @@
   "openGitPathSetting": "打开 git.path 设置",
   "branchCurrent": "当前",
   "showInGraph": "在 Git Graph+ 中显示",
-  "stashNoChanges": "Git Graph+: {0} 没有可显示的更改。"
+  "stashNoChanges": "Git Graph+: {0} 没有可显示的更改。",
+  "authFailedSsh": "SSH 身份验证失败。请检查 SSH 密钥是否配置正确。",
+  "authFailedHttps": "HTTPS 身份验证失败。您的凭据可能已过期。",
+  "authRequired": "需要身份验证。请配置您的 Git 凭据。",
+  "openTerminal": "打开终端",
+  "showError": "显示错误",
+  "reloadForNewFolder": "Git Graph+: 是否重新加载窗口以在新打开的文件夹中激活扩展？",
+  "reload": "重新加载"
 }
