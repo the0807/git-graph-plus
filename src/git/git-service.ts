@@ -1099,10 +1099,12 @@ export class GitService {
   async defaultBranch(): Promise<string | null> {
     const locals = new Set((await this.branches()).filter(b => !b.remote).map(b => b.name));
     try {
-      const ref = (await this.exec(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])).trim();
-      // ref looks like "origin/main"; strip the remote prefix.
-      const slash = ref.indexOf('/');
-      const name = slash >= 0 ? ref.slice(slash + 1) : ref;
+      // Read the full name: `--short` turns into `remotes/origin/main` when a
+      // local branch `origin/main` exists, and cutting that at the first '/'
+      // picked the wrong branch.
+      const ref = (await this.exec(['symbolic-ref', 'refs/remotes/origin/HEAD'])).trim();
+      const prefix = 'refs/remotes/origin/';
+      const name = ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
       if (name && locals.has(name)) return name;
     } catch {
       // No origin/HEAD configured — fall through to local fallback.

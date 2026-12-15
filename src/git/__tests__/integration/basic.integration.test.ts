@@ -746,6 +746,23 @@ describe('GitService integration — basic queries', () => {
       remote.cleanup();
     });
 
+    it('ignores a local branch named like origin/HEAD\'s target', async () => {
+      commit(repo.path, 'init', { 'a.txt': '1\n' });
+      const remote = createTempRepo({ bare: true });
+      const branch = currentBranch(repo.path);
+      runGit(repo.path, ['remote', 'add', 'origin', remote.path]);
+      runGit(repo.path, ['push', '-u', 'origin', branch]);
+      runGit(repo.path, ['remote', 'set-head', 'origin', '-a']);
+      // With a local `origin/<branch>`, `symbolic-ref --short` answers the
+      // disambiguated `remotes/origin/<branch>`; cutting at the first '/'
+      // then picked that local branch instead of `<branch>`.
+      runGit(repo.path, ['branch', `origin/${branch}`]);
+
+      const result = await svc.defaultBranch();
+      expect(result).toBe(branch);
+      remote.cleanup();
+    });
+
     it('falls back to local main/master/develop when no origin/HEAD', async () => {
       commit(repo.path, 'init', { 'a.txt': '1\n' });
       // 현재 브랜치를 master로, 그리고 develop 생성. main 없음.
