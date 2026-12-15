@@ -549,7 +549,7 @@ it('getLog fetches log + branches and posts logData', async () => {
   });
 
   it('checkout with stash stashes before checking out', async () => {
-    await dispatch({ type: 'checkout', payload: { ref: 'main', stash: true } });
+    await dispatch({ type: 'checkout', payload: { ref: 'main', localChanges: 'stash' } });
     expect(H.git.stashSave).toHaveBeenCalled();
     expect(H.git.checkout).toHaveBeenCalledWith('main', expect.anything());
   });
@@ -730,7 +730,7 @@ describe('MainPanel abortOperation', () => {
 // worth duplicating.
 describe('MainPanel orchestration logic', () => {
   it('fastForward (checkout path) stashes, checks out, ff-merges, then pops', async () => {
-    await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', stash: true } });
+    await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'stash' } });
     expect(H.git.stashSave).toHaveBeenCalled();
     expect(H.git.checkout).toHaveBeenCalledWith('main', {});
     expect(H.git.merge).toHaveBeenCalledWith('origin/main', { ffOnly: true });
@@ -740,7 +740,7 @@ describe('MainPanel orchestration logic', () => {
 
   it('fastForward surfaces an error when the post-merge stash pop fails', async () => {
     H.git.stashPop.mockRejectedValueOnce(new Error('pop conflict'));
-    await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', stash: true } });
+    await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'stash' } });
     const err = postedOfType('error').at(-1)!;
     expect(err.payload!.message).toBe('stashPopAfterFastForwardFailed');
   });

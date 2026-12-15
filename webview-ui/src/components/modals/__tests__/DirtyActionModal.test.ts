@@ -28,6 +28,6 @@ describe('DirtyActionModal', () => {
     const stash = container.querySelector<HTMLInputElement>('input[value="stash"]')!;
     await fireEvent.change(stash);
     await fireEvent.click(getByText('Rebase'));
-    expect(onConfirm).toHaveBeenCalledWith({ stash: true, stashUntracked: true });
+    expect(onConfirm).toHaveBeenCalledWith({ localChanges: 'stash' });
   });
 });

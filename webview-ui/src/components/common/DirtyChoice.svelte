@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
-  import type { DirtyOption } from '../../lib/utils/dirty-payload';
+  import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
 
   interface Props {
-    value: DirtyOption;
-    onChange: (v: DirtyOption) => void;
+    value: LocalChangesChoice;
+    onChange: (v: LocalChangesChoice) => void;
     name: string;
   }
 

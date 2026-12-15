@@ -54,6 +54,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
   import { tooltip } from './lib/actions/tooltip';
   import DirtyActionModal from './components/modals/DirtyActionModal.svelte';
   import { dragRebaseMessage, dragMergeMessage } from './lib/utils/dragDrop';
+  import { dirtyPayload } from './lib/utils/dirty-payload';
   import { applyStoreMessage } from './lib/store-messages';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
   import { trackDrag } from './lib/utils/drag';
@@ -818,12 +819,7 @@ import AmendModal from './components/modals/AmendModal.svelte';
       const existingPayload = modalStore.checkoutRemote.dirtyPayload;
       const wasDirty = modalStore.checkoutRemote.dirty;
       modalStore.closeCheckoutRemote();
-      const dp = Object.keys(existingPayload).length > 0 ? existingPayload
-        : !wasDirty ? {}
-        : dirtyOption === 'keep' ? { merge: true }
-        : dirtyOption === 'stash' ? { stash: true, stashUntracked: true }
-        : dirtyOption === 'discard' ? { force: true, clean: true }
-        : {};
+      const dp = Object.keys(existingPayload).length > 0 ? existingPayload : dirtyPayload(dirtyOption, wasDirty);
       vscode.postMessage({ type: 'createBranch', payload: { name: localName, startPoint: remote, checkout: true, ...dp } });
     }}
   />

@@ -3,6 +3,7 @@ import { buildClassicRebaseCommand } from '../../git/classic-rebase';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
+import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
 
 /**
  * Re-posts which of the operation's conflicted files are resolved, while an
@@ -42,10 +43,10 @@ export const rebaseHandlers = {
     // Drag A onto B = rebase A onto B, leaving A current. Check out the
     // source directly (not via the checkout message) so no "Checked out"
     // notification fires — only the rebase result is announced.
-    await ctx.setAsideLocalChanges(message.payload);
+    await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
     const dragCurrent = (await ctx.gitService.branches()).find(b => b.current)?.name;
     if (dragCurrent !== message.payload.source) {
-      await ctx.gitService.checkout(message.payload.source, { force: message.payload.force, merge: message.payload.merge });
+      await ctx.gitService.checkout(message.payload.source, checkoutOptionsFor(message.payload.localChanges));
     }
     await ctx.gitService.rebase(message.payload.target);
     ctx.postOperationComplete('rebase');
@@ -58,10 +59,10 @@ export const rebaseHandlers = {
   dragMerge: async (ctx, message) => {
     // Drag A onto B = merge A into B (always --no-ff), leaving B current.
     // Check out the target directly so no "Checked out" notification fires.
-    await ctx.setAsideLocalChanges(message.payload);
+    await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
     const mergeCurrent = (await ctx.gitService.branches()).find(b => b.current)?.name;
     if (mergeCurrent !== message.payload.target) {
-      await ctx.gitService.checkout(message.payload.target, { force: message.payload.force, merge: message.payload.merge });
+      await ctx.gitService.checkout(message.payload.target, checkoutOptionsFor(message.payload.localChanges));
     }
     await ctx.gitService.merge(message.payload.source, { noFf: true });
     ctx.postOperationComplete('merge');

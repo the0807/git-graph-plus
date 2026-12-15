@@ -2,20 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { dirtyPayload } from '../dirty-payload';
 
 describe('dirtyPayload', () => {
-  it('returns an empty payload when the tree is clean', () => {
+  it('sends nothing for a clean tree, whatever the choice', () => {
     expect(dirtyPayload('stash', false)).toEqual({});
     expect(dirtyPayload('keep', false)).toEqual({});
   });
 
-  it('maps stash to stash + stashUntracked', () => {
-    expect(dirtyPayload('stash', true)).toEqual({ stash: true, stashUntracked: true });
-  });
-
-  it('maps discard to force + clean', () => {
-    expect(dirtyPayload('discard', true)).toEqual({ force: true, clean: true });
-  });
-
-  it('maps keep to merge', () => {
-    expect(dirtyPayload('keep', true)).toEqual({ merge: true });
+  it('carries the choice for a dirty tree', () => {
+    expect(dirtyPayload('keep', true)).toEqual({ localChanges: 'keep' });
+    expect(dirtyPayload('stash', true)).toEqual({ localChanges: 'stash' });
+    expect(dirtyPayload('discard', true)).toEqual({ localChanges: 'discard' });
   });
 });

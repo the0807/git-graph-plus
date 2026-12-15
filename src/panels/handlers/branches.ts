@@ -4,6 +4,7 @@ import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
+import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -35,15 +36,15 @@ export const branchesHandlers = {
     // "Stash and checkout" sets the local changes aside and leaves them
     // in the stash — it must not pop them back, which would carry them
     // onto the target branch (identical to "keep changes and checkout").
-    await ctx.setAsideLocalChanges(message.payload);
-    await ctx.gitService.checkout(message.payload.ref, { force: message.payload.force, merge: message.payload.merge });
+    await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
+    await ctx.gitService.checkout(message.payload.ref, checkoutOptionsFor(message.payload.localChanges));
     if (message.payload.pullAfter) {
       await ctx.gitService.pull();
     }
     ctx.postOperationComplete('checkout');
     const checkedOutRef = await ctx.abbrev(message.payload.ref);
     vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
-    if (message.payload.stash) {
+    if (message.payload.localChanges === 'stash') {
       vscode.window.showInformationMessage(t('changesStashed'));
     }
     await ctx.refreshAll();
@@ -52,8 +53,8 @@ export const branchesHandlers = {
   createBranch: async (ctx, message) => {
     if (message.payload.checkout) {
       // Same as checkout: stashing sets changes aside; do not pop them back.
-      await ctx.setAsideLocalChanges(message.payload);
-      await ctx.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, { merge: message.payload.merge });
+      await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
+      await ctx.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, { merge: message.payload.localChanges === 'keep' });
     } else {
       await ctx.gitService.createBranch(message.payload.name, message.payload.startPoint);
     }
@@ -72,7 +73,7 @@ export const branchesHandlers = {
         ? t('branchCreatedAndCheckedOut', message.payload.name)
         : t('branchCreated', message.payload.name)
     );
-    if (message.payload.checkout && message.payload.stash) {
+    if (message.payload.checkout && message.payload.localChanges === 'stash') {
       vscode.window.showInformationMessage(t('changesStashed'));
     }
     await ctx.refreshAll();
@@ -132,12 +133,12 @@ export const branchesHandlers = {
       // Fast-forward is a sync (like pull, and git's `merge --autostash`):
       // stash so the working tree is clean for the ff-merge, then pop to
       // restore the changes — unlike a plain checkout, which sets them aside.
-      await ctx.setAsideLocalChanges(message.payload, 'Auto-stash before fast-forward');
+      await setAsideLocalChanges(ctx.gitService, message.payload.localChanges, 'Auto-stash before fast-forward');
       try {
         await ctx.gitService.checkout(message.payload.local, {});
         await ctx.gitService.merge(message.payload.remote, { ffOnly: true });
       } finally {
-        if (message.payload.stash) {
+        if (message.payload.localChanges === 'stash') {
           try {
             await ctx.gitService.stashPop(0);
           } catch {

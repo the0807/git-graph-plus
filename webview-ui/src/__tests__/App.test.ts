@@ -1825,18 +1825,18 @@ describe('App — checkout-remote dirty options', () => {
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
   }
 
-  it('stash option posts createBranch with stash + stashUntracked', async () => {
+  it('stash option posts createBranch with localChanges: stash', async () => {
     await submitWithOption('stash');
     const req = findCreateBranch();
     expect(req).toBeDefined();
-    expect(req!.payload).toMatchObject({ checkout: true, stash: true, stashUntracked: true });
+    expect(req!.payload).toMatchObject({ checkout: true, localChanges: 'stash' });
   });
 
-  it('discard option posts createBranch with force + clean', async () => {
+  it('discard option posts createBranch with localChanges: discard', async () => {
     await submitWithOption('discard');
     const req = findCreateBranch();
     expect(req).toBeDefined();
-    expect(req!.payload).toMatchObject({ checkout: true, force: true, clean: true });
+    expect(req!.payload).toMatchObject({ checkout: true, localChanges: 'discard' });
   });
 });
 

@@ -7,6 +7,7 @@
 import { getVsCodeApi } from '../vscode-api';
 import type { FlowType } from '../types';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
+import type { DirtyPayload } from '../utils/dirty-payload';
 
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
 
@@ -37,8 +38,8 @@ class ModalStore {
   closeMerge() { this.merge = { show: false, source: '', target: '' }; }
 
   // ── Checkout Remote ──
-  checkoutRemote = $state<{ show: boolean; remoteName: string; localName: string; dirty: boolean; dirtyPayload: Record<string, boolean> }>({ show: false, remoteName: '', localName: '', dirty: false, dirtyPayload: {} });
-  openCheckoutRemote(remoteName: string, localName: string, dirty = false, dirtyPayload: Record<string, boolean> = {}) { this.checkoutRemote = { show: true, remoteName, localName, dirty, dirtyPayload }; }
+  checkoutRemote = $state<{ show: boolean; remoteName: string; localName: string; dirty: boolean; dirtyPayload: DirtyPayload }>({ show: false, remoteName: '', localName: '', dirty: false, dirtyPayload: {} });
+  openCheckoutRemote(remoteName: string, localName: string, dirty = false, dirtyPayload: DirtyPayload = {}) { this.checkoutRemote = { show: true, remoteName, localName, dirty, dirtyPayload }; }
   closeCheckoutRemote() { this.checkoutRemote = { show: false, remoteName: '', localName: '', dirty: false, dirtyPayload: {} }; }
 
   // ── Rename Branch ──

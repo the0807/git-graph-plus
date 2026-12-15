@@ -1111,7 +1111,7 @@ describe('Checkout Commit context menu (#75)', () => {
     expect(modal.textContent).not.toMatch(/origin\/main|feature/);
     await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
     await tick();
-    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: HASH, pullAfter: false, merge: true } }]);
+    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: HASH, pullAfter: false, localChanges: 'keep' } }]);
   });
 
   it('double-clicking a commit without branches checks it out directly on a clean tree', async () => {

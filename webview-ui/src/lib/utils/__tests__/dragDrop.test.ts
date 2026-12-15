@@ -33,8 +33,8 @@ describe('drag message builders', () => {
   });
 
   it('spreads a dirty payload into the dragRebase message', () => {
-    expect(dragRebaseMessage('feature', 'main', { stash: true, stashUntracked: true })).toEqual({
-      type: 'dragRebase', payload: { source: 'feature', target: 'main', stash: true, stashUntracked: true },
+    expect(dragRebaseMessage('feature', 'main', { localChanges: 'stash' })).toEqual({
+      type: 'dragRebase', payload: { source: 'feature', target: 'main', localChanges: 'stash' },
     });
   });
 });

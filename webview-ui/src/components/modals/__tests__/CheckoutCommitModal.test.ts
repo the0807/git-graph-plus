@@ -105,7 +105,7 @@ describe('CheckoutCommitModal — defaults store', () => {
 });
 
 describe('CheckoutCommitModal — dirty payload', () => {
-  it('"keep" sends { merge: true }', async () => {
+  it('"keep" sends localChanges: keep', async () => {
     const onCheckout = vi.fn();
     const { container } = render(CheckoutCommitModal, {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
@@ -115,10 +115,10 @@ describe('CheckoutCommitModal — dirty payload', () => {
     await tick();
     // 'keep' is the initial radio value, so just submit.
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onCheckout).toHaveBeenCalledWith('feature/x', { merge: true });
+    expect(onCheckout).toHaveBeenCalledWith('feature/x', { localChanges: 'keep' });
   });
 
-  it('"stash" sends { stash: true, stashUntracked: true }', async () => {
+  it('"stash" sends localChanges: stash', async () => {
     const onCheckout = vi.fn();
     const { container } = render(CheckoutCommitModal, {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
@@ -129,10 +129,10 @@ describe('CheckoutCommitModal — dirty payload', () => {
     const stash = container.querySelector<HTMLInputElement>('input[type="radio"][value="stash"]')!;
     await fireEvent.click(stash);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onCheckout).toHaveBeenCalledWith('feature/x', { stash: true, stashUntracked: true });
+    expect(onCheckout).toHaveBeenCalledWith('feature/x', { localChanges: 'stash' });
   });
 
-  it('"discard" sends { force: true, clean: true } and shows the destructive warning', async () => {
+  it('"discard" sends localChanges: discard and shows the destructive warning', async () => {
     const onCheckout = vi.fn();
     const { container } = render(CheckoutCommitModal, {
       hash: 'abc1234', linkedBranches: ['feature/x'], currentBranch: 'main',
@@ -145,7 +145,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
     await tick();
     expect(container.querySelector('.modal-warning')).not.toBeNull();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onCheckout).toHaveBeenCalledWith('feature/x', { force: true, clean: true });
+    expect(onCheckout).toHaveBeenCalledWith('feature/x', { localChanges: 'discard' });
   });
 
   it('switching branch via the ColorSelect dropdown propagates to onCheckout', async () => {

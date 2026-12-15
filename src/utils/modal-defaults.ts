@@ -2,6 +2,13 @@
 // extension host, which reads the settings, and the webview, which uses the
 // defaults until the host's values arrive. Must not import vscode.
 
+/**
+ * What to do with uncommitted changes before switching the working tree:
+ * carry them over (`checkout --merge`), set them aside in a stash (untracked
+ * files included), or throw them away (`checkout --force` + `clean`).
+ */
+export type LocalChangesChoice = 'keep' | 'stash' | 'discard';
+
 export interface ModalDefaults {
   push: { force: 'none' | 'with-lease' | 'force'; setUpstream: boolean; allTags: boolean };
   pull: { rebase: boolean; stash: boolean };
@@ -9,8 +16,8 @@ export interface ModalDefaults {
   merge: { mode: 'default' | 'no-ff' | 'squash'; pushAfter: boolean; deleteSource: boolean };
   rebase: { autostash: boolean; pushAfter: boolean };
   amend: { keepMessage: boolean; resetDate: boolean; resetAuthor: boolean; only: boolean; pushAfter: boolean };
-  checkout: { dirty: 'keep' | 'stash' | 'discard' };
-  checkoutRemote: { dirty: 'keep' | 'stash' | 'discard' };
+  checkout: { dirty: LocalChangesChoice };
+  checkoutRemote: { dirty: LocalChangesChoice };
   createBranch: { checkout: boolean; publish: boolean };
   createTag: { push: boolean };
   cherryPick: { noCommit: boolean; pushAfter: boolean };

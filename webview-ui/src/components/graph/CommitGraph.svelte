@@ -38,6 +38,7 @@
   import { chainBranches } from '../../lib/utils/branchChain';
   import RebaseTargetModal from '../modals/RebaseTargetModal.svelte';
   import { resolveDrop } from '../../lib/utils/dragDrop';
+  import type { DirtyPayload } from '../../lib/utils/dirty-payload';
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
   import { isNearBottom } from '../../lib/utils/auto-load';
@@ -249,7 +250,7 @@
     }).catch(() => {});
   }
 
-  let pendingCheckoutDirtyPayload: Record<string, boolean> = {};
+  let pendingCheckoutDirtyPayload: DirtyPayload = {};
 
   // Keep the right-clicked commit outlined while a follow-up modal opened from
   // its context menu is showing, then drop the outline once every modal closes.
@@ -262,7 +263,7 @@
     if (!anyModalOpen) { contextMenuHash = null; }
   });
 
-  function doCheckout(ref: string, pullAfter = false, dirtyPayload: Record<string, boolean> = {}, skipBehindCheck = false) {
+  function doCheckout(ref: string, pullAfter = false, dirtyPayload: DirtyPayload = {}, skipBehindCheck = false) {
     // Check if branch is used by a worktree
     const wt = branchStore.worktrees.find(w => !w.isMain && w.branch === ref);
     if (wt) {
@@ -297,7 +298,7 @@
     }).catch(() => {});
   }
 
-  function doCheckoutRemote(remoteName: string, branchName: string, dirtyPayload: Record<string, boolean> = {}) {
+  function doCheckoutRemote(remoteName: string, branchName: string, dirtyPayload: DirtyPayload = {}) {
     // Check if a local branch tracks this remote (upstream), or has the same name
     const localBranch = upstreamBranchMap.get(remoteName) ?? localBranchMap.get(branchName);
     if (localBranch) {

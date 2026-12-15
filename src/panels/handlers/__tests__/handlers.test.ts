@@ -351,3 +351,30 @@ describe('conflict status', () => {
     expect(h.posted).toEqual([]);
   });
 });
+
+describe('local changes before switching the working tree', () => {
+  it('checkout keeps changes with --merge, stashes them with untracked files, or cleans and forces', async () => {
+    await send({ type: 'checkout', payload: { ref: 'a', localChanges: 'keep' } });
+    expect(h.git.checkout).toHaveBeenLastCalledWith('a', { merge: true });
+
+    await send({ type: 'checkout', payload: { ref: 'b', localChanges: 'stash' } });
+    expect(h.git.stashSave).toHaveBeenCalledWith('Auto-stash before checkout', true);
+    expect(h.git.checkout).toHaveBeenLastCalledWith('b', {});
+
+    await send({ type: 'checkout', payload: { ref: 'c', localChanges: 'discard' } });
+    expect(h.git.clean).toHaveBeenCalledTimes(1);
+    expect(h.git.checkout).toHaveBeenLastCalledWith('c', { force: true });
+
+    await send({ type: 'checkout', payload: { ref: 'd' } });
+    expect(h.git.checkout).toHaveBeenLastCalledWith('d', {});
+    expect(h.git.stashSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('createBranch with checkout carries changes over only for keep', async () => {
+    await send({ type: 'createBranch', payload: { name: 'x', checkout: true, localChanges: 'keep' } });
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('x', undefined, { merge: true });
+    await send({ type: 'createBranch', payload: { name: 'y', checkout: true, localChanges: 'stash' } });
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('y', undefined, { merge: false });
+    expect(h.git.stashSave).toHaveBeenCalled();
+  });
+});

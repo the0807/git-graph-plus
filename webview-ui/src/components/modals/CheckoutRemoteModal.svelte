@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -10,13 +11,13 @@
     defaultLocalName: string;
     dirty: boolean;
     onClose: () => void;
-    onCheckout: (localName: string, dirtyOption: 'keep' | 'stash' | 'discard') => void;
+    onCheckout: (localName: string, dirtyOption: LocalChangesChoice) => void;
   }
 
   let { remoteName, defaultLocalName, dirty, onClose, onCheckout }: Props = $props();
   // svelte-ignore state_referenced_locally
   let localName = $state(defaultLocalName);
-  let dirtyOption = $state<'keep' | 'stash' | 'discard'>(defaultsStore.current.checkoutRemote.dirty);
+  let dirtyOption = $state<LocalChangesChoice>(defaultsStore.current.checkoutRemote.dirty);
   let nameInput: HTMLInputElement | undefined = $state();
 
   onMount(() => { nameInput?.focus(); });

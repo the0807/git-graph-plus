@@ -626,19 +626,6 @@ export class MainPanel {
     return { head, branches, tags, remotes, stashes, worktrees };
   }
 
-  /**
-   * Apply the dirty-tree choice made before switching the working tree:
-   * stash the local changes (they stay in the stash) and/or clean untracked
-   * files.
-   */
-  async setAsideLocalChanges(
-    choice: { stash?: boolean; stashUntracked?: boolean; clean?: boolean },
-    stashMessage = 'Auto-stash before checkout',
-  ): Promise<void> {
-    if (choice.stash) await this.gitService.stashSave(stashMessage, choice.stashUntracked);
-    if (choice.clean) await this.gitService.clean();
-  }
-
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
   async abbrev(ref: string): Promise<string> {

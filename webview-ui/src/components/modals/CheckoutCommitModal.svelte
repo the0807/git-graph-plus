@@ -10,7 +10,8 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
-  import { dirtyPayload, type DirtyOption, type DirtyPayload } from '../../lib/utils/dirty-payload';
+  import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
+  import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
 
   interface Props {
     hash: string;
@@ -31,7 +32,7 @@
   );
 
   let dirty = $state(false);
-  let dirtyOption = $state<DirtyOption>(defaultsStore.current.checkout.dirty);
+  let dirtyOption = $state<LocalChangesChoice>(defaultsStore.current.checkout.dirty);
 
   onMount(() => {
     let cancelled = false;

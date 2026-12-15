@@ -44,7 +44,6 @@ export type PanelContext = Pick<MainPanel,
   | 'savedFilters'
   | 'sequences'
   | 'sendRepoList'
-  | 'setAsideLocalChanges'
   | 'simplifyGraph'
   | 'swapRepo'
   | 'unhide'

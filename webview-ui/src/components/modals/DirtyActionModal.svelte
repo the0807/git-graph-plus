@@ -4,7 +4,8 @@
   import DirtyChoice from '../common/DirtyChoice.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
-  import { dirtyPayload, type DirtyOption, type DirtyPayload } from '../../lib/utils/dirty-payload';
+  import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
+  import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
 
   interface Props {
     title: string;
@@ -17,7 +18,7 @@
 
   // This modal is only shown when the tree is dirty, so the choice always maps
   // to a non-empty payload.
-  let option = $state<DirtyOption>(defaultsStore.current.checkout.dirty === 'discard' ? 'discard' : 'stash');
+  let option = $state<LocalChangesChoice>(defaultsStore.current.checkout.dirty === 'discard' ? 'discard' : 'stash');
   let confirmBtn: HTMLButtonElement | undefined = $state();
 
   onMount(() => { confirmBtn?.focus(); });

@@ -1,22 +1,9 @@
-export type DirtyOption = 'keep' | 'stash' | 'discard';
+import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
 
-/** Mirrors the `checkout` message payload fields the backend consumes. */
-export type DirtyPayload = {
-  merge?: boolean;
-  stash?: boolean;
-  stashUntracked?: boolean;
-  force?: boolean;
-  clean?: boolean;
-};
+/** The local-changes part of a checkout/createBranch/fastForward/drag message. */
+export type DirtyPayload = { localChanges?: LocalChangesChoice };
 
-/**
- * Translate a dirty-handling choice into the checkout/drag message payload:
- * keep→merge, stash→stash+untracked, discard→force+clean. A clean tree
- * yields an empty payload.
- */
-export function dirtyPayload(option: DirtyOption, dirty: boolean): DirtyPayload {
-  if (!dirty) return {};
-  if (option === 'stash') return { stash: true, stashUntracked: true };
-  if (option === 'discard') return { force: true, clean: true };
-  return { merge: true };
+/** The payload for a dirty-handling choice; a clean tree needs no handling, so it yields `{}`. */
+export function dirtyPayload(option: LocalChangesChoice, dirty: boolean): DirtyPayload {
+  return dirty ? { localChanges: option } : {};
 }
