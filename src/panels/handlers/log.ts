@@ -28,12 +28,12 @@ export const logHandlers = {
     ctx.currentRemoteFilter = effectiveFilter;
     ctx.currentBranchFilter = effectiveBranchFilter;
     const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
-    const seq = ctx.logSequence.issue();
+    const seq = ctx.sequences.log.issue();
     const [allFetched, logBranches] = await Promise.all([
       ctx.gitService.log(logPayload),
       ctx.gitService.branches(),
     ]);
-    if (!ctx.logSequence.isCurrent(seq)) return;
+    if (!ctx.sequences.log.isCurrent(seq)) return;
     const hasMore = allFetched.length > requestedLimit;
     const commits = hasMore ? allFetched.slice(0, requestedLimit) : allFetched;
     ctx.post({
@@ -84,12 +84,12 @@ export const logHandlers = {
     const pinnedOptions = { sortOrder: readGraphSortOrder() };
     // Share the log sequence guard: a normal getLog/refresh arriving
     // while this fetch is in flight supersedes the pinned response.
-    const pinnedSeq = ctx.logSequence.issue();
+    const pinnedSeq = ctx.sequences.log.issue();
     const [pinnedCommits, pinnedBranches] = await Promise.all([
       ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions),
       ctx.gitService.branches(),
     ]);
-    if (!ctx.logSequence.isCurrent(pinnedSeq)) return;
+    if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
     const pinnedColorResolver = ctx.makeBranchColorResolver();
     const pinnedGraph = pinnedCommits.length > 0
       ? buildFullGraph(pinnedCommits, pinnedBranches, pinnedColorResolver)
@@ -141,29 +141,29 @@ export const logHandlers = {
   },
 
   searchCommits: async (ctx, message) => {
-    // searchSequence guards against a stale response overwriting a
+    // sequences.search guards against a stale response overwriting a
     // newer one when the user types fast. Same pattern as getLog.
-    const seq = ctx.searchSequence.issue();
+    const seq = ctx.sequences.search.issue();
     const results = await ctx.gitService.searchCommits(message.payload.query, {
       author: message.payload.author,
       after: message.payload.after,
       before: message.payload.before,
     });
-    if (!ctx.searchSequence.isCurrent(seq)) return;
+    if (!ctx.sequences.search.isCurrent(seq)) return;
     ctx.post({ type: 'searchResults', payload: { commits: results } });
   },
 
   searchByHash: async (ctx, message) => {
-    const seq = ctx.searchSequence.issue();
+    const seq = ctx.sequences.search.issue();
     const found = await ctx.gitService.searchByHash(message.payload.hash);
-    if (!ctx.searchSequence.isCurrent(seq)) return;
+    if (!ctx.sequences.search.isCurrent(seq)) return;
     ctx.post({ type: 'searchResults', payload: { commits: found ? [found] : [] } });
   },
 
   searchByFile: async (ctx, message) => {
-    const seq = ctx.searchSequence.issue();
+    const seq = ctx.sequences.search.issue();
     const results = await ctx.gitService.searchByFile(message.payload.file);
-    if (!ctx.searchSequence.isCurrent(seq)) return;
+    if (!ctx.sequences.search.isCurrent(seq)) return;
     ctx.post({ type: 'searchResults', payload: { commits: results } });
   },
 
@@ -172,20 +172,20 @@ export const logHandlers = {
   },
 
   getReflog: async (ctx, message) => {
-    const seq = ctx.reflogSequence.issue();
+    const seq = ctx.sequences.reflog.issue();
     const result = await ctx.gitService.getReflog(message.payload?.limit ?? 200, message.payload?.ref ?? 'HEAD');
-    if (!ctx.reflogSequence.isCurrent(seq)) return;
+    if (!ctx.sequences.reflog.isCurrent(seq)) return;
     ctx.post({ type: 'reflogData', payload: result });
   },
 
   // --- Statistics ---
   getStats: async (ctx) => {
-    const seq = ctx.statsSequence.issue();
+    const seq = ctx.sequences.stats.issue();
     const [byAuthor, byWeekdayHour] = await Promise.all([
       ctx.gitService.statsCommitsByAuthor(),
       ctx.gitService.statsCommitsByWeekdayHour(),
     ]);
-    if (!ctx.statsSequence.isCurrent(seq)) return;
+    if (!ctx.sequences.stats.isCurrent(seq)) return;
     ctx.post({
       type: 'statsData',
       payload: { byAuthor, byWeekdayHour },

@@ -59,9 +59,11 @@ function makeCtx() {
     abbrev: vi.fn(async (ref: string) => ref.slice(0, 7)),
     resolveRepoRelativePath: (rel: unknown, op: string) => resolveRepoRelativePath(REPO, rel, op),
     assertSafeArgPath: (p: unknown, op: string) => assertSafeArgPath(p, op),
-    commitFilesSequence: new SequenceGuard(),
-    fileDiffSequence: new SequenceGuard(),
-    multiCommitSectionsSequence: new SequenceGuard(),
+    sequences: {
+      commitFiles: new SequenceGuard(),
+      fileDiff: new SequenceGuard(),
+      multiCommitSections: new SequenceGuard(),
+    },
   };
   return { ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };
 }

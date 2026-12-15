@@ -67,20 +67,23 @@ export class MainPanel {
   rawLog: { commits: Commit[]; branches: BranchInfo[]; hasMore: boolean; remoteFilter: string[] | undefined; branchFilter: string[] | undefined; limit: number } | null = null;
   /** Layout of the unfiltered rawLog, reused when every view filter is off. */
   private fullGraphCache: { raw: Commit[]; data: FullGraphData } | null = null;
-  logSequence = new SequenceGuard();
-  searchSequence = new SequenceGuard();
-  reflogSequence = new SequenceGuard();
-  statsSequence = new SequenceGuard();
   private repoGeneration = 0;
-  // Two independent guards: selecting a commit (loads its file list) and
-  // selecting a file (loads that file's diff) are different axes, so a file
-  // request must not invalidate a pending commit-files request and vice versa.
-  // getFileDiff and getUncommittedFileDiff share `fileDiffSequence` because
-  // both deliver `fileDiffData` to the same panel — a newer file selection
-  // should supersede an older one regardless of committed/uncommitted source.
-  commitFilesSequence = new SequenceGuard();
-  fileDiffSequence = new SequenceGuard();
-  multiCommitSectionsSequence = new SequenceGuard();
+  /** One stale-response guard per kind of request (see SequenceGuard).
+   *  Selecting a commit (its file list) and selecting a file (that file's
+   *  diff) are separate axes, so a file request must not invalidate a pending
+   *  commit-files request and vice versa. getFileDiff and
+   *  getUncommittedFileDiff share `fileDiff` because both deliver
+   *  `fileDiffData` to the same panel: a newer file selection supersedes an
+   *  older one whether it is committed or not. */
+  readonly sequences = {
+    log: new SequenceGuard(),
+    search: new SequenceGuard(),
+    reflog: new SequenceGuard(),
+    stats: new SequenceGuard(),
+    commitFiles: new SequenceGuard(),
+    fileDiff: new SequenceGuard(),
+    multiCommitSections: new SequenceGuard(),
+  };
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
   public static onSidebarRefresh: (() => void) | null = null;
@@ -437,20 +440,14 @@ export class MainPanel {
    * widgets, and notify the sidebar. Callers still own posting the repo list
    * and triggering the refresh.
    *
-   * NOTE: the sequence guards (logSequence/searchSequence/*Sequence) are
+   * NOTE: the sequence guards (`sequences`) are
    * intentionally NOT reset. They stay monotonic for the panel's lifetime and
    * are advanced on repo switches so any request still in flight against the old
    * repo cannot paint stale data over the current repo.
    */
   swapRepo(newPath: string): void {
     this.repoGeneration++;
-    this.logSequence.invalidate();
-    this.searchSequence.invalidate();
-    this.reflogSequence.invalidate();
-    this.statsSequence.invalidate();
-    this.commitFilesSequence.invalidate();
-    this.fileDiffSequence.invalidate();
-    this.multiCommitSectionsSequence.invalidate();
+    for (const guard of Object.values(this.sequences)) guard.invalidate();
 
     this.repoPath = newPath;
     this.gitService = this.createGitService(newPath);

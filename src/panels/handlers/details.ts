@@ -9,9 +9,9 @@ export const detailsHandlers = {
   getCommitDiff: async (ctx, message) => {
     // Guard against rapid clicks on different commits: only the most
     // recently requested file list is delivered to the webview.
-    const ticket = ctx.commitFilesSequence.issue();
+    const ticket = ctx.sequences.commitFiles.issue();
     const commitFiles = await ctx.gitService.showCommitFiles(message.payload.hash);
-    if (!ctx.commitFilesSequence.isCurrent(ticket)) return;
+    if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({
       type: 'commitDiffData',
       payload: { hash: message.payload.hash, files: commitFiles },
@@ -23,9 +23,9 @@ export const detailsHandlers = {
   },
 
   getFileDiff: async (ctx, message) => {
-    const ticket = ctx.fileDiffSequence.issue();
+    const ticket = ctx.sequences.fileDiff.issue();
     const diffs = await ctx.gitService.showCommitDiff(message.payload.hash, message.payload.file);
-    if (!ctx.fileDiffSequence.isCurrent(ticket)) return;
+    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     ctx.post({
       type: 'fileDiffData',
       payload: { hash: message.payload.hash, file: message.payload.file, diff: diffs[0] || null },
@@ -33,9 +33,9 @@ export const detailsHandlers = {
   },
 
   getMultiCommitSections: async (ctx, message) => {
-    const ticket = ctx.multiCommitSectionsSequence.issue();
+    const ticket = ctx.sequences.multiCommitSections.issue();
     const result = await ctx.gitService.multiCommitSections(message.payload.hashes);
-    if (!ctx.multiCommitSectionsSequence.isCurrent(ticket)) return;
+    if (!ctx.sequences.multiCommitSections.isCurrent(ticket)) return;
     ctx.post({
       type: 'multiCommitSectionsData',
       payload: {
@@ -53,9 +53,9 @@ export const detailsHandlers = {
   getUncommittedFileDiff: async (ctx, message) => {
     // Same guard as getFileDiff: rapid switching between uncommitted files
     // must not let a slow earlier diff overwrite the current selection.
-    const ticket = ctx.fileDiffSequence.issue();
+    const ticket = ctx.sequences.fileDiff.issue();
     const diff = await ctx.gitService.getUncommittedFileDiff(message.payload.file, message.payload.staged);
-    if (!ctx.fileDiffSequence.isCurrent(ticket)) return;
+    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     const key = (message.payload.staged ? 'staged' : 'unstaged') + ':' + message.payload.file;
     ctx.post({ type: 'fileDiffData', payload: { hash: 'UNCOMMITTED', file: message.payload.file, key, diff } });
   },
@@ -189,11 +189,11 @@ export const detailsHandlers = {
   getCompareFileDiff: async (ctx, message) => {
     const { ref1, ref2, file, oldPath } = message.payload;
     const paths = oldPath && oldPath !== file ? [oldPath, file] : [file];
-    const ticket = ctx.fileDiffSequence.issue();
+    const ticket = ctx.sequences.fileDiff.issue();
     const diffs = ref2
       ? await ctx.gitService.diffCommits(ref1, ref2, paths)
       : await ctx.gitService.diffCommitToWorking(ref1, paths);
-    if (!ctx.fileDiffSequence.isCurrent(ticket)) return;
+    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
     // Keyed by the requested path: the webview caches diffs by `file`, and a
     // mismatch would make it ask for the same file again.
