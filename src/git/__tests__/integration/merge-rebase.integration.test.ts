@@ -70,6 +70,22 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('Add b\n\nsquashed from topic');
     });
 
+    it('squashMergeMessage is exactly the SQUASH_MSG git merge --squash writes, whatever the log config', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'first', { 'b.txt': 'b\n' });
+      runGit(repo.path, ['commit', '--allow-empty', '-m', 'second', '-m', 'body line']);
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main only', { 'e.txt': 'e\n' });
+      for (const [k, v] of [['log.date', 'iso'], ['log.decorate', 'full'], ['log.abbrevCommit', 'true'], ['log.showSignature', 'false'], ['log.mailmap', 'true']]) {
+        runGit(repo.path, ['config', k, v]);
+      }
+
+      const ours = await svc.squashMergeMessage('topic');
+      runGit(repo.path, ['merge', '--squash', 'topic']);
+      expect(ours).toBe(readFileSync(join(repo.path, '.git', 'SQUASH_MSG'), 'utf8'));
+    });
+
     it('mergeCommits lists what a merge brings in, newest first, with the total', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['checkout', '-b', 'topic']);

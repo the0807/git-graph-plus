@@ -1335,6 +1335,22 @@ export class GitService {
     return { commits: parseLog(raw, remoteNames), total: parseInt(count.trim(), 10) || 0 };
   }
 
+  /**
+   * The message `git merge --squash <source>` leaves in SQUASH_MSG: a
+   * "Squashed commit of the following:" header and the incoming commits in
+   * `git log` medium format. The flags pin the format against log.* config
+   * (mailmap, signatures, decorations, date style) that git merge ignores.
+   */
+  async squashMergeMessage(source: string): Promise<string> {
+    this.assertSafeRef(source, 'log');
+    const log = await this.exec([
+      'log', '--pretty=medium', '--no-decorate', '--no-abbrev-commit', '--no-mailmap',
+      '--no-show-signature', '--no-notes', '--date=default', '--no-color',
+      `HEAD..${source}`, '--',
+    ]);
+    return `Squashed commit of the following:\n\n${log}`;
+  }
+
   async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<void> {
     this.assertSafeRef(branch, 'merge');
     const args = ['merge', branch];

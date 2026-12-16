@@ -151,15 +151,16 @@ describe('MergeBranchModal', () => {
 });
 
 /** Answer the modal's getMergeCommits request with `commits` (newest first). */
-async function replyMergeCommits(commits: Array<{ hash: string; subject: string; body?: string; parents?: string[] }>, total = commits.length) {
+async function replyMergeCommits(commits: Array<{ hash: string; subject: string }>, total = commits.length, squashMessage = '') {
   const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } })
     .find(m => m.type === 'getMergeCommits')!;
   window.dispatchEvent(new MessageEvent('message', { data: { type: 'mergeCommitsData', payload: {
     requestId: req.payload.requestId,
     total,
+    squashMessage,
     commits: commits.map(c => ({
-      hash: c.hash, abbreviatedHash: c.hash.slice(0, 7), subject: c.subject, body: c.body ?? '',
-      parents: c.parents ?? ['p'], refs: [],
+      hash: c.hash, abbreviatedHash: c.hash.slice(0, 7), subject: c.subject, body: '',
+      parents: ['p'], refs: [],
       author: { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' },
       committer: { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' },
     })),
@@ -181,20 +182,17 @@ describe('MergeBranchModal commit list', () => {
     expect(container.textContent).toContain('and 3 more commits');
   });
 
-  it('squash edits the commit message, seeded from the commits oldest first, and sends it', async () => {
+  it('squash edits the commit message, seeded with git\'s SQUASH_MSG, and sends it', async () => {
     defaultsStore.current.merge = { mode: 'squash', pushAfter: false, deleteSource: false };
     const onMerge = vi.fn();
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
     });
     expect(container.querySelector('textarea')).toBeNull();
-    await replyMergeCommits([
-      { hash: 'cccccccc', subject: 'Merge main', parents: ['a', 'b'] },
-      { hash: 'bbbbbbbb', subject: 'second' },
-      { hash: 'aaaaaaaa', subject: 'first', body: 'details' },
-    ]);
+    const gitMessage = 'Squashed commit of the following:\n\ncommit aaaaaaaa\n\n    first\n';
+    await replyMergeCommits([{ hash: 'aaaaaaaa', subject: 'first' }], 1, gitMessage);
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
-    expect(textarea.value).toBe('first\n\ndetails\n\nsecond');
+    expect(textarea.value).toBe(gitMessage);
 
     await fireEvent.input(textarea, { target: { value: '' } });
     expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);

@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import CommitList from '../common/CommitList.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
-  import { buildDefaultSquashMessage } from '../../lib/utils/squash';
   import type { Commit } from '../../lib/types';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
@@ -32,8 +31,8 @@
 
   // The commits the merge brings in (HEAD..source, newest first); null while loading.
   let incoming = $state<{ commits: Commit[]; total: number } | null>(null);
-  // The squash commit's message, seeded like the Squash modal (every brought-in
-  // commit's message, oldest first) once the list arrives; the user's edits stay.
+  // The squash commit's message, seeded with git's own SQUASH_MSG once the
+  // list arrives; the user's edits stay.
   let squashMessage = $state('');
   const squash = $derived(mergeMode === 'squash');
   const showSquashMessage = $derived(squash && !!incoming && incoming.commits.length > 0);
@@ -42,9 +41,9 @@
   onMount(() => {
     mergeBtn?.focus();
     const req = requestFromHost('mergeCommitsData', requestId => ({ type: 'getMergeCommits', payload: { source, requestId } }), MERGE_COMMITS_TIMEOUT_MS);
-    req.promise.then(({ commits, total }) => {
+    req.promise.then(({ commits, total, squashMessage: gitMessage }) => {
       incoming = { commits, total };
-      squashMessage = buildDefaultSquashMessage(commits.filter(c => c.parents.length <= 1).reverse());
+      squashMessage = gitMessage;
     }, () => {
       // Timed out: no list, and a squash commits with git's own message.
       incoming = { commits: [], total: 0 };

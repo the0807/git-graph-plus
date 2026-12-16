@@ -19,9 +19,11 @@ export const branchesHandlers = {
   getMergeCommits: async (ctx, message) => {
     // Best effort: on failure the modal shows no list and squash falls back
     // to git's own message.
-    const result = await ctx.gitService.mergeCommits(message.payload.source)
-      .catch(() => ({ commits: [], total: 0 }));
-    ctx.post({ type: 'mergeCommitsData', payload: { requestId: message.payload.requestId, ...result } });
+    const { source, requestId } = message.payload;
+    const result = await Promise.all([ctx.gitService.mergeCommits(source), ctx.gitService.squashMergeMessage(source)])
+      .then(([list, squashMessage]) => ({ ...list, squashMessage }))
+      .catch(() => ({ commits: [], total: 0, squashMessage: '' }));
+    ctx.post({ type: 'mergeCommitsData', payload: { requestId, ...result } });
   },
 
   checkDirty: async (ctx, message) => {

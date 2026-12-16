@@ -139,13 +139,14 @@ describe('remotes handlers', () => {
 
   it('getMergeCommits answers the request, and an empty list when git fails', async () => {
     gitReturns('mergeCommits', { commits: [], total: 4 });
+    gitReturns('squashMergeMessage', 'Squashed commit of the following:\n');
     await send({ type: 'getMergeCommits', payload: { source: 'topic', requestId: 'r1' } });
     expect(h.git.mergeCommits).toHaveBeenCalledWith('topic');
     (h.gitProxy as Record<string, Mock>).mergeCommits.mockRejectedValueOnce(new GitError('bad', 128, ['log']));
     await send({ type: 'getMergeCommits', payload: { source: 'gone', requestId: 'r2' } });
     expect(h.posted.filter(m => m.type === 'mergeCommitsData').map(m => m.payload)).toEqual([
-      { requestId: 'r1', commits: [], total: 4 },
-      { requestId: 'r2', commits: [], total: 0 },
+      { requestId: 'r1', commits: [], total: 4, squashMessage: 'Squashed commit of the following:\n' },
+      { requestId: 'r2', commits: [], total: 0, squashMessage: '' },
     ]);
   });
 
