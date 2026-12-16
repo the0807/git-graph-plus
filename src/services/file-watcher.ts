@@ -3,6 +3,10 @@ import * as path from 'path';
 import { resolveGitDirs, classifyPath } from './file-watcher-helpers';
 import { watchBuiltinGitStatus } from './vscode-git-bridge';
 
+/** Change kinds suppress() drops: what the panel's own operations cause and
+ *  its refresh then reads anyway. */
+const ABSORBED: ReadonlySet<string> = new Set(['refs', 'unknown']);
+
 export class FileWatcher implements vscode.Disposable {
   private watchers: vscode.FileSystemWatcher[] = [];
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -106,10 +110,18 @@ export class FileWatcher implements vscode.Disposable {
 
   private pendingChanges = new Set<string>();
   private pendingWhileRefreshing = false;
+  /** Inside suppress(): ref and unknown changes are dropped. */
+  private absorbing = false;
 
   private scheduleRefresh(what: string): void {
     // Guard against post-dispose calls or disabled state
     if (this.disposed || !this.enabled) {
+      return;
+    }
+
+    // A ref change during suppress() was made by the operation whose refresh
+    // is reading the refs now; that refresh already shows it.
+    if (this.absorbing && ABSORBED.has(what)) {
       return;
     }
 
@@ -121,12 +133,16 @@ export class FileWatcher implements vscode.Disposable {
     }
 
     this.pendingChanges.add(what);
+    this.armDebounce();
+  }
 
+  private armDebounce(): void {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
 
     this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
       this.refreshing = true;
       // Pick the most significant change type
       const changeType = this.pendingChanges.has('refs') ? 'refs'
@@ -139,44 +155,48 @@ export class FileWatcher implements vscode.Disposable {
         this.onChange(changeType);
       } finally {
         // Prevent re-triggering for 1 second after refresh
-        this.cooldownTimer = setTimeout(() => {
-          this.cooldownTimer = null;
-          this.refreshing = false;
-          if (this.disposed) return;
-          // Re-trigger if changes came in during refresh cooldown
-          if (this.pendingWhileRefreshing) {
-            this.pendingWhileRefreshing = false;
-            if (this.pendingChanges.size > 0) {
-              this.scheduleRefresh('unknown');
-            }
-          }
-        }, 1000);
+        this.startCooldown(1000);
       }
     }, this.DEBOUNCE_MS);
   }
 
-  /** Absorb watcher events for `durationMs` ms. Call this immediately after the
-   *  extension performs its own git operation + explicit refresh, so the
-   *  filesystem changes caused by that operation don't trigger a redundant
-   *  second refresh. Any events arriving during the window are coalesced into
-   *  a single re-trigger after it expires (same path as pendingWhileRefreshing). */
-  public suppress(durationMs = 1000): void {
-    if (this.disposed) { return; }
-    this.refreshing = true;
+  /** Hold events for `durationMs`, then deliver what came in meanwhile once. */
+  private startCooldown(durationMs: number): void {
     if (this.cooldownTimer) {
       clearTimeout(this.cooldownTimer);
     }
     this.cooldownTimer = setTimeout(() => {
       this.cooldownTimer = null;
       this.refreshing = false;
-      if (this.disposed) { return; }
+      this.absorbing = false;
+      if (this.disposed) return;
       if (this.pendingWhileRefreshing) {
         this.pendingWhileRefreshing = false;
-        if (this.pendingChanges.size > 0) {
-          this.scheduleRefresh('unknown');
-        }
+        if (this.pendingChanges.size > 0) this.armDebounce();
       }
     }, durationMs);
+  }
+
+  /**
+   * Call when the extension runs its own git operation and then refreshes:
+   * the refresh reads the refs after the operation wrote them, so for
+   * `durationMs` ref and unknown changes are absorbed (dropped), including
+   * any already waiting out the debounce. Without this every operation was
+   * followed by a second, identical full refresh. Working-tree, index and
+   * operation-state changes are still held and delivered once afterwards:
+   * they are cheap and may come from the user rather than the operation.
+   */
+  public suppress(durationMs = 1000): void {
+    if (this.disposed) { return; }
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+    for (const what of ABSORBED) this.pendingChanges.delete(what);
+    this.pendingWhileRefreshing = this.pendingChanges.size > 0;
+    this.refreshing = true;
+    this.absorbing = true;
+    this.startCooldown(durationMs);
   }
 
   dispose(): void {

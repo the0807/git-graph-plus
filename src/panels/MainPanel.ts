@@ -952,7 +952,7 @@ export class MainPanel {
    *   (for the uncommitted summary row) — skipping four git spawns and the
    *   sidebar refresh — and sends a logData message that leaves branchData as-is.
    */
-  async refreshAll(scope: 'full' | 'status' = 'full'): Promise<void> {
+  async refreshAll(scope: 'full' | 'status' = 'full', options: { fromWatcher?: boolean } = {}): Promise<void> {
     if (this.refreshing) {
       this.refreshQueued = true;
       if (scope === 'full') this.queuedScope = 'full';
@@ -963,7 +963,10 @@ export class MainPanel {
     const repoGeneration = this.repoGeneration;
     // Watcher events caused by the same git operation that triggered this refresh
     // would arrive ~immediately after; absorb them so they don't fire a second pass.
-    this.fileWatcher.suppress();
+    // Not for a refresh the watcher started: the change it saw may still be
+    // going on (a fetch writing ref after ref), and the watcher holds events
+    // during its own cooldown instead.
+    if (!options.fromWatcher) this.fileWatcher.suppress();
     try {
       const sortOrder = readGraphSortOrder();
       const refreshLimit = this.currentLimit || readInitialCommitCount();
@@ -1067,7 +1070,9 @@ export class MainPanel {
         this.refreshQueued = false;
         const next = this.queuedScope;
         this.queuedScope = 'status';
-        runInBackground(this.refreshAll(next), 'refresh');
+        // Whatever asked for it, a queued pass absorbs nothing: an operation's
+        // refresh already ran, and dropping changes here could lose a real one.
+        runInBackground(this.refreshAll(next, { fromWatcher: true }), 'refresh');
       }
     }
   }
@@ -1158,7 +1163,7 @@ export class MainPanel {
       // A pure working-tree/index edit ('status') only affects the log's
       // uncommitted row — refs, remotes and the sidebar are untouched — so do a
       // log-only partial refresh. 'unknown' stays full to be safe.
-      await this.refreshAll(what === 'status' ? 'status' : 'full');
+      await this.refreshAll(what === 'status' ? 'status' : 'full', { fromWatcher: true });
     }
     // Commit-link rules derive from the remote URL, which a working-tree edit
     // can't change; only re-derive when the config file did (a ref change

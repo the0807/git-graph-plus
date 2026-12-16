@@ -162,6 +162,40 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     for (const w of created) expect(w.dispose).toHaveBeenCalled();
   });
 
+  it('suppress() drops ref changes made by the operation its refresh is reading', () => {
+    fw.suppress(1000);
+    fireOn('refs/**', `${REPO}/.git/refs/heads/main`);
+    fireOn('HEAD', `${REPO}/.git/HEAD`);
+    vi.advanceTimersByTime(5000);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('suppress() cancels a ref change already waiting out the debounce', () => {
+    fireOn('refs/**', `${REPO}/.git/refs/heads/main`);
+    vi.advanceTimersByTime(200);
+    fw.suppress(1000);
+    vi.advanceTimersByTime(5000);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('suppress() keeps a pending working-tree change and delivers it after the window', () => {
+    fireOn('**', `${REPO}/src/a.ts`);
+    fireOn('refs/**', `${REPO}/.git/refs/heads/main`);
+    vi.advanceTimersByTime(200);
+    fw.suppress(1000);
+    vi.advanceTimersByTime(1500);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
+  it('ref changes are delivered again once the suppress window ends', () => {
+    fw.suppress(1000);
+    vi.advanceTimersByTime(1000);
+    fireOn('refs/**', `${REPO}/.git/refs/heads/main`);
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('refs');
+  });
+
   it('suppress() absorbs events during the window, then re-triggers once afterwards', () => {
     fw.suppress(1000);
     fireOn('**', `${REPO}/src/a.ts`);

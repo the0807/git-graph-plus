@@ -77,6 +77,7 @@ const H = vi.hoisted(() => {
     gitApiRepos: [] as string[],
     // The panel's file watcher callback and configuration listener.
     watcherOnChange: null as null | ((what: string) => void),
+    watcherSuppress: vi.fn(),
     configListener: null as null | ((e: { affectsConfiguration(key: string): boolean }) => void),
   };
 });
@@ -162,7 +163,7 @@ vi.mock('../../services/file-watcher', () => ({
   FileWatcher: class {
     enabled = true;
     constructor(_repo: string, onChange: (what: string) => void) { H.watcherOnChange = onChange; }
-    suppress() {}
+    suppress() { H.watcherSuppress(); }
     dispose() {}
   },
 }));
@@ -1074,6 +1075,19 @@ describe('MainPanel refresh inputs', () => {
     H.configListener!({ affectsConfiguration: key => ['gitGraphPlus.graphSortOrder', 'gitGraphPlus.showReflogCommits', 'gitGraphPlus.branchColors'].includes(key) });
     await settle();
     expect(H.git.log).toHaveBeenCalledTimes(1);
+  });
+
+  it('absorbs the watcher events of its own operations, but not of a change the watcher reported', async () => {
+    await settle();
+    H.watcherSuppress.mockClear();
+    await dispatch({ type: 'merge', payload: { branch: 'x' } });
+    expect(H.watcherSuppress).toHaveBeenCalledTimes(1);
+    H.watcherSuppress.mockClear();
+    H.git.log.mockClear();
+    // An external fetch may still be writing refs: nothing may be dropped.
+    H.watcherOnChange!('refs');
+    await vi.waitFor(() => expect(H.git.log).toHaveBeenCalled());
+    expect(H.watcherSuppress).not.toHaveBeenCalled();
   });
 
   it('re-reads commit link rules after a ref change only when the git config changed', async () => {
