@@ -126,22 +126,21 @@ export const workspaceHandlers = {
 
   // --- LFS ---
   getLfsFiles: async (ctx, message) => {
-    if (message.payload?.recheckLocks) { ctx.gitService.resetLfsLocksBackoff(); }
-    await ctx.postLfsData();
+    const recheck = message.payload?.recheckLocks === true;
+    if (recheck) { ctx.gitService.resetLfsLocksBackoff(); }
+    await ctx.postLfsData(recheck);
   },
 
   lfsLock: async (ctx, message) => {
     await ctx.gitService.lfsLock(message.payload.file);
     ctx.postOperationComplete('lfsLock');
-    // Refresh LFS data
-    await ctx.postLfsData();
+    await ctx.postLfsData(true);
   },
 
   lfsUnlock: async (ctx, message) => {
     await ctx.gitService.lfsUnlock(message.payload.file, message.payload.force);
     ctx.postOperationComplete('lfsUnlock');
-    // Refresh LFS data
-    await ctx.postLfsData();
+    await ctx.postLfsData(true);
   },
 
   // --- Worktree ---

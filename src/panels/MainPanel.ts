@@ -16,7 +16,7 @@ import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
-import type { WebviewMessage, ExtensionMessage, ShowModalPayload } from '../utils/message-bus';
+import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
 import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
@@ -110,10 +110,26 @@ export class MainPanel {
    * requested when the repo actually tracks LFS files, so repos without LFS
    * never touch the lock server (issue #70).
    */
-  async postLfsData(): Promise<void> {
-    const files = await this.gitService.lfsLsFiles();
-    const locks = files.length > 0 ? await this.gitService.lfsLocks() : [];
-    this.post({ type: 'lfsData', payload: { files, locks } });
+  async postLfsData(fresh = false): Promise<void> {
+    // The answer doesn't depend on the selected commit, and the locks come from
+    // the network, so every commit click reuses it until something changes:
+    // a watcher event, a repo switch, a lock/unlock or a manual refresh.
+    const service = this.gitService;
+    if (fresh || this.lfsData?.service !== service) {
+      const data = MainPanel.readLfsData(service);
+      this.lfsData = { service, data };
+      // A failure isn't cached; the next click tries again.
+      data.catch(() => { if (this.lfsData?.data === data) this.lfsData = null; });
+    }
+    this.post({ type: 'lfsData', payload: await this.lfsData!.data });
+  }
+
+  private lfsData: { service: GitService; data: Promise<LfsData> } | null = null;
+
+  private static async readLfsData(service: GitService): Promise<LfsData> {
+    const files = await service.lfsLsFiles();
+    const locks = files.length > 0 ? await service.lfsLocks() : [];
+    return { files, locks };
   }
 
   public static setExtraEnv(env: Record<string, string>): void {
@@ -1078,6 +1094,7 @@ export class MainPanel {
   }
 
   private async onRepoChanged(what: string): Promise<void> {
+    this.lfsData = null;
     this.post({
       type: 'repoChanged',
       payload: { what },

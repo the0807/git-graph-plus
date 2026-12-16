@@ -302,14 +302,44 @@ describe('MainPanel LFS data (issue #70)', () => {
       .toBeLessThan(H.git.lfsLocks.mock.invocationCallOrder[0]);
   });
 
+  it('reuses the files and locks across commit clicks', async () => {
+    H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
+    H.git.lfsLocks.mockResolvedValue([lock]);
+    await dispatch({ type: 'getLfsFiles' });
+    await dispatch({ type: 'getLfsFiles' });
+    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(1);
+    expect(H.git.lfsLocks).toHaveBeenCalledTimes(1);
+    expect(postedOfType('lfsData')).toHaveLength(2);
+  });
+
+  it('asks again after a repo change, a manual refresh, or a failure', async () => {
+    H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
+    await dispatch({ type: 'getLfsFiles' });
+    const panel = MainPanel.currentPanel as unknown as { onRepoChanged(what: string): Promise<void> };
+    await panel.onRepoChanged('status');
+    await dispatch({ type: 'getLfsFiles' });
+    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(2);
+    await dispatch({ type: 'getLfsFiles', payload: { recheckLocks: true } });
+    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(3);
+
+    H.git.lfsLsFiles.mockRejectedValueOnce(new Error('lfs broke'));
+    await dispatch({ type: 'getLfsFiles', payload: { recheckLocks: true } });
+    await dispatch({ type: 'getLfsFiles' });
+    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(5);
+    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [] });
+  });
+
   it.each(['lfsLock', 'lfsUnlock'])('%s reports success and re-posts LFS data', async (type) => {
     H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
     H.git.lfsLocks.mockResolvedValue([lock]);
 
+    await dispatch({ type: 'getLfsFiles' });
+    H.git.lfsLocks.mockResolvedValue([]);
     await dispatch({ type, payload: { file: 'a.bin' } });
 
     expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: type, success: true });
-    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [lock] });
+    // Fresh from the lock server, not the cached answer.
+    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [] });
   });
 });
 

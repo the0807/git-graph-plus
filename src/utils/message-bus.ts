@@ -2,6 +2,12 @@ import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, Commi
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
+/** LFS files at HEAD and the lock server's locks. */
+export interface LfsData {
+  files: Array<{ oid: string; path: string }>;
+  locks: Array<{ path: string; owner: string; id: string }>;
+}
+
 export interface LinkRule {
   pattern: string;
   url: string;
@@ -167,7 +173,7 @@ export type ExtensionMessage =
   | { type: 'statsData'; payload: RepoStats }
   | { type: 'lsTreeData'; payload: { ref: string; path?: string; entries: Array<{ mode: string; type: 'blob' | 'tree'; hash: string; name: string }> } }
   | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }
-  | { type: 'lfsData'; payload: { files: Array<{ oid: string; path: string }>; locks: Array<{ path: string; owner: string; id: string }> } }
+  | { type: 'lfsData'; payload: LfsData }
   | { type: 'tagDetailsData'; payload: { name: string; hash: string; message?: string; isAnnotated: boolean } }
   | { type: 'setLocale'; payload: { locale: string; homeDir?: string } }
   | { type: 'setInteractiveRebaseMode'; payload: { mode: InteractiveRebaseMode } }
