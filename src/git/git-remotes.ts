@@ -1,0 +1,155 @@
+import { GitError } from './git-error';
+import { hasControlChars } from './control-chars';
+import { parseRemoteHost } from './commit-link-rules';
+
+/** The git access GitRemotes needs, provided by GitService. */
+export interface RemotesGitHost {
+  exec(args: string[]): Promise<string>;
+  /** A network command: retried once after the user signs in. */
+  execWithAuthRetry(args: string[], remote?: string): Promise<string>;
+  assertSafeRef(ref: string, context: string): void;
+  /** Drop the cached remote names after adding or removing a remote. */
+  invalidateRemoteNames(): void;
+}
+
+/**
+ * Remotes: fetching and pulling, adding, removing and re-pointing a remote
+ * (accepting only URL forms git resolves without a remote helper), reading
+ * its URL, and setting a branch's upstream.
+ */
+export class GitRemotes {
+  constructor(private readonly git: RemotesGitHost) {}
+
+  async fetch(remote?: string, options?: { prune?: boolean }): Promise<string> {
+    const args = ['fetch'];
+    if (remote) {
+      this.git.assertSafeRef(remote, 'fetch');
+      args.push(remote);
+    } else {
+      args.push('--all');
+    }
+    if (options?.prune) {
+      args.push('--prune');
+    }
+    args.push('--progress');
+    return this.git.execWithAuthRetry(args, remote);
+  }
+
+  async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean }): Promise<string> {
+    const args = ['pull'];
+    // git stashes the local changes and restores them once the pull is done,
+    // after the user resolves any conflict it stops at. Like --no-rebase,
+    // an explicit false overrides rebase.autoStash / merge.autoStash.
+    if (options?.autostash === true) {
+      args.push('--autostash');
+    } else if (options?.autostash === false) {
+      args.push('--no-autostash');
+    }
+    // An explicit false means "merge": without --no-rebase, pull.rebase in the
+    // user's config would still rebase. Undefined leaves it to that config.
+    if (options?.rebase === true) {
+      args.push('--rebase');
+    } else if (options?.rebase === false) {
+      args.push('--no-rebase');
+    }
+    if (remote) {
+      this.git.assertSafeRef(remote, 'pull');
+      args.push(remote);
+      if (branch) {
+        this.git.assertSafeRef(branch, 'pull');
+        args.push(branch);
+      }
+    }
+    return this.git.execWithAuthRetry(args, remote);
+  }
+
+  async addRemote(name: string, url: string): Promise<void> {
+    this.git.assertSafeRef(name, 'remote add');
+    this.assertSafeRemoteUrl(url);
+    await this.git.exec(['remote', 'add', name, url]);
+    this.git.invalidateRemoteNames();
+  }
+
+  /** Accept the URL forms git itself takes for a remote (git-clone(1) "GIT
+   *  URLS"): a `scheme://` URL on a built-in transport, the scp-like
+   *  `[user@]host:path` (including ~/.ssh/config aliases), and a local path.
+   *  Refused: anything git could read as an option, control characters, the
+   *  `<transport>::<address>` remote-helper syntax (`ext::` runs a command),
+   *  and `scheme://` on a scheme git would hand to a `git-remote-<scheme>`
+   *  helper. */
+  private assertSafeRemoteUrl(url: string): void {
+    if (typeof url !== 'string' || url.trim().length === 0) {
+      throw new GitError('Invalid remote URL', null, []);
+    }
+    if (url.startsWith('-')) {
+      throw new GitError(`Remote URL must not start with '-': ${url}`, null, []);
+    }
+    if (hasControlChars(url)) {
+      throw new GitError('Remote URL contains control characters', null, []);
+    }
+    const helper = url.match(/^([A-Za-z0-9][A-Za-z0-9+.-]*)::/);
+    if (helper) {
+      throw new GitError(`Unsupported remote URL transport: ${helper[1]}`, null, []);
+    }
+    const m = url.match(/^([a-z][a-z0-9+.-]*):\/\//i);
+    if (m) {
+      const allowed = new Set(['http', 'https', 'git', 'ssh', 'git+ssh', 'ssh+git', 'ftp', 'ftps', 'file']);
+      if (!allowed.has(m[1].toLowerCase())) {
+        throw new GitError(`Unsupported remote URL scheme: ${m[1]}`, null, []);
+      }
+    }
+    // Otherwise it is scp-like (a ':' before any '/') or a local path, both
+    // of which git resolves without a remote helper.
+  }
+
+  async getRemoteUrl(remote: string): Promise<string> {
+    this.git.assertSafeRef(remote, 'remote get-url');
+    const raw = await this.git.exec(['remote', 'get-url', remote]);
+    return raw.trim();
+  }
+
+  /**
+   * The remote URL to derive a web page from (commit auto-links, "open
+   * remote in browser"). `git remote get-url` applies `url.<base>.insteadOf`,
+   * which often swaps in an SSH-only host (#127), so prefer the URL as
+   * written in the config. Fall back to the rewritten one when the configured
+   * value is a shorthand that only makes sense after rewriting (`gh:owner/repo`).
+   */
+  async getRemoteWebSourceUrl(remote: string): Promise<string> {
+    this.git.assertSafeRef(remote, 'remote get-url');
+    // The configured URL usually settles it, so git's rewrite is read only when needed.
+    try {
+      const raw = await this.git.exec(['config', '--get-all', `remote.${remote}.url`]);
+      const configured = raw.split('\n')[0]?.trim() ?? '';
+      if (configured && parseRemoteHost(configured)) return configured;
+    } catch {
+      // No url key of its own: use what git resolved.
+    }
+    return this.getRemoteUrl(remote);
+  }
+
+  async removeRemote(name: string): Promise<void> {
+    this.git.assertSafeRef(name, 'remote remove');
+    await this.git.exec(['remote', 'remove', name]);
+    this.git.invalidateRemoteNames();
+  }
+
+  /** Point an existing remote at a new URL (fetch and push both follow it,
+   *  unless a separate pushurl is configured). */
+  async setRemoteUrl(name: string, url: string): Promise<void> {
+    this.git.assertSafeRef(name, 'remote set-url');
+    this.assertSafeRemoteUrl(url);
+    await this.git.exec(['remote', 'set-url', name, url]);
+  }
+
+  async setUpstream(localBranch: string, remote: string, remoteBranch: string, options?: { createRemote?: boolean }): Promise<void> {
+    this.git.assertSafeRef(localBranch, 'setUpstream');
+    this.git.assertSafeRef(remote, 'setUpstream');
+    this.git.assertSafeRef(remoteBranch, 'setUpstream');
+    if (options?.createRemote) {
+      await this.git.execWithAuthRetry(['push', '-u', remote, `${localBranch}:${remoteBranch}`], remote);
+    } else {
+      await this.git.exec(['branch', '--set-upstream-to', `${remote}/${remoteBranch}`, localBranch]);
+    }
+  }
+}
