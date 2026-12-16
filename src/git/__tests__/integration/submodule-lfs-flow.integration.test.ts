@@ -222,12 +222,8 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
   });
   afterEach(() => repo.cleanup());
 
-  it('isFlowInstalled reports true when git-flow is on PATH', async () => {
-    expect(await svc.isFlowInstalled()).toBe(true);
-  });
-
-  it('isFlowInitialized is false on a fresh repo', async () => {
-    expect(await svc.isFlowInitialized()).toBe(false);
+  it('flowStatus: installed, but not initialized on a fresh repo', async () => {
+    expect(await svc.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
   });
 
   it('flowInit configures branches + prefixes + tag prefix', async () => {
@@ -239,10 +235,9 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
       hotfixPrefix: 'hotfix/',
       versionTagPrefix: 'v',
     });
-    expect(await svc.isFlowInitialized()).toBe(true);
-
-    const cfg = await svc.getFlowConfig();
-    expect(cfg).toMatchObject({
+    const status = await svc.flowStatus();
+    expect(status.initialized).toBe(true);
+    expect(status.config).toEqual({
       productionBranch: 'main',
       developBranch: 'develop',
       featurePrefix: 'feature/',
@@ -283,10 +278,6 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
 
     const branches = await svc.getFlowBranches();
     expect(branches.features).toContain('feature/login');
-  });
-
-  it('getFlowConfig returns null when not initialised', async () => {
-    expect(await svc.getFlowConfig()).toBeNull();
   });
 
   describe('flow lifecycle (after init)', () => {

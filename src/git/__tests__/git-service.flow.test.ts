@@ -3,6 +3,19 @@ import { GitService, GitError } from '../git-service';
 import type { BranchInfo } from '../types';
 import { mockExec, branch } from './git-service.helpers';
 
+/** `git config -z --get-regexp '^gitflow\.'`, as GitFlow reads its config. */
+const FLOW_CONFIG_READ = 'config --local -z --get-regexp ^gitflow\\.';
+const flowConfig = (values: Record<string, string>) =>
+  Object.entries(values).map(([key, value]) => `${key}\n${value}`).join('\0') + '\0';
+const FLOW_CONFIG = flowConfig({
+  'gitflow.branch.master': 'main',
+  'gitflow.branch.develop': 'develop',
+  'gitflow.prefix.feature': 'feature/',
+  'gitflow.prefix.release': 'release/',
+  'gitflow.prefix.hotfix': 'hotfix/',
+  'gitflow.prefix.versiontag': 'v',
+});
+
 describe('GitService git-flow', () => {
   let service: GitService;
 
@@ -14,24 +27,27 @@ describe('GitService git-flow', () => {
     // These cover the failure paths regardless of whether git-flow is
     // installed locally — the integration tests cover the success paths.
 
-    it('isFlowInstalled returns false when `git flow version` rejects', async () => {
-      mockExec(service, async () => { throw new GitError('git: flow is not a git command', 1, ['flow', 'version']); });
-      expect(await service.isFlowInstalled()).toBe(false);
+    it('flowStatus: not installed when `git flow version` rejects', async () => {
+      mockExec(service, async (args) => {
+        if (args[0] === 'flow') throw new GitError('git: flow is not a git command', 1, args);
+        if (args.join(' ') === FLOW_CONFIG_READ) return FLOW_CONFIG;
+        return '';
+      });
+      expect(await service.flowStatus()).toEqual({ installed: false, initialized: false, config: null });
     });
 
-    it('isFlowInitialized returns false when gitflow.branch.master is unset', async () => {
-      mockExec(service, async () => { throw new GitError('', 1, ['config', '--local', '--get', 'gitflow.branch.master']); });
-      expect(await service.isFlowInitialized()).toBe(false);
+    it('flowStatus: not initialized when no gitflow key is set', async () => {
+      mockExec(service, async (args) => {
+        if (args.join(' ') === FLOW_CONFIG_READ) throw new GitError('', 1, args);
+        return '';
+      });
+      expect(await service.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
     });
 
-    it('isFlowInitialized returns false when saved flow config points to a missing develop branch', async () => {
+    it('flowStatus: not initialized when the saved config points to a missing develop branch', async () => {
       const responses: Record<string, string> = {
-        'config --local --get gitflow.branch.master': 'main',
-        'config --local --get gitflow.branch.develop': 'develop',
-        'config --local --get gitflow.prefix.feature': 'feature/',
-        'config --local --get gitflow.prefix.release': 'release/',
-        'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-        'config --local --get gitflow.prefix.versiontag': 'v',
+        'flow version': '1.12',
+        [FLOW_CONFIG_READ]: FLOW_CONFIG,
         'show-ref --verify --quiet refs/heads/main': '',
       };
       mockExec(service, async (args) => {
@@ -40,34 +56,34 @@ describe('GitService git-flow', () => {
         throw new GitError('', 1, args);
       });
 
-      expect(await service.isFlowInitialized()).toBe(false);
+      expect((await service.flowStatus()).initialized).toBe(false);
     });
 
-    it('isFlowInitialized returns true only when config and required branches exist', async () => {
+    it('flowStatus: initialized, with its config, from one config read', async () => {
+      const calls: string[][] = [];
       const responses: Record<string, string> = {
-        'config --local --get gitflow.branch.master': 'main',
-        'config --local --get gitflow.branch.develop': 'develop',
-        'config --local --get gitflow.prefix.feature': 'feature/',
-        'config --local --get gitflow.prefix.release': 'release/',
-        'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-        'config --local --get gitflow.prefix.versiontag': 'v',
+        [FLOW_CONFIG_READ]: FLOW_CONFIG,
         'show-ref --verify --quiet refs/heads/main': '',
         'show-ref --verify --quiet refs/heads/develop': '',
       };
-      mockExec(service, async (args) => responses[args.join(' ')] ?? '');
+      mockExec(service, async (args) => { calls.push(args); return responses[args.join(' ')] ?? ''; });
 
-      expect(await service.isFlowInitialized()).toBe(true);
+      expect(await service.flowStatus()).toEqual({
+        installed: true,
+        initialized: true,
+        config: {
+          productionBranch: 'main', developBranch: 'develop', featurePrefix: 'feature/',
+          releasePrefix: 'release/', hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
+        },
+      });
+      expect(calls.filter(c => c[0] === 'config')).toHaveLength(1);
     });
 
-    it('getFlowConfig returns null when any required key is missing', async () => {
-      // First config key resolves, second rejects → whole thing nulls out.
-      let calls = 0;
-      mockExec(service, async () => {
-        calls++;
-        if (calls === 1) return 'main\n';
-        throw new GitError('', 1, ['config', '--local', '--get', 'gitflow.branch.develop']);
-      });
-      expect(await service.getFlowConfig()).toBeNull();
+    it('flowStatus: not initialized when a required key is missing', async () => {
+      mockExec(service, async (args) => (args.join(' ') === FLOW_CONFIG_READ
+        ? flowConfig({ 'gitflow.branch.master': 'main', 'gitflow.prefix.feature': 'feature/' })
+        : ''));
+      expect(await service.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
     });
   });
 
@@ -81,12 +97,7 @@ describe('GitService git-flow', () => {
       versionTagPrefix: 'v',
     };
     const flowConfigResponses: Record<string, string> = {
-      'config --local --get gitflow.branch.master': 'main',
-      'config --local --get gitflow.branch.develop': 'develop',
-      'config --local --get gitflow.prefix.feature': 'feature/',
-      'config --local --get gitflow.prefix.release': 'release/',
-      'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-      'config --local --get gitflow.prefix.versiontag': 'v',
+      [FLOW_CONFIG_READ]: FLOW_CONFIG,
     };
     beforeEach(() => {
       (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
@@ -219,12 +230,7 @@ describe('GitService.git-flow shortcuts', () => {
   });
 
   const flowConfigResponses: Record<string, string> = {
-    'config --local --get gitflow.branch.master': 'main',
-    'config --local --get gitflow.branch.develop': 'develop',
-    'config --local --get gitflow.prefix.feature': 'feature/',
-    'config --local --get gitflow.prefix.release': 'release/',
-    'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-    'config --local --get gitflow.prefix.versiontag': 'v',
+    [FLOW_CONFIG_READ]: FLOW_CONFIG,
   };
 
   it('flowStart feature runs git flow feature start <name>', async () => {
@@ -390,12 +396,7 @@ describe('GitService.getFlowBranches', () => {
 
   it('groups branches by configured prefixes', async () => {
     const responses: Record<string, string> = {
-      'config --local --get gitflow.branch.master': 'main',
-      'config --local --get gitflow.branch.develop': 'develop',
-      'config --local --get gitflow.prefix.feature': 'feature/',
-      'config --local --get gitflow.prefix.release': 'release/',
-      'config --local --get gitflow.prefix.hotfix': 'hotfix/',
-      'config --local --get gitflow.prefix.versiontag': 'v',
+      [FLOW_CONFIG_READ]: FLOW_CONFIG,
       'branch --list': [
         '* develop',
         '  feature/login',

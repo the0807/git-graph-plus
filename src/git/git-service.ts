@@ -2194,10 +2194,8 @@ export class GitService {
   /** Start a flow branch: a feature name, or a release/hotfix version. */
   flowStart(type: FlowType, name: string): Promise<string> { return this.flow.start(type, name); }
   flowFinish(type: FlowType, name: string): Promise<string> { return this.flow.finish(type, name); }
-  getFlowConfig(): Promise<FlowConfig | null> { return this.flow.config(); }
   getFlowBranches(): Promise<FlowBranches> { return this.flow.branches(); }
-  isFlowInstalled(): Promise<boolean> { return this.flow.isInstalled(); }
-  isFlowInitialized(): Promise<boolean> { return this.flow.isInitialized(); }
+  flowStatus(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> { return this.flow.status(); }
 
   // --- Worktree ---
 

@@ -184,10 +184,9 @@ describe('workspace handlers', () => {
     await expect(send({ type: 'flowAction', payload: { flowType: 'feature', action: 'publish', name: 'x' } })).rejects.toThrow('Unknown flow action');
   });
 
-  it('checkFlowStatus asks no further when git-flow is not installed', async () => {
-    gitReturns('isFlowInstalled', false);
+  it('checkFlowStatus posts what git-flow reports', async () => {
+    gitReturns('flowStatus', { installed: false, initialized: false, config: null });
     await send({ type: 'checkFlowStatus' });
-    expect(h.git.isFlowInitialized).toBeUndefined();
     expect(h.posted).toContainEqual({ type: 'flowStatus', payload: { installed: false, initialized: false, config: null } });
   });
 

@@ -80,16 +80,7 @@ export const workspaceHandlers = {
 
   // --- Git Flow ---
   checkFlowStatus: async (ctx) => {
-    const installed = await ctx.gitService.isFlowInstalled();
-    let initialized = false;
-    let config = null;
-    if (installed) {
-      initialized = await ctx.gitService.isFlowInitialized();
-      if (initialized) {
-        config = await ctx.gitService.getFlowConfig();
-      }
-    }
-    ctx.post({ type: 'flowStatus', payload: { installed, initialized, config } });
+    ctx.post({ type: 'flowStatus', payload: await ctx.gitService.flowStatus() });
   },
 
   flowInit: async (ctx, message) => {

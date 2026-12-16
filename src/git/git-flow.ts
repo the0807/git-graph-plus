@@ -50,9 +50,18 @@ export class GitFlow {
     }
   }
 
-  async isInitialized(): Promise<boolean> {
+  /** Whether git-flow is installed and initialized here, and its config: what the toolbar shows. */
+  async status(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> {
+    const [installed, config] = await Promise.all([this.isInstalled(), this.config()]);
+    if (!installed) return { installed, initialized: false, config: null };
+    const initialized = await this.isInitialized(config);
+    return { installed, initialized, config: initialized ? config : null };
+  }
+
+  /** `config` saves reading it again when the caller already has it. */
+  async isInitialized(known?: FlowConfig | null): Promise<boolean> {
     try {
-      const config = await this.config();
+      const config = known === undefined ? await this.config() : known;
       if (!config) return false;
       const [productionExists, developExists] = await Promise.all([
         this.localBranchExists(config.productionBranch),
@@ -124,37 +133,32 @@ export class GitFlow {
 
   /** The repo's git-flow config, or null when it isn't initialized. */
   async config(): Promise<FlowConfig | null> {
-    const get = (key: string) => this.git.exec(['config', '--local', '--get', key]).then(s => s.trim());
+    let raw: string;
     try {
-      const [production, develop, feature, release, hotfix, versionTag] = await Promise.all([
-        get('gitflow.branch.master'),
-        get('gitflow.branch.develop'),
-        get('gitflow.prefix.feature'),
-        get('gitflow.prefix.release'),
-        get('gitflow.prefix.hotfix'),
-        get('gitflow.prefix.versiontag').catch(() => ''),
-      ]);
-      return {
-        productionBranch: production,
-        developBranch: develop,
-        featurePrefix: feature,
-        releasePrefix: release,
-        hotfixPrefix: hotfix,
-        versionTagPrefix: versionTag,
-      };
+      // Every gitflow key in one read; exit 1 means there is none.
+      raw = await this.git.exec(['config', '--local', '-z', '--get-regexp', '^gitflow\\.']);
     } catch (err) {
       if (err instanceof GitError && err.exitCode === 1) return null;
       logWarning('failed to get flow config', err);
       return null;
     }
+    return parseFlowConfig(raw);
   }
 
   /** Local feature/release/hotfix branches, by their configured prefixes. */
   async branches(): Promise<FlowBranches> {
-    const config = await this.config();
+    // Listed alongside the config read; its failure matters only once a config exists.
+    const [config, list] = await Promise.all([
+      this.config(),
+      this.git.exec(['branch', '--list']).then(
+        out => ({ raw: out.trim() }),
+        (err: unknown) => ({ err }),
+      ),
+    ]);
     if (!config) return { features: [], releases: [], hotfixes: [] };
+    if ('err' in list) throw list.err;
+    const { raw } = list;
 
-    const raw = await this.git.exec(['branch', '--list']).then(s => s.trim());
     const branches = raw.split('\n').map(b => b.replace(/^\*?\s+/, '').trim()).filter(Boolean);
 
     return {
@@ -240,4 +244,28 @@ function configMatches(config: FlowConfig, options: FlowConfig): boolean {
     && config.releasePrefix === options.releasePrefix
     && config.hotfixPrefix === options.hotfixPrefix
     && config.versionTagPrefix === options.versionTagPrefix;
+}
+
+/**
+ * The git-flow config from `git config -z --get-regexp '^gitflow\.'`
+ * (`<key>\n<value>\0` per entry, the last value of a key winning, as
+ * `--get` does), or null when a required key is missing.
+ */
+export function parseFlowConfig(raw: string): FlowConfig | null {
+  const values = new Map<string, string>();
+  for (const entry of raw.split('\0')) {
+    const nl = entry.indexOf('\n');
+    if (nl > 0) values.set(entry.slice(0, nl).toLowerCase(), entry.slice(nl + 1).trim());
+  }
+  const productionBranch = values.get('gitflow.branch.master');
+  const developBranch = values.get('gitflow.branch.develop');
+  const featurePrefix = values.get('gitflow.prefix.feature');
+  const releasePrefix = values.get('gitflow.prefix.release');
+  const hotfixPrefix = values.get('gitflow.prefix.hotfix');
+  if (productionBranch === undefined || developBranch === undefined || featurePrefix === undefined
+    || releasePrefix === undefined || hotfixPrefix === undefined) return null;
+  return {
+    productionBranch, developBranch, featurePrefix, releasePrefix, hotfixPrefix,
+    versionTagPrefix: values.get('gitflow.prefix.versiontag') ?? '',
+  };
 }
