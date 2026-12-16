@@ -20,7 +20,7 @@
     </div>
     {#if message}
       <div class="tag-details-row tag-details-message-row">
-        <span class="tag-details-label">{t('createTag.message')}</span>
+        <span class="tag-details-label">{t('createTag.message')}:</span>
         <textarea class="tag-details-message" readonly rows="6">{message}</textarea>
       </div>
     {/if}
