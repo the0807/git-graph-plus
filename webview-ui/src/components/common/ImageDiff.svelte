@@ -4,13 +4,14 @@
   import { onMount } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
+  import type { ImageSide } from '../../lib/image-diff-sides';
 
   interface Props {
-    file: string;
-    commitHash?: string;
+    before: ImageSide;
+    after: ImageSide;
   }
 
-  let { file, commitHash }: Props = $props();
+  let { before, after }: Props = $props();
 
   const vscode = getVsCodeApi();
 
@@ -24,31 +25,21 @@
   let dragging = $state(false);
   let swipeContainerEl = $state<HTMLElement | null>(null);
 
-  // Track which refs we expect so we can assign old/new correctly
-  let oldRef = $state('');
-  let newRef = $state('');
+  const isSide = (side: ImageSide, ref: string, path: string) => side.ref === ref && side.path === path;
 
   $effect(() => {
     oldImage = null;
     newImage = null;
     oldImageInfo = null;
     newImageInfo = null;
-
-    if (commitHash) {
-      oldRef = `${commitHash}~1`;
-      newRef = commitHash;
-    } else {
-      oldRef = ':0';
-      newRef = 'working';
-    }
-
-    vscode.postMessage({ type: 'getImageAtRef', payload: { ref: oldRef, path: file } });
-    vscode.postMessage({ type: 'getImageAtRef', payload: { ref: newRef, path: file } });
+    vscode.postMessage({ type: 'getImageAtRef', payload: { ref: before.ref, path: before.path } });
+    vscode.postMessage({ type: 'getImageAtRef', payload: { ref: after.ref, path: after.path } });
   });
 
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
-      if (msg.type === 'imageData' && msg.payload.path === file) {
+      if (msg.type === 'imageData') {
+        const { ref, path } = msg.payload;
         const dataUrl = msg.payload.base64
           ? `data:${msg.payload.mimeType};base64,${msg.payload.base64}`
           : null;
@@ -57,15 +48,16 @@
           ? Math.floor(msg.payload.base64.length * 3 / 4)
           : 0;
 
-        // Match by ref to avoid race condition. The onload guards (oldImage ===
-        // dataUrl) drop a late-arriving decode whose image has since been
-        // replaced by a newer file, so stale dimensions can't overwrite current.
-        if (msg.payload.ref === oldRef) {
+        // Match by ref and path, so a late answer for another file or side is
+        // dropped. The onload guards (oldImage === dataUrl) drop a late-arriving
+        // decode whose image has since been replaced, so stale dimensions can't
+        // overwrite current.
+        if (isSide(before, ref, path)) {
           oldImage = dataUrl;
           if (dataUrl) {
             loadImageInfo(dataUrl, bytes, (info) => { if (oldImage === dataUrl) oldImageInfo = info; });
           }
-        } else if (msg.payload.ref === newRef) {
+        } else if (isSide(after, ref, path)) {
           newImage = dataUrl;
           if (dataUrl) {
             loadImageInfo(dataUrl, bytes, (info) => { if (newImage === dataUrl) newImageInfo = info; });

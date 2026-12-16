@@ -338,6 +338,33 @@ describe('CommitDetails — empty / compare', () => {
       expect(queryByText('old.txt')).toBeNull();
     });
   });
+
+  // The image diff used to read the index and the working tree in every
+  // comparison, whatever refs were compared.
+  it.each([
+    { ref2: 'bbbb' as string | null, after: 'bbbb' },
+    { ref2: null, after: 'working' },
+  ])('reads a compared image from the compared refs (ref2 $ref2)', async ({ ref2, after }) => {
+    uiStore.comparing = true;
+    uiStore.compareRef1 = 'aaaa';
+    uiStore.compareRef2 = ref2;
+    const { container } = render(CommitDetails);
+    deliverCommitDiff('', [{ path: 'new.png', status: 'R', oldPath: 'old.png' }]);
+    await waitFor(() => container.querySelector('.file-item'));
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!, { detail: 1 });
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: {
+      type: 'fileDiffData',
+      payload: { hash: '', file: 'new.png', diff: { file: 'new.png', oldFile: 'old.png', hunks: [], isBinary: true, isImage: true }, compare: { ref1: 'aaaa', ref2 } },
+    }}));
+    await waitFor(() => {
+      const requests = globalThis.__postedMessages
+        .map(m => m.data as { type?: string; payload?: unknown })
+        .filter(d => d.type === 'getImageAtRef')
+        .map(d => d.payload);
+      expect(requests).toEqual([{ ref: 'aaaa', path: 'old.png' }, { ref: after, path: 'new.png' }]);
+    });
+  });
 });
 
 describe('CommitDetails — SHA copy buttons', () => {

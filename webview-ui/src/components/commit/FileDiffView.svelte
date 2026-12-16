@@ -10,6 +10,7 @@
   import { requestGrammar } from '../../lib/utils/grammar-request';
   import { syntaxStore } from '../../lib/stores/syntax.svelte';
   import ImageDiff from '../common/ImageDiff.svelte';
+  import { imageDiffSides } from '../../lib/image-diff-sides';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
 
   // Right-click target on a diff line. The parent owns the context menu (it
@@ -40,6 +41,9 @@
   interface Props {
     diff: DiffData;
     commitHash?: string;
+    // A comparison's refs (ref2 null = the working tree), for a diff that
+    // belongs to no single commit. Drives which images an image diff shows.
+    compare?: { ref1: string; ref2: string | null };
     stacked?: boolean;
     // Optional commit label shown in the toolbar (used by stacked per-commit sections).
     heading?: string;
@@ -54,13 +58,18 @@
     onReverseLines?: (target: { commitHash: string; file: string; hunkIndex: number; lineIndices: number[] }) => void;
   }
 
-  let { diff, commitHash, stacked = false, heading, onReverse, onReverseHunk, onReverseLines }: Props = $props();
+  let { diff, commitHash, compare, stacked = false, heading, onReverse, onReverseHunk, onReverseLines }: Props = $props();
 
   // Whether this diff supports reversing (committed view). Drives both the
   // right-click menu and the per-hunk header reverse affordance. Whole-file
   // additions/deletions reverse too: reversing every line of an added file's
   // hunk removes it, and of a deleted file's hunk restores it (the backend's
   // patch-builder rewrites the whole-file header for partial selections).
+  const imageSides = $derived(
+    commitHash ? imageDiffSides({ kind: 'commit', hash: commitHash }, diff.file, diff.oldFile)
+      : compare ? imageDiffSides({ kind: 'compare', ...compare }, diff.file, diff.oldFile)
+        : null,
+  );
   const canReverse = $derived(!!onReverse && !!commitHash);
 
   // A truncated diff renders only the first N lines of its final hunk (see
@@ -418,8 +427,8 @@
         <button onclick={() => { showFullDiff = true; }}>{t('details.showFullDiff')}</button>
       </div>
     {/if}
-    {#if diff.isBinary && diff.isImage}
-      <ImageDiff file={diff.file} {commitHash} />
+    {#if diff.isBinary && diff.isImage && imageSides}
+      <ImageDiff before={imageSides.before} after={imageSides.after} />
     {:else if diff.isBinary}
       <div class="diff-empty">{t('details.binaryFile')}</div>
     {:else if diffMode === 'inline'}

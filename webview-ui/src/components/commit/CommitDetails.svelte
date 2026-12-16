@@ -1029,6 +1029,7 @@
         <FileDiffView
           diff={selectedDiff}
           commitHash={commit?.hash}
+          compare={!commit && uiStore.comparing && uiStore.compareRef1 ? { ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } : undefined}
           onReverse={canReverseInThisView ? handleDiffReverse : undefined}
           onReverseHunk={canReverseInThisView ? handleHunkReverse : undefined}
           onReverseLines={canReverseInThisView ? handleLinesReverse : undefined}
