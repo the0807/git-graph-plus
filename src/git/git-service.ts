@@ -2290,14 +2290,12 @@ export class GitService {
   // --- Git Flow (see GitFlow) ---
   private flowInstance: GitFlow | null = null;
   private get flow(): GitFlow {
-    // Calls go through `this` so a test that stubs exec/branches/checkout/pull
-    // on this instance reaches them.
+    // Calls go through `this` so a test that stubs exec/branches on this
+    // instance reaches them.
     return this.flowInstance ??= new GitFlow({
       exec: (args, options) => this.exec(args, options),
       assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
       branches: () => this.branches(),
-      checkout: (ref) => this.checkout(ref),
-      pullRebase: () => this.pull(undefined, undefined, { rebase: true }).then(() => undefined),
     });
   }
 

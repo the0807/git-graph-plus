@@ -7,23 +7,17 @@ export interface FlowGitHost {
   exec(args: string[], options?: { silent?: boolean }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   branches(): Promise<BranchInfo[]>;
-  checkout(ref: string): Promise<void>;
-  /** `git pull --rebase` on the checked-out branch. */
-  pullRebase(): Promise<void>;
 }
 
-/** The branch prefix config key and the branches each flow type starts from
- *  and finishes into. */
+/** The branch prefix of each flow type, and whether its finish tags. */
 const FLOW_TYPES: Record<FlowType, {
   prefix: (c: FlowConfig) => string;
-  startBase: (c: FlowConfig) => string[];
-  finishInto: (c: FlowConfig) => string[];
   /** Release and hotfix finishes tag; `-m` keeps git from opening an editor for the tag message. */
   tagged: boolean;
 }> = {
-  feature: { prefix: c => c.featurePrefix, startBase: c => [c.developBranch], finishInto: c => [c.developBranch], tagged: false },
-  release: { prefix: c => c.releasePrefix, startBase: c => [c.developBranch], finishInto: c => [c.productionBranch, c.developBranch], tagged: true },
-  hotfix: { prefix: c => c.hotfixPrefix, startBase: c => [c.productionBranch], finishInto: c => [c.productionBranch, c.developBranch], tagged: true },
+  feature: { prefix: c => c.featurePrefix, tagged: false },
+  release: { prefix: c => c.releasePrefix, tagged: true },
+  hotfix: { prefix: c => c.hotfixPrefix, tagged: true },
 };
 
 /** Whether `value` names a flow type; a webview message carries it as a plain string. */
@@ -33,9 +27,9 @@ export function isFlowType(value: string): value is FlowType {
 
 /**
  * Git Flow through the `git flow` (git-flow AVH) CLI: init, start/finish of
- * feature, release and hotfix branches, and reading its config. Each step
- * first rebases the involved branches that are behind their upstream, and a
- * start checks that git-flow really created the branch.
+ * feature, release and hotfix branches, and reading its config. Like the CLI,
+ * nothing is fetched or pulled first. A start checks that git-flow really
+ * created the branch.
  */
 export class GitFlow {
   constructor(private readonly git: FlowGitHost) {}
@@ -87,7 +81,6 @@ export class GitFlow {
         ['flow', 'init']
       );
     }
-    await this.pullRebaseBranchesBehindUpstream([options.productionBranch]);
 
     await this.clearBranchConfig();
     await this.git.exec(['config', '--local', '--replace-all', 'gitflow.branch.master', options.productionBranch]);
@@ -114,7 +107,6 @@ export class GitFlow {
     this.git.assertSafeRef(name, `flow ${type} start`);
     const config = await this.requireConfig();
     const spec = FLOW_TYPES[type];
-    await this.pullRebaseBranchesBehindUpstream(spec.startBase(config));
     const result = await this.git.exec(['flow', type, 'start', name]);
     await this.assertLocalBranchExists(`${spec.prefix(config)}${name}`, `Git Flow ${type} start`);
     return result;
@@ -123,9 +115,9 @@ export class GitFlow {
   /** `git flow <type> finish <name>`, tagging releases and hotfixes. */
   async finish(type: FlowType, name: string): Promise<string> {
     this.git.assertSafeRef(name, `flow ${type} finish`);
-    const config = await this.requireConfig();
+    // Fails clearly when git-flow isn't set up, instead of a CLI usage error.
+    await this.requireConfig();
     const spec = FLOW_TYPES[type];
-    await this.pullRebaseBranchesBehindUpstream([...spec.finishInto(config), `${spec.prefix(config)}${name}`]);
     return this.git.exec(spec.tagged
       ? ['flow', type, 'finish', '-m', name, name]
       : ['flow', type, 'finish', name]);
@@ -182,35 +174,6 @@ export class GitFlow {
   private async assertLocalBranchExists(name: string, operation: string): Promise<void> {
     if (await this.localBranchExists(name)) return;
     throw new GitError(`${operation} reported success, but branch '${name}' was not created.`, 1, []);
-  }
-
-  /** Rebase each named local branch that is behind its upstream onto it,
-   *  then return to the branch (or commit) that was checked out. */
-  private async pullRebaseBranchesBehindUpstream(branchNames: string[]): Promise<void> {
-    const names = Array.from(new Set(branchNames.filter(Boolean)));
-    if (names.length === 0) return;
-    const nameSet = new Set(names);
-    const branches = await this.git.branches();
-    const behindBranches = branches
-      .filter(branch => !branch.remote && nameSet.has(branch.name) && !!branch.upstream && !branch.upstreamGone && branch.behind > 0);
-    if (behindBranches.length === 0) return;
-
-    const currentBranch = branches.find(branch => branch.current && !branch.remote)?.name;
-    const originalRef = currentBranch
-      ?? await this.git.exec(['rev-parse', '--verify', 'HEAD'], { silent: true }).then(s => s.trim()).catch(() => undefined);
-    let checkedOutBranch = currentBranch;
-
-    for (const branch of behindBranches) {
-      if (checkedOutBranch !== branch.name) {
-        await this.git.checkout(branch.name);
-        checkedOutBranch = branch.name;
-      }
-      await this.git.pullRebase();
-    }
-
-    if (originalRef && checkedOutBranch !== originalRef) {
-      await this.git.checkout(originalRef);
-    }
   }
 
   private async requireConfig(): Promise<FlowConfig> {

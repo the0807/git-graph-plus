@@ -189,26 +189,6 @@ describe('GitService git-flow', () => {
         .rejects.toThrow("Branch 'main' does not exist");
     });
 
-    it('pulls with rebase before init when production branch is behind upstream', async () => {
-      (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
-        branch('main', { current: true, upstream: 'origin/main', behind: 1 }),
-      ];
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        if (args.join(' ') === 'show-ref --verify --quiet refs/heads/main') return '';
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/develop') return '';
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      expect(calls).toContainEqual(['pull', '--rebase']);
-      expect(calls).toContainEqual(['flow', 'init', '-f', '-d']);
-    });
-
     it('rejects using the same production and develop branch', async () => {
       await expect(service.flowInit({ ...flowOpts, developBranch: 'main' }))
         .rejects.toThrow('production and develop branches must be different');
@@ -301,65 +281,25 @@ describe('GitService.git-flow shortcuts', () => {
       .rejects.toThrow("branch 'feature/login' was not created");
   });
 
-  it('flowStart hotfix pulls with rebase when the production branch is behind upstream', async () => {
+  it('runs git-flow without pulling or switching branches, like the CLI, even when behind upstream', async () => {
     (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
       branch('main', { upstream: 'origin/main', behind: 2 }),
-      branch('develop', { current: true, upstream: 'origin/develop' }),
+      branch('develop', { current: true, upstream: 'origin/develop', behind: 1 }),
     ];
     const calls: string[][] = [];
     mockExec(service, async (args) => {
       calls.push(args);
       const key = args.join(' ');
       if (key in flowConfigResponses) return flowConfigResponses[key];
-      if (key === 'show-ref --verify --quiet refs/heads/hotfix/1.0.1') return '';
       return '';
     });
 
     await service.flowStart('hotfix', '1.0.1');
-
-    expect(calls).toContainEqual(['checkout', 'main']);
-    expect(calls).toContainEqual(['pull', '--rebase']);
-    expect(calls).toContainEqual(['checkout', 'develop']);
-    expect(calls).toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
-  });
-
-  it('flowFinish release pulls with rebase when a related branch is behind upstream', async () => {
-    (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
-      branch('main', { current: true, upstream: 'origin/main' }),
-      branch('develop', { upstream: 'origin/develop', behind: 1 }),
-      branch('release/1.0', { upstream: 'origin/release/1.0' }),
-    ];
-    const calls: string[][] = [];
-    mockExec(service, async (args) => {
-      calls.push(args);
-      const key = args.join(' ');
-      if (key in flowConfigResponses) return flowConfigResponses[key];
-      return '';
-    });
-
     await service.flowFinish('release', '1.0');
 
-    expect(calls).toContainEqual(['checkout', 'develop']);
-    expect(calls).toContainEqual(['pull', '--rebase']);
-    expect(calls).toContainEqual(['checkout', 'main']);
+    expect(calls.filter(a => a[0] === 'pull' || a[0] === 'checkout')).toEqual([]);
+    expect(calls).toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
     expect(calls).toContainEqual(['flow', 'release', 'finish', '-m', '1.0', '1.0']);
-  });
-
-  it('flowStart hotfix stops before git-flow when pull --rebase fails', async () => {
-    (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
-      branch('main', { current: true, upstream: 'origin/main', behind: 1 }),
-    ];
-    const calls: string[][] = [];
-    mockExec(service, async (args) => {
-      calls.push(args);
-      const key = args.join(' ');
-      if (key in flowConfigResponses) return flowConfigResponses[key];
-      if (key === 'pull --rebase') throw new GitError('rebase conflict', 1, args);
-      return '';
-    });
-
-    await expect(service.flowStart('hotfix', '1.0.1')).rejects.toThrow('rebase conflict');
-    expect(calls).not.toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
   });
 
   it('rejects flow names that start with "-" (CLI option injection)', async () => {
