@@ -383,8 +383,8 @@ describe('GitService', () => {
         if (args[0] === 'diff' && args.includes('--name-status')) {
           const range = args[args.length - 1];
           nameStatusRanges.push(range);
-          if (range === 'merge^..merge') return 'A\tfrom-pr.txt\n';
-          return 'A\tfrom-target-branch.txt\n';
+          if (range === 'merge^..merge') return 'A\0from-pr.txt\0';
+          return 'A\0from-target-branch.txt\0';
         }
         return '';
       });
@@ -462,7 +462,7 @@ describe('GitService', () => {
       const svc = new GitService('/tmp/test-repo');
       const t = track(svc, args => {
         if (args.includes('--format=%P')) return 'p\n';
-        if (args[0] === 'diff') return 'M\ta.txt\n';
+        if (args[0] === 'diff') return 'M\0a.txt\0';
         return '';
       });
       expect(await svc.showCommitFiles('c1')).toEqual([{ path: 'a.txt', status: 'M' }]);
@@ -474,7 +474,7 @@ describe('GitService', () => {
       const t = track(svc, args => {
         if (args.includes('--format=%P')) return '\n';
         if (args[0] === 'diff') return new GitError("bad revision 'root^'", 128, args);
-        if (args[0] === 'diff-tree') return 'A\tfirst.txt\n';
+        if (args[0] === 'diff-tree') return 'A\0first.txt\0';
         return '';
       });
       expect(await svc.showCommitFiles('root')).toEqual([{ path: 'first.txt', status: 'A' }]);
@@ -513,7 +513,7 @@ describe('GitService', () => {
         await new Promise(r => setTimeout(r, 5));
         if (isDiff) diffsRunning--;
         if (args.includes('--format=%P')) return 'p\n';
-        if (args.includes('--name-status')) return 'M\ta.txt\n';
+        if (args.includes('--name-status')) return 'M\0a.txt\0';
         if (isDiff) return 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+y\n';
         return '';
       });
@@ -1442,8 +1442,8 @@ describe('GitService', () => {
         if (args.includes('--format=%P')) return 'p\n';                 // single parent
         const range = args[args.length - 1];
         if (args[0] === 'diff' && args.includes('--name-status')) {     // showCommitFiles
-          if (range === 'c2^..c2') return 'M\ta.txt\n';
-          if (range === 'c1^..c1') return 'M\ta.txt\nA\tb.txt\n';
+          if (range === 'c2^..c2') return 'M\0a.txt\0';
+          if (range === 'c1^..c1') return 'M\0a.txt\0A\0b.txt\0';
           return '';
         }
         if (args[0] === 'diff' && args.includes('--no-color')) {        // showCommitDiff(commit)

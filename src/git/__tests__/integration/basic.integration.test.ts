@@ -408,6 +408,15 @@ describe('GitService integration — basic queries', () => {
       expect(paths).toContain('c.txt');
     });
 
+    // Without -z git C-quotes these names ("say \"hi\".txt"), and the quoted
+    // name opened no diff. Windows doesn't allow `"` in file names.
+    it.skipIf(process.platform === 'win32')('lists a file whose name has a quote or a backslash as it is', async () => {
+      const root = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      const target = commit(repo.path, 'odd names', { 'say "hi".txt': 'x\n', 'back\\slash.txt': 'y\n' });
+      expect((await svc.showCommitFiles(target)).map(f => f.path).sort()).toEqual(['back\\slash.txt', 'say "hi".txt']);
+      expect((await svc.diffFiles(root, target)).map(f => f.path).sort()).toEqual(['back\\slash.txt', 'say "hi".txt']);
+    });
+
     it('falls back to --root for the initial commit (no parent)', async () => {
       // The default `hash^..hash` form fails on a root commit because it has
       // no parent. The diff-tree --root fallback path is what makes the first

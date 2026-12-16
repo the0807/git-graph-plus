@@ -31,17 +31,29 @@ type CommitFileDiffResult = {
   newSource: FileContentSource;
 };
 
-/** Parse `git diff --name-status`: renames and copies expose the new path and `oldPath`. */
+/**
+ * Parse `git diff --name-status -z`: renames and copies expose the new path
+ * and `oldPath`. NUL-separated, because without -z git C-quotes a path with
+ * `"`, `\\`, a tab or a newline in it (core.quotePath only covers non-ASCII),
+ * and the quoted name no longer names the file.
+ */
 export function parseNameStatus(raw: string): Array<{ path: string; status: string; oldPath?: string }> {
-  return raw.trim().split('\n').filter(Boolean).map(line => {
-    const parts = line.split('\t');
-    const status = parts[0].charAt(0);
-    // Renames/copies: `Rxxx\told\tnew` — expose the new path and old path.
-    if ((status === 'R' || status === 'C') && parts.length >= 3) {
-      return { path: parts[parts.length - 1], status, oldPath: parts[1] };
+  const tokens = raw.split('\0');
+  const out: Array<{ path: string; status: string; oldPath?: string }> = [];
+  for (let i = 0; i < tokens.length;) {
+    const field = tokens[i].trim();
+    if (!field) { i++; continue; }
+    const status = field.charAt(0);
+    // Renames/copies: `R<score>\0<old>\0<new>`.
+    if (status === 'R' || status === 'C') {
+      out.push({ path: tokens[i + 2] ?? '', status, oldPath: tokens[i + 1] ?? '' });
+      i += 3;
+    } else {
+      out.push({ path: tokens[i + 1] ?? '', status });
+      i += 2;
     }
-    return { path: parts.slice(1).join('\t'), status };
-  });
+  }
+  return out.filter(f => f.path !== '');
 }
 
 /** The git access GitDiff needs, provided by GitService. */
@@ -233,7 +245,7 @@ export class GitDiff {
   async diffFiles(ref1: string, ref2?: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
     this.git.assertSafeRef(ref1, 'diff');
     if (ref2) this.git.assertSafeRef(ref2, 'diff');
-    const args = ['diff', '--name-status'];
+    const args = ['diff', '--name-status', '-z'];
     args.push(ref1);
     if (ref2) args.push(ref2);
     const raw = await this.git.exec(args);
@@ -292,7 +304,7 @@ export class GitDiff {
   async showCommitFiles(hash: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
     this.git.assertSafeRef(hash, 'show');
 
-    const firstParent = this.firstParentDiff(hash, ['diff', '--name-status'], undefined);
+    const firstParent = this.firstParentDiff(hash, ['diff', '--name-status', '-z'], undefined);
     const { parents, stash } = await this.commitShape(hash);
     if (stash) {
       return this.showStashFiles(hash, parents);
@@ -300,7 +312,7 @@ export class GitDiff {
 
     if (parents.length === 0) {
       // Root commit has no parent - --root compares against empty tree
-      const raw = await this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', hash]);
+      const raw = await this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-z', '-r', '--root', hash]);
       return parseNameStatus(raw);
     }
 
@@ -310,7 +322,7 @@ export class GitDiff {
     // --first-parent`, GitHub and other git GUIs. Diffing against every parent
     // and unioning the results would also list everything the target branch
     // gained since the fork point, none of which the merge introduced (#98).
-    const raw = await firstParent ?? await this.git.exec(['diff', '--name-status', `${hash}^..${hash}`]);
+    const raw = await firstParent ?? await this.git.exec(['diff', '--name-status', '-z', `${hash}^..${hash}`]);
     return parseNameStatus(raw);
   }
 
@@ -326,9 +338,9 @@ export class GitDiff {
     this.git.assertSafeRef(parents[0], 'diff');
     if (parents.length >= 3) this.git.assertSafeRef(parents[2], 'diff');
     const raws = await Promise.all([
-      this.git.exec(['diff', '--name-status', `${parents[0]}..${hash}`]),
+      this.git.exec(['diff', '--name-status', '-z', `${parents[0]}..${hash}`]),
       ...(parents.length >= 3
-        ? [this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', parents[2]])]
+        ? [this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-z', '-r', '--root', parents[2]])]
         : []),
     ]);
     return this.mergeNameStatus(raws.map(parseNameStatus));
@@ -355,9 +367,9 @@ export class GitDiff {
     if (untrackedSnapshot) this.git.assertSafeRef(untrackedSnapshot, 'getStashDiffEntries');
     const [empty, trackedRaw, untrackedRaw] = await Promise.all([
       this.git.getEmptyTreeRef(),
-      this.git.exec(['diff', '--name-status', `${base}..${hash}`]),
+      this.git.exec(['diff', '--name-status', '-z', `${base}..${hash}`]),
       untrackedSnapshot
-        ? this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', untrackedSnapshot])
+        ? this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-z', '-r', '--root', untrackedSnapshot])
         : Promise.resolve(''),
     ]);
 
