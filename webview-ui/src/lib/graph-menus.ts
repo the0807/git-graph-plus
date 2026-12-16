@@ -1,4 +1,5 @@
 import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import { UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
 import type { Commit } from './types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
@@ -66,7 +67,7 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
     // Oldest→newest (display order is newest-first), without the synthetic
     // uncommitted-changes row.
     const orderedOldestFirst = ctx.displayCommits
-      .filter(c => c.hash !== 'UNCOMMITTED' && selected.has(c.hash))
+      .filter(c => c.hash !== UNCOMMITTED_HASH && selected.has(c.hash))
       .map(c => c.hash)
       .reverse();
     items.push({

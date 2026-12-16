@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -587,7 +588,7 @@
     }
     // The uncommitted-changes row opens VS Code's Source Control view
     // (where the user stages/commits) instead of the in-graph detail panel.
-    if (commit.hash === 'UNCOMMITTED') {
+    if (commit.hash === UNCOMMITTED_HASH) {
       uiStore.selectedCommitHash = null;
       vscode.postMessage({ type: 'openScmView' });
       return;
@@ -686,7 +687,7 @@
     const localNames = new Set(localBranchMap.keys());
     const res = resolveDrop(source, targetBranch, localNames);
     if (res.kind === 'ignore') return;
-    const hasUncommitted = commitStore.commits.some(c => c.hash === 'UNCOMMITTED');
+    const hasUncommitted = commitStore.commits.some(c => c.hash === UNCOMMITTED_HASH);
     contextMenu = {
       x,
       y,
@@ -910,7 +911,7 @@
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
                el.tagName === 'SELECT' || el.isContentEditable)) return;
 
-    const navCommits = commitStore.graphCommits.filter(c => c.hash !== 'UNCOMMITTED');
+    const navCommits = commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH);
     const dir = e.key === 'ArrowDown' ? 'down' : 'up';
     e.preventDefault();
 
@@ -962,7 +963,7 @@
          pinned overlay (horizontal-scroll mode). -->
     {#snippet metaCells(commit: typeof displayCommits[0])}
       <div class="col-author">
-        {#if commit.hash !== 'UNCOMMITTED'}
+        {#if commit.hash !== UNCOMMITTED_HASH}
           <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
             {#if avatarStore.enabled}
               <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
@@ -978,8 +979,8 @@
           {/if}
         {/if}
       </div>
-      <div class="col-hash" use:tooltip={commit.hash !== 'UNCOMMITTED' ? commit.hash : ''}>{commit.hash !== 'UNCOMMITTED' ? commit.abbreviatedHash : ''}</div>
-      <div class="col-date" use:tooltip={commit.hash !== 'UNCOMMITTED' ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== 'UNCOMMITTED' ? dateFormatStore.short(commit.author.date) : ''}</div>
+      <div class="col-hash" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? commit.hash : ''}>{commit.hash !== UNCOMMITTED_HASH ? commit.abbreviatedHash : ''}</div>
+      <div class="col-date" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.short(commit.author.date) : ''}</div>
     {/snippet}
 
     <!-- Column headers -->
@@ -1053,7 +1054,7 @@
           {@const dx = laneX(dot.center.x)}
           {@const dy = dot.center.y * ROW_HEIGHT}
           {@const dotCommit = displayCommits[startIndex + i]}
-          {#if dotCommit?.hash === 'UNCOMMITTED'}
+          {#if dotCommit?.hash === UNCOMMITTED_HASH}
             <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
           {:else if dot.fold}
             <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
@@ -1119,7 +1120,7 @@
             class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
             class:search-current={searchNavigateHash === commit.hash}
             class:jump-origin={uiStore.jumpOrigin === commit.hash}
-            class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+            class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== UNCOMMITTED_HASH}
             class:unreachable={commit.unreachable === true}
             class:compare-mode={uiStore.multiSelectArmed && !uiStore.selectedCommitHashes.includes(commit.hash)}
             class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
@@ -1134,15 +1135,15 @@
             style="height: {ROW_HEIGHT}px;"
             onclick={(e) => handleRowClick(commit, e)}
             ondblclick={() => handleRowDblClick(commit)}
-            oncontextmenu={(e) => { if (commit.hash === 'UNCOMMITTED') onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
-            use:tooltip={commit.hash === 'UNCOMMITTED' ? t('graph.clickToOpenScm') : ''}
+            oncontextmenu={(e) => { if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
+            use:tooltip={commit.hash === UNCOMMITTED_HASH ? t('graph.clickToOpenScm') : ''}
             role="row"
             tabindex={tabStopHash === commit.hash ? 0 : -1}
             onfocus={() => handleRowFocus(commit.hash)}
             onblur={() => handleRowBlur(commit.hash)}
             onkeydown={(e) => {
               if (e.key !== 'Enter') return;
-              if (commit.hash === 'UNCOMMITTED') {
+              if (commit.hash === UNCOMMITTED_HASH) {
                 uiStore.selectedCommitHash = null;
                 vscode.postMessage({ type: 'openScmView' });
               } else {
@@ -1271,7 +1272,7 @@
                     {/if}
                   </span>
                 {/each}
-                {#if commit.hash === 'UNCOMMITTED'}
+                {#if commit.hash === UNCOMMITTED_HASH}
                   {@const counts = JSON.parse(commit.body || '{}')}
                   {@const label = t('graph.uncommitted', { staged: counts.staged ?? 0, unstaged: counts.unstaged ?? 0 })}
                   <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
@@ -1311,7 +1312,7 @@
               class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
               class:search-current={searchNavigateHash === commit.hash}
               class:jump-origin={uiStore.jumpOrigin === commit.hash}
-              class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
+              class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== UNCOMMITTED_HASH}
               class:unreachable={commit.unreachable === true}
               class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
               class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
@@ -1326,7 +1327,7 @@
               tabindex={-1}
               onclick={(e) => handleRowClick(commit, e)}
               ondblclick={() => handleRowDblClick(commit)}
-              oncontextmenu={(e) => { if (commit.hash === 'UNCOMMITTED') onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
+              oncontextmenu={(e) => { if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
               onkeydown={(e) => { if (e.key === 'Enter') handleRowClick(commit); }}
             >
               {@render metaCells(commit)}

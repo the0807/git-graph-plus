@@ -1,4 +1,5 @@
 import type { Commit, FoldState } from './types';
+import { UNCOMMITTED_HASH } from './uncommitted';
 
 export type { FoldState };
 
@@ -34,7 +35,7 @@ export interface GraphFilterResult {
 
 /** The synthetic rows log() adds: the Uncommitted summary and stash entries. */
 export function isPinnedRow(commit: Commit): boolean {
-  return commit.hash === 'UNCOMMITTED' || commit.refs.some(r => r.type === 'stash');
+  return commit.hash === UNCOMMITTED_HASH || commit.refs.some(r => r.type === 'stash');
 }
 
 /** Distinct in-window children of every commit, keyed by hash. */

@@ -1,4 +1,5 @@
 import { isPinnedRow } from './commit-filter';
+import { UNCOMMITTED_HASH } from './uncommitted';
 import type { Commit } from './types';
 
 /**
@@ -17,6 +18,6 @@ export function windowLog(fetched: readonly Commit[], limit: number): { commits:
     if (real < limit) { kept.push(commit); keptReal.add(commit.hash); }
     real++;
   }
-  const commits = kept.filter(c => c.hash === 'UNCOMMITTED' || !isPinnedRow(c) || keptReal.has(c.parents[0]));
+  const commits = kept.filter(c => c.hash === UNCOMMITTED_HASH || !isPinnedRow(c) || keptReal.has(c.parents[0]));
   return { commits, hasMore: real > limit };
 }

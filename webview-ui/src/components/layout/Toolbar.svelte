@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
@@ -166,7 +167,7 @@
   const createStartPoint = $derived(
     isDetached || !currentBranchName ? (branchStore.head.hash || 'HEAD') : currentBranchName,
   );
-  const hasUncommitted = $derived(commitStore.commits.some(c => c.hash === 'UNCOMMITTED'));
+  const hasUncommitted = $derived(commitStore.commits.some(c => c.hash === UNCOMMITTED_HASH));
   // Lean Sync/Finish need a real default branch that isn't the current one.
   const leanEnabled = $derived(
     !!defaultBranch && !isDetached && !!currentBranchName && currentBranchName !== defaultBranch,

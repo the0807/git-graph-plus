@@ -1,4 +1,5 @@
 import type { Commit } from './types';
+import { UNCOMMITTED_HASH } from './uncommitted';
 
 /**
  * Flags commits that no branch, remote branch, tag, HEAD or stash reaches
@@ -13,7 +14,7 @@ import type { Commit } from './types';
 export function markUnreachable(commits: Commit[]): void {
   const reachable = new Set<string>();
   for (const commit of commits) {
-    if (commit.hash === 'UNCOMMITTED') continue;
+    if (commit.hash === UNCOMMITTED_HASH) continue;
     if (commit.refs.length > 0) reachable.add(commit.hash);
     if (reachable.has(commit.hash)) {
       for (const p of commit.parents) reachable.add(p);

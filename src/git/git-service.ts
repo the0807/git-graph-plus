@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { UNCOMMITTED_HASH } from './uncommitted';
 import { existsSync } from 'fs';
 import { stat } from 'fs/promises';
 import { join } from 'path';
@@ -959,8 +960,8 @@ export class GitService {
         if (x === '?' && y === '?') unstaged++;
       }
       return {
-        hash: 'UNCOMMITTED',
-        abbreviatedHash: 'UNCOMMITTED',
+        hash: UNCOMMITTED_HASH,
+        abbreviatedHash: UNCOMMITTED_HASH,
         parents: [],
         refs: [],
         subject: `Uncommitted changes (${entries.length})`,

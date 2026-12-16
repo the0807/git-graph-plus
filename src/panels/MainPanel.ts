@@ -4,6 +4,7 @@ import { readFile, access, stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict, transportFromRemoteUrl } from '../git/git-error-formatter';
+import { UNCOMMITTED_HASH } from '../git/uncommitted';
 import { errorMessageOf } from '../utils/error-message';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { samePath } from '../utils/path';
@@ -1006,7 +1007,7 @@ export class MainPanel {
         // `git log` over the whole loaded window on every save.
         const row = await this.gitService.uncommittedRow();
         if (repoGeneration !== this.repoGeneration || this.rawLog !== raw) return;
-        const old = raw.commits[0]?.hash === 'UNCOMMITTED' ? raw.commits[0] : null;
+        const old = raw.commits[0]?.hash === UNCOMMITTED_HASH ? raw.commits[0] : null;
         const real = old ? raw.commits.slice(1) : raw.commits;
         const commits = row ? [row, ...real] : real;
         if (old && row) {

@@ -1,4 +1,5 @@
 import type { Commit, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
+import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { getVsCodeApi } from '../vscode-api';
 import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
 
@@ -77,7 +78,7 @@ class CommitStore {
    *  touching the graph. A no-op when the shown log has no such row, e.g. a
    *  pinned "Show in Graph" slice. */
   replaceUncommittedRow(row: Commit) {
-    if (this.commits[0]?.hash !== 'UNCOMMITTED') return;
+    if (this.commits[0]?.hash !== UNCOMMITTED_HASH) return;
     this.commits = [row, ...this.commits.slice(1)];
   }
 
