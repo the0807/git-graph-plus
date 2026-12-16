@@ -64,6 +64,33 @@ describe('applyAutosquash', () => {
     expect(view(applyAutosquash(todos))).toEqual(['pick:a', 'fixup:b', 'fixup:c']);
   });
 
+  it('matches a target named by abbreviated hash, as git does', () => {
+    const todos = [
+      pick('a1b2c3d4e5', 'Add feature'),
+      pick('b', 'Unrelated work'),
+      pick('c', 'fixup! a1b2c3d'),
+    ];
+    expect(view(applyAutosquash(todos))).toEqual(['pick:a1b2c3d4e5', 'fixup:c', 'pick:b']);
+  });
+
+  it('falls back to the first earlier subject the target starts, as git does', () => {
+    const todos = [
+      pick('a', 'Add login form with validation'),
+      pick('b', 'Unrelated work'),
+      pick('c', 'squash! Add login'),
+    ];
+    expect(view(applyAutosquash(todos))).toEqual(['pick:a', 'squash:c', 'pick:b']);
+  });
+
+  it('prefers an exact subject over a commit whose subject only starts with it', () => {
+    const todos = [
+      pick('a', 'Add login form'),
+      pick('b', 'Add login'),
+      pick('c', 'fixup! Add login'),
+    ];
+    expect(view(applyAutosquash(todos))).toEqual(['pick:a', 'pick:b', 'fixup:c']);
+  });
+
   it('leaves an unmatched fixup! as pick in place', () => {
     const todos = [
       pick('a', 'Add feature'),

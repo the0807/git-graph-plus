@@ -42,7 +42,9 @@ export function hasAutosquashTargets(todos: AutosquashTodo[]): boolean {
 /**
  * Returns a new todo array with fixup!/squash!/amend! commits grouped under
  * their targets. Non-matching commits keep their relative order. A prefix
- * commit with no preceding target is left as `pick` in place.
+ * commit with no preceding target is left as `pick` in place. The target is
+ * found the way git's sequencer does: exact subject, then abbreviated hash,
+ * then the first earlier subject that starts with the text.
  *
  * `amend!` commits are the `git commit --fixup=amend:<hash>` form: their
  * changes fold into the target like a `fixup`, and their body (the text after
@@ -64,47 +66,65 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
     return s;
   };
 
-  // Build the result by walking the original order. Each non-prefix commit
-  // anchors a group; matching prefix commits attach to the group of the
-  // *oldest* preceding commit with that subject — git keeps the first commit
-  // per subject, so a later commit with a duplicate subject never becomes a
-  // target.
+  // Build the result by walking the original order. Groups are keyed by the
+  // hash of the commit that anchors them; a commit folded into a group maps
+  // to that group's anchor, so a later prefix naming it joins the same group.
   const result: T[] = [];
-  // Index in `result` of the last todo belonging to each group key.
+  // Index in `result` of the last todo belonging to each group (by anchor hash).
   const groupEnd = new Map<string, number>();
+  const groupOf = new Map<string, string>();
+  // git keeps the first commit per subject, so a later commit with a
+  // duplicate subject never becomes a target by subject.
+  const subjectOwner = new Map<string, string>();
+  const earlier: T[] = [];
+
+  // The commit a prefix points at, as git's sequencer looks it up: an exact
+  // subject, else an abbreviated hash of an earlier commit, else the first
+  // earlier commit whose subject starts with the text.
+  const findTarget = (target: string): string | undefined => {
+    const owner = subjectOwner.get(target);
+    if (owner) return owner;
+    if (/^[0-9a-f]{4,}$/i.test(target)) {
+      const lower = target.toLowerCase();
+      const byHash = earlier.find(t => t.hash.toLowerCase().startsWith(lower));
+      if (byHash) return byHash.hash;
+    }
+    return earlier.find(t => t.subject.startsWith(target))?.hash;
+  };
+
+  const anchor = (todo: T) => {
+    result.push({ ...todo });
+    groupEnd.set(todo.hash, result.length - 1);
+    if (!subjectOwner.has(todo.subject)) subjectOwner.set(todo.subject, todo.hash);
+  };
 
   for (const todo of todos) {
     const parsed = parsePrefix(todo.subject);
-    if (parsed) {
-      const key = matchKey(todo.subject);
-      const insertAfter = groupEnd.get(key);
-      if (insertAfter !== undefined) {
-        const amendMessage = parsed.kind === 'amend' ? todo.body?.trim() || undefined : undefined;
-        const placed: T = {
-          ...todo,
-          action: parsed.kind === 'amend' ? 'fixup' : parsed.kind,
-          newMessage: undefined,
-          amendMessage,
-        };
-        result.splice(insertAfter + 1, 0, placed);
-        // Shift group-end indices that sit at/after the insertion point, then
-        // extend this group's end to the freshly placed member. A later chained
-        // prefix commit resolves to the same key and attaches here.
-        for (const [k, idx] of groupEnd) {
-          if (idx > insertAfter) groupEnd.set(k, idx + 1);
-        }
-        groupEnd.set(key, insertAfter + 1);
-        continue;
+    const target = parsed ? findTarget(matchKey(todo.subject)) : undefined;
+    const root = target === undefined ? undefined : groupOf.get(target) ?? target;
+    const insertAfter = root === undefined ? undefined : groupEnd.get(root);
+    if (parsed && root !== undefined && insertAfter !== undefined) {
+      const amendMessage = parsed.kind === 'amend' ? todo.body?.trim() || undefined : undefined;
+      const placed: T = {
+        ...todo,
+        action: parsed.kind === 'amend' ? 'fixup' : parsed.kind,
+        newMessage: undefined,
+        amendMessage,
+      };
+      result.splice(insertAfter + 1, 0, placed);
+      // Shift group-end indices that sit after the insertion point, then
+      // extend this group's end to the freshly placed member.
+      for (const [k, idx] of groupEnd) {
+        if (idx > insertAfter) groupEnd.set(k, idx + 1);
       }
-      // No preceding target — leave as pick where it is.
-      result.push({ ...todo });
-      if (!groupEnd.has(todo.subject)) groupEnd.set(todo.subject, result.length - 1);
-      continue;
+      groupEnd.set(root, insertAfter + 1);
+      groupOf.set(todo.hash, root);
+    } else {
+      // A regular commit, or a prefix commit with no earlier target (left as
+      // pick where it is): either anchors a group of its own.
+      anchor(todo);
     }
-    // Regular commit: anchors a group keyed by its subject, unless an older
-    // commit already owns that subject.
-    result.push({ ...todo });
-    if (!groupEnd.has(todo.subject)) groupEnd.set(todo.subject, result.length - 1);
+    earlier.push(todo);
   }
 
   // Guard: the first todo can never be squash/fixup.
