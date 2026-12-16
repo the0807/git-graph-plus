@@ -8,7 +8,6 @@
   "no": "아니오",
   "worktreeAdded": "'{0}'에 worktree가 추가되었습니다",
   "noChangesToStash": "Stash할 변경 사항이 없습니다",
-  "stashPopAfterPullFailed": "Pull은 성공했지만 stash 복원에 실패했습니다. 'git stash pop'을 직접 실행해주세요.",
   "stashPopAfterFastForwardFailed": "Fast-forward는 성공했지만 stash 복원에 실패했습니다. 'git stash pop'을 직접 실행해주세요.",
   "branchCreated": "브랜치 '{0}'이(가) 생성되었습니다",
   "publishBranchFailed": "브랜치는 생성됐지만 '{0}' publish에 실패했습니다: {1}",

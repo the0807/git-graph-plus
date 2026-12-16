@@ -8,7 +8,6 @@
   "no": "否",
   "worktreeAdded": "Worktree 已添加至 '{0}'",
   "noChangesToStash": "没有需要 stash 的本地更改",
-  "stashPopAfterPullFailed": "Pull 成功，但恢复 stash 的更改失败。请手动执行 'git stash pop'。",
   "stashPopAfterFastForwardFailed": "Fast-forward 成功，但恢复 stash 的更改失败。请手动执行 'git stash pop'。",
   "branchCreated": "分支 '{0}' 已创建",
   "publishBranchFailed": "分支已创建，但发布 '{0}' 失败：{1}",

@@ -831,16 +831,6 @@ describe('MainPanel orchestration logic', () => {
     expect(err.payload!.message).toBe('stashPopAfterFastForwardFailed');
   });
 
-  it('pull with stash pops afterwards and surfaces a failed pop', async () => {
-    H.git.pull = vi.fn(async () => '');
-    H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
-    H.git.stashPop.mockRejectedValueOnce(new Error('pop conflict'));
-    await dispatch({ type: 'pull', payload: { stash: true } });
-    expect(H.git.stashSave).toHaveBeenCalled();
-    expect(H.git.pull).toHaveBeenCalled();
-    expect(postedOfType('error').at(-1)!.payload!.message).toBe('stashPopAfterPullFailed');
-  });
-
   it('stashSave reports "no changes" when the stash count does not grow', async () => {
     H.git.stashList.mockResolvedValueOnce([]).mockResolvedValueOnce([]); // before == after
     await dispatch({ type: 'stashSave', payload: {} });

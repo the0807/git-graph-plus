@@ -4,7 +4,7 @@ import * as path from 'path';
 import { mkdtempSync, writeFileSync, truncateSync } from 'fs';
 import { tmpdir } from 'os';
 
-// The handlers' own logic (routing between git calls, stash-around-pull,
+// The handlers' own logic (routing between git calls, stash-around-fast-forward,
 // stale-response guards, path checks, toasts) tested against a fake
 // PanelContext. Wiring through MainPanel is covered by MainPanel.test.ts.
 const V = vi.hoisted(() => ({
@@ -97,29 +97,10 @@ describe('remotes handlers', () => {
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
   });
 
-  it('pull with stash sets changes aside and restores them even when pull fails', async () => {
-    gitReturns('stashTop', null, 's1');
-    (h.gitProxy as Record<string, Mock>).pull.mockRejectedValueOnce(new Error('conflict'));
-    await expect(send({ type: 'pull', payload: { stash: true } })).rejects.toThrow('conflict');
-    expect(h.git.stashSave).toHaveBeenCalled();
-    expect(h.git.stashPop).toHaveBeenCalledWith(0);
-    expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();
-  });
-
-  it('pull reports a stash that could not be restored but still completes', async () => {
-    gitReturns('stashTop', null, 's1');
-    (h.gitProxy as Record<string, Mock>).stashPop.mockRejectedValueOnce(new Error('conflict'));
+  it('pull with stash leaves it to git --autostash, which restores the changes after any conflict', async () => {
     await send({ type: 'pull', payload: { stash: true, rebase: true } });
-    expect(h.git.pull).toHaveBeenCalledWith(undefined, undefined, { rebase: true });
-    expect(h.posted).toContainEqual({ type: 'error', payload: { message: expect.stringContaining('failed to restore stashed changes') } });
-    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
-  });
-
-  // There was nothing to stash: popping stash@{0} would apply one of the user's own stashes.
-  it('pull pops only a stash it actually created', async () => {
-    gitReturns('stashTop', 'old', 'old');
-    await send({ type: 'pull', payload: { stash: true } });
-    expect(h.git.stashSave).toHaveBeenCalled();
+    expect(h.git.pull).toHaveBeenCalledWith(undefined, undefined, { rebase: true, autostash: true });
+    expect(h.git.stashSave).toBeUndefined();
     expect(h.git.stashPop).toBeUndefined();
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
   });

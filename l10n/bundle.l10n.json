@@ -8,7 +8,6 @@
   "no": "No",
   "worktreeAdded": "Worktree added at '{0}'",
   "noChangesToStash": "No local changes to stash",
-  "stashPopAfterPullFailed": "Pull succeeded, but failed to restore stashed changes. Use 'git stash pop' manually.",
   "stashPopAfterFastForwardFailed": "Fast-forward succeeded, but failed to restore stashed changes. Use 'git stash pop' manually.",
   "branchCreated": "Branch '{0}' created",
   "publishBranchFailed": "Branch created, but publishing '{0}' failed: {1}",

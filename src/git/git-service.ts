@@ -1396,8 +1396,16 @@ export class GitService {
     return this.execWithAuthRetry(args, remote);
   }
 
-  async pull(remote?: string, branch?: string, options?: { rebase?: boolean }): Promise<string> {
+  async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean }): Promise<string> {
     const args = ['pull'];
+    // git stashes the local changes and restores them once the pull is done,
+    // after the user resolves any conflict it stops at. Like --no-rebase,
+    // an explicit false overrides rebase.autoStash / merge.autoStash.
+    if (options?.autostash === true) {
+      args.push('--autostash');
+    } else if (options?.autostash === false) {
+      args.push('--no-autostash');
+    }
     // An explicit false means "merge": without --no-rebase, pull.rebase in the
     // user's config would still rebase. Undefined leaves it to that config.
     if (options?.rebase === true) {

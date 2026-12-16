@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
-import { stashForRestore } from '../local-changes';
 import { NoPushRemoteError } from '../../git/git-service';
 
 /** Fetch, pull, push and remote management. */
@@ -20,19 +19,7 @@ export const remotesHandlers = {
   },
 
   pull: async (ctx, message) => {
-    const stashed = message.payload.stash === true
-      && await stashForRestore(ctx.gitService, 'Auto-stash before pull', false);
-    try {
-      await ctx.gitService.pull(message.payload.remote, message.payload.branch, { rebase: message.payload.rebase });
-    } finally {
-      if (stashed) {
-        try {
-          await ctx.gitService.stashPop(0);
-        } catch {
-          ctx.post({ type: 'error', payload: { message: t('stashPopAfterPullFailed') } });
-        }
-      }
-    }
+    await ctx.gitService.pull(message.payload.remote, message.payload.branch, { rebase: message.payload.rebase, autostash: message.payload.stash });
     ctx.postOperationComplete('pull');
     vscode.window.showInformationMessage(t('pulled'));
     ctx.maybeWriteCommitGraph();

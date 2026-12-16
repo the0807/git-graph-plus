@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, rmSync } from 'fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, head, runGit } from './helpers';
@@ -97,6 +97,53 @@ describe('GitService integration — remote operations (local bare)', () => {
         otherRepo.cleanup();
       }
     });
+    it('pull --autostash holds local changes until a conflict is resolved, as git does', async () => {
+      commit(workRepo.path, 'shared', { 'c.txt': 'base\n', 'd.txt': 'd\n' });
+      await svc.push('origin', 'main', { setUpstream: true });
+      const otherRepo = createTempRepo();
+      try {
+        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
+        runGit(otherRepo.path, ['fetch', 'origin']);
+        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
+        commit(otherRepo.path, 'theirs', { 'c.txt': 'theirs\n' });
+        runGit(otherRepo.path, ['push', 'origin', 'main']);
+        commit(workRepo.path, 'ours', { 'c.txt': 'ours\n' });
+        writeFileSync(join(workRepo.path, 'd.txt'), 'local edit\n');
+
+        await expect(svc.pull('origin', 'main', { rebase: true, autostash: true })).rejects.toThrow();
+        // Stopped at the conflict: the uncommitted edit is set aside, not popped onto it.
+        expect(readFileSync(join(workRepo.path, 'd.txt'), 'utf8')).toBe('d\n');
+
+        writeFileSync(join(workRepo.path, 'c.txt'), 'resolved\n');
+        runGit(workRepo.path, ['add', 'c.txt']);
+        runGit(workRepo.path, ['-c', 'core.editor=true', 'rebase', '--continue']);
+        expect(readFileSync(join(workRepo.path, 'd.txt'), 'utf8')).toBe('local edit\n');
+      } finally {
+        otherRepo.cleanup();
+      }
+    });
+
+    it('pull without autostash refuses a dirty tree even when rebase.autoStash is configured', async () => {
+      commit(workRepo.path, 'shared', { 'd.txt': 'd\n' });
+      await svc.push('origin', 'main', { setUpstream: true });
+      runGit(workRepo.path, ['config', 'rebase.autoStash', 'true']);
+      writeFileSync(join(workRepo.path, 'd.txt'), 'local edit\n');
+      runGit(workRepo.path, ['commit', '--allow-empty', '-m', 'local']);
+      const otherRepo = createTempRepo();
+      try {
+        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
+        runGit(otherRepo.path, ['fetch', 'origin']);
+        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
+        commit(otherRepo.path, 'theirs', { 'e.txt': 'e\n' });
+        runGit(otherRepo.path, ['push', 'origin', 'main']);
+
+        await expect(svc.pull('origin', 'main', { rebase: true, autostash: false })).rejects.toThrow();
+        expect(runGit(workRepo.path, ['stash', 'list']).trim()).toBe('');
+      } finally {
+        otherRepo.cleanup();
+      }
+    });
+
     it('pull without rebase merges even when pull.rebase=true is configured', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
       const otherRepo = createTempRepo();
