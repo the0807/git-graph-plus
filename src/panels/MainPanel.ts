@@ -10,6 +10,7 @@ import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
+import { windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
@@ -965,8 +966,7 @@ export class MainPanel {
       const logArgs = (branches: string[] | undefined) => ({ limit: refreshLimit + 1, sortOrder, remoteFilter, branches, includeReflog: readShowReflogCommits() });
 
       const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>, filter: string[] | undefined) => {
-        const hasMore = allFetched.length > refreshLimit;
-        const allCommits = hasMore ? allFetched.slice(0, refreshLimit) : allFetched;
+        const { commits: allCommits, hasMore } = windowLog(allFetched, refreshLimit);
         // Until the first getLog, mirror the graph view state it will restore.
         if (this.isFirstGetLog) this.restoreGraphState();
         return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, filter, refreshLimit);

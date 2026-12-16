@@ -32,7 +32,8 @@ export interface GraphFilterResult {
   hiddenBy: Map<string, string>;
 }
 
-function isPinnedRow(commit: Commit): boolean {
+/** The synthetic rows log() adds: the Uncommitted summary and stash entries. */
+export function isPinnedRow(commit: Commit): boolean {
   return commit.hash === 'UNCOMMITTED' || commit.refs.some(r => r.type === 'stash');
 }
 
