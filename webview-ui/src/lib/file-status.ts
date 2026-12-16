@@ -1,0 +1,28 @@
+import { t } from './i18n/index.svelte';
+
+// A changed file's one-letter git status (A/M/D/R/C) as shown in the file list.
+
+/** The status letter's colour: the theme's matching git decoration colour. A
+ *  copy has no decoration colour of its own, so it takes the modified one. */
+export function statusColor(s?: string): string {
+  switch (s) {
+    case 'A': return 'var(--vscode-gitDecoration-addedResourceForeground, #4caf50)';
+    case 'M':
+    case 'C': return 'var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d)';
+    case 'D': return 'var(--vscode-gitDecoration-deletedResourceForeground, #f44336)';
+    case 'R': return 'var(--vscode-gitDecoration-renamedResourceForeground, #2196f3)';
+    default: return 'var(--text-secondary)';
+  }
+}
+
+/** The status letter's tooltip; empty for a status without one. */
+export function statusLabel(s?: string): string {
+  switch (s) {
+    case 'A': return t('details.statusAdded');
+    case 'M': return t('details.statusModified');
+    case 'D': return t('details.statusDeleted');
+    case 'R': return t('details.statusRenamed');
+    case 'C': return t('details.statusCopied');
+    default: return '';
+  }
+}

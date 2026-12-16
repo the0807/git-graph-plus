@@ -1,18 +1,6 @@
-<script module lang="ts">
-  export function statusColor(s?: string): string {
-    switch (s) {
-      case 'A': return 'var(--vscode-gitDecoration-addedResourceForeground, #4caf50)';
-      case 'M': return 'var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d)';
-      case 'D': return 'var(--vscode-gitDecoration-deletedResourceForeground, #f44336)';
-      case 'R': return 'var(--vscode-gitDecoration-renamedResourceForeground, #2196f3)';
-      case 'C': return 'var(--vscode-gitDecoration-modifiedResourceForeground, #9c27b0)';
-      default: return 'var(--text-secondary)';
-    }
-  }
-</script>
-
 <script lang="ts">
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { statusColor, statusLabel } from '../../lib/file-status';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -559,17 +547,6 @@
       }));
     }
   });
-
-  function statusLabel(s?: string): string {
-    switch (s) {
-      case 'A': return t('details.statusAdded');
-      case 'M': return t('details.statusModified');
-      case 'D': return t('details.statusDeleted');
-      case 'R': return t('details.statusRenamed');
-      case 'C': return t('details.statusCopied');
-      default: return '';
-    }
-  }
 
   function toggleDir(dirPath: string) {
     const next = new Set(expandedDirs);
