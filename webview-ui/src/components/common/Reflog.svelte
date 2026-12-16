@@ -6,7 +6,8 @@
   import { onMount, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
-  import ContextMenu from './ContextMenu.svelte';
+  import ContextMenu, { type MenuItem } from './ContextMenu.svelte';
+  import type { ReflogEntry } from '../../lib/types';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -14,22 +15,6 @@
 
   const vscode = getVsCodeApi();
 
-  interface ReflogEntry {
-    hash: string;
-    shortHash: string;
-    selector: string;
-    message: string;
-    date: string;
-    dangling: boolean;
-  }
-
-  interface MenuItem {
-    label: string;
-    icon?: string;
-    action: () => void;
-    danger?: boolean;
-    separator?: boolean;
-  }
 
   let { active = false, onShowInGraph = (_hash: string) => {} }: {
     active?: boolean;

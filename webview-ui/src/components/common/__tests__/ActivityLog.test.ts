@@ -3,12 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import ActivityLog from '../ActivityLog.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 
-interface LogEntry {
-  command: string;
-  timestamp: string;
-  success: boolean;
-  duration: number;
-}
+import type { ActivityLogEntry as LogEntry } from '../../../lib/types';
 
 function entry(over: Partial<LogEntry> = {}): LogEntry {
   return {

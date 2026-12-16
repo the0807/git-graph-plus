@@ -5,13 +5,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-
-  interface LogEntry {
-    command: string;
-    timestamp: string;
-    success: boolean;
-    duration: number;
-  }
+  import type { ActivityLogEntry } from '../../lib/types';
 
   const vscode = getVsCodeApi();
 
@@ -22,7 +16,7 @@
     'stash', 'commit', 'remote add', 'remote remove',
   ];
 
-  let allEntries = $state<LogEntry[]>([]);
+  let allEntries = $state<ActivityLogEntry[]>([]);
   let showAll = $state(false);
   let autoRefresh = $state(true);
 

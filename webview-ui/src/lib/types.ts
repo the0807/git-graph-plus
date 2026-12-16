@@ -35,4 +35,6 @@ export type {
   FlowType,
   ConflictPrediction,
   CommitRange,
+  ReflogEntry,
+  ActivityLogEntry,
 } from '../../../src/git/types';

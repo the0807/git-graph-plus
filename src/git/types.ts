@@ -147,6 +147,25 @@ export interface StashEntry {
   parentHash?: string;
 }
 
+/** One `git reflog` entry, for the Reflog view. */
+export interface ReflogEntry {
+  hash: string;
+  shortHash: string;
+  selector: string;
+  message: string;
+  date: string;
+  /** Reachable from no ref: only the reflog keeps it. */
+  dangling: boolean;
+}
+
+/** One git command the extension ran, for the Activity Log. */
+export interface ActivityLogEntry {
+  command: string;
+  timestamp: string;
+  success: boolean;
+  duration: number;
+}
+
 export interface DiffData {
   file: string;
   oldFile?: string;

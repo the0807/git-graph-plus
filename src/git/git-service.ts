@@ -16,7 +16,7 @@ import { GitBisect } from './git-bisect';
 import { ConflictPredictor } from './conflict-predictor';
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, CommitRange } from './types';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, CommitRange, ReflogEntry, ActivityLogEntry } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { hasControlChars } from './control-chars';
 import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
@@ -61,7 +61,7 @@ export type { NoPushRemoteReason };
 export type PushOutcome = { pushed: true } | { pushed: false; reason: NoPushRemoteReason };
 
 export class GitService {
-  private activityLog: Array<{ command: string; timestamp: string; success: boolean; duration: number }> = [];
+  private activityLog: ActivityLogEntry[] = [];
   // `git remote` output per repo path, shared by every instance (the sidebar
   // and the panel each own one): a remote added or removed through either
   // drops the list for both. `reads` holds the call in flight.
@@ -396,18 +396,11 @@ export class GitService {
     return resolveGitDirs(this.repoPath).gitDir;
   }
 
-  getActivityLog() {
+  getActivityLog(): ActivityLogEntry[] {
     return this.activityLog;
   }
 
-  async getReflog(limit = 200, ref = 'HEAD'): Promise<{ entries: Array<{
-    hash: string;
-    shortHash: string;
-    selector: string;
-    message: string;
-    date: string;
-    dangling: boolean;
-  }>; hasMore: boolean }> {
+  async getReflog(limit = 200, ref = 'HEAD'): Promise<{ entries: ReflogEntry[]; hasMore: boolean }> {
     const SEP = '\x1f';
     try {
       const out = await this.exec([

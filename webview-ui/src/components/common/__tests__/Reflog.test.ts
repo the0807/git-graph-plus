@@ -6,14 +6,7 @@ import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 
-interface ReflogEntry {
-  hash: string;
-  shortHash: string;
-  selector: string;
-  message: string;
-  date: string;
-  dangling: boolean;
-}
+import type { ReflogEntry } from '../../../lib/types';
 
 function entry(over: Partial<ReflogEntry> = {}): ReflogEntry {
   return {

@@ -135,7 +135,7 @@
   // hands us the location and the hunk index; we build the menu here since this
   // component already owns the ContextMenu host.
   function handleDiffReverse(target: ReverseTarget) {
-    const items: Array<{ label: string; action: () => void; danger?: boolean; separator?: boolean }> = [];
+    const items: MenuItem[] = [];
     if (target.selectionText) {
       items.push({
         label: t('file.copySelection'),
