@@ -1532,7 +1532,12 @@ describe('GitService.stashRestoreFiles', () => {
   beforeEach(() => { svc = new GitService('/tmp/repo'); });
 
   it('runs git restore with the stash source and paths', async () => {
-    const exec = vi.spyOn(svc as any, 'exec').mockResolvedValue('');
+    const exec = vi.spyOn(svc as any, 'exec').mockImplementation(async (...a: unknown[]) => {
+      const args = a[0] as string[];
+      if (args[0] === 'rev-parse') throw new Error('no untracked snapshot');
+      if (args[0] === 'ls-tree') return 'src/a.ts\0src/b.ts\0';
+      return '';
+    });
     await svc.stashRestoreFiles(0, ['src/a.ts', 'src/b.ts']);
     expect(exec).toHaveBeenCalledWith([
       'restore', '--source=stash@{0}', '--', 'src/a.ts', 'src/b.ts',

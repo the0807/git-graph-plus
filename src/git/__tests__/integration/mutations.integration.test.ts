@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFileSync, existsSync, rmSync } from 'fs';
+import { writeFileSync, existsSync, rmSync, mkdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, currentBranch, head, runGit } from './helpers';
@@ -270,6 +270,21 @@ describe('GitService integration — state mutations', () => {
       writeFileSync(join(repo.path, 'untracked.txt'), 'fresh\n');
       await svc.stashSave('with untracked', true);
       expect((await svc.stashList()).length).toBe(1);
+    });
+
+    it('stashRestoreFiles restores tracked and untracked files, and folders of either', async () => {
+      await dirtyTheTree();
+      writeFileSync(join(repo.path, 'new.txt'), 'fresh\n');
+      mkdirSync(join(repo.path, 'dir'));
+      writeFileSync(join(repo.path, 'dir', 'n.txt'), 'nested\n');
+      await svc.stashSave('mixed', true);
+
+      await svc.stashRestoreFiles(0, ['a.txt', 'new.txt']);
+      expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('two\n');
+      expect(readFileSync(join(repo.path, 'new.txt'), 'utf-8')).toBe('fresh\n');
+
+      await svc.stashRestoreFiles(0, ['dir']);
+      expect(readFileSync(join(repo.path, 'dir', 'n.txt'), 'utf-8')).toBe('nested\n');
     });
 
     it('stashApply restores changes without dropping', async () => {

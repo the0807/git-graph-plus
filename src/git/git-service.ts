@@ -1960,7 +1960,24 @@ export class GitService {
     for (const p of paths) {
       this.assertSafePath(p, 'stash restore');
     }
-    await this.exec(['restore', `--source=${ref}`, '--', ...paths]);
+    // The stash commit's tree holds only tracked files; files stashed with
+    // --include-untracked live in its third parent, so each path is restored
+    // from whichever of the two holds it (a folder may need both).
+    const untrackedRef = `${ref}^3`;
+    const filesIn = async (treeish: string): Promise<string[]> =>
+      (await this.exec(['ls-tree', '-r', '-z', '--name-only', treeish, '--', ...paths], { silent: true }))
+        .split('\0').filter(Boolean);
+    const hasUntracked = await this.exec(['rev-parse', '-q', '--verify', untrackedRef], { silent: true })
+      .then(() => true, () => false);
+    const [tracked, untracked] = await Promise.all([filesIn(ref), hasUntracked ? filesIn(untrackedRef) : Promise.resolve([])]);
+    const holds = (files: string[], p: string) => {
+      const dir = p.replace(/\/+$/, '');
+      return files.some(f => f === dir || f.startsWith(dir + '/'));
+    };
+    // A path in neither tree still goes to the tracked restore, so git reports it.
+    const fromStash = paths.filter(p => holds(tracked, p) || !holds(untracked, p));
+    if (fromStash.length > 0) await this.exec(['restore', `--source=${ref}`, '--', ...fromStash]);
+    if (untracked.length > 0) await this.exec(['restore', `--source=${untrackedRef}`, '--', ...untracked.map(f => `:(literal)${f}`)]);
   }
 
   async cherryPick(hashes: string | string[], options?: { noCommit?: boolean }): Promise<void> {
