@@ -167,7 +167,7 @@ export type ExtensionMessage =
   | { type: 'checkoutBlocked'; payload: { ref: string; pullAfter?: boolean } }
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
-  | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number } }
+  | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
   | { type: 'squashMergeMessageData'; payload: { requestId: string; message: string } }
   | { type: 'conflictPrediction'; payload: ConflictPrediction & { requestId?: string } }
   | { type: 'bisectResult'; payload: { message: string } }

@@ -12,12 +12,12 @@ function requests() {
     .filter(m => m.type === 'getCommitRange');
 }
 
-async function reply(requestId: string, subjects: string[], total = subjects.length) {
+async function reply(requestId: string, subjects: string[], total = subjects.length, failed?: boolean) {
   const who = { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' };
   const commits = subjects.map((subject, i) => ({
     hash: `${i}`.repeat(8), abbreviatedHash: `${i}`.repeat(7), subject, body: '', parents: ['p'], refs: [], author: who, committer: who,
   }));
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'commitRangeData', payload: { requestId, commits, total } } }));
+  window.dispatchEvent(new MessageEvent('message', { data: { type: 'commitRangeData', payload: { requestId, commits, total, failed } } }));
   await tick();
 }
 
@@ -60,6 +60,16 @@ describe('CommitRangeList', () => {
     expect(container.textContent).not.toContain('stale');
     await reply(second.payload.requestId, ['fresh']);
     expect(container.textContent).toContain('fresh');
+  });
+
+  it('says the list is unavailable when git failed, rather than that the range is empty', async () => {
+    const onLoad = vi.fn();
+    const { container } = render(CommitRangeList, { range: between, label: 'L', emptyText: 'Nothing to push', onLoad });
+    await reply(requests().at(-1)!.payload.requestId, [], 0, true);
+    expect(container.textContent).not.toContain('Nothing to push');
+    expect(container.textContent).toContain("Couldn't read the commit list");
+    expect(container.querySelector('.spinner')).toBeNull();
+    expect(onLoad).toHaveBeenCalledWith(null);
   });
 
   it('lists nothing and asks nothing without a range', () => {

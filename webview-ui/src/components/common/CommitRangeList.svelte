@@ -12,8 +12,9 @@
     label: string;
     /** Shown when the range is empty; without it an empty range shows nothing. */
     emptyText?: string;
-    /** Called with the loaded commits (newest first), [] on failure. */
-    onLoad?: (commits: Commit[]) => void;
+    /** Called with the loaded commits (newest first), or null when they
+     *  couldn't be read (git failed or the host didn't answer in time). */
+    onLoad?: (commits: Commit[] | null) => void;
   }
 
   let { range, label, emptyText, onLoad }: Props = $props();
@@ -21,8 +22,8 @@
   const COMMIT_RANGE_TIMEOUT_MS = 30_000;
 
   // The listed commits (newest first, capped by the host) and their full
-  // count; null while loading.
-  let loaded = $state<{ commits: Commit[]; total: number } | null>(null);
+  // count; null while loading, 'failed' when they couldn't be read.
+  let loaded = $state<{ commits: Commit[]; total: number } | 'failed' | null>(null);
   // Re-request only when the range really changes, not on every new object.
   const rangeKey = $derived(range ? JSON.stringify(range) : '');
 
@@ -32,13 +33,13 @@
     const r = untrack(() => range)!;
     loaded = null;
     const req = requestFromHost('commitRangeData', requestId => ({ type: 'getCommitRange', payload: { range: r, requestId } }), COMMIT_RANGE_TIMEOUT_MS);
-    req.promise.then(({ commits, total }) => {
-      loaded = { commits, total };
-      onLoad?.(commits);
+    req.promise.then(({ commits, total, failed }) => {
+      loaded = failed ? 'failed' : { commits, total };
+      onLoad?.(failed ? null : commits);
     }, () => {
-      // Timed out: list nothing rather than spin forever.
-      loaded = { commits: [], total: 0 };
-      onLoad?.([]);
+      // Timed out: stop the spinner rather than spin forever.
+      loaded = 'failed';
+      onLoad?.(null);
     });
     return req.cancel;
   });
@@ -47,6 +48,9 @@
 {#if range}
   {#if loaded === null}
     <p class="modal-desc commit-range-loading"><span class="spinner"></span>{t('squash.loading')}</p>
+  {:else if loaded === 'failed'}
+    <!-- Unknown, not empty: say so rather than "nothing to push". -->
+    <p class="modal-desc">{t('common.commitsUnavailable')}</p>
   {:else if loaded.commits.length > 0}
     <span class="modal-field-label">{label}</span>
     <CommitList commits={loaded.commits.map(c => ({

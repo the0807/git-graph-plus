@@ -559,6 +559,7 @@ export const zh: Record<I18nKey, string> = {
   'common.dismiss': '忽略',
   'common.error': '错误',
   'common.moreCommits': '……另有 {count} 个 commit',
+  'common.commitsUnavailable': '无法读取 commit 列表。',
 
   // Git Flow
   'flow.newBranch': '新建分支',

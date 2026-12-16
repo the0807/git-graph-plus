@@ -127,7 +127,7 @@ describe('remotes handlers', () => {
     await send({ type: 'getCommitRange', payload: { range, requestId: 'r2' } });
     expect(h.posted.filter(m => m.type === 'commitRangeData').map(m => m.payload)).toEqual([
       { requestId: 'r1', commits: [], total: 4 },
-      { requestId: 'r2', commits: [], total: 0 },
+      { requestId: 'r2', commits: [], total: 0, failed: true },
     ]);
   });
 

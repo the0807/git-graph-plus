@@ -559,6 +559,7 @@ export const ko: Record<I18nKey, string> = {
   'common.dismiss': '닫기',
   'common.error': '오류',
   'common.moreCommits': '...외 {count}개 commit',
+  'common.commitsUnavailable': 'Commit 목록을 불러오지 못했습니다.',
 
   // Git Flow
   'flow.newBranch': '새 브랜치 생성',

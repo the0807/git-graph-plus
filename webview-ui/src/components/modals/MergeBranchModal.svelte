@@ -69,7 +69,7 @@
     range={{ kind: 'between', from: 'HEAD', to: source }}
     label={t('merge.commits')}
     emptyText={t('merge.noCommits')}
-    onLoad={commits => { hasIncoming = commits.length > 0; }}
+    onLoad={commits => { hasIncoming = commits === null ? null : commits.length > 0; }}
   />
   <div class="modal-form-group">
     <span class="modal-field-label">{t('merge.mergeType')}</span>

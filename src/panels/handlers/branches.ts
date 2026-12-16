@@ -17,9 +17,10 @@ export const branchesHandlers = {
   },
 
   getCommitRange: async (ctx, message) => {
-    // Best effort: on failure the modal simply lists nothing.
+    // Best effort: on failure the modal lists nothing, and must not read the
+    // empty list as "nothing to merge/push".
     const result = await ctx.gitService.commitRange(message.payload.range)
-      .catch(() => ({ commits: [], total: 0 }));
+      .catch(() => ({ commits: [], total: 0, failed: true }));
     ctx.post({ type: 'commitRangeData', payload: { requestId: message.payload.requestId, ...result } });
   },
 
