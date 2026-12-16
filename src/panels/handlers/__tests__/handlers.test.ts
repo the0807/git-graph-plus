@@ -63,7 +63,6 @@ function makeCtx() {
     sequences: {
       commitFiles: new SequenceGuard(),
       fileDiff: new SequenceGuard(),
-      multiCommitSections: new SequenceGuard(),
     },
   };
   return { ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };
@@ -229,6 +228,36 @@ describe('details handlers', () => {
     releaseFirst([{ path: 'a.ts' }]);
     await first;
     expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: 'new', files: [{ path: 'b.ts' }] } }]);
+  });
+
+  it('a slow compare does not replace the file list of a newer compare', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    (h.gitProxy as Record<string, Mock>).diffFiles
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }))
+      .mockResolvedValueOnce([{ path: 'cd.ts' }]);
+    const first = send({ type: 'compareCommits', payload: { ref1: 'a', ref2: 'b' } });
+    await send({ type: 'compareCommits', payload: { ref1: 'c', ref2: 'd' } });
+    releaseFirst([{ path: 'ab.ts' }]);
+    await first;
+    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
+  });
+
+  it('a multi-commit file list is dropped once a compare supersedes it', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    (h.gitProxy as Record<string, Mock>).multiCommitFiles
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }));
+    gitReturns('diffFiles', [{ path: 'cd.ts' }]);
+    const first = send({ type: 'getMultiCommitFiles', payload: { hashes: ['x', 'y', 'z'] } });
+    await send({ type: 'compareToWorking', payload: { hash: 'c' } });
+    releaseFirst([{ path: 'm.ts', status: 'M', commits: [{ commit: 'x' }] }]);
+    await first;
+    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
+  });
+
+  it('getMultiCommitFileSections echoes the file and commits it answered for', async () => {
+    gitReturns('multiCommitFileSections', [{ commit: 'x', diff: { file: 'm.ts' } }]);
+    await send({ type: 'getMultiCommitFileSections', payload: { file: 'm.ts', commits: [{ commit: 'x' }] } });
+    expect(h.posted).toEqual([{ type: 'multiCommitFileSectionsData', payload: { file: 'm.ts', commits: [{ commit: 'x' }], sections: [{ commit: 'x', diff: { file: 'm.ts' } }] } }]);
   });
 
   it('getUncommittedFileDiff keys the diff by side and file', async () => {

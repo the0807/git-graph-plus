@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
@@ -127,7 +127,8 @@ export type WebviewMessage =
   | { type: 'showTagDetails'; payload: { name: string } }
   | { type: 'getUncommittedDiff' }
   | { type: 'getUncommittedFileDiff'; payload: { file: string; staged: boolean } }
-  | { type: 'getMultiCommitSections'; payload: { hashes: string[] } }
+  | { type: 'getMultiCommitFiles'; payload: { hashes: string[] } }
+  | { type: 'getMultiCommitFileSections'; payload: { file: string; commits: MultiCommitFileCommit[] } }
   | { type: 'getAvatars'; payload: { emails: string[] } }
   | { type: 'openRemoteInBrowser'; payload: { remote: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
@@ -194,7 +195,8 @@ export type ExtensionMessage =
   | { type: 'repoList'; payload: { repos: Array<{ path: string; name: string; type: 'root' | 'submodule' | 'nested' }>; active: string } }
   | { type: 'worktreeData'; payload: WorktreeInfo[] }
   | { type: 'uncommittedDiffData'; payload: { staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> } }
-  | { type: 'multiCommitSectionsData'; payload: { files: Array<{ path: string; status: string }>; sections: Array<{ file: string; commit: string; diff: DiffData }> } }
+  | { type: 'multiCommitFilesData'; payload: { files: Array<{ path: string; status: string; oldPath?: string; commits: MultiCommitFileCommit[] }> } }
+  | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
   | { type: 'avatarData'; payload: { email: string; mode: 'online' | 'local' | 'off'; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: string; files: Array<{ path: string; resolved: boolean }> } }

@@ -34,17 +34,21 @@ export const detailsHandlers = {
     });
   },
 
-  getMultiCommitSections: async (ctx, message) => {
-    const ticket = ctx.sequences.multiCommitSections.issue();
-    const result = await ctx.gitService.multiCommitSections(message.payload.hashes);
-    if (!ctx.sequences.multiCommitSections.isCurrent(ticket)) return;
-    ctx.post({
-      type: 'multiCommitSectionsData',
-      payload: {
-        files: result.files.map(f => ({ path: f.path, status: f.status })),
-        sections: result.sections,
-      },
-    });
+  // A 3+ commit selection: the file list now, each file's per-commit
+  // diffs when it is opened (getMultiCommitFileSections).
+  getMultiCommitFiles: async (ctx, message) => {
+    const ticket = ctx.sequences.commitFiles.issue();
+    const files = await ctx.gitService.multiCommitFiles(message.payload.hashes);
+    if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
+    ctx.post({ type: 'multiCommitFilesData', payload: { files } });
+  },
+
+  getMultiCommitFileSections: async (ctx, message) => {
+    const { file, commits } = message.payload;
+    const ticket = ctx.sequences.fileDiff.issue();
+    const sections = await ctx.gitService.multiCommitFileSections(file, commits);
+    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
+    ctx.post({ type: 'multiCommitFileSectionsData', payload: { file, commits, sections } });
   },
 
   getUncommittedDiff: async (ctx) => {
@@ -179,13 +183,19 @@ export const detailsHandlers = {
   // when it is opened (getCompareFileDiff). Shipping every diff with both
   // sides' full text up front spawned two `git show` per changed file and
   // could push hundreds of MB over IPC for distant commits.
+  // Both share getCommitDiff's guard: a slow compare that lands after a newer
+  // compare or commit click must not replace that one's file list.
   compareToWorking: async (ctx, message) => {
+    const ticket = ctx.sequences.commitFiles.issue();
     const workingFiles = await ctx.gitService.diffFiles(message.payload.hash);
+    if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({ type: 'commitDiffData', payload: { hash: '', files: workingFiles } });
   },
 
   compareCommits: async (ctx, message) => {
+    const ticket = ctx.sequences.commitFiles.issue();
     const compareFiles = await ctx.gitService.diffFiles(message.payload.ref1, message.payload.ref2);
+    if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({ type: 'commitDiffData', payload: { hash: '', files: compareFiles } });
   },
 

@@ -262,3 +262,10 @@ export interface ConflictPrediction {
    *  --write-tree): `hasConflict` is then false but means nothing. */
   unknown?: boolean;
 }
+
+/** A selected commit that changed a file of a multi-commit selection, and the
+ *  path the file had there when that commit renamed it. */
+export interface MultiCommitFileCommit {
+  commit: string;
+  oldPath?: string;
+}

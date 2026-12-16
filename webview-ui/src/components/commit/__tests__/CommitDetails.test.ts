@@ -956,27 +956,58 @@ describe('CommitDetails — hover preview cache & navigate', () => {
 });
 
 describe('CommitDetails — multi-commit sections (3+ mode)', () => {
-  it('renders per-commit sections for a file in 3+ multi-select mode', async () => {
+  it("asks for an opened file's sections and renders one per commit", async () => {
     uiStore.comparing = true;
     uiStore.selectedCommitHashes = ['c3', 'c2', 'c1'];
+    globalThis.__postedMessages = [];
     const { findByText, getByText } = render(CommitDetails);
+    const commits = [{ commit: 'c3aaaaaaaa' }, { commit: 'c1bbbbbbbb' }];
     window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'multiCommitSectionsData',
-      payload: {
-        files: [{ path: 'a.txt', status: 'M' }],
-        sections: [
-          { file: 'a.txt', commit: 'c3aaaaaaaa', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } },
-          { file: 'a.txt', commit: 'c1bbbbbbbb', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } },
-        ],
-      },
+      type: 'multiCommitFilesData',
+      payload: { files: [{ path: 'a.txt', status: 'M', commits }] },
     }}));
     const fileEl = await findByText('a.txt');
     await fireEvent.click(fileEl.closest('button')!);
-    // two section headers with short hashes
+    await waitFor(() => {
+      expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getMultiCommitFileSections', payload: { file: 'a.txt', commits } });
+    });
+    window.dispatchEvent(new MessageEvent('message', { data: {
+      type: 'multiCommitFileSectionsData',
+      payload: {
+        file: 'a.txt',
+        commits,
+        sections: [
+          { commit: 'c3aaaaaaaa', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } },
+          { commit: 'c1bbbbbbbb', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } },
+        ],
+      },
+    }}));
     await waitFor(() => {
       expect(getByText(/c3aaaaa/)).toBeTruthy();
       expect(getByText(/c1bbbbb/)).toBeTruthy();
     });
+  });
+
+  it('drops sections answered for a different commit list', async () => {
+    uiStore.comparing = true;
+    uiStore.selectedCommitHashes = ['c3', 'c2', 'c1'];
+    const { findByText, queryByText } = render(CommitDetails);
+    window.dispatchEvent(new MessageEvent('message', { data: {
+      type: 'multiCommitFilesData',
+      payload: { files: [{ path: 'a.txt', status: 'M', commits: [{ commit: 'c3aaaaaaaa' }] }] },
+    }}));
+    const fileEl = await findByText('a.txt');
+    await fireEvent.click(fileEl.closest('button')!);
+    window.dispatchEvent(new MessageEvent('message', { data: {
+      type: 'multiCommitFileSectionsData',
+      payload: {
+        file: 'a.txt',
+        commits: [{ commit: 'oldsel1234' }],
+        sections: [{ commit: 'oldsel1234', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } }],
+      },
+    }}));
+    await new Promise(r => setTimeout(r, 20));
+    expect(queryByText(/oldsel1/)).toBeNull();
   });
 });
 

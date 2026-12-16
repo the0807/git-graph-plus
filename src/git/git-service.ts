@@ -1177,7 +1177,8 @@ export class GitService {
   getStashDiffEntries(...args: Parameters<GitDiff['getStashDiffEntries']>): ReturnType<GitDiff['getStashDiffEntries']> { return this.diffs.getStashDiffEntries(...args); }
   showCommitDiff(...args: Parameters<GitDiff['showCommitDiff']>): ReturnType<GitDiff['showCommitDiff']> { return this.diffs.showCommitDiff(...args); }
   reverseCommitChanges(...args: Parameters<GitDiff['reverseCommitChanges']>): ReturnType<GitDiff['reverseCommitChanges']> { return this.diffs.reverseCommitChanges(...args); }
-  multiCommitSections(...args: Parameters<GitDiff['multiCommitSections']>): ReturnType<GitDiff['multiCommitSections']> { return this.diffs.multiCommitSections(...args); }
+  multiCommitFiles(...args: Parameters<GitDiff['multiCommitFiles']>): ReturnType<GitDiff['multiCommitFiles']> { return this.diffs.multiCommitFiles(...args); }
+  multiCommitFileSections(...args: Parameters<GitDiff['multiCommitFileSections']>): ReturnType<GitDiff['multiCommitFileSections']> { return this.diffs.multiCommitFileSections(...args); }
   diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
 
   /** Whether any of `hashes` is a merge commit, in one git call however many

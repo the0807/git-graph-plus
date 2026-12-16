@@ -874,7 +874,7 @@
       const head = ordered[0];
       const oldest = ordered[ordered.length - 1];
       uiStore.compareRef1 = `${oldest}^`; uiStore.compareRef2 = head;
-      vscode.postMessage({ type: 'getMultiCommitSections', payload: { hashes: ordered } });
+      vscode.postMessage({ type: 'getMultiCommitFiles', payload: { hashes: ordered } });
     }
   });
 

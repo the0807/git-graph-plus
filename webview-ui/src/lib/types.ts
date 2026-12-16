@@ -3,6 +3,7 @@
 // protocol agree on every payload shape.
 export type {
   Commit,
+  MultiCommitFileCommit,
   SignatureStatus,
   CommitSignature,
   PersonInfo,

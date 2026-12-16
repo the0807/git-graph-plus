@@ -503,7 +503,7 @@ describe('GitService', () => {
       expect(t.peak()).toBeGreaterThanOrEqual(3);
     });
 
-    it('reads the diffs of several selected commits at once', async () => {
+    it("reads a file's diffs in several selected commits at once", async () => {
       const svc = new GitService('/tmp/test-repo');
       let diffsRunning = 0;
       let diffPeak = 0;
@@ -513,13 +513,31 @@ describe('GitService', () => {
         await new Promise(r => setTimeout(r, 5));
         if (isDiff) diffsRunning--;
         if (args.includes('--format=%P')) return 'p\n';
-        if (args.includes('--name-status')) return 'M\0a.txt\0';
         if (isDiff) return 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+y\n';
         return '';
       });
-      const res = await svc.multiCommitSections(['c3', 'c2', 'c1']);
-      expect(res.sections.map(s => s.commit)).toEqual(['c3', 'c2', 'c1']);
+      const res = await svc.multiCommitFileSections('a.txt', [{ commit: 'c3' }, { commit: 'c2' }, { commit: 'c1' }]);
+      expect(res.map(s => s.commit)).toEqual(['c3', 'c2', 'c1']);
       expect(diffPeak).toBe(3);
+    });
+
+    it('lists the files of a large selection a few commits at a time', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      let running = 0;
+      let peak = 0;
+      mockExec(svc, async (args: string[]) => {
+        const isList = args.includes('--name-status');
+        if (isList) { running++; peak = Math.max(peak, running); }
+        await new Promise(r => setTimeout(r, 5));
+        if (isList) running--;
+        if (args.includes('--format=%P')) return 'p\n';
+        if (isList) return 'M\0a.txt\0';
+        return '';
+      });
+      const hashes = Array.from({ length: 12 }, (_, i) => `c${i}`);
+      const files = await svc.multiCommitFiles(hashes);
+      expect(files[0].commits.map(c => c.commit)).toEqual(hashes);
+      expect(peak).toBe(3);
     });
   });
 
@@ -1435,32 +1453,44 @@ describe('GitService', () => {
     });
   });
 
-  describe('multiCommitSections', () => {
-    it('returns union files and per-commit diff sections for each file', async () => {
+  describe('multiCommitFiles / multiCommitFileSections', () => {
+    it('lists the union of files with the commits that changed each, newest first', async () => {
       const svc = new GitService('/tmp/test-repo');
+      const diffCalls: string[][] = [];
       mockExec(svc, async (args: string[]) => {
-        if (args.includes('--format=%P')) return 'p\n';                 // single parent
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args.includes('--no-color')) diffCalls.push(args);
         const range = args[args.length - 1];
-        if (args[0] === 'diff' && args.includes('--name-status')) {     // showCommitFiles
-          if (range === 'c2^..c2') return 'M\0a.txt\0';
-          if (range === 'c1^..c1') return 'M\0a.txt\0A\0b.txt\0';
-          return '';
-        }
-        if (args[0] === 'diff' && args.includes('--no-color')) {        // showCommitDiff(commit)
-          if (range === 'c2^..c2') return `diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+c2\n`;
-          if (range === 'c1^..c1') return `diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+c1\n`
-            + `diff --git a/b.txt b/b.txt\n--- /dev/null\n+++ b/b.txt\n@@ -0,0 +1 @@\n+new\n`;
-          return '';
+        if (args[0] === 'diff' && args.includes('--name-status')) {
+          if (range === 'c2^..c2') return 'R100\0old.txt\0a.txt\0';
+          if (range === 'c1^..c1') return 'M\0old.txt\0A\0b.txt\0';
         }
         return '';
       });
-      const res = await svc.multiCommitSections(['c2', 'c1']); // newest first
-      expect(res.files.map(f => f.path).sort()).toEqual(['a.txt', 'b.txt']);
-      const aSecs = res.sections.filter(s => s.file === 'a.txt');
-      const bSecs = res.sections.filter(s => s.file === 'b.txt');
-      expect(aSecs.map(s => s.commit)).toEqual(['c2', 'c1']); // newest-first
-      expect(bSecs.map(s => s.commit)).toEqual(['c1']);
-      expect(aSecs[0].diff.file).toBe('a.txt');
+      const files = await svc.multiCommitFiles(['c2', 'c1']);
+      expect(files.map(f => f.path).sort()).toEqual(['a.txt', 'b.txt', 'old.txt']);
+      expect(files.find(f => f.path === 'a.txt')!.commits).toEqual([{ commit: 'c2', oldPath: 'old.txt' }]);
+      expect(files.find(f => f.path === 'old.txt')!.commits).toEqual([{ commit: 'c1' }]);
+      // No diff is read until a file is opened.
+      expect(diffCalls).toEqual([]);
+    });
+
+    it("reads an opened file's diff per commit, keeping a rename paired", async () => {
+      const svc = new GitService('/tmp/test-repo');
+      const diffArgs: string[][] = [];
+      mockExec(svc, async (args: string[]) => {
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args[0] === 'diff' && args.includes('--no-color')) {
+          diffArgs.push(args);
+          if (args[2] === 'c2^..c2') return 'diff --git a/old.txt b/a.txt\nsimilarity index 90%\nrename from old.txt\nrename to a.txt\n--- a/old.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+c2\n';
+          if (args[2] === 'c1^..c1') return '';
+        }
+        return '';
+      });
+      const sections = await svc.multiCommitFileSections('a.txt', [{ commit: 'c2', oldPath: 'old.txt' }, { commit: 'c1' }]);
+      expect(diffArgs.find(a => a[2] === 'c2^..c2')!.slice(-3)).toEqual(['--', 'old.txt', 'a.txt']);
+      expect(sections.map(s => s.commit)).toEqual(['c2']);
+      expect(sections[0].diff.file).toBe('a.txt');
     });
   });
 });

@@ -17,7 +17,7 @@
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
-  import type { Commit, DiffData, CommitSignature } from '../../lib/types';
+  import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -76,7 +76,15 @@
 
   let files = $state<CommitFile[]>([]);
   let diffs = $state<DiffData[]>([]);
-  let sections = $state<Array<{ file: string; commit: string; diff: DiffData }>>([]);
+  // A 3+ commit selection: which selected commits changed each file (null
+  // outside that mode), and the per-commit diffs of the files opened so far.
+  let multiFileCommits = $state.raw<Map<string, MultiCommitFileCommit[]> | null>(null);
+  let sectionCache = $state.raw(new Map<string, Array<{ commit: string; diff: DiffData }>>());
+
+  function resetMultiCommit() {
+    multiFileCommits = null;
+    sectionCache = new Map();
+  }
   let selectedFile = $state<string | null>(null);
   // Files Ctrl/Cmd-clicked for "Create Patch from selected" (committed view only).
   let selectedPatchFiles = $state<Set<string>>(new Set());
@@ -224,8 +232,7 @@
 
   let selectedSections = $derived.by(() => {
     if (!selectedFile) return [];
-    return sections
-      .filter(s => s.file === selectedFile)
+    return (sectionCache.get(selectedFile) ?? [])
       .map(s => ({ ...s, shortHash: shortHash(s.commit), subject: commitStore.getCommit(s.commit)?.subject ?? '' }));
   });
 
@@ -281,7 +288,7 @@
       activeHash = hash;
       files = [];
       diffs = [];
-      sections = [];
+      resetMultiCommit();
       selectedFile = null;
       selectedPatchFiles = new Set();
       uncommittedFiles = null;
@@ -340,7 +347,7 @@
       void r1; void r2;
       files = [];
       diffs = [];
-      sections = [];
+      resetMultiCommit();
       selectedFile = null;
       selectedPatchFiles = new Set();
     }
@@ -357,15 +364,28 @@
 
   // Compare mode (two commits, or a commit vs the working tree) gets only the
   // file list up front; fetch the opened file's diff on demand. The 3+ commit
-  // selection delivers its diffs as sections instead.
+  // selection has its own per-file request below.
   $effect(() => {
     const file = selectedFile;
     const ref1 = uiStore.compareRef1;
-    if (!file || commit || !uiStore.comparing || !ref1 || sections.length > 0) return;
+    if (!file || commit || !uiStore.comparing || !ref1 || multiFileCommits) return;
     if (diffs.some(d => d.file === file)) return;
     const oldPath = files.find(f => f.path === file)?.oldPath;
     vscode.postMessage({ type: 'getCompareFileDiff', payload: { ref1, ref2: uiStore.compareRef2, file, oldPath } });
   });
+
+  // A 3+ commit selection reads an opened file's per-commit diffs on demand.
+  $effect(() => {
+    const file = selectedFile;
+    const byFile = multiFileCommits;
+    if (!file || !byFile || commit || !uiStore.comparing || sectionCache.has(file)) return;
+    const commits = byFile.get(file);
+    if (commits) vscode.postMessage({ type: 'getMultiCommitFileSections', payload: { file, commits } });
+  });
+
+  function commitKey(commits: MultiCommitFileCommit[]): string {
+    return commits.map(c => `${c.commit}:${c.oldPath ?? ''}`).join(',');
+  }
 
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
@@ -395,17 +415,26 @@
           }
         }
       }
-      if (msg.type === 'multiCommitSectionsData') {
+      if (msg.type === 'multiCommitFilesData') {
         if (commit || !uiStore.comparing) return; // only valid in compare mode
-        files = msg.payload.files;
+        files = msg.payload.files.map(({ commits: _commits, ...f }) => f);
         diffs = [];
-        sections = msg.payload.sections;
+        multiFileCommits = new Map(msg.payload.files.map(f => [f.path, f.commits]));
+        sectionCache = new Map();
+      }
+      if (msg.type === 'multiCommitFileSectionsData') {
+        // Sections for a selection the user has since changed are dropped.
+        const current = multiFileCommits?.get(msg.payload.file);
+        if (!current || commitKey(current) !== commitKey(msg.payload.commits)) return;
+        const next = new Map(sectionCache);
+        next.set(msg.payload.file, msg.payload.sections);
+        sectionCache = next;
       }
       if (msg.type === 'commitDiffData') {
         // Discard stale responses from previous commit selections
         if (msg.payload.hash !== activeHash) return;
         files = msg.payload.files;
-        sections = [];
+        resetMultiCommit();
         // Compare mode (compareCommits / compareToWorking) sends the file list
         // only; the compare effect above fetches each opened file's diff.
         if (msg.payload.diffs) diffs = msg.payload.diffs;

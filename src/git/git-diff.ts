@@ -5,7 +5,7 @@ import { GitError } from './git-error';
 import { parseDiff } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { decodeContent } from './text-decoding';
-import type { DiffData, StashEntry } from './types';
+import type { DiffData, MultiCommitFileCommit, StashEntry } from './types';
 
 /** Largest file side whose full text rides along with a diff (for whole-file
  *  syntax highlighting). The webview stops highlighting whole files at a few
@@ -15,8 +15,18 @@ export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
 /** Max working-tree reads (or `git show` fallbacks) for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
-/** Commits whose diffs a multi-commit selection reads at once; each also reads file text 8 at a time. */
+/** Commits a multi-commit selection reads at once (file lists, or one file's
+ *  diffs); each file diff also reads file text 8 at a time. */
 const MULTI_COMMIT_CONCURRENCY = 3;
+
+/** One changed file of a multi-commit selection, with the selected commits
+ *  that changed it (newest first) and the path it had in each of them. */
+export interface MultiCommitFile {
+  path: string;
+  status: string;
+  oldPath?: string;
+  commits: MultiCommitFileCommit[];
+}
 
 type FileContentSource =
   | { kind: 'empty' }
@@ -295,16 +305,16 @@ export class GitDiff {
    * `hash^`, so a failure here is expected: the caller then takes the root path,
    * or re-runs the diff to surface a real error.
    */
-  private firstParentDiff(hash: string, args: string[], file: string | undefined, decode: 'content' | 'binary' = 'content'): Promise<string | null> {
+  private firstParentDiff(hash: string, args: string[], paths: string[], decode: 'content' | 'binary' = 'content'): Promise<string | null> {
     const full = [...args, `${hash}^..${hash}`];
-    if (file) full.push('--', file);
+    if (paths.length > 0) full.push('--', ...paths);
     return this.git.exec(full, { decode }).then(raw => raw, () => null);
   }
 
   async showCommitFiles(hash: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
     this.git.assertSafeRef(hash, 'show');
 
-    const firstParent = this.firstParentDiff(hash, ['diff', '--name-status', '-z'], undefined);
+    const firstParent = this.firstParentDiff(hash, ['diff', '--name-status', '-z'], []);
     const { parents, stash } = await this.commitShape(hash);
     if (stash) {
       return this.showStashFiles(hash, parents);
@@ -389,17 +399,20 @@ export class GitDiff {
     return entries;
   }
 
-  async showCommitDiff(hash: string, file?: string): Promise<DiffData[]> {
+  /** One file's diff in a commit, or the whole commit's. Pass a renamed
+   *  file's `oldPath` too, so git still pairs the two sides as a rename. */
+  async showCommitDiff(hash: string, file?: string, oldPath?: string): Promise<DiffData[]> {
     this.git.assertSafeRef(hash, 'show');
-    if (file) this.git.assertSafePath(file, 'show');
+    const paths = file ? (oldPath && oldPath !== file ? [oldPath, file] : [file]) : [];
+    for (const p of paths) this.git.assertSafePath(p, 'show');
 
-    const firstParent = this.firstParentDiff(hash, ['diff', '--no-color'], file);
+    const firstParent = this.firstParentDiff(hash, ['diff', '--no-color'], paths);
     const { parents, stash } = await this.commitShape(hash);
     if (stash) {
-      return this.showStashDiff(hash, parents, file);
+      return this.showStashDiff(hash, parents, paths);
     }
     // One file, or the whole commit (the overview).
-    const result = await this.commitFileDiff(hash, file, 'content', { parents, firstParent });
+    const result = await this.commitFileDiff(hash, paths, 'content', { parents, firstParent });
     return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
   }
 
@@ -412,14 +425,14 @@ export class GitDiff {
    */
   private async commitFileDiff(
     hash: string,
-    file: string | undefined,
+    paths: string[],
     decode: 'content' | 'binary' = 'content',
     known?: { parents: string[]; firstParent: Promise<string | null> },
   ): Promise<CommitFileDiffResult> {
     this.git.assertSafeRef(hash, 'diff');
-    if (file) this.git.assertSafePath(file, 'diff');
-    const pathspec = file ? ['--', file] : [];
-    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', '--no-color'], file, decode);
+    for (const p of paths) this.git.assertSafePath(p, 'diff');
+    const pathspec = paths.length > 0 ? ['--', ...paths] : [];
+    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', '--no-color'], paths, decode);
     const parents = known?.parents ?? await this.git.commitParents(hash);
 
     if (parents.length === 0) {
@@ -457,7 +470,7 @@ export class GitDiff {
     // so the patch git applies is byte-identical to the file's real content
     // whatever its encoding (UTF-8, EUC-KR, ...). The hunk/line selection only
     // looks at diff structure, which is ASCII.
-    const { raw } = await this.commitFileDiff(hash, file, 'binary');
+    const { raw } = await this.commitFileDiff(hash, [file], 'binary');
     if (!raw.trim()) {
       throw new GitError(`No changes to reverse for ${file} in ${await this.git.shortHash(hash)}`, null, []);
     }
@@ -476,10 +489,10 @@ export class GitDiff {
    * the untracked snapshot (third parent, when present) shown as additions.
    * See {@link commitShape} for why the generic path is wrong.
    */
-  private async showStashDiff(hash: string, parents: string[], file?: string): Promise<DiffData[]> {
+  private async showStashDiff(hash: string, parents: string[], paths: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(parents[0], 'diff');
     const trackedArgs = ['diff', '--no-color', `${parents[0]}..${hash}`];
-    if (file) trackedArgs.push('--', file);
+    if (paths.length > 0) trackedArgs.push('--', ...paths);
     const tracked = await this.attachDiffContent(
       parseDiff(await this.git.exec(trackedArgs, { decode: 'content' })),
       { kind: 'ref', ref: parents[0] },
@@ -487,13 +500,13 @@ export class GitDiff {
     );
 
     // A requested file that lives in the tracked diff needs no untracked lookup.
-    if (file && tracked.length > 0) return tracked;
+    if (paths.length > 0 && tracked.length > 0) return tracked;
 
     let untracked: DiffData[] = [];
     if (parents.length >= 3) {
       this.git.assertSafeRef(parents[2], 'diff');
       const untrackedArgs = ['show', '--no-color', '--format=', parents[2]];
-      if (file) untrackedArgs.push('--', file);
+      if (paths.length > 0) untrackedArgs.push('--', ...paths);
       untracked = await this.attachDiffContent(
         parseDiff(await this.git.exec(untrackedArgs, { decode: 'content' })),
         { kind: 'empty' },
@@ -501,41 +514,47 @@ export class GitDiff {
       );
     }
 
-    if (file) return untracked;
+    if (paths.length > 0) return untracked;
     return [...tracked, ...untracked];
   }
 
-  // 3+ multi-select: union file list + per-commit diff sections. Every union file
-  // has ≥1 section (it's in the union because some selected commit changed it),
-  // so no file is left without a diff. `hashes` is newest-first; sections preserve
-  // that order per file.
-  async multiCommitSections(hashes: string[]): Promise<{
-    files: Array<{ path: string; status: string; oldPath?: string }>;
-    sections: Array<{ file: string; commit: string; diff: DiffData }>;
-  }> {
-    if (hashes.length === 0) throw new GitError('multiCommitSections requires at least one commit', null, []);
+  /**
+   * The changed files of a 3+ commit selection (`hashes` newest first): the
+   * union of their file lists, each with the commits that changed it. Diffs
+   * are read per file when it is opened ({@link multiCommitFileSections}),
+   * like a two-commit compare: reading every commit's whole diff with both
+   * sides' text up front could move hundreds of MB for a large selection.
+   */
+  async multiCommitFiles(hashes: string[]): Promise<MultiCommitFile[]> {
+    if (hashes.length === 0) throw new GitError('multiCommitFiles requires at least one commit', null, []);
     for (const h of hashes) this.git.assertSafeRef(h, 'diff');
-    const perCommit = await Promise.all(
-      hashes.map(async commit => ({ commit, files: await this.showCommitFiles(commit) })),
-    );
-    const files = this.mergeNameStatus(perCommit.map(p => p.files));
-    const perCommitSections = await mapLimit(perCommit, MULTI_COMMIT_CONCURRENCY, async ({ commit, files: cf }) => {
-      const allDiffs = await this.showCommitDiff(commit);          // whole-commit diff
-      const byFile = new Map(allDiffs.map(d => [d.file, d]));
-      const commitSections: Array<{ file: string; commit: string; diff: DiffData }> = [];
-      for (const f of cf) {
-        let d = byFile.get(f.path);
-        if (!d) {
-          // Safety net: a file in the list that the whole-commit diff parse did
-          // not key by the same path. Fetch that file's diff on its own.
-          const perFile = await this.showCommitDiff(commit, f.path);
-          d = perFile[0];
-        }
-        if (d) commitSections.push({ file: f.path, commit, diff: d });
+    const perCommit = await mapLimit(hashes, MULTI_COMMIT_CONCURRENCY, async commit => ({ commit, files: await this.showCommitFiles(commit) }));
+    const merged = this.mergeNameStatus(perCommit.map(p => p.files));
+    const commitsByPath = new Map<string, MultiCommitFile['commits']>();
+    for (const { commit, files } of perCommit) {
+      for (const f of files) {
+        let list = commitsByPath.get(f.path);
+        if (!list) commitsByPath.set(f.path, list = []);
+        list.push(f.oldPath && f.oldPath !== f.path ? { commit, oldPath: f.oldPath } : { commit });
       }
-      return commitSections;
+    }
+    return merged.map(f => ({ ...f, commits: commitsByPath.get(f.path) ?? [] }));
+  }
+
+  /** `file`'s diff in each of `commits` (as {@link multiCommitFiles} listed
+   *  them), in their order; a commit whose diff comes back empty is left out. */
+  async multiCommitFileSections(
+    file: string,
+    commits: MultiCommitFileCommit[],
+  ): Promise<Array<{ commit: string; diff: DiffData }>> {
+    this.git.assertSafePath(file, 'diff');
+    const sections = await mapLimit(commits, MULTI_COMMIT_CONCURRENCY, async ({ commit, oldPath }) => {
+      const diffs = await this.showCommitDiff(commit, file, oldPath);
+      const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
+      // Keyed by the requested path, which the webview looks sections up by.
+      return found ? { commit, diff: { ...found, file } } : null;
     });
-    return { files, sections: perCommitSections.flat() };
+    return sections.filter((s): s is { commit: string; diff: DiffData } => s !== null);
   }
 
   /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */

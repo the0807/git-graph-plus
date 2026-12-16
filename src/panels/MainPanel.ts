@@ -80,7 +80,9 @@ export class MainPanel {
    *  commit-files request and vice versa. getFileDiff and
    *  getUncommittedFileDiff share `fileDiff` because both deliver
    *  `fileDiffData` to the same panel: a newer file selection supersedes an
-   *  older one whether it is committed or not. */
+   *  older one whether it is committed or not. `commitFiles` likewise covers
+   *  every request that fills the details file list: a commit's files, a
+   *  compare and a multi-commit selection. */
   readonly sequences = {
     log: new SequenceGuard(),
     search: new SequenceGuard(),
@@ -88,7 +90,6 @@ export class MainPanel {
     stats: new SequenceGuard(),
     commitFiles: new SequenceGuard(),
     fileDiff: new SequenceGuard(),
-    multiCommitSections: new SequenceGuard(),
   };
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
