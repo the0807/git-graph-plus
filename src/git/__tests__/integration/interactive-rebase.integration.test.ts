@@ -196,6 +196,24 @@ describe('GitService integration — interactive rebase', () => {
     });
   });
 
+  describe('interactiveRebase with a todo git refuses', () => {
+    it('throws and leaves the branch where it was instead of a half-open rebase', async () => {
+      commit(repo.path, 'init');
+      const base = head(repo.path);
+      runGit(repo.path, ['checkout', '-b', 'side']);
+      commit(repo.path, 'side', { 's.txt': 's\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main', { 'm.txt': 'm\n' });
+      runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
+      const tip = head(repo.path);
+      const merge = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+
+      await expect(svc.interactiveRebase(base, [{ action: 'pick', hash: merge, subject: 'merge side' }])).rejects.toThrow();
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(head(repo.path)).toBe(tip);
+    });
+  });
+
   describe('interactiveRebase with rebase.updateRefs', () => {
     it('moves a branch stacked inside the rebased range, as git rebase -i does', async () => {
       commit(repo.path, 'init');
@@ -322,6 +340,22 @@ describe('GitService integration — interactive rebase', () => {
 
       const commits = await svc.getRebaseCommits(null);
       expect(commits.map(c => c.subject)).toEqual(['init', 'a', 'b']);
+    });
+
+    it('leaves merge commits out, keeping the merged branch\'s commits, as git rebase -i does', async () => {
+      commit(repo.path, 'init');
+      const base = head(repo.path);
+      runGit(repo.path, ['checkout', '-b', 'side']);
+      commit(repo.path, 'side', { 's.txt': 's\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main', { 'm.txt': 'm\n' });
+      runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
+
+      const commits = await svc.getRebaseCommits(base);
+      expect(commits.map(c => c.subject).sort()).toEqual(['main', 'side']);
+      await svc.interactiveRebase(base, commits.map(c => ({ action: 'pick', hash: c.hash, subject: c.subject })));
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(runGit(repo.path, ['log', '--format=%s', `${base}..HEAD`]).trim().split('\n').sort()).toEqual(['main', 'side']);
     });
 
     it('returns empty when HEAD is at base', async () => {

@@ -1,6 +1,6 @@
 import { spawn } from 'child_process';
 import { existsSync } from 'fs';
-import { writeFile, unlink, stat } from 'fs/promises';
+import { readFile, writeFile, unlink, stat } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
@@ -1731,16 +1731,28 @@ export class GitService {
         // would surface a redundant error dialog on top of the banner. A timeout
         // or spawn failure (no exit code) is still an error.
         if (!(err instanceof GitError) || err.exitCode === null) throw err;
-        const gitDir = this.gitDir();
-        const paused =
-          existsSync(join(gitDir, 'rebase-merge')) ||
-          existsSync(join(gitDir, 'rebase-apply'));
-        if (!paused) throw err;
+        if (!(await this.rebaseStoppedMidway())) {
+          // git refused the todo before applying anything (e.g. an invalid
+          // line) yet left the rebase open with HEAD on the base: undo that
+          // so the branch and working tree are back as they were.
+          if (existsSync(join(this.gitDir(), 'rebase-merge'))) {
+            await this.exec(['rebase', '--abort']).catch((abortErr: unknown) => this.warn('rebase --abort failed', abortErr));
+          }
+          throw err;
+        }
       }
     } finally {
       // Best effort: a leftover temp file is harmless and may already be gone.
       await unlink(todoFile).catch(() => {});
     }
+  }
+
+  /** Whether an interactive rebase stopped after running at least one todo
+   *  line (an `edit`, a conflict, a failing `exec`): git records each line it
+   *  ran in rebase-merge/done, which stays empty when the todo was refused. */
+  private async rebaseStoppedMidway(): Promise<boolean> {
+    const done = await readFile(join(this.gitDir(), 'rebase-merge', 'done'), 'utf-8').catch(() => '');
+    return done.trim().length > 0;
   }
 
   /**
@@ -1780,6 +1792,9 @@ export class GitService {
       '--decorate=full',
       '--topo-order',
       '--reverse',
+      // `git rebase -i` replays a linear list: merges are dropped (their
+      // branch's commits stay), and a `pick` of a merge is an invalid todo line.
+      '--no-merges',
       base === null ? 'HEAD' : `${base}..HEAD`,
     ];
     const [raw, remoteNames] = await Promise.all([this.exec(args), this.getRemoteNames()]);
