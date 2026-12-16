@@ -12,7 +12,7 @@ const H = vi.hoisted(() => ({
     fireVisibility(visible: boolean): void;
     reveal: ReturnType<typeof vi.fn>;
   }>,
-  providers: [] as Array<{ refresh: ReturnType<typeof vi.fn>; setGitService: ReturnType<typeof vi.fn>; show: ReturnType<typeof vi.fn> }>,
+  providers: [] as Array<{ refresh: ReturnType<typeof vi.fn>; setGitService: ReturnType<typeof vi.fn>; show: ReturnType<typeof vi.fn>; getCurrentItem: () => unknown }>,
   logWarning: vi.fn(),
 }));
 
@@ -42,7 +42,7 @@ function stubProvider() {
     setGitService = vi.fn();
     show = vi.fn();
     prefetch = vi.fn(async () => {});
-    getCurrentItem = () => null;
+    getCurrentItem: () => unknown = () => null;
     dispose() {}
     constructor() { H.providers.push(this); }
   };
@@ -141,6 +141,25 @@ describe('Sidebar', () => {
         sidebar.showPanelData(data, '/repo');
         await vi.advanceTimersByTimeAsync(1000);
         expect(H.providers.every(p => p.refresh.mock.calls.length === 0)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reveals the current branch after a short delay, but not once disposed', async () => {
+      vi.useFakeTimers();
+      try {
+        const item = {};
+        const sidebar = new Sidebar(svc, '/repo');
+        H.providers[0].getCurrentItem = () => item;
+        sidebar.showPanelData(data, '/repo');
+        await vi.advanceTimersByTimeAsync(100);
+        expect(H.views[0].reveal).toHaveBeenCalledWith(item, { select: false, focus: false, expand: true });
+
+        sidebar.showPanelData(data, '/repo');
+        sidebar.dispose();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(H.views[0].reveal).toHaveBeenCalledTimes(1);
       } finally {
         vi.useRealTimers();
       }

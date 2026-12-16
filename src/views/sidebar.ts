@@ -40,6 +40,7 @@ export class Sidebar implements vscode.Disposable {
   private readonly views: SidebarView[];
   private readonly disposables: vscode.Disposable[] = [];
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private revealTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshing = false;
   private refreshQueued = false;
   private repoPath: string;
@@ -140,8 +141,13 @@ export class Sidebar implements vscode.Disposable {
     const currentItem = this.branches.getCurrentItem();
     if (currentItem && this.branchesView.visible) {
       // Small delay so the tree view has processed the data change.
-      setTimeout(() => {
-        this.branchesView.reveal(currentItem, { select: false, focus: false, expand: true }).then(undefined, () => {});
+      if (this.revealTimer) clearTimeout(this.revealTimer);
+      this.revealTimer = setTimeout(() => {
+        this.revealTimer = null;
+        this.branchesView.reveal(currentItem, { select: false, focus: false, expand: true }).then(undefined, () => {
+          // Expected when the tree changed again before the reveal ran (the
+          // item is gone); the next refresh reveals the branch anew.
+        });
       }, 100);
     }
   }
@@ -149,6 +155,8 @@ export class Sidebar implements vscode.Disposable {
   dispose(): void {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = null;
+    if (this.revealTimer) clearTimeout(this.revealTimer);
+    this.revealTimer = null;
     for (const d of this.disposables) d.dispose();
   }
 
