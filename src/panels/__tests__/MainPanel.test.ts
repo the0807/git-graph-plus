@@ -19,6 +19,7 @@ const H = vi.hoisted(() => {
     worktreeList: vi.fn(async () => []),
     bisectStatus: vi.fn(async () => null as string | null),
     merge: vi.fn(async () => {}),
+    deleteBranch: vi.fn(async () => {}),
     fastForwardRef: vi.fn(async () => {}),
     stashPop: vi.fn(async () => {}),
     showCommitDiff: vi.fn(async () => []),
@@ -590,6 +591,13 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(H.git.showCommitFiles).toHaveBeenCalledWith('h1');
     const data = postedOfType('commitDiffData').at(-1)!;
     expect(data.payload!.hash).toBe('h1');
+  });
+
+  it('deletes the source after a squash merge with -D, since git sees it as unmerged', async () => {
+    await dispatch({ type: 'merge', payload: { branch: 'feature', squash: true, deleteSource: true } });
+    expect(H.git.deleteBranch).toHaveBeenCalledWith('feature', true);
+    await dispatch({ type: 'merge', payload: { branch: 'other', deleteSource: true } });
+    expect(H.git.deleteBranch).toHaveBeenLastCalledWith('other', undefined);
   });
 
   it('merge calls GitService.merge then refreshes the whole view', async () => {

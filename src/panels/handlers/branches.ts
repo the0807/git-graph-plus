@@ -164,7 +164,9 @@ export const branchesHandlers = {
     // the merge already succeeded, so surface failures separately.
     if (message.payload.deleteSource) {
       try {
-        await ctx.gitService.deleteBranch(message.payload.branch);
+        // git doesn't record a squash merge as a merge, so `branch -d` would
+        // refuse the branch whose changes were just squashed in.
+        await ctx.gitService.deleteBranch(message.payload.branch, message.payload.squash);
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, errorMessageOf(err)) } });
       }
