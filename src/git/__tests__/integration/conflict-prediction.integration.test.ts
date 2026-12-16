@@ -140,6 +140,20 @@ describe('GitService integration — conflict prediction', () => {
       expect(result.truncated).toBeFalsy();
     });
 
+    it('skips a topic commit whose change main already has, as git rebase does', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      const picked = commit(repo.path, 'topic edit', { 'a.txt': 'x\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      // An unrelated commit first, so the pick is a new commit, not topic's own.
+      commit(repo.path, 'main adds m', { 'm.txt': 'm\n' });
+      runGit(repo.path, ['cherry-pick', picked]);
+      commit(repo.path, 'main edits further', { 'a.txt': 'y\n' });
+
+      const result = await svc.predictRebaseConflicts('topic', 'main');
+      expect(result.hasConflict).toBe(false);
+    });
+
     it('clean rebase reports no conflict', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['checkout', '-b', 'topic']);

@@ -49,17 +49,22 @@ export class ConflictPredictor {
     this.git.assertSafeRef(branch, 'merge-tree');
     this.git.assertSafeRef(onto, 'merge-tree');
 
-    let mergeBase: string;
+    // Unrelated histories have no merge base: probe the two tips as a whole.
     try {
-      mergeBase = (await this.git.exec(['merge-base', onto, branch], { silent: true })).trim();
+      await this.git.exec(['merge-base', onto, branch], { silent: true });
     } catch {
       const r = await this.mergeTreeCheck(onto, branch);
       return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
     }
 
+    // The commits `git rebase` itself replays: merges are dropped (the branch
+    // is linearized) and commits whose patch is already in `onto` are skipped.
     let commitList: string[];
     try {
-      commitList = (await this.git.exec(['log', '--format=%H', '--reverse', `${mergeBase}..${branch}`], { silent: true }))
+      commitList = (await this.git.exec([
+        'log', '--format=%H', '--reverse', '--topo-order', '--no-merges', '--cherry-pick', '--right-only',
+        `${onto}...${branch}`,
+      ], { silent: true }))
         .split('\n').filter(Boolean);
     } catch {
       const r = await this.mergeTreeCheck(onto, branch);
