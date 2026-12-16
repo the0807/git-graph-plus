@@ -2180,9 +2180,10 @@ export class GitService {
 
   async submoduleStatus(): Promise<Array<{ hash: string; path: string; status: string }>> {
     const raw = await this.exec(['submodule', 'status']);
-    if (!raw.trim()) { return []; }
-    return raw.trim().split('\n').filter(Boolean).map(line => {
-      const match = line.match(/^([+ -U])([0-9a-f]+)\s+(\S+)/);
+    // Lines are `<state><sha> <path>[ (<describe>)]`. Not trimmed: a leading
+    // space is the "clean" state. The path may hold spaces.
+    return raw.split('\n').filter(line => line.trim()).map(line => {
+      const match = line.match(/^([+ \-U])([0-9a-f]+) (.+?)(?: \([^()]*\))?$/);
       if (!match) { return { hash: '', path: line.trim(), status: '?' }; }
       return { hash: match[2], path: match[3], status: match[1] === ' ' ? 'clean' : match[1] === '+' ? 'modified' : match[1] === '-' ? 'uninitialized' : 'conflict' };
     });

@@ -20,6 +20,14 @@ describe('GitService.submoduleStatus', () => {
     expect(result[1]).toEqual({ hash: 'abcdef1234', path: 'sub/path', status: 'clean' });
   });
 
+  it('keeps the clean state of the first line and paths with spaces', async () => {
+    mockExec(service, async () => ' abcdef1234 sub dir (heads/main)\n+abcdef1234 other path\n');
+    expect(await service.submoduleStatus()).toEqual([
+      { hash: 'abcdef1234', path: 'sub dir', status: 'clean' },
+      { hash: 'abcdef1234', path: 'other path', status: 'modified' },
+    ]);
+  });
+
   it('parses modified, uninitialized, and conflict states', async () => {
     mockExec(service, async () => [
       '+abcdef1234 sub/a',
