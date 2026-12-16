@@ -245,7 +245,6 @@ export class GitService {
 
   get rootPath(): string { return this.repoPath; }
 
-
   /**
    * The real gitdir. In a submodule or linked worktree `.git` is a file
    * pointing at it, so build gitdir paths from here, not by joining `'.git'`.
@@ -258,14 +257,7 @@ export class GitService {
     return this.activityLog;
   }
 
-  // --- Reflog (see GitReflog) ---
-
-  getReflog(limit?: number, ref?: string): Promise<{ entries: ReflogEntry[]; hasMore: boolean }> { return this.reflog.read(limit, ref); }
-
-  // --- Signatures (see GitSignatures) ---
-
-  getCommitSignature(hash: string): Promise<CommitSignature> { return this.signatures.ofCommit(hash); }
-  getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> { return this.signatures.statuses(hashes); }
+  // --- Running git ---
 
   /** Run one git command in the repo; see {@link ExecOptions}. */
   private exec(args: string[], options?: ExecOptions): Promise<string> {
@@ -290,6 +282,8 @@ export class GitService {
     });
   }
 
+  // --- Refs, read here because the modules share them ---
+
   /**
    * The subset of `refs` that still name a commit, in their order, from one
    * `git cat-file --batch-check`. A graph branch filter can outlive its
@@ -306,17 +300,6 @@ export class GitService {
       return line !== '' && !line.endsWith(' missing') && !line.endsWith(' ambiguous');
     });
   }
-
-  // --- Commit-graph file (see GitCommitGraph) ---
-  ensureCommitGraph(...args: Parameters<GitCommitGraph['ensureCommitGraph']>): ReturnType<GitCommitGraph['ensureCommitGraph']> { return this.commitGraph.ensureCommitGraph(...args); }
-
-  // --- Log (see GitLog) ---
-  log(...args: Parameters<GitLog['log']>): ReturnType<GitLog['log']> { return this.history.log(...args); }
-  uncommittedRow(...args: Parameters<GitLog['uncommittedRow']>): ReturnType<GitLog['uncommittedRow']> { return this.history.uncommittedRow(...args); }
-  logPinnedCommit(...args: Parameters<GitLog['logPinnedCommit']>): ReturnType<GitLog['logPinnedCommit']> { return this.history.logPinnedCommit(...args); }
-  commitRange(...args: Parameters<GitLog['commitRange']>): ReturnType<GitLog['commitRange']> { return this.history.commitRange(...args); }
-  getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
-  searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }
 
   private invalidateRemoteNames(): void {
     GitService.remoteNames.cache.delete(this.repoPath);
@@ -352,10 +335,7 @@ export class GitService {
     }
   }
 
-  /**
-   * Returns raw `git log --graph` output alongside structured commit data.
-   * The graph characters are parsed to determine exact column positions.
-   */
+  /** Local and remote branches, with each local branch's upstream and how far it is ahead/behind. */
   async branches(): Promise<BranchInfo[]> {
     return this.dedupe('branches', async () => {
       // for-each-ref rather than `git branch -a`: the latter also prints the
@@ -445,19 +425,6 @@ export class GitService {
     });
   }
 
-  // --- Diff (see GitDiff) ---
-
-  diff(...args: Parameters<GitDiff['diff']>): ReturnType<GitDiff['diff']> { return this.diffs.diff(...args); }
-  diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
-  diffFiles(...args: Parameters<GitDiff['diffFiles']>): ReturnType<GitDiff['diffFiles']> { return this.diffs.diffFiles(...args); }
-  showCommitFiles(...args: Parameters<GitDiff['showCommitFiles']>): ReturnType<GitDiff['showCommitFiles']> { return this.diffs.showCommitFiles(...args); }
-  getStashDiffEntries(...args: Parameters<GitDiff['getStashDiffEntries']>): ReturnType<GitDiff['getStashDiffEntries']> { return this.diffs.getStashDiffEntries(...args); }
-  showCommitDiff(...args: Parameters<GitDiff['showCommitDiff']>): ReturnType<GitDiff['showCommitDiff']> { return this.diffs.showCommitDiff(...args); }
-  reverseCommitChanges(...args: Parameters<GitDiff['reverseCommitChanges']>): ReturnType<GitDiff['reverseCommitChanges']> { return this.diffs.reverseCommitChanges(...args); }
-  multiCommitFiles(...args: Parameters<GitDiff['multiCommitFiles']>): ReturnType<GitDiff['multiCommitFiles']> { return this.diffs.multiCommitFiles(...args); }
-  multiCommitFileSections(...args: Parameters<GitDiff['multiCommitFileSections']>): ReturnType<GitDiff['multiCommitFileSections']> { return this.diffs.multiCommitFileSections(...args); }
-  diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
-
   // --- Working tree status ---
 
   /**
@@ -502,143 +469,12 @@ export class GitService {
     return { staged, unstaged };
   }
 
-  // --- Conflict prediction (see ConflictPredictor) ---
-
-  predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
-    return this.predictor.predictMerge(ours, theirs, mergeBase);
-  }
-  predictRebaseConflicts(branch: string, onto: string): Promise<ConflictPrediction> {
-    return this.predictor.predictRebase(branch, onto);
-  }
-  predictCherryPickConflicts(commits: string[]): Promise<ConflictPrediction> {
-    return this.predictor.predictCherryPick(commits);
-  }
-
-  // --- Branches and tags (see GitBranches) ---
-  checkout(...args: Parameters<GitBranches['checkout']>): ReturnType<GitBranches['checkout']> { return this.branchOps.checkout(...args); }
-  isRemoteBranch(...args: Parameters<GitBranches['isRemoteBranch']>): ReturnType<GitBranches['isRemoteBranch']> { return this.branchOps.isRemoteBranch(...args); }
-  createBranch(...args: Parameters<GitBranches['createBranch']>): ReturnType<GitBranches['createBranch']> { return this.branchOps.createBranch(...args); }
-  createAndCheckoutBranch(...args: Parameters<GitBranches['createAndCheckoutBranch']>): ReturnType<GitBranches['createAndCheckoutBranch']> { return this.branchOps.createAndCheckoutBranch(...args); }
-  deleteBranch(...args: Parameters<GitBranches['deleteBranch']>): ReturnType<GitBranches['deleteBranch']> { return this.branchOps.deleteBranch(...args); }
-  renameBranch(...args: Parameters<GitBranches['renameBranch']>): ReturnType<GitBranches['renameBranch']> { return this.branchOps.renameBranch(...args); }
-  squashMergeMessage(...args: Parameters<GitBranches['squashMergeMessage']>): ReturnType<GitBranches['squashMergeMessage']> { return this.branchOps.squashMergeMessage(...args); }
-  merge(...args: Parameters<GitBranches['merge']>): ReturnType<GitBranches['merge']> { return this.branchOps.merge(...args); }
-  abortMerge(...args: Parameters<GitBranches['abortMerge']>): ReturnType<GitBranches['abortMerge']> { return this.branchOps.abortMerge(...args); }
-  fastForwardRef(...args: Parameters<GitBranches['fastForwardRef']>): ReturnType<GitBranches['fastForwardRef']> { return this.branchOps.fastForwardRef(...args); }
-  rebase(...args: Parameters<GitBranches['rebase']>): ReturnType<GitBranches['rebase']> { return this.branchOps.rebase(...args); }
-  abortRebase(...args: Parameters<GitBranches['abortRebase']>): ReturnType<GitBranches['abortRebase']> { return this.branchOps.abortRebase(...args); }
-  continueRebase(...args: Parameters<GitBranches['continueRebase']>): ReturnType<GitBranches['continueRebase']> { return this.branchOps.continueRebase(...args); }
-  skipRebase(...args: Parameters<GitBranches['skipRebase']>): ReturnType<GitBranches['skipRebase']> { return this.branchOps.skipRebase(...args); }
-  createTag(...args: Parameters<GitBranches['createTag']>): ReturnType<GitBranches['createTag']> { return this.branchOps.createTag(...args); }
-  deleteTag(...args: Parameters<GitBranches['deleteTag']>): ReturnType<GitBranches['deleteTag']> { return this.branchOps.deleteTag(...args); }
-
-  // --- Remotes (see GitRemotes) ---
-  fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }
-  pull(...args: Parameters<GitRemotes['pull']>): ReturnType<GitRemotes['pull']> { return this.remoteOps.pull(...args); }
-  addRemote(...args: Parameters<GitRemotes['addRemote']>): ReturnType<GitRemotes['addRemote']> { return this.remoteOps.addRemote(...args); }
-  getRemoteUrl(...args: Parameters<GitRemotes['getRemoteUrl']>): ReturnType<GitRemotes['getRemoteUrl']> { return this.remoteOps.getRemoteUrl(...args); }
-  getRemoteWebSourceUrl(...args: Parameters<GitRemotes['getRemoteWebSourceUrl']>): ReturnType<GitRemotes['getRemoteWebSourceUrl']> { return this.remoteOps.getRemoteWebSourceUrl(...args); }
-  removeRemote(...args: Parameters<GitRemotes['removeRemote']>): ReturnType<GitRemotes['removeRemote']> { return this.remoteOps.removeRemote(...args); }
-  setRemoteUrl(...args: Parameters<GitRemotes['setRemoteUrl']>): ReturnType<GitRemotes['setRemoteUrl']> { return this.remoteOps.setRemoteUrl(...args); }
-  setUpstream(...args: Parameters<GitRemotes['setUpstream']>): ReturnType<GitRemotes['setUpstream']> { return this.remoteOps.setUpstream(...args); }
-
-  // --- Push (see GitPush) ---
-
-  push(...args: Parameters<GitPush['push']>): ReturnType<GitPush['push']> { return this.pusher.push(...args); }
-  pushCurrentBranch(...args: Parameters<GitPush['pushCurrentBranch']>): ReturnType<GitPush['pushCurrentBranch']> { return this.pusher.pushCurrentBranch(...args); }
-  pushCommit(...args: Parameters<GitPush['pushCommit']>): ReturnType<GitPush['pushCommit']> { return this.pusher.pushCommit(...args); }
-  publishBranch(...args: Parameters<GitPush['publishBranch']>): ReturnType<GitPush['publishBranch']> { return this.pusher.publishBranch(...args); }
-
-  // --- User identity (see GitUserConfig) ---
-
-  getUserDetails(): Promise<UserDetails> { return this.userConfig.details(); }
-  setUserIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> { return this.userConfig.setIdentity(scope, name, email); }
-  unsetUserIdentity(scope: UserConfigScope): Promise<void> { return this.userConfig.unsetIdentity(scope); }
-
-  /**
-   * Interactive rebase from a todo list (see GitInteractiveRebase). A null
-   * `base` rebases from the root commit; `autostash` stashes tracked local
-   * changes first and reapplies them after (#131).
-   */
-  interactiveRebase(...args: Parameters<GitInteractiveRebase['run']>): ReturnType<GitInteractiveRebase['run']> {
-    return this.interactiveRebaseRunner.run(...args);
-  }
-
-
-  // --- Commits (see GitCommits) ---
-  cherryPick(...args: Parameters<GitCommits['cherryPick']>): ReturnType<GitCommits['cherryPick']> { return this.commitOps.cherryPick(...args); }
-  revert(...args: Parameters<GitCommits['revert']>): ReturnType<GitCommits['revert']> { return this.commitOps.revert(...args); }
-  commitFixup(...args: Parameters<GitCommits['commitFixup']>): ReturnType<GitCommits['commitFixup']> { return this.commitOps.commitFixup(...args); }
-  commitSquash(...args: Parameters<GitCommits['commitSquash']>): ReturnType<GitCommits['commitSquash']> { return this.commitOps.commitSquash(...args); }
-  commitAmendFixup(...args: Parameters<GitCommits['commitAmendFixup']>): ReturnType<GitCommits['commitAmendFixup']> { return this.commitOps.commitAmendFixup(...args); }
-  amendCommit(...args: Parameters<GitCommits['amendCommit']>): ReturnType<GitCommits['amendCommit']> { return this.commitOps.amendCommit(...args); }
-  resetImpact(...args: Parameters<GitCommits['resetImpact']>): ReturnType<GitCommits['resetImpact']> { return this.commitOps.resetImpact(...args); }
-  reset(...args: Parameters<GitCommits['reset']>): ReturnType<GitCommits['reset']> { return this.commitOps.reset(...args); }
-  stageFile(...args: Parameters<GitCommits['stageFile']>): ReturnType<GitCommits['stageFile']> { return this.commitOps.stageFile(...args); }
-  formatPatch(...args: Parameters<GitCommits['formatPatch']>): ReturnType<GitCommits['formatPatch']> { return this.commitOps.formatPatch(...args); }
-  private commitParents(...args: Parameters<GitCommits['commitParents']>): ReturnType<GitCommits['commitParents']> { return this.commitOps.commitParents(...args); }
-
-  // --- Operation in progress (see GitOperation) ---
-
-  getConflictFiles(): Promise<string[]> { return this.operation.conflictFiles(); }
-  getOperationState(): Promise<{ type: OperationType | null }> { return this.operation.state(); }
-  continueOperation(): Promise<void> { return this.operation.continue(); }
-  abortOperation(): Promise<void> { return this.operation.abort(); }
-
-  // --- Stash (see GitStash) ---
-
-  stashSave(...args: Parameters<GitStash['save']>): ReturnType<GitStash['save']> { return this.stash.save(...args); }
-  /** The commit at stash@{0}, or null without stashes. */
-  stashTop(): Promise<string | null> { return this.stash.top(); }
-  stashBranch(name: string, index: number): Promise<void> { return this.stash.branch(name, index); }
-  stashApply(index: number): Promise<void> { return this.stash.apply(index); }
-  stashPop(index: number): Promise<void> { return this.stash.pop(index); }
-  stashDrop(index: number): Promise<void> { return this.stash.drop(index); }
-  stashRestoreFiles(index: number, paths: string[]): Promise<void> { return this.stash.restoreFiles(index, paths); }
-
-  // --- Bisect (see GitBisect) ---
-
-  bisectStart(bad?: string, good?: string): Promise<string> { return this.bisect.start(bad, good); }
-  bisectGood(ref?: string): Promise<string> { return this.bisect.mark('good', ref); }
-  bisectBad(ref?: string): Promise<string> { return this.bisect.mark('bad', ref); }
-  bisectSkip(): Promise<string> { return this.exec(['bisect', 'skip']); }
-  bisectReset(): Promise<string> { return this.exec(['bisect', 'reset']); }
-  bisectLog(): Promise<string> { return this.exec(['bisect', 'log']); }
-  bisectStatus(): Promise<string | null> { return this.bisect.status(); }
-
-  // --- Submodules (see GitSubmodules) ---
-  submoduleStatus(...args: Parameters<GitSubmodules['submoduleStatus']>): ReturnType<GitSubmodules['submoduleStatus']> { return this.submodules.submoduleStatus(...args); }
-  submoduleUpdate(...args: Parameters<GitSubmodules['submoduleUpdate']>): ReturnType<GitSubmodules['submoduleUpdate']> { return this.submodules.submoduleUpdate(...args); }
-
-  // --- Git LFS (see GitLfs) ---
-
-  lfsLsFiles(): Promise<Array<{ oid: string; path: string }>> { return this.lfs.lsFiles(); }
-  lfsLock(file: string): Promise<string> { return this.lfs.lock(file); }
-  lfsUnlock(file: string, force?: boolean): Promise<string> { return this.lfs.unlock(file, force); }
-  resetLfsLocksBackoff(): void { this.lfs.resetLocksBackoff(); }
-  lfsLocks(): Promise<Array<{ path: string; owner: string; id: string }>> { return this.lfs.locks(); }
-
-  // --- Statistics ---
+  // --- Statistics and hash abbreviation ---
 
   /** Commits per author and per author-local weekday/hour, from one walk of all refs. */
   async stats(): Promise<RepoStats> {
     return aggregateStats(await this.exec(['log', ...HISTORY_REFS, '--no-merges', '--format=%aN%x00%aE%x00%aI']));
   }
-
-  // --- Git Flow (see GitFlow) ---
-
-  flowInit(options: FlowConfig): Promise<string> { return this.flow.init(options); }
-  /** Start a flow branch: a feature name, or a release/hotfix version. */
-  flowStart(type: FlowType, name: string): Promise<string> { return this.flow.start(type, name); }
-  flowFinish(type: FlowType, name: string): Promise<string> { return this.flow.finish(type, name); }
-  getFlowBranches(): Promise<FlowBranches> { return this.flow.branches(); }
-  flowStatus(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> { return this.flow.status(); }
-
-  // --- Worktrees (see GitWorktrees) ---
-  worktreeList(...args: Parameters<GitWorktrees['worktreeList']>): ReturnType<GitWorktrees['worktreeList']> { return this.worktrees.worktreeList(...args); }
-  worktreeAdd(...args: Parameters<GitWorktrees['worktreeAdd']>): ReturnType<GitWorktrees['worktreeAdd']> { return this.worktrees.worktreeAdd(...args); }
-  worktreeRemove(...args: Parameters<GitWorktrees['worktreeRemove']>): ReturnType<GitWorktrees['worktreeRemove']> { return this.worktrees.worktreeRemove(...args); }
-  worktreePrune(...args: Parameters<GitWorktrees['worktreePrune']>): ReturnType<GitWorktrees['worktreePrune']> { return this.worktrees.worktreePrune(...args); }
 
   private abbrevLength: Promise<number> | null = null;
 
@@ -659,8 +495,35 @@ export class GitService {
     return hash.slice(0, await this.abbrevLength);
   }
 
-  // --- External diff tool (see GitDifftool) ---
-  openExternalDiff(...args: Parameters<GitDifftool['openExternalDiff']>): ReturnType<GitDifftool['openExternalDiff']> { return this.difftool.openExternalDiff(...args); }
+  // --- Log (see GitLog) ---
+  log(...args: Parameters<GitLog['log']>): ReturnType<GitLog['log']> { return this.history.log(...args); }
+  uncommittedRow(...args: Parameters<GitLog['uncommittedRow']>): ReturnType<GitLog['uncommittedRow']> { return this.history.uncommittedRow(...args); }
+  logPinnedCommit(...args: Parameters<GitLog['logPinnedCommit']>): ReturnType<GitLog['logPinnedCommit']> { return this.history.logPinnedCommit(...args); }
+  commitRange(...args: Parameters<GitLog['commitRange']>): ReturnType<GitLog['commitRange']> { return this.history.commitRange(...args); }
+  getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
+  searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }
+
+  // --- Commit-graph file (see GitCommitGraph) ---
+  ensureCommitGraph(...args: Parameters<GitCommitGraph['ensureCommitGraph']>): ReturnType<GitCommitGraph['ensureCommitGraph']> { return this.commitGraph.ensureCommitGraph(...args); }
+
+  // --- Reflog (see GitReflog) ---
+  getReflog(limit?: number, ref?: string): Promise<{ entries: ReflogEntry[]; hasMore: boolean }> { return this.reflog.read(limit, ref); }
+
+  // --- Signatures (see GitSignatures) ---
+  getCommitSignature(hash: string): Promise<CommitSignature> { return this.signatures.ofCommit(hash); }
+  getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> { return this.signatures.statuses(hashes); }
+
+  // --- Diff (see GitDiff) ---
+  diff(...args: Parameters<GitDiff['diff']>): ReturnType<GitDiff['diff']> { return this.diffs.diff(...args); }
+  diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
+  diffFiles(...args: Parameters<GitDiff['diffFiles']>): ReturnType<GitDiff['diffFiles']> { return this.diffs.diffFiles(...args); }
+  showCommitFiles(...args: Parameters<GitDiff['showCommitFiles']>): ReturnType<GitDiff['showCommitFiles']> { return this.diffs.showCommitFiles(...args); }
+  getStashDiffEntries(...args: Parameters<GitDiff['getStashDiffEntries']>): ReturnType<GitDiff['getStashDiffEntries']> { return this.diffs.getStashDiffEntries(...args); }
+  showCommitDiff(...args: Parameters<GitDiff['showCommitDiff']>): ReturnType<GitDiff['showCommitDiff']> { return this.diffs.showCommitDiff(...args); }
+  reverseCommitChanges(...args: Parameters<GitDiff['reverseCommitChanges']>): ReturnType<GitDiff['reverseCommitChanges']> { return this.diffs.reverseCommitChanges(...args); }
+  multiCommitFiles(...args: Parameters<GitDiff['multiCommitFiles']>): ReturnType<GitDiff['multiCommitFiles']> { return this.diffs.multiCommitFiles(...args); }
+  multiCommitFileSections(...args: Parameters<GitDiff['multiCommitFileSections']>): ReturnType<GitDiff['multiCommitFileSections']> { return this.diffs.multiCommitFileSections(...args); }
+  diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
 
   // --- Objects at refs (see GitObjects) ---
   resolveDiffBaseRef(...args: Parameters<GitObjects['resolveDiffBaseRef']>): ReturnType<GitObjects['resolveDiffBaseRef']> { return this.objects.resolveDiffBaseRef(...args); }
@@ -668,8 +531,76 @@ export class GitService {
   fileExistsAtRef(...args: Parameters<GitObjects['fileExistsAtRef']>): ReturnType<GitObjects['fileExistsAtRef']> { return this.objects.fileExistsAtRef(...args); }
   getImageBase64(...args: Parameters<GitObjects['getImageBase64']>): ReturnType<GitObjects['getImageBase64']> { return this.objects.getImageBase64(...args); }
 
-  // --- Remote tags and branches (see GitPush) ---
+  // --- External diff tool (see GitDifftool) ---
+  openExternalDiff(...args: Parameters<GitDifftool['openExternalDiff']>): ReturnType<GitDifftool['openExternalDiff']> { return this.difftool.openExternalDiff(...args); }
 
+  // --- Branches and tags (see GitBranches) ---
+  checkout(...args: Parameters<GitBranches['checkout']>): ReturnType<GitBranches['checkout']> { return this.branchOps.checkout(...args); }
+  isRemoteBranch(...args: Parameters<GitBranches['isRemoteBranch']>): ReturnType<GitBranches['isRemoteBranch']> { return this.branchOps.isRemoteBranch(...args); }
+  createBranch(...args: Parameters<GitBranches['createBranch']>): ReturnType<GitBranches['createBranch']> { return this.branchOps.createBranch(...args); }
+  createAndCheckoutBranch(...args: Parameters<GitBranches['createAndCheckoutBranch']>): ReturnType<GitBranches['createAndCheckoutBranch']> { return this.branchOps.createAndCheckoutBranch(...args); }
+  deleteBranch(...args: Parameters<GitBranches['deleteBranch']>): ReturnType<GitBranches['deleteBranch']> { return this.branchOps.deleteBranch(...args); }
+  renameBranch(...args: Parameters<GitBranches['renameBranch']>): ReturnType<GitBranches['renameBranch']> { return this.branchOps.renameBranch(...args); }
+  squashMergeMessage(...args: Parameters<GitBranches['squashMergeMessage']>): ReturnType<GitBranches['squashMergeMessage']> { return this.branchOps.squashMergeMessage(...args); }
+  merge(...args: Parameters<GitBranches['merge']>): ReturnType<GitBranches['merge']> { return this.branchOps.merge(...args); }
+  abortMerge(...args: Parameters<GitBranches['abortMerge']>): ReturnType<GitBranches['abortMerge']> { return this.branchOps.abortMerge(...args); }
+  fastForwardRef(...args: Parameters<GitBranches['fastForwardRef']>): ReturnType<GitBranches['fastForwardRef']> { return this.branchOps.fastForwardRef(...args); }
+  rebase(...args: Parameters<GitBranches['rebase']>): ReturnType<GitBranches['rebase']> { return this.branchOps.rebase(...args); }
+  abortRebase(...args: Parameters<GitBranches['abortRebase']>): ReturnType<GitBranches['abortRebase']> { return this.branchOps.abortRebase(...args); }
+  continueRebase(...args: Parameters<GitBranches['continueRebase']>): ReturnType<GitBranches['continueRebase']> { return this.branchOps.continueRebase(...args); }
+  skipRebase(...args: Parameters<GitBranches['skipRebase']>): ReturnType<GitBranches['skipRebase']> { return this.branchOps.skipRebase(...args); }
+  createTag(...args: Parameters<GitBranches['createTag']>): ReturnType<GitBranches['createTag']> { return this.branchOps.createTag(...args); }
+  deleteTag(...args: Parameters<GitBranches['deleteTag']>): ReturnType<GitBranches['deleteTag']> { return this.branchOps.deleteTag(...args); }
+
+  // --- Commits (see GitCommits) ---
+  cherryPick(...args: Parameters<GitCommits['cherryPick']>): ReturnType<GitCommits['cherryPick']> { return this.commitOps.cherryPick(...args); }
+  revert(...args: Parameters<GitCommits['revert']>): ReturnType<GitCommits['revert']> { return this.commitOps.revert(...args); }
+  commitFixup(...args: Parameters<GitCommits['commitFixup']>): ReturnType<GitCommits['commitFixup']> { return this.commitOps.commitFixup(...args); }
+  commitSquash(...args: Parameters<GitCommits['commitSquash']>): ReturnType<GitCommits['commitSquash']> { return this.commitOps.commitSquash(...args); }
+  commitAmendFixup(...args: Parameters<GitCommits['commitAmendFixup']>): ReturnType<GitCommits['commitAmendFixup']> { return this.commitOps.commitAmendFixup(...args); }
+  amendCommit(...args: Parameters<GitCommits['amendCommit']>): ReturnType<GitCommits['amendCommit']> { return this.commitOps.amendCommit(...args); }
+  resetImpact(...args: Parameters<GitCommits['resetImpact']>): ReturnType<GitCommits['resetImpact']> { return this.commitOps.resetImpact(...args); }
+  reset(...args: Parameters<GitCommits['reset']>): ReturnType<GitCommits['reset']> { return this.commitOps.reset(...args); }
+  stageFile(...args: Parameters<GitCommits['stageFile']>): ReturnType<GitCommits['stageFile']> { return this.commitOps.stageFile(...args); }
+  formatPatch(...args: Parameters<GitCommits['formatPatch']>): ReturnType<GitCommits['formatPatch']> { return this.commitOps.formatPatch(...args); }
+  private commitParents(...args: Parameters<GitCommits['commitParents']>): ReturnType<GitCommits['commitParents']> { return this.commitOps.commitParents(...args); }
+
+  // --- Operation in progress (see GitOperation) ---
+  getConflictFiles(): Promise<string[]> { return this.operation.conflictFiles(); }
+  getOperationState(): Promise<{ type: OperationType | null }> { return this.operation.state(); }
+  continueOperation(): Promise<void> { return this.operation.continue(); }
+  abortOperation(): Promise<void> { return this.operation.abort(); }
+
+  // --- Interactive rebase (see GitInteractiveRebase) ---
+  /** A null `base` rebases from the root commit; `autostash` stashes tracked
+   *  local changes first and reapplies them after (#131). */
+  interactiveRebase(...args: Parameters<GitInteractiveRebase['run']>): ReturnType<GitInteractiveRebase['run']> { return this.interactiveRebaseRunner.run(...args); }
+
+  // --- Stash (see GitStash) ---
+  stashSave(...args: Parameters<GitStash['save']>): ReturnType<GitStash['save']> { return this.stash.save(...args); }
+  /** The commit at stash@{0}, or null without stashes. */
+  stashTop(): Promise<string | null> { return this.stash.top(); }
+  stashBranch(name: string, index: number): Promise<void> { return this.stash.branch(name, index); }
+  stashApply(index: number): Promise<void> { return this.stash.apply(index); }
+  stashPop(index: number): Promise<void> { return this.stash.pop(index); }
+  stashDrop(index: number): Promise<void> { return this.stash.drop(index); }
+  stashRestoreFiles(index: number, paths: string[]): Promise<void> { return this.stash.restoreFiles(index, paths); }
+
+  // --- Remotes (see GitRemotes) ---
+  fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }
+  pull(...args: Parameters<GitRemotes['pull']>): ReturnType<GitRemotes['pull']> { return this.remoteOps.pull(...args); }
+  addRemote(...args: Parameters<GitRemotes['addRemote']>): ReturnType<GitRemotes['addRemote']> { return this.remoteOps.addRemote(...args); }
+  getRemoteUrl(...args: Parameters<GitRemotes['getRemoteUrl']>): ReturnType<GitRemotes['getRemoteUrl']> { return this.remoteOps.getRemoteUrl(...args); }
+  getRemoteWebSourceUrl(...args: Parameters<GitRemotes['getRemoteWebSourceUrl']>): ReturnType<GitRemotes['getRemoteWebSourceUrl']> { return this.remoteOps.getRemoteWebSourceUrl(...args); }
+  removeRemote(...args: Parameters<GitRemotes['removeRemote']>): ReturnType<GitRemotes['removeRemote']> { return this.remoteOps.removeRemote(...args); }
+  setRemoteUrl(...args: Parameters<GitRemotes['setRemoteUrl']>): ReturnType<GitRemotes['setRemoteUrl']> { return this.remoteOps.setRemoteUrl(...args); }
+  setUpstream(...args: Parameters<GitRemotes['setUpstream']>): ReturnType<GitRemotes['setUpstream']> { return this.remoteOps.setUpstream(...args); }
+
+  // --- Push, remote tags and remote branch deletes (see GitPush) ---
+  push(...args: Parameters<GitPush['push']>): ReturnType<GitPush['push']> { return this.pusher.push(...args); }
+  pushCurrentBranch(...args: Parameters<GitPush['pushCurrentBranch']>): ReturnType<GitPush['pushCurrentBranch']> { return this.pusher.pushCurrentBranch(...args); }
+  pushCommit(...args: Parameters<GitPush['pushCommit']>): ReturnType<GitPush['pushCommit']> { return this.pusher.pushCommit(...args); }
+  publishBranch(...args: Parameters<GitPush['publishBranch']>): ReturnType<GitPush['publishBranch']> { return this.pusher.publishBranch(...args); }
   pushTag(name: string, remote?: string): Promise<string> { return this.pusher.pushTag(name, remote); }
   pushTagToAllRemotes(name: string): Promise<void> { return this.pusher.pushTagToAllRemotes(name); }
   pushAllTags(remote?: string): Promise<string> { return this.pusher.pushAllTags(remote); }
@@ -677,4 +608,53 @@ export class GitService {
   deleteRemoteTag(name: string, remote?: string): Promise<string> { return this.pusher.deleteRemoteTag(name, remote); }
   deleteTagFromAllRemotes(name: string): Promise<void> { return this.pusher.deleteTagFromAllRemotes(name); }
 
+  // --- Conflict prediction (see ConflictPredictor) ---
+  predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
+    return this.predictor.predictMerge(ours, theirs, mergeBase);
+  }
+  predictRebaseConflicts(branch: string, onto: string): Promise<ConflictPrediction> {
+    return this.predictor.predictRebase(branch, onto);
+  }
+  predictCherryPickConflicts(commits: string[]): Promise<ConflictPrediction> {
+    return this.predictor.predictCherryPick(commits);
+  }
+
+  // --- Bisect (see GitBisect) ---
+  bisectStart(bad?: string, good?: string): Promise<string> { return this.bisect.start(bad, good); }
+  bisectGood(ref?: string): Promise<string> { return this.bisect.mark('good', ref); }
+  bisectBad(ref?: string): Promise<string> { return this.bisect.mark('bad', ref); }
+  bisectSkip(): Promise<string> { return this.exec(['bisect', 'skip']); }
+  bisectReset(): Promise<string> { return this.exec(['bisect', 'reset']); }
+  bisectLog(): Promise<string> { return this.exec(['bisect', 'log']); }
+  bisectStatus(): Promise<string | null> { return this.bisect.status(); }
+
+  // --- Worktrees (see GitWorktrees) ---
+  worktreeList(...args: Parameters<GitWorktrees['worktreeList']>): ReturnType<GitWorktrees['worktreeList']> { return this.worktrees.worktreeList(...args); }
+  worktreeAdd(...args: Parameters<GitWorktrees['worktreeAdd']>): ReturnType<GitWorktrees['worktreeAdd']> { return this.worktrees.worktreeAdd(...args); }
+  worktreeRemove(...args: Parameters<GitWorktrees['worktreeRemove']>): ReturnType<GitWorktrees['worktreeRemove']> { return this.worktrees.worktreeRemove(...args); }
+  worktreePrune(...args: Parameters<GitWorktrees['worktreePrune']>): ReturnType<GitWorktrees['worktreePrune']> { return this.worktrees.worktreePrune(...args); }
+
+  // --- Submodules (see GitSubmodules) ---
+  submoduleStatus(...args: Parameters<GitSubmodules['submoduleStatus']>): ReturnType<GitSubmodules['submoduleStatus']> { return this.submodules.submoduleStatus(...args); }
+  submoduleUpdate(...args: Parameters<GitSubmodules['submoduleUpdate']>): ReturnType<GitSubmodules['submoduleUpdate']> { return this.submodules.submoduleUpdate(...args); }
+
+  // --- Git LFS (see GitLfs) ---
+  lfsLsFiles(): Promise<Array<{ oid: string; path: string }>> { return this.lfs.lsFiles(); }
+  lfsLock(file: string): Promise<string> { return this.lfs.lock(file); }
+  lfsUnlock(file: string, force?: boolean): Promise<string> { return this.lfs.unlock(file, force); }
+  resetLfsLocksBackoff(): void { this.lfs.resetLocksBackoff(); }
+  lfsLocks(): Promise<Array<{ path: string; owner: string; id: string }>> { return this.lfs.locks(); }
+
+  // --- Git Flow (see GitFlow) ---
+  flowInit(options: FlowConfig): Promise<string> { return this.flow.init(options); }
+  /** Start a flow branch: a feature name, or a release/hotfix version. */
+  flowStart(type: FlowType, name: string): Promise<string> { return this.flow.start(type, name); }
+  flowFinish(type: FlowType, name: string): Promise<string> { return this.flow.finish(type, name); }
+  getFlowBranches(): Promise<FlowBranches> { return this.flow.branches(); }
+  flowStatus(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> { return this.flow.status(); }
+
+  // --- User identity (see GitUserConfig) ---
+  getUserDetails(): Promise<UserDetails> { return this.userConfig.details(); }
+  setUserIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> { return this.userConfig.setIdentity(scope, name, email); }
+  unsetUserIdentity(scope: UserConfigScope): Promise<void> { return this.userConfig.unsetIdentity(scope); }
 }
