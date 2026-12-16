@@ -1,0 +1,58 @@
+import { describe, it, expect } from 'vitest';
+import { moveTodo, squashGroupMessage, squashRoles, syncSquashMessages, type TodoAction, type TodoEntry } from '../rebase-todos';
+
+const todo = (hash: string, action: TodoAction = 'pick', over: Partial<TodoEntry> = {}): TodoEntry =>
+  ({ hash, action, subject: `s-${hash}`, body: '', ...over });
+
+describe('squashRoles', () => {
+  it('marks the target a squash or fixup folds into', () => {
+    expect(squashRoles([todo('a'), todo('b', 'squash'), todo('c', 'fixup'), todo('d')]))
+      .toEqual(['squash-target', 'squash-member', 'squash-member', 'none']);
+  });
+});
+
+describe('squashGroupMessage', () => {
+  it('appends squash messages and drops fixups', () => {
+    const todos = [todo('a', 'pick', { body: 'body' }), todo('b', 'fixup'), todo('c', 'squash'), todo('d')];
+    expect(squashGroupMessage(todos, 0)).toBe('s-a\n\nbody\n\ns-c');
+  });
+
+  it('lets an amend! replace everything before it', () => {
+    const todos = [todo('a'), todo('b', 'squash'), todo('c', 'fixup', { amendMessage: 'new' }), todo('d', 'squash')];
+    expect(squashGroupMessage(todos, 0)).toBe('new\n\ns-d');
+  });
+});
+
+describe('syncSquashMessages', () => {
+  it('fills the target, clears members and rows not reworded', () => {
+    const todos = [todo('a'), todo('b', 'squash', { newMessage: 'x' }), todo('c', 'pick', { newMessage: 'stale' }), todo('d', 'reword', { newMessage: 'kept' })];
+    syncSquashMessages(todos, {});
+    expect(todos.map(t => t.newMessage)).toEqual(['s-a\n\ns-b', undefined, undefined, 'kept']);
+  });
+
+  it('keeps an edited message until the group changes, even after a reorder', () => {
+    const prints: Record<string, string> = {};
+    let todos = [todo('z'), todo('a'), todo('b', 'squash')];
+    syncSquashMessages(todos, prints);
+    todos[1].newMessage = 'edited';
+    todos = moveTodo(todos, 0, 2);
+    syncSquashMessages(todos, prints);
+    expect(todos[0].newMessage).toBe('edited');
+    todos[1] = { ...todos[1], action: 'fixup' };
+    syncSquashMessages(todos, prints);
+    expect(todos[0].newMessage).toBe('s-a');
+  });
+});
+
+describe('moveTodo', () => {
+  it('moves a row without touching the input', () => {
+    const todos = [todo('a'), todo('b'), todo('c')];
+    expect(moveTodo(todos, 2, 0).map(t => t.hash)).toEqual(['c', 'a', 'b']);
+    expect(todos.map(t => t.hash)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('turns a squash moved to the top into a pick', () => {
+    const moved = moveTodo([todo('a'), todo('b', 'squash', { newMessage: 'm' })], 1, 0);
+    expect(moved[0]).toMatchObject({ hash: 'b', action: 'pick', newMessage: undefined });
+  });
+});

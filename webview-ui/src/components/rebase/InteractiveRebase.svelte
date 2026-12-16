@@ -13,6 +13,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { applyAutosquash, hasAutosquashTargets } from '../../lib/autosquash';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
+  import { fullMessage, moveTodo, squashRoles, syncSquashMessages, type TodoEntry } from '../../lib/rebase-todos';
 
   interface Props {
     /** null = rebase from the root commit (`git rebase -i --root`). */
@@ -25,20 +26,6 @@
   let { base, branchName = 'HEAD', onClose }: Props = $props();
 
   const vscode = getVsCodeApi();
-
-  interface TodoEntry {
-    action: 'pick' | 'squash' | 'fixup' | 'reword' | 'edit' | 'drop';
-    hash: string;
-    subject: string;
-    body: string;
-    author?: string;
-    authorEmail?: string;
-    /** Author date (ISO string). */
-    date?: string;
-    newMessage?: string;
-    /** From an `amend!` commit: replaces the group's message (git `fixup -C`). */
-    amendMessage?: string;
-  }
 
   let todos = $state<TodoEntry[]>([]);
   let initialOrder = $state<string[]>([]);
@@ -101,12 +88,7 @@
       : originalTodos.map(t => ({ ...t }));
   }
 
-  const squashGroups = $derived(todos.map((todo, i) => {
-    const isSquashLike = (entry?: TodoEntry) => entry?.action === 'squash' || entry?.action === 'fixup';
-    if (isSquashLike(todo)) return 'squash-member';
-    if (isSquashLike(todos[i + 1])) return 'squash-target';
-    return 'none';
-  }));
+  const squashGroups = $derived(squashRoles(todos));
 
   function autoresize(node: HTMLTextAreaElement) {
     function resize() {
@@ -129,39 +111,6 @@
     };
   }
 
-  function fullMessage(todo: TodoEntry): string {
-    return todo.body ? `${todo.subject}\n\n${todo.body}` : todo.subject;
-  }
-
-  function squashGroupMessage(startIndex: number): string {
-    let parts: string[] = [];
-    let i = startIndex;
-    parts.push(fullMessage(todos[i]));
-    i++;
-    while (i < todos.length && (todos[i].action === 'squash' || todos[i].action === 'fixup')) {
-      if (todos[i].action === 'squash') {
-        parts.push(fullMessage(todos[i]));
-      } else if (todos[i].amendMessage) {
-        // amend! (git `fixup -C`): its message replaces everything so far.
-        parts = [todos[i].amendMessage!];
-      }
-      i++;
-    }
-    return parts.join('\n\n');
-  }
-
-  /** Fingerprint of a squash group — changes when members or their actions change. */
-  function squashFingerprint(startIndex: number): string {
-    let i = startIndex;
-    let fp = todos[i].hash;
-    i++;
-    while (i < todos.length && (todos[i].action === 'squash' || todos[i].action === 'fixup')) {
-      fp += '|' + todos[i].hash + ':' + todos[i].action;
-      i++;
-    }
-    return fp;
-  }
-
   // Keyed by the squash-target's commit hash, not its list index: a drag
   // reorder moves a group to a different index, and an index-keyed map would
   // then compare against whatever group used to sit there and wrongly "reset"
@@ -177,35 +126,7 @@
     // would re-trigger this same effect (read→write→read) and, when the whole
     // list is replaced on an autosquash toggle, spin into an update-depth loop
     // that wedges the component (only native controls keep working).
-    untrack(() => {
-      let i = 0;
-      while (i < todos.length) {
-        const todo = todos[i];
-        const role = squashGroups[i];
-        if (role === 'squash-target') {
-          const fp = squashFingerprint(i);
-          if (groupPrints[todo.hash] !== fp) {
-            // Group composition changed — reset to new combined message
-            groupPrints[todo.hash] = fp;
-            todos[i].newMessage = squashGroupMessage(i);
-          } else if (todo.newMessage === undefined) {
-            // First time — initialize
-            todos[i].newMessage = squashGroupMessage(i);
-          }
-          // Clear message on squash members
-          i++;
-          while (i < todos.length && (todos[i].action === 'squash' || todos[i].action === 'fixup')) {
-            todos[i].newMessage = undefined;
-            i++;
-          }
-          continue;
-        }
-        if (todo.action !== 'reword' && todo.newMessage !== undefined) {
-          todos[i].newMessage = undefined;
-        }
-        i++;
-      }
-    });
+    untrack(() => { syncSquashMessages(todos, groupPrints); });
   });
 
   onMount(() => {
@@ -265,18 +186,12 @@
 
   function moveUp(index: number) {
     if (index <= 0) return;
-    const item = todos.splice(index, 1)[0];
-    todos.splice(index - 1, 0, item);
-    todos = [...todos];
-    guardFirstItem();
+    todos = moveTodo(todos, index, index - 1);
   }
 
   function moveDown(index: number) {
     if (index >= todos.length - 1) return;
-    const item = todos.splice(index, 1)[0];
-    todos.splice(index + 1, 0, item);
-    todos = [...todos];
-    guardFirstItem();
+    todos = moveTodo(todos, index, index + 1);
   }
 
   // The selection follows the dragged row, as it does for Shift+↑/↓.
@@ -288,23 +203,13 @@
   function handleDragOver(e: DragEvent, index: number) {
     e.preventDefault();
     if (dragIndex === null || dragIndex === index) return;
-    const item = todos.splice(dragIndex, 1)[0];
-    todos.splice(index, 0, item);
-    todos = [...todos];
+    todos = moveTodo(todos, dragIndex, index);
     dragIndex = index;
     selectedIndex = index;
-    guardFirstItem();
   }
 
   function handleDragEnd() {
     dragIndex = null;
-  }
-
-  function guardFirstItem() {
-    const first = todos[0];
-    if (first && (first.action === 'squash' || first.action === 'fixup')) {
-      todos[0] = { ...first, action: 'pick', newMessage: undefined };
-    }
   }
 
   async function execute() {
