@@ -181,8 +181,8 @@ export function activate(context: vscode.ExtensionContext) {
   // (with a smarter partial-refresh path). When the panel is open, calling
   // postRefresh() here just duplicated that panel watcher's graph refresh;
   // when it's closed there's no panel to refresh. So this only refreshes the
-  // sidebar. (The sidebar refresh shares one debounce timer with the panel
-  // watcher's onSidebarRefresh, so they coalesce rather than double up.)
+  // sidebar. (After a full refresh the panel hands the sidebar the refs it
+  // read, through onSidebarRefresh, so no second set of git calls runs.)
   // The sidebar shows refs only, so it skips the working tree and index:
   // a save used to re-list branches, tags, remotes and stashes.
   const createFileWatcher = (repoPath: string): FileWatcher => {
@@ -254,7 +254,7 @@ export function activate(context: vscode.ExtensionContext) {
     sidebar.scheduleRefresh();
   }
 
-  MainPanel.onSidebarRefresh = sidebar.scheduleRefresh;
+  MainPanel.onSidebarRefresh = sidebar.showPanelData;
   MainPanel.onRepoChange = switchToRepo;
 
   /** Open the graph, for the repo of the Source Control view it ran from if any. */

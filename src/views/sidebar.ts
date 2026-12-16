@@ -7,11 +7,15 @@ import { TagsViewProvider } from './tags-view';
 import { StashesViewProvider } from './stashes-view';
 import { WorktreesViewProvider } from './worktrees-view';
 import { runInBackground } from '../utils/background';
+import { samePath } from '../utils/path';
+import type { BranchData } from '../git/types';
 
 interface SidebarProvider extends vscode.Disposable {
   setGitService(gitService: GitService): void;
   prefetch(): Promise<void>;
   refresh(): Promise<void>;
+  /** Show the graph panel's freshly read refs, without asking git again. */
+  show(data: BranchData): void;
 }
 
 interface SidebarView {
@@ -38,8 +42,10 @@ export class Sidebar implements vscode.Disposable {
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshing = false;
   private refreshQueued = false;
+  private repoPath: string;
 
   constructor(gitService: GitService, repoPath: string) {
+    this.repoPath = repoPath;
     this.branches = new BranchesViewProvider(gitService);
     const entries: Array<[string, SidebarProvider]> = [
       ['gitGraphPlus.branches', this.branches],
@@ -63,6 +69,7 @@ export class Sidebar implements vscode.Disposable {
 
   /** Point every view at another repo. */
   setRepo(gitService: GitService, repoPath: string): void {
+    this.repoPath = repoPath;
     for (const { provider } of this.views) provider.setGitService(gitService);
     this.setDescription(repoPath);
   }
@@ -96,21 +103,39 @@ export class Sidebar implements vscode.Disposable {
         return undefined;
       }));
 
-      // Reveal the current branch (expanding its folders), but only if the
-      // view is already visible, so the sidebar doesn't jump to it.
-      const currentItem = this.branches.getCurrentItem();
-      if (currentItem && this.branchesView.visible) {
-        // Small delay so the tree view has processed the data change.
-        setTimeout(() => {
-          this.branchesView.reveal(currentItem, { select: false, focus: false, expand: true }).then(undefined, () => {});
-        }, 100);
-      }
+      this.revealCurrentBranch();
     } finally {
       this.refreshing = false;
       if (this.refreshQueued) {
         this.refreshQueued = false;
         runInBackground(this.refresh(), 'sidebar refresh');
       }
+    }
+  }
+
+  /**
+   * The graph panel finished a full refresh: show the refs it read instead of
+   * asking git for the same five lists again. Data from another repo (the
+   * panel mid-switch) falls back to a normal refresh.
+   */
+  showPanelData = (data: BranchData, repoPath: string): void => {
+    if (!samePath(repoPath, this.repoPath)) { this.scheduleRefresh(); return; }
+    for (const entry of this.views) {
+      entry.provider.show(data);
+      entry.stale = false;
+    }
+    this.revealCurrentBranch();
+  };
+
+  /** Reveal the current branch (expanding its folders), but only if the view
+   *  is already visible, so the sidebar doesn't jump to it. */
+  private revealCurrentBranch(): void {
+    const currentItem = this.branches.getCurrentItem();
+    if (currentItem && this.branchesView.visible) {
+      // Small delay so the tree view has processed the data change.
+      setTimeout(() => {
+        this.branchesView.reveal(currentItem, { select: false, focus: false, expand: true }).then(undefined, () => {});
+      }, 100);
     }
   }
 

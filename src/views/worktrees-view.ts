@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import { homeDir as getHomeDir } from '../utils/home';
-import type { WorktreeInfo } from '../git/types';
+import type { WorktreeInfo, BranchData } from '../git/types';
 import { runInBackground } from '../utils/background';
 
 export class WorktreesViewProvider implements vscode.TreeDataProvider<WorktreeItem> {
@@ -33,6 +33,14 @@ export class WorktreesViewProvider implements vscode.TreeDataProvider<WorktreeIt
     try { this.cache = (await this.gitService.worktreeList()).map(w => new WorktreeItem(w, this.gitService.rootPath)); }
     catch { /* keep old cache */ }
     if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
+  }
+
+  /** Show what the graph panel just read, without asking git again. */
+  show(data: BranchData): void {
+    ++this.fetchId; // a fetch still running is older
+    this.cache = data.worktrees.map(w => new WorktreeItem(w, this.gitService.rootPath));
+    this.pending = null;
+    this._onDidChangeTreeData.fire();
   }
 
   dispose(): void { this._onDidChangeTreeData.dispose(); }

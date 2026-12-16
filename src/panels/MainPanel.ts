@@ -89,7 +89,7 @@ export class MainPanel {
   };
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
-  public static onSidebarRefresh: (() => void) | null = null;
+  public static onSidebarRefresh: ((data: BranchData, repoPath: string) => void) | null = null;
   public static onRepoChange: ((repoPath: string) => void) | null = null;
 
   /** Safe postMessage: drops messages after disposal and swallows the throw
@@ -1001,7 +1001,7 @@ export class MainPanel {
         // A bisect started, advanced or reset in a terminal moves HEAD, which
         // lands here: keep the banner in step with the repository.
         this.post({ type: 'bisectState', payload: { message: bisect } });
-        MainPanel.onSidebarRefresh?.();
+        MainPanel.onSidebarRefresh?.(branchData, this.repoPath);
       }
     } catch (err) {
       logWarning('refresh failed', err);

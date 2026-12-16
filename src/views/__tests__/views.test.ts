@@ -308,3 +308,33 @@ describe('StatusBarManager', () => {
     expect(item.dispose).toHaveBeenCalled();
   });
 });
+
+describe('show (data the graph panel just read)', () => {
+  const data = {
+    head: { detached: false, hash: 'h' },
+    branches: [branch('main', { current: true }), branch('origin/main', { remote: 'origin' })],
+    tags: [{ name: 'v1', hash: 'h', isAnnotated: false }],
+    remotes: [{ name: 'origin', fetchUrl: 'u', pushUrl: 'u' }],
+    stashes: [{ index: 0, message: 'wip', hash: 's' } as StashEntry],
+    worktrees: [{ path: '/repo', hash: 'h', branch: 'main', detached: false, locked: false, prunable: false, isMain: true }],
+  };
+
+  it.each([
+    ['branches', (svc: GitService) => new BranchesViewProvider(svc), 'branches', ['main']],
+    ['remotes', (svc: GitService) => new RemotesViewProvider(svc), 'remotes', ['origin']],
+    ['tags', (svc: GitService) => new TagsViewProvider(svc), 'tags', ['v1']],
+    ['stashes', (svc: GitService) => new StashesViewProvider(svc), 'stashList', 1],
+    ['worktrees', (svc: GitService) => new WorktreesViewProvider(svc), 'worktreeList', 1],
+  ] as const)('the %s view lists it without asking git', async (_name, make, method, expected) => {
+    const svc = mockSvc();
+    const p = make(svc);
+    const changed = vi.fn();
+    p.onDidChangeTreeData(changed);
+    p.show(data);
+    const items = await (p.getChildren as () => Promise<Array<{ label: string }>>)();
+    if (typeof expected === 'number') expect(items).toHaveLength(expected);
+    else expect(items.map(i => i.label)).toEqual(expected);
+    expect((svc as unknown as Record<string, ReturnType<typeof vi.fn>>)[method]).not.toHaveBeenCalled();
+    expect(changed).toHaveBeenCalled();
+  });
+});

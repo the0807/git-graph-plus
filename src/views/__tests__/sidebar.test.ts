@@ -12,7 +12,7 @@ const H = vi.hoisted(() => ({
     fireVisibility(visible: boolean): void;
     reveal: ReturnType<typeof vi.fn>;
   }>,
-  providers: [] as Array<{ refresh: ReturnType<typeof vi.fn>; setGitService: ReturnType<typeof vi.fn> }>,
+  providers: [] as Array<{ refresh: ReturnType<typeof vi.fn>; setGitService: ReturnType<typeof vi.fn>; show: ReturnType<typeof vi.fn> }>,
   logWarning: vi.fn(),
 }));
 
@@ -40,6 +40,7 @@ function stubProvider() {
   return class {
     refresh = vi.fn(async () => {});
     setGitService = vi.fn();
+    show = vi.fn();
     prefetch = vi.fn(async () => {});
     getCurrentItem = () => null;
     dispose() {}
@@ -100,6 +101,34 @@ describe('Sidebar', () => {
     release();
     await first;
     await vi.waitFor(() => expect(H.providers[1].refresh).toHaveBeenCalledTimes(2));
+  });
+
+  describe('showPanelData', () => {
+    const data = { head: { detached: false, hash: 'h' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
+
+    it("shows the graph panel's refs in every view without asking git", async () => {
+      const sidebar = new Sidebar(svc, '/repo');
+      H.views[2].visible = false;
+      sidebar.showPanelData(data, '/repo');
+      expect(H.providers.every(p => p.show.mock.calls[0][0] === data)).toBe(true);
+      expect(H.providers.every(p => p.refresh.mock.calls.length === 0)).toBe(true);
+      // The hidden view got the data too, so showing it reads nothing.
+      H.views[2].fireVisibility(true);
+      expect(H.providers[2].refresh).not.toHaveBeenCalled();
+    });
+
+    it("refreshes as usual for another repo's data", async () => {
+      vi.useFakeTimers();
+      try {
+        const sidebar = new Sidebar(svc, '/repo');
+        sidebar.showPanelData(data, '/other');
+        expect(H.providers[0].show).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(300);
+        expect(H.providers[0].refresh).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('scheduleRefresh', () => {

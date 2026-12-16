@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
-import type { TagInfo } from '../git/types';
+import type { TagInfo, BranchData } from '../git/types';
 import { t } from '../utils/l10n';
 import { runInBackground } from '../utils/background';
 
@@ -32,6 +32,14 @@ export class TagsViewProvider implements vscode.TreeDataProvider<TagItem> {
     try { this.cache = (await this.gitService.tags()).map(t => new TagItem(t)); }
     catch { /* keep old cache */ }
     if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
+  }
+
+  /** Show what the graph panel just read, without asking git again. */
+  show(data: BranchData): void {
+    ++this.fetchId; // a fetch still running is older
+    this.cache = data.tags.map(t => new TagItem(t));
+    this.pending = null;
+    this._onDidChangeTreeData.fire();
   }
 
   dispose(): void { this._onDidChangeTreeData.dispose(); }

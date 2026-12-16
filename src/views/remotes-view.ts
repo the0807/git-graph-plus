@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
-import type { RemoteInfo, BranchInfo } from '../git/types';
+import type { RemoteInfo, BranchInfo, BranchData } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { t } from '../utils/l10n';
 import { runInBackground } from '../utils/background';
@@ -41,6 +41,14 @@ export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeIt
     try { this.rootCache = (await this.gitService.remotes()).map(r => new RemoteItem(r)); }
     catch { /* keep old cache */ }
     if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
+  }
+
+  /** Show what the graph panel just read, without asking git again. */
+  show(data: BranchData): void {
+    ++this.fetchId; // a fetch still running is older
+    this.rootCache = data.remotes.map(r => new RemoteItem(r));
+    this.pending = null;
+    this._onDidChangeTreeData.fire();
   }
 
   dispose(): void { this._onDidChangeTreeData.dispose(); }

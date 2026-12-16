@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
-import type { StashEntry } from '../git/types';
+import type { StashEntry, BranchData } from '../git/types';
 import { formatRelativeAndAbsolute } from '../utils/relative-date';
 import { runInBackground } from '../utils/background';
 
@@ -32,6 +32,14 @@ export class StashesViewProvider implements vscode.TreeDataProvider<StashItem> {
     try { this.cache = (await this.gitService.stashList()).map(s => new StashItem(s)); }
     catch { /* keep old cache */ }
     if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
+  }
+
+  /** Show what the graph panel just read, without asking git again. */
+  show(data: BranchData): void {
+    ++this.fetchId; // a fetch still running is older
+    this.cache = data.stashes.map(s => new StashItem(s));
+    this.pending = null;
+    this._onDidChangeTreeData.fire();
   }
 
   dispose(): void { this._onDidChangeTreeData.dispose(); }

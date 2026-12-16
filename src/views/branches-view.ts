@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
-import type { BranchInfo } from '../git/types';
+import type { BranchData, BranchInfo } from '../git/types';
 import { t } from '../utils/l10n';
 import { runInBackground } from '../utils/background';
 
@@ -44,18 +44,30 @@ export class BranchesViewProvider implements vscode.TreeDataProvider<BranchTreeI
     try {
       const branches = await this.gitService.branches();
       if (id !== this.fetchId) return; // superseded by newer request
-      const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote));
-      this.cache = items;
-      this.currentItem = currentItem;
-      const current = branches.find(b => b.current && !b.remote);
-      // A "gone" upstream (remote branch deleted) counts as no upstream so the
-      // sidebar shows Publish instead of Push, matching the toolbar button.
-      vscode.commands.executeCommand('setContext', 'gitGraphPlus.currentBranchHasUpstream', current ? (!!current.upstream && !current.upstreamGone) : true);
+      this.apply(branches);
     } catch { /* keep old cache */ }
     if (id === this.fetchId) {
       this.pending = null;
       this._onDidChangeTreeData.fire();
     }
+  }
+
+  /** Show branches the graph panel just read, without asking git again. */
+  show(data: BranchData): void {
+    ++this.fetchId; // a fetch still running is older
+    this.apply(data.branches);
+    this.pending = null;
+    this._onDidChangeTreeData.fire();
+  }
+
+  private apply(branches: BranchInfo[]): void {
+    const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote));
+    this.cache = items;
+    this.currentItem = currentItem;
+    const current = branches.find(b => b.current && !b.remote);
+    // A "gone" upstream (remote branch deleted) counts as no upstream so the
+    // sidebar shows Publish instead of Push, matching the toolbar button.
+    vscode.commands.executeCommand('setContext', 'gitGraphPlus.currentBranchHasUpstream', current ? (!!current.upstream && !current.upstreamGone) : true);
   }
 
   dispose(): void {
