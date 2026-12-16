@@ -169,6 +169,12 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       const { index } = stash;
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashDrop', index, message: stash.message || `stash@{${index}}` });
     }),
+    vscode.commands.registerCommand('gitGraphPlus.stashBranch', (stashItem: StashArg) => {
+      const stash = stashItem?.stash;
+      if (typeof stash?.index !== 'number') return;
+      const { index } = stash;
+      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashBranch', index, message: stash.message || `stash@{${index}}` });
+    }),
     vscode.commands.registerCommand('gitGraphPlus.addWorktree', async () => {
       const defaultPath = await resolveDefaultWorktreePath(git(), deps.repoPath());
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'addWorktree', defaultPath });

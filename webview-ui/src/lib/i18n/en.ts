@@ -482,6 +482,9 @@ export const en = {
   // Stash drop confirmation
   'stashDrop.title': 'Drop Stash',
   'stashDrop.confirm': 'Are you sure you want to drop this stash? This cannot be undone.',
+  'stashBranch.menu': 'Create Branch from Stash',
+  'stashBranch.title': 'Create Branch from Stash',
+  'stashBranch.desc': 'Creates the branch at the commit the stash was made on, checks it out and applies the stash there. The stash is dropped if it applies without conflicts.',
 
   // Stash pop confirmation
   'stashApply.title': 'Apply Stash',

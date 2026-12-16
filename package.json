@@ -191,6 +191,12 @@
         "icon": "$(trash)"
       },
       {
+        "command": "gitGraphPlus.stashBranch",
+        "title": "%command.stashBranch%",
+        "category": "Git Graph+",
+        "icon": "$(git-branch)"
+      },
+      {
         "command": "gitGraphPlus.openWorktree",
         "title": "%command.openWorktree%",
         "category": "Git Graph+",
@@ -330,6 +336,10 @@
         },
         {
           "command": "gitGraphPlus.stashDrop",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.stashBranch",
           "when": "false"
         },
         {
@@ -523,6 +533,11 @@
           "command": "gitGraphPlus.stashPop",
           "when": "view == gitGraphPlus.stashes && viewItem == stash",
           "group": "1_stash@2"
+        },
+        {
+          "command": "gitGraphPlus.stashBranch",
+          "when": "view == gitGraphPlus.stashes && viewItem == stash",
+          "group": "1_stash@3"
         },
         {
           "command": "gitGraphPlus.stashDrop",

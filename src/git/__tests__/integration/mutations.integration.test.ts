@@ -306,6 +306,23 @@ describe('GitService integration — state mutations', () => {
       expect((await svc.stashList()).length).toBe(0);
     });
 
+    it('stashBranch makes the branch at the stash\'s base, applies it there and drops it', async () => {
+      await dirtyTheTree();
+      const base = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+      await svc.stashSave('branch me');
+      // Move the original branch on, so the stash's base is no longer HEAD.
+      commit(repo.path, 'later', { 'later.txt': 'x\n' });
+      await svc.stashBranch('from-stash', 0);
+      expect(runGit(repo.path, ['symbolic-ref', '--short', 'HEAD']).trim()).toBe('from-stash');
+      expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(base);
+      expect(await svc.isDirty()).toBe(true);
+      expect((await svc.stashList()).length).toBe(0);
+    });
+
+    it('stashBranch refuses an option-like branch name', async () => {
+      await expect(svc.stashBranch('-b', 0)).rejects.toThrow();
+    });
+
     it('stashSave with keepIndex creates a stash but leaves staged changes in place', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
       writeFileSync(join(repo.path, 'a.txt'), 'staged change\n');

@@ -3,6 +3,7 @@ import { homedir } from 'os';
 
 vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
 
+import { V } from './handlers.vscode-mock';
 import { useHandlerHarness } from './handlers.helpers';
 import { GitError } from '../../../git/git-error';
 
@@ -28,6 +29,14 @@ describe('workspace handlers', () => {
     await send({ type: 'stashApply', payload: { index: 2, drop: false } });
     expect(h.git.stashPop).toHaveBeenCalledWith(1);
     expect(h.git.stashApply).toHaveBeenCalledWith(2);
+  });
+
+  it('stashBranch makes the branch, says so and refreshes', async () => {
+    await send({ type: 'stashBranch', payload: { index: 2, name: 'from-stash' } });
+    expect(h.git.stashBranch).toHaveBeenCalledWith('from-stash', 2);
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('stashBranch');
+    expect(V.showInformationMessage).toHaveBeenCalledWith("Created branch 'from-stash' from the stash");
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
   });
 
   it('worktreeAdd expands ~ and refuses an option-like path', async () => {

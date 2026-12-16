@@ -148,6 +148,7 @@ describe('sidebar commands that open a modal', () => {
     ['gitGraphPlus.deleteRemoteTag', { tag: { name: 'v1' } }, { modal: 'deleteRemoteTag', tagName: 'v1' }],
     ['gitGraphPlus.stashPop', { stash }, { modal: 'stashPop', index: 1, message: 'WIP on main' }],
     ['gitGraphPlus.stashDrop', { stash }, { modal: 'stashDrop', index: 1, message: 'WIP on main' }],
+    ['gitGraphPlus.stashBranch', { stash }, { modal: 'stashBranch', index: 1, message: 'WIP on main' }],
     ['gitGraphPlus.removeWorktree', { worktree: { path: '/wt', branch: 'dev' } },
       { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
   ])('%s opens its modal with the item\'s details', async (id, arg, payload) => {
@@ -158,7 +159,7 @@ describe('sidebar commands that open a modal', () => {
   it.each([
     'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch',
     'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
-    'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop',
+    'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
     'gitGraphPlus.removeWorktree', 'gitGraphPlus.checkoutRemoteBranchExplicit',
     'gitGraphPlus.deleteRemoteBranchExplicit',
   ])('%s does nothing without a sidebar item (command palette)', async (id) => {

@@ -245,6 +245,8 @@
             modalStore.openDeleteTag(msg.payload.tagName);
           } else if (msg.payload.modal === 'stashDrop') {
             modalStore.openStashDrop(msg.payload.index, msg.payload.message);
+          } else if (msg.payload.modal === 'stashBranch') {
+            modalStore.openStashBranch(msg.payload.index, msg.payload.message);
           } else if (msg.payload.modal === 'stashPop') {
             modalStore.openStashApply(msg.payload.index, msg.payload.message, true);
           } else if (msg.payload.modal === 'renameBranch') {

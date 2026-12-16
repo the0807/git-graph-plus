@@ -21,6 +21,7 @@
   "command.stashApply": "Apply Stash",
   "command.stashPop": "Pop Stash",
   "command.stashDrop": "Drop Stash",
+  "command.stashBranch": "Create Branch from Stash",
   "command.openWorktree": "Open Worktree",
   "command.openWorktreeInFileExplorer": "Open in File Explorer",
   "command.removeWorktree": "Remove Worktree",

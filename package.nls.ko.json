@@ -21,6 +21,7 @@
   "command.stashApply": "Stash 적용",
   "command.stashPop": "Stash Pop",
   "command.stashDrop": "Stash 삭제",
+  "command.stashBranch": "Stash에서 브랜치 만들기",
   "command.openWorktree": "Worktree 열기",
   "command.openWorktreeInFileExplorer": "파일 탐색기에서 열기",
   "command.removeWorktree": "Worktree 제거",

@@ -41,6 +41,14 @@ export const workspaceHandlers = {
     await ctx.refreshAll();
   },
 
+  stashBranch: async (ctx, message) => {
+    const { name, index } = message.payload;
+    await ctx.gitService.stashBranch(name, index);
+    ctx.postOperationComplete('stashBranch');
+    void vscode.window.showInformationMessage(t('stashBranched', name));
+    await ctx.refreshAll();
+  },
+
   openStashInMultiDiff: async (ctx, message) => {
     await openStashInMultiDiff(ctx.gitService, message.payload);
   },

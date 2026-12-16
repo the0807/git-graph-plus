@@ -12,6 +12,7 @@
   import CheckoutRemoteModal from './CheckoutRemoteModal.svelte';
   import AddWorktreeModal from './AddWorktreeModal.svelte';
   import StashDropModal from './StashDropModal.svelte';
+  import StashBranchModal from './StashBranchModal.svelte';
   import StashApplyModal from './StashApplyModal.svelte';
   import StashRestoreModal from './StashRestoreModal.svelte';
   import StashSaveModal from './StashSaveModal.svelte';
@@ -88,6 +89,14 @@
     message={modalStore.stashDrop.message}
     onClose={() => { modalStore.closeStashDrop(); }}
     onDrop={() => { const { index } = modalStore.stashDrop; modalStore.closeStashDrop(); vscode.postMessage({ type: 'stashDrop', payload: { index } }); }}
+  />
+{/if}
+
+{#if modalStore.stashBranch.show}
+  <StashBranchModal
+    message={modalStore.stashBranch.message}
+    onClose={() => { modalStore.closeStashBranch(); }}
+    onCreate={(name) => { const { index } = modalStore.stashBranch; modalStore.closeStashBranch(); vscode.postMessage({ type: 'stashBranch', payload: { index, name } }); }}
   />
 {/if}
 

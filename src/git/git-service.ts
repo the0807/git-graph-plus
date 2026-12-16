@@ -1788,6 +1788,17 @@ export class GitService {
     return `stash@{${index}}`;
   }
 
+  /**
+   * `git stash branch`: create `name` at the commit the stash was made on,
+   * check it out and apply the stash there, dropping it if it applied cleanly.
+   * Starting from the stash's own base, it applies without the conflicts a
+   * moved branch would give.
+   */
+  async stashBranch(name: string, index: number): Promise<void> {
+    this.assertSafeRef(name, 'stash branch');
+    await this.exec(['stash', 'branch', name, this.stashRef(index)]);
+  }
+
   async stashApply(index: number): Promise<void> {
     await this.exec(['stash', 'apply', this.stashRef(index)]);
   }

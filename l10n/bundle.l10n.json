@@ -48,6 +48,7 @@
   "stashApplied": "Stash applied",
   "stashPopped": "Stash popped",
   "stashDropped": "Stash dropped",
+  "stashBranched": "Created branch '{0}' from the stash",
   "stashFilesRestored": "Restored {0} file(s) from {1}: {2}",
   "stashFilesRestoredMore": " +{0} more",
   "tagCreated": "Tag '{0}' created",

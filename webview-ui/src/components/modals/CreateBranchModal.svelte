@@ -7,8 +7,7 @@
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { branchStore } from '../../lib/stores/branches.svelte';
-  import { validateGitRefName } from '../../lib/utils/git-ref';
+  import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -28,15 +27,13 @@
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(/^[0-9a-f]{7,40}$/i.test(startPoint));
   const commitItem = $derived(commitListItem(startPoint));
-  const branchExists = $derived(name.trim() !== '' && branchStore.localBranches.some(b => b.name === name.trim()));
-  const tagConflict = $derived(name.trim() !== '' && !branchExists && branchStore.tags.some(tag => tag.name === name.trim()));
-  const refError = $derived(name.trim() !== '' ? validateGitRefName(name.trim()) : null);
+  const nameError = $derived(newBranchNameError(name));
 
   onMount(() => { nameInput?.focus(); });
 
   function handleSubmit() {
     const trimmed = name.trim();
-    if (!trimmed || branchExists || tagConflict || refError) { return; }
+    if (!trimmed || nameError) { return; }
     onCreate(trimmed, startPoint.trim() || 'HEAD', checkout, publish);
   }
 </script>
@@ -87,15 +84,11 @@
       <span class="modal-flag-badge">-u</span>
     </label>
   </div>
-  {#if branchExists}
-    <ModalWarning text={t('createBranch.branchExists', { name: name.trim() })} />
-  {:else if tagConflict}
-    <ModalWarning text={t('createBranch.tagConflict', { name: name.trim() })} />
-  {:else if refError}
-    <ModalWarning text={t(refError)} />
+  {#if nameError}
+    <ModalWarning text={nameError} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!name.trim() || branchExists || tagConflict || !!refError}>{checkout ? t('createBranch.createAndCheckout') : t('createBranch.create')}</button>
+    <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !!nameError}>{checkout ? t('createBranch.createAndCheckout') : t('createBranch.create')}</button>
   </div>
 </Modal>

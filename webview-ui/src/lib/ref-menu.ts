@@ -136,6 +136,7 @@ function stashMenu(commit: Commit, name: string): MenuItem {
       MENU_SEPARATOR,
       { label: t('sidebar.apply'), action: () => modalStore.openStashApply(index, name, false) },
       { label: t('sidebar.pop'), action: () => modalStore.openStashApply(index, name, true) },
+      { label: t('stashBranch.menu'), action: () => modalStore.openStashBranch(index, entry?.message || name) },
       MENU_SEPARATOR,
       {
         label: t('sidebar.drop'),

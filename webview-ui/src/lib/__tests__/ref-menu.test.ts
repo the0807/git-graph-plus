@@ -84,4 +84,11 @@ describe('buildRefMenuItems', () => {
     stash.children!.find(i => i.label === 'Pop (Apply & Drop)')!.action();
     expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
   });
+
+  it('opens Create Branch from Stash with the stash\'s message', () => {
+    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
+    stash.children!.find(i => i.label === 'Create Branch from Stash')!.action();
+    expect(modalStore.stashBranch).toEqual({ show: true, index: 2, message: 'wip' });
+  });
 });

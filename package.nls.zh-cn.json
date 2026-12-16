@@ -21,6 +21,7 @@
   "command.stashApply": "应用 stash",
   "command.stashPop": "Pop stash",
   "command.stashDrop": "删除 stash",
+  "command.stashBranch": "从 stash 创建分支",
   "command.openWorktree": "打开 worktree",
   "command.openWorktreeInFileExplorer": "在文件资源管理器中打开",
   "command.removeWorktree": "移除 worktree",

@@ -484,6 +484,9 @@ export const ko: Record<I18nKey, string> = {
   // Stash drop confirmation
   'stashDrop.title': 'Stash 삭제',
   'stashDrop.confirm': '이 stash를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+  'stashBranch.menu': 'Stash에서 브랜치 만들기',
+  'stashBranch.title': 'Stash에서 브랜치 만들기',
+  'stashBranch.desc': 'Stash를 만든 commit에서 브랜치를 만들어 checkout한 뒤 그 위에 stash를 적용합니다. 충돌 없이 적용되면 stash는 삭제됩니다.',
 
   // Stash pop confirmation
   'stashApply.title': 'Stash Apply',

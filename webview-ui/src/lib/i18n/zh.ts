@@ -484,6 +484,9 @@ export const zh: Record<I18nKey, string> = {
   // Stash drop confirmation
   'stashDrop.title': '删除 stash',
   'stashDrop.confirm': '确定要删除此 stash 吗？此操作无法撤销。',
+  'stashBranch.menu': '从 stash 创建分支',
+  'stashBranch.title': '从 stash 创建分支',
+  'stashBranch.desc': '在创建 stash 时所在的 commit 上创建分支，checkout 后在其上应用 stash。若应用时没有冲突，stash 将被删除。',
 
   // Stash pop confirmation
   'stashApply.title': '应用 stash',

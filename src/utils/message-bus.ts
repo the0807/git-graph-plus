@@ -74,6 +74,7 @@ export type WebviewMessage =
   | { type: 'openScmView'; payload?: { returnFocus?: boolean } }
   | { type: 'amendCommit'; payload: { message?: string; keepMessage?: boolean; resetDate?: boolean; resetAuthor?: boolean; only?: boolean; pushAfter?: boolean } }
   | { type: 'stashDrop'; payload: { index: number } }
+  | { type: 'stashBranch'; payload: { index: number; name: string } }
   | { type: 'openStashInMultiDiff'; payload: { index: number; hash: string; message?: string } }
   | { type: 'worktreeAdd'; payload: { path: string; branch?: string; newBranch?: string } }
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
@@ -219,6 +220,7 @@ export type ShowModalPayload =
   | { modal: 'deleteBranch'; branchName: string }
   | { modal: 'deleteTag'; tagName: string }
   | { modal: 'stashDrop'; index: number; message: string }
+  | { modal: 'stashBranch'; index: number; message: string }
   | { modal: 'stashPop'; index: number; message: string }
   | { modal: 'renameBranch'; branchName: string }
   | { modal: 'mergeBranch'; branchName: string }

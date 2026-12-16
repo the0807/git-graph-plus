@@ -64,6 +64,10 @@ class ModalStore {
   openStashDrop(index: number, message: string) { this.stashDrop = { show: true, index, message }; }
   closeStashDrop() { this.stashDrop = { show: false, index: 0, message: '' }; }
 
+  stashBranch = $state({ show: false, index: 0, message: '' });
+  openStashBranch(index: number, message: string) { this.stashBranch = { show: true, index, message }; }
+  closeStashBranch() { this.stashBranch = { show: false, index: 0, message: '' }; }
+
   // ── Delete Remote Tag ──
   deleteRemoteTag = $state({ show: false, tagName: '' });
   openDeleteRemoteTag(tagName: string) { this.deleteRemoteTag = { show: true, tagName }; }
@@ -262,7 +266,7 @@ class ModalStore {
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
     'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'manageRemotes',
-    'userDetails', 'stashDrop', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
+    'userDetails', 'stashDrop', 'stashBranch', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
     'interactiveRebase', 'rebaseTarget', 'reset', 'rebase', 'cherryPick', 'revert',
     'autosquash', 'squash', 'checkoutCommit', 'fastForward', 'worktreeBlocked',
     'abortConfirm', 'addRemote', 'noRemotesError',
@@ -344,6 +348,7 @@ class ModalStore {
     this.closeUserDetails();
     this.closeDragAction();
     this.closeStashDrop();
+    this.closeStashBranch();
     this.closeDeleteRemoteTag();
     this.closeAddWorktree();
     this.closeTagDetails();
