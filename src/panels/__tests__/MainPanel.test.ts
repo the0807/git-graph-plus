@@ -673,6 +673,19 @@ it('getLog fetches log + branches and posts logData', async () => {
 
     expect(postedOfType('repoChanged').some(m => m.payload?.what === 'repo')).toBe(true);
   });
+
+  it('accepts a switchRepo path spelled differently (Windows separators, drive case)', async () => {
+    H.repos = [
+      { path: 'C:/work/repo', name: 'repo', type: 'root' },
+      { path: 'C:/work/repo-b', name: 'repo-b', type: 'nested' },
+    ];
+    await dispatch({ type: 'getRepoList' });
+
+    await dispatch({ type: 'switchRepo', payload: { path: 'c:\\work\\repo-b' } });
+
+    expect(postedOfType('error')).toHaveLength(0);
+    expect(postedOfType('repoList').at(-1)!.payload!.active).toBe('C:/work/repo-b');
+  });
 });
 
 describe('MainPanel openConflictFile honours git.mergeEditor', () => {

@@ -6,6 +6,7 @@ import { windowLog } from '../../git/log-window';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
 import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
+import { samePath } from '../../utils/path';
 import type { MessageHandlers } from './context';
 
 /** The graph view: loading the log, folding and filtering it, search, reflog, stats, repo switching. */
@@ -217,11 +218,12 @@ export const logHandlers = {
     if (typeof newPath !== 'string' || newPath.length === 0) {
       throw new Error('Invalid path for switchRepo');
     }
-    const allowed = ctx.cachedRepos.some(r => r.path === newPath);
-    if (!allowed) {
+    const repo = ctx.cachedRepos.find(r => samePath(r.path, newPath));
+    if (!repo) {
       throw new Error(`Repo not in discovered list: ${newPath}`);
     }
-    ctx.swapRepo(newPath);
+    // The discovered spelling, so the repo list's active entry matches it.
+    ctx.swapRepo(repo.path);
 
     // Update repo list in webview with cached repos but new active path.
     // Send this BEFORE refreshAll so the dropdown updates instantly.
