@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { getGitBinaryPath } from '../git/git-binary';
+import { createLimiter } from '../utils/map-limit';
 
 export type RepoType = 'root' | 'submodule' | 'nested';
 
@@ -17,6 +18,13 @@ const IGNORED_DIRS = new Set([
 ]);
 
 const MAX_DEPTH = 3;
+
+// The scan walks a workspace in parallel. A wide tree (hundreds of folders,
+// many nested repos) would otherwise start a git process per repo and a
+// readdir per folder all at once, risking EMFILE and a CPU spike. Only leaf
+// calls take a slot, never the recursion, so the walk can't deadlock.
+const gitSlot = createLimiter(8);
+const fsSlot = createLimiter(32);
 
 /** Keeps each command line well under Windows' 32k-character limit. */
 const MAX_PATHSPEC_CHARS = 8000;
@@ -171,7 +179,7 @@ export class RepoDiscoveryService {
 
     let entries: fs.Dirent[];
     try {
-      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      entries = await fsSlot(() => fs.promises.readdir(dir, { withFileTypes: true }));
     } catch {
       return;
     }
@@ -217,7 +225,7 @@ export class RepoDiscoveryService {
     // Bare repositories (no `.git` entry; HEAD/refs/objects at the top level) are
     // intentionally not surfaced — the rest of the extension assumes a working tree.
     try {
-      await fs.promises.access(path.join(dir, '.git'));
+      await fsSlot(() => fs.promises.access(path.join(dir, '.git')));
       return true;
     } catch {
       return false;
@@ -269,6 +277,10 @@ export class RepoDiscoveryService {
   }
 
   private static execGit(args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
+    return gitSlot(() => this.spawnGit(args, cwd, timeoutMs));
+  }
+
+  private static spawnGit(args: string[], cwd: string, timeoutMs: number): Promise<string> {
     return new Promise((resolve, reject) => {
       const proc = spawn(getGitBinaryPath(), args, {
         cwd,

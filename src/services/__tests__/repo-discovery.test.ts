@@ -77,6 +77,19 @@ describe('RepoDiscoveryService', () => {
       expect(found?.name).toBe('nested-project');
     });
 
+    it('finds every repo of a wide tree, more than run at once', async () => {
+      // More repos than git processes allowed in flight, spread over folders.
+      const paths: string[] = [];
+      for (let i = 0; i < 20; i++) {
+        const p = join(root, `group${i % 4}`, `repo${i}`);
+        mkdirSync(p, { recursive: true });
+        git(p, ['init', '--initial-branch=main']);
+        paths.push(p);
+      }
+      const repos = await RepoDiscoveryService.discoverRepos([root]);
+      expect(repos.map(r => r.path).sort()).toEqual(paths.sort());
+    });
+
     it('does not recurse into a discovered nested repo', async () => {
       // A nested repo with another git repo inside should still surface as
       // one entry (the outer nested); the inner one is hidden because we
