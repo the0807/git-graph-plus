@@ -260,8 +260,8 @@ describe('GitService', () => {
       await expect(service.log({ branch: '-foo' })).rejects.toThrow("must not start with '-'");
     });
 
-    it('diff rejects ref1 starting with -', async () => {
-      await expect(service.diff({ ref1: '-foo' })).rejects.toThrow("must not start with '-'");
+    it('diffCommits rejects ref1 starting with -', async () => {
+      await expect(service.diffCommits('-foo', 'HEAD')).rejects.toThrow("must not start with '-'");
     });
 
     it('addRemote rejects url starting with -', async () => {
@@ -1219,25 +1219,6 @@ describe('GitService', () => {
   describe('getActivityLog', () => {
     it('starts empty', () => {
       expect(service.getActivityLog()).toEqual([]);
-    });
-  });
-
-  describe('diff option combinations', () => {
-    it('passes ref1 and ref2 when both given', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.diff({ ref1: 'HEAD~1', ref2: 'HEAD' });
-      expect(calls[0]).toContain('HEAD~1');
-      expect(calls[0]).toContain('HEAD');
-    });
-
-    it('appends -- <file> when file is given alongside refs', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.diff({ ref1: 'main', file: 'src/foo.ts' });
-      const sepIdx = calls[0].indexOf('--');
-      expect(sepIdx).toBeGreaterThan(0);
-      expect(calls[0][sepIdx + 1]).toBe('src/foo.ts');
     });
   });
 

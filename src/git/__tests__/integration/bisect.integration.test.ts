@@ -24,7 +24,7 @@ describe('GitService integration — bisect', () => {
   });
   afterEach(() => repo.cleanup());
 
-  it('start + good + bad walks to the first-bad commit and bisectLog records it', async () => {
+  it('start + good + bad walks to the first-bad commit and the bisect log records it', async () => {
     await svc.bisectStart(badSha, goodSha);
     // After start with bad+good, git checks out the midpoint; we mark it good
     // because the bug isn't there yet (commits 'g1' = midpoint of 5).
@@ -43,8 +43,8 @@ describe('GitService integration — bisect', () => {
       }
     }
 
-    // bisectLog should now mention the culprit.
-    const log = await svc.bisectLog();
+    // The bisect log should now mention the culprit.
+    const log = runGit(repo.path, ['bisect', 'log']);
     expect(log).toContain(culpritSha.substring(0, 7));
 
     await svc.bisectReset();

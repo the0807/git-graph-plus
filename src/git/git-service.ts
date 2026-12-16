@@ -528,7 +528,6 @@ export class GitService {
   getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> { return this.signatures.statuses(hashes); }
 
   // --- Diff (see GitDiff) ---
-  diff(...args: Parameters<GitDiff['diff']>): ReturnType<GitDiff['diff']> { return this.diffs.diff(...args); }
   diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
   diffFiles(...args: Parameters<GitDiff['diffFiles']>): ReturnType<GitDiff['diffFiles']> { return this.diffs.diffFiles(...args); }
   showCommitFiles(...args: Parameters<GitDiff['showCommitFiles']>): ReturnType<GitDiff['showCommitFiles']> { return this.diffs.showCommitFiles(...args); }
@@ -639,7 +638,6 @@ export class GitService {
   bisectBad(ref?: string): Promise<string> { return this.bisect.mark('bad', ref); }
   bisectSkip(): Promise<string> { return this.exec(['bisect', 'skip']); }
   bisectReset(): Promise<string> { return this.exec(['bisect', 'reset']); }
-  bisectLog(): Promise<string> { return this.exec(['bisect', 'log']); }
   bisectStatus(): Promise<string | null> { return this.bisect.status(); }
 
   // --- Worktrees (see GitWorktrees) ---

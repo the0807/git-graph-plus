@@ -49,7 +49,6 @@ export interface MultiCommitFile {
 type FileContentSource =
   | { kind: 'empty' }
   | { kind: 'ref'; ref: string }
-  | { kind: 'index' }
   | { kind: 'working' };
 
 type CommitFileDiffResult = {
@@ -105,44 +104,15 @@ export interface DiffGitHost {
 }
 
 /**
- * Diffs and changed-file lists: the working tree, the index, a commit against
- * its parent (stashes included), two refs, and several commits at once. Each
+ * Diffs and changed-file lists: a commit against its parent (stashes
+ * included), two refs, a ref and the working tree, and several commits at once. Each
  * diff carries both sides' full text when it is small enough.
  */
 export class GitDiff {
   constructor(private readonly git: DiffGitHost) {}
 
-  async diff(options?: { file?: string; ref1?: string; ref2?: string }): Promise<DiffData[]> {
-    const args = ['diff', ...DIFF_OUTPUT_FLAGS];
-
-    if (options?.ref1) {
-      this.git.assertSafeRef(options.ref1, 'diff');
-      args.push(options.ref1);
-      if (options?.ref2) {
-        this.git.assertSafeRef(options.ref2, 'diff');
-        args.push(options.ref2);
-      }
-    }
-
-    if (options?.file) {
-      this.git.assertSafePath(options.file, 'diff');
-      args.push('--', options.file);
-    }
-
-    const raw = await this.git.exec(args, { decode: 'content' });
-    const parsed = parseDiff(raw, options?.file);
-    if (options?.ref1 && options?.ref2) {
-      return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'ref', ref: options.ref2 });
-    }
-    if (options?.ref1) {
-      return this.attachDiffContent(parsed, { kind: 'ref', ref: options.ref1 }, { kind: 'working' });
-    }
-    return this.attachDiffContent(parsed, { kind: 'index' }, { kind: 'working' });
-  }
-
   /** The object name `git cat-file`/`git show` reads one side from; null for a side not in git. */
   private blobSpec(source: FileContentSource, file: string): string | null {
-    if (source.kind === 'index') return `:${file}`;
     if (source.kind === 'ref') return `${source.ref}:${file}`;
     return null;
   }

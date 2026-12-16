@@ -588,33 +588,6 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
-  describe('diff (working tree)', () => {
-    it('returns empty array when clean', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'a\n' });
-      const diffs = await svc.diff();
-      expect(diffs).toEqual([]);
-    });
-
-    it('reports unstaged file changes', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'one\n' });
-      const { writeFileSync } = await import('fs');
-      writeFileSync(`${repo.path}/a.txt`, 'two\n');
-      const diffs = await svc.diff();
-      expect(diffs.length).toBeGreaterThan(0);
-      expect(diffs[0].file).toBe('a.txt');
-    });
-
-    it('filters by file path', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'a\n', 'b.txt': 'b\n' });
-      const { writeFileSync } = await import('fs');
-      writeFileSync(`${repo.path}/a.txt`, 'changed\n');
-      writeFileSync(`${repo.path}/b.txt`, 'changed\n');
-      const diffs = await svc.diff({ file: 'a.txt' });
-      expect(diffs.length).toBe(1);
-      expect(diffs[0].file).toBe('a.txt');
-    });
-  });
-
   describe('diffCommits', () => {
     it('returns diff between two commits', async () => {
       const c1 = commit(repo.path, 'first', { 'a.txt': 'one\n' });
