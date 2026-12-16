@@ -1,0 +1,162 @@
+/** The git access GitBranches needs, provided by GitService. */
+export interface BranchesGitHost {
+  exec(args: string[]): Promise<string>;
+  assertSafeRef(ref: string, context: string): void;
+  getRemoteNames(): Promise<string[]>;
+}
+
+/**
+ * Branch and tag commands: checking out, creating, renaming and deleting
+ * branches and tags, merging (squash included), fast-forwarding a branch
+ * that isn't checked out, and a plain rebase with its continue/skip/abort.
+ */
+export class GitBranches {
+  constructor(private readonly git: BranchesGitHost) {}
+
+  async checkout(ref: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
+    this.git.assertSafeRef(ref, 'checkout');
+    const args = ['checkout'];
+    if (options?.force) { args.push('--force'); }
+    if (options?.merge) { args.push('--merge'); }
+    args.push(ref);
+    await this.git.exec(args);
+  }
+
+  /**
+   * Check if a ref is a remote branch.
+   */
+  async isRemoteBranch(ref: string): Promise<boolean> {
+    // Remote names may contain '/', so test every remote as a prefix.
+    const remoteNames = await this.git.getRemoteNames();
+    return remoteNames.some(r => ref.startsWith(r + '/') && ref.length > r.length + 1);
+  }
+
+  async createBranch(name: string, startPoint?: string): Promise<void> {
+    this.git.assertSafeRef(name, 'branch');
+    const args = ['branch', name];
+    if (startPoint) {
+      this.git.assertSafeRef(startPoint, 'branch');
+      args.push(startPoint);
+    }
+    await this.git.exec(args);
+  }
+
+  async createAndCheckoutBranch(name: string, startPoint?: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
+    this.git.assertSafeRef(name, 'checkout -b');
+    const args = ['checkout'];
+    if (options?.force) { args.push('--force'); }
+    if (options?.merge) { args.push('--merge'); }
+    args.push('-b', name);
+    if (startPoint) {
+      this.git.assertSafeRef(startPoint, 'checkout -b');
+      if (await this.isRemoteBranch(startPoint)) {
+        args.push('--track');
+      }
+      args.push(startPoint);
+    }
+    await this.git.exec(args);
+  }
+
+  async deleteBranch(name: string, force?: boolean): Promise<void> {
+    this.git.assertSafeRef(name, 'branch -d');
+    await this.git.exec(['branch', force ? '-D' : '-d', name]);
+  }
+
+  async renameBranch(oldName: string, newName: string): Promise<void> {
+    this.git.assertSafeRef(oldName, 'branch -m');
+    this.git.assertSafeRef(newName, 'branch -m');
+    await this.git.exec(['branch', '-m', oldName, newName]);
+  }
+
+  /**
+   * The message `git merge --squash <source>` leaves in SQUASH_MSG: a
+   * "Squashed commit of the following:" header and the incoming commits in
+   * `git log` medium format. The flags pin the format against log.* config
+   * (mailmap, signatures, decorations, date style) that git merge ignores.
+   */
+  async squashMergeMessage(source: string): Promise<string> {
+    this.git.assertSafeRef(source, 'log');
+    const log = await this.git.exec([
+      'log', '--pretty=medium', '--no-decorate', '--no-abbrev-commit', '--no-mailmap',
+      '--no-show-signature', '--no-notes', '--date=default', '--no-color',
+      `HEAD..${source}`, '--',
+    ]);
+    return `Squashed commit of the following:\n\n${log}`;
+  }
+
+  async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<void> {
+    this.git.assertSafeRef(branch, 'merge');
+    const args = ['merge', branch];
+    if (options?.noFf) {
+      args.push('--no-ff');
+    }
+    if (options?.ffOnly) {
+      args.push('--ff-only');
+    }
+    if (options?.squash) {
+      args.push('--squash');
+    }
+    await this.git.exec(args);
+    if (options?.squash) {
+      // Without a message, git's own SQUASH_MSG is used.
+      await this.git.exec(options.message?.trim() ? ['commit', '-m', options.message] : ['commit', '--no-edit']);
+    }
+  }
+
+  async abortMerge(): Promise<void> {
+    await this.git.exec(['merge', '--abort']);
+  }
+
+  /** Fast-forward a local branch to a source ref WITHOUT checking it out, via a
+   *  local refspec fetch (`git fetch . <src>:<local>`). Because no `+` is used,
+   *  git rejects the update when it is not a fast-forward, so diverged local
+   *  commits are never clobbered. Works offline against an already-fetched
+   *  remote-tracking ref and leaves the working tree / current branch untouched. */
+  async fastForwardRef(localBranch: string, sourceRef: string): Promise<void> {
+    this.git.assertSafeRef(localBranch, 'fast-forward');
+    this.git.assertSafeRef(sourceRef, 'fast-forward');
+    await this.git.exec(['fetch', '.', `${sourceRef}:${localBranch}`]);
+  }
+
+  async rebase(onto: string, options?: { autostash?: boolean }): Promise<void> {
+    this.git.assertSafeRef(onto, 'rebase');
+    const args = ['rebase'];
+    if (options?.autostash) {
+      args.push('--autostash');
+    }
+    args.push(onto);
+    await this.git.exec(args);
+  }
+
+  async abortRebase(): Promise<void> {
+    await this.git.exec(['rebase', '--abort']);
+  }
+
+  async continueRebase(): Promise<void> {
+    await this.git.exec(['rebase', '--continue']);
+  }
+
+  async skipRebase(): Promise<void> {
+    await this.git.exec(['rebase', '--skip']);
+  }
+
+  async createTag(name: string, ref?: string, message?: string): Promise<void> {
+    this.git.assertSafeRef(name, 'tag');
+    if (ref) this.git.assertSafeRef(ref, 'tag');
+    const args = ['tag'];
+    if (message) {
+      args.push('-a', name, '-m', message);
+    } else {
+      args.push(name);
+    }
+    if (ref) {
+      args.push(ref);
+    }
+    await this.git.exec(args);
+  }
+
+  async deleteTag(name: string): Promise<void> {
+    this.git.assertSafeRef(name, 'tag -d');
+    await this.git.exec(['tag', '-d', name]);
+  }
+}

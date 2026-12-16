@@ -7,6 +7,7 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
+import { GitBranches } from './git-branches';
 import { GitRemotes } from './git-remotes';
 import { GitCommitGraph } from './git-commit-graph';
 import { GitLog, HISTORY_REFS } from './git-log';
@@ -80,6 +81,7 @@ export class GitService {
   }
 
   private readonly host: GitHost;
+  private readonly branchOps: GitBranches;
   private readonly remoteOps: GitRemotes;
   private readonly commitGraph: GitCommitGraph;
   private readonly history: GitLog;
@@ -132,6 +134,7 @@ export class GitService {
     this.bisect = new GitBisect(this.host);
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
+    this.branchOps = new GitBranches(this.host);
     this.remoteOps = new GitRemotes(this.host);
     this.commitGraph = new GitCommitGraph(this.host);
     this.history = new GitLog(this.host);
@@ -738,8 +741,7 @@ export class GitService {
     }
   }
 
-
-  // --- Branch Management ---
+  // --- Working tree status ---
 
   /**
    * Which of `paths` (repo-relative, '/'-separated) .gitignore excludes, from
@@ -783,61 +785,6 @@ export class GitService {
     return { staged, unstaged };
   }
 
-  async checkout(ref: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
-    this.assertSafeRef(ref, 'checkout');
-    const args = ['checkout'];
-    if (options?.force) { args.push('--force'); }
-    if (options?.merge) { args.push('--merge'); }
-    args.push(ref);
-    await this.exec(args);
-  }
-
-  /**
-   * Check if a ref is a remote branch.
-   */
-  async isRemoteBranch(ref: string): Promise<boolean> {
-    // Remote names may contain '/', so test every remote as a prefix.
-    const remoteNames = await this.getRemoteNames();
-    return remoteNames.some(r => ref.startsWith(r + '/') && ref.length > r.length + 1);
-  }
-
-  async createBranch(name: string, startPoint?: string): Promise<void> {
-    this.assertSafeRef(name, 'branch');
-    const args = ['branch', name];
-    if (startPoint) {
-      this.assertSafeRef(startPoint, 'branch');
-      args.push(startPoint);
-    }
-    await this.exec(args);
-  }
-
-  async createAndCheckoutBranch(name: string, startPoint?: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
-    this.assertSafeRef(name, 'checkout -b');
-    const args = ['checkout'];
-    if (options?.force) { args.push('--force'); }
-    if (options?.merge) { args.push('--merge'); }
-    args.push('-b', name);
-    if (startPoint) {
-      this.assertSafeRef(startPoint, 'checkout -b');
-      if (await this.isRemoteBranch(startPoint)) {
-        args.push('--track');
-      }
-      args.push(startPoint);
-    }
-    await this.exec(args);
-  }
-
-  async deleteBranch(name: string, force?: boolean): Promise<void> {
-    this.assertSafeRef(name, 'branch -d');
-    await this.exec(['branch', force ? '-D' : '-d', name]);
-  }
-
-  async renameBranch(oldName: string, newName: string): Promise<void> {
-    this.assertSafeRef(oldName, 'branch -m');
-    this.assertSafeRef(newName, 'branch -m');
-    await this.exec(['branch', '-m', oldName, newName]);
-  }
-
   // --- Conflict prediction (see ConflictPredictor) ---
 
   predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
@@ -850,55 +797,23 @@ export class GitService {
     return this.predictor.predictCherryPick(commits);
   }
 
-  /**
-   * The message `git merge --squash <source>` leaves in SQUASH_MSG: a
-   * "Squashed commit of the following:" header and the incoming commits in
-   * `git log` medium format. The flags pin the format against log.* config
-   * (mailmap, signatures, decorations, date style) that git merge ignores.
-   */
-  async squashMergeMessage(source: string): Promise<string> {
-    this.assertSafeRef(source, 'log');
-    const log = await this.exec([
-      'log', '--pretty=medium', '--no-decorate', '--no-abbrev-commit', '--no-mailmap',
-      '--no-show-signature', '--no-notes', '--date=default', '--no-color',
-      `HEAD..${source}`, '--',
-    ]);
-    return `Squashed commit of the following:\n\n${log}`;
-  }
-
-  async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<void> {
-    this.assertSafeRef(branch, 'merge');
-    const args = ['merge', branch];
-    if (options?.noFf) {
-      args.push('--no-ff');
-    }
-    if (options?.ffOnly) {
-      args.push('--ff-only');
-    }
-    if (options?.squash) {
-      args.push('--squash');
-    }
-    await this.exec(args);
-    if (options?.squash) {
-      // Without a message, git's own SQUASH_MSG is used.
-      await this.exec(options.message?.trim() ? ['commit', '-m', options.message] : ['commit', '--no-edit']);
-    }
-  }
-
-  async abortMerge(): Promise<void> {
-    await this.exec(['merge', '--abort']);
-  }
-
-  /** Fast-forward a local branch to a source ref WITHOUT checking it out, via a
-   *  local refspec fetch (`git fetch . <src>:<local>`). Because no `+` is used,
-   *  git rejects the update when it is not a fast-forward, so diverged local
-   *  commits are never clobbered. Works offline against an already-fetched
-   *  remote-tracking ref and leaves the working tree / current branch untouched. */
-  async fastForwardRef(localBranch: string, sourceRef: string): Promise<void> {
-    this.assertSafeRef(localBranch, 'fast-forward');
-    this.assertSafeRef(sourceRef, 'fast-forward');
-    await this.exec(['fetch', '.', `${sourceRef}:${localBranch}`]);
-  }
+  // --- Branches and tags (see GitBranches) ---
+  checkout(...args: Parameters<GitBranches['checkout']>): ReturnType<GitBranches['checkout']> { return this.branchOps.checkout(...args); }
+  isRemoteBranch(...args: Parameters<GitBranches['isRemoteBranch']>): ReturnType<GitBranches['isRemoteBranch']> { return this.branchOps.isRemoteBranch(...args); }
+  createBranch(...args: Parameters<GitBranches['createBranch']>): ReturnType<GitBranches['createBranch']> { return this.branchOps.createBranch(...args); }
+  createAndCheckoutBranch(...args: Parameters<GitBranches['createAndCheckoutBranch']>): ReturnType<GitBranches['createAndCheckoutBranch']> { return this.branchOps.createAndCheckoutBranch(...args); }
+  deleteBranch(...args: Parameters<GitBranches['deleteBranch']>): ReturnType<GitBranches['deleteBranch']> { return this.branchOps.deleteBranch(...args); }
+  renameBranch(...args: Parameters<GitBranches['renameBranch']>): ReturnType<GitBranches['renameBranch']> { return this.branchOps.renameBranch(...args); }
+  squashMergeMessage(...args: Parameters<GitBranches['squashMergeMessage']>): ReturnType<GitBranches['squashMergeMessage']> { return this.branchOps.squashMergeMessage(...args); }
+  merge(...args: Parameters<GitBranches['merge']>): ReturnType<GitBranches['merge']> { return this.branchOps.merge(...args); }
+  abortMerge(...args: Parameters<GitBranches['abortMerge']>): ReturnType<GitBranches['abortMerge']> { return this.branchOps.abortMerge(...args); }
+  fastForwardRef(...args: Parameters<GitBranches['fastForwardRef']>): ReturnType<GitBranches['fastForwardRef']> { return this.branchOps.fastForwardRef(...args); }
+  rebase(...args: Parameters<GitBranches['rebase']>): ReturnType<GitBranches['rebase']> { return this.branchOps.rebase(...args); }
+  abortRebase(...args: Parameters<GitBranches['abortRebase']>): ReturnType<GitBranches['abortRebase']> { return this.branchOps.abortRebase(...args); }
+  continueRebase(...args: Parameters<GitBranches['continueRebase']>): ReturnType<GitBranches['continueRebase']> { return this.branchOps.continueRebase(...args); }
+  skipRebase(...args: Parameters<GitBranches['skipRebase']>): ReturnType<GitBranches['skipRebase']> { return this.branchOps.skipRebase(...args); }
+  createTag(...args: Parameters<GitBranches['createTag']>): ReturnType<GitBranches['createTag']> { return this.branchOps.createTag(...args); }
+  deleteTag(...args: Parameters<GitBranches['deleteTag']>): ReturnType<GitBranches['deleteTag']> { return this.branchOps.deleteTag(...args); }
 
   // --- Remotes (see GitRemotes) ---
   fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }
@@ -922,28 +837,6 @@ export class GitService {
   getUserDetails(): Promise<UserDetails> { return this.userConfig.details(); }
   setUserIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> { return this.userConfig.setIdentity(scope, name, email); }
   unsetUserIdentity(scope: UserConfigScope): Promise<void> { return this.userConfig.unsetIdentity(scope); }
-
-  async rebase(onto: string, options?: { autostash?: boolean }): Promise<void> {
-    this.assertSafeRef(onto, 'rebase');
-    const args = ['rebase'];
-    if (options?.autostash) {
-      args.push('--autostash');
-    }
-    args.push(onto);
-    await this.exec(args);
-  }
-
-  async abortRebase(): Promise<void> {
-    await this.exec(['rebase', '--abort']);
-  }
-
-  async continueRebase(): Promise<void> {
-    await this.exec(['rebase', '--continue']);
-  }
-
-  async skipRebase(): Promise<void> {
-    await this.exec(['rebase', '--skip']);
-  }
 
   /**
    * Interactive rebase from a todo list (see GitInteractiveRebase). A null
@@ -1110,28 +1003,6 @@ export class GitService {
       { stdin: `amend! ${subject}\n\n${newMessage}\n` },
     );
   }
-
-  async createTag(name: string, ref?: string, message?: string): Promise<void> {
-    this.assertSafeRef(name, 'tag');
-    if (ref) this.assertSafeRef(ref, 'tag');
-    const args = ['tag'];
-    if (message) {
-      args.push('-a', name, '-m', message);
-    } else {
-      args.push(name);
-    }
-    if (ref) {
-      args.push(ref);
-    }
-    await this.exec(args);
-  }
-
-  async deleteTag(name: string): Promise<void> {
-    this.assertSafeRef(name, 'tag -d');
-    await this.exec(['tag', '-d', name]);
-  }
-
-  // --- Search ---
 
   // --- Bisect (see GitBisect) ---
 
