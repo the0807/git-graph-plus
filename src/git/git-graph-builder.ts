@@ -207,47 +207,50 @@ function buildRemoteOnlyData(commits: Commit[], branches: BranchInfo[], hashInde
     }
   }
 
-  // For each remote tip, BFS through parents stopping at the corresponding local branch's ancestors
-  const allSet = new Set<string>();
-  const ancestorCache = new Map<string, Set<string>>();
+  // For each remote tip, BFS through parents stopping at the corresponding
+  // local branch's ancestors. Those are marked in one per-row array, stamped
+  // per local branch, instead of a Set of hashes kept per branch: with many
+  // local branches behind their upstreams the Sets held branches × commits
+  // entries. Tips sharing a local branch are usually adjacent; a branch whose
+  // marks were overwritten in between is walked again.
+  const n = commits.length;
+  const localMark = new Int32Array(n);
+  const remoteOnly = new Uint8Array(n);
+  const queue: number[] = [];
+  let stamp = 0;
+  let markedLocal: string | null = null;
 
   for (const { tipIdx, localHash } of tips) {
-    // Get or compute ancestors of the corresponding local branch
-    let localAncestors = ancestorCache.get(localHash);
-    if (!localAncestors) {
-      localAncestors = new Set([localHash]);
-      const q: number[] = [];
+    if (localHash !== markedLocal) {
+      markedLocal = localHash;
+      stamp++;
+      queue.length = 0;
       const li = hashIndex.get(localHash);
-      if (li !== undefined) q.push(li);
-      let qHead = 0;
-      while (qHead < q.length) {
-        const idx = q[qHead++];
-        for (const ph of commits[idx].parents) {
-          if (!localAncestors.has(ph)) {
-            localAncestors.add(ph);
-            const pi = hashIndex.get(ph);
-            if (pi !== undefined) q.push(pi);
-          }
+      if (li !== undefined) { localMark[li] = stamp; queue.push(li); }
+      for (let qHead = 0; qHead < queue.length; qHead++) {
+        for (const ph of commits[queue[qHead]].parents) {
+          const pi = hashIndex.get(ph);
+          if (pi !== undefined && localMark[pi] !== stamp) { localMark[pi] = stamp; queue.push(pi); }
         }
       }
-      ancestorCache.set(localHash, localAncestors);
     }
 
     // BFS from remote tip, stop at local branch ancestors
-    allSet.add(commits[tipIdx].hash);
-    const queue = [tipIdx];
-    let qHead = 0;
-    while (qHead < queue.length) {
-      const idx = queue[qHead++];
-      for (const parentHash of commits[idx].parents) {
-        if (allSet.has(parentHash) || localAncestors.has(parentHash)) continue;
-        allSet.add(parentHash);
-        const pi = hashIndex.get(parentHash);
-        if (pi !== undefined) queue.push(pi);
+    remoteOnly[tipIdx] = 1;
+    queue.length = 0;
+    queue.push(tipIdx);
+    for (let qHead = 0; qHead < queue.length; qHead++) {
+      for (const ph of commits[queue[qHead]].parents) {
+        const pi = hashIndex.get(ph);
+        if (pi === undefined || remoteOnly[pi] || localMark[pi] === stamp) continue;
+        remoteOnly[pi] = 1;
+        queue.push(pi);
       }
     }
   }
 
+  const allSet = new Set<string>();
+  for (let i = 0; i < n; i++) if (remoteOnly[i]) allSet.add(commits[i].hash);
   return { tipSet, allSet };
 }
 
