@@ -133,6 +133,19 @@ describe('Sidebar', () => {
       expect(H.providers[2].refresh).not.toHaveBeenCalled();
     });
 
+    it('drops the refresh its own watcher queued for the same change', async () => {
+      vi.useFakeTimers();
+      try {
+        const sidebar = new Sidebar(svc, '/repo');
+        sidebar.scheduleRefresh();
+        sidebar.showPanelData(data, '/repo');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(H.providers.every(p => p.refresh.mock.calls.length === 0)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("refreshes as usual for another repo's data", async () => {
       vi.useFakeTimers();
       try {

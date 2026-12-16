@@ -122,6 +122,11 @@ export class Sidebar implements vscode.Disposable {
    */
   showPanelData = (data: BranchData, repoPath: string): void => {
     if (!samePath(repoPath, this.repoPath)) { this.scheduleRefresh(); return; }
+    // The sidebar's own watcher saw the same ref change and has a refresh
+    // queued; these refs were read after that change, so it would only run
+    // the same git calls again. A later change re-arms it (and the panel's
+    // watcher refreshes again too).
+    if (this.refreshTimer) { clearTimeout(this.refreshTimer); this.refreshTimer = null; }
     for (const entry of this.views) {
       entry.provider.show(data);
       entry.stale = false;
