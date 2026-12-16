@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, waitFor } from '@testing-library/svelte';
 import StatsView from '../StatsView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 
-function deliverStats(byAuthor: Array<{ author: string; email: string; count: number }>, byWeekdayHour: Array<{ weekday: number; hour: number; count: number }> = []) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'statsData', payload: { byAuthor, byWeekdayHour } },
-  }));
+async function deliverStats(byAuthor: Array<{ author: string; email: string; count: number }>, byWeekdayHour: Array<{ weekday: number; hour: number; count: number }> = []) {
+  replyToLatest('getStats', 'statsData', { stats: { byAuthor, byWeekdayHour } });
+  await settle();
 }
 
 beforeEach(() => {
@@ -31,7 +31,7 @@ describe('StatsView', () => {
 
   it('renders author rows when data arrives', async () => {
     const { container } = render(StatsView);
-    deliverStats(
+    await deliverStats(
       [
         { author: 'Alice', email: 'a@x.com', count: 30 },
         { author: 'Bob', email: 'b@x.com', count: 10 },
@@ -48,7 +48,7 @@ describe('StatsView', () => {
 
   it('renders the 7×24 heatmap grid (7 rows + 1 header row, 24 cells per row)', async () => {
     const { container } = render(StatsView);
-    deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
+    await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
     await waitFor(() => {
       expect(container.querySelectorAll('.heatmap-row').length).toBe(7);
     });
@@ -58,14 +58,14 @@ describe('StatsView', () => {
 
   it('renders the 5-step legend', async () => {
     const { container } = render(StatsView);
-    deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }]);
+    await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }]);
     await waitFor(() => container.querySelector('.heatmap-legend'));
     expect(container.querySelectorAll('.heatmap-legend-cell').length).toBe(5);
   });
 
   it('repoChanged clears stale stats and requests fresh data', async () => {
     const { container } = render(StatsView);
-    deliverStats([{ author: 'Old Repo', email: 'old@example.com', count: 3 }]);
+    await deliverStats([{ author: 'Old Repo', email: 'old@example.com', count: 3 }]);
     await waitFor(() => {
       expect(container.textContent).toContain('Old Repo');
     });
@@ -84,7 +84,7 @@ describe('StatsView', () => {
 
   it('a working-tree change (a save) keeps the stats instead of walking history again', async () => {
     const { container } = render(StatsView);
-    deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
+    await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
     await waitFor(() => expect(container.textContent).toContain('Kept'));
     globalThis.__postedMessages = [];
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
@@ -98,7 +98,7 @@ describe('StatsView localization and layout', () => {
   it('names weekdays in the UI language, Sunday first', async () => {
     i18n.setLocale('ko');
     const { container } = render(StatsView);
-    deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
+    await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
     await waitFor(() => container.querySelector('.heatmap-row'));
     const labels = [...container.querySelectorAll('.heatmap-row .heatmap-label')].map(e => e.textContent);
     expect(labels).toEqual(['일', '월', '화', '수', '목', '금', '토']);
@@ -107,7 +107,7 @@ describe('StatsView localization and layout', () => {
   it('uses translated, grouped totals and states what is counted', async () => {
     i18n.setLocale('ko');
     const { container } = render(StatsView);
-    deliverStats([{ author: 'A', email: 'a@x.com', count: 1234 }]);
+    await deliverStats([{ author: 'A', email: 'a@x.com', count: 1234 }]);
     await waitFor(() => container.querySelector('.stats-subtitle'));
     const subtitles = [...container.querySelectorAll('.stats-subtitle')].map(e => e.textContent);
     expect(subtitles[0]).toBe('Commit 1,234개');
@@ -117,12 +117,22 @@ describe('StatsView localization and layout', () => {
 
   it('keeps every third hour label for narrow panels', async () => {
     const { container } = render(StatsView);
-    deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 1, hour: 9, count: 1 }]);
+    await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 1, hour: 9, count: 1 }]);
     await waitFor(() => container.querySelector('.heatmap-cell'));
     // Every third hour label stays; the rest can hide in narrow panels.
     const hours = [...container.querySelectorAll('.heatmap-header .heatmap-hour')];
     expect(hours).toHaveLength(24);
     expect(hours.filter(h => !h.classList.contains('minor')).map(h => h.textContent))
       .toEqual(['00', '03', '06', '09', '12', '15', '18', '21']);
+  });
+});
+
+describe('StatsView when the statistics can\'t be read', () => {
+  it('says so instead of spinning', async () => {
+    const { container } = render(StatsView);
+    replyToLatest('getStats', 'statsData', { stats: null });
+    await settle();
+    await waitFor(() => expect(container.textContent).toContain('Couldn\'t load this'));
+    expect(container.querySelector('.spinner')).toBeNull();
   });
 });

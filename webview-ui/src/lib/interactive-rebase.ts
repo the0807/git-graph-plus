@@ -13,3 +13,6 @@ export function dispatchInteractiveRebase(
   if (mode === 'classic') { handlers.runClassic(base); }
   else { handlers.openModal(base); }
 }
+
+/** How long the rebase editors wait for the commits to rebase before giving up. */
+export const REBASE_COMMITS_TIMEOUT_MS = 60_000;

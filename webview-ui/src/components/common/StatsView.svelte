@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { onHostMessage } from '../../lib/utils/host-request';
+  import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { t, i18n } from '../../lib/i18n/index.svelte';
@@ -10,7 +9,6 @@
 
   import type { AuthorStat, HourStat } from '../../../../src/git/git-stats';
 
-  const vscode = getVsCodeApi();
   // Short weekday names in the UI language, Sunday first (index = git's
   // weekday). 2023-01-01 was a Sunday.
   let WEEKDAYS = $derived.by(() => {
@@ -28,29 +26,40 @@
   let byAuthor = $state<AuthorStat[]>([]);
   let byWeekdayHour = $state<HourStat[]>([]);
   let loading = $state(true);
+  // The statistics couldn't be read (git failed or the host didn't answer).
+  let loadFailed = $state(false);
   let maxHeatCount = $derived(Math.max(1, ...byWeekdayHour.map(s => s.count)));
+
+  // Reading every commit can take a while on a large repo.
+  const STATS_TIMEOUT_MS = 5 * 60_000;
+  let request: HostRequest<unknown> | null = null;
 
   function load() {
     byAuthor = [];
     byWeekdayHour = [];
     loading = true;
-    vscode.postMessage({ type: 'getStats' });
+    loadFailed = false;
+    request?.cancel();
+    const req = requestFromHost('statsData', requestId => ({ type: 'getStats', payload: { requestId } }), STATS_TIMEOUT_MS);
+    request = req;
+    req.promise.then(({ stats }) => {
+      loading = false;
+      if (!stats) { loadFailed = true; return; }
+      byAuthor = stats.byAuthor;
+      byWeekdayHour = stats.byWeekdayHour;
+    }, () => { loading = false; loadFailed = true; });
   }
 
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
-      if (msg.type === 'statsData') {
-        byAuthor = msg.payload.byAuthor;
-        byWeekdayHour = msg.payload.byWeekdayHour;
-        loading = false;
-      } else if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
+      if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
         // A save can't change commits; reloading would walk all history again.
         load();
       }
     }
     const stopListening = onHostMessage(handleMessage);
     load();
-    return stopListening;
+    return () => { stopListening(); request?.cancel(); };
   });
 
   function getHeatColor(count: number): string {
@@ -77,6 +86,8 @@
 <div class="stats-view">
   {#if loading}
     <div class="loading"><span class="spinner"></span> {t('stats.loading')}</div>
+  {:else if loadFailed}
+    <div class="loading">{t('common.loadFailed')}</div>
   {:else}
     <!-- Contributors -->
     <div class="stats-section">

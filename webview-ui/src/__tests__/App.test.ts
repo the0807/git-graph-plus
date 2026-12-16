@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { replyToLatest } from './host-reply';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { i18n } from '../lib/i18n/index.svelte';
@@ -679,7 +680,7 @@ describe('App — reflog Show in Graph', () => {
   }
 
   function deliverReflog(hash: string) {
-    postMsg('reflogData', {
+    replyToLatest('getReflog', 'reflogData', {
       entries: [{
         hash,
         shortHash: hash.slice(0, 7),

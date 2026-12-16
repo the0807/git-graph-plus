@@ -544,6 +544,7 @@ export const zh: Record<I18nKey, string> = {
   'common.closeEsc': '关闭 (Esc)',
   'common.loading': '加载中…',
   'common.loadingCommits': '正在加载 commit',
+  'common.loadFailed': '加载失败。详情请查看 Git Graph+ 输出。',
   'repo.fallbackName': '仓库',
   'details.noStaged': '没有 staged 的更改',
   'details.noUnstaged': '没有 unstaged 的更改',

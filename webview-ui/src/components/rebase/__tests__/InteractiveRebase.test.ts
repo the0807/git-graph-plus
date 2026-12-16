@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
@@ -19,10 +20,9 @@ function commit(over: Partial<Commit>): Commit {
   };
 }
 
-function deliverCommits(commits: Commit[]) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'rebaseCommitsData', payload: { commits } },
-  }));
+async function deliverCommits(commits: Commit[]) {
+  replyToLatest('getRebaseCommits', 'rebaseCommitsData', { commits });
+  await settle();
 }
 
 /** Answers every pending `checkDirty` request (the editor checks on mount,
@@ -78,7 +78,7 @@ describe('InteractiveRebase — initial flow', () => {
 
   it('shows empty state when zero commits returned', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([]);
+    await deliverCommits([]);
     await waitFor(() => {
       expect(container.querySelector('.rebase-empty')).not.toBeNull();
     });
@@ -86,7 +86,7 @@ describe('InteractiveRebase — initial flow', () => {
 
   it('renders one todo row per commit', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
       commit({ hash: 'c3', subject: 'three' }),
@@ -100,7 +100,7 @@ describe('InteractiveRebase — initial flow', () => {
 describe('InteractiveRebase — action changes', () => {
   it('changing an action via the dropdown updates the badge label', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -119,7 +119,7 @@ describe('InteractiveRebase — action changes', () => {
 
   it('drop warning appears when at least one row is set to drop', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -136,7 +136,7 @@ describe('InteractiveRebase — action changes', () => {
 
   it('squash and fixup options are disabled for the first (oldest) row', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -152,7 +152,7 @@ describe('InteractiveRebase — action changes', () => {
 
   it('selecting reword shows an editable message input', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -169,7 +169,7 @@ describe('InteractiveRebase — action changes', () => {
 
   it('pre-fills the full commit message (subject + body) when selecting reword on a commit with body', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one', body: 'line two\nline three' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -189,7 +189,7 @@ describe('InteractiveRebase — action changes', () => {
 
   it('shows combined subject+body for squash-target, excluding fixup messages', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'a', subject: 'target', body: 'target body' }),
       commit({ hash: 'b', subject: 'squash msg', body: 'squash body' }),
       commit({ hash: 'c', subject: 'fixup msg', body: 'fixup body' }),
@@ -220,7 +220,7 @@ describe('InteractiveRebase — action changes', () => {
 describe('InteractiveRebase — submit', () => {
   it('Start button is disabled until something changes', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -232,7 +232,7 @@ describe('InteractiveRebase — submit', () => {
   it('Start posts interactiveRebase with current todos and calls onClose', async () => {
     const onClose = vi.fn();
     const { container } = render(InteractiveRebase, { ...baseProps, onClose });
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -259,7 +259,7 @@ describe('InteractiveRebase — submit', () => {
 describe('InteractiveRebase — reordering', () => {
   it('Shift+ArrowDown on row 0 swaps it with row 1', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -274,7 +274,7 @@ describe('InteractiveRebase — reordering', () => {
 
   it('reordering enables the Start button (hasChanges via orderChanged)', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -288,7 +288,7 @@ describe('InteractiveRebase — reordering', () => {
 
   it('Shift+ArrowUp on row 1 swaps it with row 0', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -303,7 +303,7 @@ describe('InteractiveRebase — reordering', () => {
 
   it('drag-over from row 1 onto row 0 reorders', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -322,7 +322,7 @@ describe('InteractiveRebase — reordering', () => {
 
   it('Shift+Arrow keeps the moved row selected', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
       commit({ hash: 'c3', subject: 'three' }),
@@ -337,7 +337,7 @@ describe('InteractiveRebase — reordering', () => {
 
   it('dragging a squash row to position 0 demotes it back to "pick"', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -360,7 +360,7 @@ describe('InteractiveRebase — reordering', () => {
 
   it('clicking outside closes the open action dropdown', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
+    await deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
     await waitFor(() => container.querySelector('.todo-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.action-badge')!);
     await waitFor(() => container.querySelector('.action-dropdown'));
@@ -375,7 +375,7 @@ describe('InteractiveRebase — reordering', () => {
 describe('InteractiveRebase — layout', () => {
   it('renders in a wider modal than the default 480px', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
+    await deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
     await waitFor(() => container.querySelector('.todo-item'));
     // The wide size is a class on the dialog (Modal's `wide`).
     expect(container.querySelector('.modal')!.classList.contains('modal--wide')).toBe(true);
@@ -385,7 +385,7 @@ describe('InteractiveRebase — layout', () => {
 describe('InteractiveRebase — keyboard navigation', () => {
   it('selects the first row by default', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -397,7 +397,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('arrow keys move the selection down and up', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
       commit({ hash: 'c3', subject: 'three' }),
@@ -417,7 +417,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('j / k do not move the selection', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -429,7 +429,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('arrow keys clamp the selection at the ends', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -449,7 +449,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('action keys set the selected row\'s action', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -465,7 +465,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('squash / fixup keys are ignored on the first row', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -478,7 +478,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('Shift+ArrowDown reorders the selected row down and selection follows', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -495,7 +495,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
   it('Ctrl+Enter starts the rebase when there are changes', async () => {
     const onClose = vi.fn();
     const { container } = render(InteractiveRebase, { ...baseProps, onClose });
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -517,7 +517,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('does not start the rebase via Ctrl+Enter when nothing changed', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -532,7 +532,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 
   it('ignores action shortcuts while typing in a message textarea', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
@@ -553,7 +553,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
 describe('InteractiveRebase — autosquash', () => {
   it('auto-arranges fixup! commits under their target on load (toggle on)', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'Unrelated work' }),
       commit({ hash: 'c3', subject: 'fixup! Add feature' }),
@@ -570,7 +570,7 @@ describe('InteractiveRebase — autosquash', () => {
 
   it('restores the original order when the autosquash toggle is turned off', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'Unrelated work' }),
       commit({ hash: 'c3', subject: 'fixup! Add feature' }),
@@ -594,7 +594,7 @@ describe('InteractiveRebase — autosquash', () => {
     // Svelte-handled button went dead. Toggle several times, then confirm a
     // move button still reorders.
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'Unrelated work' }),
       commit({ hash: 'c3', subject: 'fixup! Add feature' }),
@@ -623,7 +623,7 @@ describe('InteractiveRebase — autosquash', () => {
     // Regression: the squash-group effect rebuilt the target's message from
     // its own text, so the amend! message never reached the rebase.
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'Unrelated work' }),
       commit({ hash: 'c3', subject: 'amend! Add feature', body: 'Add better feature\n\nWith details' }),
@@ -647,7 +647,7 @@ describe('InteractiveRebase — autosquash', () => {
 
   it('keeps a squash! message after an amend! in the same group', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'amend! Add feature', body: 'Add better feature' }),
       commit({ hash: 'c3', subject: 'squash! Add feature', body: 'Extra notes' }),
@@ -659,7 +659,7 @@ describe('InteractiveRebase — autosquash', () => {
 
   it('hides the toggle and keeps order when there are no fixup!/squash! commits', async () => {
     const { container } = render(InteractiveRebase, baseProps);
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'Add tests' }),
     ]);
@@ -675,7 +675,7 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
    *  drops the second commit so Start is enabled. */
   async function setup(dirtyOnMount: boolean, onClose = vi.fn()) {
     const r = render(InteractiveRebase, { ...baseProps, onClose });
-    deliverCommits([
+    await deliverCommits([
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);

@@ -6,6 +6,7 @@ import { windowLog } from '../../git/log-window';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
 import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
+import { logWarning } from '../../utils/log';
 import { samePath } from '../../utils/path';
 import type { MessageHandlers } from './context';
 
@@ -181,18 +182,25 @@ export const logHandlers = {
   },
 
   getReflog: async (ctx, message) => {
+    const { limit = 200, ref = 'HEAD', requestId } = message.payload;
     const seq = ctx.sequences.reflog.issue();
-    const result = await ctx.gitService.getReflog(message.payload?.limit ?? 200, message.payload?.ref ?? 'HEAD');
+    const result = await ctx.gitService.getReflog(limit, ref).catch((err: unknown) => {
+      logWarning('reading the reflog failed', err);
+      return { entries: [], hasMore: false, failed: true };
+    });
     if (!ctx.sequences.reflog.isCurrent(seq)) return;
-    ctx.post({ type: 'reflogData', payload: result });
+    ctx.post({ type: 'reflogData', payload: { requestId, ...result } });
   },
 
   // --- Statistics ---
-  getStats: async (ctx) => {
+  getStats: async (ctx, message) => {
     const seq = ctx.sequences.stats.issue();
-    const stats = await ctx.gitService.stats();
+    const stats = await ctx.gitService.stats().catch((err: unknown) => {
+      logWarning('reading the statistics failed', err);
+      return null;
+    });
     if (!ctx.sequences.stats.isCurrent(seq)) return;
-    ctx.post({ type: 'statsData', payload: stats });
+    ctx.post({ type: 'statsData', payload: { requestId: message.payload.requestId, stats } });
   },
 
   // --- Avatar (cached in the extension host; see AvatarCache) ---

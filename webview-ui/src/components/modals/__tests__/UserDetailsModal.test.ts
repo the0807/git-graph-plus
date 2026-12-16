@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import UserDetailsModal from '../UserDetailsModal.svelte';
@@ -8,7 +9,8 @@ import type { UserDetails } from '../../../lib/types';
 const none = { name: null, email: null };
 
 async function deliver(details: UserDetails) {
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'userDetailsData', payload: details } }));
+  replyToLatest('getUserDetails', 'userDetailsData', { details });
+  await settle();
   await tick();
 }
 

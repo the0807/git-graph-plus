@@ -1,6 +1,7 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { onHostMessage } from '../../lib/utils/host-request';
+  import { onHostMessage, requestFromHost } from '../../lib/utils/host-request';
+  import { REBASE_COMMITS_TIMEOUT_MS } from '../../lib/interactive-rebase';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -41,6 +42,8 @@
   let todos = $state<TodoEntry[]>([]);
   let initialOrder = $state<string[]>([]);
   let loading = $state(true);
+  // The commits couldn't be read (git failed or the host didn't answer).
+  let loadFailed = $state(false);
   let dragIndex = $state<number | null>(null);
   // Row targeted by keyboard shortcuts. Highlighted via the `selected` class.
   let selectedIndex = $state(0);
@@ -210,27 +213,28 @@
       // or ref change such as a commit or stash (fullRefresh), so changes made
       // elsewhere update the warning live.
       if (msg?.type === 'logData' || msg?.type === 'fullRefresh') { void refreshDirty(); return; }
-      if (msg.type === 'rebaseCommitsData') {
-        const picks: TodoEntry[] = msg.payload.commits.map((c: Commit) => ({
-          action: 'pick' as const,
-          hash: c.hash,
-          subject: c.subject,
-          body: c.body,
-          author: c.author?.name,
-          date: c.author?.date,
-        }));
-        initialOrder = msg.payload.commits.map((c: Commit) => c.hash);
-        // Snapshot for autosquash input / source-order restore (never rendered,
-        // never mutated).
-        originalTodos = picks;
-        loading = false;
-        // Autosquash is on by default when fixup!/squash! commits are present;
-        // the modal is a preview, so nothing is applied until "Start Rebase".
-        rebuildTodos(hasAutosquashTargets(picks));
-      }
     }
     const stopListening = onHostMessage(handleMessage);
-    vscode.postMessage({ type: 'getRebaseCommits', payload: { base } });
+    const req = requestFromHost('rebaseCommitsData', requestId => ({ type: 'getRebaseCommits', payload: { base, requestId } }), REBASE_COMMITS_TIMEOUT_MS);
+    req.promise.then(({ commits, failed }) => {
+      if (failed) { loading = false; loadFailed = true; return; }
+      const picks: TodoEntry[] = commits.map((c: Commit) => ({
+        action: 'pick' as const,
+        hash: c.hash,
+        subject: c.subject,
+        body: c.body,
+        author: c.author?.name,
+        date: c.author?.date,
+      }));
+      initialOrder = commits.map((c: Commit) => c.hash);
+      // Snapshot for autosquash input / source-order restore (never rendered,
+      // never mutated).
+      originalTodos = picks;
+      loading = false;
+      // Autosquash is on by default when fixup!/squash! commits are present;
+      // the modal is a preview, so nothing is applied until "Start Rebase".
+      rebuildTodos(hasAutosquashTargets(picks));
+    }, () => { loading = false; loadFailed = true; });
     void refreshDirty();
 
     function handleClickOutside() {
@@ -241,6 +245,7 @@
 
     return () => {
       stopListening();
+      req.cancel();
       window.removeEventListener('click', handleClickOutside);
       window.removeEventListener('keydown', handleKeydown);
     };
@@ -382,6 +387,8 @@
 <Modal title={t('rebase.title')} {onClose} wide fillBody>
   {#if loading}
     <div class="rebase-loading"><span class="spinner"></span> {t('common.loadingCommits')}</div>
+  {:else if loadFailed}
+    <div class="rebase-empty">{t('common.commitsUnavailable')}</div>
   {:else if todos.length === 0}
     <div class="rebase-empty">{t('rebase.noCommits')}</div>
   {:else}

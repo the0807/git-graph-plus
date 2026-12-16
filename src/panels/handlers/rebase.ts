@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { buildClassicRebaseCommand } from '../../git/classic-rebase';
 import { t } from '../../utils/l10n';
+import { logWarning } from '../../utils/log';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
@@ -116,8 +117,15 @@ export const rebaseHandlers = {
   },
 
   getRebaseCommits: async (ctx, message) => {
-    const rebaseCommits = await ctx.gitService.getRebaseCommits(message.payload.base);
-    ctx.post({ type: 'rebaseCommitsData', payload: { base: message.payload.base, commits: rebaseCommits } });
+    const { base, requestId } = message.payload;
+    // On failure the editor says the list couldn't be read instead of spinning.
+    const reply = await ctx.gitService.getRebaseCommits(base)
+      .then(commits => ({ commits, failed: false }))
+      .catch((err: unknown) => {
+        logWarning('reading the commits to rebase failed', err);
+        return { commits: [], failed: true };
+      });
+    ctx.post({ type: 'rebaseCommitsData', payload: { requestId, ...reply } });
   },
 
   // --- Bisect ---

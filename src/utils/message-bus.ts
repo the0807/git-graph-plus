@@ -48,7 +48,7 @@ export type WebviewMessage =
   /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
   | { type: 'interactiveRebase'; payload: { base: string | null; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number; autostash?: boolean } }
   | { type: 'runClassicRebase'; payload: { base: string | null } }
-  | { type: 'getRebaseCommits'; payload: { base: string | null } }
+  | { type: 'getRebaseCommits'; payload: { base: string | null; requestId: string } }
   | { type: 'reset'; payload: { ref: string; mode: 'soft' | 'mixed' | 'hard' } }
   | { type: 'push'; payload: { remote?: string; branch?: string; force?: 'with-lease' | 'force'; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
@@ -84,14 +84,14 @@ export type WebviewMessage =
   | { type: 'searchByHash'; payload: { hash: string } }
   | { type: 'searchByFile'; payload: { file: string } }
   | { type: 'getActivityLog' }
-  | { type: 'getReflog'; payload?: { ref?: string; limit?: number } }
+  | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
   | { type: 'revealCommitInGraph'; payload: { hash: string } }
   | { type: 'bisectStart'; payload: { bad?: string; good?: string } }
   | { type: 'bisectGood'; payload: { ref?: string } }
   | { type: 'bisectBad'; payload: { ref?: string } }
   | { type: 'bisectSkip' }
   | { type: 'bisectReset' }
-  | { type: 'getStats' }
+  | { type: 'getStats'; payload: { requestId: string } }
   | { type: 'checkFlowStatus' }
   | { type: 'flowInit'; payload: FlowConfig }
   | { type: 'flowAction'; payload: { flowType: string; action: string; name: string } }
@@ -133,7 +133,7 @@ export type WebviewMessage =
   | { type: 'openRemoteInBrowser'; payload: { remote: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }
-  | { type: 'getUserDetails' }
+  | { type: 'getUserDetails'; payload: { requestId: string } }
   | { type: 'setUserDetails'; payload: { scope: UserConfigScope; name: string; email: string } }
   | { type: 'removeUserDetails'; payload: { scope: UserConfigScope } }
   | { type: 'toggleReflogCommits'; payload: { enabled: boolean } }
@@ -155,10 +155,10 @@ export type ExtensionMessage =
   | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus> } }
-  | { type: 'rebaseCommitsData'; payload: { base: string | null; commits: Commit[] } }
+  | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
   | { type: 'searchResults'; payload: CommitGraphData }
   | { type: 'activityLogData'; payload: ActivityLogEntry[] }
-  | { type: 'reflogData'; payload: { entries: ReflogEntry[]; hasMore: boolean } }
+  | { type: 'reflogData'; payload: { requestId: string; entries: ReflogEntry[]; hasMore: boolean; failed?: boolean } }
   | { type: 'repoChanged'; payload: { what: string } }
   | { type: 'error'; payload: { message: string; command?: string; source?: string } }
   | { type: 'notGitRepo' }
@@ -173,7 +173,7 @@ export type ExtensionMessage =
   | { type: 'bisectResult'; payload: { message: string } }
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
   | { type: 'bisectState'; payload: { message: string | null } }
-  | { type: 'statsData'; payload: RepoStats }
+  | { type: 'statsData'; payload: { requestId: string; stats: RepoStats | null } }
   | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }
   | { type: 'lfsData'; payload: LfsData }
   | { type: 'tagDetailsData'; payload: { name: string; hash: string; message?: string; isAnnotated: boolean } }
@@ -210,7 +210,7 @@ export type ExtensionMessage =
   | { type: 'flowStatus'; payload: FlowStatus }
   | { type: 'flowBranches'; payload: FlowBranches }
   | { type: 'defaultBranch'; payload: { name: string | null } }
-  | { type: 'userDetailsData'; payload: UserDetails }
+  | { type: 'userDetailsData'; payload: { requestId: string; details: UserDetails | null } }
   | { type: 'commitData'; payload: { commit: Commit } }
   | { type: 'showModal'; payload: ShowModalPayload };
 

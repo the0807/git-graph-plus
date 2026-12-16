@@ -1,12 +1,10 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { onHostMessage } from '../../lib/utils/host-request';
-  import type { ExtensionMessage } from '../../lib/vscode-api';
+  import { requestFromHost } from '../../lib/utils/host-request';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import type { UserDetails, UserIdentity, UserConfigScope } from '../../lib/types';
 
@@ -18,9 +16,11 @@
 
   let { onClose, onSave, onRemove }: Props = $props();
 
-  const vscode = getVsCodeApi();
 
   let details = $state<UserDetails | null>(null);
+  // The identities couldn't be read (git failed or the host didn't answer).
+  let loadFailed = $state(false);
+  const USER_DETAILS_TIMEOUT_MS = 30_000;
   let scope = $state<UserConfigScope>('local');
   let name = $state('');
   let email = $state('');
@@ -39,17 +39,16 @@
   }
 
   onMount(() => {
-    function handler(msg: ExtensionMessage) {
-      if (msg?.type !== 'userDetailsData' || details) return;
-      details = msg.payload;
+    const req = requestFromHost('userDetailsData', requestId => ({ type: 'getUserDetails', payload: { requestId } }), USER_DETAILS_TIMEOUT_MS);
+    req.promise.then(({ details: read }) => {
+      if (!read) { loadFailed = true; return; }
+      details = read;
       // Always open on local: changing every repository's identity should be
       // a deliberate switch to global, never the default a quick save hits.
       selectScope('local');
       requestAnimationFrame(() => nameInput?.focus());
-    }
-    const stopListening = onHostMessage(handler);
-    vscode.postMessage({ type: 'getUserDetails' });
-    return stopListening;
+    }, () => { loadFailed = true; });
+    return req.cancel;
   });
 
   const trimmedName = $derived(name.trim());
@@ -118,7 +117,9 @@
 <Modal title={t('userDetails.title')} {onClose}>
   <p class="modal-desc">{t('userDetails.desc')}</p>
 
-  {#if !details}
+  {#if loadFailed}
+    <p class="modal-desc">{t('common.loadFailed')}</p>
+  {:else if !details}
     <p class="ud-loading"><span class="ud-spinner"></span>{t('userDetails.loading')}</p>
   {:else}
     <div class="ud-identity" class:unset={!hasAny(effective)}>

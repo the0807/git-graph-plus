@@ -132,6 +132,17 @@ describe('remotes handlers', () => {
     ]);
   });
 
+  it('answers a failed read with failed instead of no reply, so the webview stops waiting', async () => {
+    (h.gitProxy as Record<string, Mock>).getRebaseCommits.mockRejectedValueOnce(new Error('boom'));
+    (h.gitProxy as Record<string, Mock>).stats.mockRejectedValueOnce(new Error('boom'));
+    await send({ type: 'getRebaseCommits', payload: { base: 'abc', requestId: 'r1' } });
+    expect(h.posted.find(m => m.type === 'rebaseCommitsData')?.payload).toEqual({ requestId: 'r1', commits: [], failed: true });
+    const ctx = h.ctx as unknown as { sequences: Record<string, SequenceGuard> };
+    ctx.sequences.stats = new SequenceGuard();
+    await send({ type: 'getStats', payload: { requestId: 's1' } });
+    expect(h.posted.find(m => m.type === 'statsData')?.payload).toEqual({ requestId: 's1', stats: null });
+  });
+
   it('logs why a best-effort read failed instead of dropping the error', async () => {
     const logged: string[] = [];
     setLogSink(line => logged.push(line));

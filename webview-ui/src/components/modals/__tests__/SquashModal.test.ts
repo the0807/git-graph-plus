@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import SquashModal from '../SquashModal.svelte';
@@ -23,10 +24,9 @@ function mkCommit(hash: string, parents: string[], subject: string, body = ''): 
 // chain oldest→newest: a → b, base = a^ = "r"
 const chain = [mkCommit('a', ['r'], 'first'), mkCommit('b', ['a'], 'second')];
 
-function deliverRebaseCommits(base = 'r') {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'rebaseCommitsData', payload: { base, commits: chain } },
-  }));
+async function deliverRebaseCommits() {
+  replyToLatest('getRebaseCommits', 'rebaseCommitsData', { commits: chain });
+  await settle();
 }
 
 describe('SquashModal', () => {
@@ -60,7 +60,7 @@ describe('SquashModal', () => {
     });
     const btn = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(btn.disabled).toBe(true);
-    deliverRebaseCommits();
+    await deliverRebaseCommits();
     await tick();
     expect(btn.disabled).toBe(false);
   });
@@ -70,7 +70,7 @@ describe('SquashModal', () => {
     const { container } = render(SquashModal, {
       chain, base: 'r', hasPushedCommits: false, onClose,
     });
-    deliverRebaseCommits();
+    await deliverRebaseCommits();
     await tick();
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
@@ -90,7 +90,7 @@ describe('SquashModal', () => {
     const { container } = render(SquashModal, {
       chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
     });
-    deliverRebaseCommits();
+    await deliverRebaseCommits();
     await tick();
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);

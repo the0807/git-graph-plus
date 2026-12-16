@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../../utils/l10n';
+import { logWarning } from '../../utils/log';
 import type { MessageHandlers } from './context';
 
 /** Editor and VS Code integration: settings, user identity, clipboard, notifications. */
@@ -26,8 +27,12 @@ export const appHandlers = {
     await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:the0807.git-graph-plus');
   },
 
-  getUserDetails: async (ctx) => {
-    ctx.post({ type: 'userDetailsData', payload: await ctx.gitService.getUserDetails() });
+  getUserDetails: async (ctx, message) => {
+    const details = await ctx.gitService.getUserDetails().catch((err: unknown) => {
+      logWarning('reading the user details failed', err);
+      return null;
+    });
+    ctx.post({ type: 'userDetailsData', payload: { requestId: message.payload.requestId, details } });
   },
 
   setUserDetails: async (ctx, message) => {

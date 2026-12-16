@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onHostMessage } from '../../lib/utils/host-request';
+  import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -26,6 +26,8 @@
   let loading       = $state(true);
   let hasMore       = $state(false);
   let loadingMore   = $state(false);
+  // The reflog couldn't be read (git failed or the host didn't answer).
+  let loadFailed    = $state(false);
   let currentLimit  = $state(200);
 
   // ── 검색 ────────────────────────────────────────────────
@@ -108,10 +110,33 @@
   }
 
   // ── 데이터 로드 ──────────────────────────────────────────
+  const REFLOG_TIMEOUT_MS = 30_000;
+  let request: HostRequest<unknown> | null = null;
+
+  // Ask for `limit` entries of `ref`. Only the latest request's answer is
+  // applied: a newer ref or page cancels the older one.
+  function requestReflog(ref: string, limit: number) {
+    request?.cancel();
+    loadFailed = false;
+    const req = requestFromHost('reflogData', requestId => ({ type: 'getReflog', payload: { ref, limit, requestId } }), REFLOG_TIMEOUT_MS);
+    request = req;
+    req.promise.then(result => {
+      loading = false;
+      loadingMore = false;
+      if (result.failed) { loadFailed = true; return; }
+      entries = result.entries;
+      hasMore = result.hasMore;
+    }, () => {
+      loading = false;
+      loadingMore = false;
+      loadFailed = true;
+    });
+  }
+
   function load() {
     if (!selectedRef) selectedRef = 'HEAD';
     if (entries.length === 0) loading = true;
-    vscode.postMessage({ type: 'getReflog', payload: { ref: selectedRef, limit: currentLimit } });
+    requestReflog(selectedRef, currentLimit);
   }
 
   function reloadForRepoSwitch() {
@@ -126,7 +151,7 @@
     actionOpen = false;
     activeActions = new Set();
     danglingOnly = false;
-    vscode.postMessage({ type: 'getReflog', payload: { ref: selectedRef, limit: currentLimit } });
+    requestReflog(selectedRef, currentLimit);
   }
 
   function changeRef(ref: string) {
@@ -134,13 +159,13 @@
     currentLimit = 200;
     entries = [];
     loading = true;
-    vscode.postMessage({ type: 'getReflog', payload: { ref, limit: 200 } });
+    requestReflog(ref, 200);
   }
 
   function loadMore() {
     loadingMore = true;
     currentLimit += 200;
-    vscode.postMessage({ type: 'getReflog', payload: { ref: selectedRef || 'HEAD', limit: currentLimit } });
+    requestReflog(selectedRef || 'HEAD', currentLimit);
   }
 
   // Only react to `active` toggling. Without untrack(), reading selectedRef
@@ -151,12 +176,7 @@
 
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
-      if (msg.type === 'reflogData') {
-        entries = msg.payload.entries;
-        hasMore = msg.payload.hasMore;
-        loading = false;
-        loadingMore = false;
-      } else if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
+      if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
         // A save doesn't touch the reflog.
         if (active) {
           if (msg.payload?.what === 'repo') reloadForRepoSwitch();
@@ -167,7 +187,7 @@
       }
     }
     const stopListening = onHostMessage(handleMessage);
-    return stopListening;
+    return () => { stopListening(); request?.cancel(); };
   });
 
   function clearSearch() {
@@ -329,6 +349,8 @@
 <div class="reflog-container">
   {#if loading}
     <div class="reflog-empty"><span class="spinner"></span> {t('reflog.loading')}</div>
+  {:else if loadFailed}
+    <div class="reflog-empty">{t('common.loadFailed')}</div>
   {:else if filteredEntries.length === 0}
     <div class="reflog-empty">
       {entries.length === 0 ? t('reflog.empty') : t('reflog.noMatches')}

@@ -1,8 +1,8 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import { toCommitListItem } from '../../lib/utils/commit-list-item';
-  import { onHostMessage } from '../../lib/utils/host-request';
-  import type { ExtensionMessage } from '../../lib/vscode-api';
+  import { requestFromHost } from '../../lib/utils/host-request';
+  import { REBASE_COMMITS_TIMEOUT_MS } from '../../lib/interactive-rebase';
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
@@ -36,15 +36,16 @@
 
   const canSquash = $derived(rebaseCommits !== null && editedMessage.trim().length > 0);
 
+  // The list couldn't be read (git failed or the host didn't answer).
+  let loadFailed = $state(false);
+
   onMount(() => {
-    function handleMessage(msg: ExtensionMessage) {
-      if (msg?.type === 'rebaseCommitsData' && msg.payload?.base === base) {
-        rebaseCommits = msg.payload.commits;
-      }
-    }
-    const stopListening = onHostMessage(handleMessage);
-    vscode.postMessage({ type: 'getRebaseCommits', payload: { base } });
-    return stopListening;
+    const req = requestFromHost('rebaseCommitsData', requestId => ({ type: 'getRebaseCommits', payload: { base, requestId } }), REBASE_COMMITS_TIMEOUT_MS);
+    req.promise.then(({ commits, failed }) => {
+      if (failed) loadFailed = true;
+      else rebaseCommits = commits;
+    }, () => { loadFailed = true; });
+    return req.cancel;
   });
 
   function submit() {
@@ -82,7 +83,9 @@
   {/if}
 
   <div class="form-actions">
-    {#if rebaseCommits === null}
+    {#if loadFailed}
+      <div class="squash-status">{t('common.commitsUnavailable')}</div>
+    {:else if rebaseCommits === null}
       <div class="squash-status">
         <span class="spinner"></span>
         <span>{t('common.loadingCommits')}</span>

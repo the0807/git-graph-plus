@@ -544,6 +544,7 @@ export const ko: Record<I18nKey, string> = {
   'common.closeEsc': '닫기 (Esc)',
   'common.loading': '불러오는 중…',
   'common.loadingCommits': 'Commit 로딩 중',
+  'common.loadFailed': '불러오지 못했습니다. 자세한 내용은 Git Graph+ 출력을 확인하세요.',
   'repo.fallbackName': '레포지토리',
   'details.noStaged': 'Staged 변경 사항 없음',
   'details.noUnstaged': 'Unstaged 변경 사항 없음',

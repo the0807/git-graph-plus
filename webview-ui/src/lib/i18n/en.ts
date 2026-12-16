@@ -542,6 +542,7 @@ export const en = {
   'common.closeEsc': 'Close (Esc)',
   'common.loading': 'Loading…',
   'common.loadingCommits': 'Loading commits',
+  'common.loadFailed': 'Couldn\'t load this. Check the Git Graph+ output for details.',
   'repo.fallbackName': 'Repository',
   'details.noStaged': 'No staged changes',
   'details.noUnstaged': 'No unstaged changes',
