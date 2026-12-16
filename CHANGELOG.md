@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.0 (2026-12-16)
+
+### New Features
+- **Combined Commit Details Layout** - New `gitGraphPlus.commitDetails.layout` setting. `combined` shows a commit's details beside its changed files, with no tabs, and a click opens a file's diff in the editor. The default stays `tabs` (#135).
+- **Relative Commit Dates in Details** - The commit details panel shows the relative time after each date, e.g. "(3 days ago)".
+- **Create Branch from Stash** - "Create Branch from Stash" in the stash's graph menu and the Stashes sidebar runs `git stash branch`: the branch starts where the stash was made, so the stash applies without conflicts.
+- **Commits in Rebase, Push and Reset Modals** - These modals list the commits the operation affects: what a rebase replays, what a push sends, and which commits leave the branch on a reset.
+- **Merge Modal Commit List and Squash Message** - The Merge modal lists the incoming commits, and with Squash it offers an editable commit message seeded from them.
+- **File Search Across Renames** - Searching by file follows it across renames (`git log --follow`), so commits from before a rename show too.
+
+### Improvements
+- **Compact Commit Details Header** - Smaller avatars and tighter spacing, so a commit message of a few lines fits without scrolling (#135).
+- **Consistent Modal Fields** - Field titles sit at the same distance above their fields, without trailing colons, and every commit list is labeled.
+- **Theme Colors** - Action and status colors come from the current theme, and diff colors stay right after switching themes.
+
+### Performance
+- **Fewer Refreshes** - Gitignored file changes, the panel's own operations, working-tree saves and settings changes no longer trigger extra graph or sidebar refreshes.
+- **Faster Diffs** - A commit's files and diffs are read in one round of git calls, file text in one `git cat-file --batch`, and a 3+ commit selection loads each file's diffs only when opened.
+- **Faster Repository Discovery** - The workspace is scanned once per panel, with parallel git and folder reads capped.
+- **Fewer Git Calls** - Git Flow status, stash and reflog reads, remote URLs, LFS locks, signatures and avatars are batched or cached instead of read one at a time.
+
+### Bug Fixes
+- **Image Diff in Comparisons** - Comparing two commits, or a commit with the working tree, shows the compared images instead of the index and working tree. A renamed image's before side loads from its old path.
+- **Renamed Files** - Diffing and reversing a renamed file uses its old path, so the change no longer shows as a whole new file.
+- **Windows** - git runs without flashing a console window, and long path or stash lists stay under the command-line limit.
+- **Git-Standard Behavior** - Pull with local changes uses `--autostash`, a squash merge seeds git's own message and can delete its source branch, Push asks which remote to use when there are several, interactive rebase leaves merges out, removing a worktree keeps an unmerged branch unless forced, and stashes restore untracked files.
+- **Branches and Tags** - Deleting a branch deletes the remote or upstream branch the modal offered (not a same-named one) and warns when a worktree's local changes would be lost, a tag pushes to every remote even when one fails, rebasing keeps stacked branches moving under `rebase.updateRefs`, and Git Flow runs without pulling first and lists branches checked out in other worktrees.
+- **Graph** - Deleted branches drop out of the branch filter, a late refresh no longer shrinks the graph after Load more, ref names with commas and submodule paths with spaces read correctly, and search and stats leave stash and notes commits out.
+- **Conflicts** - Rebase conflict prediction matches the commits git replays, a stopped `git am` continues and aborts as `git am`, and a cherry-pick conflict is named in the banner.
+- **Stashes** - Double-clicking a stash never checks it out, and stashes on the same commit are drawn newest first.
+- **Parent Links** - Clicking a parent SHA scrolls the graph to it and marks the commit it came from.
+- **Avatars Offline** - A generated avatar shows when downloading one fails offline.
+- **Translations** - The remaining hardcoded strings are localized, git terms stay in English in Chinese, and branch names with `&` or `<` show as typed.
+- **Error Reporting** - Failed reads say so instead of showing an empty list or no conflict, and auth hints name the remote that failed.
+
 ## 0.8.3 (2026-12-12)
 
 ### New Features

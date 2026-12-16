@@ -50,7 +50,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Reflog Commits**      | Optionally show reflog-only commits (e.g. pre-rebase originals) in the graph, drawn with gray lines and dashed nodes |
 | **Commit Ordering**     | Topological ordering like Fork for clear branch history                                                               |
 | **Three Views**         | **Graph** for visual history, **Reflog** for git reference log history, **Statistics** for analytics                  |
-| **Commit Details**      | Click any commit to view metadata, signature, changed files, and full diffs in a resizable bottom panel; hover a parent SHA for a preview card |
+| **Commit Details**      | Click any commit to view metadata, signature, changed files, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub/GitLab auto-detected from `origin`, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
