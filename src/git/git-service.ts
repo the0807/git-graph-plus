@@ -22,6 +22,7 @@ import { hasControlChars } from './control-chars';
 import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
+import { mapLimit } from '../utils/map-limit';
 import { aggregateStats, type RepoStats } from './git-stats';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -475,6 +476,7 @@ export class GitService {
   /** Max hashes per `git log --no-walk` call, keeping the command line well
    *  under Windows' length limit. */
   private static readonly SIGNATURE_BATCH_SIZE = 100;
+  private static readonly SIGNATURE_CONCURRENCY = 3;
 
   /**
    * Verify the signatures of specific commits (the graph's visible rows) in
@@ -486,8 +488,12 @@ export class GitService {
     const unique = [...new Set(hashes)];
     for (const h of unique) this.assertSafeRef(h, 'getSignatureStatuses');
     const result: Record<string, SignatureStatus> = {};
+    const batches: string[][] = [];
     for (let i = 0; i < unique.length; i += GitService.SIGNATURE_BATCH_SIZE) {
-      const batch = unique.slice(i, i + GitService.SIGNATURE_BATCH_SIZE);
+      batches.push(unique.slice(i, i + GitService.SIGNATURE_BATCH_SIZE));
+    }
+    // GPG/SSH verification per commit is the real cost, so a few batches run at once.
+    await mapLimit(batches, GitService.SIGNATURE_CONCURRENCY, async batch => {
       try {
         const out = await this.exec(
           // --ignore-missing: a hash gone from the repo (pruned reflog commit,
@@ -505,7 +511,7 @@ export class GitService {
         // status just means no icon. The webview retries on the next refresh.
         logWarning('failed to get signature statuses', err);
       }
-    }
+    });
     return result;
   }
 

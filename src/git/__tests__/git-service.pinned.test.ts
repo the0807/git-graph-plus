@@ -184,6 +184,22 @@ describe('GitService.getSignatureStatuses', () => {
     expect(result[hashOf(1)]).toBe('none');
   });
 
+  it('verifies up to three batches at once', async () => {
+    const service = new GitService('/tmp/test-repo');
+    let running = 0;
+    let peak = 0;
+    mockExec(service, async (args) => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise(r => setTimeout(r, 5));
+      running--;
+      return args.filter(a => /^[0-9a-f]{40}$/.test(a)).map(h => `${h}\x00G`).join('\n');
+    });
+    const result = await service.getSignatureStatuses(Array.from({ length: 450 }, (_, i) => hashOf(i + 1)));
+    expect(Object.keys(result)).toHaveLength(450);
+    expect(peak).toBe(3);
+  });
+
   it('maps %G? codes per hash', async () => {
     const service = new GitService('/tmp/test-repo');
     mockExec(service, async () => `${hashOf(1)}\x00G\n${hashOf(2)}\x00B\n`);
