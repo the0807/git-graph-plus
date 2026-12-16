@@ -1,7 +1,7 @@
 // Graph layout algorithm ported from SourceGit (https://github.com/sourcegit-scm/sourcegit)
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
-import type { BranchInfo, Commit, FoldState, GraphDotData, GraphLinkData, GraphPathData } from './types';
+import type { Commit, FoldState, GraphDotData, GraphLinkData, GraphPathData } from './types';
 
 const COLOR_PALETTE = [
   '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
@@ -157,135 +157,6 @@ class PathHelper {
   }
 }
 
-// ── Remote-only detection ──
-// Finds commits that exist only on remote branches (between remote tip and local branch).
-// Uses upstream tracking info for accurate local↔remote branch matching.
-
-function buildUpstreamMap(branches: BranchInfo[]): Map<string, string> {
-  // Maps "remote/branch" (upstream) → local branch hash
-  const map = new Map<string, string>();
-  for (const b of branches) {
-    if (!b.remote && b.upstream) {
-      map.set(b.upstream, b.hash);
-    }
-  }
-  return map;
-}
-
-function buildRemoteOnlyData(commits: Commit[], branches: BranchInfo[], hashIndex: Map<string, number>): { tipSet: Set<string>; allSet: Set<string> } {
-  // upstream map: "origin/main" → local branch hash
-  const upstreamMap = buildUpstreamMap(branches);
-
-  // Fallback: name-based map from commit refs (for branches without explicit upstream)
-  const localBranchMap = new Map<string, string>();
-  for (const c of commits) {
-    for (const r of c.refs) {
-      if (r.type === 'branch' || r.type === 'head') {
-        localBranchMap.set(r.name, c.hash);
-      }
-    }
-  }
-
-  // Find remote tips with their corresponding local hash
-  const tipSet = new Set<string>();
-  const tips: Array<{ tipIdx: number; localHash: string }> = [];
-  for (const c of commits) {
-    const hasRemoteRef = c.refs.some(r => r.type === 'remote-branch');
-    const hasLocalRef = c.refs.some(r => r.type === 'branch' || r.type === 'head' || r.type === 'tag');
-    if (!hasRemoteRef || hasLocalRef) continue;
-
-    for (const r of c.refs) {
-      if (r.type !== 'remote-branch') continue;
-      const fullRemoteName = `${r.remote}/${r.name}`;
-      const localHash = upstreamMap.get(fullRemoteName) ?? localBranchMap.get(r.name);
-      if (localHash && localHash !== c.hash) {
-        tipSet.add(c.hash);
-        const idx = hashIndex.get(c.hash);
-        if (idx !== undefined) tips.push({ tipIdx: idx, localHash });
-        break;
-      }
-    }
-  }
-
-  // For each remote tip, BFS through parents stopping at the corresponding
-  // local branch's ancestors. Those are marked in one per-row array, stamped
-  // per local branch, instead of a Set of hashes kept per branch: with many
-  // local branches behind their upstreams the Sets held branches × commits
-  // entries. Tips sharing a local branch are usually adjacent; a branch whose
-  // marks were overwritten in between is walked again.
-  const n = commits.length;
-  const localMark = new Int32Array(n);
-  const remoteOnly = new Uint8Array(n);
-  const queue: number[] = [];
-  let stamp = 0;
-  let markedLocal: string | null = null;
-
-  for (const { tipIdx, localHash } of tips) {
-    if (localHash !== markedLocal) {
-      markedLocal = localHash;
-      stamp++;
-      queue.length = 0;
-      const li = hashIndex.get(localHash);
-      if (li !== undefined) { localMark[li] = stamp; queue.push(li); }
-      for (let qHead = 0; qHead < queue.length; qHead++) {
-        for (const ph of commits[queue[qHead]].parents) {
-          const pi = hashIndex.get(ph);
-          if (pi !== undefined && localMark[pi] !== stamp) { localMark[pi] = stamp; queue.push(pi); }
-        }
-      }
-    }
-
-    // BFS from remote tip, stop at local branch ancestors
-    remoteOnly[tipIdx] = 1;
-    queue.length = 0;
-    queue.push(tipIdx);
-    for (let qHead = 0; qHead < queue.length; qHead++) {
-      for (const ph of commits[queue[qHead]].parents) {
-        const pi = hashIndex.get(ph);
-        if (pi === undefined || remoteOnly[pi] || localMark[pi] === stamp) continue;
-        remoteOnly[pi] = 1;
-        queue.push(pi);
-      }
-    }
-  }
-
-  const allSet = new Set<string>();
-  for (let i = 0; i < n; i++) if (remoteOnly[i]) allSet.add(commits[i].hash);
-  return { tipSet, allSet };
-}
-
-// ── Local-only detection ──
-
-function buildPushedSet(commits: Commit[], hashIndex: Map<string, number>): Set<string> {
-  const pushed = new Set<string>();
-  const queue: number[] = [];
-
-  // Start from commits that have remote-branch refs
-  for (let i = 0; i < commits.length; i++) {
-    if (commits[i].refs.some(r => r.type === 'remote-branch')) {
-      if (!pushed.has(commits[i].hash)) {
-        pushed.add(commits[i].hash);
-        queue.push(i);
-      }
-    }
-  }
-
-  // BFS through parents
-  let qHead = 0;
-  while (qHead < queue.length) {
-    const idx = queue[qHead++];
-    for (const parentHash of commits[idx].parents) {
-      if (!pushed.has(parentHash)) {
-        pushed.add(parentHash);
-        const pi = hashIndex.get(parentHash);
-        if (pi !== undefined) queue.push(pi);
-      }
-    }
-  }
-
-  return pushed;
-}
-
 function pickColor(unsolved: PathHelper[], overflow: { n: number }): number {
   // Track used colors in a bitmask (palette is < 32 colors) instead of allocating an
   // array + Set on every call. O(lanes), allocation-free. This runs once per new
@@ -308,7 +179,6 @@ function pickColor(unsolved: PathHelper[], overflow: { n: number }): number {
 
 export function buildFullGraph(
   commits: Commit[],
-  branches: BranchInfo[] = [],
   resolveBranchColor?: (refName: string) => string | undefined,
   options: BuildGraphOptions = {},
 ): FullGraphData {
@@ -342,14 +212,6 @@ export function buildFullGraph(
   const trackNext = (l: PathHelper) => { if (!nextMap.has(l.next)) nextMap.set(l.next, l); };
   const untrackNext = (l: PathHelper) => { if (nextMap.get(l.next) === l) nextMap.delete(l.next); };
   let offsetY = -HALF_H;
-  // Build the hash→index map once and share it across the two reachability
-  // passes below instead of letting each rebuild its own O(n) copy.
-  const hashIndex = new Map<string, number>();
-  for (let i = 0; i < commits.length; i++) {
-    hashIndex.set(commits[i].hash, i);
-  }
-  const { tipSet: remoteTipSet, allSet: remoteOnlySet } = buildRemoteOnlyData(commits, branches, hashIndex);
-  const pushedSet = buildPushedSet(commits, hashIndex);
 
   // Map each commit that is a (local or remote) branch tip to its pattern color.
   // First matching ref on a commit wins; the resolver enforces config-order priority.
@@ -452,44 +314,40 @@ export function buildFullGraph(
     const dotColor = major?.path.color ?? 0;
     // For parentless (root) commits major is null and carries no path; fall back to tipColorMap.
     const dotColorOverride = major?.path.colorOverride ?? tipColorMap.get(commit.hash);
-    const isRemoteOnly = remoteOnlySet.has(commit.hash);
-    const isLocalOnly = !pushedSet.has(commit.hash);
     let dotType: GraphDot['type'] = 'default';
     if (commit.refs.some(r => r.type === 'head')) dotType = 'head';
     else if (commit.parents.length > 1) dotType = 'merge';
-    const dot: GraphDot = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType, localOnly: isLocalOnly, remoteTip: isRemoteOnly };
+    const dot: GraphDot = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType };
     const fold = options.foldState?.get(commit.hash);
     if (fold) dot.fold = fold;
     if (commit.unreachable) dot.unreachable = true;
     result.dots.push(dot);
     dotPaths.push(major);
 
-    // Merge parents - skip for remote-tip commits unless they are merge commits
-    if (!remoteTipSet.has(commit.hash) || commit.parents.length > 1) {
-      for (let j = 1; j < commit.parents.length; j++) {
-        const parentHash = commit.parents[j];
-        const parent = nextMap.get(parentHash);
+    // Merge parents
+    for (let j = 1; j < commit.parents.length; j++) {
+      const parentHash = commit.parents[j];
+      const parent = nextMap.get(parentHash);
 
-        if (parent) {
-          // Existing path → create link
-          const link: GraphLink = {
-            start: position,
-            end: { x: parent.lastX, y: offsetY + HALF_H },
-            control: { x: parent.lastX, y: position.y },
-            color: parent.path.color,
-            colorOverride: parent.path.colorOverride,
-          };
-          if (commit.unreachable) link.unreachable = true;
-          result.links.push(link);
-        } else {
-          // New path for merge parent
-          offsetX += UNIT_W;
-          const l = new PathHelper(parentHash, pickColor(unsolved, colorOverflow), position, { x: offsetX, y: position.y + HALF_H });
-          if (commit.unreachable) l.path.unreachable = true;
-          unsolved.push(l);
-          trackNext(l);
-          result.paths.push(l.path);
-        }
+      if (parent) {
+        // Existing path → create link
+        const link: GraphLink = {
+          start: position,
+          end: { x: parent.lastX, y: offsetY + HALF_H },
+          control: { x: parent.lastX, y: position.y },
+          color: parent.path.color,
+          colorOverride: parent.path.colorOverride,
+        };
+        if (commit.unreachable) link.unreachable = true;
+        result.links.push(link);
+      } else {
+        // New path for merge parent
+        offsetX += UNIT_W;
+        const l = new PathHelper(parentHash, pickColor(unsolved, colorOverflow), position, { x: offsetX, y: position.y + HALF_H });
+        if (commit.unreachable) l.path.unreachable = true;
+        unsolved.push(l);
+        trackNext(l);
+        result.paths.push(l.path);
       }
     }
 

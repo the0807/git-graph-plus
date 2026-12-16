@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildFullGraph } from '../git-graph-builder';
-import type { Commit, Ref, BranchInfo } from '../types';
+import type { Commit, Ref } from '../types';
 
-function branch(name: string, hash: string, over: Partial<BranchInfo> = {}): BranchInfo {
-  return { name, current: false, ahead: 0, behind: 0, hash, ...over };
-}
 
 function makeCommit(hash: string, parents: string[] = [], refs: Ref[] = []): Commit {
   return {
@@ -21,7 +18,7 @@ function makeCommit(hash: string, parents: string[] = [], refs: Ref[] = []): Com
 
 describe('buildFullGraph layout', () => {
   it('returns no dots for no commits', () => {
-    expect(buildFullGraph([], []).dots).toEqual([]);
+    expect(buildFullGraph([]).dots).toEqual([]);
   });
 
   it('places linear history in one column', () => {
@@ -31,7 +28,7 @@ describe('buildFullGraph layout', () => {
       makeCommit('c1', []),
     ];
 
-    const { dots } = buildFullGraph(commits, []);
+    const { dots } = buildFullGraph(commits);
 
     expect(dots).toHaveLength(3);
     expect(dots[0].center.x).toBe(dots[1].center.x);
@@ -46,7 +43,7 @@ describe('buildFullGraph layout', () => {
       makeCommit('c1', []),
     ];
 
-    const { dots } = buildFullGraph(commits, []);
+    const { dots } = buildFullGraph(commits);
 
     expect(dots).toHaveLength(4);
     expect(dots[0].type).toBe('merge');
@@ -54,7 +51,7 @@ describe('buildFullGraph layout', () => {
   });
 
   it('handles a root commit', () => {
-    const { dots } = buildFullGraph([makeCommit('root', [])], []);
+    const { dots } = buildFullGraph([makeCommit('root', [])]);
 
     expect(dots).toHaveLength(1);
     expect(dots[0].center.x).toBeGreaterThanOrEqual(0);
@@ -69,7 +66,7 @@ describe('buildFullGraph layout', () => {
       makeCommit('root', []),
     ];
 
-    const { dots } = buildFullGraph(commits, []);
+    const { dots } = buildFullGraph(commits);
 
     expect(dots).toHaveLength(5);
     expect(dots[0].type).toBe('merge');
@@ -77,77 +74,29 @@ describe('buildFullGraph layout', () => {
   });
 
   it('gives every dot a palette color index', () => {
-    const { dots } = buildFullGraph([makeCommit('c2', ['c1']), makeCommit('c1', [])], []);
+    const { dots } = buildFullGraph([makeCommit('c2', ['c1']), makeCommit('c1', [])]);
 
     for (const d of dots) expect(Number.isInteger(d.color)).toBe(true);
   });
 });
 
-describe('buildFullGraph remote-tip detection', () => {
-  it('should mark commit as remote-tip when it has only remote-branch refs and local branch exists elsewhere', () => {
-    const commits = [
-      makeCommit('c3', ['c2'], [{ type: 'remote-branch', name: 'main', remote: 'origin' }]),
-      makeCommit('c2', ['c1'], [{ type: 'branch', name: 'main' }]),
-      makeCommit('c1', []),
-    ];
-    const graph = buildFullGraph(commits);
-    expect(graph.dots[0].remoteTip).toBe(true);
-    expect(graph.dots[1].type).toBe('default');
-  });
-
-  it('should NOT mark as remote-tip when commit has both local and remote refs', () => {
-    const commits = [
-      makeCommit('c2', ['c1'], [
-        { type: 'branch', name: 'main' },
-        { type: 'remote-branch', name: 'main', remote: 'origin' },
-      ]),
-      makeCommit('c1', []),
-    ];
-    const graph = buildFullGraph(commits);
-    expect(graph.dots[0].remoteTip).toBe(false);
-  });
-
-  it('should NOT mark as remote-tip when commit has head ref', () => {
-    const commits = [
-      makeCommit('c2', ['c1'], [
-        { type: 'head', name: 'main' },
-        { type: 'remote-branch', name: 'main', remote: 'origin' },
-      ]),
-      makeCommit('c1', []),
-    ];
-    const graph = buildFullGraph(commits);
-    expect(graph.dots[0].type).toBe('head');
-  });
-
-  it('should NOT mark as remote-tip when commit has tag ref', () => {
-    const commits = [
-      makeCommit('c2', ['c1'], [
-        { type: 'tag', name: 'v1.0' },
-        { type: 'remote-branch', name: 'main', remote: 'origin' },
-      ]),
-      makeCommit('c1', []),
-    ];
-    const graph = buildFullGraph(commits);
-    expect(graph.dots[0].remoteTip).toBe(false);
-  });
-
-  it('should generate paths for remote-tip commits at branch head', () => {
+describe('buildFullGraph rails at a remote-branch tip', () => {
+  it('starts one path at a remote-branch tip above its local branch', () => {
     const commits = [
       makeCommit('c3', ['c2'], [{ type: 'remote-branch', name: 'feature', remote: 'origin' }]),
       makeCommit('c2', ['c1'], [{ type: 'branch', name: 'feature' }]),
       makeCommit('c1', []),
     ];
     const graph = buildFullGraph(commits);
-    expect(graph.dots[0].remoteTip).toBe(true);
     expect(graph.dots[0].center).toBeDefined();
-    const remoteTipY = graph.dots[0].center.y;
+    const tipY = graph.dots[0].center.y;
     const pathsStartingAtTip = graph.paths.filter(p =>
-      p.points.length > 0 && p.points[0].y === remoteTipY
+      p.points.length > 0 && p.points[0].y === tipY
     );
     expect(pathsStartingAtTip).toHaveLength(1);
   });
 
-  it('should not generate links for remote-tip merge commits', () => {
+  it('opens a new path, not a link, for a merge parent no rail tracks yet', () => {
     const commits = [
       makeCommit('c4', ['c2', 'c3'], [{ type: 'remote-branch', name: 'main', remote: 'origin' }]),
       makeCommit('c3', ['c1']),
@@ -155,50 +104,9 @@ describe('buildFullGraph remote-tip detection', () => {
       makeCommit('c1', []),
     ];
     const graph = buildFullGraph(commits);
-    expect(graph.dots[0].remoteTip).toBe(true);
-    const remoteTipY = graph.dots[0].center.y;
-    const linksFromTip = graph.links.filter(l => l.start.y === remoteTipY);
+    const tipY = graph.dots[0].center.y;
+    const linksFromTip = graph.links.filter(l => l.start.y === tipY);
     expect(linksFromTip).toHaveLength(0);
-  });
-
-  it('should mark ALL commits between remote tip and local branch as remoteTip', () => {
-    // Scenario: remote is 3 commits ahead of local
-    // A (main) ← B ← C ← D (origin/main)
-    const commits = [
-      makeCommit('d', ['c'], [{ type: 'remote-branch', name: 'main', remote: 'origin' }]),
-      makeCommit('c', ['b']),
-      makeCommit('b', ['a']),
-      makeCommit('a', [], [{ type: 'branch', name: 'main' }]),
-    ];
-    const graph = buildFullGraph(commits);
-    expect(graph.dots[0].remoteTip).toBe(true);  // d
-    expect(graph.dots[1].remoteTip).toBe(true);  // c
-    expect(graph.dots[2].remoteTip).toBe(true);  // b
-    expect(graph.dots[3].remoteTip).toBe(false); // a (local branch)
-  });
-
-  it('should mark remote-only commits even when merged into another local branch', () => {
-    // Scenario: feature/db was merged into main, then remote advanced
-    // main merged feature/db at some point, then feature/db local was reset back
-    // 3f (feature/db local) ← f2 ← 8b ← c5 ← f0 (origin/feature/db)
-    //                          \→ merged into main
-    const commits = [
-      makeCommit('f0', ['c5'], [{ type: 'remote-branch', name: 'feature/db', remote: 'origin' }]),
-      makeCommit('merge', ['main-prev', 'f0'], [{ type: 'branch', name: 'main' }]),
-      makeCommit('c5', ['8b']),
-      makeCommit('8b', ['f2']),
-      makeCommit('f2', ['3f']),
-      makeCommit('3f', ['base'], [{ type: 'branch', name: 'feature/db' }]),
-      makeCommit('main-prev', ['base']),
-      makeCommit('base', []),
-    ];
-    const graph = buildFullGraph(commits);
-    // f0, c5, 8b, f2 should all be remote-only even though they're reachable from main
-    expect(graph.dots[0].remoteTip).toBe(true);  // f0
-    expect(graph.dots[2].remoteTip).toBe(true);  // c5
-    expect(graph.dots[3].remoteTip).toBe(true);  // 8b
-    expect(graph.dots[4].remoteTip).toBe(true);  // f2
-    expect(graph.dots[5].remoteTip).toBe(false); // 3f (local branch)
   });
 });
 
@@ -276,36 +184,6 @@ describe('buildFullGraph color palette exhaustion', () => {
   });
 });
 
-describe('buildFullGraph upstream-based remote-only detection', () => {
-  it('uses upstream tracking (not just name) to find the matching local branch', () => {
-    // The local branch is named "dev" but tracks "origin/main", so a name-only
-    // match would miss it. Passing branches with `upstream` set exercises
-    // buildUpstreamMap, which maps "origin/main" → the local branch's hash.
-    const commits = [
-      makeCommit('r2', ['r1'], [{ type: 'remote-branch', name: 'main', remote: 'origin' }]),
-      makeCommit('r1', ['l1']),
-      makeCommit('l1', [], [{ type: 'branch', name: 'dev' }]),
-    ];
-    const branches = [branch('dev', 'l1', { upstream: 'origin/main' })];
-    const graph = buildFullGraph(commits, branches);
-    // r2 (origin/main tip) and r1 are ahead of the local branch → remote-only.
-    expect(graph.dots[0].remoteTip).toBe(true);   // r2
-    expect(graph.dots[2].remoteTip).toBe(false);  // l1 (local "dev")
-  });
-
-  it('falls back to name matching when no upstream is configured', () => {
-    const commits = [
-      makeCommit('r2', ['r1'], [{ type: 'remote-branch', name: 'feature', remote: 'origin' }]),
-      makeCommit('r1', ['l1']),
-      makeCommit('l1', [], [{ type: 'branch', name: 'feature' }]),
-    ];
-    // Branch with no upstream → buildUpstreamMap stays empty, name fallback used.
-    const graph = buildFullGraph(commits, [branch('feature', 'l1')]);
-    expect(graph.dots[0].remoteTip).toBe(true);
-    expect(graph.dots[2].remoteTip).toBe(false);
-  });
-});
-
 describe('buildFullGraph lane geometry', () => {
   it('builds bending paths when lanes are created and collapse', () => {
     // A feature branch forks off main, runs in parallel, then merges back.
@@ -370,7 +248,7 @@ describe('buildFullGraph branch color override', () => {
       makeCommit('c1', []),
     ];
     const resolve = (name: string) => (name === 'main' ? '#abcdef' : undefined);
-    const full = buildFullGraph(commits, [], resolve);
+    const full = buildFullGraph(commits, resolve);
 
     // The tip's dot (index 0) belongs to the main rail.
     expect(full.dots[0].colorOverride).toBe('#abcdef');
@@ -383,21 +261,21 @@ describe('buildFullGraph branch color override', () => {
       makeCommit('c1', [], [{ type: 'remote-branch', name: 'main', remote: 'origin' }]),
     ];
     const resolve = (name: string) => (name === 'main' ? '#123456' : undefined);
-    const full = buildFullGraph(commits, [], resolve);
+    const full = buildFullGraph(commits, resolve);
     expect(full.dots[0].colorOverride).toBe('#123456');
   });
 
   it('leaves colorOverride undefined when nothing matches', () => {
     const commits = [makeCommit('c1', [], [{ type: 'branch', name: 'dev' }])];
     const resolve = () => undefined;
-    const full = buildFullGraph(commits, [], resolve);
+    const full = buildFullGraph(commits, resolve);
     expect(full.dots[0].colorOverride).toBeUndefined();
     expect(full.paths.every(p => p.colorOverride === undefined)).toBe(true);
   });
 
   it('is a no-op when no resolver is provided', () => {
     const commits = [makeCommit('c1', [], [{ type: 'branch', name: 'main' }])];
-    const full = buildFullGraph(commits, []);
+    const full = buildFullGraph(commits);
     expect(full.dots[0].colorOverride).toBeUndefined();
   });
 
@@ -412,7 +290,7 @@ describe('buildFullGraph branch color override', () => {
       makeCommit('c2', [], [{ type: 'remote-branch', name: 'main', remote: 'origin' }]),
     ];
     const resolve = (name: string) => (name === 'main' ? '#00FF00' : undefined);
-    const full = buildFullGraph(commits, [], resolve);
+    const full = buildFullGraph(commits, resolve);
     expect(full.dots.map(d => d.colorOverride)).toEqual(['#00FF00', '#00FF00', '#00FF00']);
     // The rail path is also green (it already was, pre-fix).
     expect(full.paths.some(p => p.colorOverride === '#00FF00')).toBe(true);
@@ -459,19 +337,19 @@ describe('buildFullGraph lane sliding (#84)', () => {
 describe('buildFullGraph fold flags', () => {
   it('sets dot.fold from foldState', () => {
     const commits = [makeCommit('M', ['m1']), makeCommit('m1')];
-    const full = buildFullGraph(commits, [], undefined, { foldState: new Map([['M', 'collapsed' as const]]) });
+    const full = buildFullGraph(commits, undefined, { foldState: new Map([['M', 'collapsed' as const]]) });
     expect(full.dots[0].fold).toBe('collapsed');
     expect(full.dots[1].fold).toBeUndefined();
   });
 
   it('output is unchanged when options are omitted', () => {
     const commits = [makeCommit('M', ['m1', 'f1']), makeCommit('f1', ['m1']), makeCommit('m1')];
-    expect(buildFullGraph(commits, [], undefined, {})).toEqual(buildFullGraph(commits, []));
+    expect(buildFullGraph(commits, undefined, {})).toEqual(buildFullGraph(commits));
   });
 
   it('never emits dashed segments', () => {
     const commits = [makeCommit('a', ['c']), makeCommit('c', ['d']), makeCommit('d')];
-    const full = buildFullGraph(commits, [], undefined, {});
+    const full = buildFullGraph(commits, undefined, {});
     expect(full.paths).toHaveLength(1);
     expect(JSON.stringify(full)).not.toContain('dashed');
   });

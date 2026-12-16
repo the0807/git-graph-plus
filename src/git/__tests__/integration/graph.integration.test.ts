@@ -22,8 +22,7 @@ describe('Graph pipeline integration', () => {
     commit(repo.path, 'c2');
     commit(repo.path, 'c3');
     const commits = await svc.log();
-    const branches = await svc.branches();
-    const g = buildFullGraph(commits, branches);
+    const g = buildFullGraph(commits);
 
     expect(g.dots.length).toBe(commits.length);
     expect(g.links.length).toBe(0); // linear chain has no merge links
@@ -46,8 +45,7 @@ describe('Graph pipeline integration', () => {
     commit(repo.path, 'after merge', { 'after.txt': 'x\n' });
 
     const commits = await svc.log();
-    const branches = await svc.branches();
-    const g = buildFullGraph(commits, branches);
+    const g = buildFullGraph(commits);
 
     expect(g.dots.length).toBe(commits.length);
     // The merge commit gets a dedicated 'merge' classification.
@@ -66,8 +64,7 @@ describe('Graph pipeline integration', () => {
     // against any future builder change that breaks that 1:1 alignment.
     for (let i = 0; i < 8; i++) commit(repo.path, `c${i}`);
     const commits = await svc.log();
-    const branches = await svc.branches();
-    const g = buildFullGraph(commits, branches);
+    const g = buildFullGraph(commits);
 
     expect(g.dots.length).toBe(commits.length);
     // dots[i].center.y === i + 0.5 by builder construction (offsetY starts
@@ -82,8 +79,7 @@ describe('Graph pipeline integration', () => {
     commit(repo.path, 'c1');
     commit(repo.path, 'c2');
     const commits = await svc.log();
-    const branches = await svc.branches();
-    const g = buildFullGraph(commits, branches);
+    const g = buildFullGraph(commits);
 
     // Newest commit should be the head.
     expect(g.dots[0].type).toBe('head');
@@ -100,8 +96,7 @@ describe('Graph pipeline integration', () => {
     runGit(repo.path, ['merge', '--no-ff', '-m', 'M-right', 'right']);
 
     const commits = await svc.log();
-    const branches = await svc.branches();
-    const g = buildFullGraph(commits, branches);
+    const g = buildFullGraph(commits);
 
     // Two merge commits expected
     const merges = commits.filter(c => c.parents.length === 2);

@@ -90,14 +90,11 @@ export const logHandlers = {
     // Share the log sequence guard: a normal getLog/refresh arriving
     // while this fetch is in flight supersedes the pinned response.
     const pinnedSeq = ctx.sequences.log.issue();
-    const [pinnedCommits, pinnedBranches] = await Promise.all([
-      ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions),
-      ctx.gitService.branches(),
-    ]);
+    const pinnedCommits = await ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions);
     if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
     const pinnedColorResolver = ctx.makeBranchColorResolver();
     const pinnedGraph = pinnedCommits.length > 0
-      ? buildFullGraph(pinnedCommits, pinnedBranches, pinnedColorResolver)
+      ? buildFullGraph(pinnedCommits, pinnedColorResolver)
       : { paths: [], links: [], dots: [], commitLeftMargin: [] };
     ctx.post({
       type: 'logData',

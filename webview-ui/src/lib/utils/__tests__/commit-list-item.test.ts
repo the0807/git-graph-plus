@@ -20,7 +20,7 @@ function data(): CommitGraphData {
     commits: [c],
     paths: [],
     links: [],
-    dots: [{ center: { x: 0, y: 0 }, color: 0, type: 'default' as const, localOnly: false, remoteTip: false }],
+    dots: [{ center: { x: 0, y: 0 }, color: 0, type: 'default' as const }],
     commitLeftMargin: [24],
     hasMore: false,
     currentLimit: 1000,

@@ -868,7 +868,7 @@ export class MainPanel {
     } else if (filtered.commits === commits && this.fullGraphCache?.raw === commits) {
       layout = this.fullGraphCache.data;
     } else {
-      layout = buildFullGraph(filtered.commits, branches, this.makeBranchColorResolver(), {
+      layout = buildFullGraph(filtered.commits, this.makeBranchColorResolver(), {
         foldState: filtered.foldState,
       });
       if (filtered.commits === commits) this.fullGraphCache = { raw: commits, data: layout };

@@ -77,8 +77,6 @@ export interface GraphDotData {
   color: number;
   colorOverride?: string;
   type: 'default' | 'head' | 'merge';
-  localOnly: boolean;
-  remoteTip: boolean;
   /** Set on merges that can be folded. */
   fold?: FoldState;
   /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
