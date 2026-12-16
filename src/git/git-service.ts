@@ -2312,10 +2312,31 @@ export class GitService {
 
   async pushTagToAllRemotes(name: string): Promise<void> {
     this.assertSafeRef(name, 'push refs/tags');
-    const remotes = await this.getRemoteNames();
-    for (const r of remotes) {
-      await this.execWithAuthRetry(['push', r, `refs/tags/${name}`], r);
+    await this.onEveryRemote(r => this.execWithAuthRetry(['push', r, `refs/tags/${name}`], r), 'push tag to');
+  }
+
+  /**
+   * Runs `run` for every remote, one after another. A failing remote doesn't
+   * stop the rest: their errors are thrown together once all were tried, so
+   * one bad remote can't block the others or hide their errors. `alreadyDone`
+   * names failures that mean the remote is already in the wanted state.
+   */
+  private async onEveryRemote(
+    run: (remote: string) => Promise<unknown>,
+    action: string,
+    alreadyDone?: (err: GitError) => boolean,
+  ): Promise<void> {
+    const errors: unknown[] = [];
+    for (const r of await this.getRemoteNames()) {
+      try {
+        await run(r);
+      } catch (err) {
+        if (alreadyDone && err instanceof GitError && alreadyDone(err)) continue;
+        errors.push(err);
+      }
     }
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors, `Failed to ${action} ${errors.length} remotes`);
   }
 
   async pushAllTags(remote?: string): Promise<string> {
@@ -2337,31 +2358,13 @@ export class GitService {
 
   async deleteTagFromAllRemotes(name: string): Promise<void> {
     this.assertSafeRef(name, 'push :refs/tags');
-    const remotes = await this.getRemoteNames();
-    const errors: unknown[] = [];
-    for (const r of remotes) {
-      try {
-        await this.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r);
-      } catch (err) {
-        // A tag that was never pushed to this remote makes git fail with
-        // "remote ref does not exist" — that's already the desired end state,
-        // so skip it and keep deleting from the remaining remotes. Anything
-        // else (auth, network) is collected and surfaced after every remote
-        // has been attempted, so one bad remote can't block the others.
-        if (err instanceof GitError && /remote ref does not exist/i.test(err.stderr)) {
-          continue;
-        }
-        errors.push(err);
-      }
-    }
-    if (errors.length === 1) {
-      throw errors[0];
-    }
-    if (errors.length > 1) {
-      // Surface every failing remote, not just the first, so one error doesn't
-      // hide the others.
-      throw new AggregateError(errors, `Failed to delete tag from ${errors.length} remotes`);
-    }
+    // A remote the tag was never pushed to answers "remote ref does not
+    // exist": that is already the wanted end state.
+    await this.onEveryRemote(
+      r => this.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r),
+      'delete tag from',
+      err => /remote ref does not exist/i.test(err.stderr),
+    );
   }
 
   // --- Image at ref (binary-safe) ---

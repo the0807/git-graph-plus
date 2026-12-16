@@ -75,6 +75,19 @@ describe('GitService', () => {
       await service.pushTagToAllRemotes('v1.0');
       expect(calls).toHaveLength(0);
     });
+
+    it('still pushes to the other remotes when one fails, then reports it', async () => {
+      const calls: string[][] = [];
+      seedRemoteNames(service, ['origin', 'upstream']);
+      mockExec(service, async (args) => {
+        calls.push(args);
+        if (args[1] === 'origin') throw new GitError('fatal: unable to access', 128, args);
+        return '';
+      });
+
+      await expect(service.pushTagToAllRemotes('v1.0')).rejects.toThrow('unable to access');
+      expect(calls.map(c => c[1])).toEqual(['origin', 'upstream']);
+    });
   });
 
   describe('deleteTagFromAllRemotes', () => {
