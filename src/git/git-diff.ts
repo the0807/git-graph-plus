@@ -13,7 +13,7 @@ import type { DiffData, StashEntry } from './types';
  *  shipping megabytes over IPC. */
 export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
-/** Max `git show` processes reading file contents for one diff at a time. */
+/** Max working-tree reads (or `git show` fallbacks) for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
 /** Commits whose diffs a multi-commit selection reads at once; each also reads file text 8 at a time. */
 const MULTI_COMMIT_CONCURRENCY = 3;
@@ -120,10 +120,51 @@ export class GitDiff {
     return parsed[0] ?? null;
   }
 
+  /** The object name `git cat-file`/`git show` reads one side from; null for a side not in git. */
+  private blobSpec(source: FileContentSource, file: string): string | null {
+    if (source.kind === 'index') return `:${file}`;
+    if (source.kind === 'ref') return `${source.ref}:${file}`;
+    return null;
+  }
+
+  /**
+   * Text of many blobs from one `git cat-file --batch`, instead of a `git show`
+   * per file and side. A missing object (the absent side of an added or deleted
+   * file) reads as '', a blob over {@link MAX_DIFF_CONTENT_BYTES} as null. A
+   * spec with a line break can't go through the line protocol and is left out:
+   * {@link readFileContent} reads it on its own.
+   */
+  private async readBlobs(specs: string[]): Promise<Map<string, string | null>> {
+    const batch = [...new Set(specs)].filter(spec => !/[\r\n]/.test(spec));
+    const blobs = new Map<string, string | null>();
+    if (batch.length === 0) return blobs;
+    let raw: string;
+    try {
+      // latin1: one char per byte, so blob sizes index the output directly.
+      raw = await this.git.exec(['cat-file', '--batch'], { stdin: batch.join('\n') + '\n', decode: 'binary', silent: true });
+    } catch {
+      return blobs; // each side then falls back to its own read
+    }
+    let pos = 0;
+    for (const spec of batch) {
+      const eol = raw.indexOf('\n', pos);
+      if (eol < 0) break;
+      const header = raw.slice(pos, eol).split(' ');
+      pos = eol + 1;
+      if (header.length !== 3) { blobs.set(spec, ''); continue; } // `<spec> missing` / `ambiguous`
+      const size = Number(header[2]);
+      const body = raw.slice(pos, pos + size);
+      pos += size + 1;
+      if (header[1] !== 'blob') blobs.set(spec, '');
+      else if (size > MAX_DIFF_CONTENT_BYTES) blobs.set(spec, null);
+      else blobs.set(spec, decodeContent(Buffer.from(body, 'latin1'), this.git.fallbackEncoding()));
+    }
+    return blobs;
+  }
+
   /** File text for one side of a diff; null when it is larger than
    *  {@link MAX_DIFF_CONTENT_BYTES} (the diff is then sent without content). */
-  private async readFileContent(source: FileContentSource, file: string): Promise<string | null> {
-    this.git.assertSafePath(file, 'read file content');
+  private async readFileContent(source: FileContentSource, file: string, blobs: Map<string, string | null>): Promise<string | null> {
     try {
       if (source.kind === 'empty') return '';
       if (source.kind === 'working') {
@@ -131,8 +172,9 @@ export class GitDiff {
         if ((await stat(full)).size > MAX_DIFF_CONTENT_BYTES) return null;
         return decodeContent(await readFile(full), this.git.fallbackEncoding());
       }
-      const spec = source.kind === 'index' ? `:${file}` : `${source.ref}:${file}`;
-      if (source.kind === 'ref') this.git.assertSafeRef(source.ref, 'read file content');
+      const spec = this.blobSpec(source, file)!;
+      const batched = blobs.get(spec);
+      if (batched !== undefined) return batched;
       return await this.git.exec(['show', spec], { silent: true, decode: 'content', maxBufferBytes: MAX_DIFF_CONTENT_BYTES });
     } catch (err) {
       if (err instanceof GitError && err.exitCode === null && / exceeded \d+ bytes$/.test(err.stderr)) return null;
@@ -147,22 +189,29 @@ export class GitDiff {
     oldSource: FileContentSource,
     newSource: FileContentSource,
   ): Promise<DiffData[]> {
-    // Bounded: a diff over thousands of files would otherwise spawn two
-    // `git show` processes per file all at once.
-    return mapLimit(diffs, DIFF_CONTENT_CONCURRENCY, async diff => {
-      if (diff.isBinary) return diff;
+    for (const source of [oldSource, newSource]) {
+      if (source.kind === 'ref') this.git.assertSafeRef(source.ref, 'read file content');
+    }
+    const sides = diffs.filter(diff => !diff.isBinary).map(diff => {
       const oldPath = diff.oldFile ?? diff.file;
       const newPath = diff.newFile ?? diff.file;
-      const [oldText, newText] = await Promise.all([
-        this.readFileContent(oldSource, oldPath),
-        this.readFileContent(newSource, newPath),
-      ]);
-      if (oldText === null || newText === null) return diff;
-      return {
-        ...diff,
-        content: { oldText, newText, oldPath, newPath },
-      };
+      this.git.assertSafePath(oldPath, 'read file content');
+      this.git.assertSafePath(newPath, 'read file content');
+      return { diff, oldPath, newPath };
     });
+    const blobs = await this.readBlobs(sides.flatMap(({ oldPath, newPath }) =>
+      [this.blobSpec(oldSource, oldPath), this.blobSpec(newSource, newPath)].filter((spec): spec is string => spec !== null)));
+    const withContent = new Map(await mapLimit(sides, DIFF_CONTENT_CONCURRENCY, async ({ diff, oldPath, newPath }) => {
+      const [oldText, newText] = await Promise.all([
+        this.readFileContent(oldSource, oldPath, blobs),
+        this.readFileContent(newSource, newPath, blobs),
+      ]);
+      const result: DiffData = oldText === null || newText === null
+        ? diff
+        : { ...diff, content: { oldText, newText, oldPath, newPath } };
+      return [diff, result] as const;
+    }));
+    return diffs.map(diff => withContent.get(diff) ?? diff);
   }
 
   /** Diff between two refs; `paths` narrows it to those files (pass a

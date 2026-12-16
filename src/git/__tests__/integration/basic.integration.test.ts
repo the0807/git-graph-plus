@@ -47,6 +47,37 @@ describe('GitService integration — basic queries', () => {
       expect(smallDiff!.content).toMatchObject({ oldText: 'a\n', newText: 'b\n' });
     });
 
+    it('reads every file\'s text with one git process, both sides', async () => {
+      const a = commit(repo.path, 'one', { 'keep.txt': 'k1\n', 'gone.txt': 'g\n', 'my file.txt': 's1\n', 'ko.txt': '가\n' });
+      runGit(repo.path, ['rm', '-q', 'gone.txt']);
+      const b = commit(repo.path, 'two', { 'keep.txt': 'k2\n', 'new.txt': 'n\n', 'my file.txt': 's2\n', 'ko.txt': '나\n' });
+      const calls: string[][] = [];
+      type Exec = (args: string[], options?: object) => Promise<string>;
+      const host = svc as unknown as { exec: Exec };
+      const exec = host.exec.bind(svc);
+      host.exec = (args, options) => { calls.push(args); return exec(args, options); };
+
+      const diffs = await svc.diffCommits(a, b);
+
+      const text = (file: string) => diffs.find(d => d.file === file)?.content;
+      expect(text('keep.txt')).toMatchObject({ oldText: 'k1\n', newText: 'k2\n' });
+      expect(text('gone.txt')).toMatchObject({ oldText: 'g\n', newText: '' });
+      expect(text('new.txt')).toMatchObject({ oldText: '', newText: 'n\n' });
+      expect(text('my file.txt')).toMatchObject({ oldText: 's1\n', newText: 's2\n' });
+      expect(text('ko.txt')).toMatchObject({ oldText: '가\n', newText: '나\n' });
+      expect(calls.filter(c => c[0] === 'cat-file')).toHaveLength(1);
+      expect(calls.filter(c => c[0] === 'show')).toHaveLength(0);
+    });
+
+    // Windows can't name a file with a line break.
+    it.skipIf(process.platform === 'win32')('reads a file whose name has a line break on its own', async () => {
+      const a = commit(repo.path, 'one', { 'odd\nname.txt': '1\n', 'plain.txt': 'p1\n' });
+      const b = commit(repo.path, 'two', { 'odd\nname.txt': '2\n', 'plain.txt': 'p2\n' });
+      const diffs = await svc.diffCommits(a, b);
+      expect(diffs.find(d => d.file === 'odd\nname.txt')?.content).toMatchObject({ oldText: '1\n', newText: '2\n' });
+      expect(diffs.find(d => d.file === 'plain.txt')?.content).toMatchObject({ oldText: 'p1\n', newText: 'p2\n' });
+    });
+
     it('diffCommits narrows to the given paths', async () => {
       const a = commit(repo.path, 'one', { 'x.txt': '1\n', 'y.txt': '1\n' });
       const b = commit(repo.path, 'two', { 'x.txt': '2\n', 'y.txt': '2\n' });
