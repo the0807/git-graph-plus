@@ -2080,7 +2080,7 @@ describe('CommitDetails — avatars', () => {
     expect(names.some(n => n.includes('Alice'))).toBe(true);
     expect(names.some(n => n.includes('Bob'))).toBe(true);
     expect(
-      globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'getAvatar')
+      globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'getAvatars')
     ).toBe(false);
   });
 });

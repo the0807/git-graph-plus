@@ -128,7 +128,7 @@ export type WebviewMessage =
   | { type: 'getUncommittedDiff' }
   | { type: 'getUncommittedFileDiff'; payload: { file: string; staged: boolean } }
   | { type: 'getMultiCommitSections'; payload: { hashes: string[] } }
-  | { type: 'getAvatar'; payload: { email: string } }
+  | { type: 'getAvatars'; payload: { emails: string[] } }
   | { type: 'openRemoteInBrowser'; payload: { remote: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }

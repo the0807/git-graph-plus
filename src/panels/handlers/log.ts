@@ -189,15 +189,17 @@ export const logHandlers = {
   },
 
   // --- Avatar (cached in the extension host; see AvatarCache) ---
-  getAvatar: async (ctx, message) => {
-    // The reply names the mode it was resolved in, so the webview can
-    // drop a slow Gravatar fetch that lands after a switch to local/off.
-    const { email } = message.payload;
+  getAvatars: async (ctx, message) => {
+    // One reply per email as soon as it resolves, so a slow Gravatar fetch
+    // doesn't hold back the others. The reply names the mode it was resolved
+    // in, so the webview can drop one that lands after a switch to local/off.
     const mode = readAvatarMode();
-    const dataUri = mode === 'online'
-      ? await ctx.fetchOnlineAvatar(email)
-      : mode === 'local' ? localAvatar(email, AVATAR_SIZE) : null;
-    ctx.post({ type: 'avatarData', payload: { email, mode, dataUri } });
+    await Promise.all(message.payload.emails.map(async email => {
+      const dataUri = mode === 'online'
+        ? await ctx.fetchOnlineAvatar(email)
+        : mode === 'local' ? localAvatar(email, AVATAR_SIZE) : null;
+      ctx.post({ type: 'avatarData', payload: { email, mode, dataUri } });
+    }));
   },
 
   // --- Repo Switch ---

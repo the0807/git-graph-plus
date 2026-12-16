@@ -1117,7 +1117,7 @@ describe('MainPanel show reflog commits (#64)', () => {
 describe('MainPanel avatars setting', () => {
   it('resolves online avatars through the shared AvatarCache', async () => {
     const get = vi.spyOn(AvatarCache.prototype, 'get').mockResolvedValue('data:image/png;base64,AAAA');
-    await dispatch({ type: 'getAvatar', payload: { email: 'a@x.com' } });
+    await dispatch({ type: 'getAvatars', payload: { emails: ['a@x.com'] } });
     expect(get).toHaveBeenCalledWith('a@x.com');
     expect(postedOfType('avatarData').at(-1)!.payload).toEqual({ email: 'a@x.com', mode: 'online', dataUri: 'data:image/png;base64,AAAA' });
     get.mockRestore();
@@ -1126,7 +1126,7 @@ describe('MainPanel avatars setting', () => {
   it('generates local avatars without touching the AvatarCache', async () => {
     const get = vi.spyOn(AvatarCache.prototype, 'get');
     H.config.avatars = 'local';
-    await dispatch({ type: 'getAvatar', payload: { email: 'a@x.com' } });
+    await dispatch({ type: 'getAvatars', payload: { emails: ['a@x.com'] } });
     expect(get).not.toHaveBeenCalled();
     const payload = postedOfType('avatarData').at(-1)!.payload!;
     expect(payload.mode).toBe('local');
@@ -1134,10 +1134,20 @@ describe('MainPanel avatars setting', () => {
     get.mockRestore();
   });
 
+  it('answers each email of one request on its own', async () => {
+    const get = vi.spyOn(AvatarCache.prototype, 'get').mockImplementation(async email => `data:${email}`);
+    await dispatch({ type: 'getAvatars', payload: { emails: ['a@x.com', 'b@x.com'] } });
+    expect(postedOfType('avatarData').map(m => m.payload)).toEqual([
+      { email: 'a@x.com', mode: 'online', dataUri: 'data:a@x.com' },
+      { email: 'b@x.com', mode: 'online', dataUri: 'data:b@x.com' },
+    ]);
+    get.mockRestore();
+  });
+
   it('replies with no image when avatars are off', async () => {
     const get = vi.spyOn(AvatarCache.prototype, 'get');
     H.config.avatars = 'off';
-    await dispatch({ type: 'getAvatar', payload: { email: 'a@x.com' } });
+    await dispatch({ type: 'getAvatars', payload: { emails: ['a@x.com'] } });
     expect(get).not.toHaveBeenCalled();
     expect(postedOfType('avatarData').at(-1)!.payload).toEqual({ email: 'a@x.com', mode: 'off', dataUri: null });
     get.mockRestore();

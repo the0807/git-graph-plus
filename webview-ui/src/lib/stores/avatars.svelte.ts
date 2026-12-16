@@ -26,6 +26,8 @@ class AvatarStore {
   // key -> data URI; '' means resolved-but-unavailable (failed fetch).
   private cache = new SvelteMap<string, string>();
   private requested = new Set<string>();
+  /** Emails asked for during the current render pass, sent as one request. */
+  private queue: string[] = [];
 
   /** Mirrors `gitGraphPlus.avatars`. Avatars are cached per mode: switching
    *  drops what was resolved under the old one, so they are requested again. */
@@ -42,6 +44,7 @@ class AvatarStore {
     this.mode = mode;
     this.cache.clear();
     this.requested.clear();
+    this.queue = [];
   }
 
   private key(email: string): string {
@@ -54,9 +57,18 @@ class AvatarStore {
     const hit = this.cache.get(key);
     if (hit === undefined && !this.requested.has(key)) {
       this.requested.add(key);
-      getVsCodeApi().postMessage({ type: 'getAvatar', payload: { email } });
+      // A render reads many avatars in one pass: flush them as one request
+      // once it finishes, instead of a message per person.
+      if (this.queue.length === 0) queueMicrotask(() => this.flush());
+      this.queue.push(email);
     }
     return hit || TRANSPARENT_PIXEL;
+  }
+
+  private flush(): void {
+    const emails = this.queue;
+    this.queue = [];
+    if (emails.length > 0) getVsCodeApi().postMessage({ type: 'getAvatars', payload: { emails } });
   }
 
   /** `mode` is the one the extension resolved the avatar in. A reply that

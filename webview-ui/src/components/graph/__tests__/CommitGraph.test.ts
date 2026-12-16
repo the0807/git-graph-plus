@@ -1406,7 +1406,7 @@ describe('CommitGraph avatars', () => {
     expect(container.querySelector('img.avatar-sm')).toBeFalsy();
     expect(container.querySelector('.author-name')?.textContent).toBe('A');
     expect(
-      globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'getAvatar')
+      globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'getAvatars')
     ).toBe(false);
   });
 });
