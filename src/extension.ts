@@ -9,6 +9,7 @@ import { StatusBarManager } from './views/status-bar';
 import { Sidebar } from './views/sidebar';
 import { registerSidebarCommands } from './views/sidebar-commands';
 import { RepoDiscoveryService } from './services/repo-discovery';
+import { followScmSelection, type ScmRepositories } from './git/scm-selection';
 import { samePath } from './utils/path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';
@@ -270,25 +271,14 @@ export function activate(context: vscode.ExtensionContext) {
       ? Promise.resolve(builtinGit.exports)
       : Promise.resolve(builtinGit.activate());
     waitForGitApi.then((ext: {
-      getAPI(version: number): {
-        repositories: { rootUri: vscode.Uri; ui: { selected: boolean; onDidChange: vscode.Event<void> } }[];
-        onDidOpenRepository: vscode.Event<{ rootUri: vscode.Uri; ui: { selected: boolean; onDidChange: vscode.Event<void> } }>;
+      getAPI(version: number): ScmRepositories & {
         getRepository(uri: vscode.Uri): { rootUri: vscode.Uri } | null;
       }
     }) => {
       try {
         const gitApi = ext.getAPI(1);
 
-        function watchRepo(repo: { rootUri: vscode.Uri; ui: { selected: boolean; onDidChange: vscode.Event<void> } }) {
-          context.subscriptions.push(
-            repo.ui.onDidChange(() => {
-              if (repo.ui.selected) { switchToRepo(repo.rootUri.fsPath); }
-            })
-          );
-        }
-
-        for (const repo of gitApi.repositories) { watchRepo(repo); }
-        context.subscriptions.push(gitApi.onDidOpenRepository(watchRepo));
+        context.subscriptions.push(followScmSelection(gitApi, switchToRepo));
 
         context.subscriptions.push(
           vscode.window.onDidChangeActiveTextEditor(editor => {
