@@ -351,6 +351,22 @@ describe('conflict status', () => {
   });
 });
 
+describe('deleteBranch', () => {
+  // The upstream lives in the branch's config, which deleting the branch removes.
+  it('deletes the upstream on its own remote and name, read before the local branch goes', async () => {
+    const order: string[] = [];
+    (h.gitProxy as Record<string, Mock>).branches.mockImplementationOnce(async () => {
+      order.push('branches');
+      return [{ name: 'feat', remote: false, upstream: 'fork/team/feat-old' }];
+    });
+    gitReturns('remotes', [{ name: 'origin' }, { name: 'fork' }]);
+    (h.gitProxy as Record<string, Mock>).deleteBranch.mockImplementationOnce(async () => { order.push('deleteBranch'); });
+    await send({ type: 'deleteBranch', payload: { name: 'feat', deleteRemote: true } });
+    expect(order).toEqual(['branches', 'deleteBranch']);
+    expect(h.git.deleteRemoteBranch).toHaveBeenCalledWith('team/feat-old', 'fork');
+  });
+});
+
 describe('local changes before switching the working tree', () => {
   it('checkout keeps changes with --merge, stashes them with untracked files, or cleans and forces', async () => {
     await send({ type: 'checkout', payload: { ref: 'a', localChanges: 'keep' } });

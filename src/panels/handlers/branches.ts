@@ -84,15 +84,20 @@ export const branchesHandlers = {
     if (message.payload.worktreePath) {
       await ctx.gitService.worktreeRemove(message.payload.worktreePath, true);
     }
+    // Read the upstream before the local branch (and its config) is gone:
+    // looked up afterwards it was never found, so the remote delete always
+    // fell back to a same-named branch on the default remote.
+    const upstream = message.payload.deleteRemote
+      ? await Promise.all([ctx.gitService.branches(), ctx.gitService.remotes()]).then(([branches, remotes]) => {
+        const up = branches.find(b => !b.remote && b.name === message.payload.name)?.upstream;
+        return up ? splitUpstreamRef(up, remotes.map(r => r.name)) : null;
+      })
+      : null;
     await ctx.gitService.deleteBranch(message.payload.name, message.payload.force);
     // Delete remote branch if requested
     if (message.payload.deleteRemote) {
-      const [branches, remotes] = await Promise.all([ctx.gitService.branches(), ctx.gitService.remotes()]);
-      const localInfo = branches.find(b => !b.remote && b.name === message.payload.name);
-      if (localInfo?.upstream) {
-        const remoteNames = remotes.map(r => r.name);
-        const { remote, branch } = splitUpstreamRef(localInfo.upstream, remoteNames);
-        await ctx.gitService.deleteRemoteBranch(branch, remote);
+      if (upstream) {
+        await ctx.gitService.deleteRemoteBranch(upstream.branch, upstream.remote);
       } else {
         // Fallback: try origin
         try { await ctx.gitService.deleteRemoteBranch(message.payload.name); } catch { /* ignore */ }
