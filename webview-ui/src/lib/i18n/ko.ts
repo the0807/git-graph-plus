@@ -455,7 +455,7 @@ export const ko: Record<I18nKey, string> = {
   'deleteBranch.confirm': '이 브랜치를 삭제하시겠습니까?',
   'deleteBranch.force': 'Merge되지 않은 브랜치도 강제 삭제 (-D)',
   'deleteBranch.deleteRemote': '리모트 브랜치도 함께 삭제',
-  'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제됩니다.',
+  'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제되며, 그 안의 커밋하지 않은 변경도 사라집니다.',
 
   // Delete tag confirmation
   'deleteTag.title': '태그 삭제',

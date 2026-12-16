@@ -455,7 +455,7 @@ export const zh: Record<I18nKey, string> = {
   'deleteBranch.confirm': '确定要删除此分支吗？',
   'deleteBranch.force': '即使未完全 merge 也强制删除（-D）',
   'deleteBranch.deleteRemote': '同时删除远程分支',
-  'deleteBranch.worktreeWarning': '关联的 worktree“{name}”也将被移除。',
+  'deleteBranch.worktreeWarning': '关联的 worktree“{name}”也将被移除，其中未 commit 的更改也会丢失。',
 
   // Delete tag confirmation
   'deleteTag.title': '删除标签',

@@ -453,7 +453,7 @@ export const en = {
   'deleteBranch.confirm': 'Are you sure you want to delete this branch?',
   'deleteBranch.force': 'Force delete even if not fully merged (-D)',
   'deleteBranch.deleteRemote': 'Also delete remote branch',
-  'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed.',
+  'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed, and any uncommitted changes in it will be lost.',
 
   // Delete tag confirmation
   'deleteTag.title': 'Delete Tag',
