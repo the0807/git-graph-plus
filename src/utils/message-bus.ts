@@ -76,7 +76,7 @@ export type WebviewMessage =
   | { type: 'openStashInMultiDiff'; payload: { index: number; hash: string; message?: string } }
   | { type: 'worktreeAdd'; payload: { path: string; branch?: string; newBranch?: string } }
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
-  | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string } }
+  | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string; forceDeleteBranch?: boolean } }
   | { type: 'createTag'; payload: { name: string; ref?: string; message?: string } }
   | { type: 'deleteTag'; payload: { name: string } }
   | { type: 'searchCommits'; payload: { query: string; author?: string; after?: string; before?: string } }

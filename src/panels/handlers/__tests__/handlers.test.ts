@@ -188,10 +188,23 @@ describe('workspace handlers', () => {
     expect(h.git.worktreeAdd).toHaveBeenCalledTimes(1);
   });
 
-  it('worktreeRemove deletes the linked branch after the worktree', async () => {
+  it('worktreeRemove deletes the linked branch after the worktree, with -D only when forced', async () => {
     await send({ type: 'worktreeRemove', payload: { path: '/wt/feat', deleteBranch: 'feat' } });
     expect(h.git.worktreeRemove).toHaveBeenCalledWith('/wt/feat');
-    expect(h.git.deleteBranch).toHaveBeenCalledWith('feat', true);
+    expect(h.git.deleteBranch).toHaveBeenLastCalledWith('feat', false);
+    await send({ type: 'worktreeRemove', payload: { path: '/wt/feat', deleteBranch: 'feat', forceDeleteBranch: true } });
+    expect(h.git.deleteBranch).toHaveBeenLastCalledWith('feat', true);
+  });
+
+  it('worktreeRemove keeps an unmerged branch and says so, but still completes', async () => {
+    (h.gitProxy as Record<string, Mock>).deleteBranch.mockRejectedValueOnce(
+      new GitError("error: the branch 'feat' is not fully merged.\n", 1, ['branch', '-d', 'feat']),
+    );
+    await send({ type: 'worktreeRemove', payload: { path: '/wt/feat', deleteBranch: 'feat' } });
+    expect(h.posted.find(m => m.type === 'error')).toMatchObject({
+      payload: { message: expect.stringContaining("Branch 'feat' is not fully merged, so it was kept") },
+    });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('worktreeRemove');
   });
 
   it('worktreeRemove and deleteBranch refuse an option-like worktree path', async () => {

@@ -127,5 +127,6 @@
   "config.defaults.deleteBranch.force": "⚠️ 预先勾选强制删除未 merge 的分支。",
   "config.defaults.deleteBranch.deleteRemote": "⚠️ 预先勾选从远程删除分支。",
   "config.defaults.deleteTag.deleteRemote": "⚠️ 预先勾选从远程删除标签。",
-  "config.defaults.removeWorktree.deleteBranch": "⚠️ 预先勾选删除 worktree 的分支。"
+  "config.defaults.removeWorktree.deleteBranch": "⚠️ 预先勾选删除 worktree 的分支。",
+  "config.defaults.removeWorktree.forceDeleteBranch": "⚠️ 预先勾选强制删除 worktree 的分支（即使尚未 merge）。"
 }

@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { resolveDefaultWorktreePath } from '../../utils/worktree-path';
 import { t } from '../../utils/l10n';
+import { errorMessageOf } from '../../utils/error-message';
+import { GitError } from '../../git/git-service';
 import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
 import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
@@ -58,9 +60,19 @@ export const workspaceHandlers = {
 
   worktreeRemove: async (ctx, message) => {
     await ctx.gitService.worktreeRemove(ctx.assertSafeArgPath(message.payload.path, 'worktreeRemove'));
-    // Delete linked branch after worktree is removed
-    if (message.payload.deleteBranch) {
-      await ctx.gitService.deleteBranch(message.payload.deleteBranch, true);
+    // Delete the linked branch after the worktree is removed. Without force,
+    // `branch -d` keeps an unmerged branch, as git does; the worktree is gone
+    // either way, so a refusal is reported rather than failing the removal.
+    const branch = message.payload.deleteBranch;
+    if (branch) {
+      try {
+        await ctx.gitService.deleteBranch(branch, message.payload.forceDeleteBranch === true);
+      } catch (err) {
+        const notMerged = err instanceof GitError && /not fully merged/.test(err.stderr);
+        ctx.post({ type: 'error', payload: { message: notMerged
+          ? t('worktreeBranchNotMerged', branch)
+          : t('worktreeBranchDeleteFailed', branch, errorMessageOf(err)) } });
+      }
     }
     ctx.postOperationComplete('worktreeRemove');
     vscode.window.showInformationMessage(t('worktreeRemoved'));

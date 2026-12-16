@@ -8,11 +8,13 @@
     path: string;
     branch: string;
     onClose: () => void;
-    onRemove: (deleteBranch: boolean) => void;
+    onRemove: (deleteBranch: boolean, forceDeleteBranch: boolean) => void;
   }
 
   let { path, branch, onClose, onRemove }: Props = $props();
   let deleteBranch = $state(defaultsStore.current.removeWorktree.deleteBranch);
+  let force = $state(defaultsStore.current.removeWorktree.forceDeleteBranch);
+  const removesBranch = $derived(!!branch && deleteBranch);
 </script>
 
 <Modal title={t('worktree.removeTitle')} {onClose}>
@@ -26,13 +28,24 @@
         <input type="checkbox" bind:checked={deleteBranch} />
         <span>{t('worktree.deleteBranch', { name: branch })}</span>
       </label>
+      {#if deleteBranch}
+        <!-- Like the Delete Branch modal: -d keeps an unmerged branch unless forced. -->
+        <label class="modal-checkbox modal-checkbox--danger" style="margin-top: 6px;">
+          <input type="checkbox" bind:checked={force} />
+          <span>{t('deleteBranch.force')}</span>
+          <span class="modal-flag-badge">-D</span>
+        </label>
+      {/if}
     </div>
   {/if}
-  {#if branch && deleteBranch}
+  {#if removesBranch}
     <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('removeWorktree.deleteBranchWarning')}</span></p>
+  {/if}
+  {#if removesBranch && force}
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('deleteBranch.forceWarning')}</span></p>
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="danger-btn" onclick={() => onRemove(!!branch && deleteBranch)}>{t('sidebar.delete')}</button>
+    <button class="danger-btn" onclick={() => onRemove(removesBranch, removesBranch && force)}>{t('sidebar.delete')}</button>
   </div>
 </Modal>

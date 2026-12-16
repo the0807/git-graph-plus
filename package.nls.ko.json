@@ -127,5 +127,6 @@
   "config.defaults.deleteBranch.force": "⚠️ Merge되지 않은 브랜치의 강제 삭제를 미리 선택합니다.",
   "config.defaults.deleteBranch.deleteRemote": "⚠️ 리모트에서 브랜치 삭제를 미리 선택합니다.",
   "config.defaults.deleteTag.deleteRemote": "⚠️ 리모트에서 태그 삭제를 미리 선택합니다.",
-  "config.defaults.removeWorktree.deleteBranch": "⚠️ Worktree의 브랜치 삭제를 미리 선택합니다."
+  "config.defaults.removeWorktree.deleteBranch": "⚠️ Worktree의 브랜치 삭제를 미리 선택합니다.",
+  "config.defaults.removeWorktree.forceDeleteBranch": "⚠️ Worktree의 브랜치가 merge되지 않았어도 강제 삭제하도록 미리 선택합니다."
 }

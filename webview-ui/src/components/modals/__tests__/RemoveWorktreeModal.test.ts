@@ -20,15 +20,29 @@ describe('RemoveWorktreeModal', () => {
     const onRemove = vi.fn();
     const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onRemove).toHaveBeenCalledWith(false);
+    expect(onRemove).toHaveBeenCalledWith(false, false);
   });
 
-  it('checking deleteBranch propagates true', async () => {
+  it('checking deleteBranch deletes it without force (-d) by default', async () => {
     const onRemove = vi.fn();
     const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove });
     await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onRemove).toHaveBeenCalledWith(true);
+    expect(onRemove).toHaveBeenCalledWith(true, false);
+  });
+
+  it('offers force delete (-D) only once the branch is to be deleted, with its warning', async () => {
+    const onRemove = vi.fn();
+    const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove });
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
+    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(boxes).toHaveLength(2);
+    expect(container.textContent).not.toContain('unmerged commits');
+    await fireEvent.click(boxes[1]);
+    expect(container.textContent).toContain('unmerged commits');
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
+    expect(onRemove).toHaveBeenCalledWith(true, true);
   });
 
   it('hides the deleteBranch checkbox when branch is empty (detached worktree)', () => {
@@ -53,7 +67,7 @@ describe('RemoveWorktreeModal', () => {
   });
 
   it('initializes deleteBranch from store, checkbox checked and banner shown when deleteBranch default is true', () => {
-    defaultsStore.current.removeWorktree = { deleteBranch: true };
+    defaultsStore.current.removeWorktree = { deleteBranch: true, forceDeleteBranch: false };
     const { container } = render(RemoveWorktreeModal, baseProps);
     const box = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(box.checked).toBe(true);
@@ -63,13 +77,13 @@ describe('RemoveWorktreeModal', () => {
   });
 
   it('ignores the deleteBranch default for a detached worktree (no branch)', async () => {
-    defaultsStore.current.removeWorktree = { deleteBranch: true };
+    defaultsStore.current.removeWorktree = { deleteBranch: true, forceDeleteBranch: false };
     const onRemove = vi.fn();
     const { container } = render(RemoveWorktreeModal, { ...baseProps, branch: '', onRemove });
     const bannerText = t('removeWorktree.deleteBranchWarning').replace(/<[^>]*>/g, '');
     const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
     expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onRemove).toHaveBeenCalledWith(false);
+    expect(onRemove).toHaveBeenCalledWith(false, false);
   });
 });

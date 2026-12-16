@@ -5,7 +5,8 @@
 /**
  * What to do with uncommitted changes before switching the working tree:
  * carry them over (`checkout --merge`), set them aside in a stash (untracked
- * files included), or throw them away (`checkout --force` + `clean`).
+ * files included), or throw away the changes to tracked files (`reset --hard`
+ * + `checkout --force`; untracked files stay, as with `git checkout -f`).
  */
 export type LocalChangesChoice = 'keep' | 'stash' | 'discard';
 
@@ -26,7 +27,7 @@ export interface ModalDefaults {
   stashSave: { includeUntracked: boolean; keepIndex: boolean };
   deleteBranch: { force: boolean; deleteRemote: boolean };
   deleteTag: { deleteRemote: boolean };
-  removeWorktree: { deleteBranch: boolean };
+  removeWorktree: { deleteBranch: boolean; forceDeleteBranch: boolean };
 }
 
 export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
@@ -46,5 +47,5 @@ export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
   stashSave: { includeUntracked: true, keepIndex: false },
   deleteBranch: { force: false, deleteRemote: false },
   deleteTag: { deleteRemote: false },
-  removeWorktree: { deleteBranch: false },
+  removeWorktree: { deleteBranch: false, forceDeleteBranch: false },
 };

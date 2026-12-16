@@ -1123,6 +1123,12 @@
             "default": false,
             "markdownDescription": "%config.defaults.removeWorktree.deleteBranch%",
             "order": 32
+          },
+          "gitGraphPlus.defaults.removeWorktree.forceDeleteBranch": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%config.defaults.removeWorktree.forceDeleteBranch%",
+            "order": 33
           }
         }
       }

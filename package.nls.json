@@ -127,5 +127,6 @@
   "config.defaults.deleteBranch.force": "⚠️ Pre-checks force-deleting an unmerged branch.",
   "config.defaults.deleteBranch.deleteRemote": "⚠️ Pre-checks deleting the branch from the remote.",
   "config.defaults.deleteTag.deleteRemote": "⚠️ Pre-checks deleting the tag from the remote.",
-  "config.defaults.removeWorktree.deleteBranch": "⚠️ Pre-checks deleting the worktree's branch."
+  "config.defaults.removeWorktree.deleteBranch": "⚠️ Pre-checks deleting the worktree's branch.",
+  "config.defaults.removeWorktree.forceDeleteBranch": "⚠️ Pre-checks force-deleting the worktree's branch even when it is not merged."
 }

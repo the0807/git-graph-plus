@@ -256,7 +256,7 @@
     path={modalStore.removeWorktree.path}
     branch={modalStore.removeWorktree.branch}
     onClose={() => { modalStore.closeRemoveWorktree(); }}
-    onRemove={(deleteBranch) => { const { path, branch } = modalStore.removeWorktree; modalStore.closeRemoveWorktree(); vscode.postMessage({ type: 'worktreeRemove', payload: { path, deleteBranch: deleteBranch ? branch : undefined } }); }}
+    onRemove={(deleteBranch, forceDeleteBranch) => { const { path, branch } = modalStore.removeWorktree; modalStore.closeRemoveWorktree(); vscode.postMessage({ type: 'worktreeRemove', payload: { path, deleteBranch: deleteBranch ? branch : undefined, forceDeleteBranch } }); }}
   />
 {/if}
 
