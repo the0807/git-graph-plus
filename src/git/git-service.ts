@@ -18,15 +18,15 @@ import { GitLfs } from './git-lfs';
 import { GitBisect } from './git-bisect';
 import { GitStash } from './git-stash';
 import { GitOperation, type OperationType } from './git-operation';
+import { GitSignatures } from './git-signatures';
 import { ConflictPredictor } from './conflict-predictor';
-import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, mapSignatureStatus } from './git-parser';
+import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList } from './git-parser';
 import { markUnreachable } from './reachability';
 import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, CommitRange, ReflogEntry, ActivityLogEntry } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { hasControlChars } from './control-chars';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
-import { mapLimit } from '../utils/map-limit';
 import { aggregateStats, type RepoStats } from './git-stats';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -459,73 +459,19 @@ export class GitService {
     }
   }
 
-  /**
-   * Verify a single commit's signature on demand (for the Commit Details
-   * panel). Unlike the graph-wide setting, this only verifies one commit so it
-   * is cheap regardless of repo size. Failures degrade to "no signature" rather
-   * than throwing, so the panel never breaks on an unverifiable commit.
-   */
-  async getCommitSignature(hash: string): Promise<CommitSignature> {
-    this.assertSafeRef(hash, 'getCommitSignature');
-    try {
-      const out = await this.exec(
-        ['show', '--no-patch', '--format=%G?%x00%GS%x00%GK', hash],
-        { silent: true },
-      );
-      const [code = '', signer = '', keyId = ''] = out.split('\x00');
-      const sig: CommitSignature = { status: mapSignatureStatus(code) ?? 'none' };
-      const signerTrimmed = signer.trim();
-      const keyIdTrimmed = keyId.trim();
-      if (signerTrimmed) sig.signer = signerTrimmed;
-      if (keyIdTrimmed) sig.keyId = keyIdTrimmed;
-      return sig;
-    } catch (err) {
-      this.warn('failed to get commit signature', err);
-      return { status: 'none' };
-    }
-  }
-
-  /** Max hashes per `git log --no-walk` call, keeping the command line well
-   *  under Windows' length limit. */
-  private static readonly SIGNATURE_BATCH_SIZE = 100;
-  private static readonly SIGNATURE_CONCURRENCY = 3;
-
-  /**
-   * Verify the signatures of specific commits (the graph's visible rows) in
-   * batches. Only the given hashes are verified, so the cost is bounded by
-   * what the user is looking at, not by repo size (issue #73). A failing batch
-   * is logged and skipped: missing statuses just mean no icon.
-   */
-  async getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> {
-    const unique = [...new Set(hashes)];
-    for (const h of unique) this.assertSafeRef(h, 'getSignatureStatuses');
-    const result: Record<string, SignatureStatus> = {};
-    const batches: string[][] = [];
-    for (let i = 0; i < unique.length; i += GitService.SIGNATURE_BATCH_SIZE) {
-      batches.push(unique.slice(i, i + GitService.SIGNATURE_BATCH_SIZE));
-    }
-    // GPG/SSH verification per commit is the real cost, so a few batches run at once.
-    await mapLimit(batches, GitService.SIGNATURE_CONCURRENCY, async batch => {
-      try {
-        const out = await this.exec(
-          // --ignore-missing: a hash gone from the repo (pruned reflog commit,
-          // a stale request right after a repo switch) is skipped instead of
-          // failing the whole batch with "bad object".
-          ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%H%x00%G?', ...batch],
-          { silent: true },
-        );
-        for (const line of out.split('\n')) {
-          const [hash, code = ''] = line.trim().split('\x00');
-          if (hash) result[hash] = mapSignatureStatus(code) ?? 'none';
-        }
-      } catch (err) {
-        // Log only, not warn(): that surfaces an error toast, and a missing
-        // status just means no icon. The webview retries on the next refresh.
-        logWarning('failed to get signature statuses', err);
-      }
+  // --- Signatures (see GitSignatures) ---
+  private signaturesInstance: GitSignatures | null = null;
+  private get signatures(): GitSignatures {
+    // Calls go through `this` so a test that stubs exec on this instance reaches it.
+    return this.signaturesInstance ??= new GitSignatures({
+      exec: (...args) => this.exec(...args),
+      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
+      warn: (what, err) => this.warn(what, err),
     });
-    return result;
   }
+
+  getCommitSignature(hash: string): Promise<CommitSignature> { return this.signatures.ofCommit(hash); }
+  getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> { return this.signatures.statuses(hashes); }
 
   /**
    * How stdout is turned into a string:
