@@ -41,7 +41,9 @@
   onMount(() => {
     // Best effort: without an answer the modal simply shows no warning.
     const req = requestFromHost('resetImpact', requestId => ({ type: 'getResetImpact', payload: { ref: hash, requestId } }), RESET_IMPACT_TIMEOUT_MS);
-    req.promise.then(({ lost, isAncestor }) => { lostCommits = isAncestor ? 0 : lost; }, () => {});
+    req.promise.then(({ lost, isAncestor }) => { lostCommits = isAncestor ? 0 : lost; }, () => {
+      // No reply: the reset goes ahead without the lost-commits warning.
+    });
     return req.cancel;
   });
 </script>
