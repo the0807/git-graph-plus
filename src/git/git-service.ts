@@ -7,6 +7,8 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
+import { GitSubmodules } from './git-submodules';
+import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
 import { GitBranches } from './git-branches';
 import { GitRemotes } from './git-remotes';
@@ -22,8 +24,8 @@ import { GitOperation, type OperationType } from './git-operation';
 import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor } from './conflict-predictor';
-import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList } from './git-parser';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry } from './types';
+import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
@@ -82,6 +84,8 @@ export class GitService {
   }
 
   private readonly host: GitHost;
+  private readonly submodules: GitSubmodules;
+  private readonly worktrees: GitWorktrees;
   private readonly commitOps: GitCommits;
   private readonly branchOps: GitBranches;
   private readonly remoteOps: GitRemotes;
@@ -136,6 +140,8 @@ export class GitService {
     this.bisect = new GitBisect(this.host);
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
+    this.submodules = new GitSubmodules(this.host);
+    this.worktrees = new GitWorktrees(this.host);
     this.commitOps = new GitCommits(this.host);
     this.branchOps = new GitBranches(this.host);
     this.remoteOps = new GitRemotes(this.host);
@@ -871,24 +877,9 @@ export class GitService {
   bisectLog(): Promise<string> { return this.exec(['bisect', 'log']); }
   bisectStatus(): Promise<string | null> { return this.bisect.status(); }
 
-  // --- Submodules ---
-
-  async submoduleStatus(): Promise<Array<{ hash: string; path: string; status: string }>> {
-    const raw = await this.exec(['submodule', 'status']);
-    // Lines are `<state><sha> <path>[ (<describe>)]`. Not trimmed: a leading
-    // space is the "clean" state. The path may hold spaces.
-    return raw.split('\n').filter(line => line.trim()).map(line => {
-      const match = line.match(/^([+ \-U])([0-9a-f]+) (.+?)(?: \([^()]*\))?$/);
-      if (!match) { return { hash: '', path: line.trim(), status: '?' }; }
-      return { hash: match[2], path: match[3], status: match[1] === ' ' ? 'clean' : match[1] === '+' ? 'modified' : match[1] === '-' ? 'uninitialized' : 'conflict' };
-    });
-  }
-
-  async submoduleUpdate(init?: boolean): Promise<string> {
-    const args = ['submodule', 'update'];
-    if (init) { args.push('--init', '--recursive'); }
-    return this.exec(args);
-  }
+  // --- Submodules (see GitSubmodules) ---
+  submoduleStatus(...args: Parameters<GitSubmodules['submoduleStatus']>): ReturnType<GitSubmodules['submoduleStatus']> { return this.submodules.submoduleStatus(...args); }
+  submoduleUpdate(...args: Parameters<GitSubmodules['submoduleUpdate']>): ReturnType<GitSubmodules['submoduleUpdate']> { return this.submodules.submoduleUpdate(...args); }
 
   // --- Git LFS (see GitLfs) ---
 
@@ -914,41 +905,11 @@ export class GitService {
   getFlowBranches(): Promise<FlowBranches> { return this.flow.branches(); }
   flowStatus(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> { return this.flow.status(); }
 
-  // --- Worktree ---
-
-  async worktreeList(): Promise<WorktreeInfo[]> {
-    return this.dedupe('worktreeList', async () => {
-      const raw = await this.exec(['worktree', 'list', '--porcelain']);
-      return parseWorktreeList(raw);
-    });
-  }
-
-  async worktreeAdd(worktreePath: string, branch?: string, newBranch?: string): Promise<void> {
-    if (newBranch) { this.assertSafeRef(newBranch, 'worktree add'); }
-    if (branch) { this.assertSafeRef(branch, 'worktree add'); }
-    const args = ['worktree', 'add'];
-    if (newBranch) {
-      args.push('-b', newBranch);
-    }
-    this.assertSafeArgPath(worktreePath, 'worktree add');
-    args.push(worktreePath);
-    if (branch) {
-      args.push(branch);
-    }
-    await this.exec(args);
-  }
-
-  async worktreeRemove(worktreePath: string, force?: boolean): Promise<void> {
-    const args = ['worktree', 'remove'];
-    if (force) { args.push('--force'); }
-    this.assertSafeArgPath(worktreePath, 'worktree remove');
-    args.push(worktreePath);
-    await this.exec(args);
-  }
-
-  async worktreePrune(): Promise<void> {
-    await this.exec(['worktree', 'prune']);
-  }
+  // --- Worktrees (see GitWorktrees) ---
+  worktreeList(...args: Parameters<GitWorktrees['worktreeList']>): ReturnType<GitWorktrees['worktreeList']> { return this.worktrees.worktreeList(...args); }
+  worktreeAdd(...args: Parameters<GitWorktrees['worktreeAdd']>): ReturnType<GitWorktrees['worktreeAdd']> { return this.worktrees.worktreeAdd(...args); }
+  worktreeRemove(...args: Parameters<GitWorktrees['worktreeRemove']>): ReturnType<GitWorktrees['worktreeRemove']> { return this.worktrees.worktreeRemove(...args); }
+  worktreePrune(...args: Parameters<GitWorktrees['worktreePrune']>): ReturnType<GitWorktrees['worktreePrune']> { return this.worktrees.worktreePrune(...args); }
 
   private abbrevLength: Promise<number> | null = null;
 
