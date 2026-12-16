@@ -1,0 +1,120 @@
+import { describe, it, expect, vi, type Mock } from 'vitest';
+
+vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
+
+import { useHandlerHarness } from './handlers.helpers';
+import { GitError } from '../../../git/git-error';
+import { setLogSink } from '../../../utils/log';
+
+const { h, send, gitReturns } = useHandlerHarness();
+
+describe('branches handlers', () => {
+  it('getCommitRange answers the request, with an empty list when git fails', async () => {
+    const range = { kind: 'between', from: 'HEAD', to: 'topic' } as const;
+    gitReturns('commitRange', { commits: [], total: 4 });
+    await send({ type: 'getCommitRange', payload: { range, requestId: 'r1' } });
+    expect(h.git.commitRange).toHaveBeenCalledWith(range);
+    (h.gitProxy as Record<string, Mock>).commitRange.mockRejectedValueOnce(new GitError('bad', 128, ['log']));
+    await send({ type: 'getCommitRange', payload: { range, requestId: 'r2' } });
+    expect(h.posted.filter(m => m.type === 'commitRangeData').map(m => m.payload)).toEqual([
+      { requestId: 'r1', commits: [], total: 4 },
+      { requestId: 'r2', commits: [], total: 0, failed: true },
+    ]);
+  });
+
+  it('logs why a best-effort read failed instead of dropping the error', async () => {
+    const logged: string[] = [];
+    setLogSink(line => logged.push(line));
+    try {
+      (h.gitProxy as Record<string, Mock>).commitRange.mockRejectedValueOnce(new GitError('bad revision', 128, ['log']));
+      (h.gitProxy as Record<string, Mock>).resetImpact.mockRejectedValueOnce(new Error('boom'));
+      await send({ type: 'getCommitRange', payload: { range: { kind: 'between', from: 'a', to: 'b' }, requestId: 'r' } });
+      await send({ type: 'getResetImpact', payload: { ref: 'abc', requestId: 'r' } });
+    } finally {
+      setLogSink(null);
+    }
+    expect(logged).toEqual([
+      expect.stringContaining('reading the commit range failed'),
+      expect.stringContaining('reading the reset impact failed: boom'),
+    ]);
+  });
+
+  it('getSquashMergeMessage answers with git\'s message, or empty when git fails', async () => {
+    gitReturns('squashMergeMessage', 'Squashed commit of the following:\n');
+    await send({ type: 'getSquashMergeMessage', payload: { source: 'topic', requestId: 'r1' } });
+    (h.gitProxy as Record<string, Mock>).squashMergeMessage.mockRejectedValueOnce(new GitError('bad', 128, ['log']));
+    await send({ type: 'getSquashMergeMessage', payload: { source: 'gone', requestId: 'r2' } });
+    expect(h.posted.filter(m => m.type === 'squashMergeMessageData').map(m => m.payload)).toEqual([
+      { requestId: 'r1', message: 'Squashed commit of the following:\n' },
+      { requestId: 'r2', message: '' },
+    ]);
+  });
+
+  it('publishing a new branch with several unconfigured remotes reports why it was skipped', async () => {
+    gitReturns('publishBranch', { pushed: false, reason: 'ambiguous-remote' });
+    await send({ type: 'createBranch', payload: { name: 'feat', publish: true } });
+    expect(h.posted.find(m => m.type === 'error')).toMatchObject({
+      payload: { message: expect.stringContaining('several remotes') },
+    });
+  });
+
+  it('deletes the upstream on its own remote and name, read before the local branch goes', async () => {
+    const order: string[] = [];
+    (h.gitProxy as Record<string, Mock>).branches.mockImplementationOnce(async () => {
+      order.push('branches');
+      return [{ name: 'feat', remote: false, upstream: 'fork/team/feat-old' }, { name: 'fork/team/feat-old', remote: 'fork' }];
+    });
+    gitReturns('remotes', [{ name: 'origin' }, { name: 'fork' }]);
+    (h.gitProxy as Record<string, Mock>).deleteBranch.mockImplementationOnce(async () => { order.push('deleteBranch'); });
+    await send({ type: 'deleteBranch', payload: { name: 'feat', deleteRemote: true } });
+    expect(order).toEqual(['branches', 'deleteBranch']);
+    expect(h.git.deleteRemoteBranch).toHaveBeenCalledWith('team/feat-old', 'fork');
+  });
+
+  it('without an upstream deletes the same-named branch on the remote that has it, and reports a failure', async () => {
+    gitReturns('branches', [{ name: 'feat', remote: false }, { name: 'upstream/feat', remote: 'upstream' }]);
+    gitReturns('remotes', [{ name: 'origin' }, { name: 'upstream' }]);
+    (h.gitProxy as Record<string, Mock>).deleteRemoteBranch.mockRejectedValueOnce(new Error('denied'));
+    await send({ type: 'deleteBranch', payload: { name: 'feat', deleteRemote: true } });
+    expect(h.git.deleteRemoteBranch).toHaveBeenCalledWith('feat', 'upstream');
+    expect(h.posted).toContainEqual(expect.objectContaining({ type: 'error' }));
+  });
+});
+
+describe('local changes before switching the working tree', () => {
+  it('checkout keeps changes with --merge, stashes them with untracked files, or discards tracked changes only', async () => {
+    await send({ type: 'checkout', payload: { ref: 'a', localChanges: 'keep' } });
+    expect(h.git.checkout).toHaveBeenLastCalledWith('a', { merge: true });
+
+    await send({ type: 'checkout', payload: { ref: 'b', localChanges: 'stash' } });
+    expect(h.git.stashSave).toHaveBeenCalledWith('Auto-stash before checkout', true);
+    expect(h.git.checkout).toHaveBeenLastCalledWith('b', {});
+
+    await send({ type: 'checkout', payload: { ref: 'c', localChanges: 'discard' } });
+    // Like `git checkout -f`: tracked changes go, untracked files are not cleaned.
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
+    expect(h.git.checkout).toHaveBeenLastCalledWith('c', { force: true });
+    expect(h.git.clean).toBeUndefined();
+
+    await send({ type: 'checkout', payload: { ref: 'd' } });
+    expect(h.git.checkout).toHaveBeenLastCalledWith('d', {});
+    expect(h.git.stashSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('createBranch with checkout carries changes over for keep and drops them for discard', async () => {
+    await send({ type: 'createBranch', payload: { name: 'x', checkout: true, localChanges: 'keep' } });
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('x', undefined, { merge: true });
+    await send({ type: 'createBranch', payload: { name: 'y', checkout: true, localChanges: 'stash' } });
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('y', undefined, {});
+    expect(h.git.stashSave).toHaveBeenCalled();
+    await send({ type: 'createBranch', payload: { name: 'z', checkout: true, localChanges: 'discard' } });
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('z', undefined, { force: true });
+  });
+
+  it('fast-forward with discard forces the checkout after dropping tracked changes', async () => {
+    await send({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'discard' } });
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
+    expect(h.git.checkout).toHaveBeenCalledWith('main', { force: true });
+  });
+});

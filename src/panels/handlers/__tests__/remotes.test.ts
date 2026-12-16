@@ -1,0 +1,57 @@
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
+
+import { V } from './handlers.vscode-mock';
+import { useHandlerHarness } from './handlers.helpers';
+
+const { h, send, gitReturns } = useHandlerHarness();
+
+describe('remotes handlers', () => {
+  it('fetch passes prune, then completes, writes the commit-graph and refreshes', async () => {
+    await send({ type: 'fetch', payload: { remote: 'origin', prune: true } });
+    expect(h.git.fetch).toHaveBeenCalledWith('origin', { prune: true });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('fetch');
+    expect(h.ctxMocks.maybeWriteCommitGraph).toHaveBeenCalled();
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+  });
+
+  it('pull with stash leaves it to git --autostash, which restores the changes after any conflict', async () => {
+    await send({ type: 'pull', payload: { stash: true, rebase: true } });
+    expect(h.git.pull).toHaveBeenCalledWith(undefined, undefined, { rebase: true, autostash: true });
+    expect(h.git.stashSave).toBeUndefined();
+    expect(h.git.stashPop).toBeUndefined();
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
+  });
+
+  it('push picks push-up-to-commit, the current branch, or an explicit remote/branch', async () => {
+    gitReturns('pushCommit', { pushed: true });
+    gitReturns('pushCurrentBranch', { pushed: true });
+    await send({ type: 'push', payload: { commit: 'abc', remote: 'origin', force: 'with-lease' } });
+    expect(h.git.pushCommit).toHaveBeenCalledWith('abc', 'origin', { force: 'with-lease' });
+
+    await send({ type: 'push', payload: {} });
+    expect(h.git.pushCurrentBranch).toHaveBeenCalledWith({ force: undefined });
+
+    await send({ type: 'push', payload: { remote: 'fork', branch: 'feat', setUpstream: true } });
+    expect(h.git.push).toHaveBeenCalledWith('fork', 'feat', { force: undefined, setUpstream: true });
+  });
+
+  it('push fails instead of reporting success when no remote could be picked', async () => {
+    gitReturns('pushCurrentBranch', { pushed: false, reason: 'ambiguous-remote' });
+    await expect(send({ type: 'push', payload: {} })).rejects.toMatchObject({ reason: 'ambiguous-remote' });
+    expect(V.showInformationMessage).not.toHaveBeenCalled();
+  });
+
+  it('tag push and remote tag delete go to one remote, or to all without one', async () => {
+    await send({ type: 'pushTag', payload: { name: 'v1', remote: 'origin' } });
+    await send({ type: 'pushTag', payload: { name: 'v2' } });
+    expect(h.git.pushTag).toHaveBeenCalledWith('v1', 'origin');
+    expect(h.git.pushTagToAllRemotes).toHaveBeenCalledWith('v2');
+
+    await send({ type: 'deleteRemoteTag', payload: { name: 'v1', remote: 'origin' } });
+    await send({ type: 'deleteRemoteTag', payload: { name: 'v2' } });
+    expect(h.git.deleteRemoteTag).toHaveBeenCalledWith('v1', 'origin');
+    expect(h.git.deleteTagFromAllRemotes).toHaveBeenCalledWith('v2');
+  });
+});

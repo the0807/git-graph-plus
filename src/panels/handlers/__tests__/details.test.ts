@@ -1,0 +1,132 @@
+import { describe, it, expect, vi, type Mock } from 'vitest';
+import * as path from 'path';
+import { writeFileSync, truncateSync } from 'fs';
+
+vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
+
+import { V } from './handlers.vscode-mock';
+import { REPO, useHandlerHarness } from './handlers.helpers';
+
+const { h, send, gitReturns } = useHandlerHarness();
+
+describe('details handlers', () => {
+  it('getCommitDiff drops a file list that arrives after a newer request', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    const showCommitFiles = (h.gitProxy as Record<string, Mock>).showCommitFiles;
+    showCommitFiles
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }))
+      .mockResolvedValueOnce([{ path: 'b.ts' }]);
+    const first = send({ type: 'getCommitDiff', payload: { hash: 'old' } });
+    await send({ type: 'getCommitDiff', payload: { hash: 'new' } });
+    releaseFirst([{ path: 'a.ts' }]);
+    await first;
+    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: 'new', files: [{ path: 'b.ts' }] } }]);
+  });
+
+  it('a slow compare does not replace the file list of a newer compare', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    (h.gitProxy as Record<string, Mock>).diffFiles
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }))
+      .mockResolvedValueOnce([{ path: 'cd.ts' }]);
+    const first = send({ type: 'compareCommits', payload: { ref1: 'a', ref2: 'b' } });
+    await send({ type: 'compareCommits', payload: { ref1: 'c', ref2: 'd' } });
+    releaseFirst([{ path: 'ab.ts' }]);
+    await first;
+    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
+  });
+
+  it('a multi-commit file list is dropped once a compare supersedes it', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    (h.gitProxy as Record<string, Mock>).multiCommitFiles
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }));
+    gitReturns('diffFiles', [{ path: 'cd.ts' }]);
+    const first = send({ type: 'getMultiCommitFiles', payload: { hashes: ['x', 'y', 'z'] } });
+    await send({ type: 'compareToWorking', payload: { hash: 'c' } });
+    releaseFirst([{ path: 'm.ts', status: 'M', commits: [{ commit: 'x' }] }]);
+    await first;
+    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
+  });
+
+  it('getMultiCommitFileSections echoes the file and commits it answered for', async () => {
+    gitReturns('multiCommitFileSections', [{ commit: 'x', diff: { file: 'm.ts' } }]);
+    await send({ type: 'getMultiCommitFileSections', payload: { file: 'm.ts', commits: [{ commit: 'x' }] } });
+    expect(h.posted).toEqual([{ type: 'multiCommitFileSectionsData', payload: { file: 'm.ts', commits: [{ commit: 'x' }], sections: [{ commit: 'x', diff: { file: 'm.ts' } }] } }]);
+  });
+
+  it('getUncommittedFileDiff keys the diff by side and file', async () => {
+    gitReturns('getUncommittedFileDiff', { file: 'a.ts' });
+    await send({ type: 'getUncommittedFileDiff', payload: { file: 'a.ts', staged: true } });
+    expect(h.posted[0]).toEqual({ type: 'fileDiffData', payload: { hash: 'UNCOMMITTED', file: 'a.ts', key: 'staged:a.ts', diff: { file: 'a.ts' } } });
+  });
+
+  it('getCompareFileDiff asks for both sides of a rename and keys the diff by the requested path', async () => {
+    gitReturns('diffCommits', [{ file: 'other.ts' }, { file: 'old.ts', newFile: 'new.ts' }]);
+    await send({ type: 'getCompareFileDiff', payload: { ref1: 'a', ref2: 'b', file: 'new.ts', oldPath: 'old.ts' } });
+    expect(h.git.diffCommits).toHaveBeenCalledWith('a', 'b', ['old.ts', 'new.ts']);
+    expect(h.posted[0]).toMatchObject({ type: 'fileDiffData', payload: { file: 'new.ts', diff: { file: 'new.ts', newFile: 'new.ts' }, compare: { ref1: 'a', ref2: 'b' } } });
+  });
+
+  it('getCompareFileDiff compares to the working tree without ref2', async () => {
+    gitReturns('diffCommitToWorking', []);
+    await send({ type: 'getCompareFileDiff', payload: { ref1: 'a', ref2: null, file: 'x.ts' } });
+    expect(h.git.diffCommitToWorking).toHaveBeenCalledWith('a', ['x.ts']);
+    expect(h.posted[0]).toMatchObject({ payload: { file: 'x.ts', diff: null } });
+  });
+
+  it('openExternalDiff warns when no difftool is configured and reports a bad path', async () => {
+    gitReturns('openExternalDiff', false);
+    await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: 'a.bin' } });
+    expect(V.showWarningMessage).toHaveBeenCalled();
+
+    await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: '../outside' } });
+    expect(V.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('escapes repository'));
+    expect(h.git.openExternalDiff).toHaveBeenCalledTimes(1);
+  });
+
+  it('restoreStashFiles lists at most three names in its toast', async () => {
+    await send({ type: 'restoreStashFiles', payload: { index: 0, paths: ['a/1.ts', '2.ts', '3.ts', '4.ts', '5.ts'] } });
+    expect(V.showInformationMessage).toHaveBeenCalledWith('Restored 5 file(s) from stash@{0}: 1.ts, 2.ts, 3.ts +2 more');
+  });
+
+  it('saveCommitPatch names a partial patch and writes nothing when cancelled', async () => {
+    gitReturns('formatPatch', 'PATCH');
+    await send({ type: 'saveCommitPatch', payload: { hash: 'abcdef1234', paths: ['a.ts'] } });
+    expect(V.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({ defaultUri: { fsPath: path.join(REPO, 'abcdef1-partial.patch') } }));
+    expect(V.writeFile).not.toHaveBeenCalled();
+
+    V.showSaveDialog.mockResolvedValueOnce({ fsPath: '/out.patch' });
+    gitReturns('formatPatch', 'PATCH');
+    await send({ type: 'saveCommitPatch', payload: { hash: 'abcdef1234' } });
+    expect(V.writeFile).toHaveBeenCalledWith({ fsPath: '/out.patch' }, Buffer.from('PATCH', 'latin1'));
+  });
+
+  it('getImageAtRef reads a working-tree image inside the repo only', async () => {
+    writeFileSync(path.join(REPO, 'logo.png'), Buffer.from([1, 2, 3]));
+    await send({ type: 'getImageAtRef', payload: { ref: 'working', path: 'logo.png' } });
+    await send({ type: 'getImageAtRef', payload: { ref: 'working', path: '../secret.png' } });
+    expect(h.posted).toEqual([
+      { type: 'imageData', payload: { ref: 'working', path: 'logo.png', base64: 'AQID', mimeType: 'image/png' } },
+      { type: 'imageData', payload: { ref: 'working', path: '../secret.png', base64: '', mimeType: 'image/png' } },
+    ]);
+  });
+
+  it('getImageAtRef does not ship a working-tree image over the size cap', async () => {
+    const file = path.join(REPO, 'huge.png');
+    writeFileSync(file, '');
+    truncateSync(file, 50 * 1024 * 1024 + 1); // sparse: no real disk use
+    await send({ type: 'getImageAtRef', payload: { ref: 'working', path: 'huge.png' } });
+    expect(h.posted).toEqual([{ type: 'imageData', payload: { ref: 'working', path: 'huge.png', base64: '', mimeType: 'image/png' } }]);
+  });
+
+  it('getImageAtRef reads other refs through git and picks the MIME type by extension', async () => {
+    gitReturns('getImageBase64', 'Zm9v');
+    await send({ type: 'getImageAtRef', payload: { ref: 'HEAD', path: 'a/pic.JPG' } });
+    expect(h.git.getImageBase64).toHaveBeenCalledWith('HEAD', 'a/pic.JPG');
+    expect(h.posted[0]).toMatchObject({ payload: { base64: 'Zm9v', mimeType: 'image/jpeg' } });
+  });
+
+  it('copyFilePath copies the absolute path inside the repo', async () => {
+    await send({ type: 'copyFilePath', payload: { file: 'src/a.ts' } });
+    expect(V.writeText).toHaveBeenCalledWith(path.join(REPO, 'src/a.ts'));
+  });
+});
