@@ -7,6 +7,7 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
+import { GitObjects } from './git-objects';
 import { GitSubmodules } from './git-submodules';
 import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
@@ -37,11 +38,6 @@ import { aggregateStats, type RepoStats } from './git-stats';
  *  preventing a pathological --no-pager binary blob from eating the whole
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
-
-/** Largest image the diff view loads, from git or the working tree. */
-export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-const IMAGE_TIMEOUT_MS = 30_000;
-
 
 export { GitError, NoPushRemoteError };
 export type { NoPushRemoteReason };
@@ -84,6 +80,7 @@ export class GitService {
   }
 
   private readonly host: GitHost;
+  private readonly objects: GitObjects;
   private readonly submodules: GitSubmodules;
   private readonly worktrees: GitWorktrees;
   private readonly commitOps: GitCommits;
@@ -140,6 +137,7 @@ export class GitService {
     this.bisect = new GitBisect(this.host);
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
+    this.objects = new GitObjects(this.host);
     this.submodules = new GitSubmodules(this.host);
     this.worktrees = new GitWorktrees(this.host);
     this.commitOps = new GitCommits(this.host);
@@ -274,49 +272,6 @@ export class GitService {
   get rootPath(): string { return this.repoPath; }
 
 
-  // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
-  // base for root commits (no parent) so the diff renders the file as fully added.
-  private static readonly EMPTY_TREE: Record<string, string> = {
-    sha1: '4b825dc642cb6eb9a060e54bf8d69288fbee4904',
-    sha256: '6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321',
-  };
-
-  /**
-   * Resolves the base revision a single-commit diff compares against — the
-   * commit's first parent — to a full SHA. Markdown-diff tooling (mddiff and
-   * similar) can't parse the `<sha>~1` shorthand and so can't tell which
-   * revisions a diff compares (#51); it needs a plain object name. Root commits
-   * have no parent, so we return the empty tree object instead.
-   */
-  async resolveDiffBaseRef(commitHash: string): Promise<string> {
-    this.assertSafeRef(commitHash, 'resolveDiffBaseRef');
-    try {
-      const parent = (await this.exec(['rev-parse', '--verify', '--quiet', `${commitHash}~1`], { silent: true })).trim();
-      if (parent) return parent;
-    } catch {
-      // `--quiet` exits non-zero with no output when the parent doesn't exist
-      // (root commit) — fall through to the empty tree.
-    }
-    return this.getEmptyTreeRef();
-  }
-
-  /**
-   * The empty tree object name for this repo's hash algorithm. Diffing against
-   * it renders a file as fully added — the only ref the built-in git content
-   * provider treats as "missing file ⇒ empty content" instead of throwing
-   * `FileNotFound`. Used as the base side when opening a new file's changes in
-   * the editor (a brand-new file has no HEAD/index version to diff against).
-   */
-  /** The empty tree for the repo's hash algorithm, read once per repo; a failed read is retried next time. */
-  getEmptyTreeRef(): Promise<string> {
-    this.emptyTreeRef ??= this.exec(['rev-parse', '--show-object-format'], { silent: true })
-      .then(out => GitService.EMPTY_TREE[out.trim()] ?? GitService.EMPTY_TREE.sha1)
-      .catch((err: unknown) => { this.emptyTreeRef = null; throw err; });
-    return this.emptyTreeRef;
-  }
-
-  private emptyTreeRef: Promise<string> | null = null;
-
   /**
    * Hand a single file's change in a commit to git's configured external diff
    * tool (#83) - the built-in editor can't render binary files. The base is the
@@ -390,25 +345,6 @@ export class GitService {
       get('diff.tool'), get('merge.tool'), get('diff.guitool'), get('merge.guitool'),
     ]);
     return { tool: diffTool ?? mergeTool, guiTool: diffGui ?? mergeGui };
-  }
-
-  /**
-   * Whether `file` exists at `ref` (`ref === ''` checks the index, `:<path>`).
-   * Used to pick a diff side's base: a file that's absent at a ref — added or
-   * deleted across the diff — must fall back to the empty tree, the only ref
-   * the built-in git content provider renders as empty content instead of
-   * throwing `FileNotFound` (which surfaces as "cannot open editor, file not
-   * found").
-   */
-  async fileExistsAtRef(ref: string, file: string): Promise<boolean> {
-    if (ref !== '') this.assertSafeRef(ref, 'fileExistsAtRef');
-    this.assertSafePath(file, 'fileExistsAtRef');
-    try {
-      await this.exec(['cat-file', '-e', `${ref}:${file}`], { silent: true });
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   /**
@@ -930,6 +866,12 @@ export class GitService {
     return hash.slice(0, await this.abbrevLength);
   }
 
+  // --- Objects at refs (see GitObjects) ---
+  resolveDiffBaseRef(...args: Parameters<GitObjects['resolveDiffBaseRef']>): ReturnType<GitObjects['resolveDiffBaseRef']> { return this.objects.resolveDiffBaseRef(...args); }
+  getEmptyTreeRef(...args: Parameters<GitObjects['getEmptyTreeRef']>): ReturnType<GitObjects['getEmptyTreeRef']> { return this.objects.getEmptyTreeRef(...args); }
+  fileExistsAtRef(...args: Parameters<GitObjects['fileExistsAtRef']>): ReturnType<GitObjects['fileExistsAtRef']> { return this.objects.fileExistsAtRef(...args); }
+  getImageBase64(...args: Parameters<GitObjects['getImageBase64']>): ReturnType<GitObjects['getImageBase64']> { return this.objects.getImageBase64(...args); }
+
   // --- Remote tags and branches (see GitPush) ---
 
   pushTag(name: string, remote?: string): Promise<string> { return this.pusher.pushTag(name, remote); }
@@ -939,17 +881,4 @@ export class GitService {
   deleteRemoteTag(name: string, remote?: string): Promise<string> { return this.pusher.deleteRemoteTag(name, remote); }
   deleteTagFromAllRemotes(name: string): Promise<void> { return this.pusher.deleteTagFromAllRemotes(name); }
 
-  // --- Image at ref (binary-safe) ---
-
-  async getImageBase64(ref: string, filePath: string): Promise<string> {
-    this.assertSafeRef(ref, 'show');
-    this.assertSafePath(filePath, 'show');
-    // Silent: loading a picture for the diff view is not a command the user ran.
-    return this.exec(['show', `${ref}:${filePath}`], {
-      decode: 'base64',
-      maxBufferBytes: MAX_IMAGE_BYTES,
-      timeout: IMAGE_TIMEOUT_MS,
-      silent: true,
-    });
-  }
 }

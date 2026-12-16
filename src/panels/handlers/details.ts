@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { readFile, stat } from 'fs/promises';
-import { MAX_IMAGE_BYTES } from '../../git/git-service';
+import { MAX_IMAGE_BYTES } from '../../git/git-objects';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
