@@ -550,6 +550,19 @@ index abc123..def456 100644
     expect(lines[4].type).toBe('context');
   });
 
+  it('keeps the hunks of a text file whose lines mention "Binary files"', () => {
+    const raw = `diff --git a/notes.md b/notes.md
+index 1111111..2222222 100644
+--- a/notes.md
++++ b/notes.md
+@@ -1 +1 @@
+-old
++Binary files a/x and b/x differ`;
+    const result = parseDiff(raw);
+    expect(result[0].isBinary).toBe(false);
+    expect(result[0].hunks).toHaveLength(1);
+  });
+
   it('should parse binary file diff', () => {
     const raw = `diff --git a/image.png b/image.png
 Binary files a/image.png and b/image.png differ`;

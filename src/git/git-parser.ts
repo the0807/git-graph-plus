@@ -296,8 +296,12 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
       }
     }
 
-    // Check if binary
-    const isBinary = fileDiff.includes('Binary files');
+    // Binary only by git's own marker in the header (before the first hunk),
+    // not by the words appearing anywhere: a text file that mentions
+    // "Binary files" lost its hunks.
+    const firstHunk = lines.findIndex(l => l.startsWith('@@'));
+    const headerLines = firstHunk < 0 ? lines : lines.slice(0, firstHunk);
+    const isBinary = headerLines.some(l => /^Binary files .* differ$/.test(l) || l === 'GIT binary patch');
     const isImage = /\.(png|jpg|jpeg|gif|bmp|svg|webp|ico)$/i.test(filePath);
 
     if (isBinary) {
