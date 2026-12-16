@@ -948,8 +948,9 @@ export class MainPanel {
         type: 'repoList',
         payload: { repos, active },
       });
-    } catch {
-      // ignore
+    } catch (err) {
+      // The dropdown keeps the last list it had; say why it didn't update.
+      logWarning('listing the repositories failed', err);
     }
   }
 

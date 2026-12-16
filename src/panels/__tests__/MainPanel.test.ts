@@ -581,6 +581,17 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(repoPaths).toContain('/workspace/apps/deep/repo-b');
   });
 
+  it('logs a failed repo scan instead of dropping it silently', async () => {
+    vi.mocked(RepoDiscoveryService.discoverRepos).mockRejectedValueOnce(new Error('EMFILE'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await dispatch({ type: 'getRepoList', payload: { rescan: true } });
+      expect(warn).toHaveBeenCalledWith('Git Graph+: listing the repositories failed: EMFILE');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("the webview's repo-list request reuses discovery; a manual refresh rescans", async () => {
     vi.mocked(RepoDiscoveryService.clearCache).mockClear();
     await dispatch({ type: 'getRepoList' });
