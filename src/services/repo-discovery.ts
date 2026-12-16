@@ -285,6 +285,8 @@ export class RepoDiscoveryService {
       const proc = spawn(getGitBinaryPath(), args, {
         cwd,
         env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
+        // No console window flashing up per call on Windows.
+        windowsHide: true,
       });
 
       const timer = setTimeout(() => {

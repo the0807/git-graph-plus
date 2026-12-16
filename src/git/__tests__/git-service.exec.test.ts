@@ -129,4 +129,10 @@ describe('GitService.exec safety guards', () => {
     proc.emit('close', 0);
     await expect(p).resolves.toBe('git version 2.40.0');
   });
+
+  it('spawns git without a console window (Windows)', () => {
+    void (service as never as { exec: (a: string[], o?: object) => Promise<string> })
+      .exec(['version'], { silent: true }).catch(() => { /* never settled here */ });
+    expect(spawnMock.mock.calls[0][2]).toMatchObject({ windowsHide: true });
+  });
 });

@@ -570,6 +570,8 @@ export class GitService {
       const proc = spawn(getGitBinaryPath(), spawnArgs, {
         cwd: this.repoPath,
         env: this.spawnEnv(options?.env),
+        // No console window flashing up per git call on Windows.
+        windowsHide: true,
       });
 
       const recordActivity = (success: boolean) => {
