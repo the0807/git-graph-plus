@@ -307,7 +307,7 @@
     display: block;
     font-size: 11px;
     color: var(--text-secondary);
-    margin-bottom: 6px;
+    margin-bottom: 3px;
   }
 
   :global(.modal-field-row) {

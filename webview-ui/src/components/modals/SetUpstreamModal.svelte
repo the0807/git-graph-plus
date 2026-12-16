@@ -123,7 +123,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 6px;
+    margin-bottom: 3px;
   }
 
   .modal-field-label-row .modal-field-label {
