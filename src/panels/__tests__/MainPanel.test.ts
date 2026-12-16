@@ -36,6 +36,7 @@ const H = vi.hoisted(() => {
     getReflog: vi.fn(async () => ({ entries: [], hasMore: false })),
     stats: vi.fn(async () => ({ byAuthor: [], byWeekdayHour: [] })),
     stashSave: vi.fn(async () => {}),
+    existingRefs: vi.fn(async (refs: string[]) => refs),
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
     push: vi.fn(async () => ''),
@@ -208,6 +209,7 @@ beforeEach(() => {
   H.git.diffCommitToWorking.mockResolvedValue([]);
   H.git.ensureCommitGraph.mockResolvedValue('up-to-date');
   H.git.fetch.mockResolvedValue('');
+  H.git.existingRefs.mockImplementation(async (refs: string[]) => refs);
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   // Graph view state is saved on dispose and restored by the next panel; reset
   // it so one test's Simplify/collapse doesn't leak into the next.
@@ -957,6 +959,28 @@ describe('MainPanel orchestration logic', () => {
       M.savedRemoteFilter = prevRemote;
       M.savedBranchFilter = prevBranch;
     }
+  });
+});
+
+describe('MainPanel refresh inputs', () => {
+  const panel = () => MainPanel.currentPanel as unknown as { refreshAll(): Promise<void>; currentBranchFilter?: string[] };
+
+  // `git log <deleted branch>` fails, which used to leave the graph stuck.
+  it('drops filtered branches that no longer exist, and the filter once none is left', async () => {
+    await dispatch({ type: 'getLog', payload: { branches: ['main', 'gone'] } });
+    expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toEqual(['main', 'gone']);
+
+    H.git.existingRefs.mockResolvedValueOnce(['main']);
+    await panel().refreshAll();
+    expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toEqual(['main']);
+    expect((postedOfType('fullRefresh').at(-1)!.payload as { logData: { branches?: string[] } }).logData.branches).toEqual(['main']);
+    expect(panel().currentBranchFilter).toEqual(['main']);
+
+    H.git.existingRefs.mockResolvedValueOnce([]);
+    await panel().refreshAll();
+    expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toBeUndefined();
+    expect((postedOfType('fullRefresh').at(-1)!.payload as { logData: { branches?: string[] } }).logData.branches).toEqual([]);
+    expect(panel().currentBranchFilter).toBeUndefined();
   });
 });
 

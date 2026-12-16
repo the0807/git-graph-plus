@@ -22,6 +22,14 @@ describe('GitService integration — state mutations', () => {
       expect(names).toContain('feature-x');
     });
 
+    it('existingRefs keeps only the names that still resolve, in order', async () => {
+      commit(repo.path, 'init');
+      await svc.createBranch('kept');
+      await svc.createBranch('gone');
+      await svc.deleteBranch('gone');
+      expect(await svc.existingRefs(['refs/heads/kept', 'gone', 'kept', 'refs/heads/gone'])).toEqual(['refs/heads/kept', 'kept']);
+    });
+
     it('createBranch from arbitrary start point', async () => {
       const c1 = commit(repo.path, 'first');
       commit(repo.path, 'second');

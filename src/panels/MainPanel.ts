@@ -644,6 +644,23 @@ export class MainPanel {
     return { head, branches, tags, remotes, stashes, worktrees };
   }
 
+  /**
+   * The branch filter with branches that no longer exist (deleted or renamed
+   * since it was chosen) dropped, so `git log` doesn't fail on them and leave
+   * the graph stuck; undefined once none is left. The pruned filter replaces
+   * the stored one it came from.
+   */
+  async resolveBranchFilter(filter: string[] | undefined): Promise<string[] | undefined> {
+    if (!filter || filter.length === 0) return filter;
+    // If the check itself fails, keep the filter: the log reports the real error.
+    const existing = await this.gitService.existingRefs(filter).catch(() => filter);
+    if (existing.length === filter.length) return filter;
+    const resolved = existing.length > 0 ? existing : undefined;
+    if (this.currentBranchFilter === filter) this.currentBranchFilter = resolved;
+    if (MainPanel.savedBranchFilter === filter) MainPanel.savedBranchFilter = resolved;
+    return resolved;
+  }
+
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
   async abbrev(ref: string): Promise<string> {
@@ -860,7 +877,9 @@ export class MainPanel {
       dots: layout.dots,
       commitLeftMargin: layout.commitLeftMargin,
       remoteFilter,
-      branches: branchFilter,
+      // Always an array, so a filter pruned to nothing (its branches are gone)
+      // clears the webview's copy too; logData leaves it alone when undefined.
+      branches: branchFilter ?? [],
       simplifyGraph: this.simplifyGraph,
     };
     if (filtered.collapsedCount.size > 0) payload.collapsedCount = Object.fromEntries(filtered.collapsedCount);
@@ -924,14 +943,14 @@ export class MainPanel {
       // repo-unrelated "demo"-looking graph.
       const remoteFilter = this.isFirstGetLog ? MainPanel.savedRemoteFilter : this.currentRemoteFilter;
       const branchFilter = this.isFirstGetLog ? MainPanel.savedBranchFilter : this.currentBranchFilter;
-      const logArgs = { limit: refreshLimit + 1, sortOrder, remoteFilter, branches: branchFilter, includeReflog: readShowReflogCommits() };
+      const logArgs = (branches: string[] | undefined) => ({ limit: refreshLimit + 1, sortOrder, remoteFilter, branches, includeReflog: readShowReflogCommits() });
 
-      const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>) => {
+      const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>, filter: string[] | undefined) => {
         const hasMore = allFetched.length > refreshLimit;
         const allCommits = hasMore ? allFetched.slice(0, refreshLimit) : allFetched;
         // Until the first getLog, mirror the graph view state it will restore.
         if (this.isFirstGetLog) this.restoreGraphState();
-        return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, branchFilter, refreshLimit);
+        return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, filter, refreshLimit);
       };
 
       const raw = this.rawLog;
@@ -968,19 +987,21 @@ export class MainPanel {
         // branches is still needed to colour the graph, but the rest of the ref
         // data and the sidebar can't have changed from a working-tree edit.
         const logSeq = this.sequences.log.issue();
+        const filter = await this.resolveBranchFilter(branchFilter);
         const [allFetched, branches] = await Promise.all([
-          this.gitService.log(logArgs),
+          this.gitService.log(logArgs(filter)),
           this.gitService.branches(),
         ]);
         if (repoGeneration !== this.repoGeneration || !this.sequences.log.isCurrent(logSeq)) return;
-        this.post({ type: 'logData', payload: buildLogData(allFetched, branches) });
+        this.post({ type: 'logData', payload: buildLogData(allFetched, branches, filter) });
       } else {
         // Shares getLog's guard both ways: a Load more issued while this git log
         // runs supersedes it (otherwise the older, shorter window lands last and
         // shrinks the graph back), and this refresh supersedes an older getLog.
         const logSeq = this.sequences.log.issue();
+        const filter = await this.resolveBranchFilter(branchFilter);
         const [allFetched, branchData, bisect] = await Promise.all([
-          this.gitService.log(logArgs),
+          this.gitService.log(logArgs(filter)),
           this.fetchBranchData(),
           this.gitService.bisectStatus().catch(() => null),
         ]);
@@ -990,7 +1011,7 @@ export class MainPanel {
           this.post({
             type: 'fullRefresh',
             payload: {
-              logData: buildLogData(allFetched, branchData.branches),
+              logData: buildLogData(allFetched, branchData.branches, filter),
               branchData,
             },
           });

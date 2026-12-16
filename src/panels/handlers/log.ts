@@ -27,8 +27,9 @@ export const logHandlers = {
     ctx.restoreGraphState();
     ctx.currentRemoteFilter = effectiveFilter;
     ctx.currentBranchFilter = effectiveBranchFilter;
-    const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: effectiveBranchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
     const seq = ctx.sequences.log.issue();
+    const branchFilter = await ctx.resolveBranchFilter(effectiveBranchFilter);
+    const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: branchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
     const [allFetched, logBranches] = await Promise.all([
       ctx.gitService.log(logPayload),
       ctx.gitService.branches(),
@@ -38,7 +39,7 @@ export const logHandlers = {
     const commits = hasMore ? allFetched.slice(0, requestedLimit) : allFetched;
     ctx.post({
       type: 'logData',
-      payload: ctx.buildLogPayload(commits, logBranches, hasMore, effectiveFilter, effectiveBranchFilter, requestedLimit),
+      payload: ctx.buildLogPayload(commits, logBranches, hasMore, effectiveFilter, branchFilter, requestedLimit),
     });
   },
 

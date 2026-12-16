@@ -845,6 +845,23 @@ export class GitService {
     return commits;
   }
 
+  /**
+   * The subset of `refs` that still name a commit, in their order, from one
+   * `git cat-file --batch-check`. A graph branch filter can outlive its
+   * branch (deleted or renamed, here or in a terminal), and `git log` fails
+   * outright on one unknown revision.
+   */
+  async existingRefs(refs: string[]): Promise<string[]> {
+    const names = refs.filter(r => typeof r === 'string' && r.length > 0 && !/[\r\n]/.test(r));
+    if (names.length === 0) return [];
+    const out = await this.exec(['cat-file', '--batch-check'], { stdin: names.join('\n') + '\n', silent: true });
+    const lines = out.split('\n');
+    return names.filter((_, i) => {
+      const line = lines[i] ?? '';
+      return line !== '' && !line.endsWith(' missing') && !line.endsWith(' ambiguous');
+    });
+  }
+
   // One commit-graph write per repository at a time, across instances.
   private static commitGraphWrites = new Map<string, Promise<CommitGraphResult>>();
 

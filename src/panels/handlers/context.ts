@@ -35,6 +35,7 @@ export type PanelContext = Pick<MainPanel,
   | 'rawLog'
   | 'refreshAll'
   | 'repoPath'
+  | 'resolveBranchFilter'
   | 'resolveRepoRelativePath'
   | 'restoreGraphState'
   | 'saveUiPrefs'
