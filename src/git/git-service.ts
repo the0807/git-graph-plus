@@ -1,12 +1,12 @@
 import { spawn } from 'child_process';
 import { assertPlainArg } from './arg-safety';
-import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath } from './git-binary';
-import { decodeContent, resolveFallbackEncoding } from './text-decoding';
+import { resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
+import { gitArgs, gitEnv, runGit } from './git-process';
 import { GitObjects } from './git-objects';
 import { GitSubmodules } from './git-submodules';
 import { GitWorktrees } from './git-worktrees';
@@ -32,12 +32,6 @@ import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
 import { aggregateStats, type RepoStats } from './git-stats';
 
-/** Default max bytes per stdout/stderr stream for a single git invocation.
- *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
- *  over a 100k-commit repo with --format flags is ~tens of MB) while still
- *  preventing a pathological --no-pager binary blob from eating the whole
- *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
-const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
 export { GitError, NoPushRemoteError };
 export type { NoPushRemoteReason };
@@ -246,29 +240,6 @@ export class GitService {
     this.extraEnv = env;
   }
 
-  /**
-   * Environment for every git process. `GIT_OPTIONAL_LOCKS=0` stops read-only
-   * commands (`git status` above all) from taking `index.lock` and rewriting
-   * the index to refresh its stat cache. Without it each refresh's own
-   * `git status` rewrote `.git/index`, the file watcher saw that as a new
-   * working-tree change and ran a second, redundant refresh after every save,
-   * and a concurrent `git` in the user's terminal could hit `index.lock exists`.
-   * Commands that write the index still lock it as usual.
-   */
-  private spawnEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
-    return {
-      ...process.env,
-      ...this.extraEnv,
-      GIT_TERMINAL_PROMPT: '0',
-      GIT_OPTIONAL_LOCKS: '0',
-      LC_ALL: 'C',
-      GIT_MERGE_AUTOEDIT: 'no',
-      GIT_EDITOR: 'true',
-      EDITOR: 'true',
-      ...extra,
-    };
-  }
-
   get rootPath(): string { return this.repoPath; }
 
 
@@ -302,9 +273,9 @@ export class GitService {
     // GUI tool (`--gui`) when one is configured, since the process has no TTY.
     const args = ['difftool', '--no-prompt', ...(tools.guiTool ? ['--gui'] : []), base, hash, '--', file];
 
-    const proc = spawn(getGitBinaryPath(), ['-c', 'core.quotePath=false', ...args], {
+    const proc = spawn(getGitBinaryPath(), gitArgs(args), {
       cwd: this.repoPath,
-      env: this.spawnEnv(),
+      env: gitEnv(this.extraEnv),
       // Detach and discard stdio: neither the extension host nor VS Code's
       // shutdown may be held open by a GUI the user leaves running, and an
       // ignored stdio pipe means no data event can keep the loop alive.
@@ -371,129 +342,23 @@ export class GitService {
   /** Run one git command in the repo; see {@link ExecOptions}. */
   private exec(args: string[], options?: ExecOptions): Promise<string> {
     const startTime = Date.now();
-    const command = `git ${args.join(' ')}`;
-    const timeoutMs = options?.timeout ?? this.defaultTimeoutMs;
-    const maxBytes = options?.maxBufferBytes ?? DEFAULT_MAX_BUFFER_BYTES;
-
-    // Force literal UTF-8 pathnames in every command's output. With the
-    // default core.quotePath=true, git dquote-escapes non-ASCII paths (e.g.
-    // "\355\225\234.txt"), which left the file list (status/name-status/
-    // ls-tree) showing escaped paths while the diff view unescaped them — so
-    // clicking a non-ASCII (Korean, etc.) file opened no diff. Applied as a
-    // `-c` override so it's global, but kept out of the activity-log command
-    // string to avoid clutter.
-    const spawnArgs = ['-c', 'core.quotePath=false', ...args];
-
-    return new Promise((resolve, reject) => {
-      const proc = spawn(getGitBinaryPath(), spawnArgs, {
-        cwd: this.repoPath,
-        env: this.spawnEnv(options?.env),
-        // No console window flashing up per git call on Windows.
-        windowsHide: true,
-      });
-
-      const recordActivity = (success: boolean) => {
+    return runGit(args, {
+      ...options,
+      cwd: this.repoPath,
+      env: gitEnv(this.extraEnv, options?.env),
+      timeoutMs: options?.timeout ?? this.defaultTimeoutMs,
+      fallbackEncoding: this.fallbackEncoding,
+      onSettled: success => {
         if (options?.silent) return;
-        const logCommand = command.length > 500 ? command.substring(0, 500) + '…' : command;
+        const command = `git ${args.join(' ')}`;
         this.activityLog.unshift({
-          command: logCommand,
+          command: command.length > 500 ? command.substring(0, 500) + '…' : command,
           timestamp: new Date().toISOString(),
           success,
           duration: Date.now() - startTime,
         });
-        if (this.activityLog.length > 200) {
-          this.activityLog.length = 200;
-        }
-      };
-
-      const killHard = () => {
-        try { proc.kill('SIGTERM'); } catch { /* already dead */ }
-        setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* already dead */ } }, 5000);
-      };
-
-      // Several exit paths can race (timeout, buffer overflow, close, spawn
-      // error). Guard so only the first settles the promise and writes one
-      // activity-log entry — previously a timeout logged once, then the
-      // subsequent process 'close' logged the same command a second time.
-      let settled = false;
-
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        killHard();
-        recordActivity(false);
-        reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, args));
-      }, timeoutMs);
-
-      if (options?.stdin) {
-        // git may close stdin before consuming everything (e.g. it rejects a
-        // patch early). The resulting EPIPE surfaces as a writable-stream
-        // 'error' event; without a listener Node rethrows it as an
-        // uncaughtException and takes down the extension host. The process
-        // exit is handled by the 'close'/'error' handlers below, so swallow it.
-        proc.stdin.on('error', () => { /* EPIPE on early git exit */ });
-        proc.stdin.write(options.stdin);
-        proc.stdin.end();
-      }
-
-      // Bound stdout/stderr to prevent a pathological git invocation from
-      // exhausting the extension host's memory. Overflow rejects immediately
-      // and signals the process to terminate.
-      const stdoutP = bufferStream(proc.stdout, maxBytes);
-      const stderrP = bufferStream(proc.stderr, maxBytes);
-      const onOverflow = (label: 'stdout' | 'stderr') => (err: unknown) => {
-        if (!(err instanceof BufferOverflowError)) return;
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        killHard();
-        recordActivity(false);
-        reject(new GitError(
-          `git ${args[0] ?? ''}: ${label} exceeded ${err.limitBytes} bytes`,
-          null,
-          args,
-        ));
-      };
-      stdoutP.catch(onOverflow('stdout'));
-      stderrP.catch(onOverflow('stderr'));
-
-      proc.on('close', (code) => {
-        clearTimeout(timer);
-        // If overflow already rejected, these resolve to empty buffers via the
-        // swallow below; the prior reject() wins.
-        void Promise.all([
-          stdoutP.catch(() => Buffer.alloc(0)),
-          stderrP.catch(() => Buffer.alloc(0)),
-        ]).then(([stdoutBuf, stderrBuf]) => {
-          // A timeout or overflow may have already settled while we awaited the
-          // buffers; if so, don't log or resolve a second time.
-          if (settled) return;
-          settled = true;
-          recordActivity(code === 0);
-          // `settled` is already set, so a throw while decoding must still
-          // reject here or the caller would wait forever.
-          try {
-            const stdout = options?.decode === 'content'
-              ? decodeContent(stdoutBuf, this.fallbackEncoding)
-              : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : options?.decode === 'base64' ? 'base64' : 'utf8');
-            if (code === 0) {
-              resolve(stdout);
-            } else {
-              reject(new GitError(stderrBuf.toString(), code, args, stdout));
-            }
-          } catch (err) {
-            reject(err instanceof Error ? err : new Error(String(err)));
-          }
-        });
-      });
-
-      proc.on('error', (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        recordActivity(false);
-        reject(new GitError(err.message, null, args));
-      });
+        if (this.activityLog.length > 200) this.activityLog.length = 200;
+      },
     });
   }
 
