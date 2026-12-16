@@ -34,7 +34,6 @@ export const zh: Record<I18nKey, string> = {
 
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
-  'sidebar.rename': '重命名',
   'sidebar.delete': '删除',
   'sidebar.apply': '应用',
   'sidebar.pop': 'Pop（应用并删除）',
@@ -490,10 +489,6 @@ export const zh: Record<I18nKey, string> = {
   'stashSave.message': '消息（可选）',
   'stashSave.placeholder': 'Stash 消息',
 
-  // Stash rename modal
-  'stashRename.title': '重命名 stash',
-  'stashRename.newMessage': '新消息',
-  'stashRename.rename': '重命名',
 
   // Worktree modals
   'worktree.addTitle': '添加 worktree',

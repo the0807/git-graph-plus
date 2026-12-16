@@ -1159,22 +1159,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     });
   });
 
-  it('StashRenameModal — onRename posts stashRename', async () => {
-    render(App);
-    modalStore.openStashRename(3, 'initial');
-    await waitFor(() => document.querySelector('.modal input.modal-input'));
-    const input = document.querySelector<HTMLInputElement>('.modal input.modal-input')!;
-    await fireEvent.input(input, { target: { value: 'better label' } });
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'stashRename'
-    );
-    expect((req!.data as { payload: { index: number; message: string } }).payload).toEqual({
-      index: 3, message: 'better label',
-    });
-  });
-
   it('MergeBranchModal — onMerge posts merge with branch', async () => {
     render(App);
     modalStore.openMerge('feat', 'main');
@@ -1597,18 +1581,6 @@ describe('App — modal cancel/close callbacks', () => {
     expect(modalStore.stashApply.show).toBe(false);
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'stashApply'
-    )).toBe(false);
-  });
-
-  it('StashRename modal X button closes without posting stashRename', async () => {
-    render(App);
-    modalStore.openStashRename(0, 'initial');
-    await waitFor(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.stashRename.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'stashRename'
     )).toBe(false);
   });
 

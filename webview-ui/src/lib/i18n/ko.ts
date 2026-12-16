@@ -34,7 +34,6 @@ export const ko: Record<I18nKey, string> = {
 
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
-  'sidebar.rename': '이름 변경',
   'sidebar.delete': '삭제',
   'sidebar.apply': '적용',
   'sidebar.pop': '팝 (적용 후 삭제)',
@@ -490,10 +489,6 @@ export const ko: Record<I18nKey, string> = {
   'stashSave.message': '메시지 (선택)',
   'stashSave.placeholder': 'Stash 메시지',
 
-  // Stash rename modal
-  'stashRename.title': 'Stash 이름 변경',
-  'stashRename.newMessage': '새 메시지',
-  'stashRename.rename': '변경',
 
   // Worktree modals
   'worktree.addTitle': 'Worktree 추가',

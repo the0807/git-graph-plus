@@ -14,7 +14,6 @@
   import StashDropModal from './StashDropModal.svelte';
   import StashApplyModal from './StashApplyModal.svelte';
   import StashRestoreModal from './StashRestoreModal.svelte';
-  import StashRenameModal from './StashRenameModal.svelte';
   import StashSaveModal from './StashSaveModal.svelte';
   import AmendModal from './AmendModal.svelte';
   import RenameBranchModal from './RenameBranchModal.svelte';
@@ -118,15 +117,6 @@
     oldName={modalStore.renameBranch.oldName}
     onClose={() => { modalStore.closeRenameBranch(); }}
     onRename={(newName) => { const oldName = modalStore.renameBranch.oldName; modalStore.closeRenameBranch(); vscode.postMessage({ type: 'renameBranch', payload: { oldName, newName } }); }}
-  />
-{/if}
-
-{#if modalStore.stashRename.show}
-  <StashRenameModal
-    index={modalStore.stashRename.index}
-    initialMessage={modalStore.stashRename.message}
-    onClose={() => { modalStore.closeStashRename(); }}
-    onRename={(message) => { const index = modalStore.stashRename.index; modalStore.closeStashRename(); vscode.postMessage({ type: 'stashRename', payload: { index, message } }); }}
   />
 {/if}
 

@@ -84,10 +84,6 @@ class ModalStore {
   openStashApply(index: number, message: string, drop: boolean) { this.stashApply = { show: true, index, message, drop }; }
   closeStashApply() { this.stashApply = { show: false, index: 0, message: '', drop: false }; }
 
-  // ── Stash Rename ──
-  stashRename = $state({ show: false, index: 0, message: '' });
-  openStashRename(index: number, message: string) { this.stashRename = { show: true, index, message }; }
-  closeStashRename() { this.stashRename = { show: false, index: 0, message: '' }; }
 
   // ── Manage Remotes ──
   manageRemotes = $state({ show: false });
@@ -263,7 +259,7 @@ class ModalStore {
   // name; reading this[key].show through the getter keeps anyOpen reactive.
   private static readonly MODAL_KEYS = [
     'deleteBranch', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
-    'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
+    'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
     'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'manageRemotes',
     'userDetails', 'stashDrop', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
@@ -298,7 +294,6 @@ class ModalStore {
       stashApply: () => this.closeStashApply(),
       stashPop: () => this.closeStashApply(),
       stashDrop: () => { this.closeStashApply(); this.closeStashDrop(); },
-      stashRename: () => this.closeStashRename(),
       stashSave: () => this.closeStashSave(),
       amendCommit: () => this.closeAmend(),
       setUpstream: () => this.closeSetUpstream(),
@@ -334,7 +329,6 @@ class ModalStore {
     this.closeDeleteRemoteBranch();
     this.closeRemoveWorktree();
     this.closeStashApply();
-    this.closeStashRename();
     this.closeStashSave();
     this.closeStashRestore();
     this.closeAmend();

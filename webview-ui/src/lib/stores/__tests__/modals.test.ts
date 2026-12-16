@@ -136,11 +136,6 @@ describe('modalStore.anyOpen', () => {
 });
 
 describe('modalStore — remaining open methods', () => {
-  it('openStashRename captures index and message', () => {
-    modalStore.openStashRename(3, 'wip thing');
-    expect(modalStore.stashRename).toEqual({ show: true, index: 3, message: 'wip thing' });
-  });
-
   it('openSetUpstream captures branch and currentUpstream (defaults blank)', () => {
     modalStore.openSetUpstream('feat');
     expect(modalStore.setUpstream).toEqual({ show: true, branchName: 'feat', currentUpstream: '' });
@@ -228,7 +223,7 @@ describe('modalStore.closeForSource', () => {
       'deleteBranch', 'deleteTag', 'deleteRemoteTag', 'createBranch', 'createTag',
       'merge', 'checkout', 'checkoutRemote', 'renameBranch', 'deleteRemoteBranch',
       'worktreeAdd', 'worktreeRemove', 'stashApply', 'stashPop', 'stashDrop',
-      'stashRename', 'stashSave', 'amendCommit', 'setUpstream', 'fetch', 'pull',
+      'stashSave', 'amendCommit', 'setUpstream', 'fetch', 'pull',
       'push', 'flowInit', 'flowStart', 'flowFinish', 'flowAction', 'pushTag', 'pushAllTags',
     ];
     for (const source of sources) {
@@ -298,7 +293,6 @@ describe('modalStore.closeAll', () => {
     modalStore.openDeleteRemoteBranch('origin', 'x');
     modalStore.openRemoveWorktree('/p', 'x');
     modalStore.openStashApply(0, 'm', false);
-    modalStore.openStashRename(0, 'm');
     modalStore.openStashSave();
     modalStore.openStashRestore(0, 'm', ['a']);
     modalStore.openAmend({ hash: 'h', subject: 's', message: 'm', isPushed: false });

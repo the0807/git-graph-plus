@@ -39,11 +39,6 @@ export const workspaceHandlers = {
     await ctx.refreshAll();
   },
 
-  stashRename: async (ctx, message) => {
-    await ctx.gitService.stashRename(message.payload.index, message.payload.message);
-    await ctx.refreshAll();
-  },
-
   openStashInMultiDiff: async (ctx, message) => {
     await openStashInMultiDiff(ctx.gitService, message.payload);
   },

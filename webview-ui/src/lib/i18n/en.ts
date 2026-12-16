@@ -32,7 +32,6 @@ export const en = {
 
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
-  'sidebar.rename': 'Rename',
   'sidebar.delete': 'Delete',
   'sidebar.apply': 'Apply',
   'sidebar.pop': 'Pop (Apply & Drop)',
@@ -488,10 +487,6 @@ export const en = {
   'stashSave.message': 'Message (optional)',
   'stashSave.placeholder': 'Stash message',
 
-  // Stash rename modal
-  'stashRename.title': 'Rename Stash',
-  'stashRename.newMessage': 'New message',
-  'stashRename.rename': 'Rename',
 
   // Worktree modals
   'worktree.addTitle': 'Add Worktree',

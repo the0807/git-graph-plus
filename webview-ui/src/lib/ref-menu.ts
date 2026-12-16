@@ -137,8 +137,6 @@ function stashMenu(commit: Commit, name: string): MenuItem {
       { label: t('sidebar.apply'), action: () => modalStore.openStashApply(index, name, false) },
       { label: t('sidebar.pop'), action: () => modalStore.openStashApply(index, name, true) },
       MENU_SEPARATOR,
-      { label: t('sidebar.rename'), action: () => modalStore.openStashRename(index, entry?.message ?? '') },
-      MENU_SEPARATOR,
       {
         label: t('sidebar.drop'),
         action: () => vscode.postMessage({ type: 'stashDrop', payload: { index } }),
