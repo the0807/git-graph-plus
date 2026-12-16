@@ -750,6 +750,17 @@ describe('MainPanel error handling', () => {
     expect(H.git.getRemoteUrl).toHaveBeenCalledWith('upstream');
   });
 
+  it('shows a localized hint for the remote\'s transport', async () => {
+    const vscode = await import('vscode');
+    H.git.fetch.mockRejectedValue(new GitError('fatal: Authentication failed for x', 128, ['fetch']));
+    H.git.getRemoteUrl.mockResolvedValue('git@github.com:o/r.git');
+    await dispatch({ type: 'fetch', payload: { remote: 'origin' } });
+    // The l10n mock returns message ids, so the hint shows as its id.
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(
+      'authFailedSsh\n→ authHintSsh', expect.anything(), 'openTerminal', 'showError',
+    );
+  });
+
   it('picks the auth hint from the current branch upstream when no remote is named', async () => {
     H.git.pull.mockRejectedValue(new GitError('fatal: Authentication failed for x', 128, ['pull']));
     H.git.branches.mockResolvedValue([{ name: 'main', current: true, upstream: 'fork/main', ahead: 0, behind: 0, hash: 'h' }]);

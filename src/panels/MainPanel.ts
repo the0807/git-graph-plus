@@ -793,10 +793,10 @@ export class MainPanel {
     let hint: string;
     if (transport === 'ssh') {
       msg = t('authFailedSsh');
-      hint = 'ssh-add ~/.ssh/id_ed25519  (or your key path)';
+      hint = t('authHintSsh', 'ssh-add ~/.ssh/id_ed25519');
     } else if (transport === 'https') {
       msg = t('authFailedHttps');
-      hint = 'gh auth login  (or reconfigure your credential helper)';
+      hint = t('authHintHttps', 'gh auth login');
     } else {
       msg = t('authRequired');
       hint = '';

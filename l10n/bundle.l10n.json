@@ -75,6 +75,8 @@
   "stashNoChanges": "Git Graph+: {0} has no changes to show.",
   "authFailedSsh": "SSH authentication failed. Check that your SSH key is configured correctly.",
   "authFailedHttps": "HTTPS authentication failed. Your credentials may have expired.",
+  "authHintSsh": "{0}  (or your key path)",
+  "authHintHttps": "{0}  (or reconfigure your credential helper)",
   "authRequired": "Authentication required. Please configure your Git credentials.",
   "openTerminal": "Open Terminal",
   "showError": "Show Error",
