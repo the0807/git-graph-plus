@@ -17,6 +17,7 @@ import { GitInteractiveRebase } from './interactive-rebase';
 import { GitLfs } from './git-lfs';
 import { GitBisect } from './git-bisect';
 import { GitStash } from './git-stash';
+import { GitOperation, type OperationType } from './git-operation';
 import { ConflictPredictor } from './conflict-predictor';
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { markUnreachable } from './reachability';
@@ -26,7 +27,6 @@ import { hasControlChars } from './control-chars';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
 import { mapLimit } from '../utils/map-limit';
-import { pathBatches } from '../utils/path-batches';
 import { aggregateStats, type RepoStats } from './git-stats';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -1686,83 +1686,20 @@ export class GitService {
     await this.exec(['add', '--', filePath]);
   }
 
-  async getConflictFiles(): Promise<string[]> {
-    try {
-      // -z: without it git C-quotes non-ASCII names (core.quotePath), e.g.
-      // "\355\225\234.txt", which no longer names the file.
-      const raw = await this.exec(['diff', '--name-only', '-z', '--diff-filter=U']);
-      return [...new Set(raw.split('\0').filter(Boolean))];
-    } catch (err) {
-      logWarning('failed to get conflict files', err);
-      return [];
-    }
-  }
-
-  async getOperationState(): Promise<{ type: 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash' | null }> {
-    // One process answers all three: `cat-file --batch-check` prints `<name> missing`
-    // for each that doesn't exist. Reading refs through git (not as files) also
-    // finds them where the reftable backend stores them.
-    const out = await this.exec(['cat-file', '--batch-check'], {
-      stdin: 'MERGE_HEAD\nCHERRY_PICK_HEAD\nREVERT_HEAD\n',
-      silent: true,
-    }).catch(() => '');
-    const [merge, cherryPick, revert] = [0, 1, 2].map(i => {
-      const line = out.split('\n')[i] ?? '';
-      return line !== '' && !line.endsWith(' missing');
+  // --- Operation in progress (see GitOperation) ---
+  private operationInstance: GitOperation | null = null;
+  private get operation(): GitOperation {
+    // Calls go through `this` so a test that stubs exec on this instance reaches it.
+    return this.operationInstance ??= new GitOperation({
+      exec: (...args) => this.exec(...args),
+      gitDir: () => this.gitDir(),
     });
-    if (merge) return { type: 'merge' };
-    // Don't rely on REBASE_HEAD: git leaves it behind after `rebase --continue`
-    // succeeds, which would falsely report a rebase as still in progress. The
-    // canonical marker is the rebase state directory.
-    const gitDir = this.gitDir();
-    // `git am` keeps its state in rebase-apply too, marked by an `applying`
-    // file; continuing or aborting it with `rebase` would fail.
-    if (existsSync(join(gitDir, 'rebase-apply', 'applying'))) return { type: 'am' };
-    if (existsSync(join(gitDir, 'rebase-merge')) || existsSync(join(gitDir, 'rebase-apply'))) {
-      return { type: 'rebase' };
-    }
-    if (cherryPick) return { type: 'cherry-pick' };
-    if (revert) return { type: 'revert' };
-    if (existsSync(join(gitDir, 'SQUASH_MSG'))) return { type: 'squash' };
-    return { type: null };
   }
 
-  async continueOperation(): Promise<void> {
-    // Mark the conflicted (unmerged) files as resolved before continuing, and
-    // only those: `add -A` would also sweep unrelated edits and untracked
-    // files into the merge/rebase/cherry-pick commit. -A within the pathspec
-    // records a "deleted by us/them" resolution where the file is gone;
-    // :(literal) stops a name like `a*.txt` from matching as a glob.
-    const conflicted = await this.getConflictFiles();
-    // In batches: hundreds of conflicted paths overflow Windows' command line.
-    for (const batch of pathBatches(conflicted.map(f => `:(literal)${f}`))) {
-      await this.exec(['add', '-A', '--', ...batch]);
-    }
-    const state = await this.getOperationState();
-    switch (state.type) {
-      case 'merge': await this.exec(['commit', '--no-edit']); break;
-      case 'squash': await this.exec(['commit', '--no-edit']); break;
-      case 'rebase': await this.exec(['rebase', '--continue']); break;
-      case 'am': await this.exec(['am', '--continue']); break;
-      case 'cherry-pick': await this.exec(['cherry-pick', '--continue']); break;
-      case 'revert': await this.exec(['revert', '--continue']); break;
-    }
-  }
-
-  async abortOperation(): Promise<void> {
-    const state = await this.getOperationState();
-    switch (state.type) {
-      case 'merge': await this.abortMerge(); break;
-      // git has no `merge --squash --abort`. `reset --merge` drops what the
-      // squash staged and its SQUASH_MSG, like `merge --abort` does, while
-      // keeping unrelated local edits that `reset --hard` would destroy.
-      case 'squash': await this.exec(['reset', '--merge', 'HEAD']); break;
-      case 'rebase': await this.abortRebase(); break;
-      case 'am': await this.exec(['am', '--abort']); break;
-      case 'cherry-pick': await this.exec(['cherry-pick', '--abort']); break;
-      case 'revert': await this.exec(['revert', '--abort']); break;
-    }
-  }
+  getConflictFiles(): Promise<string[]> { return this.operation.conflictFiles(); }
+  getOperationState(): Promise<{ type: OperationType | null }> { return this.operation.state(); }
+  continueOperation(): Promise<void> { return this.operation.continue(); }
+  abortOperation(): Promise<void> { return this.operation.abort(); }
 
   // --- Stash (see GitStash) ---
   private stashInstance: GitStash | null = null;
