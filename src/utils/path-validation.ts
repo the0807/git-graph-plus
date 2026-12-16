@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { assertPlainArg } from '../git/arg-safety';
 
 /** Resolve a webview-supplied repo-relative path and assert it stays inside
  *  the repository root. Throws on traversal attempts (`../etc/passwd`) or
@@ -20,11 +21,6 @@ export function resolveRepoRelativePath(repoPath: string, rel: unknown, op: stri
  *  (worktree destinations, etc.). Rejects values that look like CLI options
  *  to prevent argument injection (`--upload-pack=...`, `-x`). */
 export function assertSafeArgPath(p: unknown, op: string): string {
-  if (typeof p !== 'string' || p.length === 0) {
-    throw new Error(`Invalid path for ${op}`);
-  }
-  if (p.startsWith('-')) {
-    throw new Error(`Path may not start with '-': ${p}`);
-  }
+  assertPlainArg(p, 'path', op, reason => new Error(reason));
   return p;
 }

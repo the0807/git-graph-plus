@@ -52,7 +52,7 @@ describe('assertSafeArgPath', () => {
 
   it('rejects values that start with a hyphen (option-like)', () => {
     expect(() => assertSafeArgPath('--upload-pack=evil', 'op')).toThrow(
-      /may not start with '-'/
+      /must not start with '-'/
     );
   });
 

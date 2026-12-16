@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import { UNCOMMITTED_HASH } from './uncommitted';
+import { assertPlainArg } from './arg-safety';
 import { existsSync } from 'fs';
 import { stat } from 'fs/promises';
 import { join } from 'path';
@@ -174,23 +175,13 @@ export class GitService {
   }
 
   private assertSafeRef(ref: string, context: string): void {
-    if (typeof ref !== 'string' || ref.length === 0) {
-      throw new GitError(`Invalid ref for ${context}`, null, []);
-    }
-    if (ref.startsWith('-')) {
-      throw new GitError(`Ref must not start with '-': ${ref}`, null, []);
-    }
+    assertPlainArg(ref, 'ref', context, reason => new GitError(reason, null, []));
   }
 
   /** Reject paths that escape the repo (absolute, parent traversal) or that git
    * could misinterpret as a flag. Paired with `--` in the actual command. */
   private assertSafePath(filePath: string, context: string): void {
-    if (typeof filePath !== 'string' || filePath.length === 0) {
-      throw new GitError(`Invalid path for ${context}`, null, []);
-    }
-    if (filePath.startsWith('-')) {
-      throw new GitError(`Path must not start with '-': ${filePath}`, null, []);
-    }
+    this.assertSafeArgPath(filePath, context);
     // Reject absolute paths (POSIX `/...` and Windows `C:\...` / `C:/...`) and
     // any `..` traversal so a path can't escape the repo root.
     if (filePath.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(filePath) || filePath.split(/[\\/]/).includes('..')) {
@@ -200,12 +191,7 @@ export class GitService {
 
   /** Reject a filesystem path (a worktree location) git could read as an option. */
   private assertSafeArgPath(p: string, context: string): void {
-    if (typeof p !== 'string' || p.length === 0) {
-      throw new GitError(`Invalid path for ${context}`, null, []);
-    }
-    if (p.startsWith('-')) {
-      throw new GitError(`Path must not start with '-': ${p}`, null, []);
-    }
+    assertPlainArg(p, 'path', context, reason => new GitError(reason, null, []));
   }
 
   setExtraEnv(env: Record<string, string>): void {
