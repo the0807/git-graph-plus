@@ -3,11 +3,11 @@ import * as path from 'path';
 import { access, stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
-import { isAuthFailure, stoppedAtConflict, transportFromRemoteUrl } from '../git/git-error-formatter';
+import { isAuthFailure, stoppedAtConflict } from '../git/git-error-formatter';
 import { UNCOMMITTED_HASH } from '../git/uncommitted';
 import { configReactions } from './config-reactions';
+import { showAuthFailure } from './auth-failure';
 import { errorMessageOf } from '../utils/error-message';
-import { splitUpstreamRef } from '../git/upstream-ref';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
@@ -520,25 +520,6 @@ export class MainPanel {
   }
 
   /**
-   * The remote a failed network op talked to, for picking the SSH/HTTPS auth
-   * hint: the one the message named, else the current branch's upstream remote
-   * (what a bare fetch/pull/push uses), else origin.
-   */
-  private async remoteOfFailedOp(message: WebviewMessage): Promise<string> {
-    const payload = 'payload' in message ? message.payload as { remote?: unknown } | undefined : undefined;
-    if (typeof payload?.remote === 'string' && payload.remote) return payload.remote;
-    try {
-      const [branches, remotes] = await Promise.all([this.gitService.branches(), this.gitService.remotes()]);
-      const upstream = branches.find(b => b.current && !b.remote)?.upstream;
-      if (upstream) {
-        const { remote } = splitUpstreamRef(upstream, remotes.map(r => r.name));
-        if (remote) return remote;
-      }
-    } catch { /* fall back to origin */ }
-    return 'origin';
-  }
-
-  /**
    * Answer a conflict prediction request. A prediction is advisory: when it
    * fails the modal says it could not check, instead of an error toast (or
    * no answer, which would leave the modal checking forever).
@@ -676,7 +657,7 @@ export class MainPanel {
 
     // Authentication failures get a hint for the remote's transport.
     if (err instanceof GitError && isAuthFailure(err.stderr)) {
-      await this.showAuthFailure(err, message);
+      await showAuthFailure(this.gitService, msg => this.post(msg), err, message);
       return;
     }
 
@@ -706,45 +687,6 @@ export class MainPanel {
         type: 'error',
         payload: { message: errorMessage, source: message.type },
       });
-    }
-  }
-
-  /** Explain an authentication failure with a fix for the remote's transport
-   *  (SSH key or HTTPS credential helper) and offer a terminal. */
-  private async showAuthFailure(err: GitError, message: WebviewMessage): Promise<void> {
-    let remoteUrl = '';
-    try {
-      remoteUrl = await this.gitService.getRemoteUrl(await this.remoteOfFailedOp(message));
-    } catch { /* ignore */ }
-
-    const transport = transportFromRemoteUrl(remoteUrl);
-
-    let msg: string;
-    let hint: string;
-    if (transport === 'ssh') {
-      msg = t('authFailedSsh');
-      hint = t('authHintSsh', 'ssh-add ~/.ssh/id_ed25519');
-    } else if (transport === 'https') {
-      msg = t('authFailedHttps');
-      hint = t('authHintHttps', 'gh auth login');
-    } else {
-      msg = t('authRequired');
-      hint = '';
-    }
-
-    const detail = err.stderr.trim().split('\n')[0];
-    this.post({ type: 'error', payload: { message: msg } });
-
-    const action = await vscode.window.showErrorMessage(
-      `${msg}${hint ? `\n→ ${hint}` : ''}`,
-      { detail, modal: false },
-      t('openTerminal'),
-      t('showError'),
-    );
-    if (action === t('openTerminal')) {
-      await vscode.commands.executeCommand('workbench.action.terminal.new');
-    } else if (action === t('showError')) {
-      void vscode.window.showErrorMessage(err.stderr.trim());
     }
   }
 
