@@ -3,9 +3,9 @@ import type { LocalChangesChoice } from '../utils/modal-defaults';
 
 /**
  * The `git checkout` flags for a local-changes choice: `keep` carries the
- * changes over (--merge), `discard` overwrites them (--force; untracked files
- * are cleaned first by setAsideLocalChanges). `stash` needs no flag, since
- * the tree is already clean by then.
+ * changes over (--merge), `discard` overwrites them (--force, which like git
+ * keeps untracked files unless the target has a file at the same path).
+ * `stash` needs no flag, since the tree is already clean by then.
  */
 export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): { force?: boolean; merge?: boolean } {
   if (choice === 'keep') return { merge: true };
@@ -15,16 +15,17 @@ export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): { fo
 
 /**
  * Applies the local-changes choice made before switching the working tree:
- * stashes them with untracked files (they stay in the stash), or cleans
- * untracked files before a forced checkout discards the rest. Undefined
- * means the tree was clean.
+ * `stash` stashes them with untracked files (they stay in the stash);
+ * `discard` drops the changes to tracked files (`reset --hard`), so it holds
+ * even when no checkout follows (already on the branch). Untracked files stay,
+ * as with `git checkout -f`. Undefined means the tree was clean.
  */
 export async function setAsideLocalChanges(
-  git: Pick<GitService, 'stashSave' | 'clean'>,
+  git: Pick<GitService, 'stashSave' | 'reset'>,
   choice: LocalChangesChoice | undefined,
 ): Promise<void> {
   if (choice === 'stash') await git.stashSave('Auto-stash before checkout', true);
-  if (choice === 'discard') await git.clean();
+  if (choice === 'discard') await git.reset('HEAD', 'hard');
 }
 
 /**

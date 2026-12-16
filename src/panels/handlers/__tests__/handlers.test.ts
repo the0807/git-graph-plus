@@ -470,7 +470,7 @@ describe('deleteBranch', () => {
 });
 
 describe('local changes before switching the working tree', () => {
-  it('checkout keeps changes with --merge, stashes them with untracked files, or cleans and forces', async () => {
+  it('checkout keeps changes with --merge, stashes them with untracked files, or discards tracked changes only', async () => {
     await send({ type: 'checkout', payload: { ref: 'a', localChanges: 'keep' } });
     expect(h.git.checkout).toHaveBeenLastCalledWith('a', { merge: true });
 
@@ -479,19 +479,38 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.checkout).toHaveBeenLastCalledWith('b', {});
 
     await send({ type: 'checkout', payload: { ref: 'c', localChanges: 'discard' } });
-    expect(h.git.clean).toHaveBeenCalledTimes(1);
+    // Like `git checkout -f`: tracked changes go, untracked files are not cleaned.
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
     expect(h.git.checkout).toHaveBeenLastCalledWith('c', { force: true });
+    expect(h.git.clean).toBeUndefined();
 
     await send({ type: 'checkout', payload: { ref: 'd' } });
     expect(h.git.checkout).toHaveBeenLastCalledWith('d', {});
     expect(h.git.stashSave).toHaveBeenCalledTimes(1);
   });
 
-  it('createBranch with checkout carries changes over only for keep', async () => {
+  it('createBranch with checkout carries changes over for keep and drops them for discard', async () => {
     await send({ type: 'createBranch', payload: { name: 'x', checkout: true, localChanges: 'keep' } });
     expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('x', undefined, { merge: true });
     await send({ type: 'createBranch', payload: { name: 'y', checkout: true, localChanges: 'stash' } });
-    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('y', undefined, { merge: false });
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('y', undefined, {});
     expect(h.git.stashSave).toHaveBeenCalled();
+    await send({ type: 'createBranch', payload: { name: 'z', checkout: true, localChanges: 'discard' } });
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
+    expect(h.git.createAndCheckoutBranch).toHaveBeenLastCalledWith('z', undefined, { force: true });
+  });
+
+  it('discard drops tracked changes even when no checkout follows (drag onto the current branch)', async () => {
+    gitReturns('branches', [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }]);
+    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', localChanges: 'discard' } });
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
+    expect(h.git.checkout).toBeUndefined();
+    expect(h.git.merge).toHaveBeenCalledWith('topic', { noFf: true });
+  });
+
+  it('fast-forward with discard forces the checkout after dropping tracked changes', async () => {
+    await send({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'discard' } });
+    expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
+    expect(h.git.checkout).toHaveBeenCalledWith('main', { force: true });
   });
 });

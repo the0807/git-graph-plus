@@ -32,28 +32,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('clean', () => {
-    it('calls git clean -f -d by default', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.clean();
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain('clean');
-      expect(calls[0]).toContain('-f');
-      expect(calls[0]).toContain('-d');
-    });
-
-    it('omits -d when directories=false', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.clean(false);
-      expect(calls[0]).toContain('-f');
-      expect(calls[0]).not.toContain('-d');
-    });
-  });
-
   describe('pushTagToAllRemotes', () => {
     it('pushes tag to all remotes', async () => {
       const calls: string[][] = [];

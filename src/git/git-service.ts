@@ -1250,13 +1250,6 @@ export class GitService {
     await this.exec(args);
   }
 
-  async clean(directories = true, force = true): Promise<void> {
-    const args = ['clean'];
-    if (force) { args.push('-f'); }
-    if (directories) { args.push('-d'); }
-    await this.exec(args);
-  }
-
   /**
    * Check if a ref is a remote branch.
    */
@@ -1276,9 +1269,10 @@ export class GitService {
     await this.exec(args);
   }
 
-  async createAndCheckoutBranch(name: string, startPoint?: string, options?: { merge?: boolean }): Promise<void> {
+  async createAndCheckoutBranch(name: string, startPoint?: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
     this.assertSafeRef(name, 'checkout -b');
     const args = ['checkout'];
+    if (options?.force) { args.push('--force'); }
     if (options?.merge) { args.push('--merge'); }
     args.push('-b', name);
     if (startPoint) {

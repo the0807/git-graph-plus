@@ -45,7 +45,6 @@ const H = vi.hoisted(() => {
     pushCurrentBranch: vi.fn(async () => ({ pushed: true })),
     pushCommit: vi.fn(async () => ({ pushed: true })),
     predictCherryPickConflicts: vi.fn(async () => ({ hasConflict: true, files: ['a.ts'], truncated: false })),
-    clean: vi.fn(async () => {}),
     setRemoteUrl: vi.fn(async () => {}),
     setWarningHandler: vi.fn(),
     setAuthRetryHandler: vi.fn(),

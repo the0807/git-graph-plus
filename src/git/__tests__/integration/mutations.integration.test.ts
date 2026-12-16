@@ -462,24 +462,6 @@ describe('GitService integration — state mutations', () => {
     });
   });
 
-  describe('clean', () => {
-    it('removes untracked files', async () => {
-      commit(repo.path, 'init');
-      writeFileSync(join(repo.path, 'untracked.txt'), 'gone\n');
-      await svc.clean(false);
-      expect(existsSync(join(repo.path, 'untracked.txt'))).toBe(false);
-    });
-
-    it('removes untracked directories with -d', async () => {
-      commit(repo.path, 'init');
-      const { mkdirSync } = await import('fs');
-      mkdirSync(join(repo.path, 'newdir'));
-      writeFileSync(join(repo.path, 'newdir', 'f.txt'), 'gone\n');
-      await svc.clean(true);
-      expect(existsSync(join(repo.path, 'newdir'))).toBe(false);
-    });
-  });
-
   describe('stageFile', () => {
     it('moves a file from unstaged to staged', async () => {
       commit(repo.path, 'init', { 'a.txt': 'one\n' });

@@ -65,7 +65,7 @@ export const branchesHandlers = {
     if (message.payload.checkout) {
       // Same as checkout: stashing sets changes aside; do not pop them back.
       await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
-      await ctx.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, { merge: message.payload.localChanges === 'keep' });
+      await ctx.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, checkoutOptionsFor(message.payload.localChanges));
     } else {
       await ctx.gitService.createBranch(message.payload.name, message.payload.startPoint);
     }
@@ -142,7 +142,7 @@ export const branchesHandlers = {
     if (message.payload.noCheckout) {
       // Update the (non-current) branch in place without switching to it.
       // Pure ref fast-forward — the working tree and current branch are
-      // untouched, so no stash/clean dance is needed.
+      // untouched, so the local changes need no handling.
       await ctx.gitService.fastForwardRef(message.payload.local, message.payload.remote);
     } else {
       // Fast-forward is a sync (like pull, and git's `merge --autostash`):
@@ -152,7 +152,7 @@ export const branchesHandlers = {
         && await stashForRestore(ctx.gitService, 'Auto-stash before fast-forward', true);
       if (message.payload.localChanges !== 'stash') await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
       try {
-        await ctx.gitService.checkout(message.payload.local, {});
+        await ctx.gitService.checkout(message.payload.local, checkoutOptionsFor(message.payload.localChanges === 'stash' ? undefined : message.payload.localChanges));
         await ctx.gitService.merge(message.payload.remote, { ffOnly: true });
       } finally {
         if (stashed) {
