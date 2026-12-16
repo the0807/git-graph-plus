@@ -7,6 +7,17 @@ import { watchBuiltinGitStatus } from './vscode-git-bridge';
  *  its refresh then reads anyway. */
 const ABSORBED: ReadonlySet<string> = new Set(['refs', 'unknown']);
 
+/** Pending kind for a working-tree file event; delivered as 'status' unless
+ *  every such path turns out to be gitignored. */
+const WORKTREE = 'worktree';
+
+/** More changed files than this in one batch are not checked against
+ *  .gitignore: the refresh is delivered as is. */
+const MAX_IGNORE_CHECK_PATHS = 500;
+
+/** Which of the given repo-relative paths .gitignore excludes. */
+export type IgnoredPathsCheck = (paths: string[]) => Promise<Set<string>>;
+
 export class FileWatcher implements vscode.Disposable {
   private watchers: vscode.FileSystemWatcher[] = [];
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -18,17 +29,24 @@ export class FileWatcher implements vscode.Disposable {
   private gitDir: string;
   private commonDir: string;
   private scmWatch: vscode.Disposable | null = null;
+  private readonly ignoredPaths: IgnoredPathsCheck | null;
+  /** Repo-relative ('/'-separated) paths of the pending working-tree events. */
+  private pendingWorktreePaths = new Set<string>();
 
   /**
    * @param options.refsOnly Watch only what moves refs (no working tree, index
    *   or built-in git status). For a consumer that shows refs alone, like the
    *   sidebar: a working-tree save can't change what it shows.
+   * @param options.ignoredPaths Lets a batch of working-tree events whose
+   *   files are all gitignored (build output, logs) end without a refresh:
+   *   they can't change `git status`.
    */
   constructor(
     private readonly repoPath: string,
     private onChange: (what: string) => void,
-    options: { refsOnly?: boolean } = {},
+    options: { refsOnly?: boolean; ignoredPaths?: IgnoredPathsCheck } = {},
   ) {
+    this.ignoredPaths = options.ignoredPaths ?? null;
     const resolved = resolveGitDirs(repoPath);
     this.gitDir = resolved.gitDir;
     this.commonDir = resolved.commonDir;
@@ -90,8 +108,9 @@ export class FileWatcher implements vscode.Disposable {
         if (segments.some(seg => FileWatcher.IGNORE_DIRS.has(seg))) {
           return;
         }
+        this.pendingWorktreePaths.add(segments.join('/'));
       }
-      const what = workingTree ? 'status' : this.classifyChange(uri);
+      const what = workingTree ? WORKTREE : this.classifyChange(uri);
       if (what === 'ignore') {
         return;
       }
@@ -144,20 +163,50 @@ export class FileWatcher implements vscode.Disposable {
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
       this.refreshing = true;
+      const pending = this.pendingChanges;
+      const worktreePaths = [...this.pendingWorktreePaths];
+      this.pendingChanges = new Set();
+      this.pendingWorktreePaths.clear();
       // Pick the most significant change type
-      const changeType = this.pendingChanges.has('refs') ? 'refs'
-        : this.pendingChanges.has('operation') ? 'operation'
-        : this.pendingChanges.has('status') ? 'status'
+      const changeType = pending.has('refs') ? 'refs'
+        : pending.has('operation') ? 'operation'
+        : pending.has('status') || pending.has(WORKTREE) ? 'status'
         : 'unknown';
-      this.pendingChanges.clear();
 
-      try {
-        this.onChange(changeType);
-      } finally {
-        // Prevent re-triggering for 1 second after refresh
-        this.startCooldown(1000);
+      const onlyWorktree = pending.size === 1 && pending.has(WORKTREE);
+      if (onlyWorktree && this.ignoredPaths && worktreePaths.length <= MAX_IGNORE_CHECK_PATHS) {
+        // Events held meanwhile wait for the answer, like during a refresh.
+        this.ignoredPaths(worktreePaths).then(
+          ignored => worktreePaths.every(p => ignored.has(p)),
+          () => false,
+        ).then(allIgnored => {
+          if (this.disposed) return;
+          if (allIgnored) this.endHold();
+          else this.deliver('status');
+        }, () => { /* the predicates above never reject */ });
+        return;
       }
+      this.deliver(changeType);
     }, this.DEBOUNCE_MS);
+  }
+
+  private deliver(changeType: string): void {
+    try {
+      this.onChange(changeType);
+    } finally {
+      // Prevent re-triggering for 1 second after refresh
+      this.startCooldown(1000);
+    }
+  }
+
+  /** Stop holding events (no refresh ran) and pass on what came in meanwhile. */
+  private endHold(): void {
+    if (this.cooldownTimer) return; // a suppress() window owns the hold now
+    this.refreshing = false;
+    if (this.pendingWhileRefreshing) {
+      this.pendingWhileRefreshing = false;
+      if (this.pendingChanges.size > 0) this.armDebounce();
+    }
   }
 
   /** Hold events for `durationMs`, then deliver what came in meanwhile once. */
@@ -167,13 +216,9 @@ export class FileWatcher implements vscode.Disposable {
     }
     this.cooldownTimer = setTimeout(() => {
       this.cooldownTimer = null;
-      this.refreshing = false;
       this.absorbing = false;
       if (this.disposed) return;
-      if (this.pendingWhileRefreshing) {
-        this.pendingWhileRefreshing = false;
-        if (this.pendingChanges.size > 0) this.armDebounce();
-      }
+      this.endHold();
     }, durationMs);
   }
 
@@ -193,6 +238,7 @@ export class FileWatcher implements vscode.Disposable {
       this.debounceTimer = null;
     }
     for (const what of ABSORBED) this.pendingChanges.delete(what);
+    if (!this.pendingChanges.has(WORKTREE)) this.pendingWorktreePaths.clear();
     this.pendingWhileRefreshing = this.pendingChanges.size > 0;
     this.refreshing = true;
     this.absorbing = true;

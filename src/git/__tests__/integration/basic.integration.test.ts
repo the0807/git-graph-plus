@@ -832,3 +832,29 @@ describe('GitService integration — basic queries', () => {
     });
   });
 });
+
+describe('GitService integration — ignoredPaths', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    svc = new GitService(repo.path);
+    commit(repo.path, 'base', { '.gitignore': 'tmp/\n*.log\n' });
+    // Tracked although the patterns match it.
+    writeFileSync(join(repo.path, 'kept.log'), 'tracked anyway\n');
+    runGit(repo.path, ['add', '-f', 'kept.log']);
+    runGit(repo.path, ['commit', '-m', 'force-add a log']);
+  });
+  afterEach(() => repo.cleanup());
+
+  it('names the ignored paths, leaving tracked files and the rest out', async () => {
+    const ignored = await svc.ignoredPaths(['tmp/a.bin', 'build.log', 'src/a.ts', 'kept.log', 'dir with space/x.log']);
+    expect([...ignored].sort()).toEqual(['build.log', 'dir with space/x.log', 'tmp/a.bin']);
+  });
+
+  it('is empty when nothing is ignored', async () => {
+    expect((await svc.ignoredPaths(['src/a.ts'])).size).toBe(0);
+    expect((await svc.ignoredPaths([])).size).toBe(0);
+  });
+});

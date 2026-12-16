@@ -213,6 +213,73 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
   });
 });
 
+describe('FileWatcher gitignored working-tree changes', () => {
+  let onChange: ReturnType<typeof vi.fn>;
+  let ignoredPaths: ReturnType<typeof vi.fn<(paths: string[]) => Promise<Set<string>>>>;
+  let fw: FileWatcher;
+  const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    h.watchers.length = 0;
+    onChange = vi.fn();
+    ignoredPaths = vi.fn(async (paths: string[]) => new Set(paths.filter(p => p.startsWith('tmp/'))));
+    fw = new FileWatcher(REPO, onChange, { ignoredPaths });
+  });
+
+  afterEach(() => {
+    fw.dispose();
+    vi.useRealTimers();
+  });
+
+  it('skips the refresh when every changed file is gitignored', async () => {
+    fireOn('**', `${REPO}/tmp/build.log`);
+    fireOn('**', `${REPO}/tmp/cache/x.bin`);
+    vi.advanceTimersByTime(500);
+    await flush();
+    expect(ignoredPaths).toHaveBeenCalledWith(['tmp/build.log', 'tmp/cache/x.bin']);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('refreshes when any changed file is not ignored', async () => {
+    fireOn('**', `${REPO}/tmp/build.log`);
+    fireOn('**', `${REPO}/src/a.ts`);
+    vi.advanceTimersByTime(500);
+    await flush();
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
+  it('refreshes when the check fails', async () => {
+    ignoredPaths.mockRejectedValueOnce(new Error('git missing'));
+    fireOn('**', `${REPO}/tmp/build.log`);
+    vi.advanceTimersByTime(500);
+    await flush();
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
+  it('does not ask about files when the index or a ref changed too', async () => {
+    fireOn('**', `${REPO}/tmp/build.log`);
+    fireOn('index', `${REPO}/.git/index`);
+    vi.advanceTimersByTime(500);
+    await flush();
+    expect(ignoredPaths).not.toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
+  it('holds events that arrive during the check and delivers them after', async () => {
+    let answer!: (s: Set<string>) => void;
+    ignoredPaths.mockImplementationOnce(() => new Promise(r => { answer = r; }));
+    fireOn('**', `${REPO}/tmp/build.log`);
+    vi.advanceTimersByTime(500);
+    fireOn('refs/**', `${REPO}/.git/refs/heads/main`);
+    answer(new Set(['tmp/build.log']));
+    await flush();
+    expect(onChange).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('refs');
+  });
+});
+
 describe('FileWatcher refsOnly (sidebar)', () => {
   beforeEach(() => {
     vi.useFakeTimers();

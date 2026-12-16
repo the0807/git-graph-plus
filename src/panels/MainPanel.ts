@@ -201,6 +201,17 @@ export class MainPanel {
     return svc;
   }
 
+  private createFileWatcher(repoPath: string): FileWatcher {
+    const watcher = new FileWatcher(
+      repoPath,
+      what => { runInBackground(this.onRepoChanged(what), 'refresh after a repo change'); },
+      // Read through the current service, which a repo switch replaces along with this watcher.
+      { ignoredPaths: paths => this.gitService.ignoredPaths(paths) },
+    );
+    watcher.enabled = readAutoRefresh();
+    return watcher;
+  }
+
   /**
    * Use VS Code's built-in Git extension as an authoritative source for repos
    * already discovered by the editor. The filesystem scanner below is still
@@ -258,10 +269,7 @@ export class MainPanel {
     this.repoPath = repoPath;
     this.gitService = this.createGitService(repoPath);
 
-    this.fileWatcher = new FileWatcher(repoPath, (what) => {
-      runInBackground(this.onRepoChanged(what), 'refresh after a repo change');
-    });
-    this.fileWatcher.enabled = readAutoRefresh();
+    this.fileWatcher = this.createFileWatcher(repoPath);
     this.disposables.push(this.fileWatcher);
 
     this.disposables.push(
@@ -457,8 +465,7 @@ export class MainPanel {
     oldWatcher.dispose();
     const oldIdx = this.disposables.indexOf(oldWatcher);
     if (oldIdx >= 0) { this.disposables.splice(oldIdx, 1); }
-    this.fileWatcher = new FileWatcher(newPath, (what) => { runInBackground(this.onRepoChanged(what), 'refresh after a repo change'); });
-    this.fileWatcher.enabled = readAutoRefresh();
+    this.fileWatcher = this.createFileWatcher(newPath);
     this.disposables.push(this.fileWatcher);
 
     MainPanel.onRepoChange?.(newPath);

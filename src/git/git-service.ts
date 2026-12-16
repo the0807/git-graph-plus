@@ -1209,6 +1209,24 @@ export class GitService {
 
   // --- Branch Management ---
 
+  /**
+   * Which of `paths` (repo-relative, '/'-separated) .gitignore excludes, from
+   * one `git check-ignore`. A tracked file is never reported, whatever the
+   * patterns say, since ignore rules don't apply to it.
+   */
+  async ignoredPaths(paths: string[]): Promise<Set<string>> {
+    const names = paths.filter(p => p.length > 0 && !p.includes('\0'));
+    if (names.length === 0) return new Set();
+    try {
+      const out = await this.exec(['check-ignore', '-z', '--stdin'], { stdin: names.join('\0') + '\0', silent: true });
+      return new Set(out.split('\0').filter(Boolean));
+    } catch (err) {
+      // Exit 1 just means none of them is ignored.
+      if (err instanceof GitError && err.exitCode === 1) return new Set();
+      throw err;
+    }
+  }
+
   async isDirty(): Promise<boolean> {
     const raw = await this.exec(['status', '--porcelain', '-uno']);
     return raw.trim().length > 0;
