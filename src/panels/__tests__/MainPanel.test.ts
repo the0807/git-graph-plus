@@ -542,6 +542,15 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(repoPaths).toContain('/workspace/apps/deep/repo-b');
   });
 
+  it("the webview's repo-list request reuses discovery; a manual refresh rescans", async () => {
+    vi.mocked(RepoDiscoveryService.clearCache).mockClear();
+    await dispatch({ type: 'getRepoList' });
+    expect(RepoDiscoveryService.clearCache).not.toHaveBeenCalled();
+    await dispatch({ type: 'getRepoList', payload: { rescan: true } });
+    expect(RepoDiscoveryService.clearCache).toHaveBeenCalledTimes(1);
+    expect(postedOfType('repoList')).not.toHaveLength(0);
+  });
+
   it('getCommitDiff posts the file list for the commit', async () => {
     H.git.showCommitFiles.mockResolvedValue([{ path: 'a.ts', status: 'M' }]);
     await dispatch({ type: 'getCommitDiff', payload: { hash: 'h1' } });

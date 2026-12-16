@@ -121,8 +121,10 @@ export const logHandlers = {
     ctx.processPendingReveal();
   },
 
-  getRepoList: async (ctx) => {
-    await ctx.sendRepoList(true);
+  getRepoList: async (ctx, message) => {
+    // Only a manual refresh rescans the workspace. The webview's request on
+    // mount gets the scan the panel already started (or its cached result).
+    await ctx.sendRepoList(message.payload?.rescan === true);
   },
 
   toggleReflogCommits: async (_ctx, message) => {

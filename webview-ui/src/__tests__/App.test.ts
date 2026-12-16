@@ -68,6 +68,8 @@ describe('App — initial requests', () => {
       expect(types).toContain('getRepoList');
       expect(types).toContain('checkFlowStatus');
     });
+    // The panel is already discovering repos; mounting doesn't force a rescan.
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getRepoList' });
   });
 });
 
@@ -1086,7 +1088,7 @@ describe('App — Toolbar refresh action', () => {
     const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
     expect(types).toContain('getLog');
     expect(types).toContain('getBranches');
-    expect(types).toContain('getRepoList');
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getRepoList', payload: { rescan: true } });
   });
 });
 

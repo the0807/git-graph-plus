@@ -491,7 +491,7 @@
       remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
     }});
     vscode.postMessage({ type: 'getBranches' });
-    vscode.postMessage({ type: 'getRepoList' });
+    vscode.postMessage({ type: 'getRepoList', payload: { rescan: true } });
     // A manual refresh also re-asks the LFS lock server, in case it failed earlier
     // and has since gained lock support (issue #70).
     vscode.postMessage({ type: 'getLfsFiles', payload: { recheckLocks: true } });

@@ -77,20 +77,16 @@ export class RepoDiscoveryService {
     const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
     const normalize = (p: string) => caseInsensitive ? path.resolve(p).toLowerCase() : path.resolve(p);
 
-    for (const folderPath of folderPaths) {
-      try {
-        const repoRoot = await this.execGit(['rev-parse', '--show-toplevel'], folderPath);
-        const normRoot = normalize(repoRoot);
-        if (repoRoot && !seen.has(normRoot)) {
-          seen.add(normRoot);
-          repos.push({
-            path: repoRoot,
-            name: path.basename(repoRoot),
-            type: 'root',
-          });
-        }
-      } catch {
-        // Not a git repo - still scan children for nested repos
+    // Each folder's toplevel is read at once; results are taken in folder order.
+    // A folder that is not a git repo yields null and is still scanned for nested repos.
+    const roots = await Promise.all(folderPaths.map(folderPath =>
+      this.execGit(['rev-parse', '--show-toplevel'], folderPath).catch(() => null)));
+    for (const repoRoot of roots) {
+      if (!repoRoot) continue;
+      const normRoot = normalize(repoRoot);
+      if (!seen.has(normRoot)) {
+        seen.add(normRoot);
+        repos.push({ path: repoRoot, name: path.basename(repoRoot), type: 'root' });
       }
     }
 

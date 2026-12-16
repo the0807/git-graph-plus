@@ -20,7 +20,7 @@ export type WebviewMessage =
   | { type: 'webviewReady' }
   | { type: 'getLog'; payload: { branch?: string; branches?: string[]; limit?: number; skip?: number; remoteFilter?: string[] } }
   | { type: 'getBranches' }
-  | { type: 'getRepoList' }
+  | { type: 'getRepoList'; payload?: { rescan?: boolean } }
   | { type: 'checkDirty'; payload?: { requestId?: string } }
   | { type: 'getResetImpact'; payload: { ref: string; requestId: string } }
   | { type: 'predictConflicts'; payload: { ours: string; theirs: string; mode?: 'rebase'; mergeBase?: string; requestId?: string } }
