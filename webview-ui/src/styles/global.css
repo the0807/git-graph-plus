@@ -63,6 +63,30 @@
   --toolbar-height: 44px;
 }
 
+/* Dark themes keep the original Material hexes for status and action colours:
+   they read better on a dark background than the theme's chart tokens. Light
+   and high-contrast themes keep the theme tokens above, since these hexes are
+   too faint on white. HC dark is excluded by :not(), as it sets only
+   vscode-high-contrast but some builds add vscode-dark too. */
+body.vscode-dark:not(.vscode-high-contrast) {
+  --status-warning: #f0a020;
+  --status-attention: #ff9800;
+  --status-success: #4caf50;
+  --status-danger: #f44336;
+  --status-danger-bg: #f44336;
+  --status-info: #2196f3;
+  --status-purple: #9c27b0;
+
+  --action-green: #4caf50;
+  --action-blue: #2196f3;
+  --action-purple: #9c27b0;
+  --action-orange: #ff9800;
+  --action-red: #f44336;
+  --action-cyan: #00bcd4;
+  --action-magenta: #e91e63;
+  --action-lime: #8bc34a;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
