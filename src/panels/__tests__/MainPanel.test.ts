@@ -36,6 +36,7 @@ const H = vi.hoisted(() => {
     getReflog: vi.fn(async () => ({ entries: [], hasMore: false })),
     stats: vi.fn(async () => ({ byAuthor: [], byWeekdayHour: [] })),
     stashSave: vi.fn(async () => {}),
+    stashTop: vi.fn(async () => null as string | null),
     existingRefs: vi.fn(async (refs: string[]) => refs),
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
@@ -209,6 +210,7 @@ beforeEach(() => {
   H.git.diffCommitToWorking.mockResolvedValue([]);
   H.git.ensureCommitGraph.mockResolvedValue('up-to-date');
   H.git.fetch.mockResolvedValue('');
+  H.git.stashTop.mockResolvedValue(null);
   H.git.existingRefs.mockImplementation(async (refs: string[]) => refs);
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   // Graph view state is saved on dispose and restored by the next panel; reset
@@ -786,6 +788,7 @@ describe('MainPanel abortOperation', () => {
 // worth duplicating.
 describe('MainPanel orchestration logic', () => {
   it('fastForward (checkout path) stashes, checks out, ff-merges, then pops', async () => {
+    H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
     await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'stash' } });
     expect(H.git.stashSave).toHaveBeenCalled();
     expect(H.git.checkout).toHaveBeenCalledWith('main', {});
@@ -795,6 +798,7 @@ describe('MainPanel orchestration logic', () => {
   });
 
   it('fastForward surfaces an error when the post-merge stash pop fails', async () => {
+    H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
     H.git.stashPop.mockRejectedValueOnce(new Error('pop conflict'));
     await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'stash' } });
     const err = postedOfType('error').at(-1)!;
@@ -803,6 +807,7 @@ describe('MainPanel orchestration logic', () => {
 
   it('pull with stash pops afterwards and surfaces a failed pop', async () => {
     H.git.pull = vi.fn(async () => '');
+    H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
     H.git.stashPop.mockRejectedValueOnce(new Error('pop conflict'));
     await dispatch({ type: 'pull', payload: { stash: true } });
     expect(H.git.stashSave).toHaveBeenCalled();

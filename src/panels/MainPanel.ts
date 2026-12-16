@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { readFile, access } from 'fs/promises';
+import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { errorMessageOf } from '../utils/error-message';
@@ -1237,11 +1238,7 @@ export class MainPanel {
   }
 }
 
+/** A CSP script nonce: unguessable, so from a cryptographic source. */
 function getNonce(): string {
-  let text = '';
-  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  for (let i = 0; i < 32; i++) {
-    text += possible.charAt(Math.floor(Math.random() * possible.length));
-  }
-  return text;
+  return randomBytes(16).toString('base64');
 }

@@ -62,7 +62,7 @@ export const workspaceHandlers = {
   },
 
   worktreeRemove: async (ctx, message) => {
-    await ctx.gitService.worktreeRemove(message.payload.path);
+    await ctx.gitService.worktreeRemove(ctx.assertSafeArgPath(message.payload.path, 'worktreeRemove'));
     // Delete linked branch after worktree is removed
     if (message.payload.deleteBranch) {
       await ctx.gitService.deleteBranch(message.payload.deleteBranch, true);

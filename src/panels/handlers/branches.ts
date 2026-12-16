@@ -4,7 +4,7 @@ import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
-import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
+import { checkoutOptionsFor, setAsideLocalChanges, stashForRestore } from '../local-changes';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -82,7 +82,8 @@ export const branchesHandlers = {
   deleteBranch: async (ctx, message) => {
     // Remove linked worktree first (branch can't be deleted while in use by a worktree)
     if (message.payload.worktreePath) {
-      await ctx.gitService.worktreeRemove(message.payload.worktreePath, true);
+      const worktreePath = ctx.assertSafeArgPath(message.payload.worktreePath, 'deleteBranch');
+      await ctx.gitService.worktreeRemove(worktreePath, true);
     }
     // Read the upstream before the local branch (and its config) is gone:
     // looked up afterwards it was never found, so the remote delete always
@@ -138,12 +139,14 @@ export const branchesHandlers = {
       // Fast-forward is a sync (like pull, and git's `merge --autostash`):
       // stash so the working tree is clean for the ff-merge, then pop to
       // restore the changes — unlike a plain checkout, which sets them aside.
-      await setAsideLocalChanges(ctx.gitService, message.payload.localChanges, 'Auto-stash before fast-forward');
+      const stashed = message.payload.localChanges === 'stash'
+        && await stashForRestore(ctx.gitService, 'Auto-stash before fast-forward', true);
+      if (message.payload.localChanges !== 'stash') await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
       try {
         await ctx.gitService.checkout(message.payload.local, {});
         await ctx.gitService.merge(message.payload.remote, { ffOnly: true });
       } finally {
-        if (message.payload.localChanges === 'stash') {
+        if (stashed) {
           try {
             await ctx.gitService.stashPop(0);
           } catch {

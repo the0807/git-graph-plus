@@ -22,8 +22,24 @@ export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): { fo
 export async function setAsideLocalChanges(
   git: Pick<GitService, 'stashSave' | 'clean'>,
   choice: LocalChangesChoice | undefined,
-  stashMessage = 'Auto-stash before checkout',
 ): Promise<void> {
-  if (choice === 'stash') await git.stashSave(stashMessage, true);
+  if (choice === 'stash') await git.stashSave('Auto-stash before checkout', true);
   if (choice === 'discard') await git.clean();
+}
+
+/**
+ * Stashes local changes for an operation that restores them afterwards (pull,
+ * fast-forward). True only when a new stash was actually created: if there was
+ * nothing to stash, popping stash@{0} afterwards would apply one of the user's
+ * own stashes instead.
+ */
+export async function stashForRestore(
+  git: Pick<GitService, 'stashSave' | 'stashTop'>,
+  message: string,
+  includeUntracked: boolean,
+): Promise<boolean> {
+  const before = await git.stashTop();
+  await git.stashSave(message, includeUntracked);
+  const after = await git.stashTop();
+  return after !== null && after !== before;
 }

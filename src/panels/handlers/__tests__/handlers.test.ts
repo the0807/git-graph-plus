@@ -98,6 +98,7 @@ describe('remotes handlers', () => {
   });
 
   it('pull with stash sets changes aside and restores them even when pull fails', async () => {
+    gitReturns('stashTop', null, 's1');
     (h.gitProxy as Record<string, Mock>).pull.mockRejectedValueOnce(new Error('conflict'));
     await expect(send({ type: 'pull', payload: { stash: true } })).rejects.toThrow('conflict');
     expect(h.git.stashSave).toHaveBeenCalled();
@@ -106,10 +107,20 @@ describe('remotes handlers', () => {
   });
 
   it('pull reports a stash that could not be restored but still completes', async () => {
+    gitReturns('stashTop', null, 's1');
     (h.gitProxy as Record<string, Mock>).stashPop.mockRejectedValueOnce(new Error('conflict'));
     await send({ type: 'pull', payload: { stash: true, rebase: true } });
     expect(h.git.pull).toHaveBeenCalledWith(undefined, undefined, { rebase: true });
     expect(h.posted).toContainEqual({ type: 'error', payload: { message: expect.stringContaining('failed to restore stashed changes') } });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
+  });
+
+  // There was nothing to stash: popping stash@{0} would apply one of the user's own stashes.
+  it('pull pops only a stash it actually created', async () => {
+    gitReturns('stashTop', 'old', 'old');
+    await send({ type: 'pull', payload: { stash: true } });
+    expect(h.git.stashSave).toHaveBeenCalled();
+    expect(h.git.stashPop).toBeUndefined();
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
   });
 
@@ -171,6 +182,13 @@ describe('workspace handlers', () => {
     await send({ type: 'worktreeRemove', payload: { path: '/wt/feat', deleteBranch: 'feat' } });
     expect(h.git.worktreeRemove).toHaveBeenCalledWith('/wt/feat');
     expect(h.git.deleteBranch).toHaveBeenCalledWith('feat', true);
+  });
+
+  it('worktreeRemove and deleteBranch refuse an option-like worktree path', async () => {
+    await expect(send({ type: 'worktreeRemove', payload: { path: '--force' } })).rejects.toThrow();
+    await expect(send({ type: 'deleteBranch', payload: { name: 'feat', worktreePath: '-x' } })).rejects.toThrow();
+    expect(h.git.worktreeRemove?.mock.calls ?? []).toHaveLength(0);
+    expect(h.git.deleteBranch?.mock.calls ?? []).toHaveLength(0);
   });
 
   it('flowAction routes start/finish per flow type and rejects unknown ones', async () => {

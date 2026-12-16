@@ -257,6 +257,15 @@ describe('GitService integration — state mutations', () => {
       expect((await svc.stashList()).length).toBe(0);
     });
 
+    it('stashTop changes only when a stash push makes a stash', async () => {
+      expect(await svc.stashTop()).toBeNull();
+      await svc.stashSave('nothing to stash');
+      expect(await svc.stashTop()).toBeNull();
+      await dirtyTheTree();
+      await svc.stashSave('wip');
+      expect(await svc.stashTop()).toBe((await svc.stashList())[0].hash);
+    });
+
     it('stashSave with includeUntracked captures new files', async () => {
       writeFileSync(join(repo.path, 'untracked.txt'), 'fresh\n');
       await svc.stashSave('with untracked', true);

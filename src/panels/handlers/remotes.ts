@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
+import { stashForRestore } from '../local-changes';
 
 /** Fetch, pull, push and remote management. */
 export const remotesHandlers = {
@@ -18,13 +19,12 @@ export const remotesHandlers = {
   },
 
   pull: async (ctx, message) => {
-    if (message.payload.stash) {
-      await ctx.gitService.stashSave('Auto-stash before pull');
-    }
+    const stashed = message.payload.stash === true
+      && await stashForRestore(ctx.gitService, 'Auto-stash before pull', false);
     try {
       await ctx.gitService.pull(message.payload.remote, message.payload.branch, { rebase: message.payload.rebase });
     } finally {
-      if (message.payload.stash) {
+      if (stashed) {
         try {
           await ctx.gitService.stashPop(0);
         } catch {

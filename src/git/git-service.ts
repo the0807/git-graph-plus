@@ -191,6 +191,16 @@ export class GitService {
     }
   }
 
+  /** Reject a filesystem path (a worktree location) git could read as an option. */
+  private assertSafeArgPath(p: string, context: string): void {
+    if (typeof p !== 'string' || p.length === 0) {
+      throw new GitError(`Invalid path for ${context}`, null, []);
+    }
+    if (p.startsWith('-')) {
+      throw new GitError(`Path must not start with '-': ${p}`, null, []);
+    }
+  }
+
   setExtraEnv(env: Record<string, string>): void {
     this.extraEnv = env;
   }
@@ -1337,6 +1347,7 @@ export class GitService {
   async fetch(remote?: string, options?: { prune?: boolean }): Promise<string> {
     const args = ['fetch'];
     if (remote) {
+      this.assertSafeRef(remote, 'fetch');
       args.push(remote);
     } else {
       args.push('--all');
@@ -1354,8 +1365,10 @@ export class GitService {
       args.push('--rebase');
     }
     if (remote) {
+      this.assertSafeRef(remote, 'pull');
       args.push(remote);
       if (branch) {
+        this.assertSafeRef(branch, 'pull');
         args.push(branch);
       }
     }
@@ -1373,8 +1386,10 @@ export class GitService {
       args.push('-u');
     }
     if (remote) {
+      this.assertSafeRef(remote, 'push');
       args.push(remote);
       if (branch) {
+        this.assertSafeRef(branch, 'push');
         // Use full refspec to avoid ambiguity when tag and branch names collide
         args.push(`refs/heads/${branch}`);
       }
@@ -1882,6 +1897,14 @@ export class GitService {
     await this.exec(args);
   }
 
+  /** The commit at stash@{0}, or null without stashes. Read fresh (not
+   *  deduped with a list already in flight) so it can tell whether a
+   *  `stash push` just made one. */
+  async stashTop(): Promise<string | null> {
+    const out = await this.exec(['rev-parse', '-q', '--verify', 'refs/stash'], { silent: true }).catch(() => '');
+    return out.trim() || null;
+  }
+
   /** `stash@{index}`, after checking that the index from the webview is a non-negative integer. */
   private stashRef(index: number): string {
     if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
@@ -2241,6 +2264,7 @@ export class GitService {
     if (newBranch) {
       args.push('-b', newBranch);
     }
+    this.assertSafeArgPath(worktreePath, 'worktree add');
     args.push(worktreePath);
     if (branch) {
       args.push(branch);
@@ -2251,6 +2275,7 @@ export class GitService {
   async worktreeRemove(worktreePath: string, force?: boolean): Promise<void> {
     const args = ['worktree', 'remove'];
     if (force) { args.push('--force'); }
+    this.assertSafeArgPath(worktreePath, 'worktree remove');
     args.push(worktreePath);
     await this.exec(args);
   }

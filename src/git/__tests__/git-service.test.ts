@@ -206,6 +206,25 @@ describe('GitService', () => {
       await expect(service.interactiveRebase('--hack', [])).rejects.toThrow("must not start with '-'");
     });
 
+    it('fetch, pull and push reject a remote or branch starting with -', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      await expect(service.fetch('--upload-pack=x')).rejects.toThrow("must not start with '-'");
+      await expect(service.pull('-o', 'main')).rejects.toThrow("must not start with '-'");
+      await expect(service.pull('origin', '--rebase=x')).rejects.toThrow("must not start with '-'");
+      await expect(service.push('--receive-pack=x', 'main')).rejects.toThrow("must not start with '-'");
+      await expect(service.push('origin', '-f')).rejects.toThrow("must not start with '-'");
+      expect(calls).toEqual([]);
+    });
+
+    it('worktreeAdd and worktreeRemove reject a path starting with -', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      await expect(service.worktreeAdd('--lock', 'main')).rejects.toThrow("must not start with '-'");
+      await expect(service.worktreeRemove('-f')).rejects.toThrow("must not start with '-'");
+      expect(calls).toEqual([]);
+    });
+
     it('checkout rejects empty ref', async () => {
       await expect(service.checkout('')).rejects.toThrow('Invalid ref');
     });
