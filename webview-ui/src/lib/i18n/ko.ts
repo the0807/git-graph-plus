@@ -224,6 +224,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.dragRebaseOnto': "'{source}'을(를) '{target}' 위로 rebase",
   'graph.dragMergeInto': "'{source}'을(를) '{target}'에 merge",
   'squash.title': 'Commit Squash',
+  'squash.commits': 'Squash될 commit',
   'squash.description': '선택한 {count}개의 commit을 하나로 합칩니다.',
   'squash.message': '커밋 메시지',
   'squash.squash': 'Squash',
@@ -374,6 +375,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Cherry-Pick modal
   'cherryPick.title': 'Commit Cherry-Pick',
+  'cherryPick.commits': 'Cherry-pick될 commit',
   'cherryPick.desc': '선택한 commit을 현재 브랜치에 적용합니다.',
   'cherryPick.descMultiple': '선택한 commit을 현재 브랜치에 적용합니다.',
   'cherryPick.noCommit': 'Commit 없이 변경 사항만 적용',
@@ -399,6 +401,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Revert modal
   'revert.title': 'Commit Revert',
+  'revert.commits': 'Revert될 commit',
   'revert.desc': '선택한 commit의 변경 사항을 되돌리는 새 commit을 생성합니다.',
   'revert.noCommit': 'Commit 없이 변경 사항만 적용',
   'revert.pushAfter': 'Revert 후 브랜치 push',

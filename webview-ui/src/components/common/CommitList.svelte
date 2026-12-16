@@ -14,14 +14,20 @@
   interface Props {
     /** Rendered as given (callers pass newest first, like the graph). */
     commits: CommitListItem[];
+    /** What the commits are to the operation ("Commits to push"), shown above the list. */
+    label?: string;
   }
 
-  let { commits }: Props = $props();
+  let { commits, label }: Props = $props();
 </script>
 
 <!-- Read-only commit summary for modals (Cherry-pick, Squash). Styled after
      the Interactive Rebase list: bordered box, muted mono SHA, subject in the
      primary color, author and date at the right. -->
+{#if label}
+  <!-- A block, so the label's bottom margin parts it from the list. -->
+  <div class="modal-field-label">{label}</div>
+{/if}
 <ul class="commit-list">
   {#each commits as c (c.hash)}
     <li class="commit-list-row">

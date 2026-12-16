@@ -224,6 +224,7 @@ export const zh: Record<I18nKey, string> = {
   'graph.dragRebaseOnto': "将 '{source}' rebase 到 '{target}'",
   'graph.dragMergeInto': "将 '{source}' merge 到 '{target}'",
   'squash.title': 'Squash commit',
+  'squash.commits': '将 squash 的 commit',
   'squash.description': '将这 {count} 个 commit 合为一个 commit。',
   'squash.message': 'Commit 消息',
   'squash.squash': 'Squash',
@@ -374,6 +375,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Cherry-pick modal
   'cherryPick.title': 'Cherry-pick commit',
+  'cherryPick.commits': '将 cherry-pick 的 commit',
   'cherryPick.desc': '将选定的 commit 应用到当前分支。',
   'cherryPick.descMultiple': '将选定的 commit 应用到当前分支。',
   'cherryPick.noCommit': '应用更改但不 commit',
@@ -399,6 +401,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Revert modal
   'revert.title': 'Revert commit',
+  'revert.commits': '将 revert 的 commit',
   'revert.desc': '创建一个新 commit，用于撤销选定 commit 的更改。',
   'revert.noCommit': '应用更改但不 commit',
   'revert.pushAfter': 'Revert 后 push 分支',

@@ -222,6 +222,7 @@ export const en = {
   'graph.dragRebaseOnto': "Rebase '{source}' onto '{target}'",
   'graph.dragMergeInto': "Merge '{source}' into '{target}'",
   'squash.title': 'Squash Commits',
+  'squash.commits': 'Commits to squash',
   'squash.description': 'Combine these {count} commits into a single commit.',
   'squash.message': 'Commit message',
   'squash.squash': 'Squash',
@@ -372,6 +373,7 @@ export const en = {
 
   // Cherry-Pick modal
   'cherryPick.title': 'Cherry-Pick Commit',
+  'cherryPick.commits': 'Commits to cherry-pick',
   'cherryPick.desc': 'Apply the selected commit onto the current branch.',
   'cherryPick.descMultiple': 'Apply the selected commits onto the current branch.',
   'cherryPick.noCommit': 'Apply changes without committing',
@@ -397,6 +399,7 @@ export const en = {
 
   // Revert modal
   'revert.title': 'Revert Commit',
+  'revert.commits': 'Commit to revert',
   'revert.desc': 'Create a new commit that undoes the changes of the selected commit.',
   'revert.noCommit': 'Apply changes without committing',
   'revert.pushAfter': 'Push the branch after reverting',

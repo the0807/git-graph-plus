@@ -43,7 +43,7 @@
     <span use:tooltip={branch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
   <!-- Same list as the Squash modal, newest first. -->
-  <CommitList commits={displayCommits} />
+  <CommitList commits={displayCommits} label={t('cherryPick.commits')} />
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={noCommit} />

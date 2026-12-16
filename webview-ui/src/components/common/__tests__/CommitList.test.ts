@@ -17,6 +17,19 @@ describe('CommitList', () => {
     expect(container.querySelector('.commit-meta')).toBeNull();
   });
 
+  it('puts its label in a block above the list, so the two don\'t touch', () => {
+    const { container } = render(CommitList, { commits: [{ hash: 'a1', abbreviatedHash: 'a1', subject: 's' }], label: 'Commits to push' });
+    const label = container.querySelector('.modal-field-label')!;
+    expect(label.tagName).toBe('DIV');
+    expect(label.textContent).toBe('Commits to push');
+    expect(label.nextElementSibling?.classList.contains('commit-list')).toBe(true);
+  });
+
+  it('shows no label without one', () => {
+    const { container } = render(CommitList, { commits: [{ hash: 'a1', abbreviatedHash: 'a1', subject: 's' }] });
+    expect(container.querySelector('.modal-field-label')).toBeNull();
+  });
+
   it('shows author and the date formatted per the date settings', () => {
     dateFormatStore.set({ type: 'absolute', format: 'custom', pattern: 'YYYY-MM-DD', locale: 'en' });
     const { container } = render(CommitList, { commits: [

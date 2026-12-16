@@ -66,7 +66,7 @@
     <span class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCountOne')}</span></span>
   </div>
 
-  <CommitList commits={[...chain].reverse().map(toCommitListItem)} />
+  <CommitList commits={[...chain].reverse().map(toCommitListItem)} label={t('squash.commits')} />
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="squash-message">{t('squash.message')}</label>
