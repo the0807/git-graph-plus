@@ -267,3 +267,15 @@ export interface MultiCommitFileCommit {
   commit: string;
   oldPath?: string;
 }
+
+/** A set of commits an operation would move, for a modal to list:
+ *  - `between`: `from..to` (what a merge of `to` brings in with from=HEAD,
+ *    what a push sends to an existing remote branch, what a reset drops);
+ *  - `notOnRemote`: commits of `to` no ref of `remote` has (a push that
+ *    creates the remote branch);
+ *  - `rebase`: what `git rebase onto` replays of `branch` (no merges, and no
+ *    commit whose change `onto` already has). */
+export type CommitRange =
+  | { kind: 'between'; from: string; to: string }
+  | { kind: 'notOnRemote'; remote: string; to: string }
+  | { kind: 'rebase'; onto: string; branch: string };

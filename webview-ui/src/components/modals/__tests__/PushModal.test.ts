@@ -276,3 +276,29 @@ describe('PushModal — renamed branch (#97)', () => {
     expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'origin', toUpstream: true });
   });
 });
+
+function rangeRequests() {
+  return globalThis.__postedMessages.map(m => m.data as { type: string; payload: { range: unknown } })
+    .filter(m => m.type === 'getCommitRange').map(m => m.payload.range);
+}
+
+describe('PushModal — commits to push', () => {
+  it('lists what the upstream lacks, up to the pushed commit', async () => {
+    render(PushModal, { ...baseProps, remoteBranches: ['origin/main'] });
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'origin/main', to: 'HEAD' });
+    const commit = { hash: 'c0ffee1234', abbreviatedHash: 'c0ffee1', subject: 'second' };
+    render(PushModal, { ...baseProps, remoteBranches: ['origin/main'], commit });
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'origin/main', to: 'c0ffee1234' });
+  });
+
+  it('lists what no ref of the remote has when the push creates the branch, and follows the chosen remote', async () => {
+    const { container } = render(PushModal, {
+      ...baseProps, remotes: [{ name: 'origin' }, { name: 'gitlab' }], remoteBranches: ['origin/main'],
+    });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    const option = Array.from(container.querySelectorAll<HTMLElement>('.color-select-option'))
+      .find(o => (o.textContent ?? '').trim().startsWith('gitlab'));
+    await fireEvent.click(option!);
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'notOnRemote', remote: 'gitlab', to: 'HEAD' });
+  });
+});

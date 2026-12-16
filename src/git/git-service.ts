@@ -16,7 +16,7 @@ import { GitBisect } from './git-bisect';
 import { ConflictPredictor } from './conflict-predictor';
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction } from './types';
+import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, CommitRange } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { hasControlChars } from './control-chars';
 import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
@@ -1316,14 +1316,32 @@ export class GitService {
     return this.predictor.predictCherryPick(commits);
   }
 
-  /** The commits a merge of `source` into HEAD brings in (`HEAD..source`),
-   *  newest first, at most `limit`; `total` counts them all. */
-  async mergeCommits(source: string, limit = 200): Promise<{ commits: Commit[]; total: number }> {
-    this.assertSafeRef(source, 'log');
-    const range = `HEAD..${source}`;
+  /** The commits in `range`, newest first, at most `limit`; `total` counts
+   *  them all. */
+  async commitRange(range: CommitRange, limit = 200): Promise<{ commits: Commit[]; total: number }> {
+    let revs: string[];
+    switch (range.kind) {
+      case 'between':
+        this.assertSafeRef(range.from, 'log');
+        this.assertSafeRef(range.to, 'log');
+        revs = [`${range.from}..${range.to}`];
+        break;
+      case 'notOnRemote':
+        this.assertSafeRef(range.remote, 'log');
+        this.assertSafeRef(range.to, 'log');
+        revs = [range.to, '--not', `--remotes=${range.remote}`];
+        break;
+      case 'rebase':
+        this.assertSafeRef(range.onto, 'log');
+        this.assertSafeRef(range.branch, 'log');
+        // The same list predictRebase replays: git rebase drops merges and
+        // commits whose patch is already upstream.
+        revs = ['--no-merges', '--cherry-pick', '--right-only', `${range.onto}...${range.branch}`];
+        break;
+    }
     const [raw, count, remoteNames] = await Promise.all([
-      this.exec(['log', `--format=${GitService.BASE_LOG_FORMAT}`, '--decorate=full', '--topo-order', `--max-count=${limit}`, range, '--']),
-      this.exec(['rev-list', '--count', range, '--']),
+      this.exec(['log', `--format=${GitService.BASE_LOG_FORMAT}`, '--decorate=full', '--topo-order', `--max-count=${limit}`, ...revs, '--']),
+      this.exec(['rev-list', '--count', ...revs, '--']),
       this.getRemoteNames(),
     ]);
     return { commits: parseLog(raw, remoteNames), total: parseInt(count.trim(), 10) || 0 };

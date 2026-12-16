@@ -126,3 +126,15 @@ describe('ResetModal', () => {
     });
   });
 });
+
+function rangeRequests() {
+  return globalThis.__postedMessages.map(m => m.data as { type: string; payload: { range: unknown } })
+    .filter(m => m.type === 'getCommitRange').map(m => m.payload.range);
+}
+
+describe('ResetModal — commits leaving the branch', () => {
+  it('lists the branch\'s commits the target does not have', () => {
+    render(ResetModal, baseProps);
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'abcdef1234567890', to: 'HEAD' });
+  });
+});

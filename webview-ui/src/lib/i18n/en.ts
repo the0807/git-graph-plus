@@ -363,6 +363,8 @@ export const en = {
   // Push modal (inline)
   'push.desc': 'Push local commits to the remote repository.',
   'push.descUpToCommit': 'Push commits up to {commit} to the remote. Later commits stay local.',
+  'push.commits': 'Commits to push',
+  'push.noCommits': 'Nothing to push: the target already has every commit.',
 
   // Pull modal
   'pull.title': 'Pull',
@@ -422,7 +424,8 @@ export const en = {
   'merge.deleteSource': 'Delete \'{branch}\' after merging',
   'merge.deleteSourceWarning': 'The <span class="modal-emph modal-emph--danger">local</span> branch will be deleted after merging. The remote is not affected.',
   'merge.merge': 'Merge',
-  'merge.moreCommits': '...and {count} more commits',
+  'merge.commits': 'Commits to merge',
+  'merge.noCommits': 'Nothing to merge: the current branch already has every commit.',
 
   'rebase.checkingConflicts': 'Checking for rebase conflicts',
   'rebase.conflictWarning': 'Rebase conflict in {count} file(s)',
@@ -433,6 +436,7 @@ export const en = {
   'rebaseBranch.title': 'Rebase Branch',
   'rebaseBranch.desc': 'Rebase the current branch onto the selected branch. This will rewrite commit history.',
   'rebaseBranch.rebase': 'Rebase',
+  'rebaseBranch.commits': 'Commits to rebase',
   'rebase.autostash': 'Stash and reapply local changes (tracked only)',
   'rebase.pushAfter': 'Push the branch after a successful rebase',
   'rebase.pushAfterWarning': 'Force-pushes and <span class="modal-emph modal-emph--danger">overwrites the remote branch</span>. --force-with-lease aborts if the remote has commits you haven\'t fetched, but coordinate with anyone sharing this branch.',
@@ -447,6 +451,7 @@ export const en = {
   'reset.hardWarning': 'All uncommitted changes will be <span class="modal-emph modal-emph--danger">permanently lost</span>.',
   'reset.lostCommitsWarning': "'{branch}' has {count} commit(s) that are not in this commit's history. They will leave the branch and can only be recovered from the reflog.",
   'reset.resetBtn': 'Reset',
+  'reset.commits': 'Commits leaving the branch',
 
   // Delete branch confirmation
   'deleteBranch.title': 'Delete Branch',
@@ -551,6 +556,7 @@ export const en = {
   'imageDiff.onionSkin': 'Onion Skin',
   'common.dismiss': 'Dismiss',
   'common.error': 'Error',
+  'common.moreCommits': '...and {count} more commits',
 
   // Git Flow
   'flow.newBranch': 'New Branch',

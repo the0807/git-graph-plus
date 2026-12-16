@@ -365,6 +365,8 @@ export const zh: Record<I18nKey, string> = {
   // Push modal (inline)
   'push.desc': '将本地 commit push 到远程仓库。',
   'push.descUpToCommit': '仅将截至 {commit} 的 commit push 到远程仓库，之后的 commit 保留在本地。',
+  'push.commits': '将 push 的 commit',
+  'push.noCommits': '没有需要 push 的 commit：目标已包含所有 commit。',
 
   // Pull modal
   'pull.title': 'Pull',
@@ -424,7 +426,8 @@ export const zh: Record<I18nKey, string> = {
   'merge.deleteSource': "Merge 后删除 '{branch}'",
   'merge.deleteSourceWarning': 'Merge 后将删除<span class="modal-emph modal-emph--danger">本地</span>分支。远程不受影响。',
   'merge.merge': 'Merge',
-  'merge.moreCommits': '……另有 {count} 个 commit',
+  'merge.commits': '将 merge 的 commit',
+  'merge.noCommits': '没有需要 merge 的 commit：当前分支已包含所有 commit。',
 
   'rebase.checkingConflicts': '正在检查 Rebase 冲突',
   'rebase.conflictWarning': 'Rebase 冲突 {count} 个文件',
@@ -435,6 +438,7 @@ export const zh: Record<I18nKey, string> = {
   'rebaseBranch.title': 'Rebase 分支',
   'rebaseBranch.desc': '将当前分支 rebase 到选定的分支上。这将重写 commit 历史。',
   'rebaseBranch.rebase': 'Rebase',
+  'rebaseBranch.commits': '将 rebase 的 commit',
   'rebase.autostash': 'Stash 并重新应用本地更改（仅跟踪文件）',
   'rebase.pushAfter': 'Rebase 成功后 push 分支',
   'rebase.pushAfterWarning': '将以 force push <span class="modal-emph modal-emph--danger">覆盖远程分支</span>。使用 --force-with-lease，若远程有你尚未 fetch 的 commit 则会中止，但若有人共用此分支，请先与其协调。',
@@ -449,6 +453,7 @@ export const zh: Record<I18nKey, string> = {
   'reset.hardWarning': '所有未 commit 的更改将<span class="modal-emph modal-emph--danger">永久丢失</span>。',
   'reset.lostCommitsWarning': "'{branch}' 中有 {count} 个 commit 不在此 commit 的历史中。它们将从分支中移除，只能通过 reflog 找回。",
   'reset.resetBtn': 'Reset',
+  'reset.commits': '将离开分支的 commit',
 
   // Delete branch confirmation
   'deleteBranch.title': '删除分支',
@@ -553,6 +558,7 @@ export const zh: Record<I18nKey, string> = {
   'imageDiff.onionSkin': '洋葱皮',
   'common.dismiss': '忽略',
   'common.error': '错误',
+  'common.moreCommits': '……另有 {count} 个 commit',
 
   // Git Flow
   'flow.newBranch': '新建分支',

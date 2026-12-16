@@ -86,19 +86,43 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(ours).toBe(readFileSync(join(repo.path, '.git', 'SQUASH_MSG'), 'utf8'));
     });
 
-    it('mergeCommits lists what a merge brings in, newest first, with the total', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'a\n' });
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
-      commit(repo.path, 'topic 2', { 'c.txt': 'c\n' });
-      commit(repo.path, 'topic 3', { 'd.txt': 'd\n' });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main only', { 'e.txt': 'e\n' });
+    describe('commitRange', () => {
+      beforeEach(() => {
+        commit(repo.path, 'init', { 'a.txt': 'a\n' });
+        runGit(repo.path, ['checkout', '-b', 'topic']);
+        commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
+        commit(repo.path, 'topic 2', { 'c.txt': 'c\n' });
+        commit(repo.path, 'topic 3', { 'd.txt': 'd\n' });
+        runGit(repo.path, ['checkout', 'main']);
+        commit(repo.path, 'main only', { 'e.txt': 'e\n' });
+      });
 
-      const { commits, total } = await svc.mergeCommits('topic', 2);
-      expect(commits.map(c => c.subject)).toEqual(['topic 3', 'topic 2']);
-      expect(total).toBe(3);
-      await expect(svc.mergeCommits('--all')).rejects.toThrow();
+      it('between: what a merge brings in, newest first, capped, with the total', async () => {
+        const { commits, total } = await svc.commitRange({ kind: 'between', from: 'HEAD', to: 'topic' }, 2);
+        expect(commits.map(c => c.subject)).toEqual(['topic 3', 'topic 2']);
+        expect(total).toBe(3);
+        await expect(svc.commitRange({ kind: 'between', from: 'HEAD', to: '--all' })).rejects.toThrow();
+      });
+
+      it('notOnRemote: the commits no ref of the remote has', async () => {
+        runGit(repo.path, ['update-ref', 'refs/remotes/fork/old', 'topic~2']);
+        runGit(repo.path, ['update-ref', 'refs/remotes/other/all', 'topic']);
+        const { commits, total } = await svc.commitRange({ kind: 'notOnRemote', remote: 'fork', to: 'topic' });
+        expect(commits.map(c => c.subject)).toEqual(['topic 3', 'topic 2']);
+        expect(total).toBe(2);
+      });
+
+      it('rebase: what git rebase replays, without merges or changes onto already has', async () => {
+        runGit(repo.path, ['cherry-pick', runGit(repo.path, ['rev-parse', 'topic~1']).trim()]);
+        runGit(repo.path, ['checkout', '-b', 'side', 'topic']);
+        commit(repo.path, 'side 1', { 'g.txt': 'g\n' });
+        runGit(repo.path, ['checkout', 'topic']);
+        commit(repo.path, 'topic 4', { 'f.txt': 'f\n' });
+        runGit(repo.path, ['merge', '--no-ff', '--no-edit', 'side']);
+        const { commits, total } = await svc.commitRange({ kind: 'rebase', onto: 'main', branch: 'topic' });
+        expect(commits.map(c => c.subject).sort()).toEqual(['side 1', 'topic 1', 'topic 3', 'topic 4']);
+        expect(total).toBe(4);
+      });
     });
 
     it('squash merge collapses the branch into a single non-merge commit', async () => {

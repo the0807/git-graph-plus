@@ -16,14 +16,17 @@ export const branchesHandlers = {
     ctx.post({ type: 'resetImpact', payload: { requestId: message.payload.requestId, ...impact } });
   },
 
-  getMergeCommits: async (ctx, message) => {
-    // Best effort: on failure the modal shows no list and squash falls back
-    // to git's own message.
-    const { source, requestId } = message.payload;
-    const result = await Promise.all([ctx.gitService.mergeCommits(source), ctx.gitService.squashMergeMessage(source)])
-      .then(([list, squashMessage]) => ({ ...list, squashMessage }))
-      .catch(() => ({ commits: [], total: 0, squashMessage: '' }));
-    ctx.post({ type: 'mergeCommitsData', payload: { requestId, ...result } });
+  getCommitRange: async (ctx, message) => {
+    // Best effort: on failure the modal simply lists nothing.
+    const result = await ctx.gitService.commitRange(message.payload.range)
+      .catch(() => ({ commits: [], total: 0 }));
+    ctx.post({ type: 'commitRangeData', payload: { requestId: message.payload.requestId, ...result } });
+  },
+
+  getSquashMergeMessage: async (ctx, message) => {
+    // Best effort: on failure the squash commits with git's own message.
+    const msg = await ctx.gitService.squashMergeMessage(message.payload.source).catch(() => '');
+    ctx.post({ type: 'squashMergeMessageData', payload: { requestId: message.payload.requestId, message: msg } });
   },
 
   checkDirty: async (ctx, message) => {

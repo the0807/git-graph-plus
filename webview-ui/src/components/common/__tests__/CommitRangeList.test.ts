@@ -1,0 +1,71 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import CommitRangeList from '../CommitRangeList.svelte';
+import { i18n } from '../../../lib/i18n/index.svelte';
+import type { CommitRange } from '../../../lib/types';
+
+beforeEach(() => { i18n.setLocale('en'); });
+
+function requests() {
+  return globalThis.__postedMessages.map(m => m.data as { type: string; payload: { range: CommitRange; requestId: string } })
+    .filter(m => m.type === 'getCommitRange');
+}
+
+async function reply(requestId: string, subjects: string[], total = subjects.length) {
+  const who = { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' };
+  const commits = subjects.map((subject, i) => ({
+    hash: `${i}`.repeat(8), abbreviatedHash: `${i}`.repeat(7), subject, body: '', parents: ['p'], refs: [], author: who, committer: who,
+  }));
+  window.dispatchEvent(new MessageEvent('message', { data: { type: 'commitRangeData', payload: { requestId, commits, total } } }));
+  await tick();
+}
+
+const between: CommitRange = { kind: 'between', from: 'HEAD', to: 'topic' };
+
+describe('CommitRangeList', () => {
+  it('asks for the range, then lists it under its label with a count of the rest', async () => {
+    const onLoad = vi.fn();
+    const { container } = render(CommitRangeList, { range: between, label: 'Commits to merge', onLoad });
+    expect(container.querySelector('.spinner')).not.toBeNull();
+    const [req] = requests();
+    expect(req.payload.range).toEqual(between);
+
+    await reply(req.payload.requestId, ['second', 'first'], 5);
+    expect(container.textContent).toContain('Commits to merge');
+    expect(Array.from(container.querySelectorAll('.commit-list-subject')).map(e => e.textContent)).toEqual(['second', 'first']);
+    expect(container.textContent).toContain('and 3 more commits');
+    expect(onLoad).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ subject: 'first' })]));
+  });
+
+  it('shows the empty text only when given one', async () => {
+    const withText = render(CommitRangeList, { range: between, label: 'L', emptyText: 'Nothing to merge' });
+    await reply(requests().at(-1)!.payload.requestId, []);
+    expect(withText.container.textContent).toContain('Nothing to merge');
+    withText.unmount();
+
+    const without = render(CommitRangeList, { range: between, label: 'L' });
+    await reply(requests().at(-1)!.payload.requestId, []);
+    expect(without.container.textContent?.trim()).toBe('');
+  });
+
+  it('asks again when the range changes, and ignores the answer to the old one', async () => {
+    const { container, rerender } = render(CommitRangeList, { range: between, label: 'L' });
+    const first = requests().at(-1)!.payload.requestId;
+    await rerender({ range: { kind: 'notOnRemote', remote: 'fork', to: 'HEAD' }, label: 'L' });
+    await tick();
+    const second = requests().at(-1)!;
+    expect(second.payload.range).toEqual({ kind: 'notOnRemote', remote: 'fork', to: 'HEAD' });
+    await reply(first, ['stale']);
+    expect(container.textContent).not.toContain('stale');
+    await reply(second.payload.requestId, ['fresh']);
+    expect(container.textContent).toContain('fresh');
+  });
+
+  it('lists nothing and asks nothing without a range', () => {
+    const before = requests().length;
+    const { container } = render(CommitRangeList, { range: null, label: 'L' });
+    expect(requests()).toHaveLength(before);
+    expect(container.textContent?.trim()).toBe('');
+  });
+});

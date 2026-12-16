@@ -365,6 +365,8 @@ export const ko: Record<I18nKey, string> = {
   // Push modal (inline)
   'push.desc': '로컬 commit을 리모트 저장소에 push합니다.',
   'push.descUpToCommit': '{commit}까지의 commit만 리모트에 push합니다. 이후 commit은 로컬에 남습니다.',
+  'push.commits': 'Push될 commit',
+  'push.noCommits': 'Push할 commit이 없습니다. 대상에 이미 모두 있습니다.',
 
   // Pull modal
   'pull.title': 'Pull',
@@ -424,7 +426,8 @@ export const ko: Record<I18nKey, string> = {
   'merge.deleteSource': 'Merge 후 \'{branch}\' 삭제',
   'merge.deleteSourceWarning': 'Merge 후 <span class="modal-emph modal-emph--danger">로컬</span> 브랜치가 삭제됩니다. 리모트는 영향받지 않습니다.',
   'merge.merge': 'Merge',
-  'merge.moreCommits': '...외 {count}개 commit',
+  'merge.commits': 'Merge될 commit',
+  'merge.noCommits': 'Merge할 commit이 없습니다. 현재 브랜치에 이미 모두 있습니다.',
 
   'rebase.checkingConflicts': 'Rebase 충돌 확인 중',
   'rebase.conflictWarning': 'Rebase 시 충돌 발생({count}개)',
@@ -435,6 +438,7 @@ export const ko: Record<I18nKey, string> = {
   'rebaseBranch.title': 'Rebase Branch',
   'rebaseBranch.desc': '현재 브랜치를 선택한 브랜치 위에 rebase합니다. Commit 히스토리가 재작성됩니다.',
   'rebaseBranch.rebase': 'Rebase',
+  'rebaseBranch.commits': 'Rebase될 commit',
   'rebase.autostash': '로컬 변경 사항 Stash 후 다시 적용 (tracked only)',
   'rebase.pushAfter': 'Rebase 성공 후 브랜치 push',
   'rebase.pushAfterWarning': 'force push로 <span class="modal-emph modal-emph--danger">원격 브랜치를 덮어씁니다</span>. --force-with-lease라 fetch하지 않은 커밋이 원격에 있으면 중단되지만, 이 브랜치를 함께 쓰는 사람이 있다면 먼저 확인하세요.',
@@ -449,6 +453,7 @@ export const ko: Record<I18nKey, string> = {
   'reset.hardWarning': '커밋되지 않은 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 손실</span>됩니다.',
   'reset.lostCommitsWarning': "'{branch}'에는 이 commit의 히스토리에 없는 commit이 {count}개 있습니다. 이 commit들은 브랜치에서 빠지며 reflog로만 되찾을 수 있습니다.",
   'reset.resetBtn': 'Reset',
+  'reset.commits': '브랜치에서 빠지는 commit',
 
   // Delete branch confirmation
   'deleteBranch.title': '브랜치 삭제',
@@ -553,6 +558,7 @@ export const ko: Record<I18nKey, string> = {
   'imageDiff.onionSkin': '겹쳐 보기',
   'common.dismiss': '닫기',
   'common.error': '오류',
+  'common.moreCommits': '...외 {count}개 commit',
 
   // Git Flow
   'flow.newBranch': '새 브랜치 생성',

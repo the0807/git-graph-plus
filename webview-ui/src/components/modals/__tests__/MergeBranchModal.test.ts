@@ -150,36 +150,30 @@ describe('MergeBranchModal', () => {
   });
 });
 
-/** Answer the modal's getMergeCommits request with `commits` (newest first). */
-async function replyMergeCommits(commits: Array<{ hash: string; subject: string }>, total = commits.length, squashMessage = '') {
+/** Answer the latest request of `type` with `payload` (plus its requestId). */
+async function reply(requestType: string, replyType: string, payload: Record<string, unknown>) {
   const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } })
-    .find(m => m.type === 'getMergeCommits')!;
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'mergeCommitsData', payload: {
-    requestId: req.payload.requestId,
-    total,
-    squashMessage,
-    commits: commits.map(c => ({
-      hash: c.hash, abbreviatedHash: c.hash.slice(0, 7), subject: c.subject, body: '',
-      parents: ['p'], refs: [],
-      author: { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' },
-      committer: { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' },
-    })),
-  } } }));
+    .filter(m => m.type === requestType).at(-1)!;
+  window.dispatchEvent(new MessageEvent('message', { data: { type: replyType, payload: { requestId: req.payload.requestId, ...payload } } }));
   await tick();
 }
 
-describe('MergeBranchModal commit list', () => {
-  it('lists the commits the merge brings in, with a count of the rest', async () => {
+function commitOf(hash: string, subject: string) {
+  const who = { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' };
+  return { hash, abbreviatedHash: hash.slice(0, 7), subject, body: '', parents: ['p'], refs: [], author: who, committer: who };
+}
+
+describe('MergeBranchModal commit list and squash message', () => {
+  it('lists what merging the source into HEAD brings in', async () => {
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
     });
-    const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { source: string } })
-      .find(m => m.type === 'getMergeCommits');
-    expect(req!.payload.source).toBe('feature/x');
-    await replyMergeCommits([{ hash: 'bbbbbbbb', subject: 'second' }, { hash: 'aaaaaaaa', subject: 'first' }], 5);
-    const rows = Array.from(container.querySelectorAll('.commit-list-subject')).map(e => e.textContent);
-    expect(rows).toEqual(['second', 'first']);
-    expect(container.textContent).toContain('and 3 more commits');
+    const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { range: unknown } })
+      .find(m => m.type === 'getCommitRange');
+    expect(req!.payload.range).toEqual({ kind: 'between', from: 'HEAD', to: 'feature/x' });
+    await reply('getCommitRange', 'commitRangeData', { commits: [commitOf('aaaaaaaa', 'first')], total: 1 });
+    expect(container.textContent).toContain('Commits to merge');
+    expect(container.querySelector('.commit-list-subject')!.textContent).toBe('first');
   });
 
   it('squash edits the commit message, seeded with git\'s SQUASH_MSG, and sends it', async () => {
@@ -188,9 +182,10 @@ describe('MergeBranchModal commit list', () => {
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
     });
-    expect(container.querySelector('textarea')).toBeNull();
     const gitMessage = 'Squashed commit of the following:\n\ncommit aaaaaaaa\n\n    first\n';
-    await replyMergeCommits([{ hash: 'aaaaaaaa', subject: 'first' }], 1, gitMessage);
+    await reply('getSquashMergeMessage', 'squashMergeMessageData', { message: gitMessage });
+    expect(container.querySelector('textarea')).toBeNull(); // the list hasn't said there is anything to squash yet
+    await reply('getCommitRange', 'commitRangeData', { commits: [commitOf('aaaaaaaa', 'first')], total: 1 });
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
     expect(textarea.value).toBe(gitMessage);
 
@@ -201,12 +196,13 @@ describe('MergeBranchModal commit list', () => {
     expect(onMerge).toHaveBeenCalledWith(expect.objectContaining({ squash: true, message: 'Add feature x' }));
   });
 
-  it('a plain merge sends no message', async () => {
+  it('says there is nothing to merge, and a plain merge sends no message', async () => {
     const onMerge = vi.fn();
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
     });
-    await replyMergeCommits([{ hash: 'aaaaaaaa', subject: 'first' }]);
+    await reply('getCommitRange', 'commitRangeData', { commits: [], total: 0 });
+    expect(container.textContent).toContain('Nothing to merge');
     expect(container.querySelector('textarea')).toBeNull();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onMerge.mock.calls[0][0].message).toBeUndefined();

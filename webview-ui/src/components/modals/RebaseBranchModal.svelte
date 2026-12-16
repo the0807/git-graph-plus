@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
+  import CommitRangeList from '../common/CommitRangeList.svelte';
   import ConflictStatus from './ConflictStatus.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -28,13 +29,14 @@
   });
 </script>
 
-<Modal title={t('rebaseBranch.title')} {onClose}>
+<Modal title={t('rebaseBranch.title')} {onClose} wide>
   <p class="modal-desc">{t('rebaseBranch.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={shortenRef(branch)} class="modal-pill modal-pill--source"><i class="codicon {isCommitHash(branch) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(branch)}</span></span>
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={shortenRef(onto)} class="modal-pill modal-pill--target"><i class="codicon {isCommitHash(onto) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(onto)}</span></span>
   </div>
+  <CommitRangeList range={{ kind: 'rebase', onto, branch: 'HEAD' }} label={t('rebaseBranch.commits')} emptyText={t('rebase.noCommits')} />
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={autostash} />

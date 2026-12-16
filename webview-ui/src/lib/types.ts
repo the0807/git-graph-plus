@@ -34,4 +34,5 @@ export type {
   FlowBranches,
   FlowType,
   ConflictPrediction,
+  CommitRange,
 } from '../../../src/git/types';

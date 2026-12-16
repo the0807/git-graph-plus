@@ -4,6 +4,7 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
+  import CommitRangeList from '../common/CommitRangeList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -44,7 +45,7 @@
   });
 </script>
 
-<Modal title={t('reset.modalTitle')} {onClose} wide={!!commitItem}>
+<Modal title={t('reset.modalTitle')} {onClose} wide>
   <p class="modal-desc">{t('reset.desc')}</p>
   <div class="modal-context-card">
     {#if branchName}
@@ -54,6 +55,9 @@
     <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(hash)}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+  <!-- The branch's commits the target doesn't have: they leave the branch
+       (and, when the target is outside its history, survive only in the reflog). -->
+  <CommitRangeList range={{ kind: 'between', from: hash, to: 'HEAD' }} label={t('reset.commits')} />
   <div class="modal-form-group">
     <div class="modal-field-label">{t('reset.resetType')}</div>
     <ColorSelect

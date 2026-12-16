@@ -2,8 +2,8 @@
   import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
-  import CommitList from '../common/CommitList.svelte';
-  import { commitListItem } from '../../lib/utils/commit-list-item';
+  import CommitRangeList from '../common/CommitRangeList.svelte';
+  import type { CommitRange } from '../../lib/types';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -74,9 +74,19 @@
   }
 
   const target = $derived(targetParts(selectedRemote));
+
+  // What this push sends: the commits up to the pushed one that the target
+  // branch lacks, or, for a new remote branch, that no ref of the remote has.
+  const pushRange = $derived.by((): CommitRange | null => {
+    if (!selectedRemote) return null;
+    const to = commit?.hash ?? 'HEAD';
+    return remoteBranches.includes(target.path)
+      ? { kind: 'between', from: target.path, to }
+      : { kind: 'notOnRemote', remote: selectedRemote, to };
+  });
 </script>
 
-<Modal title={t('push.title')} {onClose} wide={!!commit}>
+<Modal title={t('push.title')} {onClose} wide>
   <p class="modal-desc">{commit ? t('push.descUpToCommit', { commit: commit.abbreviatedHash }) : t('push.desc')}</p>
   <div class="modal-context-card">
     {#if commit}
@@ -87,10 +97,7 @@
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text" use:fitPath={target.path}></span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
-  {#if commit}
-    {@const commitItem = commitListItem(commit.hash)}
-    <CommitList commits={[commitItem ?? { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject }]} />
-  {/if}
+  <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} />
   {#if remotes.length > 1}
     <div class="modal-form-group">
       <div class="modal-field-label">{t('push.remote')}</div>

@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import CommitList from '../common/CommitList.svelte';
+  import CommitRangeList from '../common/CommitRangeList.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
-  import type { Commit } from '../../lib/types';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
@@ -21,7 +20,7 @@
   }
 
   let { source, target, canDeleteSource = false, onClose, onMerge }: Props = $props();
-  const MERGE_COMMITS_TIMEOUT_MS = 30_000;
+  const SQUASH_MESSAGE_TIMEOUT_MS = 30_000;
   let mergeMode = $state<'default' | 'no-ff' | 'squash'>(defaultsStore.current.merge.mode);
   let pushAfter = $state(defaultsStore.current.merge.pushAfter);
   let deleteSource = $state(defaultsStore.current.merge.deleteSource);
@@ -29,24 +28,21 @@
 
   let conflictPrediction = $state<ConflictPrediction | null>(null);
 
-  // The commits the merge brings in (HEAD..source, newest first); null while loading.
-  let incoming = $state<{ commits: Commit[]; total: number } | null>(null);
-  // The squash commit's message, seeded with git's own SQUASH_MSG once the
-  // list arrives; the user's edits stay.
-  let squashMessage = $state('');
+  // Whether the merge brings in any commit (HEAD..source); null while loading.
+  let hasIncoming = $state<boolean | null>(null);
+  // The squash commit's message, seeded with git's own SQUASH_MSG; the user's
+  // edits stay. Null until it arrives (or when it couldn't be read: the
+  // squash then commits with git's own message).
+  let squashMessage = $state<string | null>(null);
   const squash = $derived(mergeMode === 'squash');
-  const showSquashMessage = $derived(squash && !!incoming && incoming.commits.length > 0);
-  const canMerge = $derived(!showSquashMessage || squashMessage.trim().length > 0);
+  const showSquashMessage = $derived(squash && hasIncoming === true && squashMessage !== null);
+  const canMerge = $derived(!showSquashMessage || (squashMessage ?? '').trim().length > 0);
 
   onMount(() => {
     mergeBtn?.focus();
-    const req = requestFromHost('mergeCommitsData', requestId => ({ type: 'getMergeCommits', payload: { source, requestId } }), MERGE_COMMITS_TIMEOUT_MS);
-    req.promise.then(({ commits, total, squashMessage: gitMessage }) => {
-      incoming = { commits, total };
-      squashMessage = gitMessage;
-    }, () => {
-      // Timed out: no list, and a squash commits with git's own message.
-      incoming = { commits: [], total: 0 };
+    const req = requestFromHost('squashMergeMessageData', requestId => ({ type: 'getSquashMergeMessage', payload: { source, requestId } }), SQUASH_MESSAGE_TIMEOUT_MS);
+    req.promise.then(({ message }) => { if (message) squashMessage = message; }, () => {
+      // Timed out: a squash commits with git's own message.
     });
     const stopPrediction = predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: target, theirs: source, requestId } }), p => { conflictPrediction = p; });
     return () => { req.cancel(); stopPrediction(); };
@@ -56,7 +52,7 @@
     if (!canMerge) return;
     onMerge({
       noFf: mergeMode === 'no-ff', ffOnly: false, squash,
-      message: showSquashMessage ? squashMessage : undefined,
+      message: showSquashMessage ? squashMessage ?? undefined : undefined,
       pushAfter, deleteSource: canDeleteSource && deleteSource,
     });
   }
@@ -69,16 +65,12 @@
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={shortenRef(target)} class="modal-pill modal-pill--target"><i class="codicon {isCommitHash(target) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(target)}</span></span>
   </div>
-  {#if incoming === null}
-    <p class="modal-desc merge-loading"><span class="spinner"></span>{t('squash.loading')}</p>
-  {:else if incoming.commits.length > 0}
-    <CommitList commits={incoming.commits.map(c => ({
-      hash: c.hash, abbreviatedHash: c.abbreviatedHash, subject: c.subject, author: c.author.name, date: c.author.date,
-    }))} />
-    {#if incoming.total > incoming.commits.length}
-      <p class="modal-desc">{t('merge.moreCommits', { count: String(incoming.total - incoming.commits.length) })}</p>
-    {/if}
-  {/if}
+  <CommitRangeList
+    range={{ kind: 'between', from: 'HEAD', to: source }}
+    label={t('merge.commits')}
+    emptyText={t('merge.noCommits')}
+    onLoad={commits => { hasIncoming = commits.length > 0; }}
+  />
   <div class="modal-form-group">
     <span class="modal-field-label">{t('merge.mergeType')}</span>
     <ColorSelect
@@ -94,7 +86,7 @@
   {#if showSquashMessage}
     <div class="modal-form-group">
       <label class="modal-field-label" for="merge-squash-message">{t('squash.message')}</label>
-      <textarea id="merge-squash-message" class="modal-input merge-squash-textarea" rows="8" bind:value={squashMessage}></textarea>
+      <textarea id="merge-squash-message" class="modal-input merge-squash-textarea" rows="8" bind:value={() => squashMessage ?? '', v => { squashMessage = v; }}></textarea>
     </div>
   {/if}
   <div class="modal-form-group">
@@ -123,12 +115,6 @@
 </Modal>
 
 <style>
-  .merge-loading {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
   .merge-squash-textarea {
     width: 100%;
     min-height: 9em;

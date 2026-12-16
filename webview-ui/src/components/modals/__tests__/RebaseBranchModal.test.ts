@@ -83,3 +83,15 @@ describe('RebaseBranchModal', () => {
     expect(checkboxes[1]!.checked).toBe(true);  // pushAfter
   });
 });
+
+function rangeRequests() {
+  return globalThis.__postedMessages.map(m => m.data as { type: string; payload: { range: unknown } })
+    .filter(m => m.type === 'getCommitRange').map(m => m.payload.range);
+}
+
+describe('RebaseBranchModal — commits to rebase', () => {
+  it('lists what git rebase would replay of HEAD onto the target', () => {
+    render(RebaseBranchModal, { branch: 'topic', onto: 'main', onClose: vi.fn(), onRebase: vi.fn() });
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'rebase', onto: 'main', branch: 'HEAD' });
+  });
+});
