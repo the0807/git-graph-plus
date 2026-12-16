@@ -32,7 +32,9 @@ import { aggregateStats, type RepoStats } from './git-stats';
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
-/** A conflict prediction git could not make (see ConflictPrediction.unknown). */
+/** Largest image the diff view loads, from git or the working tree. */
+export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
+const IMAGE_TIMEOUT_MS = 30_000;
 
 /** Oldest git trusted to write commit-graph files. 2.36 fixed how generation
  *  number v2 data was handled, and 2.37.2 fixed upgrading generation data from
@@ -543,13 +545,14 @@ export class GitService {
    *   {@link decodeContent} so non-UTF-8 files honour the fallback encoding.
    * - `binary`: latin1, one char per byte, for patches that are fed back to
    *   git and must round-trip byte-exact whatever the file's encoding.
+   * - `base64`: the raw bytes base64-encoded (images for the webview).
    */
   private exec(args: string[], options?: {
     stdin?: string | Buffer;
     timeout?: number;
     silent?: boolean;
     maxBufferBytes?: number;
-    decode?: 'utf8' | 'content' | 'binary';
+    decode?: 'utf8' | 'content' | 'binary' | 'base64';
     /** Extra environment for this command only, on top of spawnEnv(). */
     env?: Record<string, string>;
   }): Promise<string> {
@@ -656,7 +659,7 @@ export class GitService {
           try {
             const stdout = options?.decode === 'content'
               ? decodeContent(stdoutBuf, this.fallbackEncoding)
-              : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : 'utf8');
+              : stdoutBuf.toString(options?.decode === 'binary' ? 'latin1' : options?.decode === 'base64' ? 'base64' : 'utf8');
             if (code === 0) {
               resolve(stdout);
             } else {
@@ -679,11 +682,6 @@ export class GitService {
   }
 
   /**
-   * Splice each stash in as its own row directly above its base commit, with
-   * the stash badge as its only ref. Stashes whose base isn't in `commits`
-   * are left out (#52). Mutates `commits`.
-   */
-  /**
    * The stash commits, read alongside the main log rather than after it. Their
    * refs are replaced by a stash badge, so no remote names are needed to parse them.
    */
@@ -698,6 +696,11 @@ export class GitService {
     }
   }
 
+  /**
+   * Splice each stash in as its own row directly above its base commit, with
+   * the stash badge as its only ref. Stashes whose base isn't in `commits`
+   * are left out (#52). Mutates `commits`.
+   */
   private insertStashRows(commits: Commit[], stashes: StashEntry[], stashCommits: Commit[]): void {
     if (stashCommits.length === 0) return;
     const stashMap = new Map(stashes.map(s => [s.hash, s]));
@@ -2371,47 +2374,13 @@ export class GitService {
 
   async getImageBase64(ref: string, filePath: string): Promise<string> {
     this.assertSafeRef(ref, 'show');
-    if (typeof filePath !== 'string' || filePath.length === 0) {
-      throw new GitError('Invalid filePath for show', null, []);
-    }
-    // Reject absolute paths and any segment equal to '..' to keep reads within the repo tree.
-    if (filePath.startsWith('/') || filePath.split(/[\\/]/).includes('..')) {
-      throw new GitError(`Unsafe filePath: ${filePath}`, null, []);
-    }
-    const MAX_IMAGE_SIZE = 50 * 1024 * 1024; // 50MB limit
-    return new Promise((resolve, reject) => {
-      const proc = spawn(getGitBinaryPath(), ['show', `${ref}:${filePath}`], {
-        cwd: this.repoPath,
-        env: this.spawnEnv(),
-      });
-
-      const timer = setTimeout(() => { proc.kill('SIGTERM'); reject(new GitError('Image load timed out', null, ['show'])); }, 30000);
-      const chunks: Buffer[] = [];
-      let totalSize = 0;
-      proc.stdout.on('data', (data: Buffer) => {
-        totalSize += data.length;
-        if (totalSize > MAX_IMAGE_SIZE) { proc.kill('SIGTERM'); return; }
-        chunks.push(data);
-      });
-
-      let stderr = '';
-      proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
-
-      proc.on('close', (code) => {
-        clearTimeout(timer);
-        if (totalSize > MAX_IMAGE_SIZE) {
-          reject(new GitError('Image file too large', null, ['show', `${ref}:${filePath}`]));
-        } else if (code === 0) {
-          const buffer = Buffer.concat(chunks);
-          resolve(buffer.toString('base64'));
-        } else {
-          reject(new GitError(stderr, code, ['show', `${ref}:${filePath}`]));
-        }
-      });
-      proc.on('error', (err) => {
-        clearTimeout(timer);
-        reject(new GitError(err.message, null, ['show', `${ref}:${filePath}`]));
-      });
+    this.assertSafePath(filePath, 'show');
+    // Silent: loading a picture for the diff view is not a command the user ran.
+    return this.exec(['show', `${ref}:${filePath}`], {
+      decode: 'base64',
+      maxBufferBytes: MAX_IMAGE_BYTES,
+      timeout: IMAGE_TIMEOUT_MS,
+      silent: true,
     });
   }
 }

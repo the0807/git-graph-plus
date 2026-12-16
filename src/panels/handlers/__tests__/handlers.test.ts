@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { homedir } from 'os';
 import * as path from 'path';
-import { mkdtempSync, writeFileSync } from 'fs';
+import { mkdtempSync, writeFileSync, truncateSync } from 'fs';
 import { tmpdir } from 'os';
 
 // The handlers' own logic (routing between git calls, stash-around-pull,
@@ -315,6 +315,14 @@ describe('details handlers', () => {
       { type: 'imageData', payload: { ref: 'working', path: 'logo.png', base64: 'AQID', mimeType: 'image/png' } },
       { type: 'imageData', payload: { ref: 'working', path: '../secret.png', base64: '', mimeType: 'image/png' } },
     ]);
+  });
+
+  it('getImageAtRef does not ship a working-tree image over the size cap', async () => {
+    const file = path.join(REPO, 'huge.png');
+    writeFileSync(file, '');
+    truncateSync(file, 50 * 1024 * 1024 + 1); // sparse: no real disk use
+    await send({ type: 'getImageAtRef', payload: { ref: 'working', path: 'huge.png' } });
+    expect(h.posted).toEqual([{ type: 'imageData', payload: { ref: 'working', path: 'huge.png', base64: '', mimeType: 'image/png' } }]);
   });
 
   it('getImageAtRef reads other refs through git and picks the MIME type by extension', async () => {

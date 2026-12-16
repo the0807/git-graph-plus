@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { readFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
+import { MAX_IMAGE_BYTES } from '../../git/git-service';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
@@ -234,8 +235,10 @@ export const detailsHandlers = {
     try {
       let base64: string;
       if (ref === 'working') {
-        const buffer = await readFile(ctx.resolveRepoRelativePath(filePath, 'getImageAtRef'));
-        base64 = buffer.toString('base64');
+        const fullPath = ctx.resolveRepoRelativePath(filePath, 'getImageAtRef');
+        // Same cap as an image read from git: a huge file isn't shipped to the webview.
+        if ((await stat(fullPath)).size > MAX_IMAGE_BYTES) throw new Error('Image file too large');
+        base64 = (await readFile(fullPath)).toString('base64');
       } else {
         base64 = await ctx.gitService.getImageBase64(ref, filePath);
       }

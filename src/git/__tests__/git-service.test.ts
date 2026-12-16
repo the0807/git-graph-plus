@@ -319,15 +319,19 @@ describe('GitService', () => {
     });
 
     it('getImageBase64 rejects absolute filePath', async () => {
-      await expect(service.getImageBase64('main', '/etc/passwd')).rejects.toThrow('Unsafe filePath');
+      await expect(service.getImageBase64('main', '/etc/passwd')).rejects.toThrow('Unsafe path');
     });
 
     it('getImageBase64 rejects parent traversal in filePath', async () => {
-      await expect(service.getImageBase64('main', '../secret')).rejects.toThrow('Unsafe filePath');
+      await expect(service.getImageBase64('main', '../secret')).rejects.toThrow('Unsafe path');
+    });
+
+    it('getImageBase64 rejects a Windows absolute filePath', async () => {
+      await expect(service.getImageBase64('main', 'C:\\secret.png')).rejects.toThrow('Unsafe path');
     });
 
     it('getImageBase64 rejects empty filePath', async () => {
-      await expect(service.getImageBase64('main', '')).rejects.toThrow('Invalid filePath');
+      await expect(service.getImageBase64('main', '')).rejects.toThrow('Invalid path');
     });
   });
 
