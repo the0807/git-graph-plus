@@ -1368,8 +1368,12 @@ export class GitService {
 
   async pull(remote?: string, branch?: string, options?: { rebase?: boolean }): Promise<string> {
     const args = ['pull'];
-    if (options?.rebase) {
+    // An explicit false means "merge": without --no-rebase, pull.rebase in the
+    // user's config would still rebase. Undefined leaves it to that config.
+    if (options?.rebase === true) {
       args.push('--rebase');
+    } else if (options?.rebase === false) {
+      args.push('--no-rebase');
     }
     if (remote) {
       this.assertSafeRef(remote, 'pull');

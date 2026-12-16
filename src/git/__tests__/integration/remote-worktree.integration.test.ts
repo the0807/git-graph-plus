@@ -97,6 +97,26 @@ describe('GitService integration — remote operations (local bare)', () => {
         otherRepo.cleanup();
       }
     });
+    it('pull without rebase merges even when pull.rebase=true is configured', async () => {
+      await svc.push('origin', 'main', { setUpstream: true });
+      const otherRepo = createTempRepo();
+      try {
+        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
+        runGit(otherRepo.path, ['fetch', 'origin']);
+        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
+        commit(otherRepo.path, 'upstream change', { 'upstream.txt': 'u\n' });
+        runGit(otherRepo.path, ['push', 'origin', 'main']);
+        commit(workRepo.path, 'local change', { 'local.txt': 'l\n' });
+        runGit(workRepo.path, ['config', 'pull.rebase', 'true']);
+
+        await svc.pull('origin', 'main', { rebase: false });
+
+        const parents = runGit(workRepo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/);
+        expect(parents.length).toBe(2); // the "Merge" choice made a merge commit
+      } finally {
+        otherRepo.cleanup();
+      }
+    });
   });
 
   describe('pushCommit (push up to a commit)', () => {
