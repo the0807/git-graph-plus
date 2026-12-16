@@ -56,4 +56,8 @@ export interface GitHost {
   /** A commit's parent hashes; empty when it can't be read. */
   commitParents(hash: string): Promise<string[]>;
   getEmptyTreeRef(): Promise<string>;
+  /** A commit's first parent, or the empty tree for a root commit. */
+  resolveDiffBaseRef(hash: string): Promise<string>;
+  /** The environment a git process runs with. */
+  processEnv(): NodeJS.ProcessEnv;
 }

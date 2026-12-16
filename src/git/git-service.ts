@@ -1,12 +1,11 @@
-import { spawn } from 'child_process';
 import { assertPlainArg } from './arg-safety';
-import { getGitBinaryPath } from './git-binary';
 import { resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
-import { gitArgs, gitEnv, runGit } from './git-process';
+import { GitDifftool } from './git-difftool';
+import { gitEnv, runGit } from './git-process';
 import { GitObjects } from './git-objects';
 import { GitSubmodules } from './git-submodules';
 import { GitWorktrees } from './git-worktrees';
@@ -74,6 +73,7 @@ export class GitService {
   }
 
   private readonly host: GitHost;
+  private readonly difftool: GitDifftool;
   private readonly objects: GitObjects;
   private readonly submodules: GitSubmodules;
   private readonly worktrees: GitWorktrees;
@@ -118,6 +118,8 @@ export class GitService {
       shortHash: hash => this.shortHash(hash),
       commitParents: hash => this.commitParents(hash),
       getEmptyTreeRef: () => this.getEmptyTreeRef(),
+      resolveDiffBaseRef: hash => this.resolveDiffBaseRef(hash),
+      processEnv: () => gitEnv(this.extraEnv),
     };
     this.reflog = new GitReflog(this.host);
     this.signatures = new GitSignatures(this.host);
@@ -131,6 +133,7 @@ export class GitService {
     this.bisect = new GitBisect(this.host);
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
+    this.difftool = new GitDifftool(this.host);
     this.objects = new GitObjects(this.host);
     this.submodules = new GitSubmodules(this.host);
     this.worktrees = new GitWorktrees(this.host);
@@ -242,81 +245,6 @@ export class GitService {
 
   get rootPath(): string { return this.repoPath; }
 
-
-  /**
-   * Hand a single file's change in a commit to git's configured external diff
-   * tool (#83) - the built-in editor can't render binary files. The base is the
-   * same one the built-in diff uses ({@link resolveDiffBaseRef}: first parent,
-   * empty tree for a root commit).
-   *
-   * Resolves `false` without launching anything when no difftool is configured
-   * (none of diff.tool / merge.tool / diff.guitool / merge.guitool): git would
-   * otherwise guess a tool, typically a terminal one like vimdiff, which hangs
-   * invisibly with no TTY in a detached, stdio-less process.
-   *
-   * `git difftool` opens a GUI and stays alive until the user closes it, so
-   * the process is spawned detached and this method resolves `true` as soon
-   * as the launch succeeds - callers must not wait for the tool to exit.
-   * Spawn failures reject so the caller can report them.
-   */
-  async openExternalDiff(hash: string, file: string): Promise<boolean> {
-    this.assertSafeRef(hash, 'openExternalDiff');
-    this.assertSafePath(file, 'openExternalDiff');
-
-    const tools = await this.getConfiguredDiffTools();
-    if (!tools.tool && !tools.guiTool) return false;
-
-    const base = await this.resolveDiffBaseRef(hash);
-    this.assertSafeRef(base, 'openExternalDiff');
-
-    // `--no-prompt` keeps git from stopping to ask before launching. Prefer the
-    // GUI tool (`--gui`) when one is configured, since the process has no TTY.
-    const args = ['difftool', '--no-prompt', ...(tools.guiTool ? ['--gui'] : []), base, hash, '--', file];
-
-    const proc = spawn(getGitBinaryPath(), gitArgs(args), {
-      cwd: this.repoPath,
-      env: gitEnv(this.extraEnv),
-      // Detach and discard stdio: neither the extension host nor VS Code's
-      // shutdown may be held open by a GUI the user leaves running, and an
-      // ignored stdio pipe means no data event can keep the loop alive.
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    });
-
-    await new Promise<void>((resolve, reject) => {
-      proc.once('spawn', () => resolve());
-      proc.once('error', (err: Error) => reject(new GitError(err.message, null, args)));
-    });
-
-    // Nothing awaits the tool after launch, but a non-zero exit (e.g. the
-    // configured tool isn't installed) is worth a log line. The listener does
-    // not keep the event loop alive once the child is unref'd.
-    proc.once('exit', (code: number | null) => {
-      if (code) this.warn(`external difftool exited with code ${code}`);
-    });
-    proc.unref();
-    return true;
-  }
-
-  /**
-   * The difftool settings `git difftool` falls back through: diff.tool then
-   * merge.tool, and diff.guitool then merge.guitool for `--gui`.
-   */
-  private async getConfiguredDiffTools(): Promise<{ tool: string | null; guiTool: string | null }> {
-    const get = async (key: string): Promise<string | null> => {
-      try {
-        const v = (await this.exec(['config', '--get', key], { silent: true })).trim();
-        return v || null;
-      } catch {
-        return null; // exit 1: key not set
-      }
-    };
-    const [diffTool, mergeTool, diffGui, mergeGui] = await Promise.all([
-      get('diff.tool'), get('merge.tool'), get('diff.guitool'), get('merge.guitool'),
-    ]);
-    return { tool: diffTool ?? mergeTool, guiTool: diffGui ?? mergeGui };
-  }
 
   /**
    * The real gitdir. In a submodule or linked worktree `.git` is a file
@@ -730,6 +658,9 @@ export class GitService {
       });
     return hash.slice(0, await this.abbrevLength);
   }
+
+  // --- External diff tool (see GitDifftool) ---
+  openExternalDiff(...args: Parameters<GitDifftool['openExternalDiff']>): ReturnType<GitDifftool['openExternalDiff']> { return this.difftool.openExternalDiff(...args); }
 
   // --- Objects at refs (see GitObjects) ---
   resolveDiffBaseRef(...args: Parameters<GitObjects['resolveDiffBaseRef']>): ReturnType<GitObjects['resolveDiffBaseRef']> { return this.objects.resolveDiffBaseRef(...args); }
