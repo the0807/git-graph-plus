@@ -1,6 +1,7 @@
 <script lang="ts">
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { buildSearchHaystacks, matchSearch, carryCurrentResult } from '../../lib/commit-search';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -9,7 +10,9 @@
   import type { BranchInfo } from '../../lib/types';
 
   interface Props {
-    onResults: (matchedHashes: Set<string> | null) => void;
+    /** `keepNavigation`: the same search ran again over reloaded commits, so
+     *  the current result stays current if it still matches. */
+    onResults: (matchedHashes: Set<string> | null, options?: { keepNavigation: boolean }) => void;
     onNavigate: (hash: string) => void;
     remotes?: string[];
     remoteFilter?: string[];
@@ -105,56 +108,49 @@
     onBranchFilterChange([]);
   }
 
-  // Precompute one lowercased haystack per commit so typing only scans the
-  // cached strings instead of rebuilding (join + toLowerCase over subject,
-  // body, refs, …) for every commit on every keystroke. Rebuilds only when
-  // the commit list changes.
-  const haystacks = $derived.by(() => {
-    const list: Array<{ hash: string; text: string }> = [];
-    for (const commit of commitStore.commits) {
-      const text = [
-        commit.subject,
-        commit.body,
-        commit.author.name,
-        commit.author.email,
-        commit.hash,
-        commit.abbreviatedHash,
-        ...commit.refs
-          .filter(r => r.type === 'branch' || r.type === 'remote-branch' || r.type === 'tag')
-          .flatMap(r => r.type === 'remote-branch' && r.remote ? [r.name, `${r.remote}/${r.name}`] : [r.name]),
-        ...(commit.refs.some(r => r.type === 'head') ? ['HEAD'] : []),
-      ].join(' ').toLowerCase();
-      list.push({ hash: commit.hash, text });
-    }
-    return list;
-  });
+  // One lowercased haystack per commit, so typing only scans cached strings.
+  // Rebuilds only when the commit list changes.
+  const haystacks = $derived(buildSearchHaystacks(commitStore.commits));
+
+  /** The query whose results are shown; '' when none are. */
+  let searchedQuery = '';
 
   function doSearch() {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) {
       clear();
       return;
     }
 
-    const matched: string[] = [];
-    for (const { hash, text } of haystacks) {
-      if (text.includes(q)) {
-        matched.push(hash);
-      }
-    }
-
+    const matched = matchSearch(haystacks, q);
+    searchedQuery = q;
     matchedHashes = matched;
     currentIndex = matched.length > 0 ? 0 : -1;
-    onResults(matched.length > 0 ? new Set(matched) : new Set());
+    onResults(new Set(matched));
 
     if (matched.length > 0) {
       onNavigate(matched[0]);
     }
   }
 
+  // The results were for the commits loaded then. A refresh or Load more
+  // replaces them, so search again (without jumping to a result): otherwise
+  // the count went stale and newly loaded matches were never found.
+  $effect(() => {
+    const list = haystacks;
+    untrack(() => {
+      if (!searchedQuery) return;
+      const matched = matchSearch(list, searchedQuery);
+      currentIndex = carryCurrentResult(matchedHashes, currentIndex, matched);
+      matchedHashes = matched;
+      onResults(new Set(matched), { keepNavigation: true });
+    });
+  });
+
   function navigatePrev() {
     if (matchedHashes.length === 0) return;
-    currentIndex = (currentIndex - 1 + matchedHashes.length) % matchedHashes.length;
+    // No current result (it stopped matching after a reload): start from the last.
+    currentIndex = currentIndex < 0 ? matchedHashes.length - 1 : (currentIndex - 1 + matchedHashes.length) % matchedHashes.length;
     onNavigate(matchedHashes[currentIndex]);
   }
 
@@ -187,6 +183,7 @@
   }
 
   function clear() {
+    searchedQuery = '';
     query = '';
     matchedHashes = [];
     currentIndex = -1;
@@ -242,7 +239,7 @@
     {#if query}
       <span class="search-count" class:empty={matchedHashes.length === 0}>
         {#if matchedHashes.length > 0}
-          <span class="count-current">{currentIndex + 1}</span><span class="count-sep">/</span><span class="count-total">{matchedHashes.length}</span>
+          <span class="count-current">{currentIndex >= 0 ? currentIndex + 1 : '-'}</span><span class="count-sep">/</span><span class="count-total">{matchedHashes.length}</span>
         {:else}
           {t('search.noResults')}
         {/if}

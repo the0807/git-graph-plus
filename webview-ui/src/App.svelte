@@ -327,9 +327,10 @@
     }
   }
 
-  function handleSearchResults(hashes: Set<string> | null) {
+  function handleSearchResults(hashes: Set<string> | null, options?: { keepNavigation: boolean }) {
     searchMatchedHashes = hashes;
-    searchNavigateHash = null;
+    // A re-run over reloaded commits keeps the current result while it still matches.
+    if (!options?.keepNavigation || !searchNavigateHash || !hashes?.has(searchNavigateHash)) searchNavigateHash = null;
   }
 
   function handleSearchNavigate(hash: string) {

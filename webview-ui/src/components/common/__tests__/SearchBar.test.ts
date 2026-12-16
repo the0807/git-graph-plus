@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -98,6 +99,39 @@ describe('SearchBar — basic search', () => {
     await fireEvent.input(input, { target: { value: 'origin/main' } });
     vi.advanceTimersByTime(150);
     expect((onResults.mock.calls.at(-1)![0] as Set<string>).has('ccc333')).toBe(true);
+  });
+});
+
+describe('SearchBar — reloaded commits', () => {
+  // The results were computed once, so after a refresh or Load more the count
+  // went stale and newly loaded matches were never found.
+  it('searches the new commits again, without jumping to a result', async () => {
+    setCommits([commit({ hash: 'h1', subject: 'fix a' }), commit({ hash: 'h2', subject: 'other' })]);
+    const onResults = vi.fn();
+    const onNavigate = vi.fn();
+    const { container } = render(SearchBar, { ...baseProps, onResults, onNavigate });
+    const input = container.querySelector<HTMLInputElement>('.search-input')!;
+    await fireEvent.input(input, { target: { value: 'fix' } });
+    vi.advanceTimersByTime(150);
+    onNavigate.mockClear();
+
+    setCommits([commit({ hash: 'h1', subject: 'fix a' }), commit({ hash: 'h2', subject: 'other' }), commit({ hash: 'h3', subject: 'fix b' })]);
+    flushSync();
+
+    const [matched, options] = onResults.mock.calls.at(-1)!;
+    expect([...(matched as Set<string>)]).toEqual(['h1', 'h3']);
+    expect(options).toEqual({ keepNavigation: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(container.querySelector('.count-total')!.textContent).toBe('2');
+    expect(container.querySelector('.count-current')!.textContent).toBe('1');
+  });
+
+  it('leaves the results alone when no search is shown', () => {
+    const onResults = vi.fn();
+    render(SearchBar, { ...baseProps, onResults });
+    setCommits([commit({ hash: 'h1', subject: 'fix' })]);
+    flushSync();
+    expect(onResults).not.toHaveBeenCalled();
   });
 });
 
