@@ -1,57 +1,20 @@
 import * as vscode from 'vscode';
-import { GitService } from '../git/git-service';
+import type { GitService } from '../git/git-service';
+import { CachedTreeProvider } from './cached-tree-provider';
 import { homeDir as getHomeDir } from '../utils/home';
 import type { WorktreeInfo, BranchData } from '../git/types';
 
-export class WorktreesViewProvider implements vscode.TreeDataProvider<WorktreeItem> {
-  private _onDidChangeTreeData = new vscode.EventEmitter<WorktreeItem | undefined | void>();
-  readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
+export class WorktreesViewProvider extends CachedTreeProvider<WorktreeInfo[], WorktreeItem> {
+  constructor(gitService: GitService) { super(gitService, 'worktrees'); }
 
-  constructor(private gitService: GitService) {}
-
-  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
-  public setGitService(gitService: GitService): void {
-    this.gitService = gitService;
-    this.cache = null;
+  protected read(): Promise<WorktreeInfo[]> { return this.gitService.worktreeList(); }
+  protected pick(data: BranchData): WorktreeInfo[] { return data.worktrees; }
+  protected apply(worktrees: WorktreeInfo[]): void {
+    this.roots = worktrees.map(w => new WorktreeItem(w, this.gitService.rootPath));
   }
-
-  private cache: WorktreeItem[] | null = null;
-  private pending: Promise<void> | null = null;
-
-  private fetchId = 0;
-
-  refresh(): Promise<void> { this.pending = this.doFetch(); return this.pending; }
-
-  prefetch(): Promise<void> {
-    if (!this.pending) this.pending = this.doFetch();
-    return this.pending;
-  }
-
-  private async doFetch(): Promise<void> {
-    const id = ++this.fetchId;
-    try { this.cache = (await this.gitService.worktreeList()).map(w => new WorktreeItem(w, this.gitService.rootPath)); }
-    catch { /* keep old cache */ }
-    if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
-  }
-
-  /** Show what the graph panel just read, without asking git again. */
-  show(data: BranchData): void {
-    ++this.fetchId; // a fetch still running is older
-    this.cache = data.worktrees.map(w => new WorktreeItem(w, this.gitService.rootPath));
-    this.pending = null;
-    this._onDidChangeTreeData.fire();
-  }
-
-  dispose(): void { this._onDidChangeTreeData.dispose(); }
-
-  getTreeItem(element: WorktreeItem): vscode.TreeItem { return element; }
 
   async getChildren(element?: WorktreeItem): Promise<WorktreeItem[]> {
-    if (element) return [];
-    if (this.cache) return this.cache;
-    try { this.cache = (await this.gitService.worktreeList()).map(w => new WorktreeItem(w, this.gitService.rootPath)); }
-    catch { /* ignore */ }
-    return this.cache ?? [];
+    return element ? [] : this.rootItems();
   }
 }
 

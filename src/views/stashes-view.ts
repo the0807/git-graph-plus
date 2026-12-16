@@ -1,56 +1,19 @@
 import * as vscode from 'vscode';
-import { GitService } from '../git/git-service';
+import type { GitService } from '../git/git-service';
+import { CachedTreeProvider } from './cached-tree-provider';
+import { t } from '../utils/l10n';
 import type { StashEntry, BranchData } from '../git/types';
 import { formatRelativeAndAbsolute } from '../utils/relative-date';
 
-export class StashesViewProvider implements vscode.TreeDataProvider<StashItem> {
-  private _onDidChangeTreeData = new vscode.EventEmitter<StashItem | undefined | void>();
-  readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
-  private cache: StashItem[] | null = null;
-  private pending: Promise<void> | null = null;
+export class StashesViewProvider extends CachedTreeProvider<StashEntry[], StashItem> {
+  constructor(gitService: GitService) { super(gitService, 'stashes'); }
 
-  constructor(private gitService: GitService) {}
-
-  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
-  public setGitService(gitService: GitService): void {
-    this.gitService = gitService;
-    this.cache = null;
-  }
-
-  private fetchId = 0;
-
-  refresh(): Promise<void> { this.pending = this.doFetch(); return this.pending; }
-
-  prefetch(): Promise<void> {
-    if (!this.pending) this.pending = this.doFetch();
-    return this.pending;
-  }
-
-  private async doFetch(): Promise<void> {
-    const id = ++this.fetchId;
-    try { this.cache = (await this.gitService.stashList()).map(s => new StashItem(s)); }
-    catch { /* keep old cache */ }
-    if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
-  }
-
-  /** Show what the graph panel just read, without asking git again. */
-  show(data: BranchData): void {
-    ++this.fetchId; // a fetch still running is older
-    this.cache = data.stashes.map(s => new StashItem(s));
-    this.pending = null;
-    this._onDidChangeTreeData.fire();
-  }
-
-  dispose(): void { this._onDidChangeTreeData.dispose(); }
-
-  getTreeItem(element: StashItem): vscode.TreeItem { return element; }
+  protected read(): Promise<StashEntry[]> { return this.gitService.stashList(); }
+  protected pick(data: BranchData): StashEntry[] { return data.stashes; }
+  protected apply(stashes: StashEntry[]): void { this.roots = stashes.map(s => new StashItem(s)); }
 
   async getChildren(element?: StashItem): Promise<StashItem[]> {
-    if (element) return [];
-    if (this.cache) return this.cache;
-    try { this.cache = (await this.gitService.stashList()).map(s => new StashItem(s)); }
-    catch { /* ignore */ }
-    return this.cache ?? [];
+    return element ? [] : this.rootItems();
   }
 }
 
@@ -66,7 +29,7 @@ class StashItem extends vscode.TreeItem {
 
     this.command = {
       command: 'gitGraphPlus.showStashInGraph',
-      title: 'Show Stash in Git Graph+',
+      title: t('showInGraph'),
       arguments: [{ stash: this.stash, index: this.stash.index }],
     };
   }

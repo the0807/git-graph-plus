@@ -1,56 +1,18 @@
 import * as vscode from 'vscode';
-import { GitService } from '../git/git-service';
+import type { GitService } from '../git/git-service';
+import { CachedTreeProvider } from './cached-tree-provider';
 import type { TagInfo, BranchData } from '../git/types';
 import { t } from '../utils/l10n';
 
-export class TagsViewProvider implements vscode.TreeDataProvider<TagItem> {
-  private _onDidChangeTreeData = new vscode.EventEmitter<TagItem | undefined | void>();
-  readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
-  private cache: TagItem[] | null = null;
-  private pending: Promise<void> | null = null;
+export class TagsViewProvider extends CachedTreeProvider<TagInfo[], TagItem> {
+  constructor(gitService: GitService) { super(gitService, 'tags'); }
 
-  constructor(private gitService: GitService) {}
-
-  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
-  public setGitService(gitService: GitService): void {
-    this.gitService = gitService;
-    this.cache = null;
-  }
-
-  private fetchId = 0;
-
-  refresh(): Promise<void> { this.pending = this.doFetch(); return this.pending; }
-
-  prefetch(): Promise<void> {
-    if (!this.pending) this.pending = this.doFetch();
-    return this.pending;
-  }
-
-  private async doFetch(): Promise<void> {
-    const id = ++this.fetchId;
-    try { this.cache = (await this.gitService.tags()).map(t => new TagItem(t)); }
-    catch { /* keep old cache */ }
-    if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
-  }
-
-  /** Show what the graph panel just read, without asking git again. */
-  show(data: BranchData): void {
-    ++this.fetchId; // a fetch still running is older
-    this.cache = data.tags.map(t => new TagItem(t));
-    this.pending = null;
-    this._onDidChangeTreeData.fire();
-  }
-
-  dispose(): void { this._onDidChangeTreeData.dispose(); }
-
-  getTreeItem(element: TagItem): vscode.TreeItem { return element; }
+  protected read(): Promise<TagInfo[]> { return this.gitService.tags(); }
+  protected pick(data: BranchData): TagInfo[] { return data.tags; }
+  protected apply(tags: TagInfo[]): void { this.roots = tags.map(t => new TagItem(t)); }
 
   async getChildren(element?: TagItem): Promise<TagItem[]> {
-    if (element) return [];
-    if (this.cache) return this.cache;
-    try { this.cache = (await this.gitService.tags()).map(t => new TagItem(t)); }
-    catch { /* ignore */ }
-    return this.cache ?? [];
+    return element ? [] : this.rootItems();
   }
 }
 

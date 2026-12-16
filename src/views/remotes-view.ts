@@ -1,76 +1,36 @@
 import * as vscode from 'vscode';
-import { GitService } from '../git/git-service';
+import type { GitService } from '../git/git-service';
+import { CachedTreeProvider } from './cached-tree-provider';
+import { logWarning } from '../utils/log';
 import type { RemoteInfo, BranchInfo, BranchData } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { t } from '../utils/l10n';
 
 type RemoteTreeItem = RemoteItem | RemoteFolderItem | RemoteBranchItem;
 
-export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeItem> {
-  private _onDidChangeTreeData = new vscode.EventEmitter<RemoteTreeItem | undefined | void>();
-  readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
-  private rootCache: RemoteTreeItem[] | null = null;
+export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], RemoteTreeItem> {
   private branchCache: Map<string, RemoteTreeItem[]> = new Map();
-  private pending: Promise<void> | null = null;
 
-  constructor(private gitService: GitService) {}
+  constructor(gitService: GitService) { super(gitService, 'remotes'); }
 
-  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
-  public setGitService(gitService: GitService): void {
-    this.gitService = gitService;
-    this.rootCache = null;
-    this.branchCache.clear();
-  }
-
-  private fetchId = 0;
-
-  refresh(): Promise<void> {
-    this.branchCache.clear();
-    this.pending = this.doFetch();
-    return this.pending;
-  }
-
-  prefetch(): Promise<void> {
-    if (!this.pending) this.pending = this.doFetch();
-    return this.pending;
-  }
-
-  private async doFetch(): Promise<void> {
-    const id = ++this.fetchId;
-    try { this.rootCache = (await this.gitService.remotes()).map(r => new RemoteItem(r)); }
-    catch { /* keep old cache */ }
-    if (id === this.fetchId) { this.pending = null; this._onDidChangeTreeData.fire(); }
-  }
-
-  /** Show what the graph panel just read, without asking git again. */
-  show(data: BranchData): void {
-    ++this.fetchId; // a fetch still running is older
-    this.rootCache = data.remotes.map(r => new RemoteItem(r));
-    this.pending = null;
-    this._onDidChangeTreeData.fire();
-  }
-
-  dispose(): void { this._onDidChangeTreeData.dispose(); }
-
-  getTreeItem(element: RemoteTreeItem): vscode.TreeItem {
-    return element;
-  }
+  protected read(): Promise<RemoteInfo[]> { return this.gitService.remotes(); }
+  protected pick(data: BranchData): RemoteInfo[] { return data.remotes; }
+  protected apply(remotes: RemoteInfo[]): void { this.roots = remotes.map(r => new RemoteItem(r)); }
+  protected clearDetails(): void { this.branchCache.clear(); }
 
   async getChildren(element?: RemoteTreeItem): Promise<RemoteTreeItem[]> {
-    if (!element) {
-      if (this.rootCache) return this.rootCache;
-      try { this.rootCache = (await this.gitService.remotes()).map(r => new RemoteItem(r)); }
-      catch { /* ignore */ }
-      return this.rootCache ?? [];
-    }
+    if (!element) return this.rootItems();
 
     if (element instanceof RemoteItem) {
       const remoteName = element.remote.name;
       const cached = this.branchCache.get(remoteName);
       if (cached) return cached;
 
+      const git = this.gitService;
       try {
-        const branches = await this.gitService.branches();
+        const branches = await git.branches();
+        // A repo switch while reading: these are the old repo's branches.
+        if (git !== this.gitService) return [];
         // b.remote is resolved against the configured remotes, so `a/b/x` on
         // remote `a/b` is not also listed under a remote named `a`. The
         // symbolic `<remote>/HEAD` shows up named just `<remote>`; skip it.
@@ -78,7 +38,8 @@ export class RemotesViewProvider implements vscode.TreeDataProvider<RemoteTreeIt
         const items = buildRemoteBranchTree(remoteBranches);
         this.branchCache.set(remoteName, items);
         return items;
-      } catch {
+      } catch (err) {
+        logWarning('remotes view: reading branches failed', err);
         return [];
       }
     }

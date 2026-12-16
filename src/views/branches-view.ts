@@ -1,80 +1,35 @@
 import * as vscode from 'vscode';
-import { GitService } from '../git/git-service';
+import type { GitService } from '../git/git-service';
+import { CachedTreeProvider } from './cached-tree-provider';
+import { runInBackground } from '../utils/background';
 import type { BranchData, BranchInfo } from '../git/types';
 import { t } from '../utils/l10n';
 
 type BranchTreeItem = BranchFolderItem | BranchLeafItem;
 
-export class BranchesViewProvider implements vscode.TreeDataProvider<BranchTreeItem> {
-  private _onDidChangeTreeData = new vscode.EventEmitter<BranchTreeItem | undefined | void>();
-  readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
-  private cache: BranchTreeItem[] | null = null;
-  private pending: Promise<void> | null = null;
+export class BranchesViewProvider extends CachedTreeProvider<BranchInfo[], BranchTreeItem> {
   private currentItem: BranchLeafItem | null = null;
 
-  constructor(private gitService: GitService) {}
-
-  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
-  public setGitService(gitService: GitService): void {
-    this.gitService = gitService;
-    this.cache = null;
-  }
-
-  private fetchId = 0;
-
-  refresh(): Promise<void> {
-    this.pending = this.doFetch();
-    return this.pending;
-  }
-
-  prefetch(): Promise<void> {
-    if (!this.pending) {
-      this.pending = this.doFetch();
-    }
-    return this.pending;
-  }
+  constructor(gitService: GitService) { super(gitService, 'branches'); }
 
   public getCurrentItem(): BranchLeafItem | null {
     return this.currentItem;
   }
 
-  private async doFetch(): Promise<void> {
-    const id = ++this.fetchId;
-    try {
-      const branches = await this.gitService.branches();
-      if (id !== this.fetchId) return; // superseded by newer request
-      this.apply(branches);
-    } catch { /* keep old cache */ }
-    if (id === this.fetchId) {
-      this.pending = null;
-      this._onDidChangeTreeData.fire();
-    }
-  }
+  protected read(): Promise<BranchInfo[]> { return this.gitService.branches(); }
+  protected pick(data: BranchData): BranchInfo[] { return data.branches; }
 
-  /** Show branches the graph panel just read, without asking git again. */
-  show(data: BranchData): void {
-    ++this.fetchId; // a fetch still running is older
-    this.apply(data.branches);
-    this.pending = null;
-    this._onDidChangeTreeData.fire();
-  }
-
-  private apply(branches: BranchInfo[]): void {
+  protected apply(branches: BranchInfo[]): void {
     const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote));
-    this.cache = items;
+    this.roots = items;
     this.currentItem = currentItem;
     const current = branches.find(b => b.current && !b.remote);
     // A "gone" upstream (remote branch deleted) counts as no upstream so the
     // sidebar shows Publish instead of Push, matching the toolbar button.
-    vscode.commands.executeCommand('setContext', 'gitGraphPlus.currentBranchHasUpstream', current ? (!!current.upstream && !current.upstreamGone) : true);
-  }
-
-  dispose(): void {
-    this._onDidChangeTreeData.dispose();
-  }
-
-  getTreeItem(element: BranchTreeItem): vscode.TreeItem {
-    return element;
+    runInBackground(
+      Promise.resolve(vscode.commands.executeCommand('setContext', 'gitGraphPlus.currentBranchHasUpstream', current ? (!!current.upstream && !current.upstreamGone) : true)),
+      'set currentBranchHasUpstream context',
+    );
   }
 
   getParent(element: BranchTreeItem): BranchTreeItem | undefined {
@@ -82,20 +37,8 @@ export class BranchesViewProvider implements vscode.TreeDataProvider<BranchTreeI
   }
 
   async getChildren(element?: BranchTreeItem): Promise<BranchTreeItem[]> {
-    if (element instanceof BranchFolderItem) {
-      return element.children;
-    }
-
-    if (this.cache) return this.cache;
-
-    // Direct fetch as fallback - always returns data
-    try {
-      const branches = await this.gitService.branches();
-      const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote));
-      this.cache = items;
-      this.currentItem = currentItem;
-    } catch { /* ignore */ }
-    return this.cache ?? [];
+    if (element instanceof BranchFolderItem) return element.children;
+    return this.rootItems();
   }
 }
 

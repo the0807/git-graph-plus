@@ -237,7 +237,7 @@ describe('WorktreesViewProvider', () => {
   });
 });
 
-// The five tree providers share an identical lifecycle (refresh → fetchId-
+// The five tree providers share CachedTreeProvider's lifecycle (refresh → fetchId-
 // guarded doFetch → fire event; prefetch reuse; setGitService reset; dispose;
 // getChildren error fallback). One parametrised suite exercises all of them.
 const DATA_METHODS = ['branches', 'remotes', 'tags', 'stashList', 'worktreeList'] as const;
