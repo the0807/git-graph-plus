@@ -19,6 +19,7 @@
   import Reflog from './components/common/Reflog.svelte';
   import StatsView from './components/common/StatsView.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
+  import { openHostModal } from './lib/host-modal';
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
@@ -233,45 +234,7 @@
           conflict = null;
           break;
         case 'showModal':
-          if (msg.payload.modal === 'deleteBranch') {
-            modalStore.openDeleteBranch(msg.payload.branchName);
-          } else if (msg.payload.modal === 'deleteTag') {
-            modalStore.openDeleteTag(msg.payload.tagName);
-          } else if (msg.payload.modal === 'stashDrop') {
-            modalStore.openStashDrop(msg.payload.index, msg.payload.message);
-          } else if (msg.payload.modal === 'stashBranch') {
-            modalStore.openStashBranch(msg.payload.index, msg.payload.message);
-          } else if (msg.payload.modal === 'stashPop') {
-            modalStore.openStashApply(msg.payload.index, msg.payload.message, true);
-          } else if (msg.payload.modal === 'renameBranch') {
-            modalStore.openRenameBranch(msg.payload.branchName);
-          } else if (msg.payload.modal === 'mergeBranch') {
-            modalStore.openMerge(msg.payload.branchName, branchStore.currentBranch?.name ?? 'HEAD');
-          } else if (msg.payload.modal === 'createBranch') {
-            modalStore.openCreateBranch('HEAD');
-          } else if (msg.payload.modal === 'createTag') {
-            modalStore.openCreateTag('HEAD');
-          } else if (msg.payload.modal === 'stashSave') {
-            modalStore.openStashSave();
-          } else if (msg.payload.modal === 'checkoutRemote') {
-            modalStore.openCheckoutRemote(msg.payload.remoteName, msg.payload.localName);
-          } else if (msg.payload.modal === 'deleteRemoteTag') {
-            modalStore.openDeleteRemoteTag(msg.payload.tagName);
-          } else if (msg.payload.modal === 'deleteRemoteBranch') {
-            modalStore.openDeleteRemoteBranch(msg.payload.remote, msg.payload.name);
-          } else if (msg.payload.modal === 'removeWorktree') {
-            modalStore.openRemoveWorktree(msg.payload.path, msg.payload.branch);
-          } else if (msg.payload.modal === 'addWorktree') {
-            modalStore.openAddWorktree(msg.payload.defaultPath, msg.payload.startPoint);
-          } else if (msg.payload.modal === 'fetch') {
-            modalStore.openFetch();
-          } else if (msg.payload.modal === 'pull') {
-            modalStore.openPull();
-          } else if (msg.payload.modal === 'push') {
-            modalStore.openPush();
-          } else if (msg.payload.modal === 'manageRemotes') {
-            modalStore.openManageRemotes();
-          }
+          openHostModal(msg.payload);
           break;
         case 'revealCommit':
           if (msg.payload.detailsTab) uiStore.detailsTabRequest = { hash: msg.payload.hash, tab: msg.payload.detailsTab };
