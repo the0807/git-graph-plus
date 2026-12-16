@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onHostMessage } from '../../lib/utils/host-request';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+  import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -643,6 +644,42 @@
 
   // `checkout` is false for a ref-badge double-click with badge checkout off:
   // it only keeps the row selected.
+  const rowState = $derived<RowStateContext>({
+    hoveredHash,
+    contextMenuHash,
+    focusRingHash,
+    jumpOrigin: uiStore.jumpOrigin,
+    selectedCommitHash: uiStore.selectedCommitHash,
+    selectedCommitHashes: uiStore.selectedCommitHashes,
+    multiSelectArmed: uiStore.multiSelectArmed,
+    comparing: uiStore.comparing,
+    compareRef1: uiStore.compareRef1,
+    compareRef2: uiStore.compareRef2,
+    searchMatchedHashes,
+    searchNavigateHash,
+    currentBranchCommits,
+    bisectActive,
+    bisectBadCommit,
+    bisectStartBad,
+    bisectStartGood,
+    bisectCulpritHash,
+  });
+
+  function handleRowContextMenu(e: MouseEvent, commit: typeof displayCommits[0]) {
+    if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e);
+    else onCommitContextMenu(e, commit);
+  }
+
+  function handleRowKeydown(e: KeyboardEvent, commit: typeof displayCommits[0]) {
+    if (e.key !== 'Enter') return;
+    if (commit.hash === UNCOMMITTED_HASH) {
+      uiStore.selectedCommitHash = null;
+      vscode.postMessage({ type: 'openScmView' });
+    } else {
+      selectCommit(commit.hash);
+    }
+  }
+
   function handleRowDblClick(commit: typeof displayCommits[0], checkout = uiStore.dblClickCheckoutCommitRow) {
     // Only a double-click whose first click plainly selected this row counts:
     // not the uncommitted row, bisect picks, modifier clicks or selection /
@@ -1110,46 +1147,18 @@
           {@const dot = displayDots[index]}
           {@const nodeColor = dot ? resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride) : '#888'}
           <div
-            class="commit-row"
-            class:hovered={hoveredHash === commit.hash}
-            class:selected={uiStore.selectedCommitHashes.length > 0
-              ? uiStore.selectedCommitHashes.includes(commit.hash)
-              : uiStore.selectedCommitHash === commit.hash}
-            class:highlighted={contextMenuHash === commit.hash}
-            class:search-match={isSearchActive && searchMatchedHashes?.has(commit.hash)}
-            class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
-            class:search-current={searchNavigateHash === commit.hash}
-            class:jump-origin={uiStore.jumpOrigin === commit.hash}
-            class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== UNCOMMITTED_HASH}
-            class:unreachable={commit.unreachable === true}
-            class:compare-mode={uiStore.multiSelectArmed && !uiStore.selectedCommitHashes.includes(commit.hash)}
-            class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
-            class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
-            class:bisect-mode={bisectBadCommit !== null && bisectBadCommit !== commit.hash}
-            class:bisect-bad={bisectBadCommit === commit.hash}
-            class:bisect-start-bad={bisectActive && bisectStartBad === commit.hash}
-            class:bisect-start-good={bisectActive && bisectStartGood === commit.hash}
-            class:bisect-culprit={bisectCulpritHash !== null && commit.hash.startsWith(bisectCulpritHash)}
-            class:focus-ring={focusRingHash === commit.hash}
+            class={['commit-row', rowStateClasses(commit, rowState)]}
             data-hash={commit.hash}
             style="height: {ROW_HEIGHT}px;"
             onclick={(e) => handleRowClick(commit, e)}
             ondblclick={() => handleRowDblClick(commit)}
-            oncontextmenu={(e) => { if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
+            oncontextmenu={(e) => handleRowContextMenu(e, commit)}
             use:tooltip={commit.hash === UNCOMMITTED_HASH ? t('graph.clickToOpenScm') : ''}
             role="row"
             tabindex={tabStopHash === commit.hash ? 0 : -1}
             onfocus={() => handleRowFocus(commit.hash)}
             onblur={() => handleRowBlur(commit.hash)}
-            onkeydown={(e) => {
-              if (e.key !== 'Enter') return;
-              if (commit.hash === UNCOMMITTED_HASH) {
-                uiStore.selectedCommitHash = null;
-                vscode.postMessage({ type: 'openScmView' });
-              } else {
-                selectCommit(commit.hash);
-              }
-            }}
+            onkeydown={(e) => handleRowKeydown(e, commit)}
           >
             <div class="col-message" style="padding-left: {(displayLeftMargin[index] ?? 0) * X_SCALE + 4}px;">
               {#if currentBranchLocalOnly.has(commit.hash)}
@@ -1304,31 +1313,14 @@
         >
           {#each visibleCommits as { commit, index } (commit.hash)}
             <div
-              class="meta-row"
-              class:selected={uiStore.selectedCommitHashes.length > 0
-                ? uiStore.selectedCommitHashes.includes(commit.hash)
-                : uiStore.selectedCommitHash === commit.hash}
-              class:highlighted={contextMenuHash === commit.hash}
-              class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
-              class:search-current={searchNavigateHash === commit.hash}
-              class:jump-origin={uiStore.jumpOrigin === commit.hash}
-              class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== UNCOMMITTED_HASH}
-              class:unreachable={commit.unreachable === true}
-              class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
-              class:compare-active={uiStore.comparing && (uiStore.compareRef1 === commit.hash || uiStore.compareRef2 === commit.hash)}
-              class:bisect-bad={bisectBadCommit === commit.hash}
-              class:bisect-start-bad={bisectActive && bisectStartBad === commit.hash}
-              class:bisect-start-good={bisectActive && bisectStartGood === commit.hash}
-              class:bisect-culprit={bisectCulpritHash !== null && commit.hash.startsWith(bisectCulpritHash)}
-              class:hovered={hoveredHash === commit.hash}
-              class:focus-ring={focusRingHash === commit.hash}
+              class={['meta-row', rowStateClasses(commit, rowState)]}
               style="top: {index * ROW_HEIGHT}px; height: {ROW_HEIGHT}px;"
               role="row"
               tabindex={-1}
               onclick={(e) => handleRowClick(commit, e)}
               ondblclick={() => handleRowDblClick(commit)}
-              oncontextmenu={(e) => { if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e); else onCommitContextMenu(e, commit); }}
-              onkeydown={(e) => { if (e.key === 'Enter') handleRowClick(commit); }}
+              oncontextmenu={(e) => handleRowContextMenu(e, commit)}
+              onkeydown={(e) => handleRowKeydown(e, commit)}
             >
               {@render metaCells(commit)}
             </div>
