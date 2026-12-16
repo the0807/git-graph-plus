@@ -4,7 +4,7 @@
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import DirtyChoice from '../common/DirtyChoice.svelte';
-  import { requestDirtyState } from '../../lib/utils/dirty-check';
+  import { watchDirtyState } from '../../lib/utils/dirty-check';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -32,10 +32,7 @@
 
   onMount(() => {
     confirmBtn?.focus();
-    let cancelled = false;
-    // On timeout the dirty options stay hidden, as for a clean tree.
-    requestDirtyState().then(d => { if (!cancelled) dirty = d; }).catch(() => {});
-    return () => { cancelled = true; };
+    return watchDirtyState(() => { dirty = true; });
   });
 
   function confirm() {

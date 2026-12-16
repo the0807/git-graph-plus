@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { requestDirtyState } from '../dirty-check';
+import { requestDirtyState, watchDirtyState } from '../dirty-check';
 
 // Helper: dispatch the `dirtyState` reply the extension would post back.
 function reply(requestId: string, dirty: unknown) {
@@ -83,5 +83,42 @@ describe('requestDirtyState', () => {
     reply(firstId, false);
     await expect(first).resolves.toBe(false);
     await expect(second).resolves.toBe(true);
+  });
+});
+
+describe('watchDirtyState', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reports a dirty tree', async () => {
+    const onDirty = vi.fn();
+    watchDirtyState(onDirty);
+    reply(lastRequestId(), true);
+    await vi.runAllTimersAsync();
+    expect(onDirty).toHaveBeenCalledOnce();
+  });
+
+  it('stays quiet for a clean tree and on timeout', async () => {
+    const onDirty = vi.fn();
+    watchDirtyState(onDirty);
+    reply(lastRequestId(), false);
+    watchDirtyState(onDirty);
+    await vi.runAllTimersAsync();
+    expect(onDirty).not.toHaveBeenCalled();
+  });
+
+  it('ignores a reply after it is stopped', async () => {
+    const onDirty = vi.fn();
+    const stop = watchDirtyState(onDirty);
+    const id = lastRequestId();
+    stop();
+    reply(id, true);
+    await vi.runAllTimersAsync();
+    expect(onDirty).not.toHaveBeenCalled();
   });
 });
