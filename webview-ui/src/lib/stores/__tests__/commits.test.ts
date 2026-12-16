@@ -38,6 +38,17 @@ describe('commitStore.setData', () => {
     expect(commitStore.currentLimit).toBe(500);
   });
 
+  it('keeps the view-state maps as sent, unproxied (a deep proxy tracks every missed hash)', () => {
+    const graphParents = { b: ['z'] };
+    const collapsedCount = { a: 2 };
+    const simplifiedCount = { b: 3 };
+    commitStore.setData({ commits: [makeCommit('a'), makeCommit('b')], graphParents, collapsedCount, simplifiedCount });
+    expect(commitStore.graphParents).toBe(graphParents);
+    expect(commitStore.collapsedCount).toBe(collapsedCount);
+    expect(commitStore.simplifiedCount).toBe(simplifiedCount);
+    expect(commitStore.graphCommits.map(c => c.parents)).toEqual([[], ['z']]);
+  });
+
   it('defaults optional graph fields to []', () => {
     commitStore.setData({ commits: [] });
     expect(commitStore.paths).toEqual([]);

@@ -18,11 +18,14 @@ class CommitStore {
   currentLimit = $state(0);
   notGitRepo = $state(false);
   // Graph view state (#95 Simplify + collapsed merges), owned by the extension.
+  // Raw for the same reason as the arrays above: replaced whole by setData,
+  // and a deep proxy would add a signal for every hash a lookup misses
+  // (graphCommits looks up every loaded commit).
   simplifyGraph = $state(false);
-  collapsedCount = $state<Record<string, number>>({});
-  simplifiedCount = $state<Record<string, number>>({});
-  hiddenHashes = $state<Set<string>>(new Set());
-  graphParents = $state<Record<string, string[]>>({});
+  collapsedCount = $state.raw<Record<string, number>>({});
+  simplifiedCount = $state.raw<Record<string, number>>({});
+  hiddenHashes = $state.raw<Set<string>>(new Set());
+  graphParents = $state.raw<Record<string, string[]>>({});
 
   /** Commits with parents as the graph draws them (across hidden commits).
    *  For topology walks only; git actions and details use `commits`. */
