@@ -34,6 +34,7 @@
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
   import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../../lib/checkout-flow';
+  import { isWorktreeRef, refBadgeColor, refLabel } from '../../lib/ref-badge';
 
 
   interface Props {
@@ -54,7 +55,7 @@
 
   let contextMenu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let contextMenuHash = $state<string | null>(null);
-  const worktreeBranches = $derived(new Set(branchStore.worktrees.filter(w => !w.isMain).map(w => w.branch)));
+  const worktreeBranches = $derived(branchStore.worktreeBranches);
 
   // Maps for O(1) local branch lookup (replaces repeated branches.find())
   const localBranchMap = $derived(new Map(branchStore.branches.filter(b => !b.remote).map(b => [b.name, b])));
@@ -1180,8 +1181,8 @@
                     return commit.refs.some(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === localInfo.upstream);
                   })()}
                   {@const trackedUpstream = (ref.type === 'branch' || ref.type === 'head') ? (localBranchMap.get(ref.name)?.upstream ?? null) : null}
-                  {@const isWtBranch = (ref.type === 'branch' || ref.type === 'head') && worktreeBranches.has(ref.name)}
-                  {@const badgeColor = ref.type === 'tag' ? '#f0c040' : ref.type === 'stash' ? 'var(--text-secondary, #888)' : isWtBranch ? '#4caf50' : nodeColor}
+                  {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
+                  {@const badgeColor = refBadgeColor(ref, isWtBranch, nodeColor)}
                   {@const showCloudOnly = hasRemote && trackedUpstream && (remoteFilter.length === 0 || (remoteFilter.includes('local') && remoteFilter.includes(commit.refs.find(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === trackedUpstream)?.remote ?? '')))}
                   {#if showCloudOnly}
                     <span
@@ -1217,7 +1218,7 @@
                     data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
                     class:drag-over={branchDrag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
                     onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') branchDrag.pointerDown(e, ref.name); }}
-                    use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' ? t('graph.dblClickCheckout', { ref: ref.type === 'remote-branch' ? ref.remote + '/' + ref.name : ref.name }) : ''}
+                    use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : ''}
                     onclick={handleRefBadgeClick}
                     ondblclick={(e) => {
                       e.stopPropagation();

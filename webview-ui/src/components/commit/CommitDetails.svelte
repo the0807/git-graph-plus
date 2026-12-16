@@ -19,7 +19,6 @@
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
-  import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
@@ -30,6 +29,8 @@
   import type { ReverseTarget } from './FileDiffView.svelte';
   import ContextMenu from '../common/ContextMenu.svelte';
   import type { MenuItem } from '../common/ContextMenu.svelte';
+  import RefBadge from '../common/RefBadge.svelte';
+  import { detailRefs } from '../../lib/ref-badge';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
@@ -50,6 +51,7 @@
   }
 
   let { commit }: Props = $props();
+  const shownRefs = $derived(commit ? detailRefs(commit.refs) : []);
 
   // Commit message rendering: auto-detect Markdown per commit. When the message
   // has no Markdown we show plain text with no toggle. When it does, we default
@@ -946,40 +948,12 @@
 
         <!-- Refs, SHA, Parents -->
         <div class="meta-rows">
-          {#if commit.refs.some(r => r.type !== 'stash' && !(r.type === 'remote-branch' && r.name === 'HEAD'))}
+          {#if shownRefs.length > 0}
             <div class="meta-row">
               <span class="meta-label">{t('details.refs')}</span>
               <span class="meta-value">
-                {#each [...commit.refs].filter(r => {
-                  if (r.type === 'remote-branch' && r.name === 'HEAD') return false;
-                  if (r.type === 'stash') return false;
-                  return true;
-                }).sort((a, b) => {
-                  const order: Record<string, number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3 };
-                  const typeOrder = (order[a.type] ?? 4) - (order[b.type] ?? 4);
-                  if (typeOrder !== 0) return typeOrder;
-                  const aName = a.type === 'remote-branch' ? `${a.remote}/${a.name}` : a.name;
-                  const bName = b.type === 'remote-branch' ? `${b.remote}/${b.name}` : b.name;
-                  return aName.localeCompare(bName);
-                }) as ref}
-                  {@const isWtBranch = (ref.type === 'branch' || ref.type === 'head') && branchStore.worktrees.some(w => !w.isMain && w.branch === ref.name)}
-                  {@const badgeColor = ref.type === 'tag' ? '#f0c040' : isWtBranch ? '#4caf50' : '#63b0f4'}
-                  <span
-                    class="ref-badge"
-                    class:badge-fixed={ref.type === 'tag' || isWtBranch}
-                    class:badge-head={ref.type === 'head'}
-                    style="--badge-color: {badgeColor};"
-                  >
-                    {#if ref.type === 'remote-branch'}
-                      <i class="codicon codicon-cloud ref-icon"></i>
-                      {ref.remote}/{ref.name}
-                    {:else if ref.type === 'tag'}
-                      <i class="codicon codicon-tag ref-icon"></i>
-                      {ref.name}
-                    {:else}
-                      {ref.name}
-                    {/if}
-                  </span>
+                {#each shownRefs as ref}
+                  <RefBadge {ref} />
                 {/each}
               </span>
             </div>
@@ -1576,19 +1550,9 @@
   }
 
   /* Details size; the look is the shared .ref-badge (global.css). */
-  .ref-badge {
-    gap: 4px;
+  .meta-value :global(.ref-badge) {
     font-size: 0.9em;
     margin-right: 6px;
-    cursor: default;
-    line-height: 1.4;
-  }
-
-  .ref-icon {
-    font-size: 1em;
-    flex-shrink: 0;
-    line-height: 1;
-    transform: translateY(1px);
   }
 
   /* ── Message ── */

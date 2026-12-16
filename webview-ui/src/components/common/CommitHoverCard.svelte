@@ -4,6 +4,8 @@
   import type { Commit } from '../../lib/types';
   import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
+  import { detailRefs } from '../../lib/ref-badge';
+  import RefBadge from './RefBadge.svelte';
 
   interface Props {
     commit: Commit;
@@ -16,15 +18,8 @@
   let cardEl: HTMLDivElement | undefined = $state();
 
   const MAX_REFS = 4;
-  const REF_ORDER: Record<string, number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3 };
-  const refName = (r: Commit['refs'][number]) => r.type === 'remote-branch' ? `${r.remote}/${r.name}` : r.name;
-
   // Same refs and order as the details panel's Refs row.
-  const allRefs = $derived(
-    (commit.refs ?? [])
-      .filter(r => r.type !== 'stash' && r.type !== 'working-dir' && !(r.type === 'remote-branch' && r.name === 'HEAD'))
-      .sort((a, b) => ((REF_ORDER[a.type] ?? 4) - (REF_ORDER[b.type] ?? 4)) || refName(a).localeCompare(refName(b))),
-  );
+  const allRefs = $derived(detailRefs(commit.refs ?? []));
   const shownRefs = $derived(allRefs.slice(0, MAX_REFS));
 
   // First lines of the message body (clamped to 3 lines in CSS).
@@ -90,15 +85,7 @@
   {#if shownRefs.length > 0}
     <div class="ref-line">
       {#each shownRefs as ref}
-        <span
-          class="ref-badge"
-          class:badge-fixed={ref.type === 'tag'}
-          class:badge-head={ref.type === 'head'}
-          style="--badge-color: {ref.type === 'tag' ? '#f0c040' : '#63b0f4'};"
-        >
-          {#if ref.type === 'remote-branch'}<i class="codicon codicon-cloud ref-icon"></i>{:else if ref.type === 'tag'}<i class="codicon codicon-tag ref-icon"></i>{/if}
-          <span class="ref-name">{refName(ref)}</span>
-        </span>
+        <RefBadge {ref} />
       {/each}
       {#if allRefs.length > MAX_REFS}
         <span class="ref-more">+{allRefs.length - MAX_REFS}</span>
@@ -225,22 +212,8 @@
   }
 
   /* Hover card size; the look is the shared .ref-badge (global.css). */
-  .ref-badge {
-    gap: 4px;
-    max-width: 100%;
+  .ref-line :global(.ref-badge) {
     font-size: 0.85em;
-    line-height: 1.4;
-  }
-
-  .ref-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ref-icon {
-    font-size: 1em;
-    flex-shrink: 0;
-    line-height: 1;
   }
 
   .ref-more {

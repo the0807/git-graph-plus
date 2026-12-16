@@ -18,6 +18,7 @@ class BranchStore {
   private _localBranches = $derived(this.branches.filter((b) => !b.remote));
   private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
   private _currentBranch = $derived(this.branches.find((b) => b.current));
+  private _worktreeBranches = $derived(new Set(this.worktrees.filter(w => !w.isMain).map(w => w.branch)));
 
   get localBranches(): BranchInfo[] {
     return this._localBranches;
@@ -29,6 +30,11 @@ class BranchStore {
 
   get currentBranch(): BranchInfo | undefined {
     return this._currentBranch;
+  }
+
+  /** Branches checked out in a linked worktree (not the main one). */
+  get worktreeBranches(): ReadonlySet<string> {
+    return this._worktreeBranches;
   }
 
   /** The current branch's name for modal text, or a generic label on a detached HEAD. */
