@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2 (2026-12-17)
+
+### Improvements
+- **Rebase and Cherry-Pick Conflict Check** - The conflict check no longer stops at the first 20 commits. It checks every commit for up to 30 seconds and shows "Couldn't check for conflicts" if it runs out of time, instead of a result for only part of the branch. Closing the dialog stops the check.
+
 ## 0.9.1 (2026-12-17)
 
 ### Improvements
