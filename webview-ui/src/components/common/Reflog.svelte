@@ -7,8 +7,6 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import ContextMenu from './ContextMenu.svelte';
-  import ResetModal from '../modals/ResetModal.svelte';
-  import CheckoutCommitModal from '../modals/CheckoutCommitModal.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -85,10 +83,6 @@
 
   // ── 모달 ────────────────────────────────────────────────
   let contextMenu           = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  let showResetModal        = $state(false);
-  let resetTarget           = $state('');
-  let showCheckoutModal     = $state(false);
-  let checkoutTarget        = $state('');
 
   // ── 액션 파싱 ────────────────────────────────────────────
   const ACTION_MAP: Record<string, { color: string }> = {
@@ -226,9 +220,9 @@
       // modal itself is mounted in App, so it opens over the reflog view too.
       { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(entry.hash); } },
       sep,
-      { label: t('reflog.resetTo', { selector: entry.selector }), action: () => { resetTarget = entry.hash; showResetModal = true; } },
+      { label: t('reflog.resetTo', { selector: entry.selector }), action: () => { modalStore.openReset(entry.hash, 'hard'); } },
       sep,
-      { label: t('graph.checkoutCommit'), action: () => { checkoutTarget = entry.hash; showCheckoutModal = true; } },
+      { label: t('graph.checkoutCommit'), action: () => { modalStore.openCheckoutCommit(entry.hash, true); } },
       sep,
       { label: t('graph.copySHA'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: entry.hash } }) },
     );
@@ -425,23 +419,6 @@
   />
 {/if}
 
-{#if showCheckoutModal}
-  <CheckoutCommitModal
-    hash={checkoutTarget}
-    onCheckout={(ref, dirty) => { vscode.postMessage({ type: 'checkout', payload: { ref, ...dirty } }); }}
-    onClose={() => { showCheckoutModal = false; }}
-  />
-{/if}
-
-{#if showResetModal}
-  <ResetModal
-    hash={resetTarget}
-    branchName={branchStore.currentBranch?.name ?? 'HEAD'}
-    defaultMode="hard"
-    onConfirm={(mode) => { vscode.postMessage({ type: 'reset', payload: { ref: resetTarget, mode } }); }}
-    onClose={() => { showResetModal = false; }}
-  />
-{/if}
 
 </div><!-- /reflog-wrapper -->
 

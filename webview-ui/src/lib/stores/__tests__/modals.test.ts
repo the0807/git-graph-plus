@@ -78,14 +78,39 @@ describe('modalStore.anyOpen', () => {
     expect(modalStore.anyOpen).toBe(true);
   });
 
-  it('returns true while a graph modal is open', () => {
-    // CommitGraph renders its own modals (reset, revert, interactive rebase,
-    // ...), but they must still register as "open" so the graph's ↑/↓
-    // navigation stands down.
-    modalStore.setGraphModalOpen(true);
+  it.each([
+    ['interactive rebase', () => modalStore.openInteractiveRebase(null)],
+    ['rebase target', () => modalStore.openRebaseTarget(['main'], 'abc')],
+    ['reset', () => modalStore.openReset('abc')],
+    ['rebase', () => modalStore.openRebase('abc')],
+    ['cherry-pick', () => modalStore.openCherryPick(['abc'])],
+    ['revert', () => modalStore.openRevert('abc')],
+    ['autosquash', () => modalStore.openAutosquash({ hash: 'abc', subject: 's', message: 'm', mode: 'fixup' })],
+    ['squash', () => modalStore.openSquash([], false)],
+    ['checkout commit', () => modalStore.openCheckoutCommit('abc')],
+    ['fast-forward', () => modalStore.openFastForward('main', 'origin/main')],
+    ['worktree blocked', () => modalStore.openWorktreeBlocked('main', '/wt', '~/wt')],
+    ['abort confirm', () => modalStore.openAbortConfirm('merge')],
+    ['add remote', () => modalStore.openAddRemote()],
+    ['no remotes', () => modalStore.openNoRemotesError()],
+  ])('counts the %s modal as open (so ↑/↓ stands down), and closeAll closes it', (_name, open) => {
+    open();
     expect(modalStore.anyOpen).toBe(true);
-    modalStore.setGraphModalOpen(false);
+    modalStore.closeAll();
     expect(modalStore.anyOpen).toBe(false);
+  });
+
+  it('maps each commit-menu modal to its own field', () => {
+    modalStore.openCommitMenuModal({ kind: 'autosquash', hash: 'h', subject: 's', message: 'amend! s', mode: 'amend' });
+    expect(modalStore.autosquash).toEqual({ show: true, hash: 'h', subject: 's', message: 'amend! s', mode: 'amend' });
+    modalStore.openCommitMenuModal({ kind: 'cherryPick', commits: ['a', 'b'] });
+    expect(modalStore.cherryPick).toEqual({ show: true, commits: ['a', 'b'] });
+  });
+
+  it('holds the selection-rebase base after its target modal closes', () => {
+    modalStore.openRebaseTarget(['feature'], 'base1');
+    modalStore.closeRebaseTarget();
+    expect(modalStore.rebaseAfterCheckout).toBe('base1');
   });
 
   it('returns true for each modal individually', () => {

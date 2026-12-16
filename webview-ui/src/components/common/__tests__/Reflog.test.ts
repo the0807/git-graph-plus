@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import Reflog from '../Reflog.svelte';
+import ModalHost from '../../modals/ModalHost.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
@@ -40,6 +41,9 @@ beforeEach(() => {
   branchStore.stashes = [];
   branchStore.worktrees = [];
   globalThis.__postedMessages = [];
+  modalStore.closeAll();
+  // The modals the reflog opens render in ModalHost, as in the app.
+  render(ModalHost, { flowConfig: null });
 });
 
 import { afterEach as _afterEach } from 'vitest';

@@ -8,6 +8,8 @@ import { getVsCodeApi } from '../vscode-api';
 import type { FlowType } from '../types';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
+import type { Commit } from '../types';
+import type { CommitMenuModal } from '../commit-menu';
 
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
 
@@ -153,13 +155,90 @@ class ModalStore {
   openPushTag(tagName: string, remote = 'origin') { this.pushTag = { show: true, tagName, remote }; }
   closePushTag() { this.pushTag = { show: false, tagName: '', remote: 'origin' }; }
 
-  // ── Graph modals ──
-  // CommitGraph renders its own modals (reset, revert, cherry-pick, interactive
-  // rebase, ...; their props live there). This flag only tracks whether one is
-  // open, so anyOpen (and the graph's ↑/↓ nav guard) sees it.
-  graphModal = $state({ show: false });
-  setGraphModalOpen(open: boolean) {
-    if (this.graphModal.show !== open) this.graphModal = { show: open };
+  // ── Graph (commit row) modals ──
+  // `base: null` = from the root commit (#129).
+  interactiveRebase = $state<{ show: boolean; base: string | null }>({ show: false, base: null });
+  openInteractiveRebase(base: string | null) { this.interactiveRebase = { show: true, base }; }
+  closeInteractiveRebase() { this.interactiveRebase = { show: false, base: null }; }
+
+  // "Interactive Rebase selected commits" on another branch: pick the branch
+  // to check out first. `base` is held across the checkout (rebaseAfterCheckout).
+  rebaseTarget = $state<{ show: boolean; branches: string[]; base: string }>({ show: false, branches: [], base: '' });
+  openRebaseTarget(branches: string[], base: string) {
+    this.rebaseTarget = { show: true, branches, base };
+    this.rebaseAfterCheckout = base;
+  }
+  closeRebaseTarget() { this.rebaseTarget = { show: false, branches: [], base: '' }; }
+  /** Base of the interactive rebase to open once the confirmed checkout
+   *  completes; null when none is pending. Not a modal itself. */
+  rebaseAfterCheckout = $state<string | null>(null);
+
+  /** `defaultMode` unset = the configured default (the reflog offers hard). */
+  reset = $state<{ show: boolean; hash: string; defaultMode?: 'soft' | 'mixed' | 'hard' }>({ show: false, hash: '' });
+  openReset(hash: string, defaultMode?: 'soft' | 'mixed' | 'hard') { this.reset = { show: true, hash, defaultMode }; }
+  closeReset() { this.reset = { show: false, hash: '' }; }
+
+  rebase = $state({ show: false, onto: '' });
+  openRebase(onto: string) { this.rebase = { show: true, onto }; }
+  closeRebase() { this.rebase = { show: false, onto: '' }; }
+
+  /** Commits to cherry-pick, oldest→newest: one from the commit menu, or the multi-selection. */
+  cherryPick = $state<{ show: boolean; commits: string[] }>({ show: false, commits: [] });
+  openCherryPick(commits: string[]) { this.cherryPick = { show: true, commits }; }
+  closeCherryPick() { this.cherryPick = { show: false, commits: [] }; }
+
+  revert = $state({ show: false, hash: '' });
+  openRevert(hash: string) { this.revert = { show: true, hash }; }
+  closeRevert() { this.revert = { show: false, hash: '' }; }
+
+  /** The shared fixup/squash/amend! modal; `message` prefills the amend! textarea. */
+  autosquash = $state<{ show: boolean; hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' }>({ show: false, hash: '', subject: '', message: '', mode: 'fixup' });
+  openAutosquash(p: { hash: string; subject: string; message: string; mode: 'fixup' | 'squash' | 'amend' }) { this.autosquash = { show: true, ...p }; }
+  closeAutosquash() { this.autosquash = { show: false, hash: '', subject: '', message: '', mode: 'fixup' }; }
+
+  /** Squash selected commits: the validated chain (oldest→newest). */
+  squash = $state<{ show: boolean; chain: Commit[]; hasPushedCommits: boolean }>({ show: false, chain: [], hasPushedCommits: false });
+  openSquash(chain: Commit[], hasPushedCommits: boolean) { this.squash = { show: true, chain, hasPushedCommits }; }
+  closeSquash() { this.squash = { show: false, chain: [], hasPushedCommits: false }; }
+
+  /** `detached`: check out the commit itself (detached HEAD), so the branches
+   *  at it are not offered. */
+  checkoutCommit = $state({ show: false, hash: '', detached: false });
+  openCheckoutCommit(hash: string, detached = false) { this.checkoutCommit = { show: true, hash, detached }; }
+  closeCheckoutCommit() { this.checkoutCommit = { show: false, hash: '', detached: false }; }
+
+  /** `dirtyPayload`: how the checkout that led here handles local changes. */
+  fastForward = $state<{ show: boolean; localBranch: string; remote: string; dirtyPayload: DirtyPayload }>({ show: false, localBranch: '', remote: '', dirtyPayload: {} });
+  openFastForward(localBranch: string, remote: string, dirtyPayload: DirtyPayload = {}) { this.fastForward = { show: true, localBranch, remote, dirtyPayload }; }
+  closeFastForward() { this.fastForward = { show: false, localBranch: '', remote: '', dirtyPayload: {} }; }
+
+  worktreeBlocked = $state({ show: false, ref: '', path: '', displayPath: '' });
+  openWorktreeBlocked(ref: string, path: string, displayPath: string) { this.worktreeBlocked = { show: true, ref, path, displayPath }; }
+  closeWorktreeBlocked() { this.worktreeBlocked = { show: false, ref: '', path: '', displayPath: '' }; }
+
+  // ── Abort a paused merge/rebase/cherry-pick/revert ──
+  abortConfirm = $state({ show: false, operation: '' });
+  openAbortConfirm(operation: string) { this.abortConfirm = { show: true, operation }; }
+  closeAbortConfirm() { this.abortConfirm = { show: false, operation: '' }; }
+
+  // ── Add Remote / no remote to push or fetch ──
+  addRemote = $state({ show: false });
+  openAddRemote() { this.addRemote = { show: true }; }
+  closeAddRemote() { this.addRemote = { show: false }; }
+
+  noRemotesError = $state({ show: false });
+  openNoRemotesError() { this.noRemotesError = { show: true }; }
+  closeNoRemotesError() { this.noRemotesError = { show: false }; }
+
+  /** Open the modal a commit context-menu entry asked for. */
+  openCommitMenuModal(modal: CommitMenuModal) {
+    switch (modal.kind) {
+      case 'rebase': this.openRebase(modal.onto); break;
+      case 'reset': this.openReset(modal.hash); break;
+      case 'cherryPick': this.openCherryPick(modal.commits); break;
+      case 'revert': this.openRevert(modal.hash); break;
+      case 'autosquash': this.openAutosquash({ hash: modal.hash, subject: modal.subject, message: modal.message, mode: modal.mode }); break;
+    }
   }
 
   // ── Drag rebase/merge (shared by graph drop and toolbar Lean Branching) ──
@@ -186,8 +265,11 @@ class ModalStore {
     'deleteBranch', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply', 'stashRename',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
-    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'graphModal', 'manageRemotes',
+    'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'manageRemotes',
     'userDetails', 'stashDrop', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
+    'interactiveRebase', 'rebaseTarget', 'reset', 'rebase', 'cherryPick', 'revert',
+    'autosquash', 'squash', 'checkoutCommit', 'fastForward', 'worktreeBlocked',
+    'abortConfirm', 'addRemote', 'noRemotesError',
   ] as const;
 
   get anyOpen(): boolean {
@@ -240,8 +322,7 @@ class ModalStore {
     map[source]?.();
   }
 
-  /** Close every open modal. Called when the extension reports an error so the
-   *  user is not left staring at a stale modal whose operation has already failed. */
+  /** Close every open modal. */
   closeAll() {
     this.closeDeleteBranch();
     this.closeDeleteTag();
@@ -272,6 +353,21 @@ class ModalStore {
     this.closeDeleteRemoteTag();
     this.closeAddWorktree();
     this.closeTagDetails();
+    this.closeInteractiveRebase();
+    this.closeRebaseTarget();
+    this.rebaseAfterCheckout = null;
+    this.closeReset();
+    this.closeRebase();
+    this.closeCherryPick();
+    this.closeRevert();
+    this.closeAutosquash();
+    this.closeSquash();
+    this.closeCheckoutCommit();
+    this.closeFastForward();
+    this.closeWorktreeBlocked();
+    this.closeAbortConfirm();
+    this.closeAddRemote();
+    this.closeNoRemotesError();
   }
 }
 

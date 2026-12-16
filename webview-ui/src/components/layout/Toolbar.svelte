@@ -8,8 +8,6 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import AddRemoteModal from '../modals/AddRemoteModal.svelte';
-  import NoRemotesErrorModal from '../modals/NoRemotesErrorModal.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -23,14 +21,12 @@
   }
   let { onRefresh = () => {} }: Props = $props();
 
-  let showAddRemote = $state(false);
   let showRepoDropdown = $state(false);
   let showFlowDropdown = $state(false);
   let showSettingsDropdown = $state(false);
   let defaultBranch = $state<string | null>(null);
   let flowStatus = $state<FlowStatus | null>(null);
   let flowBranches = $state<FlowBranches>({ features: [], releases: [], hotfixes: [] });
-  let showNoRemotesError = $state(false);
 
   function refresh() {
     uiStore.operating = 'refresh';
@@ -42,7 +38,7 @@
   }
 
   function doFetch() {
-    if (branchStore.remotes.length === 0) { showNoRemotesError = true; return; }
+    if (branchStore.remotes.length === 0) { modalStore.openNoRemotesError(); return; }
     // A single-remote repo has nothing to choose, so skip the modal and fetch directly.
     if (branchStore.remotes.length === 1) {
       uiStore.operating = 'fetch';
@@ -57,7 +53,7 @@
   }
 
   function doPush() {
-    if (branchStore.remotes.length === 0) { showNoRemotesError = true; return; }
+    if (branchStore.remotes.length === 0) { modalStore.openNoRemotesError(); return; }
     modalStore.openPush(branchStore.remotes[0].name);
   }
 
@@ -528,19 +524,6 @@
   </div>
 </div>
 
-{#if showAddRemote}
-  <AddRemoteModal
-    onClose={() => { showAddRemote = false; }}
-    onAdd={(name, url) => { showAddRemote = false; vscode.postMessage({ type: 'addRemote', payload: { name, url } }); }}
-  />
-{/if}
-
-{#if showNoRemotesError}
-  <NoRemotesErrorModal
-    onClose={() => { showNoRemotesError = false; }}
-    onAddRemote={() => { showNoRemotesError = false; showAddRemote = true; }}
-  />
-{/if}
 
 <style>
   .toolbar {

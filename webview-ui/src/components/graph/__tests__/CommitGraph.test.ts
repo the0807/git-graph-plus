@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import CommitGraph from '../CommitGraph.svelte';
+import ModalHost from '../../modals/ModalHost.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -89,6 +90,8 @@ beforeEach(() => {
   uiStore.dblClickCheckoutCommitRow = true;
   uiStore.dblClickCheckoutRefBadge = true;
   modalStore.closeAll();
+  // The modals the graph opens render in ModalHost, as in the app.
+  render(ModalHost, { flowConfig: null });
 });
 
 afterEach(() => cleanup());

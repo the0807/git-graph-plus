@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import Toolbar from '../Toolbar.svelte';
+import ModalHost from '../../modals/ModalHost.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -39,8 +40,13 @@ function resetStores() {
 beforeEach(() => {
   i18n.setLocale('en');
   resetStores();
+  modalStore.closeAll();
   globalThis.__postedMessages = [];
+  // The modals the toolbar opens render in ModalHost, as in the app.
+  render(ModalHost, { flowConfig: null });
 });
+
+afterEach(() => cleanup());
 
 describe('Toolbar — view tabs', () => {
   it('renders the three view-mode tabs and graph is active by default', () => {
@@ -167,9 +173,6 @@ describe('Toolbar — settings menu', () => {
       .find(b => b.textContent?.trim() === label)!;
 
   beforeEach(() => {
-    // Earlier tests leave Toolbars mounted; one with an open menu would
-    // swallow the window Escape before the Toolbar under test sees it.
-    cleanup();
     modalStore.closeManageRemotes();
     modalStore.closeUserDetails();
   });
@@ -586,12 +589,12 @@ describe('Toolbar — no-remotes error modal', () => {
       expect(text).toMatch(/add remote/i);
     });
     // Click the primary (Add Remote) button in the modal
-    const primary = container.querySelector<HTMLButtonElement>('button.primary');
+    const primary = document.querySelector<HTMLButtonElement>('button.primary');
     expect(primary).not.toBeNull();
     await fireEvent.click(primary!);
     await waitFor(() => {
       // AddRemoteModal renders inputs labelled "name" and "url"
-      const inputs = container.querySelectorAll('input.modal-input');
+      const inputs = document.querySelectorAll('input.modal-input');
       expect(inputs.length).toBeGreaterThanOrEqual(2);
     });
   });
@@ -599,12 +602,12 @@ describe('Toolbar — no-remotes error modal', () => {
   it('cancel on the error modal closes it without opening AddRemote', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFetch(container));
-    await waitFor(() => container.querySelector('button.primary'));
+    await waitFor(() => document.querySelector('button.primary'));
     // The first non-X button in the form-actions is cancel
-    const actionBtns = container.querySelectorAll<HTMLButtonElement>('.form-actions button');
+    const actionBtns = document.querySelectorAll<HTMLButtonElement>('.form-actions button');
     await fireEvent.click(actionBtns[0]);
     await waitFor(() => {
-      expect(container.querySelector('button.primary')).toBeNull();
+      expect(document.querySelector('button.primary')).toBeNull();
     });
   });
 });
@@ -614,18 +617,18 @@ describe('Toolbar — AddRemote modal flow', () => {
     const { container } = render(Toolbar);
     // Trigger the no-remotes error path
     await fireEvent.click(getFetch(container));
-    await waitFor(() => container.querySelector('button.primary'));
+    await waitFor(() => document.querySelector('button.primary'));
     // Click "Add Remote" in the error modal
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
     await waitFor(() => {
-      const inputs = container.querySelectorAll('input.modal-input');
+      const inputs = document.querySelectorAll('input.modal-input');
       expect(inputs.length).toBeGreaterThanOrEqual(2);
     });
-    const inputs = container.querySelectorAll<HTMLInputElement>('input.modal-input');
+    const inputs = document.querySelectorAll<HTMLInputElement>('input.modal-input');
     await fireEvent.input(inputs[0], { target: { value: 'upstream' } });
     await fireEvent.input(inputs[1], { target: { value: 'https://github.com/x/y.git' } });
     globalThis.__postedMessages = [];
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'addRemote'
     );
@@ -635,20 +638,20 @@ describe('Toolbar — AddRemote modal flow', () => {
     });
     // Modal should close after submit
     await waitFor(() => {
-      expect(container.querySelector('input.modal-input')).toBeNull();
+      expect(document.querySelector('input.modal-input')).toBeNull();
     });
   });
 
   it('AddRemote modal X button closes the modal without posting', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFetch(container));
-    await waitFor(() => container.querySelector('button.primary'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    await waitFor(() => container.querySelector('input.modal-input'));
+    await waitFor(() => document.querySelector('button.primary'));
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
+    await waitFor(() => document.querySelector('input.modal-input'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.modal .modal-close')!);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .modal-close')!);
     await waitFor(() => {
-      expect(container.querySelector('input.modal-input')).toBeNull();
+      expect(document.querySelector('input.modal-input')).toBeNull();
     });
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'addRemote'

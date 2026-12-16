@@ -18,7 +18,6 @@
   import SearchBar from './components/common/SearchBar.svelte';
   import Reflog from './components/common/Reflog.svelte';
   import StatsView from './components/common/StatsView.svelte';
-  import AbortConfirmModal from './components/modals/AbortConfirmModal.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
@@ -79,7 +78,6 @@
     pendingOp = { kind, operation };
     vscode.postMessage({ type: kind === 'continue' ? 'continueOperation' : 'abortOperation' });
   }
-  let showAbortConfirmModal = $state(false);
 
   function scheduleHighlighterWarmup(): () => void {
     const run = () => warmHighlighterLanguages(['vue', 'svelte', 'astro']);
@@ -510,7 +508,7 @@
           <span class="conflict-count">{t('conflict.banner.resolved', { resolved: conflict.files.filter(f => f.resolved).length, total: conflict.files.length })}</span>
         </div>
         <div class="conflict-actions">
-          <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => { showAbortConfirmModal = true; }}>
+          <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => { modalStore.openAbortConfirm(conflict?.operation ?? 'merge'); }}>
             {#if pendingOp?.kind === 'abort'}<span class="spinner banner-spinner"></span>{:else}<i class="codicon codicon-discard"></i>{/if} {t('conflict.abort')}
           </button>
           <button class="banner-btn success" disabled={!!pendingOp || conflict.files.some(f => !f.resolved)} aria-busy={pendingOp?.kind === 'continue'} onclick={() => runOperation('continue', conflict?.operation ?? 'merge')}>
@@ -567,14 +565,6 @@
         </button>
       </div>
     </div>
-  {/if}
-
-  {#if showAbortConfirmModal}
-    <AbortConfirmModal
-      operation={conflict?.operation ?? 'merge'}
-      onClose={() => { showAbortConfirmModal = false; }}
-      onConfirm={() => { showAbortConfirmModal = false; runOperation('abort', conflict?.operation ?? 'merge'); }}
-    />
   {/if}
 
   {#if uiStore.errorMessage}
@@ -654,7 +644,7 @@
   </div>
 </div>
 
-<ModalHost {flowConfig} />
+<ModalHost {flowConfig} onAbortOperation={(operation) => runOperation('abort', operation)} />
 
 <style>
 

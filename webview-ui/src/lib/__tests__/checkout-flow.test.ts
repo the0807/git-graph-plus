@@ -1,0 +1,114 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const dirty = vi.hoisted(() => ({ request: vi.fn<() => Promise<boolean>>() }));
+vi.mock('../utils/dirty-check', () => ({ requestDirtyState: dirty.request }));
+
+import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../checkout-flow';
+import { branchStore } from '../stores/branches.svelte';
+import { commitStore } from '../stores/commits.svelte';
+import { modalStore } from '../stores/modals.svelte';
+import { uiStore } from '../stores/ui.svelte';
+import type { BranchInfo, WorktreeInfo } from '../types';
+
+function branch(name: string, over: Partial<BranchInfo> = {}): BranchInfo {
+  return { name, current: false, hash: 'abc', ahead: 0, behind: 0, ...over };
+}
+
+function setBranches(branches: BranchInfo[], worktrees: WorktreeInfo[] = []) {
+  branchStore.setData({ head: { detached: false, hash: '' }, branches, tags: [], remotes: [], stashes: [], worktrees });
+}
+
+const posted = () => globalThis.__postedMessages.map(m => m.data as { type: string; payload?: Record<string, unknown> });
+const flush = () => new Promise(r => setTimeout(r, 0));
+
+beforeEach(() => {
+  globalThis.__postedMessages = [];
+  modalStore.closeAll();
+  dirty.request.mockReset();
+  setBranches([]);
+  commitStore.setData({ commits: [] });
+});
+
+describe('checkoutBranch', () => {
+  it('checks out at once on a clean tree', async () => {
+    setBranches([branch('feature')]);
+    dirty.request.mockResolvedValue(false);
+    checkoutBranch('feature');
+    await flush();
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'feature', pullAfter: false } }]);
+  });
+
+  it('asks how to handle local changes on a dirty tree', async () => {
+    setBranches([branch('feature')]);
+    commitStore.setData({ commits: [{ hash: 'c1', abbreviatedHash: 'c1', subject: '', body: '', parents: [], refs: [{ type: 'branch', name: 'feature' }], author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' } }] });
+    dirty.request.mockResolvedValue(true);
+    checkoutBranch('feature');
+    await flush();
+    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'c1', detached: false });
+    expect(posted()).toEqual([]);
+  });
+
+  it('does nothing without a dirty-state reply', async () => {
+    dirty.request.mockRejectedValue(new Error('timeout'));
+    checkoutBranch('feature');
+    await flush();
+    expect(posted()).toEqual([]);
+    expect(modalStore.anyOpen).toBe(false);
+  });
+
+  it('offers a fast-forward for a branch behind its upstream, carrying the dirty choice', () => {
+    setBranches([branch('main', { behind: 2, upstream: 'origin/main' })]);
+    checkoutBranch('main', false, { localChanges: 'stash' });
+    expect(modalStore.fastForward).toEqual({ show: true, localBranch: 'main', remote: 'origin/main', dirtyPayload: { localChanges: 'stash' } });
+  });
+
+  it('skips the fast-forward offer when asked and posts the handled dirty choice', () => {
+    setBranches([branch('main', { behind: 2, upstream: 'origin/main' })]);
+    checkoutBranch('main', false, { localChanges: 'stash' }, true);
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'main', pullAfter: false, localChanges: 'stash' } }]);
+  });
+
+  it('blocks a branch checked out in another worktree', () => {
+    uiStore.homeDir = '/home/u';
+    setBranches([branch('feature')], [{ path: '/home/u/wt', hash: 'h', branch: 'feature', detached: false, locked: false, prunable: false, isMain: false }]);
+    checkoutBranch('feature');
+    expect(modalStore.worktreeBlocked).toEqual({ show: true, ref: 'feature', path: '/home/u/wt', displayPath: '~/wt' });
+  });
+});
+
+describe('checkoutRemoteBranch', () => {
+  it('checks out the local branch tracking it', async () => {
+    setBranches([branch('mine', { upstream: 'origin/feature' })]);
+    dirty.request.mockResolvedValue(false);
+    checkoutRemoteBranch('origin/feature', 'feature');
+    await flush();
+    expect(posted()[0].payload!.ref).toBe('mine');
+  });
+
+  it('offers to create a local branch when none exists', async () => {
+    dirty.request.mockResolvedValue(true);
+    checkoutRemoteBranch('origin/feature', 'feature');
+    await flush();
+    expect(modalStore.checkoutRemote).toMatchObject({ show: true, remoteName: 'origin/feature', localName: 'feature', dirty: true });
+  });
+});
+
+describe('checkoutRemoteBadge', () => {
+  it('offers a fast-forward of the tracking branch', () => {
+    setBranches([branch('main', { upstream: 'origin/main' })]);
+    checkoutRemoteBadge('origin', 'main');
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'main', remote: 'origin/main' });
+  });
+});
+
+describe('checkoutDetached', () => {
+  it('checks out the commit itself, or asks first on a dirty tree', async () => {
+    dirty.request.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    checkoutDetached('abc');
+    await flush();
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'abc', pullAfter: false } }]);
+    checkoutDetached('def');
+    await flush();
+    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'def', detached: true });
+  });
+});

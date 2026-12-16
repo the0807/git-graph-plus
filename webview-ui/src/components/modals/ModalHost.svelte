@@ -38,9 +38,31 @@
   import { dirtyPayload } from '../../lib/utils/dirty-payload';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import type { FlowConfig } from '../../lib/types';
+  import InteractiveRebase from '../rebase/InteractiveRebase.svelte';
+  import RebaseTargetModal from './RebaseTargetModal.svelte';
+  import ResetModal from './ResetModal.svelte';
+  import RebaseBranchModal from './RebaseBranchModal.svelte';
+  import CherryPickModal from './CherryPickModal.svelte';
+  import RevertModal from './RevertModal.svelte';
+  import AutosquashCommitModal from './AutosquashCommitModal.svelte';
+  import SquashModal from './SquashModal.svelte';
+  import CheckoutCommitModal from './CheckoutCommitModal.svelte';
+  import FastForwardModal from './FastForwardModal.svelte';
+  import WorktreeBlockedModal from './WorktreeBlockedModal.svelte';
+  import AbortConfirmModal from './AbortConfirmModal.svelte';
+  import AddRemoteModal from './AddRemoteModal.svelte';
+  import NoRemotesErrorModal from './NoRemotesErrorModal.svelte';
+  import { commitStore } from '../../lib/stores/commits.svelte';
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+  import { checkoutBranch, checkoutRemoteBranch } from '../../lib/checkout-flow';
 
-  /** git-flow's branch names and prefixes; the flow start/finish modals need it. */
-  let { flowConfig }: { flowConfig: FlowConfig | null } = $props();
+  interface Props {
+    /** git-flow's branch names and prefixes; the flow start/finish modals need it. */
+    flowConfig: FlowConfig | null;
+    /** Abort the paused operation once confirmed (App tracks it as pending). */
+    onAbortOperation?: (operation: string) => void;
+  }
+  let { flowConfig, onAbortOperation = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
 </script>
@@ -364,5 +386,198 @@
       modalStore.closeFlowFinish();
       vscode.postMessage({ type: 'flowAction', payload: { flowType: ft, action: 'finish', name } });
     }}
+  />
+{/if}
+
+<!-- Commit row modals (opened from the graph's menus and double-clicks) -->
+
+{#if modalStore.interactiveRebase.show}
+  {@const base = modalStore.interactiveRebase.base}
+  <InteractiveRebase
+    {base}
+    branchName={branchStore.currentBranch?.name ?? 'HEAD'}
+    baseSubject={base ? (commitStore.getCommit(base)?.subject ?? '') : ''}
+    onClose={() => { modalStore.closeInteractiveRebase(); uiStore.exitMultiSelect(); }}
+  />
+{/if}
+
+{#if modalStore.rebaseTarget.show}
+  <RebaseTargetModal
+    branches={modalStore.rebaseTarget.branches}
+    currentBranch={branchStore.currentBranch?.name ?? ''}
+    base={modalStore.rebaseTarget.base}
+    onConfirm={(branch, dirty) => {
+      // rebaseAfterCheckout stays set: the editor opens once this checkout completes.
+      modalStore.closeRebaseTarget();
+      vscode.postMessage({ type: 'checkout', payload: { ref: branch, ...dirty } });
+    }}
+    onClose={() => {
+      if (!modalStore.rebaseTarget.show) return;
+      modalStore.closeRebaseTarget();
+      modalStore.rebaseAfterCheckout = null;
+      uiStore.exitMultiSelect();
+    }}
+  />
+{/if}
+
+{#if modalStore.reset.show}
+  <ResetModal
+    hash={modalStore.reset.hash}
+    branchName={branchStore.currentBranch?.name ?? 'HEAD'}
+    defaultMode={modalStore.reset.defaultMode}
+    onConfirm={(mode) => { vscode.postMessage({ type: 'reset', payload: { ref: modalStore.reset.hash, mode } }); }}
+    onClose={() => { modalStore.closeReset(); }}
+  />
+{/if}
+
+{#if modalStore.rebase.show}
+  <RebaseBranchModal
+    branch={branchStore.currentBranchLabel}
+    onto={modalStore.rebase.onto}
+    onClose={() => { modalStore.closeRebase(); }}
+    onRebase={(options) => {
+      const onto = modalStore.rebase.onto;
+      modalStore.closeRebase();
+      vscode.postMessage({ type: 'rebase', payload: { onto, autostash: options.autostash, pushAfter: options.pushAfter } });
+    }}
+  />
+{/if}
+
+{#if modalStore.cherryPick.show}
+  <CherryPickModal
+    commits={modalStore.cherryPick.commits.map(hash => {
+      const c = commitStore.getCommit(hash);
+      return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '', author: c?.author.name, date: c?.author.date };
+    })}
+    branch={branchStore.currentBranchLabel}
+    onClose={() => { modalStore.closeCherryPick(); }}
+    onCherryPick={({ noCommit, pushAfter }) => {
+      const commits = [...modalStore.cherryPick.commits];
+      modalStore.closeCherryPick();
+      if (commits.length > 1) {
+        uiStore.exitMultiSelect();
+        vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], commits, noCommit, pushAfter } });
+      } else {
+        vscode.postMessage({ type: 'cherryPick', payload: { commit: commits[0], noCommit, pushAfter } });
+      }
+    }}
+  />
+{/if}
+
+{#if modalStore.revert.show}
+  {@const revertCommit = commitStore.getCommit(modalStore.revert.hash)}
+  <RevertModal
+    commit={modalStore.revert.hash}
+    subject={revertCommit?.subject}
+    author={revertCommit?.author.name}
+    date={revertCommit?.author.date}
+    branch={branchStore.currentBranchLabel}
+    onClose={() => { modalStore.closeRevert(); }}
+    onRevert={({ noCommit, pushAfter }) => {
+      const commit = modalStore.revert.hash;
+      modalStore.closeRevert();
+      vscode.postMessage({ type: 'revert', payload: { commit, noCommit, pushAfter } });
+    }}
+  />
+{/if}
+
+{#if modalStore.autosquash.show}
+  <AutosquashCommitModal
+    mode={modalStore.autosquash.mode}
+    commit={modalStore.autosquash.hash}
+    subject={modalStore.autosquash.subject}
+    message={modalStore.autosquash.message}
+    onClose={() => { modalStore.closeAutosquash(); }}
+    onConfirm={(message) => {
+      const { hash: commit, mode } = modalStore.autosquash;
+      modalStore.closeAutosquash();
+      if (mode === 'amend') {
+        vscode.postMessage({ type: 'commitAmendFixup', payload: { commit, message: message ?? '' } });
+      } else {
+        vscode.postMessage({ type: mode === 'fixup' ? 'commitFixup' : 'commitSquash', payload: { commit } });
+      }
+    }}
+  />
+{/if}
+
+{#if modalStore.squash.show}
+  <SquashModal
+    chain={modalStore.squash.chain}
+    base={modalStore.squash.chain[0].parents[0]}
+    hasPushedCommits={modalStore.squash.hasPushedCommits}
+    onClose={() => { modalStore.closeSquash(); uiStore.exitMultiSelect(); }}
+  />
+{/if}
+
+{#if modalStore.checkoutCommit.show}
+  {@const m = modalStore.checkoutCommit}
+  {@const commitForHash = commitStore.getCommit(m.hash)}
+  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
+  {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
+  <CheckoutCommitModal
+    hash={m.hash}
+    {linkedBranches}
+    {linkedRemoteBranches}
+    currentBranch={branchStore.currentBranch?.name}
+    onCheckout={(ref, dirty) => {
+      const remote = linkedRemoteBranches.find(rb => `${rb.remote}/${rb.name}` === ref);
+      // The commit itself: the modal already asked about local changes.
+      if (ref === m.hash) vscode.postMessage({ type: 'checkout', payload: { ref, pullAfter: false, ...dirty } });
+      else if (remote && !linkedBranches.includes(ref)) checkoutRemoteBranch(ref, remote.name, dirty);
+      else checkoutBranch(ref, false, dirty);
+    }}
+    onClose={() => { modalStore.closeCheckoutCommit(); }}
+  />
+{/if}
+
+{#if modalStore.fastForward.show}
+  <FastForwardModal
+    localBranch={modalStore.fastForward.localBranch}
+    remote={modalStore.fastForward.remote}
+    isCurrentBranch={modalStore.fastForward.localBranch === branchStore.currentBranch?.name}
+    onClose={() => { modalStore.closeFastForward(); }}
+    onConfirm={(noCheckout) => {
+      const { localBranch: local, remote, dirtyPayload } = modalStore.fastForward;
+      modalStore.closeFastForward();
+      // A no-checkout fast-forward leaves the working tree alone, so the dirty
+      // (stash/clean) payload is irrelevant there.
+      const dp = noCheckout ? {} : { ...dirtyPayload };
+      vscode.postMessage({ type: 'fastForward', payload: { local, remote, noCheckout, ...dp } });
+    }}
+  />
+{/if}
+
+{#if modalStore.worktreeBlocked.show}
+  <WorktreeBlockedModal
+    branchRef={modalStore.worktreeBlocked.ref}
+    displayPath={modalStore.worktreeBlocked.displayPath}
+    onClose={() => { modalStore.closeWorktreeBlocked(); }}
+    onOpenInNewWindow={() => {
+      const path = modalStore.worktreeBlocked.path;
+      modalStore.closeWorktreeBlocked();
+      vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path } });
+    }}
+  />
+{/if}
+
+{#if modalStore.abortConfirm.show}
+  <AbortConfirmModal
+    operation={modalStore.abortConfirm.operation}
+    onClose={() => { modalStore.closeAbortConfirm(); }}
+    onConfirm={() => { const { operation } = modalStore.abortConfirm; modalStore.closeAbortConfirm(); onAbortOperation(operation); }}
+  />
+{/if}
+
+{#if modalStore.addRemote.show}
+  <AddRemoteModal
+    onClose={() => { modalStore.closeAddRemote(); }}
+    onAdd={(name, url) => { modalStore.closeAddRemote(); vscode.postMessage({ type: 'addRemote', payload: { name, url } }); }}
+  />
+{/if}
+
+{#if modalStore.noRemotesError.show}
+  <NoRemotesErrorModal
+    onClose={() => { modalStore.closeNoRemotesError(); }}
+    onAddRemote={() => { modalStore.closeNoRemotesError(); modalStore.openAddRemote(); }}
   />
 {/if}
