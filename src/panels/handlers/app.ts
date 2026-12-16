@@ -39,14 +39,14 @@ export const appHandlers = {
     const { scope, name, email } = message.payload;
     await ctx.gitService.setUserIdentity(scope, name, email);
     ctx.postOperationComplete('setUserDetails');
-    vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
+    void vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsSavedGlobal' : 'userDetailsSavedLocal'));
   },
 
   removeUserDetails: async (ctx, message) => {
     const { scope } = message.payload;
     await ctx.gitService.unsetUserIdentity(scope);
     ctx.postOperationComplete('removeUserDetails');
-    vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
+    void vscode.window.showInformationMessage(t(scope === 'global' ? 'userDetailsRemovedGlobal' : 'userDetailsRemovedLocal'));
   },
 
   copyToClipboard: async (ctx, message) => {
@@ -55,6 +55,6 @@ export const appHandlers = {
   },
 
   showNotification: (_ctx, message) => {
-    vscode.window.showInformationMessage(message.payload.message);
+    void vscode.window.showInformationMessage(message.payload.message);
   },
 } satisfies MessageHandlers;

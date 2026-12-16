@@ -97,7 +97,7 @@ export function activate(context: vscode.ExtensionContext) {
           t('reload'),
         );
         if (reload) {
-          vscode.commands.executeCommand('workbench.action.reloadWindow');
+          await vscode.commands.executeCommand('workbench.action.reloadWindow');
         }
       }),
     );

@@ -90,10 +90,10 @@ export const detailsHandlers = {
       ctx.resolveRepoRelativePath(file, 'openExternalDiff');
       const launched = await ctx.gitService.openExternalDiff(message.payload.hash, file);
       if (!launched) {
-        vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
+        void vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
       }
     } catch (err) {
-      vscode.window.showErrorMessage(
+      void vscode.window.showErrorMessage(
         t('externalDiffFailed', errorMessageOf(err)),
       );
     }
@@ -166,7 +166,7 @@ export const detailsHandlers = {
     if (names.length > MAX_LISTED) {
       fileList += t('stashFilesRestoredMore', String(names.length - MAX_LISTED));
     }
-    vscode.window.showInformationMessage(
+    void vscode.window.showInformationMessage(
       t('stashFilesRestored', String(stashPaths.length), `stash@{${index}}`, fileList),
     );
     await ctx.refreshAll();
@@ -176,7 +176,7 @@ export const detailsHandlers = {
     const { commit, file, hunkIndex, lineIndices } = message.payload;
     await ctx.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices });
     ctx.postOperationComplete('reverseCommitChanges');
-    vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
+    void vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
     await ctx.refreshAll();
   },
 

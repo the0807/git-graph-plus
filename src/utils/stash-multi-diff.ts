@@ -16,7 +16,7 @@ export async function openStashInMultiDiff(
   const name = `stash@{${stash.index}}`;
   const entries = await gitService.getStashDiffEntries(stash.hash);
   if (entries.length === 0) {
-    vscode.window.showInformationMessage(t('stashNoChanges', name));
+    void vscode.window.showInformationMessage(t('stashNoChanges', name));
     return;
   }
   const root = gitService.rootPath;

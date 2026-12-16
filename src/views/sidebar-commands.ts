@@ -58,7 +58,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     return op().then(() => {
       deps.refreshSidebar();
       runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
-      if (success) vscode.window.showInformationMessage(success);
+      if (success) void vscode.window.showInformationMessage(success);
     }, showOpError);
   }
 

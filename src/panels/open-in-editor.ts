@@ -58,7 +58,7 @@ export async function openFileInEditor(host: EditorHost, file: string, ref?: str
     }
   }
   if (!uri) {
-    vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
+    void vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
     return;
   }
   // `vscode.open` (not showTextDocument) so binary files such as images open

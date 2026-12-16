@@ -51,7 +51,7 @@ export const rebaseHandlers = {
     }
     await ctx.gitService.rebase(message.payload.target);
     ctx.postOperationComplete('rebase');
-    vscode.window.showInformationMessage(
+    void vscode.window.showInformationMessage(
       t('rebasedBranchOnto', message.payload.source, message.payload.target),
     );
     await ctx.refreshAll();
@@ -67,7 +67,7 @@ export const rebaseHandlers = {
     }
     await ctx.gitService.merge(message.payload.source, { noFf: true });
     ctx.postOperationComplete('merge');
-    vscode.window.showInformationMessage(
+    void vscode.window.showInformationMessage(
       t('mergedBranchInto', message.payload.source, message.payload.target),
     );
     await ctx.refreshAll();
@@ -98,9 +98,9 @@ export const rebaseHandlers = {
     // confirmation, otherwise a generic one so the rebase never completes
     // silently.
     if (message.payload.squashCount) {
-      vscode.window.showInformationMessage(t('squashed', String(message.payload.squashCount)));
+      void vscode.window.showInformationMessage(t('squashed', String(message.payload.squashCount)));
     } else {
-      vscode.window.showInformationMessage(t('interactiveRebaseComplete'));
+      void vscode.window.showInformationMessage(t('interactiveRebaseComplete'));
     }
     await ctx.refreshAll();
   },

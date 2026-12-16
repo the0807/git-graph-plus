@@ -13,7 +13,7 @@ export const remotesHandlers = {
   fetch: async (ctx, message) => {
     await ctx.gitService.fetch(message.payload.remote, { prune: message.payload.prune });
     ctx.postOperationComplete('fetch');
-    vscode.window.showInformationMessage(t('fetched'));
+    void vscode.window.showInformationMessage(t('fetched'));
     ctx.maybeWriteCommitGraph();
     await ctx.refreshAll();
   },
@@ -21,7 +21,7 @@ export const remotesHandlers = {
   pull: async (ctx, message) => {
     await ctx.gitService.pull(message.payload.remote, message.payload.branch, { rebase: message.payload.rebase, autostash: message.payload.stash });
     ctx.postOperationComplete('pull');
-    vscode.window.showInformationMessage(t('pulled'));
+    void vscode.window.showInformationMessage(t('pulled'));
     ctx.maybeWriteCommitGraph();
     await ctx.refreshAll();
   },
@@ -42,28 +42,28 @@ export const remotesHandlers = {
       await ctx.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
     }
     ctx.postOperationComplete('push');
-    vscode.window.showInformationMessage(t('pushed'));
+    void vscode.window.showInformationMessage(t('pushed'));
     await ctx.refreshAll();
   },
 
   addRemote: async (ctx, message) => {
     await ctx.gitService.addRemote(message.payload.name, message.payload.url);
     ctx.postOperationComplete('addRemote');
-    vscode.window.showInformationMessage(t('remoteAdded', message.payload.name));
+    void vscode.window.showInformationMessage(t('remoteAdded', message.payload.name));
     await ctx.refreshAll();
   },
 
   removeRemote: async (ctx, message) => {
     await ctx.gitService.removeRemote(message.payload.name);
     ctx.postOperationComplete('removeRemote');
-    vscode.window.showInformationMessage(t('remoteRemoved', message.payload.name));
+    void vscode.window.showInformationMessage(t('remoteRemoved', message.payload.name));
     await ctx.refreshAll();
   },
 
   setRemoteUrl: async (ctx, message) => {
     await ctx.gitService.setRemoteUrl(message.payload.name, message.payload.url);
     ctx.postOperationComplete('setRemoteUrl');
-    vscode.window.showInformationMessage(t('remoteUrlChanged', message.payload.name));
+    void vscode.window.showInformationMessage(t('remoteUrlChanged', message.payload.name));
     await ctx.refreshAll();
   },
 

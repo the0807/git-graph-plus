@@ -103,7 +103,7 @@ export class MainPanel {
   post(msg: ExtensionMessage): void {
     if (this.disposed) return;
     try {
-      this.panel.webview.postMessage(msg);
+      void this.panel.webview.postMessage(msg);
     } catch {
       // Webview was torn down between our check and the call (e.g., user
       // closed the panel mid-flight). Nothing to do.
@@ -348,7 +348,7 @@ export class MainPanel {
     }
 
     if (!repoPath) {
-      vscode.window.showWarningMessage(t('noWorkspaceFolder'));
+      void vscode.window.showWarningMessage(t('noWorkspaceFolder'));
       return;
     }
 
@@ -778,7 +778,7 @@ export class MainPanel {
         });
       }
       // Focus the Source Control sidebar so the user can resolve conflicts
-      vscode.commands.executeCommand('workbench.view.scm');
+      runInBackground(Promise.resolve(vscode.commands.executeCommand('workbench.view.scm')), 'focusing Source Control');
       await this.refreshAll();
     } else {
       this.post({
@@ -821,9 +821,9 @@ export class MainPanel {
       t('showError'),
     );
     if (action === t('openTerminal')) {
-      vscode.commands.executeCommand('workbench.action.terminal.new');
+      await vscode.commands.executeCommand('workbench.action.terminal.new');
     } else if (action === t('showError')) {
-      vscode.window.showErrorMessage(err.stderr.trim());
+      void vscode.window.showErrorMessage(err.stderr.trim());
     }
   }
 

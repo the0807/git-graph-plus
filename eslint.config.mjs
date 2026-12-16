@@ -39,7 +39,7 @@ export default tseslint.config(
     ignores: ['**/__tests__/**', '**/*.test.ts'],
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-floating-promises': ['error', { checkThenables: true }],
       '@typescript-eslint/no-misused-promises': 'error',
     },
   },

@@ -16,7 +16,7 @@ export const workspaceHandlers = {
     const afterCount = (await ctx.gitService.stashList()).length;
     if (afterCount > beforeCount) {
       ctx.postOperationComplete('stashSave');
-      vscode.window.showInformationMessage(t('changesStashed'));
+      void vscode.window.showInformationMessage(t('changesStashed'));
     } else {
       ctx.post({ type: 'error', payload: { message: t('noChangesToStash') } });
     }
@@ -30,14 +30,14 @@ export const workspaceHandlers = {
       await ctx.gitService.stashApply(message.payload.index);
     }
     ctx.postOperationComplete('stashApply');
-    vscode.window.showInformationMessage(t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
+    void vscode.window.showInformationMessage(t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
     await ctx.refreshAll();
   },
 
   stashDrop: async (ctx, message) => {
     await ctx.gitService.stashDrop(message.payload.index);
     ctx.postOperationComplete('stashDrop');
-    vscode.window.showInformationMessage(t('stashDropped'));
+    void vscode.window.showInformationMessage(t('stashDropped'));
     await ctx.refreshAll();
   },
 
@@ -54,7 +54,7 @@ export const workspaceHandlers = {
     const wtPath = ctx.assertSafeArgPath(expandHome(message.payload.path), 'worktreeAdd');
     await ctx.gitService.worktreeAdd(wtPath, message.payload.branch, message.payload.newBranch);
     ctx.postOperationComplete('worktreeAdd');
-    vscode.window.showInformationMessage(t('worktreeAdded', message.payload.path));
+    void vscode.window.showInformationMessage(t('worktreeAdded', message.payload.path));
     await ctx.refreshAll();
   },
 
@@ -75,7 +75,7 @@ export const workspaceHandlers = {
       }
     }
     ctx.postOperationComplete('worktreeRemove');
-    vscode.window.showInformationMessage(t('worktreeRemoved'));
+    void vscode.window.showInformationMessage(t('worktreeRemoved'));
     await ctx.refreshAll();
   },
 

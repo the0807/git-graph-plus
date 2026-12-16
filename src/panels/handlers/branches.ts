@@ -66,9 +66,9 @@ export const branchesHandlers = {
     }
     ctx.postOperationComplete('checkout');
     const checkedOutRef = await ctx.abbrev(message.payload.ref);
-    vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
+    void vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
     if (message.payload.localChanges === 'stash') {
-      vscode.window.showInformationMessage(t('changesStashed'));
+      void vscode.window.showInformationMessage(t('changesStashed'));
     }
     await ctx.refreshAll();
   },
@@ -92,13 +92,13 @@ export const branchesHandlers = {
       }
     }
     ctx.postOperationComplete('createBranch');
-    vscode.window.showInformationMessage(
+    void vscode.window.showInformationMessage(
       message.payload.checkout
         ? t('branchCreatedAndCheckedOut', message.payload.name)
         : t('branchCreated', message.payload.name)
     );
     if (message.payload.checkout && message.payload.localChanges === 'stash') {
-      vscode.window.showInformationMessage(t('changesStashed'));
+      void vscode.window.showInformationMessage(t('changesStashed'));
     }
     await ctx.refreshAll();
   },
@@ -126,21 +126,21 @@ export const branchesHandlers = {
       }
     }
     ctx.postOperationComplete('deleteBranch');
-    vscode.window.showInformationMessage(t('branchDeleted', message.payload.name));
+    void vscode.window.showInformationMessage(t('branchDeleted', message.payload.name));
     await ctx.refreshAll();
   },
 
   deleteRemoteBranch: async (ctx, message) => {
     await ctx.gitService.deleteRemoteBranch(message.payload.name, message.payload.remote);
     ctx.postOperationComplete('deleteRemoteBranch');
-    vscode.window.showInformationMessage(t('remoteBranchDeleted', message.payload.remote, message.payload.name));
+    void vscode.window.showInformationMessage(t('remoteBranchDeleted', message.payload.remote, message.payload.name));
     await ctx.refreshAll();
   },
 
   renameBranch: async (ctx, message) => {
     await ctx.gitService.renameBranch(message.payload.oldName, message.payload.newName);
     ctx.postOperationComplete('renameBranch');
-    vscode.window.showInformationMessage(t('branchRenamed', message.payload.newName));
+    void vscode.window.showInformationMessage(t('branchRenamed', message.payload.newName));
     await ctx.refreshAll();
   },
 
@@ -177,7 +177,7 @@ export const branchesHandlers = {
       }
     }
     ctx.postOperationComplete('checkout');
-    vscode.window.showInformationMessage(t('fastForwarded', message.payload.local, message.payload.remote));
+    void vscode.window.showInformationMessage(t('fastForwarded', message.payload.local, message.payload.remote));
     await ctx.refreshAll();
   },
 
@@ -223,7 +223,7 @@ export const branchesHandlers = {
   reset: async (ctx, message) => {
     await ctx.gitService.reset(message.payload.ref, message.payload.mode);
     ctx.postOperationComplete('reset');
-    vscode.window.showInformationMessage(t('resetComplete', await ctx.abbrev(message.payload.ref)));
+    void vscode.window.showInformationMessage(t('resetComplete', await ctx.abbrev(message.payload.ref)));
     await ctx.refreshAll();
   },
 
@@ -261,35 +261,35 @@ export const branchesHandlers = {
   commitFixup: async (ctx, message) => {
     await ctx.gitService.commitFixup(message.payload.commit);
     ctx.postOperationComplete('commitFixup');
-    vscode.window.showInformationMessage(t('committedFixup', await ctx.abbrev(message.payload.commit)));
+    void vscode.window.showInformationMessage(t('committedFixup', await ctx.abbrev(message.payload.commit)));
     await ctx.refreshAll();
   },
 
   commitSquash: async (ctx, message) => {
     await ctx.gitService.commitSquash(message.payload.commit);
     ctx.postOperationComplete('commitSquash');
-    vscode.window.showInformationMessage(t('committedSquash', await ctx.abbrev(message.payload.commit)));
+    void vscode.window.showInformationMessage(t('committedSquash', await ctx.abbrev(message.payload.commit)));
     await ctx.refreshAll();
   },
 
   commitAmendFixup: async (ctx, message) => {
     await ctx.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
     ctx.postOperationComplete('commitAmendFixup');
-    vscode.window.showInformationMessage(t('committedAmendFixup', await ctx.abbrev(message.payload.commit)));
+    void vscode.window.showInformationMessage(t('committedAmendFixup', await ctx.abbrev(message.payload.commit)));
     await ctx.refreshAll();
   },
 
   createTag: async (ctx, message) => {
     await ctx.gitService.createTag(message.payload.name, message.payload.ref, message.payload.message);
     ctx.postOperationComplete('createTag');
-    vscode.window.showInformationMessage(t('tagCreated', message.payload.name));
+    void vscode.window.showInformationMessage(t('tagCreated', message.payload.name));
     await ctx.refreshAll();
   },
 
   deleteTag: async (ctx, message) => {
     await ctx.gitService.deleteTag(message.payload.name);
     ctx.postOperationComplete('deleteTag');
-    vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
+    void vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
     await ctx.refreshAll();
   },
 } satisfies MessageHandlers;
