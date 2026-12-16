@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changedLineIndices, hunkLineRange, rangeSet, selectedLinesText } from '../../lib/diff-hunk-lines';
   import { pairSideBySide, sideSegments } from '../../lib/utils/sideBySide';
   import { createWordDiffBudget, hunkWordRanges, markRanges, type LineMarks } from '../../lib/utils/wordDiff';
   import type { DiffData } from '../../lib/types';
@@ -93,37 +94,18 @@
   // both panes so the reverse extent is obvious before right-clicking.
   let hoveredHunkIdx = $state<number | null>(null);
 
-  // All indices from min(a,b)..max(a,b) inclusive.
-  function rangeSet(a: number, b: number): Set<number> {
-    const lo = Math.min(a, b);
-    const hi = Math.max(a, b);
-    const out = new Set<number>();
-    for (let i = lo; i <= hi; i++) out.add(i);
-    return out;
-  }
-
   // The selected line indices that are actually reversible (+/- lines), sorted.
   // Context lines in the dragged range are dropped. Pure projection of lineSel +
   // diff.hunks, so it's derived rather than recomputed on every template access.
   const selectedChangedIndices = $derived.by<number[]>(() => {
-    if (!lineSel) return [];
-    const hunk = diff.hunks[lineSel.hunkIdx];
-    if (!hunk) return [];
-    return [...lineSel.indices]
-      .filter(i => hunk.lines[i] && hunk.lines[i].type !== 'context')
-      .sort((a, b) => a - b);
+    const hunk = lineSel && diff.hunks[lineSel.hunkIdx];
+    return hunk && lineSel ? changedLineIndices(hunk, lineSel.indices) : [];
   });
 
-  // The full text of every currently selected line (context included), in line
-  // order, joined by newlines — for the "Copy Lines" gutter action.
-  function selectedLinesText(): string {
-    if (!lineSel) return '';
-    const hunk = diff.hunks[lineSel.hunkIdx];
-    if (!hunk) return '';
-    return [...lineSel.indices]
-      .sort((a, b) => a - b)
-      .map(i => hunk.lines[i]?.content ?? '')
-      .join('\n');
+  // Every selected line's text (context included), for "Copy Lines".
+  function selectedText(): string {
+    const hunk = lineSel && diff.hunks[lineSel.hunkIdx];
+    return hunk && lineSel ? selectedLinesText(hunk, lineSel.indices) : '';
   }
 
   function startLineSelect(e: MouseEvent, hunkIdx: number, lineIndex: number) {
@@ -172,7 +154,7 @@
       hunkIndex: targetHunk,
       selectedLineIndices: sel ? sel.indices : undefined,
       selectionText,
-      copyLinesText: hasCopyLines ? selectedLinesText() : undefined,
+      copyLinesText: hasCopyLines ? selectedText() : undefined,
       copyLinesCount: hasCopyLines ? lineSel!.indices.size : undefined,
       x: e.clientX,
       y: e.clientY,
@@ -191,23 +173,9 @@
     onReverseLines({ commitHash, file: diff.file, hunkIndex: lineSel.hunkIdx, lineIndices: indices });
   }
 
-  // Friendly hunk header label, e.g. "Hunk 1: Lines 1-5". Uses the new-side range
-  // (what the file looks like after the change); falls back to the old side for
-  // pure-deletion hunks where the new side is empty. Side-by-side shows both
-  // sides' ranges ("Lines 1-4 → 1-5") since its single label spans both panes;
-  // an empty side (added or deleted file) is left out.
-  function lineRange(start: number, count: number): string {
-    const end = start + Math.max(count, 1) - 1;
-    return end > start ? `${start}-${end}` : `${start}`;
-  }
-
+  // Friendly hunk header label, e.g. "Hunk 1: Lines 1-5" (see hunkLineRange).
   function hunkLabel(hunk: DiffData['hunks'][number], hunkIdx: number, bothSides = false): string {
-    const oldRange = lineRange(hunk.oldStart, hunk.oldLines);
-    const newRange = lineRange(hunk.newStart, hunk.newLines);
-    let range: string;
-    if (bothSides && hunk.oldLines > 0 && hunk.newLines > 0) range = `${oldRange} → ${newRange}`;
-    else range = hunk.newLines > 0 ? newRange : oldRange;
-    return `Hunk ${hunkIdx + 1}: ${t('file.lines')} ${range}`;
+    return `Hunk ${hunkIdx + 1}: ${t('file.lines')} ${hunkLineRange(hunk, bothSides)}`;
   }
 
   function getFileName(path: string): string {
