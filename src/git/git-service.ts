@@ -2224,7 +2224,9 @@ export class GitService {
    */
   async formatPatch(hash: string, paths?: string[]): Promise<string> {
     this.assertSafeRef(hash, 'format-patch');
-    const args = ['format-patch', '-1', hash, '--stdout'];
+    // Standard a/ b/ prefixes whatever diff.noprefix / diff.mnemonicPrefix say, so
+    // the patch applies with the usual `git am` / `git apply -p1`.
+    const args = ['format-patch', '-1', hash, '--stdout', '--src-prefix=a/', '--dst-prefix=b/'];
     if (paths && paths.length > 0) {
       for (const p of paths) {
         this.assertSafePath(p, 'format-patch');

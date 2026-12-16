@@ -13,6 +13,20 @@ import type { DiffData, MultiCommitFileCommit, StashEntry } from './types';
  *  shipping megabytes over IPC. */
 export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
+/**
+ * Output flags for every diff whose patch text is parsed or fed back to
+ * `git apply`, so the user's diff config can't change its shape:
+ * - `--no-ext-diff`: `diff.external` / a diff driver's `command` would print
+ *   the tool's own output instead of a unified diff;
+ * - `--no-textconv`: a textconv driver rewrites the hunks, which then match
+ *   neither the blob text shown beside them nor the file a reverse patch
+ *   is applied to;
+ * - `--src-prefix`/`--dst-prefix`: `diff.mnemonicPrefix` (`i/`, `w/`, `c/`)
+ *   and `diff.noprefix` change the path prefixes the parser strips and that
+ *   `git apply -p1` expects.
+ */
+export const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/'];
+
 /** Room per blob in `cat-file --batch` output beyond its spec and content:
  *  the type, size and separators of its header line, and the trailing newline. */
 const BLOB_HEADER_SLACK = 64;
@@ -99,7 +113,7 @@ export class GitDiff {
   constructor(private readonly git: DiffGitHost) {}
 
   async diff(options?: { file?: string; ref1?: string; ref2?: string }): Promise<DiffData[]> {
-    const args = ['diff', '--no-color'];
+    const args = ['diff', ...DIFF_OUTPUT_FLAGS];
 
     if (options?.ref1) {
       this.git.assertSafeRef(options.ref1, 'diff');
@@ -129,16 +143,16 @@ export class GitDiff {
   async getUncommittedFileDiff(file: string, staged: boolean): Promise<DiffData | null> {
     this.git.assertSafePath(file, 'diff');
     if (staged) {
-      const raw = await this.git.exec(['diff', '--no-color', '--cached', '--', file], { decode: 'content' }).catch(() => '');
+      const raw = await this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, '--cached', '--', file], { decode: 'content' }).catch(() => '');
       const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'ref', ref: 'HEAD' }, { kind: 'index' });
       return parsed[0] ?? null;
     }
     // The tracked diff starts alongside the tracked check; an untracked file discards it.
-    const trackedDiff = this.git.exec(['diff', '--no-color', '--', file], { decode: 'content' }).catch(() => '');
+    const trackedDiff = this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, '--', file], { decode: 'content' }).catch(() => '');
     const isTracked = await this.git.exec(['ls-files', '--error-unmatch', '--', file]).then(() => true).catch(() => false);
     if (!isTracked) {
       // --no-index exits with code 1 when differences found (normal); stdout has the diff
-      const raw = await this.git.exec(['diff', '--no-color', '--no-index', '--', '/dev/null', file], { decode: 'content' })
+      const raw = await this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, '--no-index', '--', '/dev/null', file], { decode: 'content' })
         .catch(err => (err instanceof GitError && err.exitCode === 1) ? err.stdout : '');
       const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'empty' }, { kind: 'working' });
       return parsed[0] ?? null;
@@ -255,7 +269,7 @@ export class GitDiff {
   async diffCommits(ref1: string, ref2: string, paths?: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(ref1, 'diff');
     this.git.assertSafeRef(ref2, 'diff');
-    const args = ['diff', '--no-color', ref1, ref2];
+    const args = ['diff', ...DIFF_OUTPUT_FLAGS, ref1, ref2];
     if (paths?.length) {
       for (const p of paths) this.git.assertSafePath(p, 'diff');
       args.push('--', ...paths);
@@ -418,7 +432,7 @@ export class GitDiff {
     const paths = file ? (oldPath && oldPath !== file ? [oldPath, file] : [file]) : [];
     for (const p of paths) this.git.assertSafePath(p, 'show');
 
-    const firstParent = this.firstParentDiff(hash, ['diff', '--no-color'], paths);
+    const firstParent = this.firstParentDiff(hash, ['diff', ...DIFF_OUTPUT_FLAGS], paths);
     const { parents, stash } = await this.commitShape(hash);
     if (stash) {
       return this.showStashDiff(hash, parents, paths);
@@ -444,19 +458,19 @@ export class GitDiff {
     this.git.assertSafeRef(hash, 'diff');
     for (const p of paths) this.git.assertSafePath(p, 'diff');
     const pathspec = paths.length > 0 ? ['--', ...paths] : [];
-    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', '--no-color'], paths, decode);
+    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', ...DIFF_OUTPUT_FLAGS], paths, decode);
     const parents = known?.parents ?? await this.git.commitParents(hash);
 
     if (parents.length === 0) {
       // Root commit: diff against the empty tree.
-      const raw = await this.git.exec(['show', '--no-color', '--format=', hash, ...pathspec], { decode });
+      const raw = await this.git.exec(['show', ...DIFF_OUTPUT_FLAGS, '--format=', hash, ...pathspec], { decode });
       return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
     // Merge commits use the first parent too, matching showCommitFiles and the
     // whole-commit overview, so the file list, its diffs and the reverse patch
     // all describe the same change (#98).
-    const raw = await firstParent ?? await this.git.exec(['diff', '--no-color', `${hash}^..${hash}`, ...pathspec], { decode });
+    const raw = await firstParent ?? await this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, `${hash}^..${hash}`, ...pathspec], { decode });
     return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
   }
 
@@ -503,7 +517,7 @@ export class GitDiff {
    */
   private async showStashDiff(hash: string, parents: string[], paths: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(parents[0], 'diff');
-    const trackedArgs = ['diff', '--no-color', `${parents[0]}..${hash}`];
+    const trackedArgs = ['diff', ...DIFF_OUTPUT_FLAGS, `${parents[0]}..${hash}`];
     if (paths.length > 0) trackedArgs.push('--', ...paths);
     const tracked = await this.attachDiffContent(
       parseDiff(await this.git.exec(trackedArgs, { decode: 'content' })),
@@ -517,7 +531,7 @@ export class GitDiff {
     let untracked: DiffData[] = [];
     if (parents.length >= 3) {
       this.git.assertSafeRef(parents[2], 'diff');
-      const untrackedArgs = ['show', '--no-color', '--format=', parents[2]];
+      const untrackedArgs = ['show', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2]];
       if (paths.length > 0) untrackedArgs.push('--', ...paths);
       untracked = await this.attachDiffContent(
         parseDiff(await this.git.exec(untrackedArgs, { decode: 'content' })),
@@ -572,7 +586,7 @@ export class GitDiff {
   /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
   async diffCommitToWorking(hash: string, paths?: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(hash, 'diff');
-    const args = ['diff', '--no-color', hash];
+    const args = ['diff', ...DIFF_OUTPUT_FLAGS, hash];
     if (paths?.length) {
       for (const p of paths) this.git.assertSafePath(p, 'diff');
       args.push('--', ...paths);

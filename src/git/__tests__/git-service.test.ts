@@ -1499,13 +1499,13 @@ describe('GitService', () => {
         if (args.includes('--format=%P')) return 'p\n';
         if (args[0] === 'diff' && args.includes('--no-color')) {
           diffArgs.push(args);
-          if (args[2] === 'c2^..c2') return 'diff --git a/old.txt b/a.txt\nsimilarity index 90%\nrename from old.txt\nrename to a.txt\n--- a/old.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+c2\n';
-          if (args[2] === 'c1^..c1') return '';
+          if (args.includes('c2^..c2')) return 'diff --git a/old.txt b/a.txt\nsimilarity index 90%\nrename from old.txt\nrename to a.txt\n--- a/old.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+c2\n';
+          if (args.includes('c1^..c1')) return '';
         }
         return '';
       });
       const sections = await svc.multiCommitFileSections('a.txt', [{ commit: 'c2', oldPath: 'old.txt' }, { commit: 'c1' }]);
-      expect(diffArgs.find(a => a[2] === 'c2^..c2')!.slice(-3)).toEqual(['--', 'old.txt', 'a.txt']);
+      expect(diffArgs.find(a => a.includes('c2^..c2'))!.slice(-3)).toEqual(['--', 'old.txt', 'a.txt']);
       expect(sections.map(s => s.commit)).toEqual(['c2']);
       expect(sections[0].diff.file).toBe('a.txt');
     });
