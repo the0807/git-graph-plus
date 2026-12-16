@@ -1,0 +1,121 @@
+<script lang="ts">
+  // The graph's rails, merge links and commit dots for the rows on screen,
+  // SourceGit-style. It draws only: rows sit beneath it and take the pointer.
+  import type { GraphDotData, GraphLinkData } from '../../lib/types';
+  import { X_SCALE } from '../../lib/graph-viewport';
+  import { resolveGraphColor } from '../../lib/utils/graph-color';
+  import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
+  import { uiStore } from '../../lib/stores/ui.svelte';
+
+  interface Props {
+    /** On-screen rails, each with its precomputed SVG path. */
+    paths: Array<{ color: number; colorOverride?: string; unreachable?: boolean; d: string }>;
+    links: GraphLinkData[];
+    /** On-screen dots, one per rendered row in order. */
+    dots: GraphDotData[];
+    /** Index in `dots` of the Uncommitted row's dot, -1 when it isn't rendered. */
+    uncommittedDot: number;
+    width: number;
+    height: number;
+    rowHeight: number;
+  }
+
+  let { paths, links, dots, uncommittedDot, width, height, rowHeight }: Props = $props();
+
+  // Reflog-only commits (#64): gray rails and the uncommitted node's dashed
+  // gray ring, so they read as history no ref holds any more.
+  const UNREACHABLE_COLOR = '#888888';
+  const UNREACHABLE_DASH = '3 2';
+
+  // Miter joins keep angular elbows sharp; rounded mode leaves the attribute unset.
+  let lineJoin = $derived(uiStore.graphStyle === 'angular' ? ('miter' as const) : undefined);
+
+  function laneX(col: number): number {
+    return col * X_SCALE;
+  }
+</script>
+
+<svg
+  class="graph-lines"
+  {width}
+  style="position: absolute; top: 0; height: {height}px; overflow: hidden;"
+>
+  <!-- Paths: continuous branch lines -->
+  {#each paths as path}
+    {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
+    {#if path.d && path.unreachable}
+      <!-- Reflog-only stretch (#64): gray, no glow -->
+      <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
+    {:else if path.d}
+      <path d={path.d} fill="none" stroke={pathColor} stroke-width="5" opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin} />
+      <path d={path.d} fill="none" stroke={pathColor} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
+    {/if}
+  {/each}
+
+  <!-- Links: merge connection curves -->
+  {#each links as link}
+    {@const linkColor = resolveGraphColor(graphColorsStore.palette, link.color, link.colorOverride)}
+    {@const sx = laneX(link.start.x)}
+    {@const sy = link.start.y * rowHeight}
+    {@const cx = laneX(link.control.x)}
+    {@const cy = link.control.y * rowHeight}
+    {@const ex = laneX(link.end.x)}
+    {@const ey = link.end.y * rowHeight}
+    {@const linkD = uiStore.graphStyle === 'angular'
+      ? `M ${sx} ${sy} L ${cx} ${cy} L ${ex} ${ey}`
+      : `M ${sx} ${sy} Q ${cx} ${cy}, ${ex} ${ey}`}
+    {#if link.unreachable}
+      <path
+        d={linkD}
+        fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
+      />
+    {:else}
+      <path
+        d={linkD}
+        fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin}
+      />
+      <path
+        d={linkD}
+        fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
+      />
+    {/if}
+  {/each}
+
+  <!-- Dots: commit nodes -->
+  {#each dots as dot, i}
+    {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
+    {@const dx = laneX(dot.center.x)}
+    {@const dy = dot.center.y * rowHeight}
+    {#if i === uncommittedDot}
+      <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
+    {:else if dot.fold}
+      <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
+      <circle cx={dx} cy={dy} r={5.5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
+      <path
+        class="fold-chevron"
+        d={dot.fold === 'collapsed'
+          ? `M ${dx - 1.25} ${dy - 2.5} L ${dx + 1.25} ${dy} L ${dx - 1.25} ${dy + 2.5}`
+          : `M ${dx - 2.5} ${dy - 1.25} L ${dx} ${dy + 1.25} L ${dx + 2.5} ${dy - 1.25}`}
+        fill="none" stroke={dotColor} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+      />
+    {:else if dot.unreachable}
+      <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
+      <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
+    {:else if dot.type === 'head'}
+      <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="2" />
+    {:else if dot.type === 'merge'}
+      <circle cx={dx} cy={dy} r={4} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
+      <circle cx={dx} cy={dy} r={2} fill={dotColor} />
+    {:else}
+      <circle cx={dx} cy={dy} r={4} fill={dotColor} />
+    {/if}
+  {/each}
+</svg>
+
+<style>
+  /* Above the rows, so nodes and lines stay visible. */
+  .graph-lines {
+    pointer-events: none;
+    z-index: 3;
+  }
+</style>

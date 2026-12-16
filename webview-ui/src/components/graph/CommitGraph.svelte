@@ -5,6 +5,7 @@
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
   import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView, graphColumns, visibleRowRange, X_SCALE } from '../../lib/graph-viewport';
   import { compareRequest } from '../../lib/compare-selection';
+  import GraphLines from './GraphLines.svelte';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -123,10 +124,6 @@
 
 
   const ROW_HEIGHT = 30;
-  // Reflog-only commits (#64): gray rails and the uncommitted node's dashed
-  // gray ring, so they read as history no ref holds any more.
-  const UNREACHABLE_COLOR = '#888888';
-  const UNREACHABLE_DASH = '3 2';
   // Rows of breathing room kept between the selection and the viewport edge when
   // stepping with the arrow keys, so context above/below the selection stays visible.
   const KEYBOARD_NAV_SCROLL_MARGIN_ROWS = 3;
@@ -350,8 +347,6 @@
   // Path geometry never changes, only which paths are on screen does. Precompute the
   // SVG "d" string once per path (on data change) so scrolling never rebuilds them.
   let pathDs = $derived(displayPaths.map(p => buildPathD(p.points, uiStore.graphStyle, X_SCALE, ROW_HEIGHT)));
-  // Miter joins keep angular elbows sharp; rounded mode leaves the attribute unset (prior DOM).
-  let lineJoin = $derived(uiStore.graphStyle === 'angular' ? ('miter' as const) : undefined);
 
   let visiblePaths = $derived(visiblePathIndices(pathChunks, startIndex, endIndex).map(i => {
     const p = displayPaths[i];
@@ -925,84 +920,15 @@
       onpointermove={handleRowHover}
       onpointerleave={() => { hoveredHash = null; }}
     >
-      <!-- SVG for graph - SourceGit-style Path + Link + Dot rendering -->
-      <svg
-        class="graph-lines"
+      <GraphLines
+        paths={visiblePaths}
+        links={visibleLinks}
+        dots={visibleDots}
+        uncommittedDot={startIndex === 0 && displayCommits[0]?.hash === UNCOMMITTED_HASH ? 0 : -1}
         width={graphWidth}
-        style="position: absolute; top: 0; height: {totalHeight}px; overflow: hidden;"
-      >
-        <!-- Paths: continuous branch lines -->
-        {#each visiblePaths as path}
-          {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
-          {#if path.d && path.unreachable}
-            <!-- Reflog-only stretch (#64): gray, no glow -->
-            <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
-          {:else if path.d}
-            <path d={path.d} fill="none" stroke={pathColor} stroke-width="5" opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin} />
-            <path d={path.d} fill="none" stroke={pathColor} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
-          {/if}
-        {/each}
-
-        <!-- Links: merge connection curves -->
-        {#each visibleLinks as link}
-          {@const linkColor = resolveGraphColor(graphColorsStore.palette, link.color, link.colorOverride)}
-          {@const sx = laneX(link.start.x)}
-          {@const sy = link.start.y * ROW_HEIGHT}
-          {@const cx = laneX(link.control.x)}
-          {@const cy = link.control.y * ROW_HEIGHT}
-          {@const ex = laneX(link.end.x)}
-          {@const ey = link.end.y * ROW_HEIGHT}
-          {@const linkD = uiStore.graphStyle === 'angular'
-            ? `M ${sx} ${sy} L ${cx} ${cy} L ${ex} ${ey}`
-            : `M ${sx} ${sy} Q ${cx} ${cy}, ${ex} ${ey}`}
-          {#if link.unreachable}
-            <path
-              d={linkD}
-              fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
-            />
-          {:else}
-            <path
-              d={linkD}
-              fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin}
-            />
-            <path
-              d={linkD}
-              fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
-            />
-          {/if}
-        {/each}
-
-        <!-- Dots: commit nodes -->
-        {#each visibleDots as dot, i}
-          {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
-          {@const dx = laneX(dot.center.x)}
-          {@const dy = dot.center.y * ROW_HEIGHT}
-          {@const dotCommit = displayCommits[startIndex + i]}
-          {#if dotCommit?.hash === UNCOMMITTED_HASH}
-            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
-          {:else if dot.fold}
-            <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
-            <circle cx={dx} cy={dy} r={5.5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
-            <path
-              class="fold-chevron"
-              d={dot.fold === 'collapsed'
-                ? `M ${dx - 1.25} ${dy - 2.5} L ${dx + 1.25} ${dy} L ${dx - 1.25} ${dy + 2.5}`
-                : `M ${dx - 2.5} ${dy - 1.25} L ${dx} ${dy + 1.25} L ${dx + 2.5} ${dy - 1.25}`}
-              fill="none" stroke={dotColor} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
-            />
-          {:else if dot.unreachable}
-            <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
-            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
-          {:else if dot.type === 'head'}
-            <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="2" />
-          {:else if dot.type === 'merge'}
-            <circle cx={dx} cy={dy} r={4} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
-            <circle cx={dx} cy={dy} r={2} fill={dotColor} />
-          {:else}
-            <circle cx={dx} cy={dy} r={4} fill={dotColor} />
-          {/if}
-        {/each}
-      </svg>
+        height={totalHeight}
+        rowHeight={ROW_HEIGHT}
+      />
 
       <!-- Fold hit targets: the SVG ignores pointer events (rows sit beneath it),
            so foldable merge dots get their own small buttons on top. -->
@@ -1324,12 +1250,6 @@
 
   .graph-header > div {
     padding: 0 10px;
-  }
-
-  /* ---- SVG layer - must be ABOVE rows so nodes/lines are visible ---- */
-  .graph-lines {
-    pointer-events: none;
-    z-index: 3;
   }
 
   .fold-hits {
