@@ -1,16 +1,14 @@
 import { spawn } from 'child_process';
 import { assertPlainArg } from './arg-safety';
-import { existsSync } from 'fs';
-import { stat } from 'fs/promises';
-import { join } from 'path';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
-import { getGitBinaryPath, getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
+import { getGitBinaryPath } from './git-binary';
 import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { parseRemoteHost } from './commit-link-rules';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
+import { GitCommitGraph } from './git-commit-graph';
 import { GitLog, HISTORY_REFS } from './git-log';
 import { GitFlow } from './git-flow';
 import { GitPush } from './git-push';
@@ -41,23 +39,6 @@ const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 const IMAGE_TIMEOUT_MS = 30_000;
 
-/** Oldest git trusted to write commit-graph files. 2.36 fixed how generation
- *  number v2 data was handled, and 2.37.2 fixed upgrading generation data from
- *  v1 to v2, which could write wrong generation numbers (and so wrong commit
- *  order) into the file. Older git is left alone. */
-export const MIN_COMMIT_GRAPH_GIT: GitVersion = [2, 37, 2];
-
-/** A commit-graph file older than this is rewritten so it covers new commits. */
-export const COMMIT_GRAPH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
-export type CommitGraphResult =
-  | 'written'
-  | 'up-to-date'
-  | 'old-git'
-  | 'shallow'
-  | 'disabled-by-config'
-  | 'managed-chain'
-  | 'failed';
 
 export { GitError, NoPushRemoteError };
 export type { NoPushRemoteReason };
@@ -100,6 +81,7 @@ export class GitService {
   }
 
   private readonly host: GitHost;
+  private readonly commitGraph: GitCommitGraph;
   private readonly history: GitLog;
   private readonly reflog: GitReflog;
   private readonly signatures: GitSignatures;
@@ -150,6 +132,7 @@ export class GitService {
     this.bisect = new GitBisect(this.host);
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
+    this.commitGraph = new GitCommitGraph(this.host);
     this.history = new GitLog(this.host);
   }
 
@@ -582,63 +565,8 @@ export class GitService {
     });
   }
 
-  // One commit-graph write per repository at a time, across instances.
-  private static commitGraphWrites = new Map<string, Promise<CommitGraphResult>>();
-
-  /**
-   * Write or refresh the repository's commit-graph file when that is safe and
-   * useful. Without it `git log --topo-order` (the graph's order) reads every
-   * commit before printing the first one: ~7.8s for the first page of a
-   * 1M-commit repo, ~0.7s with the file. It is the same file `git gc` writes by
-   * default; it never changes history, and git falls back to reading commits
-   * when it is missing or stale. Skipped when:
-   * - git is older than {@link MIN_COMMIT_GRAPH_GIT};
-   * - the clone is shallow (git doesn't use the file there);
-   * - `core.commitGraph` or `gc.writeCommitGraph` is false (the user opted out);
-   * - a split chain exists (`git maintenance` or the user manages it);
-   * - the single file is younger than `maxAgeMs`.
-   * Never throws; a failed write is only recorded in the activity log.
-   */
-  async ensureCommitGraph(maxAgeMs = COMMIT_GRAPH_MAX_AGE_MS): Promise<CommitGraphResult> {
-    const key = this.repoPath;
-    const running = GitService.commitGraphWrites.get(key);
-    if (running) return running;
-    const p = this.doEnsureCommitGraph(maxAgeMs).finally(() => GitService.commitGraphWrites.delete(key));
-    GitService.commitGraphWrites.set(key, p);
-    return p;
-  }
-
-  private async doEnsureCommitGraph(maxAgeMs: number): Promise<CommitGraphResult> {
-    try {
-      const version = await getGitVersion();
-      if (!version || !gitVersionAtLeast(version, MIN_COMMIT_GRAPH_GIT)) return 'old-git';
-
-      const { gitDir, commonDir } = resolveGitDirs(this.repoPath);
-      if (existsSync(join(commonDir, 'shallow')) || existsSync(join(gitDir, 'shallow'))) return 'shallow';
-
-      // `--type=bool` normalizes yes/on/1 and friends; exit 1 = neither is set.
-      const cfg = await this.exec(
-        ['config', '--type=bool', '--get-regexp', '^(core\\.commitgraph|gc\\.writecommitgraph)$'],
-        { silent: true },
-      ).catch(() => '');
-      if (/ false$/m.test(cfg)) return 'disabled-by-config';
-
-      const info = join(commonDir, 'objects', 'info');
-      if (existsSync(join(info, 'commit-graphs', 'commit-graph-chain'))) return 'managed-chain';
-      const file = await stat(join(info, 'commit-graph')).catch(() => null);
-      if (file && Date.now() - file.mtimeMs < maxAgeMs) return 'up-to-date';
-
-      // A full rewrite rather than an incremental (--split) layer: simpler,
-      // and the file stays a single layer like `git gc` leaves it.
-      await this.exec(['commit-graph', 'write', '--reachable', '--no-progress'], {
-        timeout: Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS),
-      });
-      return 'written';
-    } catch (err) {
-      logWarning('commit-graph write skipped', err);
-      return 'failed';
-    }
-  }
+  // --- Commit-graph file (see GitCommitGraph) ---
+  ensureCommitGraph(...args: Parameters<GitCommitGraph['ensureCommitGraph']>): ReturnType<GitCommitGraph['ensureCommitGraph']> { return this.commitGraph.ensureCommitGraph(...args); }
 
   // --- Log (see GitLog) ---
   log(...args: Parameters<GitLog['log']>): ReturnType<GitLog['log']> { return this.history.log(...args); }
