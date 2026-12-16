@@ -18,6 +18,7 @@ const FLUSH_DELAY_MS = 100;
 class SignatureStore {
   private cache = new SvelteMap<string, SignatureStatus>();
   private requested = new Set<string>();
+  private failed = new Set<string>();
   private queue: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -31,16 +32,21 @@ class SignatureStore {
     return hit;
   }
 
-  receive(statuses: Record<string, SignatureStatus>): void {
+  /** `requested`: the hashes the answered request asked for. One missing
+   *  from `statuses` failed to verify (its batch errored) and is retried on
+   *  the next `retryFailed`; a request still in flight is left alone. */
+  receive(statuses: Record<string, SignatureStatus>, requested: readonly string[] = []): void {
     for (const [hash, status] of Object.entries(statuses)) this.cache.set(hash, status);
+    for (const hash of requested) {
+      if (!(hash in statuses)) this.failed.add(hash);
+    }
   }
 
-  /** Forget hashes that were requested but never answered (a failed batch),
-   *  so they are asked for again the next time a row reads them. */
-  retryMissing(): void {
-    for (const hash of [...this.requested]) {
-      if (!this.cache.has(hash) && !this.queue.includes(hash)) this.requested.delete(hash);
-    }
+  /** Forget hashes whose request failed, so they are asked for again the
+   *  next time a row reads them. */
+  retryFailed(): void {
+    for (const hash of this.failed) this.requested.delete(hash);
+    this.failed.clear();
   }
 
   clear(): void {
@@ -48,6 +54,7 @@ class SignatureStore {
     this.timer = null;
     this.queue = [];
     this.requested.clear();
+    this.failed.clear();
     this.cache.clear();
   }
 

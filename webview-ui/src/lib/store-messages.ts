@@ -61,7 +61,7 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       dateFormatStore.set(msg.payload);
       return true;
     case 'signatureStatuses':
-      signatureStore.receive(msg.payload.statuses);
+      signatureStore.receive(msg.payload.statuses, msg.payload.requested);
       return true;
     case 'setInteractiveRebaseMode':
       uiStore.interactiveRebaseMode = msg.payload.mode;

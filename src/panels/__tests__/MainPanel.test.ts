@@ -1303,7 +1303,7 @@ describe('MainPanel lazy signature status (#73)', () => {
     H.git.getSignatureStatuses.mockResolvedValue({ abc: 'good' });
     await dispatch({ type: 'getSignatureStatuses', payload: { hashes: ['abc'] } });
     expect(H.git.getSignatureStatuses).toHaveBeenCalledWith(['abc']);
-    expect(postedOfType('signatureStatuses').at(-1)!.payload).toEqual({ statuses: { abc: 'good' } });
+    expect(postedOfType('signatureStatuses').at(-1)!.payload).toEqual({ statuses: { abc: 'good' }, requested: ['abc'] });
   });
 
   it('posts the showSignatureStatus setting on open (default true)', () => {

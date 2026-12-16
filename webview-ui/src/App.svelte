@@ -140,7 +140,7 @@
           commitStore.setData(msg.payload);
           pruneInvalidSelection();
           // Let a failed signature batch retry for rows still on screen.
-          signatureStore.retryMissing();
+          signatureStore.retryFailed();
           if (msg.payload.pinnedHash) {
             // "Show in Graph" landed a pinned slice: select and scroll to the commit.
             uiStore.pinnedHash = msg.payload.pinnedHash;
@@ -167,7 +167,7 @@
           branchStore.setData(msg.payload.branchData);
           commitStore.setData(msg.payload.logData);
           pruneInvalidSelection();
-          signatureStore.retryMissing();
+          signatureStore.retryFailed();
           // A full refresh carries a normal (unpinned) graph, so end any
           // pinned view — otherwise the banner would outlive the pin.
           uiStore.pinnedHash = null;

@@ -133,7 +133,8 @@ export const detailsHandlers = {
   getSignatureStatuses: async (ctx, message) => {
     // Visible graph rows, batched by the webview (issue #73).
     const statuses = await ctx.gitService.getSignatureStatuses(message.payload.hashes);
-    ctx.post({ type: 'signatureStatuses', payload: { statuses } });
+    // `requested` lets the webview tell a failed hash from one still in flight.
+    ctx.post({ type: 'signatureStatuses', payload: { statuses, requested: message.payload.hashes } });
   },
 
   getCommitSignature: async (ctx, message) => {

@@ -39,16 +39,29 @@ describe('signatureStore', () => {
     expect(requests()).toHaveLength(1);
   });
 
-  it('retryMissing re-queues hashes that never resolved', () => {
+  it('retryFailed re-queues only hashes whose request was answered without them', () => {
     signatureStore.status('a');
     signatureStore.status('b');
     vi.advanceTimersByTime(100);
-    signatureStore.receive({ a: 'good' });
-    signatureStore.retryMissing();
+    signatureStore.receive({ a: 'good' }, ['a', 'b']);
+    signatureStore.retryFailed();
     signatureStore.status('a');
     signatureStore.status('b');
     vi.advanceTimersByTime(100);
     expect(requests().at(-1)).toEqual(['b']);
+  });
+
+  it('retryFailed leaves a request still in flight alone', () => {
+    signatureStore.status('a');
+    vi.advanceTimersByTime(100);
+    signatureStore.status('b');
+    vi.advanceTimersByTime(100);
+    // Only the first request was answered; 'b' is still being verified.
+    signatureStore.receive({ a: 'good' }, ['a']);
+    signatureStore.retryFailed();
+    signatureStore.status('b');
+    vi.advanceTimersByTime(100);
+    expect(requests()).toEqual([['a'], ['b']]);
   });
 
   it('clear drops cache and pending queue', () => {
