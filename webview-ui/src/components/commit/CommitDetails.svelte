@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTypingInField } from '../../lib/utils/typing-target';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { statusColor, statusLabel } from '../../lib/file-status';
   import type { ExtensionMessage } from '../../lib/vscode-api';
@@ -482,9 +483,7 @@
     if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     if (!selectedFile || !filesListEl) return;
     if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
-               el.tagName === 'SELECT' || el.isContentEditable)) return;
+    if (isTypingInField()) return;
 
     const ancestors = selectedFileAncestorKeys();
     const firstCollapsed = ancestors.findIndex(k => !expandedDirs.has(k));

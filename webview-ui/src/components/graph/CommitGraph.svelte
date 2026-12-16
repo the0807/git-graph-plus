@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTypingInField } from '../../lib/utils/typing-target';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
@@ -926,9 +927,7 @@
     // A file selected in the commit details takes ←/→ (folder folding).
     if (uiStore.commitFileSelected) return;
     if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey) return;
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
-               el.tagName === 'SELECT' || el.isContentEditable)) return;
+    if (isTypingInField()) return;
     const hash = uiStore.selectedCommitHash;
     if (!hash) return;
     const fold = foldOf(hash);
@@ -944,9 +943,7 @@
     if (modalStore.anyOpen || uiStore.multiSelectArmed) return;
     // A file selected in the commit details takes plain ↑/↓ (file navigation).
     if (uiStore.commitFileSelected && !(e.ctrlKey || e.metaKey)) return;
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
-               el.tagName === 'SELECT' || el.isContentEditable)) return;
+    if (isTypingInField()) return;
 
     const navCommits = commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH);
     const dir = e.key === 'ArrowDown' ? 'down' : 'up';
