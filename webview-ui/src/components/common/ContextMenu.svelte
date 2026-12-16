@@ -299,7 +299,9 @@
   .menu-item.danger:hover:not(:disabled),
   .menu-item.danger:focus-visible:not(:disabled) {
     background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
-    color: #fff;
+    /* The error background is dark red on dark themes and pale on light
+       ones: the theme foreground reads on both, a fixed white didn't. */
+    color: var(--vscode-foreground);
   }
 
   .menu-icon {

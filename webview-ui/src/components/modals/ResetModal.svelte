@@ -63,9 +63,9 @@
     <div class="modal-field-label">{t('reset.resetType')}</div>
     <ColorSelect
       options={[
-        { value: 'soft',  label: t('reset.softOption'),  color: '#4caf50', flag: '--soft' },
-        { value: 'mixed', label: t('reset.mixedOption'), color: '#ff9800', flag: '--mixed' },
-        { value: 'hard',  label: t('reset.hardOption'),  color: '#f44336', warning: tHtml('reset.hardWarning'), flag: '--hard' },
+        { value: 'soft',  label: t('reset.softOption'),  color: 'var(--action-green)', flag: '--soft' },
+        { value: 'mixed', label: t('reset.mixedOption'), color: 'var(--action-orange)', flag: '--mixed' },
+        { value: 'hard',  label: t('reset.hardOption'),  color: 'var(--action-red)', warning: tHtml('reset.hardWarning'), flag: '--hard' },
       ]}
       value={resetMode}
       onChange={(v) => { resetMode = v as typeof resetMode; }}

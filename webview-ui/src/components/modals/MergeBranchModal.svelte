@@ -76,9 +76,9 @@
     <span class="modal-field-label">{t('merge.mergeType')}</span>
     <ColorSelect
       options={[
-        { value: 'default', label: t('merge.default'), color: '#4caf50' },
-        { value: 'no-ff', label: t('merge.noFf'), color: '#2196f3', flag: '--no-ff' },
-        { value: 'squash', label: t('merge.squash'), color: '#9c27b0', warning: tHtml('merge.squashWarning'), flag: '--squash' },
+        { value: 'default', label: t('merge.default'), color: 'var(--action-green)' },
+        { value: 'no-ff', label: t('merge.noFf'), color: 'var(--action-blue)', flag: '--no-ff' },
+        { value: 'squash', label: t('merge.squash'), color: 'var(--action-purple)', warning: tHtml('merge.squashWarning'), flag: '--squash' },
       ]}
       value={mergeMode}
       onChange={(v) => { mergeMode = v as typeof mergeMode; }}

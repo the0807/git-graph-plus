@@ -43,6 +43,18 @@ import { afterEach as _afterEach } from 'vitest';
 import { cleanup as _cleanup } from '@testing-library/svelte';
 _afterEach(() => { _cleanup(); });
 
+describe('Reflog — action colours', () => {
+  it('takes each action\'s colour from the theme, not a fixed hex', async () => {
+    const { container } = render(Reflog, { active: true });
+    await deliverReflog([entry({ message: 'commit: x' }), entry({ hash: 'b2', selector: 'HEAD@{1}', message: 'weird: x' })]);
+    const dots = Array.from(container.querySelectorAll<HTMLElement>('.reflog-row .action-dot'));
+    expect(dots.map(d => d.getAttribute('style'))).toEqual([
+      expect.stringContaining('var(--action-green)'),
+      expect.stringContaining('var(--action-neutral)'),
+    ]);
+  });
+});
+
 describe('Reflog — loading & data flow', () => {
   it('requests reflog on mount when active=true', () => {
     render(Reflog, { active: true });

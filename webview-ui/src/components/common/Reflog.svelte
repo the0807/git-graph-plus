@@ -73,15 +73,15 @@
 
   // ── 액션 파싱 ────────────────────────────────────────────
   const ACTION_MAP: Record<string, { color: string }> = {
-    commit:        { color: '#4caf50' },
-    checkout:      { color: '#2196f3' },
-    rebase:        { color: '#9c27b0' },
-    reset:         { color: '#f44336' },
-    merge:         { color: '#ff9800' },
-    revert:        { color: '#e91e63' },
-    pull:          { color: '#00bcd4' },
-    'cherry-pick': { color: '#8bc34a' },
-    stash:         { color: '#795548' },
+    commit:        { color: 'var(--action-green)' },
+    checkout:      { color: 'var(--action-blue)' },
+    rebase:        { color: 'var(--action-purple)' },
+    reset:         { color: 'var(--action-red)' },
+    merge:         { color: 'var(--action-orange)' },
+    revert:        { color: 'var(--action-magenta)' },
+    pull:          { color: 'var(--action-cyan)' },
+    'cherry-pick': { color: 'var(--action-lime)' },
+    stash:         { color: 'var(--action-yellow)' },
   };
 
   function parseActionType(message: string): string {
@@ -101,7 +101,7 @@
       subType = match[1];
     }
 
-    return { type, color: ACTION_MAP[type]?.color ?? '#9e9e9e', subType };
+    return { type, color: ACTION_MAP[type]?.color ?? 'var(--action-neutral)', subType };
   }
 
   function getDisplayMessage(message: string): string {
@@ -322,7 +322,7 @@
         </button>
         <div class="dd-sep"></div>
         {#each ACTION_TYPES as action}
-          {@const color = ACTION_MAP[action]?.color ?? '#9e9e9e'}
+          {@const color = ACTION_MAP[action]?.color ?? 'var(--action-neutral)'}
           <button class="dd-item" class:active={activeActions.has(action)} onclick={() => toggleAction(action)}>
             <input type="checkbox" checked={activeActions.has(action)} readonly />
             <span class="action-dot-sm" style="background: {color}"></span>
@@ -914,7 +914,7 @@
   .sub-action-tag.reword,
   .sub-action-tag.edit {
     background: color-mix(in srgb, var(--status-attention) 12%, transparent);
-    color: #ce9178;
+    color: var(--status-attention);
     border-color: color-mix(in srgb, var(--status-attention) 20%, transparent);
     opacity: 1;
   }
@@ -923,7 +923,7 @@
   .sub-action-tag.squash,
   .sub-action-tag.fixup {
     background: color-mix(in srgb, var(--status-purple) 12%, transparent);
-    color: #c586c0;
+    color: var(--status-purple);
     border-color: color-mix(in srgb, var(--status-purple) 20%, transparent);
     opacity: 1;
   }
@@ -932,9 +932,9 @@
   .sub-action-tag.merge,
   .sub-action-tag.cherry-pick,
   .sub-action-tag.revert {
-    background: color-mix(in srgb, #00bcd4 12%, transparent);
-    color: #4ec9b0;
-    border-color: color-mix(in srgb, #00bcd4 20%, transparent);
+    background: color-mix(in srgb, var(--action-cyan) 12%, transparent);
+    color: var(--action-cyan);
+    border-color: color-mix(in srgb, var(--action-cyan) 20%, transparent);
     opacity: 1;
   }
 

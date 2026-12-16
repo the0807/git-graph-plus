@@ -258,7 +258,7 @@
 
   .author-bar {
     height: 100%;
-    background: #63b0f4;
+    background: var(--vscode-charts-blue, #63b0f4);
     border-radius: 2px;
     transition: width 0.3s;
   }

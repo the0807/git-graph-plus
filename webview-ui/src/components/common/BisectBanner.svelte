@@ -144,7 +144,7 @@
 
   .bisect-header i {
     font-size: 14px;
-    color: #2196f3;
+    color: var(--status-info);
   }
 
   .bisect-banner.finished .bisect-header i {

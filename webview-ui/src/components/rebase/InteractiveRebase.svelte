@@ -52,12 +52,12 @@
   let dropdownPos = $state<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const ACTIONS: Array<{ value: TodoEntry['action']; icon: string; label: string; color: string }> = [
-    { value: 'pick', icon: 'check', label: 'Pick', color: '#4caf50' },
-    { value: 'reword', icon: 'edit', label: 'Reword', color: '#2196f3' },
-    { value: 'edit', icon: 'debug-pause', label: 'Edit', color: '#9c27b0' },
-    { value: 'squash', icon: 'fold', label: 'Squash', color: '#ff9800' },
-    { value: 'fixup', icon: 'fold-down', label: 'Fixup', color: '#ff9800' },
-    { value: 'drop', icon: 'trash', label: 'Drop', color: '#f44336' },
+    { value: 'pick', icon: 'check', label: 'Pick', color: 'var(--action-green)' },
+    { value: 'reword', icon: 'edit', label: 'Reword', color: 'var(--action-blue)' },
+    { value: 'edit', icon: 'debug-pause', label: 'Edit', color: 'var(--action-purple)' },
+    { value: 'squash', icon: 'fold', label: 'Squash', color: 'var(--action-orange)' },
+    { value: 'fixup', icon: 'fold-down', label: 'Fixup', color: 'var(--action-orange)' },
+    { value: 'drop', icon: 'trash', label: 'Drop', color: 'var(--action-red)' },
   ];
 
   const dropCount = $derived(todos.filter(t => t.action === 'drop').length);
@@ -765,7 +765,9 @@
     border-radius: 4px;
     font-size: 10px;
     font-weight: 600;
-    color: #fff;
+    /* The theme background on a chart colour: dark text on dark themes'
+       light chart colours, light text on light themes' dark ones. */
+    color: var(--vscode-editor-background, #fff);
     border: none;
     cursor: pointer;
     /* One fixed width (fits REWORD / SQUASH with icon and chevron) so the
@@ -855,9 +857,6 @@
     margin-top: 10px;
   }
 
-  :global(body.vscode-light) .action-badge {
-    color: #000;
-  }
 
   :global(body.vscode-light) .rebase-warning {
     background: rgba(183, 28, 28, 0.06);
