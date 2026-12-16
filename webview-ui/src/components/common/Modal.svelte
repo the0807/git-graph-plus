@@ -301,7 +301,10 @@
     flex-shrink: 0;
   }
 
+  /* A block whatever the element (label, span or div), so the bottom margin
+     parts every title from its field the same way. */
   :global(.modal-field-label) {
+    display: block;
     font-size: 11px;
     color: var(--text-secondary);
     margin-bottom: 6px;
