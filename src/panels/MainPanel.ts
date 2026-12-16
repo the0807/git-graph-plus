@@ -10,8 +10,7 @@ import { errorMessageOf } from '../utils/error-message';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
-import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
-import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
+import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
@@ -69,9 +68,9 @@ export class MainPanel {
   simplifyGraph = false;
   collapsedMerges = new Set<string>();
   /** Last normal (unpinned) log, so view toggles re-render without git log. */
-  rawLog: { commits: Commit[]; branches: BranchInfo[]; hasMore: boolean; remoteFilter: string[] | undefined; branchFilter: string[] | undefined; limit: number } | null = null;
+  rawLog: RawLog | null = null;
   /** Layout of the unfiltered rawLog, reused when every view filter is off. */
-  private fullGraphCache: { raw: Commit[]; data: FullGraphData } | null = null;
+  private fullGraphCache: LayoutCache | null = null;
   private repoGeneration = 0;
   /** One stale-response guard per kind of request (see SequenceGuard).
    *  Selecting a commit (its file list) and selecting a file (that file's
@@ -778,53 +777,13 @@ export class MainPanel {
     viewOnly = false,
   ): CommitGraphData {
     this.rawLog = { commits, branches, hasMore, remoteFilter, branchFilter, limit };
-    const filtered = applyGraphFilters(commits, { collapsed: this.collapsedMerges, simplify: this.simplifyGraph });
-    let layout: FullGraphData;
-    if (filtered.commits.length === 0) {
-      layout = { paths: [], links: [], dots: [], commitLeftMargin: [] };
-    } else if (filtered.commits === commits && this.fullGraphCache?.raw === commits) {
-      layout = this.fullGraphCache.data;
-    } else {
-      layout = buildFullGraph(filtered.commits, this.makeBranchColorResolver(), {
-        foldState: filtered.foldState,
-      });
-      if (filtered.commits === commits) this.fullGraphCache = { raw: commits, data: layout };
-    }
-    // The graph is laid out from the rewired parents, but the webview gets
-    // every commit's real parents (squash, rebase base and details rely on
-    // them); the rewired ones go separately for topology walks.
-    let visibleCommits = filtered.commits;
-    let graphParents: Record<string, string[]> | undefined;
-    if (filtered.commits !== commits) {
-      const rawByHash = new Map(commits.map(c => [c.hash, c] as const));
-      visibleCommits = filtered.commits.map(c => {
-        const real = rawByHash.get(c.hash)!;
-        if (real !== c) (graphParents ??= {})[c.hash] = c.parents;
-        return real;
-      });
-    }
-    const payload: CommitGraphData = {
-      commits: visibleCommits,
-      hasMore,
-      // The window size of the request that loaded this log, not a newer
-      // in-flight Load more's (a toggle can re-post while one is running).
-      currentLimit: limit,
-      paths: layout.paths,
-      links: layout.links,
-      dots: layout.dots,
-      commitLeftMargin: layout.commitLeftMargin,
-      remoteFilter,
-      // Always an array, so a filter pruned to nothing (its branches are gone)
-      // clears the webview's copy too; logData leaves it alone when undefined.
-      branches: branchFilter ?? [],
-      simplifyGraph: this.simplifyGraph,
-    };
-    if (filtered.collapsedCount.size > 0) payload.collapsedCount = Object.fromEntries(filtered.collapsedCount);
-    if (filtered.simplifiedCount.size > 0) payload.simplifiedCount = Object.fromEntries(filtered.simplifiedCount);
-    if (filtered.hiddenBy.size > 0) payload.hiddenHashes = [...filtered.hiddenBy.keys()];
-    if (graphParents) payload.graphParents = graphParents;
-    if (viewOnly) payload.viewOnly = true;
+    const { payload, cache } = buildLogPayload(this.rawLog, this.graphView(), this.fullGraphCache, this.makeBranchColorResolver(), viewOnly);
+    this.fullGraphCache = cache;
     return payload;
+  }
+
+  private graphView(): GraphView {
+    return { collapsed: this.collapsedMerges, simplify: this.simplifyGraph };
   }
 
   /** Re-render the last log with the current view state (no git call). */
@@ -839,14 +798,10 @@ export class MainPanel {
 
   /** Expand folds (outermost first) and/or turn Simplify off until `hash` shows. */
   unhide(hash: string): void {
-    const raw = this.rawLog;
-    if (!raw) return;
-    for (let guard = this.collapsedMerges.size + 1; guard >= 0; guard--) {
-      const by = applyGraphFilters(raw.commits, { collapsed: this.collapsedMerges, simplify: this.simplifyGraph }).hiddenBy.get(hash);
-      if (by === undefined) return;
-      if (by === SIMPLIFIED) this.simplifyGraph = false;
-      else this.collapsedMerges.delete(by);
-    }
+    if (!this.rawLog) return;
+    const view = this.graphView();
+    unhideCommit(this.rawLog.commits, view, hash);
+    this.simplifyGraph = view.simplify;
   }
 
   /**
