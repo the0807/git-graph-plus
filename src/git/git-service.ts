@@ -16,6 +16,7 @@ import { GitPush } from './git-push';
 import { GitInteractiveRebase } from './interactive-rebase';
 import { GitLfs } from './git-lfs';
 import { GitBisect } from './git-bisect';
+import { GitStash } from './git-stash';
 import { ConflictPredictor } from './conflict-predictor';
 import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, mapSignatureStatus } from './git-parser';
 import { markUnreachable } from './reachability';
@@ -1764,87 +1765,27 @@ export class GitService {
     }
   }
 
-  // --- Stash, Cherry-pick, Revert, Tags ---
-
-  async stashSave(message?: string, includeUntracked?: boolean, keepIndex?: boolean): Promise<void> {
-    const args = ['stash', 'push'];
-    if (message) {
-      args.push('-m', message);
-    }
-    if (includeUntracked) {
-      args.push('--include-untracked');
-    }
-    if (keepIndex) {
-      args.push('--keep-index');
-    }
-    await this.exec(args);
+  // --- Stash (see GitStash) ---
+  private stashInstance: GitStash | null = null;
+  private get stash(): GitStash {
+    // Calls go through `this` so a test that stubs exec on this instance reaches it.
+    return this.stashInstance ??= new GitStash({
+      exec: (...args) => this.exec(...args),
+      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
+      assertSafePath: (file, context) => this.assertSafePath(file, context),
+    });
   }
 
-  /** The commit at stash@{0}, or null without stashes. Read fresh (not
-   *  deduped with a list already in flight) so it can tell whether a
-   *  `stash push` just made one. */
-  async stashTop(): Promise<string | null> {
-    const out = await this.exec(['rev-parse', '-q', '--verify', 'refs/stash'], { silent: true }).catch(() => '');
-    return out.trim() || null;
-  }
+  stashSave(...args: Parameters<GitStash['save']>): ReturnType<GitStash['save']> { return this.stash.save(...args); }
+  /** The commit at stash@{0}, or null without stashes. */
+  stashTop(): Promise<string | null> { return this.stash.top(); }
+  stashBranch(name: string, index: number): Promise<void> { return this.stash.branch(name, index); }
+  stashApply(index: number): Promise<void> { return this.stash.apply(index); }
+  stashPop(index: number): Promise<void> { return this.stash.pop(index); }
+  stashDrop(index: number): Promise<void> { return this.stash.drop(index); }
+  stashRestoreFiles(index: number, paths: string[]): Promise<void> { return this.stash.restoreFiles(index, paths); }
 
-  /** `stash@{index}`, after checking that the index from the webview is a non-negative integer. */
-  private stashRef(index: number): string {
-    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
-    return `stash@{${index}}`;
-  }
-
-  /**
-   * `git stash branch`: create `name` at the commit the stash was made on,
-   * check it out and apply the stash there, dropping it if it applied cleanly.
-   * Starting from the stash's own base, it applies without the conflicts a
-   * moved branch would give.
-   */
-  async stashBranch(name: string, index: number): Promise<void> {
-    this.assertSafeRef(name, 'stash branch');
-    await this.exec(['stash', 'branch', name, this.stashRef(index)]);
-  }
-
-  async stashApply(index: number): Promise<void> {
-    await this.exec(['stash', 'apply', this.stashRef(index)]);
-  }
-
-  async stashPop(index: number): Promise<void> {
-    await this.exec(['stash', 'pop', this.stashRef(index)]);
-  }
-
-  async stashDrop(index: number): Promise<void> {
-    await this.exec(['stash', 'drop', this.stashRef(index)]);
-  }
-
-  async stashRestoreFiles(index: number, paths: string[]): Promise<void> {
-    const ref = this.stashRef(index);
-    if (!paths || paths.length === 0) throw new Error('No paths to restore');
-    for (const p of paths) {
-      this.assertSafePath(p, 'stash restore');
-    }
-    // The stash commit's tree holds only tracked files; files stashed with
-    // --include-untracked live in its third parent, so each path is restored
-    // from whichever of the two holds it (a folder may need both).
-    const untrackedRef = `${ref}^3`;
-    const filesIn = async (treeish: string): Promise<string[]> =>
-      (await this.exec(['ls-tree', '-r', '-z', '--name-only', treeish, '--', ...paths], { silent: true }))
-        .split('\0').filter(Boolean);
-    const hasUntracked = await this.exec(['rev-parse', '-q', '--verify', untrackedRef], { silent: true })
-      .then(() => true, () => false);
-    const [tracked, untracked] = await Promise.all([filesIn(ref), hasUntracked ? filesIn(untrackedRef) : Promise.resolve([])]);
-    const holds = (files: string[], p: string) => {
-      const dir = p.replace(/\/+$/, '');
-      return files.some(f => f === dir || f.startsWith(dir + '/'));
-    };
-    // A path in neither tree still goes to the tracked restore, so git reports it.
-    const fromStash = paths.filter(p => holds(tracked, p) || !holds(untracked, p));
-    // In batches: a restored folder can list more files than Windows' command line holds.
-    for (const batch of pathBatches(fromStash)) await this.exec(['restore', `--source=${ref}`, '--', ...batch]);
-    for (const batch of pathBatches(untracked.map(f => `:(literal)${f}`))) {
-      await this.exec(['restore', `--source=${untrackedRef}`, '--', ...batch]);
-    }
-  }
+  // --- Cherry-pick, Revert, Tags ---
 
   async cherryPick(hashes: string | string[], options?: { noCommit?: boolean }): Promise<void> {
     const list = Array.isArray(hashes) ? hashes : [hashes];
