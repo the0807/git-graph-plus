@@ -37,8 +37,16 @@ function buildAmendCommand(message: string): string {
  * action, a value that is not a hash, and a list that starts with
  * squash/fixup. A reword, or an edited squash-group message, becomes an
  * `exec git commit --amend` line after the commit(s) it rewrites.
+ *
+ * `updateRefs` (commit hash -> full branch refs) stands in for the
+ * `update-ref` lines git writes under `rebase.updateRefs`, which replacing
+ * git's todo would otherwise drop: each branch follows its commit, placed
+ * after that commit's line (after a whole squash group for a group member).
  */
-export function buildRebaseTodo(todos: readonly RebaseTodoInput[]): string {
+export function buildRebaseTodo(
+  todos: readonly RebaseTodoInput[],
+  updateRefs?: ReadonlyMap<string, readonly string[]>,
+): string {
   // Validate inputs to prevent injection
   const validActions = ['pick', 'squash', 'fixup', 'reword', 'edit', 'drop'];
   for (const todo of todos) {
@@ -60,6 +68,11 @@ export function buildRebaseTodo(todos: readonly RebaseTodoInput[]): string {
 
   const isSquashLike = (a: string) => a === 'squash' || a === 'fixup';
   const lines: string[] = [];
+  const pushUpdateRefs = (entries: readonly RebaseTodoInput[]) => {
+    for (const entry of entries) {
+      for (const ref of updateRefs?.get(entry.hash) ?? []) lines.push(`update-ref ${ref}`);
+    }
+  };
   let i = 0;
 
   while (i < todos.length) {
@@ -81,6 +94,7 @@ export function buildRebaseTodo(todos: readonly RebaseTodoInput[]): string {
       const finalMessage = (todo.message ?? todo.subject).trim();
       const messageChanged = finalMessage !== todo.subject.trim();
       const userWantsReword = todo.action === 'reword';
+      const groupStart = i;
       i++;
       while (i < todos.length && isSquashLike(todos[i].action)) {
         lines.push(`${todos[i].action} ${todos[i].hash}`);
@@ -92,6 +106,7 @@ export function buildRebaseTodo(todos: readonly RebaseTodoInput[]): string {
       if (finalMessage && (messageChanged || userWantsReword)) {
         lines.push(`exec ${buildAmendCommand(finalMessage)}`);
       }
+      pushUpdateRefs(todos.slice(groupStart, i));
       continue;
     }
 
@@ -102,10 +117,12 @@ export function buildRebaseTodo(todos: readonly RebaseTodoInput[]): string {
       if (msg) {
         lines.push(`exec ${buildAmendCommand(msg)}`);
       }
+      pushUpdateRefs([todo]);
       i++;
       continue;
     }
     lines.push(`${todo.action} ${todo.hash}`);
+    pushUpdateRefs([todo]);
     i++;
   }
 

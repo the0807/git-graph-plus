@@ -196,6 +196,25 @@ describe('GitService integration — interactive rebase', () => {
     });
   });
 
+  describe('interactiveRebase with rebase.updateRefs', () => {
+    it('moves a branch stacked inside the rebased range, as git rebase -i does', async () => {
+      commit(repo.path, 'init');
+      const base = head(repo.path);
+      const c1 = commit(repo.path, 'commit A', { 'a.txt': 'A\n' });
+      runGit(repo.path, ['branch', 'stacked']);
+      const c2 = commit(repo.path, 'commit B', { 'b.txt': 'B\n' });
+      runGit(repo.path, ['config', 'rebase.updateRefs', 'true']);
+
+      await svc.interactiveRebase(base, [
+        { action: 'reword', hash: c1, subject: 'commit A', message: 'commit A2' },
+        { action: 'pick', hash: c2, subject: 'commit B' },
+      ]);
+
+      expect(runGit(repo.path, ['log', '-1', '--format=%s', 'stacked']).trim()).toBe('commit A2');
+      expect(runGit(repo.path, ['merge-base', '--is-ancestor', 'stacked', 'HEAD'])).toBe('');
+    });
+  });
+
   describe('interactiveRebase from root (#129)', () => {
     it('rewords and squashes the root commit with a null base', async () => {
       const root = commit(repo.path, 'root subject', { 'r.txt': 'R\n' });

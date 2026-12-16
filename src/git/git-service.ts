@@ -1705,7 +1705,7 @@ export class GitService {
   ): Promise<void> {
     if (base !== null) this.assertSafeRef(base, 'rebase -i');
     const rebaseArgs = ['rebase', '-i', ...(options?.autostash ? ['--autostash'] : []), base ?? '--root'];
-    const todoContent = buildRebaseTodo(todos);
+    const todoContent = buildRebaseTodo(todos, await this.rebaseUpdateRefs());
     const todoFile = join(this.gitDir(), `ghg-rebase-todo-${randomUUID()}`);
 
     try {
@@ -1741,6 +1741,31 @@ export class GitService {
       // Best effort: a leftover temp file is harmless and may already be gone.
       await unlink(todoFile).catch(() => {});
     }
+  }
+
+  /**
+   * The `update-ref` targets git would add to the todo under
+   * `rebase.updateRefs`: local branches by the commit they point at, minus
+   * any checked out in a worktree (the current branch included), which git
+   * leaves alone too. Undefined when the setting is off.
+   */
+  private async rebaseUpdateRefs(): Promise<Map<string, string[]> | undefined> {
+    const enabled = (await this.exec(['config', '--type=bool', '--get', 'rebase.updateRefs'], { silent: true })
+      .catch(() => '')).trim() === 'true';
+    if (!enabled) return undefined;
+    const [raw, worktrees] = await Promise.all([
+      this.exec(['for-each-ref', '--format=%(objectname)%00%(refname)', 'refs/heads'], { silent: true }),
+      this.worktreeList(),
+    ]);
+    const checkedOut = new Set(worktrees.map(w => `refs/heads/${w.branch}`));
+    const byCommit = new Map<string, string[]>();
+    for (const line of raw.split('\n')) {
+      const [hash, ref] = line.split('\0');
+      if (!hash || !ref || checkedOut.has(ref)) continue;
+      const list = byCommit.get(hash);
+      if (list) list.push(ref); else byCommit.set(hash, [ref]);
+    }
+    return byCommit;
   }
 
   /**

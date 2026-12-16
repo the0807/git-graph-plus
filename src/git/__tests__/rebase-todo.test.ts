@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAmendCommandStr } from '../rebase-todo';
+import { buildAmendCommandStr, buildRebaseTodo } from '../rebase-todo';
 
 describe('buildAmendCommandStr', () => {
   const escape = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
@@ -30,5 +30,33 @@ describe('buildAmendCommandStr', () => {
     const parts = cmd.split(' ');
     // Three empty strings after split
     expect(parts.filter(p => p === "''").length).toBe(3);
+  });
+});
+
+describe('buildRebaseTodo update-ref lines', () => {
+  const refs = new Map([['aaa', ['refs/heads/one']], ['bbb', ['refs/heads/two']], ['ccc', ['refs/heads/three']]]);
+
+  it('puts each branch after its commit, after a reword amend and after a whole squash group', () => {
+    const todo = buildRebaseTodo([
+      { action: 'reword', hash: 'aaa', subject: 'a', message: 'A' },
+      { action: 'pick', hash: 'bbb', subject: 'b' },
+      { action: 'fixup', hash: 'ccc', subject: 'c' },
+      { action: 'pick', hash: 'ddd', subject: 'd' },
+    ], refs).split('\n');
+    expect(todo).toEqual([
+      'pick aaa',
+      "exec git commit --amend --no-edit -m 'A'",
+      'update-ref refs/heads/one',
+      'pick bbb',
+      'fixup ccc',
+      'update-ref refs/heads/two',
+      'update-ref refs/heads/three',
+      'pick ddd',
+      '',
+    ]);
+  });
+
+  it('writes none without the map', () => {
+    expect(buildRebaseTodo([{ action: 'pick', hash: 'aaa', subject: 'a' }])).toBe('pick aaa\n');
   });
 });
