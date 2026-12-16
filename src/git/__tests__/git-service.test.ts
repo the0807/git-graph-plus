@@ -375,6 +375,19 @@ describe('GitService', () => {
     });
   });
 
+  describe('getRemoteWebSourceUrl', () => {
+    it("doesn't ask git to rewrite a configured URL it can use as is", async () => {
+      const svc = new GitService('/tmp/test-repo');
+      const calls: string[][] = [];
+      mockExec(svc, async (args: string[]) => {
+        calls.push(args);
+        return args[0] === 'config' ? 'git@github.com:acme/widgets.git\n' : '';
+      });
+      expect(await svc.getRemoteWebSourceUrl('origin')).toBe('git@github.com:acme/widgets.git');
+      expect(calls.filter(c => c[0] === 'remote')).toEqual([]);
+    });
+  });
+
   describe('getEmptyTreeRef', () => {
     it('reads the object format once per repo, and again after a failure', async () => {
       const svc = new GitService('/tmp/test-repo');

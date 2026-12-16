@@ -1575,7 +1575,8 @@ export class GitService {
    * value is a shorthand that only makes sense after rewriting (`gh:owner/repo`).
    */
   async getRemoteWebSourceUrl(remote: string): Promise<string> {
-    const rewritten = await this.getRemoteUrl(remote);
+    this.assertSafeRef(remote, 'remote get-url');
+    // The configured URL usually settles it, so git's rewrite is read only when needed.
     try {
       const raw = await this.exec(['config', '--get-all', `remote.${remote}.url`]);
       const configured = raw.split('\n')[0]?.trim() ?? '';
@@ -1583,7 +1584,7 @@ export class GitService {
     } catch {
       // No url key of its own: use what git resolved.
     }
-    return rewritten;
+    return this.getRemoteUrl(remote);
   }
 
   async removeRemote(name: string): Promise<void> {
