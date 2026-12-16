@@ -970,6 +970,11 @@ describe('MainPanel orchestration logic', () => {
 describe('MainPanel refresh inputs', () => {
   const panel = () => MainPanel.currentPanel as unknown as { refreshAll(): Promise<void>; currentBranchFilter?: string[] };
 
+  it('a refresh before the first getLog loads initialCommitCount commits', async () => {
+    await panel().refreshAll();
+    expect((H.git.log.mock.calls.at(-1)![0] as { limit: number }).limit).toBe(201);
+  });
+
   // `git log <deleted branch>` fails, which used to leave the graph stuck.
   it('drops filtered branches that no longer exist, and the filter once none is left', async () => {
     await dispatch({ type: 'getLog', payload: { branches: ['main', 'gone'] } });
@@ -986,6 +991,16 @@ describe('MainPanel refresh inputs', () => {
     expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toBeUndefined();
     expect((postedOfType('fullRefresh').at(-1)!.payload as { logData: { branches?: string[] } }).logData.branches).toEqual([]);
     expect(panel().currentBranchFilter).toBeUndefined();
+  });
+
+  it('reads the new repo\'s commit link rules on a repo switch', async () => {
+    H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
+    await dispatch({ type: 'getRepoList', payload: { rescan: true } });
+    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
+    H.git.getRemoteWebSourceUrl.mockClear();
+    await dispatch({ type: 'switchRepo', payload: { path: '/other' } });
+    // Behind a real fs.stat of the git config.
+    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('origin'));
   });
 });
 

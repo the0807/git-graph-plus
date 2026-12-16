@@ -60,7 +60,9 @@ export class MainPanel {
   private fileWatcher: FileWatcher;
   private disposables: vscode.Disposable[] = [];
   allConflictFiles: string[] = [];
-  currentLimit = 1000;
+  /** The loaded window size; 0 until the first getLog sets it, so an
+   *  earlier refresh loads `initialCommitCount` commits. */
+  currentLimit = 0;
   currentRemoteFilter: string[] | undefined = undefined;
   currentBranchFilter: string[] | undefined = undefined;
   isFirstGetLog = true;
@@ -432,6 +434,8 @@ export class MainPanel {
 
     this.allConflictFiles = [];
     this.isFirstGetLog = true;
+    // The old repo's "Load more" window says nothing about the new one.
+    this.currentLimit = 0;
     this.currentRemoteFilter = undefined;
     this.currentBranchFilter = undefined;
     // Collapsed merges are hashes of the old repo; Simplify is a view mode and stays.
@@ -450,6 +454,8 @@ export class MainPanel {
     MainPanel.onRepoChange?.(newPath);
     this.post({ type: 'repoChanged', payload: { what: 'repo' } });
     this.maybeWriteCommitGraph();
+    // Commit links come from the new repo's origin.
+    runInBackground(this.postCommitLinkRules(), 'commit link rules');
   }
 
   public async switchRepo(newPath: string): Promise<void> {
