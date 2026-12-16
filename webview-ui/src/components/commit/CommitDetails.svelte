@@ -29,7 +29,8 @@
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
-  import { buildFileTree, collectFilePaths, type FileTreeNode } from '../../lib/utils/fileTree';
+  import { buildFileTree, collectFilePaths, allFolderPaths, folderKeysAbove, folderToToggle, type FileTreeNode } from '../../lib/utils/fileTree';
+  import { toggleFileSelection } from '../../lib/file-selection';
   import FileIcon from '../common/FileIcon.svelte';
   import Markdown from '../common/Markdown.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
@@ -463,20 +464,9 @@
   //       → expands the outermost collapsed one.
   let filesListEl = $state<HTMLElement | null>(null);
 
-  // expandedDirs keys of the folder rows above the selected file, outermost
-  // first. Compacted chains (a/b/c) are a single row, so a single key.
+  // expandedDirs keys of the folder rows above the selected file, outermost first.
   function selectedFileAncestorKeys(): string[] {
-    if (!selectedFile || isListView) return [];
-    const filePath = selectedFile;
-    let nodes = fileTree;
-    const keys: string[] = [];
-    for (;;) {
-      const dir = nodes.find(n => !n.isFile && filePath.startsWith(n.path + '/'));
-      if (!dir) break;
-      keys.push(dir.path);
-      nodes = dir.children;
-    }
-    return keys;
+    return selectedFile && !isListView ? folderKeysAbove(fileTree, selectedFile) : [];
   }
 
   function handleFileNavKey(e: KeyboardEvent) {
@@ -490,12 +480,8 @@
 
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      if (e.key === 'ArrowRight') {
-        if (firstCollapsed >= 0) toggleDir(ancestors[firstCollapsed]);
-      } else {
-        const innermostVisible = (firstCollapsed >= 0 ? firstCollapsed : ancestors.length) - 1;
-        if (innermostVisible >= 0) toggleDir(ancestors[innermostVisible]);
-      }
+      const dir = folderToToggle(ancestors, expandedDirs, e.key === 'ArrowRight' ? 'expand' : 'collapse');
+      if (dir) toggleDir(dir);
       return;
     }
 
@@ -539,12 +525,7 @@
 
   // Auto-expand all directories when files change
   $effect(() => {
-    if (files.length > 0) {
-      expandedDirs = new Set(files.flatMap(({ path: p }) => {
-        const parts = p.split('/');
-        return parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'));
-      }));
-    }
+    if (files.length > 0) expandedDirs = allFolderPaths(files);
   });
 
   function toggleDir(dirPath: string) {
@@ -577,19 +558,9 @@
     // The second click of a double-click: ondblclick handles it.
     if (e.detail > 1) return;
     if ((e.ctrlKey || e.metaKey) && commit) {
-      // Add/remove this file from the selection; reassign for reactivity.
-      const next = new Set(selectedPatchFiles);
-      if (next.has(path)) {
-        next.delete(path);
-        // Move the diff preview to another selected file (or clear it).
-        if (selectedFile === path) {
-          selectedFile = next.size > 0 ? [...next][next.size - 1] : null;
-        }
-      } else {
-        next.add(path);
-        selectedFile = path;
-      }
-      selectedPatchFiles = next;
+      const next = toggleFileSelection({ selected: selectedPatchFiles, current: selectedFile }, path);
+      selectedPatchFiles = next.selected;
+      selectedFile = next.current;
       return;
     }
     if (combined) {

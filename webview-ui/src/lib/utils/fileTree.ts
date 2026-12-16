@@ -76,3 +76,41 @@ export function buildFileTree(commitFiles: ReadonlyArray<{ path: string; status?
 export function collectFilePaths(node: FileTreeNode): string[] {
   return node.isFile ? [node.path] : node.children.flatMap(collectFilePaths);
 }
+
+/** Every folder holding a changed file, at each depth (`a`, `a/b`, ...): the
+ *  set that shows the whole tree expanded. */
+export function allFolderPaths(files: ReadonlyArray<{ path: string }>): Set<string> {
+  const out = new Set<string>();
+  for (const { path } of files) {
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join('/'));
+  }
+  return out;
+}
+
+/** The keys of the folder rows above `filePath`, outermost first. A compacted
+ *  chain (`a/b/c`) is one row, so one key. */
+export function folderKeysAbove(tree: readonly FileTreeNode[], filePath: string): string[] {
+  const keys: string[] = [];
+  let nodes = tree;
+  for (;;) {
+    const dir = nodes.find(n => !n.isFile && filePath.startsWith(n.path + '/'));
+    if (!dir) break;
+    keys.push(dir.path);
+    nodes = dir.children;
+  }
+  return keys;
+}
+
+/**
+ * The folder ←/→ folds or unfolds for a file whose folder rows are `above`
+ * (outermost first), like a tree view: `collapse` takes the innermost folder
+ * still shown open, `expand` the outermost collapsed one. Null when there is
+ * none to change.
+ */
+export function folderToToggle(above: readonly string[], expanded: ReadonlySet<string>, action: 'collapse' | 'expand'): string | null {
+  const firstCollapsed = above.findIndex(k => !expanded.has(k));
+  if (action === 'expand') return firstCollapsed >= 0 ? above[firstCollapsed] : null;
+  const innermostOpen = (firstCollapsed >= 0 ? firstCollapsed : above.length) - 1;
+  return innermostOpen >= 0 ? above[innermostOpen] : null;
+}

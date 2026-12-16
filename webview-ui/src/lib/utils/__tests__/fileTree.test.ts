@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFileTree, collectFilePaths, type FileTreeNode } from '../fileTree';
+import { buildFileTree, collectFilePaths, type FileTreeNode, allFolderPaths, folderKeysAbove, folderToToggle } from '../fileTree';
 
 /** The tree as `name` lines indented by depth, folders marked with a slash. */
 function outline(nodes: FileTreeNode[], depth = 0): string[] {
@@ -39,5 +39,42 @@ describe('collectFilePaths', () => {
     const tree = buildFileTree([{ path: 'src/a.ts' }, { path: 'src/sub/b.ts' }, { path: 'top.ts' }]);
     expect(collectFilePaths(tree[0]).sort()).toEqual(['src/a.ts', 'src/sub/b.ts']);
     expect(collectFilePaths(tree[1])).toEqual(['top.ts']);
+  });
+});
+
+describe('allFolderPaths', () => {
+  it('lists every folder at each depth, and none for a top-level file', () => {
+    expect([...allFolderPaths([{ path: 'a/b/c.ts' }, { path: 'a/d.ts' }, { path: 'e.ts' }])].sort()).toEqual(['a', 'a/b']);
+  });
+});
+
+describe('folderKeysAbove', () => {
+  const tree = buildFileTree([{ path: 'src/lib/x/a.ts' }, { path: 'src/lib/x/b.ts' }, { path: 'src/main.ts' }, { path: 'top.ts' }]);
+
+  it('gives the folder rows above a file, outermost first', () => {
+    expect(folderKeysAbove(tree, 'src/lib/x/a.ts')).toEqual(['src', 'src/lib/x']);
+  });
+
+  it('gives none for a top-level file', () => {
+    expect(folderKeysAbove(tree, 'top.ts')).toEqual([]);
+  });
+});
+
+describe('folderToToggle', () => {
+  const above = ['src', 'src/lib', 'src/lib/x'];
+
+  it('collapses the innermost folder still open', () => {
+    expect(folderToToggle(above, new Set(above), 'collapse')).toBe('src/lib/x');
+    expect(folderToToggle(above, new Set(['src']), 'collapse')).toBe('src');
+  });
+
+  it('expands the outermost collapsed folder', () => {
+    expect(folderToToggle(above, new Set(['src']), 'expand')).toBe('src/lib');
+  });
+
+  it('has nothing to change at either end', () => {
+    expect(folderToToggle(above, new Set(above), 'expand')).toBeNull();
+    expect(folderToToggle(above, new Set(), 'collapse')).toBeNull();
+    expect(folderToToggle([], new Set(), 'expand')).toBeNull();
   });
 });
