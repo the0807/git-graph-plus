@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findColorTheme, loadColorTheme } from '../color-theme';
+import { findColorTheme, loadColorTheme, activeColorThemeId, themeMatchesKind } from '../color-theme';
 
 const ext = (root: string, themes: unknown[]) => ({ extensionPath: root, packageJSON: { contributes: { themes } } });
 
@@ -60,5 +60,43 @@ describe('loadColorTheme', () => {
   it('returns null for .tmTheme token colors or unreadable files', async () => {
     expect(await loadColorTheme('/t/tm.json', 'dark', read)).toBeNull();
     expect(await loadColorTheme('/t/missing.json', 'dark', read)).toBeNull();
+  });
+});
+
+describe('activeColorThemeId', () => {
+  const settings = (over: Record<string, unknown>) => (key: string) => ({
+    'workbench.colorTheme': 'Monokai',
+    'workbench.preferredDarkColorTheme': 'Dark Modern',
+    'workbench.preferredLightColorTheme': 'Light Modern',
+    'workbench.preferredHighContrastColorTheme': 'Dark High Contrast',
+    'workbench.preferredHighContrastLightColorTheme': 'Light High Contrast',
+    ...over,
+  } as Record<string, unknown>)[key];
+
+  it('reads workbench.colorTheme without auto-detect', () => {
+    expect(activeColorThemeId(settings({}), 'light')).toBe('Monokai');
+  });
+
+  it('follows the preferred theme for the shown kind with auto-detect on', () => {
+    const read = settings({ 'window.autoDetectColorScheme': true });
+    expect(activeColorThemeId(read, 'dark')).toBe('Dark Modern');
+    expect(activeColorThemeId(read, 'light')).toBe('Light Modern');
+    expect(activeColorThemeId(read, 'highContrast')).toBe('Dark High Contrast');
+    expect(activeColorThemeId(read, 'highContrastLight')).toBe('Light High Contrast');
+  });
+
+  it('is undefined when the setting is missing', () => {
+    expect(activeColorThemeId(settings({ 'workbench.colorTheme': undefined }), 'dark')).toBeUndefined();
+  });
+});
+
+describe('themeMatchesKind', () => {
+  it('matches light themes to the light kinds and dark themes to the dark ones', () => {
+    expect(themeMatchesKind('light', 'light')).toBe(true);
+    expect(themeMatchesKind('light', 'highContrastLight')).toBe(true);
+    expect(themeMatchesKind('dark', 'dark')).toBe(true);
+    expect(themeMatchesKind('dark', 'highContrast')).toBe(true);
+    expect(themeMatchesKind('dark', 'light')).toBe(false);
+    expect(themeMatchesKind('light', 'dark')).toBe(false);
   });
 });

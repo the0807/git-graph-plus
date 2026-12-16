@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { parse as parseJsonc } from 'jsonc-parser';
-import type { SyntaxTheme } from './theme-types';
+import type { ColorThemeKind, SyntaxTheme } from './theme-types';
 
 // Read the user's VS Code color theme so the diff view highlights code with the
 // same token colors as the editor (issue #60). Pure: no vscode import; the
@@ -12,6 +12,29 @@ interface ThemeExtension { extensionPath: string; packageJSON: unknown }
 
 function themeType(uiTheme: string | undefined): 'light' | 'dark' {
   return uiTheme === 'vs' || uiTheme === 'hc-light' ? 'light' : 'dark';
+}
+
+const PREFERRED_THEME_SETTING: Record<ColorThemeKind, string> = {
+  dark: 'workbench.preferredDarkColorTheme',
+  light: 'workbench.preferredLightColorTheme',
+  highContrast: 'workbench.preferredHighContrastColorTheme',
+  highContrastLight: 'workbench.preferredHighContrastLightColorTheme',
+};
+
+/**
+ * The id of the theme VS Code shows for `kind`. With
+ * `window.autoDetectColorScheme` on, VS Code follows the OS and shows the
+ * preferred theme for its scheme, not `workbench.colorTheme`.
+ */
+export function activeColorThemeId(read: (key: string) => unknown, kind: ColorThemeKind): string | undefined {
+  const key = read('window.autoDetectColorScheme') === true ? PREFERRED_THEME_SETTING[kind] : 'workbench.colorTheme';
+  const id = read(key);
+  return typeof id === 'string' ? id : undefined;
+}
+
+/** Whether a theme of `type` is the light/dark side VS Code is showing. */
+export function themeMatchesKind(type: 'light' | 'dark', kind: ColorThemeKind): boolean {
+  return type === (kind === 'light' || kind === 'highContrastLight' ? 'light' : 'dark');
 }
 
 /** Locate `workbench.colorTheme` (matched by contribution id, then label). */

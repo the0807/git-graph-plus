@@ -30,7 +30,7 @@ import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
 import { loadFileIconTheme } from '../services/file-icon-theme';
 import { buildLanguageMaps } from '../utils/icon-theme';
 import type { ColorThemeKind, FileIconTheme } from '../utils/theme-types';
-import { findColorTheme, loadColorTheme } from '../utils/color-theme';
+import { findColorTheme, activeColorThemeId, themeMatchesKind, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { t } from '../utils/l10n';
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
@@ -92,6 +92,8 @@ export class MainPanel {
     commitFiles: new SequenceGuard(),
     fileDiff: new SequenceGuard(),
   };
+  /** Syntax theme loads: a theme switched back and forth starts overlapping loads. */
+  private readonly syntaxThemeSequence = new SequenceGuard();
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
   public static onSidebarRefresh: ((data: BranchData, repoPath: string) => void) | null = null;
@@ -287,6 +289,16 @@ export class MainPanel {
         }
         if (e.affectsConfiguration('workbench.tree.indent') || e.affectsConfiguration('workbench.tree.renderIndentGuides')) {
           this.postTreeSettings();
+        }
+        if (
+          e.affectsConfiguration('workbench.colorTheme') ||
+          e.affectsConfiguration('window.autoDetectColorScheme') ||
+          e.affectsConfiguration('workbench.preferredDarkColorTheme') ||
+          e.affectsConfiguration('workbench.preferredLightColorTheme') ||
+          e.affectsConfiguration('workbench.preferredHighContrastColorTheme') ||
+          e.affectsConfiguration('workbench.preferredHighContrastLightColorTheme')
+        ) {
+          runInBackground(this.postSyntaxTheme(), 'syntax theme load');
         }
         if (e.affectsConfiguration('workbench.iconTheme')) {
           runInBackground(this.postFileIconTheme(), 'file icon theme load');
@@ -557,10 +569,18 @@ export class MainPanel {
    * code like the editor does (issue #60). A null theme means "use Dark+/Light+".
    */
   private async postSyntaxTheme(): Promise<void> {
+    // Theme switches back and forth can overlap: only the newest load posts,
+    // or a slow earlier load would leave the other theme's token colours.
+    const ticket = this.syntaxThemeSequence.issue();
     const extensions = vscode.extensions?.all ?? [];
-    const themeId = vscode.workspace.getConfiguration('workbench').get<string>('colorTheme');
-    const located = findColorTheme(themeId, extensions);
+    const kind = MainPanel.colorThemeKind();
+    const themeId = activeColorThemeId(key => vscode.workspace.getConfiguration().get(key), kind);
+    const found = findColorTheme(themeId, extensions);
+    // A theme of the other kind is not the one on screen (the setting can lag
+    // the switch): the webview then uses Dark+ / Light+ for the shown kind.
+    const located = found && themeMatchesKind(found.type, kind) ? found : null;
     const theme = located ? await loadColorTheme(located.manifest, located.type, p => readFile(p, 'utf8')) : null;
+    if (!this.syntaxThemeSequence.isCurrent(ticket)) return;
     const languages = buildLanguageMaps(
       extensions.flatMap(e => (e.packageJSON as { contributes?: { languages?: [] } })?.contributes?.languages ?? []),
     );
