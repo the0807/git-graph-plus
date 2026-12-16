@@ -1458,7 +1458,6 @@ export class GitService {
   pushCurrentBranch(...args: Parameters<GitPush['pushCurrentBranch']>): ReturnType<GitPush['pushCurrentBranch']> { return this.pusher.pushCurrentBranch(...args); }
   pushCommit(...args: Parameters<GitPush['pushCommit']>): ReturnType<GitPush['pushCommit']> { return this.pusher.pushCommit(...args); }
   publishBranch(...args: Parameters<GitPush['publishBranch']>): ReturnType<GitPush['publishBranch']> { return this.pusher.publishBranch(...args); }
-  private pushRemoteOr(remote: string | undefined, context: string): Promise<string> { return this.pusher.remoteOr(remote, context); }
 
   async addRemote(name: string, url: string): Promise<void> {
     this.assertSafeRef(name, 'remote add');
@@ -2062,70 +2061,14 @@ export class GitService {
     return hash.slice(0, await this.abbrevLength);
   }
 
-  // --- Tag Remote Operations ---
+  // --- Remote tags and branches (see GitPush) ---
 
-  async pushTag(name: string, remote?: string): Promise<string> {
-    this.assertSafeRef(name, 'push refs/tags');
-    const r = await this.pushRemoteOr(remote, 'push refs/tags');
-    return this.execWithAuthRetry(['push', r, `refs/tags/${name}`], r);
-  }
-
-  async pushTagToAllRemotes(name: string): Promise<void> {
-    this.assertSafeRef(name, 'push refs/tags');
-    await this.onEveryRemote(r => this.execWithAuthRetry(['push', r, `refs/tags/${name}`], r), 'push tag to');
-  }
-
-  /**
-   * Runs `run` for every remote, one after another. A failing remote doesn't
-   * stop the rest: their errors are thrown together once all were tried, so
-   * one bad remote can't block the others or hide their errors. `alreadyDone`
-   * names failures that mean the remote is already in the wanted state.
-   */
-  private async onEveryRemote(
-    run: (remote: string) => Promise<unknown>,
-    action: string,
-    alreadyDone?: (err: GitError) => boolean,
-  ): Promise<void> {
-    const errors: unknown[] = [];
-    for (const r of await this.getRemoteNames()) {
-      try {
-        await run(r);
-      } catch (err) {
-        if (alreadyDone && err instanceof GitError && alreadyDone(err)) continue;
-        errors.push(err);
-      }
-    }
-    if (errors.length === 1) throw errors[0];
-    if (errors.length > 1) throw new AggregateError(errors, `Failed to ${action} ${errors.length} remotes`);
-  }
-
-  async pushAllTags(remote?: string): Promise<string> {
-    const r = await this.pushRemoteOr(remote, 'push --tags');
-    return this.execWithAuthRetry(['push', r, '--tags'], r);
-  }
-
-  async deleteRemoteBranch(name: string, remote?: string): Promise<string> {
-    this.assertSafeRef(name, 'push --delete');
-    const r = await this.pushRemoteOr(remote, 'push --delete');
-    return this.execWithAuthRetry(['push', r, '--delete', name], r);
-  }
-
-  async deleteRemoteTag(name: string, remote?: string): Promise<string> {
-    this.assertSafeRef(name, 'push :refs/tags');
-    const r = await this.pushRemoteOr(remote, 'push :refs/tags');
-    return this.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r);
-  }
-
-  async deleteTagFromAllRemotes(name: string): Promise<void> {
-    this.assertSafeRef(name, 'push :refs/tags');
-    // A remote the tag was never pushed to answers "remote ref does not
-    // exist": that is already the wanted end state.
-    await this.onEveryRemote(
-      r => this.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r),
-      'delete tag from',
-      err => /remote ref does not exist/i.test(err.stderr),
-    );
-  }
+  pushTag(name: string, remote?: string): Promise<string> { return this.pusher.pushTag(name, remote); }
+  pushTagToAllRemotes(name: string): Promise<void> { return this.pusher.pushTagToAllRemotes(name); }
+  pushAllTags(remote?: string): Promise<string> { return this.pusher.pushAllTags(remote); }
+  deleteRemoteBranch(name: string, remote?: string): Promise<string> { return this.pusher.deleteRemoteBranch(name, remote); }
+  deleteRemoteTag(name: string, remote?: string): Promise<string> { return this.pusher.deleteRemoteTag(name, remote); }
+  deleteTagFromAllRemotes(name: string): Promise<void> { return this.pusher.deleteTagFromAllRemotes(name); }
 
   // --- Image at ref (binary-safe) ---
 

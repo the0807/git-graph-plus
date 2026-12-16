@@ -16,9 +16,10 @@ export interface PushGitHost {
 
 /**
  * Pushing: a branch to a named remote, the current branch to its upstream
- * (or the default remote), a branch only up to a commit, and publishing a new
- * branch. Picks the push remote the way git does, and reports when there is
- * none to pick instead of guessing.
+ * (or the default remote), a branch only up to a commit, publishing a new
+ * branch, and pushing or deleting tags and remote branches. Picks the push
+ * remote the way git does, and reports when there is none to pick instead of
+ * guessing.
  */
 export class GitPush {
   constructor(private readonly git: PushGitHost) {}
@@ -198,5 +199,68 @@ export class GitPush {
     const target = await this.defaultPushRemote();
     if ('reason' in target) throw new NoPushRemoteError(target.reason);
     return target.remote;
+  }
+
+  async pushTag(name: string, remote?: string): Promise<string> {
+    this.git.assertSafeRef(name, 'push refs/tags');
+    const r = await this.remoteOr(remote, 'push refs/tags');
+    return this.git.execWithAuthRetry(['push', r, `refs/tags/${name}`], r);
+  }
+
+  async pushTagToAllRemotes(name: string): Promise<void> {
+    this.git.assertSafeRef(name, 'push refs/tags');
+    await this.onEveryRemote(r => this.git.execWithAuthRetry(['push', r, `refs/tags/${name}`], r), 'push tag to');
+  }
+
+  /**
+   * Runs `run` for every remote, one after another. A failing remote doesn't
+   * stop the rest: their errors are thrown together once all were tried, so
+   * one bad remote can't block the others or hide their errors. `alreadyDone`
+   * names failures that mean the remote is already in the wanted state.
+   */
+  private async onEveryRemote(
+    run: (remote: string) => Promise<unknown>,
+    action: string,
+    alreadyDone?: (err: GitError) => boolean,
+  ): Promise<void> {
+    const errors: unknown[] = [];
+    for (const r of await this.git.getRemoteNames()) {
+      try {
+        await run(r);
+      } catch (err) {
+        if (alreadyDone && err instanceof GitError && alreadyDone(err)) continue;
+        errors.push(err);
+      }
+    }
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors, `Failed to ${action} ${errors.length} remotes`);
+  }
+
+  async pushAllTags(remote?: string): Promise<string> {
+    const r = await this.remoteOr(remote, 'push --tags');
+    return this.git.execWithAuthRetry(['push', r, '--tags'], r);
+  }
+
+  async deleteRemoteBranch(name: string, remote?: string): Promise<string> {
+    this.git.assertSafeRef(name, 'push --delete');
+    const r = await this.remoteOr(remote, 'push --delete');
+    return this.git.execWithAuthRetry(['push', r, '--delete', name], r);
+  }
+
+  async deleteRemoteTag(name: string, remote?: string): Promise<string> {
+    this.git.assertSafeRef(name, 'push :refs/tags');
+    const r = await this.remoteOr(remote, 'push :refs/tags');
+    return this.git.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r);
+  }
+
+  async deleteTagFromAllRemotes(name: string): Promise<void> {
+    this.git.assertSafeRef(name, 'push :refs/tags');
+    // A remote the tag was never pushed to answers "remote ref does not
+    // exist": that is already the wanted end state.
+    await this.onEveryRemote(
+      r => this.git.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r),
+      'delete tag from',
+      err => /remote ref does not exist/i.test(err.stderr),
+    );
   }
 }
