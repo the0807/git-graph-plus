@@ -406,6 +406,16 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(leftRef).not.toContain('~1');
   });
 
+  it('openDiff checks both sides of a commit diff at once', async () => {
+    H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');
+    const pending: Array<() => void> = [];
+    H.git.fileExistsAtRef.mockImplementation(() => new Promise(r => { pending.push(() => r(true)); }));
+    const done = dispatch({ type: 'openDiff', payload: { file: 'doc.md', commitHash: '2222222' } });
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    pending.forEach(release => release());
+    await done;
+  });
+
   it('openDiff for a new staged file diffs the empty tree against the index (HEAD has no such file)', async () => {
     const vscode = await import('vscode');
     // HEAD lacks the new file, the index has it.

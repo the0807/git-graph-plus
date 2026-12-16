@@ -81,20 +81,25 @@ export async function openDiffInEditor(
   if (commitHash) {
     // Commit diff: parent vs commit. Resolve the parent to a full SHA — the
     // `<sha>~1` shorthand isn't understood by markdown-diff tooling (#51).
-    const parentRef = await host.gitService.resolveDiffBaseRef(commitHash);
-    const leftUri = await toGitDiffUri(host.gitService, fullPath, file, parentRef);
-    const rightUri = await toGitDiffUri(host.gitService, fullPath, file, commitHash);
-    const title = `${file} (${await host.abbrev(commitHash)})`;
-    await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title);
+    const [leftUri, rightUri, label] = await Promise.all([
+      host.gitService.resolveDiffBaseRef(commitHash).then(parentRef => toGitDiffUri(host.gitService, fullPath, file, parentRef)),
+      toGitDiffUri(host.gitService, fullPath, file, commitHash),
+      host.abbrev(commitHash),
+    ]);
+    await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (${label})`);
   } else if (staged) {
     // Staged diff: HEAD vs index.
-    const leftUri = await toGitDiffUri(host.gitService, fullPath, file, 'HEAD');
-    const rightUri = await toGitDiffUri(host.gitService, fullPath, file, '');
+    const [leftUri, rightUri] = await Promise.all([
+      toGitDiffUri(host.gitService, fullPath, file, 'HEAD'),
+      toGitDiffUri(host.gitService, fullPath, file, ''),
+    ]);
     await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (Staged)`);
   } else {
     // Unstaged diff: index vs working tree.
-    const leftUri = await toGitDiffUri(host.gitService, fullPath, file, '');
-    const rightUri = await workingTreeDiffUri(host.gitService, fullPath);
+    const [leftUri, rightUri] = await Promise.all([
+      toGitDiffUri(host.gitService, fullPath, file, ''),
+      workingTreeDiffUri(host.gitService, fullPath),
+    ]);
     await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (Working Tree)`);
   }
 }
@@ -106,14 +111,19 @@ export async function openCompareDiffInEditor(host: EditorHost, file: string, re
   // ref1 = 'working' means compare ref2 against working tree
   if (ref1 === 'working' || ref2 === 'working') {
     const commitRef = ref1 === 'working' ? ref2 : ref1;
-    const commitUri = await toGitDiffUri(host.gitService, fullPath, file, commitRef);
-    const workingUri = await workingTreeDiffUri(host.gitService, fullPath);
-    await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, `${file} (${await host.abbrev(commitRef)} ↔ Working Tree)`);
+    const [commitUri, workingUri, label] = await Promise.all([
+      toGitDiffUri(host.gitService, fullPath, file, commitRef),
+      workingTreeDiffUri(host.gitService, fullPath),
+      host.abbrev(commitRef),
+    ]);
+    await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, `${file} (${label} ↔ Working Tree)`);
   } else {
-    const leftUri = await toGitDiffUri(host.gitService, fullPath, file, ref1);
-    const rightUri = await toGitDiffUri(host.gitService, fullPath, file, ref2);
-    const label1 = await host.abbrev(ref1);
-    const label2 = await host.abbrev(ref2);
+    const [leftUri, rightUri, label1, label2] = await Promise.all([
+      toGitDiffUri(host.gitService, fullPath, file, ref1),
+      toGitDiffUri(host.gitService, fullPath, file, ref2),
+      host.abbrev(ref1),
+      host.abbrev(ref2),
+    ]);
     await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (${label1} ↔ ${label2})`);
   }
 }

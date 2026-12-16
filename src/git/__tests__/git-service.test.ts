@@ -375,6 +375,25 @@ describe('GitService', () => {
     });
   });
 
+  describe('getEmptyTreeRef', () => {
+    it('reads the object format once per repo, and again after a failure', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      let reads = 0;
+      mockExec(svc, async (args: string[]) => {
+        if (args.includes('--show-object-format')) {
+          reads++;
+          if (reads === 1) throw new GitError('busy', 128, args);
+          return 'sha256\n';
+        }
+        return '';
+      });
+      await expect(svc.getEmptyTreeRef()).rejects.toThrow('busy');
+      expect(await svc.getEmptyTreeRef()).toBe('6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321');
+      await svc.getEmptyTreeRef();
+      expect(reads).toBe(2);
+    });
+  });
+
   describe('commit click latency', () => {
     // Each git call resolves a tick later; `peak` is how many ran at once.
     function track(svc: GitService, answer: (args: string[]) => string | Error) {

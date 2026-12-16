@@ -262,10 +262,15 @@ export class GitService {
    * `FileNotFound`. Used as the base side when opening a new file's changes in
    * the editor (a brand-new file has no HEAD/index version to diff against).
    */
-  async getEmptyTreeRef(): Promise<string> {
-    const format = (await this.exec(['rev-parse', '--show-object-format'], { silent: true })).trim();
-    return GitService.EMPTY_TREE[format] ?? GitService.EMPTY_TREE.sha1;
+  /** The empty tree for the repo's hash algorithm, read once per repo; a failed read is retried next time. */
+  getEmptyTreeRef(): Promise<string> {
+    this.emptyTreeRef ??= this.exec(['rev-parse', '--show-object-format'], { silent: true })
+      .then(out => GitService.EMPTY_TREE[out.trim()] ?? GitService.EMPTY_TREE.sha1)
+      .catch((err: unknown) => { this.emptyTreeRef = null; throw err; });
+    return this.emptyTreeRef;
   }
+
+  private emptyTreeRef: Promise<string> | null = null;
 
   /**
    * Hand a single file's change in a commit to git's configured external diff
