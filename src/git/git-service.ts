@@ -1,5 +1,4 @@
 import { spawn } from 'child_process';
-import { UNCOMMITTED_HASH } from './uncommitted';
 import { assertPlainArg } from './arg-safety';
 import { existsSync } from 'fs';
 import { stat } from 'fs/promises';
@@ -12,6 +11,7 @@ import { parseRemoteHost } from './commit-link-rules';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
+import { GitLog, HISTORY_REFS } from './git-log';
 import { GitFlow } from './git-flow';
 import { GitPush } from './git-push';
 import { GitInteractiveRebase } from './interactive-rebase';
@@ -22,9 +22,8 @@ import { GitOperation, type OperationType } from './git-operation';
 import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor } from './conflict-predictor';
-import { parseLog, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList } from './git-parser';
-import { markUnreachable } from './reachability';
-import type { Commit, BranchInfo, TagInfo, RemoteInfo, StashEntry, LogOptions, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, CommitRange, ReflogEntry, ActivityLogEntry } from './types';
+import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList } from './git-parser';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { hasControlChars } from './control-chars';
 import { GitUserConfig } from './git-user-config';
@@ -101,6 +100,7 @@ export class GitService {
   }
 
   private readonly host: GitHost;
+  private readonly history: GitLog;
   private readonly reflog: GitReflog;
   private readonly signatures: GitSignatures;
   private readonly diffs: GitDiff;
@@ -150,6 +150,7 @@ export class GitService {
     this.bisect = new GitBisect(this.host);
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
+    this.history = new GitLog(this.host);
   }
 
   /**
@@ -276,20 +277,6 @@ export class GitService {
 
   get rootPath(): string { return this.repoPath; }
 
-  /** Base `git log` pretty format shared by log() and logPinnedCommit() so a
-   *  pinned slice parses identically to a normal log. Signature status (`%G?`)
-   *  is deliberately absent: it forces GPG/SSH verification of every commit
-   *  (issue #73). The graph fetches it lazily via getSignatureStatuses().
-   *  Names/emails use the `.mailmap`-aware %aN/%aE/%cN/%cE, as `git log`'s
-   *  own output does (log.mailmap) and as `shortlog` in the stats view does. */
-  private static readonly BASE_LOG_FORMAT =
-    '%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b';
-
-  /** Where the whole history starts: every branch, remote branch and tag,
-   *  plus HEAD itself, which a detached HEAD leaves on no branch (issue #63).
-   *  Not `--all`: that also walks refs/stash (each stash's WIP, index and
-   *  untracked commits) and refs/notes, which aren't history. */
-  private static readonly HISTORY_REFS = ['--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD'];
 
   // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
   // base for root commits (no parent) so the diff renders the file as fully added.
@@ -579,186 +566,6 @@ export class GitService {
   }
 
   /**
-   * The stash commits, read alongside the main log rather than after it. Their
-   * refs are replaced by a stash badge, so no remote names are needed to parse them.
-   */
-  private async readStashCommits(stashes: StashEntry[]): Promise<Commit[]> {
-    const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
-    if (stashHashes.length === 0) return [];
-    try {
-      // Through --stdin: hundreds of stashes would overflow Windows' command line.
-      return parseLog(await this.exec(['log', '--no-walk', `--format=${GitService.BASE_LOG_FORMAT}`, '--stdin'], { stdin: stashHashes.join('\n') + '\n' }));
-    } catch (err) {
-      this.warn('stash log error', err);
-      return [];
-    }
-  }
-
-  /**
-   * Splice each stash in as its own row directly above its base commit, with
-   * the stash badge as its only ref. Stashes whose base isn't in `commits`
-   * are left out (#52). Mutates `commits`.
-   */
-  private insertStashRows(commits: Commit[], stashes: StashEntry[], stashCommits: Commit[]): void {
-    if (stashCommits.length === 0) return;
-    const stashMap = new Map(stashes.map(s => [s.hash, s]));
-    const commitHashIndex = new Map<string, number>();
-    for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
-
-    const insertions: Array<{ idx: number; order: number; commit: Commit }> = [];
-    for (let i = 0; i < stashCommits.length; i++) {
-      const sc = stashCommits[i];
-      const stash = stashMap.get(sc.hash);
-      // Keep only first parent (base commit), drop index/untracked parents
-      sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
-      // Replace refs with stash badge
-      sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
-      // Use stash message as subject
-      if (stash?.message) sc.subject = stash.message;
-      // Insert the stash row directly above its base commit (the array is
-      // newest-first, so splicing at the parent's index places the stash
-      // just before — i.e. visually on top of — the commit it was created
-      // from). If the base commit isn't in the loaded window yet, hide the
-      // stash rather than pinning it to the top as an orphaned badge (#52):
-      // `--max-count` truncates the date-ordered walk to the newest N
-      // commits, so an old stash's base falls outside the window until the
-      // user loads more. Once a bigger `limit` pulls the base into the
-      // window, the stash reappears attached to the tree. Hidden stashes
-      // stay accessible in the sidebar Stash view.
-      const parentIdx = commitHashIndex.get(sc.parents[0]);
-      if (parentIdx !== undefined) {
-        insertions.push({ idx: parentIdx, order: stash?.index ?? i, commit: sc });
-      }
-    }
-    // Sort descending so earlier splices don't shift later indices. Stashes on
-    // the same base each splice in on top of the last, so the oldest goes in
-    // first and stash@{0}, the newest, ends up on top as in `git log`.
-    insertions.sort((a, b) => b.idx - a.idx || b.order - a.order);
-    for (const { idx, commit } of insertions) {
-      commits.splice(idx, 0, commit);
-    }
-  }
-
-  /** Unset falls back to topological, matching the `gitGraphPlus.graphSortOrder`
-   *  default. It is also the cheap order on large repos: the commit-graph file
-   *  holds generation numbers and committer dates but no author dates, so
-   *  --author-date-order must read every commit object. */
-  private static sortOrderFlag(sortOrder: LogOptions['sortOrder']): string {
-    return sortOrder === 'author-date' ? '--author-date-order'
-      : sortOrder === 'date' ? '--date-order'
-      : '--topo-order';
-  }
-
-  async log(options?: LogOptions): Promise<Commit[]> {
-    const format = GitService.BASE_LOG_FORMAT;
-    const args = [
-      'log',
-      `--format=${format}`,
-      // Full ref names in %D, so parseRefs can tell local from remote branches.
-      '--decorate=full',
-    ];
-
-    if (options?.branches && options.branches.length > 0) {
-      for (const branch of options.branches) {
-        this.assertSafeRef(branch, 'log');
-        args.push(branch);
-      }
-    } else if (!options?.remoteFilter || options.remoteFilter.length === 0) {
-      args.push(...GitService.HISTORY_REFS);
-    } else {
-      for (const source of options.remoteFilter) {
-        if (source === 'local') {
-          args.push('--glob=refs/heads');
-        } else {
-          args.push(`--glob=refs/remotes/${source}`);
-        }
-      }
-      // Omit --glob=refs/tags when filtering: tags on reachable commits still appear via %D,
-      // but tag-only commits outside the selected scope are correctly excluded.
-    }
-
-    args.push(GitService.sortOrderFlag(options?.sortOrder));
-
-    if (options?.limit) {
-      args.push(`--max-count=${options.limit}`);
-    }
-
-    if (options?.skip) {
-      args.push(`--skip=${options.skip}`);
-    }
-
-    if (options?.branch) {
-      this.assertSafeRef(options.branch, 'log');
-      args.push(options.branch);
-    }
-
-    // The uncommitted summary is independent of the walk, so start `git status`
-    // now and let it run alongside the stash list and the log rather than after
-    // them. It never rejects (failures become a warning). Pages past the first
-    // don't show it.
-    const uncommittedRow = options?.skip ? Promise.resolve(null) : this.uncommittedRow();
-
-    // Include each stash's base commit as an extra rev-list start point so git
-    // walks the stash's ancestry down to where it rejoins the main history.
-    // Without this, a stash whose original branch was rebased or deleted has a
-    // base commit that's unreachable from any branch/tag, so it floats orphaned
-    // instead of attaching to the tree (#52). Restrict this to the unfiltered
-    // first page: with branch/remote filters or pagination the extra ancestry
-    // would leak commits outside the requested scope.
-    const unfiltered =
-      !options?.skip &&
-      !options?.branch &&
-      (!options?.branches || options.branches.length === 0) &&
-      (!options?.remoteFilter || options.remoteFilter.length === 0);
-
-    // Resolve stashes before running the log: their base commits may become
-    // extra walk start points (below). "Show reflog commits" (#64): every
-    // commit the HEAD/local-branch reflogs remember becomes one too, so
-    // pre-rebase/amend/reset copies show up. Neither depends on the other.
-    const [stashes, reflogTips] = await Promise.all([
-      this.stashList(),
-      unfiltered && options?.includeReflog ? this.reflogTips() : Promise.resolve([]),
-    ]);
-    const extraTips = new Set<string>(reflogTips);
-    if (unfiltered) {
-      for (const s of stashes) {
-        const base = s.parentHash;
-        if (base && /^[0-9a-f]{7,64}$/i.test(base)) extraTips.add(base);
-      }
-    }
-
-    // Extra start points go through --stdin: a long reflog or stash list
-    // would overflow the Windows command-line limit as arguments.
-    if (extraTips.size > 0) args.push('--stdin');
-
-    // A selected branch can share its name with a working-tree path. Must come
-    // after every revision option (including --stdin): anything past `--` is a path.
-    args.push('--');
-
-    const [raw, remoteNames, stashCommits] = await Promise.all([
-      extraTips.size > 0 ? this.exec(args, { stdin: [...extraTips].join('\n') + '\n' }) : this.exec(args),
-      this.getRemoteNames(),
-      this.readStashCommits(stashes),
-    ]);
-    const commits = parseLog(raw, remoteNames);
-
-    // Insert stash commits into the graph as separate rows
-    this.insertStashRows(commits, stashes, stashCommits);
-
-    if (reflogTips.length > 0) markUnreachable(commits);
-
-    // The UNCOMMITTED summary row belongs only at the very top of the graph.
-    // Skip it on paginated (skip>0) pages, otherwise every page would prepend
-    // a duplicate row.
-    if (commits.length > 0 && !options?.skip) {
-      const row = await uncommittedRow;
-      if (row) commits.unshift(row);
-    }
-
-    return commits;
-  }
-
-  /**
    * The subset of `refs` that still name a commit, in their order, from one
    * `git cat-file --batch-check`. A graph branch filter can outlive its
    * branch (deleted or renamed, here or in a terminal), and `git log` fails
@@ -833,99 +640,13 @@ export class GitService {
     }
   }
 
-  /**
-   * The synthetic "Uncommitted changes (N)" row shown at the top of the graph,
-   * or null when the working tree and index are clean (or status fails, which
-   * is reported as a warning). Used by log() and by the panel's status-only
-   * refresh, which swaps just this row into the last loaded log.
-   */
-  async uncommittedRow(): Promise<Commit | null> {
-    try {
-      // `-uall` is intentional: it lists every untracked file individually
-      // (instead of collapsing untracked directories like the default
-      // `-unormal`) so the "Uncommitted changes (N)" summary row and the
-      // staged/unstaged counts match what the detail panel shows file-for-file.
-      // .gitignore is still honored, so on a normal repo this stays cheap; the
-      // only pathological case is a large *non-ignored* untracked tree, which
-      // is rare and which we accept in exchange for accurate counts.
-      const entries = parseStatusPorcelainZ(await this.exec(['status', '--porcelain', '-z', '-uall']));
-      if (entries.length === 0) return null;
-      let staged = 0, unstaged = 0;
-      for (const { x, y } of entries) {
-        if (x !== ' ' && x !== '?') staged++;
-        if (y !== ' ' && y !== '?') unstaged++;
-        if (x === '?' && y === '?') unstaged++;
-      }
-      return {
-        hash: UNCOMMITTED_HASH,
-        abbreviatedHash: UNCOMMITTED_HASH,
-        parents: [],
-        refs: [],
-        subject: `Uncommitted changes (${entries.length})`,
-        body: JSON.stringify({ staged, unstaged }),
-        author: { name: '', email: '', date: '' },
-        committer: { name: '', email: '', date: '' },
-      };
-    } catch (err) {
-      this.warn('failed to check uncommitted status', err);
-      return null;
-    }
-  }
-
-  /**
-   * Unique commits recorded in the HEAD and local-branch reflogs. `refs/stash`
-   * is deliberately left out (its WIP/index/untracked commits already render
-   * as stash rows), which is why this isn't `git log --reflog`: `--exclude`
-   * doesn't apply to `--reflog`. Empty when there is no reflog to read
-   * (e.g. an unborn branch), so the graph falls back to its normal content.
-   */
-  private async reflogTips(): Promise<string[]> {
-    try {
-      const raw = await this.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads'], { silent: true });
-      return [...new Set(raw.split('\n').map(l => l.trim()).filter(l => /^[0-9a-f]{40,64}$/i.test(l)))];
-    } catch {
-      return [];
-    }
-  }
-
-  /**
-   * Fetches one pinned slice of history starting at `hash` — the commit the
-   * user asked to reveal from the reflog. The hash is the sole walk start
-   * point (no `--all`, no ref globs), so this also works for dangling or
-   * otherwise unreachable commits: `git log <hash>` walks the object's
-   * ancestry regardless of which refs (if any) point at it.
-   */
-  async logPinnedCommit(
-    hash: string,
-    limit?: number,
-    options?: Pick<LogOptions, 'sortOrder'>,
-  ): Promise<Commit[]> {
-    this.assertSafeRef(hash, 'logPinnedCommit');
-    if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
-      throw new GitError(`Invalid commit hash: ${hash}`, null, []);
-    }
-    // Same format and ordering as log(), so the pinned slice lays out and
-    // renders like the normal graph under the user's settings.
-    const format = GitService.BASE_LOG_FORMAT;
-    const args = [
-      'log',
-      `--format=${format}`,
-      // Full ref names in %D, so parseRefs can tell local from remote branches.
-      '--decorate=full',
-      GitService.sortOrderFlag(options?.sortOrder),
-      `--max-count=${limit ?? 200}`,
-      hash,
-    ];
-    const [raw, remoteNames, stash] = await Promise.all([
-      this.exec(args),
-      this.getRemoteNames(),
-      this.stashList().then(async stashes => ({ stashes, commits: await this.readStashCommits(stashes) })),
-    ]);
-    const commits = parseLog(raw, remoteNames);
-    // Stashes based on commits in the slice show up attached, as in log().
-    this.insertStashRows(commits, stash.stashes, stash.commits);
-    return commits;
-  }
+  // --- Log (see GitLog) ---
+  log(...args: Parameters<GitLog['log']>): ReturnType<GitLog['log']> { return this.history.log(...args); }
+  uncommittedRow(...args: Parameters<GitLog['uncommittedRow']>): ReturnType<GitLog['uncommittedRow']> { return this.history.uncommittedRow(...args); }
+  logPinnedCommit(...args: Parameters<GitLog['logPinnedCommit']>): ReturnType<GitLog['logPinnedCommit']> { return this.history.logPinnedCommit(...args); }
+  commitRange(...args: Parameters<GitLog['commitRange']>): ReturnType<GitLog['commitRange']> { return this.history.commitRange(...args); }
+  getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
+  searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }
 
   private invalidateRemoteNames(): void {
     GitService.remoteNames.cache.delete(this.repoPath);
@@ -1200,37 +921,6 @@ export class GitService {
     return this.predictor.predictCherryPick(commits);
   }
 
-  /** The commits in `range`, newest first, at most `limit`; `total` counts
-   *  them all. */
-  async commitRange(range: CommitRange, limit = 200): Promise<{ commits: Commit[]; total: number }> {
-    let revs: string[];
-    switch (range.kind) {
-      case 'between':
-        this.assertSafeRef(range.from, 'log');
-        this.assertSafeRef(range.to, 'log');
-        revs = [`${range.from}..${range.to}`];
-        break;
-      case 'notOnRemote':
-        this.assertSafeRef(range.remote, 'log');
-        this.assertSafeRef(range.to, 'log');
-        revs = [range.to, '--not', `--remotes=${range.remote}`];
-        break;
-      case 'rebase':
-        this.assertSafeRef(range.onto, 'log');
-        this.assertSafeRef(range.branch, 'log');
-        // The same list predictRebase replays: git rebase drops merges and
-        // commits whose patch is already upstream.
-        revs = ['--no-merges', '--cherry-pick', '--right-only', `${range.onto}...${range.branch}`];
-        break;
-    }
-    const [raw, count, remoteNames] = await Promise.all([
-      this.exec(['log', `--format=${GitService.BASE_LOG_FORMAT}`, '--decorate=full', '--topo-order', `--max-count=${limit}`, ...revs, '--']),
-      this.exec(['rev-list', '--count', ...revs, '--']),
-      this.getRemoteNames(),
-    ]);
-    return { commits: parseLog(raw, remoteNames), total: parseInt(count.trim(), 10) || 0 };
-  }
-
   /**
    * The message `git merge --squash <source>` leaves in SQUASH_MSG: a
    * "Squashed commit of the following:" header and the incoming commits in
@@ -1461,27 +1151,6 @@ export class GitService {
   }
 
 
-  /**
-   * Get commits between base and HEAD for interactive rebase preview. A null
-   * `base` lists every commit reachable from HEAD, root included (`--root`).
-   */
-  async getRebaseCommits(base: string | null): Promise<Commit[]> {
-    if (base !== null) this.assertSafeRef(base, 'log');
-    const args = [
-      'log',
-      `--format=${GitService.BASE_LOG_FORMAT}`,
-      '--decorate=full',
-      '--topo-order',
-      '--reverse',
-      // `git rebase -i` replays a linear list: merges are dropped (their
-      // branch's commits stay), and a `pick` of a merge is an invalid todo line.
-      '--no-merges',
-      base === null ? 'HEAD' : `${base}..HEAD`,
-    ];
-    const [raw, remoteNames] = await Promise.all([this.exec(args), this.getRemoteNames()]);
-    return parseLog(raw, remoteNames);
-  }
-
   // --- Reset & Discard ---
 
   /**
@@ -1660,25 +1329,6 @@ export class GitService {
 
   // --- Search ---
 
-  async searchByHash(hash: string): Promise<Commit | null> {
-    try {
-      this.assertSafeRef(hash, 'log');
-      const args = [
-        'log',
-        `--format=${GitService.BASE_LOG_FORMAT}`,
-        '--decorate=full',
-        '-1',
-        hash,
-      ];
-      const [raw, remoteNames] = await Promise.all([this.exec(args), this.getRemoteNames()]);
-      const commits = parseLog(raw, remoteNames);
-      return commits[0] ?? null;
-    } catch (err) {
-      logWarning('failed to get commit by hash', err);
-      return null;
-    }
-  }
-
   // --- Bisect (see GitBisect) ---
 
   bisectStart(bad?: string, good?: string): Promise<string> { return this.bisect.start(bad, good); }
@@ -1720,7 +1370,7 @@ export class GitService {
 
   /** Commits per author and per author-local weekday/hour, from one walk of all refs. */
   async stats(): Promise<RepoStats> {
-    return aggregateStats(await this.exec(['log', ...GitService.HISTORY_REFS, '--no-merges', '--format=%aN%x00%aE%x00%aI']));
+    return aggregateStats(await this.exec(['log', ...HISTORY_REFS, '--no-merges', '--format=%aN%x00%aE%x00%aI']));
   }
 
   // --- Patch ---
