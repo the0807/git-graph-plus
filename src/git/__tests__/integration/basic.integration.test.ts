@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFileSync } from 'fs';
+import { existsSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { MAX_DIFF_CONTENT_BYTES } from '../../git-diff';
@@ -400,6 +400,19 @@ describe('GitService integration — basic queries', () => {
       for (let i = 0; i < 10; i++) commit(repo.path, `c${i}`);
       const { entries } = await svc.getReflog(3);
       expect(entries.length).toBeLessThanOrEqual(3);
+    });
+
+    it('rejects a ref git would read as an option', async () => {
+      commit(repo.path, 'first');
+      const out = join(repo.path, 'written-by-reflog.txt');
+      await expect(svc.getReflog(10, `--output=${out}`)).rejects.toThrow("must not start with '-'");
+      expect(existsSync(out)).toBe(false);
+    });
+
+    it('rejects a limit that is not a positive whole number', async () => {
+      commit(repo.path, 'first');
+      await expect(svc.getReflog(-1)).rejects.toThrow('Invalid reflog limit');
+      await expect(svc.getReflog(1.5)).rejects.toThrow('Invalid reflog limit');
     });
   });
 

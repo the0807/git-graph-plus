@@ -389,6 +389,10 @@ export class GitService {
   }
 
   async getReflog(limit = 200, ref = 'HEAD'): Promise<{ entries: ReflogEntry[]; hasMore: boolean }> {
+    // Both come from the webview: `reflog show` takes log options, so a ref
+    // like `--output=<file>` would otherwise write a file.
+    this.assertSafeRef(ref, 'reflog show');
+    if (!Number.isInteger(limit) || limit < 1) throw new GitError('Invalid reflog limit', null, []);
     const SEP = '\x1f';
     try {
       const out = await this.exec([
