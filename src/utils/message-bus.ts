@@ -81,9 +81,6 @@ export type WebviewMessage =
   | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string; forceDeleteBranch?: boolean } }
   | { type: 'createTag'; payload: { name: string; ref?: string; message?: string } }
   | { type: 'deleteTag'; payload: { name: string } }
-  | { type: 'searchCommits'; payload: { query: string; author?: string; after?: string; before?: string } }
-  | { type: 'searchByHash'; payload: { hash: string } }
-  | { type: 'searchByFile'; payload: { file: string } }
   | { type: 'getActivityLog' }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
   | { type: 'revealCommitInGraph'; payload: { hash: string } }
@@ -157,7 +154,6 @@ export type ExtensionMessage =
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus> } }
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
-  | { type: 'searchResults'; payload: CommitGraphData }
   | { type: 'activityLogData'; payload: ActivityLogEntry[] }
   | { type: 'reflogData'; payload: { requestId: string; entries: ReflogEntry[]; hasMore: boolean; failed?: boolean } }
   | { type: 'repoChanged'; payload: { what: string } }

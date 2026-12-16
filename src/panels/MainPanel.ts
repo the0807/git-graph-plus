@@ -86,7 +86,6 @@ export class MainPanel {
    *  compare and a multi-commit selection. */
   readonly sequences = {
     log: new SequenceGuard(),
-    search: new SequenceGuard(),
     reflog: new SequenceGuard(),
     stats: new SequenceGuard(),
     commitFiles: new SequenceGuard(),

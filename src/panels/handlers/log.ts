@@ -150,33 +150,6 @@ export const logHandlers = {
     await reflogCfg.update('showReflogCommits', message.payload.enabled === true, target);
   },
 
-  searchCommits: async (ctx, message) => {
-    // sequences.search guards against a stale response overwriting a
-    // newer one when the user types fast. Same pattern as getLog.
-    const seq = ctx.sequences.search.issue();
-    const results = await ctx.gitService.searchCommits(message.payload.query, {
-      author: message.payload.author,
-      after: message.payload.after,
-      before: message.payload.before,
-    });
-    if (!ctx.sequences.search.isCurrent(seq)) return;
-    ctx.post({ type: 'searchResults', payload: { commits: results } });
-  },
-
-  searchByHash: async (ctx, message) => {
-    const seq = ctx.sequences.search.issue();
-    const found = await ctx.gitService.searchByHash(message.payload.hash);
-    if (!ctx.sequences.search.isCurrent(seq)) return;
-    ctx.post({ type: 'searchResults', payload: { commits: found ? [found] : [] } });
-  },
-
-  searchByFile: async (ctx, message) => {
-    const seq = ctx.sequences.search.issue();
-    const results = await ctx.gitService.searchByFile(message.payload.file);
-    if (!ctx.sequences.search.isCurrent(seq)) return;
-    ctx.post({ type: 'searchResults', payload: { commits: results } });
-  },
-
   getActivityLog: (ctx) => {
     ctx.post({ type: 'activityLogData', payload: ctx.gitService.getActivityLog() });
   },

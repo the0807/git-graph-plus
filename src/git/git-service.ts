@@ -1936,68 +1936,6 @@ export class GitService {
 
   // --- Search ---
 
-  async searchCommits(query: string, options?: { author?: string; after?: string; before?: string; limit?: number }): Promise<Commit[]> {
-    // Defense-in-depth: reject control characters that could inject extra git
-    // arguments. spawn() with explicit argv already prevents shell injection,
-    // but a newline inside --grep=... lets a single user value carry multiple
-    // tokens once git's own argv parser splits on whitespace in some configs.
-    const reject = (v: string) => { throw new GitError(`Invalid search input: ${v}`, null, ['log']); };
-    // Reject ASCII control chars (newline, CR, NUL, etc.). Spaces and printable
-    // punctuation are legitimate in user queries.
-    for (const v of [query, options?.author, options?.after, options?.before]) {
-      if (v && hasControlChars(v)) reject(v);
-    }
-
-    const args = [
-      'log',
-      `--format=${GitService.BASE_LOG_FORMAT}`,
-      '--decorate=full',
-      ...GitService.HISTORY_REFS,
-      '--topo-order',
-      `--max-count=${options?.limit ?? 200}`,
-    ];
-
-    // Plain substring match: the search box takes text, not a regex, and a
-    // query like `[WIP` made git fail with "Unmatched [". Also applies to
-    // --author.
-    args.push('--fixed-strings');
-    if (query) {
-      args.push(`--grep=${query}`, '-i');
-    }
-    if (options?.author) {
-      args.push(`--author=${options.author}`);
-    }
-    if (options?.after) {
-      args.push(`--after=${options.after}`);
-    }
-    if (options?.before) {
-      args.push(`--before=${options.before}`);
-    }
-
-    const [raw, remoteNames] = await Promise.all([this.exec(args), this.getRemoteNames()]);
-    const commits = parseLog(raw, remoteNames);
-    return commits;
-  }
-
-  async searchByFile(filePath: string, limit: number = 100): Promise<Commit[]> {
-    this.assertSafePath(filePath, 'log');
-    const args = [
-      'log',
-      `--format=${GitService.BASE_LOG_FORMAT}`,
-      '--decorate=full',
-      ...GitService.HISTORY_REFS,
-      // Keep the file's history from before a rename, as `git log --follow`
-      // does; the search takes a single path, which --follow requires.
-      '--follow',
-      `--max-count=${limit}`,
-      '--',
-      filePath,
-    ];
-    const [raw, remoteNames] = await Promise.all([this.exec(args), this.getRemoteNames()]);
-    const commits = parseLog(raw, remoteNames);
-    return commits;
-  }
-
   async searchByHash(hash: string): Promise<Commit | null> {
     try {
       this.assertSafeRef(hash, 'log');
