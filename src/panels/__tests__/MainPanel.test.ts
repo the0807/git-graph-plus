@@ -57,6 +57,7 @@ const H = vi.hoisted(() => {
     lfsUnlock: vi.fn(async () => ''),
     resetLfsLocksBackoff: vi.fn(),
     uncommittedRow: vi.fn(async () => null),
+    invalidateReads: vi.fn(),
     diffFiles: vi.fn(async () => []),
     diffCommits: vi.fn(async () => []),
     diffCommitToWorking: vi.fn(async () => []),
@@ -551,6 +552,16 @@ it('getLog fetches log + branches and posts logData', async () => {
     await dispatch({ type: 'merge', payload: { branch: 'feature' } });
     expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
     expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: 'Bisecting: 0 revisions left to test after this (roughly 0 steps)\n[abc1234] g1' });
+  });
+
+  // The refresh after an operation joined a ref read the sidebar had started
+  // midway through it, and drew the refs from before the operation.
+  it('a refresh reads the refs afresh instead of joining a read already running', async () => {
+    H.git.invalidateReads.mockClear();
+    await dispatch({ type: 'merge', payload: { branch: 'feature' } });
+    expect(H.git.invalidateReads).toHaveBeenCalled();
+    const invalidatedAt = H.git.invalidateReads.mock.invocationCallOrder[0];
+    expect(H.git.branches.mock.invocationCallOrder.some(n => n > invalidatedAt)).toBe(true);
   });
 
   it('includes repositories already discovered by VS Code Git in the repo list scan', async () => {

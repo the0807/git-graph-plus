@@ -1084,6 +1084,45 @@ describe('GitService', () => {
     });
   });
 
+  describe('shared ref reads', () => {
+    const slowBranches = () => {
+      let calls = 0;
+      mockExec(service, async (args) => {
+        if (args[0] !== 'for-each-ref') return '';
+        calls++;
+        await new Promise(r => setTimeout(r, 20));
+        return '';
+      });
+      return () => calls;
+    };
+
+    it('joins a read already running', async () => {
+      const calls = slowBranches();
+      await Promise.all([service.branches(), service.branches()]);
+      expect(calls()).toBe(1);
+    });
+
+    // A sidebar refresh could start for-each-ref halfway through a rebase; the
+    // panel's refresh after the rebase joined it and drew the refs from before.
+    it('does not join a read started before invalidateReads', async () => {
+      const calls = slowBranches();
+      const before = service.branches();
+      service.invalidateReads();
+      await Promise.all([before, service.branches()]);
+      expect(calls()).toBe(2);
+    });
+
+    it('invalidates the reads of every instance on the same repo', async () => {
+      const other = new GitService(service.rootPath);
+      const calls = slowBranches();
+      mockExec(other, async () => '');
+      const before = service.branches();
+      other.invalidateReads();
+      await Promise.all([before, service.branches()]);
+      expect(calls()).toBe(2);
+    });
+  });
+
   describe('getRemoteNames caching', () => {
     it('returns cached value within TTL window', async () => {
       let execCalls = 0;

@@ -57,14 +57,28 @@ export class GitService {
   private warningHandler: ((message: string) => void) | null = null;
   private authRetryHandler: ((remote?: string) => Promise<boolean>) | null = null;
   // In-flight read-only operations, keyed by repo path + op name and shared by
-  // every GitService instance. The sidebar and the graph panel each own an
-  // instance for the same repo and refresh together after every ref change;
-  // sharing the map collapses their identical branch/tag/stash/... queries
-  // onto a single git subprocess instead of one per instance.
+  // every GitService instance (the sidebar and the graph panel each own one
+  // for the same repo). Calls made while one is running, within one refresh
+  // or across instances, share its git subprocess instead of starting another.
   private static inflight = new Map<string, Promise<unknown>>();
+  /** Per repo path, bumped by invalidateReads(): part of every dedupe key, so
+   *  a read started before the bump is never joined after it. */
+  private static readGeneration = new Map<string, number>();
+
+  /**
+   * Stop sharing the ref reads already in flight: later calls start their
+   * own. A refresh calls this before reading, because a read started before
+   * the change it reacts to (a sidebar refresh that ran halfway through a
+   * rebase, say) would hand it the refs from before that change.
+   */
+  invalidateReads(): void {
+    const generations = GitService.readGeneration;
+    generations.set(this.repoPath, (generations.get(this.repoPath) ?? 0) + 1);
+  }
 
   private dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const fullKey = `${this.repoPath}\0${key}`;
+    const generation = GitService.readGeneration.get(this.repoPath) ?? 0;
+    const fullKey = `${this.repoPath}\0${generation}\0${key}`;
     const existing = GitService.inflight.get(fullKey) as Promise<T> | undefined;
     if (existing) return existing;
     const p = fn().finally(() => { GitService.inflight.delete(fullKey); });

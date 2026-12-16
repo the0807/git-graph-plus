@@ -44,9 +44,11 @@ export class Sidebar implements vscode.Disposable {
   private refreshing = false;
   private refreshQueued = false;
   private repoPath: string;
+  private gitService: GitService;
 
   constructor(gitService: GitService, repoPath: string) {
     this.repoPath = repoPath;
+    this.gitService = gitService;
     this.branches = new BranchesViewProvider(gitService);
     const entries: Array<[string, SidebarProvider]> = [
       ['gitGraphPlus.branches', this.branches],
@@ -72,6 +74,7 @@ export class Sidebar implements vscode.Disposable {
    *  now, hidden ones when shown). */
   setRepo(gitService: GitService, repoPath: string): void {
     this.repoPath = repoPath;
+    this.gitService = gitService;
     for (const { provider } of this.views) provider.setGitService(gitService);
     this.setDescription(repoPath);
     this.scheduleRefresh();
@@ -95,6 +98,8 @@ export class Sidebar implements vscode.Disposable {
   async refresh(): Promise<void> {
     if (this.refreshing) { this.refreshQueued = true; return; }
     this.refreshing = true;
+    // A read already running may predate the change this refresh is for.
+    this.gitService.invalidateReads();
     try {
       // Only views the user can see are refreshed now; a hidden or collapsed
       // view is marked stale and refreshed when it becomes visible. Most of

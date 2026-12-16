@@ -57,7 +57,9 @@ vi.mock('../worktrees-view', () => ({ WorktreesViewProvider: stubProvider() }));
 import { Sidebar } from '../sidebar';
 import type { GitService } from '../../git/git-service';
 
-const svc = {} as GitService;
+/** A GitService stand-in; the sidebar itself only asks it to drop shared reads. */
+const fakeService = () => ({ invalidateReads: vi.fn() }) as unknown as GitService;
+const svc = fakeService();
 
 beforeEach(() => {
   H.views = [];
@@ -72,7 +74,7 @@ describe('Sidebar', () => {
     ]);
     expect(H.views.every(v => v.description === 'my-repo')).toBe(true);
 
-    const other = {} as GitService;
+    const other = fakeService();
     sidebar.setRepo(other, '/work/other');
     expect(H.views.every(v => v.description === 'other')).toBe(true);
     expect(H.providers.every(p => p.setGitService.mock.calls[0][0] === other)).toBe(true);
@@ -85,7 +87,7 @@ describe('Sidebar', () => {
     try {
       const sidebar = new Sidebar(svc, '/repo');
       H.views[2].visible = false;
-      sidebar.setRepo({} as GitService, '/other');
+      sidebar.setRepo(fakeService(), '/other');
       expect(H.providers.every(p => p.refresh.mock.calls.length === 0)).toBe(true);
       await vi.runAllTimersAsync();
       expect(H.providers.map(p => p.refresh.mock.calls.length)).toEqual([1, 1, 0, 1, 1]);
@@ -105,6 +107,17 @@ describe('Sidebar', () => {
     // Shown again without a change in between: nothing to refresh.
     H.views[2].fireVisibility(true);
     expect(H.providers[2].refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refresh drops the current repo's shared reads first", async () => {
+    const first = fakeService();
+    const sidebar = new Sidebar(first, '/repo');
+    await sidebar.refresh();
+    expect(first.invalidateReads).toHaveBeenCalledTimes(1);
+    const second = fakeService();
+    sidebar.setRepo(second, '/other');
+    await sidebar.refresh();
+    expect(second.invalidateReads).toHaveBeenCalledTimes(1);
   });
 
   it('runs a refresh requested mid-refresh once more afterwards', async () => {

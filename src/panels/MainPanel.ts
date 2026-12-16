@@ -768,6 +768,9 @@ export class MainPanel {
     // going on (a fetch writing ref after ref), and the watcher holds events
     // during its own cooldown instead.
     if (!options.fromWatcher) this.fileWatcher.suppress();
+    // Whatever this refresh reacts to may have happened while a ref read was
+    // running (the sidebar's, mid-rebase): read afresh instead of joining it.
+    this.gitService.invalidateReads();
     try {
       const sortOrder = readGraphSortOrder();
       const refreshLimit = this.currentLimit || readInitialCommitCount();
