@@ -381,7 +381,7 @@
 
 <Modal title={t('rebase.title')} {onClose} wide fillBody>
   {#if loading}
-    <div class="rebase-loading"><span class="spinner"></span> {t('rebase.loading')}</div>
+    <div class="rebase-loading"><span class="spinner"></span> {t('common.loadingCommits')}</div>
   {:else if todos.length === 0}
     <div class="rebase-empty">{t('rebase.noCommits')}</div>
   {:else}

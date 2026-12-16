@@ -48,7 +48,7 @@
 
 {#if range}
   {#if loaded === null}
-    <p class="modal-desc commit-range-loading"><span class="spinner"></span>{t('squash.loading')}</p>
+    <p class="modal-desc commit-range-loading"><span class="spinner"></span>{t('common.loadingCommits')}</p>
   {:else if loaded === 'failed'}
     <!-- Unknown, not empty: say so rather than "nothing to push". -->
     <p class="modal-desc">{t('common.commitsUnavailable')}</p>

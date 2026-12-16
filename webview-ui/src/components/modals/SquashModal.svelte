@@ -85,7 +85,7 @@
     {#if rebaseCommits === null}
       <div class="squash-status">
         <span class="spinner"></span>
-        <span>{t('squash.loading')}</span>
+        <span>{t('common.loadingCommits')}</span>
       </div>
     {/if}
     <button onclick={onClose}>{t('common.cancel')}</button>

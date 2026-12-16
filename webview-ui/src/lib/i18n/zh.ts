@@ -107,7 +107,6 @@ export const zh: Record<I18nKey, string> = {
   'graph.uncommitted': '未 commit（{staged} 个 staged，{unstaged} 个 unstaged）',
   'graph.clickToOpenScm': '点击打开源代码管理',
   'graph.openLink': '打开链接',
-  'graph.loading': '正在加载 commit',
   'graph.noCommits': '未找到 commit',
   'graph.notGitRepo': '此文件夹不是 Git 仓库。',
   'graph.noResults': '无匹配的 commit',
@@ -189,7 +188,6 @@ export const zh: Record<I18nKey, string> = {
   'rebase.desc': '重写基点之上的 commit：调整顺序、编辑、squash 或 drop。',
   'rebase.rootBase': '根 commit',
   'rebase.rootBaseTooltip': '从根 commit 开始 rebase (git rebase -i --root)',
-  'rebase.loading': '正在加载 commit',
   'rebase.noCommits': '没有需要 rebase 的 commit',
   'rebase.instructions': '拖拽或按 Shift+↑/↓ 重新排序。点击操作进行更改。',
   'rebase.start': '开始 rebase',
@@ -229,7 +227,6 @@ export const zh: Record<I18nKey, string> = {
   'squash.description': '将这 {count} 个 commit 合为一个 commit。',
   'squash.message': 'Commit 消息',
   'squash.squash': 'Squash',
-  'squash.loading': '正在加载 commit',
   'squash.pushedWarning': '部分 commit 已 push。Squash 会重写历史记录，需要 <span class="modal-emph modal-emph--danger">force push</span>。',
 
   // Commit details
@@ -546,6 +543,7 @@ export const zh: Record<I18nKey, string> = {
   'common.close': '关闭',
   'common.closeEsc': '关闭 (Esc)',
   'common.loading': '加载中…',
+  'common.loadingCommits': '正在加载 commit',
   'repo.fallbackName': '仓库',
   'details.noStaged': '没有 staged 的更改',
   'details.noUnstaged': '没有 unstaged 的更改',

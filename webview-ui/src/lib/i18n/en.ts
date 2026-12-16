@@ -105,7 +105,6 @@ export const en = {
   'graph.uncommitted': 'Uncommitted ({staged} staged, {unstaged} unstaged)',
   'graph.clickToOpenScm': 'Click to open Source Control',
   'graph.openLink': 'Open link',
-  'graph.loading': 'Loading commits',
   'graph.noCommits': 'No commits found',
   'graph.notGitRepo': 'This folder is not a Git repository.',
   'graph.noResults': 'No matching commits',
@@ -187,7 +186,6 @@ export const en = {
   'rebase.desc': 'Rewrite the commits above the base: reorder, edit, squash or drop them.',
   'rebase.rootBase': 'root',
   'rebase.rootBaseTooltip': 'Rebase from the root commit (git rebase -i --root)',
-  'rebase.loading': 'Loading commits',
   'rebase.noCommits': 'No commits to rebase',
   'rebase.instructions': 'Drag or press Shift+↑/↓ to reorder. Click an action to change it.',
   'rebase.start': 'Start Rebase',
@@ -227,7 +225,6 @@ export const en = {
   'squash.description': 'Combine these {count} commits into a single commit.',
   'squash.message': 'Commit message',
   'squash.squash': 'Squash',
-  'squash.loading': 'Loading commits',
   'squash.pushedWarning': 'Some of these commits are already pushed. Squashing rewrites history and will require a <span class="modal-emph modal-emph--danger">force push</span>.',
 
   // Commit details
@@ -544,6 +541,7 @@ export const en = {
   'common.close': 'Close',
   'common.closeEsc': 'Close (Esc)',
   'common.loading': 'Loading…',
+  'common.loadingCommits': 'Loading commits',
   'repo.fallbackName': 'Repository',
   'details.noStaged': 'No staged changes',
   'details.noUnstaged': 'No unstaged changes',

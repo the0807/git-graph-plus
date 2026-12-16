@@ -25,9 +25,6 @@
   // First lines of the message body (clamped to 3 lines in CSS).
   const bodyPreview = $derived((commit.body ?? '').trim());
 
-  function formatFullDate(dateStr: string): string {
-    return dateFormatStore.long(dateStr);
-  }
 
   // Keep within viewport
   // svelte-ignore state_referenced_locally
@@ -73,7 +70,7 @@
           <span class="author-email">&lt;{commit.author.email}&gt;</span>
         </div>
         <div class="date-line">
-          <span class="commit-date">{formatFullDate(commit.author.date)}</span>
+          <span class="commit-date">{dateFormatStore.long(commit.author.date)}</span>
           <span class="dot">·</span>
           <span class="commit-relative">{dateFormatStore.relative(commit.author.date)}</span>
           <span class="dot">·</span>

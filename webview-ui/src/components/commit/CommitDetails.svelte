@@ -481,9 +481,6 @@
     return stopListening;
   });
 
-  function formatFullDate(dateStr: string): string {
-    return dateFormatStore.long(dateStr);
-  }
 
   function handleParentMouseEnter(e: MouseEvent, hash: string) {
     if (previewTimeout) clearTimeout(previewTimeout);
@@ -922,7 +919,7 @@
                     ></i>
                   {/if}
                 </div>
-                <div class="person-date">{formatFullDate(commit.author.date)}</div>
+                <div class="person-date">{dateFormatStore.long(commit.author.date)}</div>
               </div>
             </div>
           </div>
@@ -939,7 +936,7 @@
                     {displayName(commit.committer.name, commit.committer.email)}
                     <span class="person-email">&lt;{commit.committer.email}&gt;</span>
                   </div>
-                  <div class="person-date">{formatFullDate(commit.committer.date)}</div>
+                  <div class="person-date">{dateFormatStore.long(commit.committer.date)}</div>
                 </div>
               </div>
             </div>

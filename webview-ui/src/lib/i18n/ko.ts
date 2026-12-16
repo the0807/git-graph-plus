@@ -107,7 +107,6 @@ export const ko: Record<I18nKey, string> = {
   'graph.uncommitted': '커밋되지 않은 변경 (staged {staged}, unstaged {unstaged})',
   'graph.clickToOpenScm': '클릭하여 소스 제어 열기',
   'graph.openLink': '링크 열기',
-  'graph.loading': 'Commit 로딩 중',
   'graph.noCommits': 'Commit을 찾을 수 없습니다',
   'graph.notGitRepo': 'Git 레포지토리가 아닙니다.',
   'graph.noResults': '일치하는 commit이 없습니다',
@@ -189,7 +188,6 @@ export const ko: Record<I18nKey, string> = {
   'rebase.desc': 'base 위의 commit을 다시 씁니다: 순서 변경, 수정, squash, drop.',
   'rebase.rootBase': 'root',
   'rebase.rootBaseTooltip': 'root commit부터 rebase (git rebase -i --root)',
-  'rebase.loading': 'Commit 로딩 중',
   'rebase.noCommits': 'Rebase할 commit이 없습니다',
   'rebase.instructions': '드래그 또는 Shift+↑/↓로 순서 변경. 액션을 클릭하여 변경.',
   'rebase.start': 'Rebase 시작',
@@ -229,7 +227,6 @@ export const ko: Record<I18nKey, string> = {
   'squash.description': '선택한 {count}개의 commit을 하나로 합칩니다.',
   'squash.message': '커밋 메시지',
   'squash.squash': 'Squash',
-  'squash.loading': 'Commit 로딩 중',
   'squash.pushedWarning': '이미 push된 commit이 포함되어 있습니다. Squash는 history를 재작성하므로 <span class="modal-emph modal-emph--danger">force push</span>가 필요합니다.',
 
   // Commit details
@@ -546,6 +543,7 @@ export const ko: Record<I18nKey, string> = {
   'common.close': '닫기',
   'common.closeEsc': '닫기 (Esc)',
   'common.loading': '불러오는 중…',
+  'common.loadingCommits': 'Commit 로딩 중',
   'repo.fallbackName': '레포지토리',
   'details.noStaged': 'Staged 변경 사항 없음',
   'details.noUnstaged': 'Unstaged 변경 사항 없음',

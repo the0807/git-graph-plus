@@ -949,7 +949,7 @@
 <div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={container} onscroll={handleScroll} style="--date-col-width: {dateColWidth}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if commitStore.loading && !isSearchActive}
-    <div class="loading"><span class="spinner"></span> {t('graph.loading')}</div>
+    <div class="loading"><span class="spinner"></span> {t('common.loadingCommits')}</div>
   {:else if commitStore.notGitRepo}
     <div class="empty">{t('graph.notGitRepo')}</div>
   {:else if displayCommits.length === 0}
