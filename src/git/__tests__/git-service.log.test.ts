@@ -173,6 +173,19 @@ describe('GitService.log() with stashes', () => {
     expect(stash.subject).toBe('WIP');
   });
 
+  it('puts stash@{0} above older stashes on the same base', async () => {
+    mockExec(service, async (args) => {
+      if (args[0] === 'log' && !args.includes('--no-walk')) return logRecord('p1', 'p1', 'parent', '');
+      if (args[0] === 'stash' && args[1] === 'list') {
+        return [stashRecord(0, 'newer', 'p1', 's0'), stashRecord(1, 'older', 'p1', 's1')].join('\n');
+      }
+      // `log --no-walk` lists the stash commits newest first.
+      if (args[0] === 'log') return logRecord('s0', 's0', 'newer', 'p1') + logRecord('s1', 's1', 'older', 'p1');
+      return '';
+    });
+    expect((await service.log()).map(c => c.hash)).toEqual(['s0', 's1', 'p1']);
+  });
+
   it('reads the stash commits while the main log runs, not after it', async () => {
     let releaseMain!: (raw: string) => void;
     let stashLogStarted = false;

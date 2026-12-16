@@ -707,7 +707,7 @@ export class GitService {
     const commitHashIndex = new Map<string, number>();
     for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
 
-    const insertions: Array<{ idx: number; commit: Commit }> = [];
+    const insertions: Array<{ idx: number; order: number; commit: Commit }> = [];
     for (let i = 0; i < stashCommits.length; i++) {
       const sc = stashCommits[i];
       const stash = stashMap.get(sc.hash);
@@ -729,11 +729,13 @@ export class GitService {
       // stay accessible in the sidebar Stash view.
       const parentIdx = commitHashIndex.get(sc.parents[0]);
       if (parentIdx !== undefined) {
-        insertions.push({ idx: parentIdx, commit: sc });
+        insertions.push({ idx: parentIdx, order: stash?.index ?? i, commit: sc });
       }
     }
-    // Sort descending so earlier splices don't shift later indices
-    insertions.sort((a, b) => b.idx - a.idx);
+    // Sort descending so earlier splices don't shift later indices. Stashes on
+    // the same base each splice in on top of the last, so the oldest goes in
+    // first and stash@{0}, the newest, ends up on top as in `git log`.
+    insertions.sort((a, b) => b.idx - a.idx || b.order - a.order);
     for (const { idx, commit } of insertions) {
       commits.splice(idx, 0, commit);
     }
