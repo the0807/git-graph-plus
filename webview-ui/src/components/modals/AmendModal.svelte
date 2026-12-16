@@ -4,7 +4,7 @@
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { shortenRef } from '../../lib/utils/git-ref';
@@ -105,12 +105,12 @@
   {#if isPushed}
     <p class="modal-warning" role="alert">
       <i class="codicon codicon-warning"></i>
-      <span>{@html t('amend.pushedWarning')}</span>
+      <span>{@html tHtml('amend.pushedWarning')}</span>
     </p>
   {:else if pushAfter}
     <p class="modal-warning" role="alert">
       <i class="codicon codicon-warning"></i>
-      <span>{@html t('amend.pushAfterWarning')}</span>
+      <span>{@html tHtml('amend.pushAfterWarning')}</span>
     </p>
   {/if}
 

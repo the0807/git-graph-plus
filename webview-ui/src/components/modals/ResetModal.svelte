@@ -7,7 +7,7 @@
   import CommitRangeList from '../common/CommitRangeList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import ColorSelect from '../common/ColorSelect.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -64,7 +64,7 @@
       options={[
         { value: 'soft',  label: t('reset.softOption'),  color: '#4caf50', flag: '--soft' },
         { value: 'mixed', label: t('reset.mixedOption'), color: '#ff9800', flag: '--mixed' },
-        { value: 'hard',  label: t('reset.hardOption'),  color: '#f44336', warning: t('reset.hardWarning'), flag: '--hard' },
+        { value: 'hard',  label: t('reset.hardOption'),  color: '#f44336', warning: tHtml('reset.hardWarning'), flag: '--hard' },
       ]}
       value={resetMode}
       onChange={(v) => { resetMode = v as typeof resetMode; }}

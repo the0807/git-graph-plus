@@ -4,7 +4,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import DirtyChoice from '../common/DirtyChoice.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
@@ -72,7 +72,7 @@
   {#if isShared}
     <p class="modal-warning" role="alert">
       <i class="codicon codicon-warning"></i>
-      <span>{@html t('rebaseTarget.sharedWarning')}</span>
+      <span>{@html tHtml('rebaseTarget.sharedWarning')}</span>
     </p>
   {/if}
 

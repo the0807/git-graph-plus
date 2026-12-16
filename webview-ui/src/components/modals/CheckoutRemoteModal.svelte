@@ -2,7 +2,7 @@
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -62,7 +62,7 @@
       </label>
     </div>
     {#if dirtyOption === 'discard'}
-      <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('checkout.discardWarning')}</span></p>
+      <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('checkout.discardWarning')}</span></p>
     {/if}
   {/if}
   <div class="form-actions">

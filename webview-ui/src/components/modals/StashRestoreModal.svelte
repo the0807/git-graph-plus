@@ -1,6 +1,6 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
 
   interface Props {
@@ -16,7 +16,7 @@
 </script>
 
 <Modal title={t('stashRestore.title')} {onClose}>
-  <p class="modal-desc">{@html t('stashRestore.desc')}</p>
+  <p class="modal-desc">{@html tHtml('stashRestore.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={label} class="modal-pill modal-pill--stash"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{label}</span></span>
   </div>

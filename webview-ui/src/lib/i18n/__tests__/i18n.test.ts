@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { i18n, t, initLocaleFromDocument, type I18nKey } from '../index.svelte';
+import { i18n, t, tHtml, initLocaleFromDocument, type I18nKey } from '../index.svelte';
 
 describe('I18n', () => {
   beforeEach(() => {
@@ -41,8 +41,13 @@ describe('I18n', () => {
     expect(t('createBranch.branchExists', { name: 'main' })).toContain('main');
   });
 
-  it('HTML-escapes interpolated values to prevent injection', () => {
-    const result = t('createBranch.branchExists', { name: '<script>alert(1)</script>' });
+  it('fills in values as plain text, since Svelte escapes text nodes itself', () => {
+    // A branch named `a&b` is valid in git; escaping here showed `a&amp;b`.
+    expect(t('createBranch.branchExists', { name: 'feat/a&b<x>' })).toContain('feat/a&b<x>');
+  });
+
+  it('tHtml HTML-escapes interpolated values to prevent injection', () => {
+    const result = tHtml('createBranch.branchExists', { name: '<script>alert(1)</script>' });
     expect(result).not.toContain('<script>');
     expect(result).toContain('&lt;script&gt;');
   });
@@ -50,8 +55,8 @@ describe('I18n', () => {
   it('does not interpret $& / $1 as regex back-references in replacement', () => {
     // replaceAll(pattern, fn) avoids this trap. Verify with a value that
     // would otherwise be substituted by the regex replacer.
-    const result = t('createBranch.branchExists', { name: '$&-test' });
-    expect(result).toContain('$&amp;-test');
+    expect(t('createBranch.branchExists', { name: '$&-test' })).toContain('$&-test');
+    expect(tHtml('createBranch.branchExists', { name: '$&-test' })).toContain('$&amp;-test');
   });
 });
 

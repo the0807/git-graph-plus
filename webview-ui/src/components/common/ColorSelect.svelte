@@ -5,6 +5,7 @@
     value: string;
     label: string;
     color: string;
+    /** Markup, rendered with {@html}: build it with tHtml(). */
     warning?: string;
     flag?: string;
     icon?: string;

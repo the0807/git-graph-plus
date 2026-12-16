@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
 
   interface Props {
@@ -25,6 +25,6 @@
 {#if value === 'discard'}
   <p class="modal-warning" role="alert">
     <i class="codicon codicon-warning"></i>
-    <span>{@html t('checkout.discardWarning')}</span>
+    <span>{@html tHtml('checkout.discardWarning')}</span>
   </p>
 {/if}

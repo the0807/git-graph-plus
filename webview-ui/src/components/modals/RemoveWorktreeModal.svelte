@@ -1,6 +1,6 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -39,10 +39,10 @@
     </div>
   {/if}
   {#if removesBranch}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('removeWorktree.deleteBranchWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('removeWorktree.deleteBranchWarning')}</span></p>
   {/if}
   {#if removesBranch && force}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('deleteBranch.forceWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('deleteBranch.forceWarning')}</span></p>
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

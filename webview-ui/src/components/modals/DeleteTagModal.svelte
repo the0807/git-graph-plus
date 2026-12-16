@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -33,7 +33,7 @@
     </div>
   {/if}
   {#if hasRemote && deleteRemote}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('deleteTag.deleteRemoteWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('deleteTag.deleteRemoteWarning')}</span></p>
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

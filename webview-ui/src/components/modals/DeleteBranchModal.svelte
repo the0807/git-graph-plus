@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -45,10 +45,10 @@
     {/if}
   </div>
   {#if force}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('deleteBranch.forceWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('deleteBranch.forceWarning')}</span></p>
   {/if}
   {#if hasRemote && deleteRemote}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('deleteBranch.deleteRemoteWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('deleteBranch.deleteRemoteWarning')}</span></p>
   {/if}
   {#if linkedWorktree}
     <div class="modal-warning">

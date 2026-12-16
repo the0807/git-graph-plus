@@ -4,7 +4,7 @@
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import type { Commit } from '../../lib/types';
   import { buildDefaultSquashMessage, buildSquashTodos } from '../../lib/utils/squash';
@@ -80,7 +80,7 @@
   {#if hasPushedCommits}
     <p class="modal-warning" role="alert">
       <i class="codicon codicon-warning"></i>
-      <span>{@html t('squash.pushedWarning')}</span>
+      <span>{@html tHtml('squash.pushedWarning')}</span>
     </p>
   {/if}
 

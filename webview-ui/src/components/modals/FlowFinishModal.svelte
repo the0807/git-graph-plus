@@ -1,6 +1,6 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { FlowConfig, FlowType } from '../../lib/types';
 
@@ -34,23 +34,23 @@
 
     if (flowType === 'feature') {
       return [
-        { icon: 'codicon-git-merge', text: t('flow.finish.feature.step1', { name: branchName, developBranch: dev }) },
-        { icon: 'codicon-trash', text: t('flow.finish.feature.step2', { name: branchName }) },
-        { icon: 'codicon-arrow-swap', text: t('flow.finish.feature.step3', { developBranch: dev }) },
+        { icon: 'codicon-git-merge', text: tHtml('flow.finish.feature.step1', { name: branchName, developBranch: dev }) },
+        { icon: 'codicon-trash', text: tHtml('flow.finish.feature.step2', { name: branchName }) },
+        { icon: 'codicon-arrow-swap', text: tHtml('flow.finish.feature.step3', { developBranch: dev }) },
       ];
     } else if (flowType === 'release') {
       return [
-        { icon: 'codicon-git-merge', text: t('flow.finish.release.step1', { name: branchName, productionBranch: prod }) },
-        { icon: 'codicon-tag', text: t('flow.finish.release.step2', { tag }) },
-        { icon: 'codicon-git-merge', text: t('flow.finish.release.step3', { productionBranch: prod, developBranch: dev }) },
-        { icon: 'codicon-trash', text: t('flow.finish.release.step4', { name: branchName }) },
+        { icon: 'codicon-git-merge', text: tHtml('flow.finish.release.step1', { name: branchName, productionBranch: prod }) },
+        { icon: 'codicon-tag', text: tHtml('flow.finish.release.step2', { tag }) },
+        { icon: 'codicon-git-merge', text: tHtml('flow.finish.release.step3', { productionBranch: prod, developBranch: dev }) },
+        { icon: 'codicon-trash', text: tHtml('flow.finish.release.step4', { name: branchName }) },
       ];
     } else {
       return [
-        { icon: 'codicon-git-merge', text: t('flow.finish.hotfix.step1', { name: branchName, productionBranch: prod }) },
-        { icon: 'codicon-tag', text: t('flow.finish.hotfix.step2', { tag }) },
-        { icon: 'codicon-git-merge', text: t('flow.finish.hotfix.step3', { productionBranch: prod, developBranch: dev }) },
-        { icon: 'codicon-trash', text: t('flow.finish.hotfix.step4', { name: branchName }) },
+        { icon: 'codicon-git-merge', text: tHtml('flow.finish.hotfix.step1', { name: branchName, productionBranch: prod }) },
+        { icon: 'codicon-tag', text: tHtml('flow.finish.hotfix.step2', { tag }) },
+        { icon: 'codicon-git-merge', text: tHtml('flow.finish.hotfix.step3', { productionBranch: prod, developBranch: dev }) },
+        { icon: 'codicon-trash', text: tHtml('flow.finish.hotfix.step4', { name: branchName }) },
       ];
     }
   });

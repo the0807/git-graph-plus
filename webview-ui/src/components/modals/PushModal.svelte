@@ -5,7 +5,7 @@
   import CommitRangeList from '../common/CommitRangeList.svelte';
   import type { CommitRange } from '../../lib/types';
   import ColorSelect from '../common/ColorSelect.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { fitPath } from '../../lib/actions/fit-path';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -146,9 +146,9 @@
     </label>
   </div>
   {#if forceMode === 'with-lease'}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('push.forceWithLeaseWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('push.forceWithLeaseWarning')}</span></p>
   {:else if forceMode === 'force'}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('push.forceWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('push.forceWarning')}</span></p>
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

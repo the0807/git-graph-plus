@@ -1,6 +1,6 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
 
   interface Props {
@@ -13,7 +13,7 @@
 </script>
 
 <Modal title={t('deleteRemoteTag.title')} {onClose}>
-  <p class="modal-desc">{@html t('deleteRemoteTag.confirm')}</p>
+  <p class="modal-desc">{@html tHtml('deleteRemoteTag.confirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={tagName} class="modal-pill modal-pill--danger"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
   </div>

@@ -6,7 +6,7 @@
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import ConflictStatus from './ConflictStatus.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { isCommitHash, shortenRef } from '../../lib/utils/git-ref';
@@ -77,7 +77,7 @@
       options={[
         { value: 'default', label: t('merge.default'), color: '#4caf50' },
         { value: 'no-ff', label: t('merge.noFf'), color: '#2196f3', flag: '--no-ff' },
-        { value: 'squash', label: t('merge.squash'), color: '#9c27b0', warning: t('merge.squashWarning'), flag: '--squash' },
+        { value: 'squash', label: t('merge.squash'), color: '#9c27b0', warning: tHtml('merge.squashWarning'), flag: '--squash' },
       ]}
       value={mergeMode}
       onChange={(v) => { mergeMode = v as typeof mergeMode; }}
@@ -105,7 +105,7 @@
     </div>
   {/if}
   {#if canDeleteSource && deleteSource}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('merge.deleteSourceWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('merge.deleteSourceWarning')}</span></p>
   {/if}
   <div class="form-actions">
     <ConflictStatus prediction={conflictPrediction} operation="merge" />

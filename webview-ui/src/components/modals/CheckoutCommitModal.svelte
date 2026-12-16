@@ -7,7 +7,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
   import { isCommitHash } from '../../lib/utils/git-ref';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
@@ -126,7 +126,7 @@
     {#if dirtyOption === 'discard'}
       <p class="modal-warning" role="alert">
         <i class="codicon codicon-warning"></i>
-        <span>{@html t('checkout.discardWarning')}</span>
+        <span>{@html tHtml('checkout.discardWarning')}</span>
       </p>
     {/if}
   {/if}

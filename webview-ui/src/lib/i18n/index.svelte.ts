@@ -19,11 +19,13 @@ class I18n {
     this.dict = dictionaries[lang] ?? en;
   }
 
-  t(key: I18nKey, params?: Record<string, string | number>): string {
+  /** The string for `key` with `{param}`s filled in. `html` escapes the
+   *  values, for a string rendered with `{@html}`. */
+  t(key: I18nKey, params?: Record<string, string | number>, html = false): string {
     let str = this.dict[key] ?? en[key] ?? key;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
-        const replacement = escapeHtml(String(v));
+        const replacement = html ? escapeHtml(String(v)) : String(v);
         // Use a function replacer so `$&`, `$1`, etc. in replacement are not
         // interpreted as special replacement patterns by replaceAll.
         str = str.replaceAll(`{${k}}`, () => replacement);
@@ -35,8 +37,16 @@ class I18n {
 
 export const i18n = new I18n();
 
+/** Plain text, for Svelte text nodes and attributes, which escape it themselves. */
 export function t(key: I18nKey, params?: Record<string, string | number>): string {
   return i18n.t(key, params);
+}
+
+/** Markup for `{@html}`: the values filled in are HTML-escaped, so a branch
+ *  name like `a&b` can't inject markup. Plain text must use t(), or the
+ *  escaped value shows up literally (`a&amp;b`). */
+export function tHtml(key: I18nKey, params?: Record<string, string | number>): string {
+  return i18n.t(key, params, true);
 }
 
 /** Apply the locale the extension baked into `<html lang>` before the first

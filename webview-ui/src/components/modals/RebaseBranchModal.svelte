@@ -4,7 +4,7 @@
   import Modal from '../common/Modal.svelte';
   import CommitRangeList from '../common/CommitRangeList.svelte';
   import ConflictStatus from './ConflictStatus.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { isCommitHash, shortenRef } from '../../lib/utils/git-ref';
@@ -52,7 +52,7 @@
     </label>
   </div>
   {#if pushAfter}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html t('rebase.pushAfterWarning')}</span></p>
+    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('rebase.pushAfterWarning')}</span></p>
   {/if}
   <div class="form-actions">
     <ConflictStatus prediction={conflictPrediction} operation="rebase" />
