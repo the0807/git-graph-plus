@@ -296,7 +296,11 @@ export class GitDiff {
    * stashes so the changes view shows only what the stash actually changed.
    */
   private async commitShape(hash: string): Promise<{ parents: string[]; stash: boolean }> {
-    const [stashes, parents] = await Promise.all([this.git.stashList(), this.git.commitParents(hash)]);
+    const parents = await this.git.commitParents(hash);
+    // A stash commit has a base and an index parent at least, so a commit with
+    // fewer is never one: most clicks then skip `git stash list` entirely.
+    if (parents.length < 2) return { parents, stash: false };
+    const stashes = await this.git.stashList();
     const stash = stashes.some(s =>
       s.hash && (s.hash === hash || s.hash.startsWith(hash) || hash.startsWith(s.hash)),
     );

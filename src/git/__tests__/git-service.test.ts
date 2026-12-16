@@ -453,7 +453,7 @@ describe('GitService', () => {
       return { seen, peak: () => peak };
     }
 
-    it('reads the stash list, the parents and the file list at once', async () => {
+    it('reads the parents and the file list at once', async () => {
       const svc = new GitService('/tmp/test-repo');
       const t = track(svc, args => {
         if (args.includes('--format=%P')) return 'p\n';
@@ -461,7 +461,20 @@ describe('GitService', () => {
         return '';
       });
       expect(await svc.showCommitFiles('c1')).toEqual([{ path: 'a.txt', status: 'M' }]);
-      expect(t.peak()).toBe(3);
+      expect(t.peak()).toBe(2);
+    });
+
+    // A stash has two or three parents, so only such a commit can be one.
+    it('lists the stashes only for a commit with several parents', async () => {
+      const single = new GitService('/tmp/test-repo');
+      const one = track(single, args => (args.includes('--format=%P') ? 'p\n' : ''));
+      await single.showCommitFiles('c1');
+      expect(one.seen.some(a => a[0] === 'stash')).toBe(false);
+
+      const merge = new GitService('/tmp/test-repo');
+      const two = track(merge, args => (args.includes('--format=%P') ? 'p1 p2\n' : ''));
+      await merge.showCommitFiles('m1');
+      expect(two.seen.some(a => a[0] === 'stash')).toBe(true);
     });
 
     it('a root commit, whose early first-parent diff fails, still lists its files', async () => {
@@ -486,7 +499,7 @@ describe('GitService', () => {
       await expect(svc.showCommitDiff('c1', 'a.txt')).rejects.toThrow('out of memory');
     });
 
-    it('reads a file diff alongside the stash list and parents', async () => {
+    it('reads a file diff alongside the parents', async () => {
       const svc = new GitService('/tmp/test-repo');
       const t = track(svc, args => {
         if (args.includes('--format=%P')) return 'p\n';
@@ -495,7 +508,7 @@ describe('GitService', () => {
       });
       const [diff] = await svc.showCommitDiff('c1', 'a.txt');
       expect(diff.file).toBe('a.txt');
-      expect(t.peak()).toBeGreaterThanOrEqual(3);
+      expect(t.peak()).toBeGreaterThanOrEqual(2);
     });
 
     it("reads a file's diffs in several selected commits at once", async () => {
