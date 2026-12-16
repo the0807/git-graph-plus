@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { readFile, access, stat } from 'fs/promises';
+import { access, stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict, transportFromRemoteUrl } from '../git/git-error-formatter';
@@ -29,11 +29,7 @@ import {
 import { SequenceGuard } from '../utils/sequence-guard';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
-import { loadFileIconTheme } from '../services/file-icon-theme';
-import { buildLanguageMaps } from '../utils/icon-theme';
-import type { ColorThemeKind, FileIconTheme } from '../utils/theme-types';
-import { findColorTheme, activeColorThemeId, themeMatchesKind, loadColorTheme } from '../utils/color-theme';
-import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
+import { PanelAppearance } from './panel-appearance';
 import { t } from '../utils/l10n';
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
@@ -90,10 +86,9 @@ export class MainPanel {
     commitFiles: new SequenceGuard(),
     fileDiff: new SequenceGuard(),
   };
-  /** Syntax theme loads: a theme switched back and forth starts overlapping loads. */
-  private readonly syntaxThemeSequence = new SequenceGuard();
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
+  private readonly appearance: PanelAppearance;
   public static onSidebarRefresh: ((data: BranchData, repoPath: string) => void) | null = null;
   public static onRepoChange: ((repoPath: string) => void) | null = null;
 
@@ -267,6 +262,12 @@ export class MainPanel {
     this.extensionUri = extensionUri;
     this.repoPath = repoPath;
     this.gitService = this.createGitService(repoPath);
+    this.appearance = new PanelAppearance({
+      post: msg => this.post(msg),
+      webview: panel.webview,
+      extensionUri,
+      baseResourceRoots: () => MainPanel.baseResourceRoots(extensionUri),
+    });
 
     this.fileWatcher = this.createFileWatcher(repoPath);
     this.disposables.push(this.fileWatcher);
@@ -275,8 +276,8 @@ export class MainPanel {
 
     // Light/high-contrast themes pick different icon variants; resend the kind.
     const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
-      this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
-      runInBackground(this.postSyntaxTheme(), 'syntax theme load');
+      this.appearance.postFileIconKind();
+      runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load');
     });
     if (colorThemeSub) this.disposables.push(colorThemeSub);
 
@@ -310,9 +311,9 @@ export class MainPanel {
         case 'locale': this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } }); break;
         case 'refresh': runInBackground(this.refreshAll(), 'refresh'); break;
         case 'commitLinkRules': runInBackground(this.postCommitLinkRules(), 'commit link rules'); break;
-        case 'treeSettings': this.postTreeSettings(); break;
-        case 'syntaxTheme': runInBackground(this.postSyntaxTheme(), 'syntax theme load'); break;
-        case 'fileIconTheme': runInBackground(this.postFileIconTheme(), 'file icon theme load'); break;
+        case 'treeSettings': this.appearance.postTreeSettings(); break;
+        case 'syntaxTheme': runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load'); break;
+        case 'fileIconTheme': runInBackground(this.appearance.postFileIconTheme(), 'file icon theme load'); break;
         case 'timeout': this.gitService.setDefaultTimeout(readTimeoutMs()); break;
         // Applies to the next diff the user opens.
         case 'diffEncoding': this.gitService.setFallbackEncoding(readDiffEncoding(this.repoPath)); break;
@@ -491,85 +492,8 @@ export class MainPanel {
     ];
   }
 
-  private fileIconTheme: FileIconTheme | null = null;
-
-  private postTreeSettings(): void {
-    const cfg = vscode.workspace.getConfiguration('workbench.tree');
-    const indent = cfg.get<number>('indent', 8);
-    const guides = cfg.get<string>('renderIndentGuides', 'onHover');
-    this.post({
-      type: 'setTreeSettings',
-      payload: {
-        // VS Code clamps the setting to 4..40.
-        indent: Math.min(40, Math.max(4, Number.isFinite(indent) ? indent : 8)),
-        renderIndentGuides: guides === 'none' || guides === 'always' ? guides : 'onHover',
-      },
-    });
-  }
-
-  private static colorThemeKind(): ColorThemeKind {
-    switch (vscode.window.activeColorTheme?.kind) {
-      case 1: return 'light';
-      case 3: return 'highContrast';
-      case 4: return 'highContrastLight';
-      default: return 'dark';
-    }
-  }
-
-  /**
-   * Load the file icon theme for the details file list (issue #60): the user's
-   * image-based theme, else the bundled Material Icon Theme. Its folder is
-   * added to localResourceRoots so the webview can load the SVGs.
-   */
-  private async postFileIconTheme(): Promise<void> {
-    const bundledRoot = path.join(this.extensionUri.fsPath, 'node_modules', 'material-icon-theme');
-    const loaded = await loadFileIconTheme({
-      iconThemeId: vscode.workspace.getConfiguration('workbench').get<string | null>('iconTheme'),
-      extensions: (vscode.extensions?.all ?? []) as never,
-      bundledRoot,
-      bundledManifest: path.join(bundledRoot, 'dist', 'material-icons.json'),
-      readFile: p => readFile(p, 'utf8'),
-      toUri: p => this.panel.webview.asWebviewUri(vscode.Uri.file(p)).toString(),
-    });
-    if (loaded) {
-      this.panel.webview.options = {
-        ...this.panel.webview.options,
-        localResourceRoots: [...MainPanel.baseResourceRoots(this.extensionUri), vscode.Uri.file(loaded.resourceRoot)],
-      };
-    }
-    this.fileIconTheme = loaded?.theme ?? null;
-    this.post({ type: 'setFileIconTheme', payload: { theme: this.fileIconTheme, kind: MainPanel.colorThemeKind() } });
-  }
-
-  private grammars: GrammarContribution[] | null = null;
-
-  /**
-   * Send the user's color theme and language maps so the diff view highlights
-   * code like the editor does (issue #60). A null theme means "use Dark+/Light+".
-   */
-  private async postSyntaxTheme(): Promise<void> {
-    // Theme switches back and forth can overlap: only the newest load posts,
-    // or a slow earlier load would leave the other theme's token colours.
-    const ticket = this.syntaxThemeSequence.issue();
-    const extensions = vscode.extensions?.all ?? [];
-    const kind = MainPanel.colorThemeKind();
-    const themeId = activeColorThemeId(key => vscode.workspace.getConfiguration().get(key), kind);
-    const found = findColorTheme(themeId, extensions);
-    // A theme of the other kind is not the one on screen (the setting can lag
-    // the switch): the webview then uses Dark+ / Light+ for the shown kind.
-    const located = found && themeMatchesKind(found.type, kind) ? found : null;
-    const theme = located ? await loadColorTheme(located.manifest, located.type, p => readFile(p, 'utf8')) : null;
-    if (!this.syntaxThemeSequence.isCurrent(ticket)) return;
-    const languages = buildLanguageMaps(
-      extensions.flatMap(e => (e.packageJSON as { contributes?: { languages?: [] } })?.contributes?.languages ?? []),
-    );
-    this.post({ type: 'setSyntaxTheme', payload: { theme, languages } });
-  }
-
-  async postGrammar(requestId: string, languageId: string): Promise<void> {
-    this.grammars ??= collectGrammars(vscode.extensions?.all ?? []);
-    const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch(() => null);
-    this.post({ type: 'grammarData', payload: { requestId, languageId, registrations } });
+  postGrammar(requestId: string, languageId: string): Promise<void> {
+    return this.appearance.postGrammar(requestId, languageId);
   }
 
   private static pendingReveal: string | null = null;
@@ -708,9 +632,9 @@ export class MainPanel {
     this.post({ type: 'setLocale', payload: { locale, homeDir: homeDir() } });
     for (const setting of WEBVIEW_SETTINGS) this.post(setting.message());
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
-    this.postTreeSettings();
-    runInBackground(this.postFileIconTheme(), 'file icon theme load');
-    runInBackground(this.postSyntaxTheme(), 'syntax theme load');
+    this.appearance.postTreeSettings();
+    runInBackground(this.appearance.postFileIconTheme(), 'file icon theme load');
+    runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load');
     runInBackground(this.postCommitLinkRules(), 'commit link rules');
   }
 
