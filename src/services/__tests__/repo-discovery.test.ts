@@ -137,7 +137,7 @@ describe('RepoDiscoveryService', () => {
       // To verify the submodule code path specifically (rather than the nested
       // walker stumbling onto the submodule first), place the submodule inside
       // an IGNORED_DIR — the walker won't descend into `vendor/`, so the entry
-      // can only surface via `git submodule status --recursive`.
+      // can only surface through the submodule listing.
       const library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
       initRepo(library);
 
@@ -164,8 +164,8 @@ describe('RepoDiscoveryService', () => {
 
     it('labels a submodule the nested walker reaches first as a submodule', async () => {
       // `libs/` is not ignored, so the walker finds the submodule's `.git` file
-      // before `git submodule status` runs. The path also has a space, which
-      // the status parser must keep.
+      // before the submodule listing runs. The path also has a space, which
+      // the listing must keep.
       const library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
       initRepo(library);
 
@@ -185,6 +185,66 @@ describe('RepoDiscoveryService', () => {
       } finally {
         rmSync(library, { recursive: true, force: true });
       }
+    });
+  });
+
+  describe('submodule listing', () => {
+    let library: string;
+    beforeEach(() => {
+      library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
+      initRepo(library);
+    });
+    afterEach(() => { rmSync(library, { recursive: true, force: true }); });
+
+    const addSub = (repo: string, url: string, at: string) => {
+      git(repo, ['-c', 'protocol.file.allow=always', 'submodule', 'add', `file://${url}`, at]);
+      git(repo, ['commit', '-m', `add ${at}`]);
+    };
+    const subPaths = (repos: { path: string; type: string }[]) =>
+      repos.filter(r => r.type === 'submodule').map(r => r.path).sort();
+
+    it('finds the submodules of an initialized submodule', async () => {
+      const mid = join(root, 'mid');
+      initRepo(mid);
+      addSub(mid, library, 'vendor/inner');
+      const parent = join(root, 'parent');
+      initRepo(parent);
+      git(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', `file://${mid}`, 'vendor/mid']);
+      git(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive']);
+      git(parent, ['commit', '-m', 'add mid']);
+      const repos = await RepoDiscoveryService.discoverRepos([parent]);
+      expect(subPaths(repos)).toEqual([join(parent, 'vendor', 'mid'), join(parent, 'vendor', 'mid', 'vendor', 'inner')]);
+    });
+
+    it('lists an uninitialized submodule', async () => {
+      const origin = join(root, 'origin');
+      initRepo(origin);
+      addSub(origin, library, 'vendor/lib');
+      const clone = join(root, 'clone');
+      git(root, ['clone', '-q', origin, clone]);
+      const repos = await RepoDiscoveryService.discoverRepos([clone]);
+      expect(subPaths(repos)).toEqual([join(clone, 'vendor', 'lib')]);
+    });
+
+    it('keeps the other submodules when a gitlink has no .gitmodules entry', async () => {
+      // `git submodule status` fails outright on such a gitlink, which used to
+      // hide every submodule of the repo.
+      const parent = join(root, 'parent');
+      initRepo(parent);
+      addSub(parent, library, 'vendor/lib');
+      git(parent, ['update-index', '--add', '--cacheinfo', `160000,${git(library, ['rev-parse', 'HEAD']).trim()},vendor/orphan`]);
+      const repos = await RepoDiscoveryService.discoverRepos([parent]);
+      expect(subPaths(repos)).toEqual([join(parent, 'vendor', 'lib')]);
+    });
+
+    it('skips a .gitmodules entry whose gitlink was removed', async () => {
+      const parent = join(root, 'parent');
+      initRepo(parent);
+      addSub(parent, library, 'vendor/lib');
+      git(parent, ['config', '--file', '.gitmodules', 'submodule.gone.path', 'vendor/gone']);
+      git(parent, ['config', '--file', '.gitmodules', 'submodule.gone.url', 'file:///nowhere']);
+      const repos = await RepoDiscoveryService.discoverRepos([parent]);
+      expect(subPaths(repos)).toEqual([join(parent, 'vendor', 'lib')]);
     });
   });
 

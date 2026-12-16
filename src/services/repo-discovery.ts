@@ -18,6 +18,26 @@ const IGNORED_DIRS = new Set([
 
 const MAX_DEPTH = 3;
 
+/** Keeps each command line well under Windows' 32k-character limit. */
+const MAX_PATHSPEC_CHARS = 8000;
+
+function pathBatches(paths: string[]): string[][] {
+  const batches: string[][] = [];
+  let batch: string[] = [];
+  let length = 0;
+  for (const p of paths) {
+    if (batch.length > 0 && length + p.length > MAX_PATHSPEC_CHARS) {
+      batches.push(batch);
+      batch = [];
+      length = 0;
+    }
+    batch.push(p);
+    length += p.length + 1;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
+
 export class RepoDiscoveryService {
   private static cache: { repos: RepoInfo[]; cacheKey: string } | null = null;
   // A scan still running, so concurrent callers (activation, the panel) share
@@ -81,25 +101,20 @@ export class RepoDiscoveryService {
     }
 
     // Discover submodules recursively from each repo found (both root and nested)
-    const reposToScan = [...repos];
-    for (const repo of reposToScan) {
-      try {
-        const subs = await this.getSubmodules(repo.path);
-        for (const sub of subs) {
-          const normSub = normalize(sub.path);
-          if (!seen.has(normSub)) {
-            seen.add(normSub);
-            repos.push(sub);
-          } else {
-            // An initialized submodule has a `.git` file, so the nested walk
-            // above usually reaches it first and labels it 'nested'. git says
-            // it is a submodule; trust that.
-            const existing = repos.find(r => r.type === 'nested' && normalize(r.path) === normSub);
-            if (existing) existing.type = 'submodule';
-          }
+    const subLists = await Promise.all(repos.map(repo => this.getSubmodules(repo.path)));
+    for (const subs of subLists) {
+      for (const sub of subs) {
+        const normSub = normalize(sub.path);
+        if (!seen.has(normSub)) {
+          seen.add(normSub);
+          repos.push(sub);
+        } else {
+          // An initialized submodule has a `.git` file, so the nested walk
+          // above usually reaches it first and labels it 'nested'. git says
+          // it is a submodule; trust that.
+          const existing = repos.find(r => r.type === 'nested' && normalize(r.path) === normSub);
+          if (existing) existing.type = 'submodule';
         }
-      } catch {
-        // No submodules or error, skip
       }
     }
 
@@ -214,33 +229,47 @@ export class RepoDiscoveryService {
   }
 
   /**
-   * Uses `git submodule status --recursive` to find all submodules.
-   * Works for both initialized and uninitialized submodules, cross-platform.
+   * Lists a repo's submodules, initialized or not, and recurses into the
+   * initialized ones. `git submodule status --recursive` did the same but ran
+   * `git describe` in every submodule (0.7s for 30 of them) and failed
+   * outright on a gitlink with no .gitmodules entry.
    */
   private static async getSubmodules(repoPath: string): Promise<RepoInfo[]> {
-    try {
-      const raw = await this.execGit(['submodule', 'status', '--recursive'], repoPath);
-      if (!raw.trim()) { return []; }
+    const own = await this.listSubmodulePaths(repoPath);
+    const nested = await Promise.all(own.map(subPath =>
+      fs.existsSync(path.join(subPath, '.git')) ? this.getSubmodules(subPath) : Promise.resolve([]),
+    ));
+    return [
+      ...own.map(subPath => ({ path: subPath, name: path.basename(subPath), type: 'submodule' as const })),
+      ...nested.flat(),
+    ];
+  }
 
-      // Format: " <hash> <path> (<ref>)" or "-<hash> <path>" (uninitialized) or "+<hash> <path> (<ref>)" (modified)
-      const results: RepoInfo[] = [];
-      for (const line of raw.trim().split('\n').filter(Boolean)) {
-        // `<state><sha> <path>[ (<describe>)]`, state being ' ', '+', '-' or
-        // 'U' (merge conflict). The path may contain spaces; the optional
-        // describe suffix is the last parenthesized group.
-        const match = line.match(/^[ +\-U]?[0-9a-f]+ (.+?)(?: \([^)]*\))?$/);
-        if (!match) { continue; }
-        const smPath = match[1];
-        results.push({
-          path: path.resolve(repoPath, smPath),
-          name: path.basename(smPath),
-          type: 'submodule',
-        });
-      }
-      return results;
+  /** The repo's own submodules: .gitmodules paths that are gitlinks in the index. */
+  private static async listSubmodulePaths(repoPath: string): Promise<string[]> {
+    let raw: string;
+    try {
+      raw = await this.execGit(['config', '--file', '.gitmodules', '-z', '--get-regexp', '^submodule\\..*\\.path$'], repoPath);
     } catch {
-      return [];
+      return []; // exit 1: no .gitmodules, or no path in it
     }
+    // -z: `<key>\n<value>\0` per entry.
+    const declared = raw.split('\0').map(entry => entry.slice(entry.indexOf('\n') + 1)).filter(Boolean);
+    if (declared.length === 0) return [];
+    // Only gitlinks (mode 160000) count: an entry left in .gitmodules after its
+    // submodule was removed must not show up.
+    const gitlinks = new Set<string>();
+    try {
+      for (const batch of pathBatches(declared)) {
+        const staged = await this.execGit(['--literal-pathspecs', 'ls-files', '--stage', '-z', '--', ...batch], repoPath);
+        for (const entry of staged.split('\0')) {
+          if (entry.startsWith('160000 ')) gitlinks.add(entry.slice(entry.indexOf('\t') + 1));
+        }
+      }
+    } catch {
+      return []; // an unreadable index: list no submodules rather than fail discovery
+    }
+    return declared.filter(p => gitlinks.has(p)).map(p => path.resolve(repoPath, p));
   }
 
   private static execGit(args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
