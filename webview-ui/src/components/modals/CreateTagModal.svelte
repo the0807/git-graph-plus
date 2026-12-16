@@ -47,7 +47,7 @@
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
-  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+  {#if commitItem}<CommitList commits={[commitItem]} label={t('createTag.commit')} />{/if}
   {#if editableStartPoint}
     <div class="modal-form-group">
       <label class="modal-field-label" for="create-tag-target">{t('createTag.target')}</label>

@@ -48,7 +48,7 @@
     <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
-  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+  {#if commitItem}<CommitList commits={[commitItem]} label={t('createBranch.commit')} />{/if}
   {#if editableStartPoint}
     <div class="modal-form-group">
       <label class="modal-field-label" for="create-branch-start-point">{t('createBranch.startPoint')}</label>

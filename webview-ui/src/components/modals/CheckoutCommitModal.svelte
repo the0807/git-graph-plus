@@ -101,7 +101,7 @@
         <span class="modal-pill-text">{isHash ? shortHash(hash) : hash}</span>
       </span>
     </div>
-    {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+    {#if commitItem}<CommitList commits={[commitItem]} label={t('checkoutCommit.commit')} />{/if}
     <ModalWarning text={t('checkoutCommit.detachedWarning')} />
   {/if}
 

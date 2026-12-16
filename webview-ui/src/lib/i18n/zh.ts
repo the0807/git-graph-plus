@@ -41,6 +41,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Create branch modal
   'createBranch.title': '创建分支',
+  'createBranch.commit': '分支起点 commit',
   'createBranch.desc': '创建新分支',
   'createBranch.name': '分支名：',
   'createBranch.namePlaceholder': '输入分支名',
@@ -92,6 +93,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Create tag modal
   'createTag.title': '创建标签',
+  'createTag.commit': '要打标签的 commit',
   'createTag.desc': '创建附注标签',
   'createTag.name': '标签名：',
   'createTag.namePlaceholder': '输入标签名',
@@ -121,6 +123,7 @@ export const zh: Record<I18nKey, string> = {
   'graph.stash': 'Stash 更改',
   'graph.amendCommit': 'Amend Last Commit',
   'amend.title': 'Amend 上一个 commit',
+  'amend.commit': '将 amend 的 commit',
   'amend.stagedIncluded': '{count} 个 staged',
   'amend.stagedNone': '没有 staged 的更改',
   'amend.checkingStaged': '正在检查 staged 的更改',
@@ -336,6 +339,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Checkout commit modal
   'checkoutCommit.title': 'Checkout',
+  'checkoutCommit.commit': '将 checkout 的 commit',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': '分支',
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
@@ -387,6 +391,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Fixup / squash (autosquash) modal
   'fixup.title': 'Create Fixup Commit',
+  'fixup.target': '目标 commit',
   'fixup.desc': '将 staged 的更改作为所选 commit 的 fixup commit。',
   'fixup.checkingStaged': '正在检查 staged 的更改',
   'fixup.stagedNone': '没有 staged 的更改',
@@ -445,6 +450,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Reset modal
   'reset.modalTitle': '将分支 reset 到指定版本',
+  'reset.target': '将 reset 到的 commit',
   'reset.desc': '将分支头移动到选定的版本。',
   'reset.resetType': 'Reset 类型：',
   'reset.softOption': 'Soft - 保留所有更改并 stage',

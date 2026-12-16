@@ -73,7 +73,7 @@
       <span class="modal-pill-text">{shortenRef(commit)}</span>
     </span>
   </div>
-  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+  {#if commitItem}<CommitList commits={[commitItem]} label={t('fixup.target')} />{/if}
 
   {#if isAmend}
     <div class="modal-form-group">

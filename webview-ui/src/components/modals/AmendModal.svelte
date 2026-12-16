@@ -62,7 +62,7 @@
       <span class="modal-pill-text">{shortenRef(hash)}</span>
     </span>
   </div>
-  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+  {#if commitItem}<CommitList commits={[commitItem]} label={t('amend.commit')} />{/if}
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="amend-message">{t('amend.message')}</label>

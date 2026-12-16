@@ -55,7 +55,7 @@
     {/if}
     <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(hash)}</span></span>
   </div>
-  {#if commitItem}<CommitList commits={[commitItem]} />{/if}
+  {#if commitItem}<CommitList commits={[commitItem]} label={t('reset.target')} />{/if}
   <!-- The branch's commits the target doesn't have: they leave the branch
        (and, when the target is outside its history, survive only in the reflog). -->
   <CommitRangeList range={{ kind: 'between', from: hash, to: 'HEAD' }} label={t('reset.commits')} />

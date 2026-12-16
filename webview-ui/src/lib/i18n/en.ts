@@ -39,6 +39,7 @@ export const en = {
 
   // Create branch modal
   'createBranch.title': 'Create Branch',
+  'createBranch.commit': 'Branch starts at',
   'createBranch.desc': 'Create new branch',
   'createBranch.name': 'Branch name:',
   'createBranch.namePlaceholder': 'Enter Branch Name',
@@ -90,6 +91,7 @@ export const en = {
 
   // Create tag modal
   'createTag.title': 'Create Tag',
+  'createTag.commit': 'Commit to tag',
   'createTag.desc': 'Create annotated tag',
   'createTag.name': 'Tag name:',
   'createTag.namePlaceholder': 'Enter Tag Name',
@@ -119,6 +121,7 @@ export const en = {
   'graph.stash': 'Stash Changes',
   'graph.amendCommit': 'Amend Last Commit',
   'amend.title': 'Amend Last Commit',
+  'amend.commit': 'Commit to amend',
   'amend.stagedIncluded': '{count} staged',
   'amend.stagedNone': 'No staged changes',
   'amend.checkingStaged': 'Checking staged changes',
@@ -334,6 +337,7 @@ export const en = {
 
   // Checkout commit modal
   'checkoutCommit.title': 'Checkout',
+  'checkoutCommit.commit': 'Commit to check out',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': 'Branch',
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
@@ -385,6 +389,7 @@ export const en = {
 
   // Fixup / squash (autosquash) modal
   'fixup.title': 'Create Fixup Commit',
+  'fixup.target': 'Target commit',
   'fixup.desc': 'Commit the staged changes as a fixup of the selected commit.',
   'fixup.checkingStaged': 'Checking staged changes',
   'fixup.stagedNone': 'No staged changes',
@@ -443,6 +448,7 @@ export const en = {
 
   // Reset modal
   'reset.modalTitle': 'Reset Branch to Revision',
+  'reset.target': 'Reset to',
   'reset.desc': 'Move the branch head to the selected revision.',
   'reset.resetType': 'Reset Type:',
   'reset.softOption': 'Soft - Keep all changes staged',

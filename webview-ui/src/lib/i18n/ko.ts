@@ -41,6 +41,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Create branch modal
   'createBranch.title': '브랜치 생성',
+  'createBranch.commit': '브랜치가 시작될 commit',
   'createBranch.desc': '새 브랜치 생성',
   'createBranch.name': '브랜치 이름:',
   'createBranch.namePlaceholder': '브랜치 이름 입력',
@@ -92,6 +93,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Create tag modal
   'createTag.title': '태그 생성',
+  'createTag.commit': '태그를 붙일 commit',
   'createTag.desc': 'Annotated 태그 생성',
   'createTag.name': '태그 이름:',
   'createTag.namePlaceholder': '태그 이름 입력',
@@ -121,6 +123,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.stash': '변경 사항 Stash',
   'graph.amendCommit': 'Amend Last Commit',
   'amend.title': '마지막 커밋 수정 (Amend)',
+  'amend.commit': 'Amend될 commit',
   'amend.stagedIncluded': '{count}개 스테이징됨',
   'amend.stagedNone': '스테이징된 변경 없음',
   'amend.checkingStaged': '스테이징 변경 확인 중',
@@ -336,6 +339,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Checkout commit modal
   'checkoutCommit.title': 'Checkout',
+  'checkoutCommit.commit': 'Checkout될 commit',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': '브랜치',
   'checkoutCommit.checkoutRemote': '{name} Checkout',
@@ -387,6 +391,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Fixup / squash (autosquash) modal
   'fixup.title': 'Create Fixup Commit',
+  'fixup.target': '대상 commit',
   'fixup.desc': '스테이징된 변경을 선택한 커밋의 fixup 커밋으로 만듭니다.',
   'fixup.checkingStaged': '스테이징 변경 확인 중',
   'fixup.stagedNone': '스테이징된 변경 없음',
@@ -445,6 +450,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Reset modal
   'reset.modalTitle': '브랜치를 리비전으로 Reset',
+  'reset.target': 'Reset 대상 commit',
   'reset.desc': '브랜치 헤드를 선택한 리비전으로 이동합니다.',
   'reset.resetType': 'Reset 유형:',
   'reset.softOption': 'Soft - 모든 변경 사항을 staged 상태로 유지',
