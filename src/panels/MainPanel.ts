@@ -667,6 +667,15 @@ export class MainPanel {
     return resolved;
   }
 
+  /** The bisect banner's message, null outside a bisect. On failure the
+   *  banner just isn't shown, so the error is only logged. */
+  readBisectState(): Promise<string | null> {
+    return this.gitService.bisectStatus().catch((err: unknown) => {
+      logWarning('reading the bisect state failed', err);
+      return null;
+    });
+  }
+
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
   async abbrev(ref: string): Promise<string> {
@@ -1008,7 +1017,7 @@ export class MainPanel {
         const [allFetched, branchData, bisect] = await Promise.all([
           this.gitService.log(logArgs(filter)),
           this.fetchBranchData(),
-          this.gitService.bisectStatus().catch(() => null),
+          this.readBisectState(),
         ]);
         if (repoGeneration !== this.repoGeneration) return;
         if (this.sequences.log.isCurrent(logSeq)) {

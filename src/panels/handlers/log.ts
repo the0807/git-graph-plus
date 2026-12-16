@@ -120,7 +120,7 @@ export const logHandlers = {
     // reset in a terminal shows/clears the banner like a UI-driven one.
     const [branchData, bisect] = await Promise.all([
       ctx.fetchBranchData(),
-      ctx.gitService.bisectStatus().catch(() => null),
+      ctx.readBisectState(),
     ]);
     ctx.post({ type: 'branchData', payload: branchData });
     ctx.post({ type: 'bisectState', payload: { message: bisect } });

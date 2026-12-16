@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { deleteRemoteBranchTarget } from '../../git/upstream-ref';
 import { errorMessageOf } from '../../utils/error-message';
+import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
@@ -11,22 +12,29 @@ import { NoPushRemoteError } from '../../git/git-service';
 export const branchesHandlers = {
   getResetImpact: async (ctx, message) => {
     // Best effort: on failure the modal simply shows no warning.
-    const impact = await ctx.gitService.resetImpact(message.payload.ref)
-      .catch(() => ({ lost: 0, isAncestor: true }));
+    const impact = await ctx.gitService.resetImpact(message.payload.ref).catch((err: unknown) => {
+      logWarning('reading the reset impact failed', err);
+      return { lost: 0, isAncestor: true };
+    });
     ctx.post({ type: 'resetImpact', payload: { requestId: message.payload.requestId, ...impact } });
   },
 
   getCommitRange: async (ctx, message) => {
     // Best effort: on failure the modal lists nothing, and must not read the
     // empty list as "nothing to merge/push".
-    const result = await ctx.gitService.commitRange(message.payload.range)
-      .catch(() => ({ commits: [], total: 0, failed: true }));
+    const result = await ctx.gitService.commitRange(message.payload.range).catch((err: unknown) => {
+      logWarning('reading the commit range failed', err);
+      return { commits: [], total: 0, failed: true };
+    });
     ctx.post({ type: 'commitRangeData', payload: { requestId: message.payload.requestId, ...result } });
   },
 
   getSquashMergeMessage: async (ctx, message) => {
     // Best effort: on failure the squash commits with git's own message.
-    const msg = await ctx.gitService.squashMergeMessage(message.payload.source).catch(() => '');
+    const msg = await ctx.gitService.squashMergeMessage(message.payload.source).catch((err: unknown) => {
+      logWarning('reading the squash message failed', err);
+      return '';
+    });
     ctx.post({ type: 'squashMergeMessageData', payload: { requestId: message.payload.requestId, message: msg } });
   },
 

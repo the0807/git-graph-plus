@@ -37,6 +37,7 @@ import { resolveRepoRelativePath, assertSafeArgPath } from '../../../utils/path-
 import { initL10n } from '../../../utils/l10n';
 import type { ExtensionMessage, WebviewMessage } from '../../../utils/message-bus';
 import { GitError } from '../../../git/git-error';
+import { setLogSink } from '../../../utils/log';
 
 initL10n(path.resolve(__dirname, '../../../..'));
 
@@ -128,6 +129,23 @@ describe('remotes handlers', () => {
     expect(h.posted.filter(m => m.type === 'commitRangeData').map(m => m.payload)).toEqual([
       { requestId: 'r1', commits: [], total: 4 },
       { requestId: 'r2', commits: [], total: 0, failed: true },
+    ]);
+  });
+
+  it('logs why a best-effort read failed instead of dropping the error', async () => {
+    const logged: string[] = [];
+    setLogSink(line => logged.push(line));
+    try {
+      (h.gitProxy as Record<string, Mock>).commitRange.mockRejectedValueOnce(new GitError('bad revision', 128, ['log']));
+      (h.gitProxy as Record<string, Mock>).resetImpact.mockRejectedValueOnce(new Error('boom'));
+      await send({ type: 'getCommitRange', payload: { range: { kind: 'between', from: 'a', to: 'b' }, requestId: 'r' } });
+      await send({ type: 'getResetImpact', payload: { ref: 'abc', requestId: 'r' } });
+    } finally {
+      setLogSink(null);
+    }
+    expect(logged).toEqual([
+      expect.stringContaining('reading the commit range failed'),
+      expect.stringContaining('reading the reset impact failed: boom'),
     ]);
   });
 

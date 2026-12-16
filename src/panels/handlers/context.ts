@@ -33,6 +33,7 @@ export type PanelContext = Pick<MainPanel,
   | 'processPendingModal'
   | 'processPendingReveal'
   | 'rawLog'
+  | 'readBisectState'
   | 'refreshAll'
   | 'repoPath'
   | 'resolveBranchFilter'
