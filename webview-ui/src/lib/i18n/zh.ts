@@ -424,6 +424,7 @@ export const zh: Record<I18nKey, string> = {
   'merge.deleteSource': "Merge 后删除 '{branch}'",
   'merge.deleteSourceWarning': 'Merge 后将删除<span class="modal-emph modal-emph--danger">本地</span>分支。远程不受影响。',
   'merge.merge': 'Merge',
+  'merge.moreCommits': '……另有 {count} 个 commit',
 
   'rebase.checkingConflicts': '正在检查 Rebase 冲突',
   'rebase.conflictWarning': 'Rebase 冲突 {count} 个文件',

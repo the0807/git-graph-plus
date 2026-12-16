@@ -422,6 +422,7 @@ export const en = {
   'merge.deleteSource': 'Delete \'{branch}\' after merging',
   'merge.deleteSourceWarning': 'The <span class="modal-emph modal-emph--danger">local</span> branch will be deleted after merging. The remote is not affected.',
   'merge.merge': 'Merge',
+  'merge.moreCommits': '...and {count} more commits',
 
   'rebase.checkingConflicts': 'Checking for rebase conflicts',
   'rebase.conflictWarning': 'Rebase conflict in {count} file(s)',

@@ -119,7 +119,7 @@ describe('MergeBranchModal', () => {
     await tick();
 
     expect(container.querySelector('.conflict-status.is-warning')).not.toBeNull();
-    expect(container.querySelector('.spinner')).toBeNull();
+    expect(container.querySelector('.conflict-status .spinner')).toBeNull();
   });
 
   it('initializes pushAfter checkbox from defaultsStore', async () => {
@@ -147,5 +147,70 @@ describe('MergeBranchModal', () => {
     await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
     const items = container.querySelectorAll('.conflict-files-popover__item');
     expect(Array.from(items).map(i => i.textContent)).toEqual(['src/a.ts', 'src/b.ts']);
+  });
+});
+
+/** Answer the modal's getMergeCommits request with `commits` (newest first). */
+async function replyMergeCommits(commits: Array<{ hash: string; subject: string; body?: string; parents?: string[] }>, total = commits.length) {
+  const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } })
+    .find(m => m.type === 'getMergeCommits')!;
+  window.dispatchEvent(new MessageEvent('message', { data: { type: 'mergeCommitsData', payload: {
+    requestId: req.payload.requestId,
+    total,
+    commits: commits.map(c => ({
+      hash: c.hash, abbreviatedHash: c.hash.slice(0, 7), subject: c.subject, body: c.body ?? '',
+      parents: c.parents ?? ['p'], refs: [],
+      author: { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' },
+      committer: { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' },
+    })),
+  } } }));
+  await tick();
+}
+
+describe('MergeBranchModal commit list', () => {
+  it('lists the commits the merge brings in, with a count of the rest', async () => {
+    const { container } = render(MergeBranchModal, {
+      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
+    });
+    const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { source: string } })
+      .find(m => m.type === 'getMergeCommits');
+    expect(req!.payload.source).toBe('feature/x');
+    await replyMergeCommits([{ hash: 'bbbbbbbb', subject: 'second' }, { hash: 'aaaaaaaa', subject: 'first' }], 5);
+    const rows = Array.from(container.querySelectorAll('.commit-list-subject')).map(e => e.textContent);
+    expect(rows).toEqual(['second', 'first']);
+    expect(container.textContent).toContain('and 3 more commits');
+  });
+
+  it('squash edits the commit message, seeded from the commits oldest first, and sends it', async () => {
+    defaultsStore.current.merge = { mode: 'squash', pushAfter: false, deleteSource: false };
+    const onMerge = vi.fn();
+    const { container } = render(MergeBranchModal, {
+      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
+    });
+    expect(container.querySelector('textarea')).toBeNull();
+    await replyMergeCommits([
+      { hash: 'cccccccc', subject: 'Merge main', parents: ['a', 'b'] },
+      { hash: 'bbbbbbbb', subject: 'second' },
+      { hash: 'aaaaaaaa', subject: 'first', body: 'details' },
+    ]);
+    const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(textarea.value).toBe('first\n\ndetails\n\nsecond');
+
+    await fireEvent.input(textarea, { target: { value: '' } });
+    expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
+    await fireEvent.input(textarea, { target: { value: 'Add feature x' } });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onMerge).toHaveBeenCalledWith(expect.objectContaining({ squash: true, message: 'Add feature x' }));
+  });
+
+  it('a plain merge sends no message', async () => {
+    const onMerge = vi.fn();
+    const { container } = render(MergeBranchModal, {
+      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
+    });
+    await replyMergeCommits([{ hash: 'aaaaaaaa', subject: 'first' }]);
+    expect(container.querySelector('textarea')).toBeNull();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onMerge.mock.calls[0][0].message).toBeUndefined();
   });
 });

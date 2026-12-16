@@ -16,6 +16,14 @@ export const branchesHandlers = {
     ctx.post({ type: 'resetImpact', payload: { requestId: message.payload.requestId, ...impact } });
   },
 
+  getMergeCommits: async (ctx, message) => {
+    // Best effort: on failure the modal shows no list and squash falls back
+    // to git's own message.
+    const result = await ctx.gitService.mergeCommits(message.payload.source)
+      .catch(() => ({ commits: [], total: 0 }));
+    ctx.post({ type: 'mergeCommitsData', payload: { requestId: message.payload.requestId, ...result } });
+  },
+
   checkDirty: async (ctx, message) => {
     const dirty = await ctx.gitService.isDirty();
     ctx.post({ type: 'dirtyState', payload: { dirty, requestId: message.payload?.requestId } });
@@ -160,7 +168,7 @@ export const branchesHandlers = {
   },
 
   merge: async (ctx, message) => {
-    await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, ffOnly: message.payload.ffOnly, squash: message.payload.squash });
+    await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, ffOnly: message.payload.ffOnly, squash: message.payload.squash, message: message.payload.message });
     // Optional follow-ups. A merge creates a new commit (no history
     // rewrite) so the push needs no force. Both follow-ups are non-fatal:
     // the merge already succeeded, so surface failures separately.

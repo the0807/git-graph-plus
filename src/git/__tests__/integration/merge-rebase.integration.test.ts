@@ -60,6 +60,31 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(cleared.type).toBeNull();
     });
 
+    it('squash merge commits with the message given', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
+      runGit(repo.path, ['checkout', 'main']);
+
+      await svc.merge('topic', { squash: true, message: 'Add b\n\nsquashed from topic' });
+      expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('Add b\n\nsquashed from topic');
+    });
+
+    it('mergeCommits lists what a merge brings in, newest first, with the total', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
+      commit(repo.path, 'topic 2', { 'c.txt': 'c\n' });
+      commit(repo.path, 'topic 3', { 'd.txt': 'd\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main only', { 'e.txt': 'e\n' });
+
+      const { commits, total } = await svc.mergeCommits('topic', 2);
+      expect(commits.map(c => c.subject)).toEqual(['topic 3', 'topic 2']);
+      expect(total).toBe(3);
+      await expect(svc.mergeCommits('--all')).rejects.toThrow();
+    });
+
     it('squash merge collapses the branch into a single non-merge commit', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       const mainBase = head(repo.path);

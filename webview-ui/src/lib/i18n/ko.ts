@@ -424,6 +424,7 @@ export const ko: Record<I18nKey, string> = {
   'merge.deleteSource': 'Merge 후 \'{branch}\' 삭제',
   'merge.deleteSourceWarning': 'Merge 후 <span class="modal-emph modal-emph--danger">로컬</span> 브랜치가 삭제됩니다. 리모트는 영향받지 않습니다.',
   'merge.merge': 'Merge',
+  'merge.moreCommits': '...외 {count}개 commit',
 
   'rebase.checkingConflicts': 'Rebase 충돌 확인 중',
   'rebase.conflictWarning': 'Rebase 시 충돌 발생({count}개)',

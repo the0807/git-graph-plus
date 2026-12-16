@@ -1322,7 +1322,20 @@ export class GitService {
     return this.predictor.predictCherryPick(commits);
   }
 
-  async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean }): Promise<void> {
+  /** The commits a merge of `source` into HEAD brings in (`HEAD..source`),
+   *  newest first, at most `limit`; `total` counts them all. */
+  async mergeCommits(source: string, limit = 200): Promise<{ commits: Commit[]; total: number }> {
+    this.assertSafeRef(source, 'log');
+    const range = `HEAD..${source}`;
+    const [raw, count, remoteNames] = await Promise.all([
+      this.exec(['log', `--format=${GitService.BASE_LOG_FORMAT}`, '--decorate=full', '--topo-order', `--max-count=${limit}`, range, '--']),
+      this.exec(['rev-list', '--count', range, '--']),
+      this.getRemoteNames(),
+    ]);
+    return { commits: parseLog(raw, remoteNames), total: parseInt(count.trim(), 10) || 0 };
+  }
+
+  async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<void> {
     this.assertSafeRef(branch, 'merge');
     const args = ['merge', branch];
     if (options?.noFf) {
@@ -1336,7 +1349,8 @@ export class GitService {
     }
     await this.exec(args);
     if (options?.squash) {
-      await this.exec(['commit', '--no-edit']);
+      // Without a message, git's own SQUASH_MSG is used.
+      await this.exec(options.message?.trim() ? ['commit', '-m', options.message] : ['commit', '--no-edit']);
     }
   }
 
