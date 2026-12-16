@@ -15,6 +15,32 @@ beforeEach(() => {
   uiStore.multiSelectArmed = false;
 });
 
+describe('uiStore jump origin', () => {
+  it('marks where a parent jump started while its target stays selected', () => {
+    uiStore.noteJump('a', 'b');
+    uiStore.selectCommit('b');
+    expect(uiStore.jumpOrigin).toBe('a');
+    uiStore.selectCommit('c');
+    expect(uiStore.jumpOrigin).toBeNull();
+  });
+
+  it('keeps the first commit marked while following parents on', () => {
+    uiStore.noteJump('a', 'b');
+    uiStore.selectCommit('b');
+    uiStore.noteJump('b', 'c');
+    uiStore.selectCommit('c');
+    expect(uiStore.jumpOrigin).toBe('a');
+  });
+
+  it('starts a new mark for a jump from somewhere else', () => {
+    uiStore.noteJump('a', 'b');
+    uiStore.selectCommit('x');
+    uiStore.noteJump('x', 'y');
+    uiStore.selectCommit('y');
+    expect(uiStore.jumpOrigin).toBe('x');
+  });
+});
+
 describe('uiStore.selectCommit', () => {
   it('updates selected hash and exits comparison mode', () => {
     uiStore.comparing = true;

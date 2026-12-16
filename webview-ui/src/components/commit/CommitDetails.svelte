@@ -32,6 +32,7 @@
   import RefBadge from '../common/RefBadge.svelte';
   import { signerDisplay } from '../../lib/signer-display';
   import { LruCache } from '../../lib/utils/lru-cache';
+  import { showInGraph } from '../../lib/show-in-graph';
   import { buildDiffLineMenu } from '../../lib/diff-line-menu';
   import { detailRefs } from '../../lib/ref-badge';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
@@ -941,11 +942,11 @@
                     onmouseleave={handleParentMouseLeave}
                     onclick={() => {
                       handleParentMouseLeave();
-                      // A parent hidden by Simplify or a fold (#95) is unhidden first.
-                      commitStore.ensureVisible(parent, () => {
-                        uiStore.selectedCommitHash = parent;
-                        vscode.postMessage({ type: 'searchByHash', payload: { hash: parent } });
-                      });
+                      // Select it in the graph and scroll there, unhiding a
+                      // folded parent (#95) or fetching one outside the window.
+                      // The graph keeps this commit's row marked to come back to.
+                      uiStore.noteJump(commit.hash, parent);
+                      showInGraph(parent);
                     }}
                   >{shortHash(parent)}</button>
                 {/each}

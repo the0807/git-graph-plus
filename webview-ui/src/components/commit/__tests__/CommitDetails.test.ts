@@ -411,16 +411,27 @@ describe('CommitDetails — parent links', () => {
     expect(container.querySelectorAll('.parent-link').length).toBe(2);
   });
 
-  it('clicking a parent updates uiStore.selectedCommitHash and posts searchByHash', async () => {
+  it('clicking a loaded parent selects it and scrolls the graph to it', async () => {
+    commitStore.setData({ commits: [commit({ hash: 'parentHash1' })] });
+    const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1', 'parentHash2'] }) });
+    await openCommitTab(container);
+    await waitFor(() => container.querySelector('.parent-link'));
+    const before = uiStore.revealRequest?.nonce ?? 0;
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
+    expect(uiStore.selectedCommitHash).toBe('parentHash1');
+    expect(uiStore.revealRequest).toEqual({ hash: 'parentHash1', nonce: before + 1 });
+    // The commit the jump came from stays marked in the graph.
+    expect(uiStore.jumpOrigin).toBe('abcdef1234567890');
+    commitStore.setData({ commits: [] });
+  });
+
+  it('clicking a parent outside the loaded window asks for it to be revealed', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1', 'parentHash2'] }) });
     await openCommitTab(container);
     await waitFor(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
-    expect(uiStore.selectedCommitHash).toBe('parentHash1');
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'searchByHash'
-    )).toBe(true);
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.parent-link')[1]);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'revealCommitInGraph', payload: { hash: 'parentHash2' } });
   });
 
   it('clicking a parent hidden by Simplify or a fold unhides it before selecting (#95)', async () => {

@@ -18,6 +18,28 @@ class UiStore {
   // outside the loaded window. Cleared by any normal logData payload or by the
   // banner's Clear action.
   pinnedHash = $state<string | null>(null);
+  // Scroll-only request for CommitGraph (Show in Graph, parent links, stash
+  // reveal). Kept apart from the search navigation, which also paints the
+  // search highlight. The nonce re-scrolls on repeats of the same hash.
+  revealRequest = $state<{ hash: string; nonce: number } | null>(null);
+  requestReveal(hash: string) {
+    this.revealRequest = { hash, nonce: (this.revealRequest?.nonce ?? 0) + 1 };
+  }
+  // Where a parent-link jump started, so the graph can mark that row. Marked
+  // only while the jump's target is still selected: selecting anything else
+  // drops the mark without any clearing hook.
+  private jump = $state<{ origin: string; target: string } | null>(null);
+  /** A parent-link jump from `from` to `to`. Following parents on from the
+   *  target keeps the first commit of the chain marked. */
+  noteJump(from: string, to: string) {
+    // jumpOrigin is set only while the last target is still selected.
+    const chained = this.jump !== null && this.jumpOrigin !== null && from === this.jump.target;
+    this.jump = { origin: chained && this.jump ? this.jump.origin : from, target: to };
+  }
+  /** The marked jump origin, or null when the jump target is no longer selected. */
+  get jumpOrigin(): string | null {
+    return this.jump && this.selectedCommitHash === this.jump.target ? this.jump.origin : null;
+  }
   // One-shot request for the commit details panel to open a given tab (e.g.
   // Changes for a sidebar stash click). CommitDetails applies and clears it.
   // Carries the commit it is for: the selection may land before or after the

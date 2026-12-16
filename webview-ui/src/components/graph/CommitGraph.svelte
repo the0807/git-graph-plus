@@ -1118,6 +1118,7 @@
             class:search-match={isSearchActive && searchMatchedHashes?.has(commit.hash)}
             class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
             class:search-current={searchNavigateHash === commit.hash}
+            class:jump-origin={uiStore.jumpOrigin === commit.hash}
             class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
             class:unreachable={commit.unreachable === true}
             class:compare-mode={uiStore.multiSelectArmed && !uiStore.selectedCommitHashes.includes(commit.hash)}
@@ -1309,6 +1310,7 @@
               class:highlighted={contextMenuHash === commit.hash}
               class:search-dim={isSearchActive && !searchMatchedHashes?.has(commit.hash)}
               class:search-current={searchNavigateHash === commit.hash}
+              class:jump-origin={uiStore.jumpOrigin === commit.hash}
               class:other-branch={!isSearchActive && !currentBranchCommits.has(commit.hash) && commit.hash !== 'UNCOMMITTED'}
               class:unreachable={commit.unreachable === true}
               class:compare-base={uiStore.multiSelectArmed && uiStore.selectedCommitHashes.includes(commit.hash)}
@@ -1539,6 +1541,12 @@
     outline: 1px solid var(--vscode-focusBorder, #007fd4);
     outline-offset: -1px;
   }
+  /* The commit a parent link jumped from keeps the right-click outline, so
+     the way back stays visible. */
+  .commit-row.jump-origin {
+    outline: 1px solid var(--vscode-focusBorder, #007fd4);
+    outline-offset: -1px;
+  }
   /* The browser ring is replaced by .focus-ring, set only for keyboard focus
      (see handleRowFocus); a mouse click shows just the selection background. */
   .commit-row:focus-visible { outline: none; }
@@ -1676,6 +1684,14 @@
   }
   /* No focus ring on click/keyboard focus. */
   .meta-row:focus-visible { outline: none; }
+  /* Scroll mode: the pinned overlay's share of the jump-origin outline,
+     joining the commit row's like .meta-row.highlighted does. */
+  .meta-row.jump-origin {
+    box-shadow:
+      inset 0 1px 0 var(--vscode-focusBorder, #007fd4),
+      inset 0 -1px 0 var(--vscode-focusBorder, #007fd4),
+      inset -1px 0 0 var(--vscode-focusBorder, #007fd4);
+  }
   /* Scroll mode: the pinned overlay's share of the keyboard focus ring, joining
      the commit row's outline like .meta-row.highlighted does. */
   .meta-row.focus-ring {

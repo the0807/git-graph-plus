@@ -25,6 +25,7 @@
   import type { FlowConfig } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
+  import { showInGraph } from './lib/show-in-graph';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
   import { trackDrag } from './lib/utils/drag';
 
@@ -41,13 +42,6 @@
   // replayed after the next normal logData so it can find the commit in place.
   let pendingRevealHash: string | null = null;
 
-  // Scroll-only request for CommitGraph (Show in Graph / stash reveal). Kept
-  // apart from searchNavigateHash, which also paints the search highlight that
-  // would otherwise linger on the revealed row. The nonce re-scrolls on repeats.
-  let revealRequest = $state<{ hash: string; nonce: number } | null>(null);
-  function requestReveal(hash: string) {
-    revealRequest = { hash, nonce: (revealRequest?.nonce ?? 0) + 1 };
-  }
   let headOffscreen = $state(false);
   let headJumpNonce = $state(0);
   let remoteFilter = $state<string[]>([]);
@@ -153,14 +147,14 @@
             // selectCommit, not selectSingle: a reveal must never toggle the
             // selection off when the commit is already selected.
             uiStore.selectCommit(msg.payload.pinnedHash);
-            requestReveal(msg.payload.pinnedHash);
+            uiStore.requestReveal(msg.payload.pinnedHash);
           } else {
             // A normal payload ends any pinned view.
             uiStore.pinnedHash = null;
             if (pendingRevealHash) {
               const hash = pendingRevealHash;
               pendingRevealHash = null;
-              handleShowInGraph(hash);
+              showInGraph(hash);
             }
           }
           break;
@@ -284,7 +278,7 @@
           if (commitStore.commits.length === 0) {
             pendingRevealHash = msg.payload.hash;
           } else {
-            handleShowInGraph(msg.payload.hash);
+            showInGraph(msg.payload.hash);
           }
           break;
       }
@@ -377,26 +371,6 @@
 
   function handleSearchNavigate(hash: string) {
     searchNavigateHash = hash;
-  }
-
-  // Reflog context menu → "Show in Graph". v1: the commit is already in the
-  // loaded window, so switch views and select/scroll to it in place. v2: it is
-  // not loaded (older than the window, or dangling) — ask the extension for a
-  // pinned slice starting at that commit; the resulting logData carries
-  // pinnedHash and the logData handler above finishes the jump.
-  function handleShowInGraph(hash: string) {
-    uiStore.viewMode = 'graph';
-    if (commitStore.hiddenHashes.has(hash)) {
-      commitStore.ensureVisible(hash, () => handleShowInGraph(hash));
-      return;
-    }
-    const commit = commitStore.getCommit(hash);
-    if (commit) {
-      uiStore.selectCommit(commit.hash);
-      requestReveal(commit.hash);
-    } else {
-      vscode.postMessage({ type: 'revealCommitInGraph', payload: { hash } });
-    }
   }
 
   // Banner Clear: drop the pin and reload the normal (unpinned) graph.
@@ -617,7 +591,7 @@
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} {revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
         </div>
       {/if}
       {#if detailPanelOpen}
@@ -637,7 +611,7 @@
       {/if}
     {:else if uiStore.viewMode === 'log'}
       <div class="log-container">
-        <Reflog active={uiStore.viewMode === 'log'} onShowInGraph={handleShowInGraph} />
+        <Reflog active={uiStore.viewMode === 'log'} onShowInGraph={showInGraph} />
       </div>
     {:else if uiStore.viewMode === 'stats'}
       <div class="stats-container">

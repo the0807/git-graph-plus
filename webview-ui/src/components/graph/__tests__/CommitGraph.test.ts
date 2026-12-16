@@ -1001,6 +1001,21 @@ describe('CommitGraph revealRequest', () => {
     Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => h });
   }
 
+  it('outlines the row a parent link jumped from while the parent is selected', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'child', ['h2']), makeCommit('h2', 'parent')]));
+    const { container } = render(CommitGraph, {});
+    await tick();
+    uiStore.noteJump('h1', 'h2');
+    uiStore.selectCommit('h2');
+    await tick();
+    const rows = container.querySelectorAll('.commit-row');
+    expect(rows[0].classList.contains('jump-origin')).toBe(true);
+    expect(rows[1].classList.contains('jump-origin')).toBe(false);
+    uiStore.selectCommit('h1');
+    await tick();
+    expect(container.querySelector('.jump-origin')).toBeNull();
+  });
+
   it('waits until a hidden graph is laid out before scrolling', async () => {
     const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
     commitStore.setData(makeGraphData(commits));
