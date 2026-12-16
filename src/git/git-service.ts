@@ -656,53 +656,56 @@ export class GitService {
    * the stash badge as its only ref. Stashes whose base isn't in `commits`
    * are left out (#52). Mutates `commits`.
    */
-  private async insertStashRows(commits: Commit[], stashes: StashEntry[], remoteNames: string[]): Promise<void> {
-    if (stashes.length === 0) return;
+  /**
+   * The stash commits, read alongside the main log rather than after it. Their
+   * refs are replaced by a stash badge, so no remote names are needed to parse them.
+   */
+  private async readStashCommits(stashes: StashEntry[]): Promise<Commit[]> {
     const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
-    if (stashHashes.length > 0) {
-      try {
-        const stashRaw = await this.exec([
-          'log', '--no-walk',
-          `--format=${GitService.BASE_LOG_FORMAT}`,
-          '--decorate=full',
-          ...stashHashes,
-        ]);
-        const stashCommits = parseLog(stashRaw, remoteNames);
-        const stashMap = new Map(stashes.map(s => [s.hash, s]));
-        const commitHashIndex = new Map<string, number>();
-        for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+    if (stashHashes.length === 0) return [];
+    try {
+      return parseLog(await this.exec(['log', '--no-walk', `--format=${GitService.BASE_LOG_FORMAT}`, ...stashHashes]));
+    } catch (err) {
+      this.warn('stash log error', err);
+      return [];
+    }
+  }
 
-        const insertions: Array<{ idx: number; commit: Commit }> = [];
-        for (let i = 0; i < stashCommits.length; i++) {
-          const sc = stashCommits[i];
-          const stash = stashMap.get(sc.hash);
-          // Keep only first parent (base commit), drop index/untracked parents
-          sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
-          // Replace refs with stash badge
-          sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
-          // Use stash message as subject
-          if (stash?.message) sc.subject = stash.message;
-          // Insert the stash row directly above its base commit (the array is
-          // newest-first, so splicing at the parent's index places the stash
-          // just before — i.e. visually on top of — the commit it was created
-          // from). If the base commit isn't in the loaded window yet, hide the
-          // stash rather than pinning it to the top as an orphaned badge (#52):
-          // `--max-count` truncates the date-ordered walk to the newest N
-          // commits, so an old stash's base falls outside the window until the
-          // user loads more. Once a bigger `limit` pulls the base into the
-          // window, the stash reappears attached to the tree. Hidden stashes
-          // stay accessible in the sidebar Stash view.
-          const parentIdx = commitHashIndex.get(sc.parents[0]);
-          if (parentIdx !== undefined) {
-            insertions.push({ idx: parentIdx, commit: sc });
-          }
-        }
-        // Sort descending so earlier splices don't shift later indices
-        insertions.sort((a, b) => b.idx - a.idx);
-        for (const { idx, commit } of insertions) {
-          commits.splice(idx, 0, commit);
-        }
-      } catch (err) { this.warn('stash log error', err); }
+  private insertStashRows(commits: Commit[], stashes: StashEntry[], stashCommits: Commit[]): void {
+    if (stashCommits.length === 0) return;
+    const stashMap = new Map(stashes.map(s => [s.hash, s]));
+    const commitHashIndex = new Map<string, number>();
+    for (let i = 0; i < commits.length; i++) commitHashIndex.set(commits[i].hash, i);
+
+    const insertions: Array<{ idx: number; commit: Commit }> = [];
+    for (let i = 0; i < stashCommits.length; i++) {
+      const sc = stashCommits[i];
+      const stash = stashMap.get(sc.hash);
+      // Keep only first parent (base commit), drop index/untracked parents
+      sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
+      // Replace refs with stash badge
+      sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
+      // Use stash message as subject
+      if (stash?.message) sc.subject = stash.message;
+      // Insert the stash row directly above its base commit (the array is
+      // newest-first, so splicing at the parent's index places the stash
+      // just before — i.e. visually on top of — the commit it was created
+      // from). If the base commit isn't in the loaded window yet, hide the
+      // stash rather than pinning it to the top as an orphaned badge (#52):
+      // `--max-count` truncates the date-ordered walk to the newest N
+      // commits, so an old stash's base falls outside the window until the
+      // user loads more. Once a bigger `limit` pulls the base into the
+      // window, the stash reappears attached to the tree. Hidden stashes
+      // stay accessible in the sidebar Stash view.
+      const parentIdx = commitHashIndex.get(sc.parents[0]);
+      if (parentIdx !== undefined) {
+        insertions.push({ idx: parentIdx, commit: sc });
+      }
+    }
+    // Sort descending so earlier splices don't shift later indices
+    insertions.sort((a, b) => b.idx - a.idx);
+    for (const { idx, commit } of insertions) {
+      commits.splice(idx, 0, commit);
     }
   }
 
@@ -808,14 +811,15 @@ export class GitService {
     // after every revision option (including --stdin): anything past `--` is a path.
     args.push('--');
 
-    const [raw, remoteNames] = await Promise.all([
+    const [raw, remoteNames, stashCommits] = await Promise.all([
       reflogTips.length > 0 ? this.exec(args, { stdin: reflogTips.join('\n') + '\n' }) : this.exec(args),
       this.getRemoteNames(),
+      this.readStashCommits(stashes),
     ]);
     const commits = parseLog(raw, remoteNames);
 
     // Insert stash commits into the graph as separate rows
-    await this.insertStashRows(commits, stashes, remoteNames);
+    this.insertStashRows(commits, stashes, stashCommits);
 
     if (reflogTips.length > 0) markUnreachable(commits);
 
@@ -971,10 +975,14 @@ export class GitService {
       `--max-count=${limit ?? 200}`,
       hash,
     ];
-    const [raw, remoteNames, stashes] = await Promise.all([this.exec(args), this.getRemoteNames(), this.stashList()]);
+    const [raw, remoteNames, stash] = await Promise.all([
+      this.exec(args),
+      this.getRemoteNames(),
+      this.stashList().then(async stashes => ({ stashes, commits: await this.readStashCommits(stashes) })),
+    ]);
     const commits = parseLog(raw, remoteNames);
     // Stashes based on commits in the slice show up attached, as in log().
-    await this.insertStashRows(commits, stashes, remoteNames);
+    this.insertStashRows(commits, stash.stashes, stash.commits);
     return commits;
   }
 

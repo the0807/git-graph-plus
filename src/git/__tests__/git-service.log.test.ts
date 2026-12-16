@@ -173,6 +173,26 @@ describe('GitService.log() with stashes', () => {
     expect(stash.subject).toBe('WIP');
   });
 
+  it('reads the stash commits while the main log runs, not after it', async () => {
+    let releaseMain!: (raw: string) => void;
+    let stashLogStarted = false;
+    mockExec(service, async (args) => {
+      if (args[0] === 'log' && args.includes('--no-walk')) {
+        stashLogStarted = true;
+        return logRecord('sHash', 'sHash', 'wip', 'p1');
+      }
+      if (args[0] === 'log') return new Promise<string>(r => { releaseMain = r; });
+      if (args[0] === 'stash' && args[1] === 'list') return stashRecord(0, 'WIP', 'p1', 'sHash');
+      return '';
+    });
+
+    const pending = service.log();
+    await vi.waitFor(() => expect(releaseMain).toBeDefined());
+    await vi.waitFor(() => expect(stashLogStarted).toBe(true));
+    releaseMain(logRecord('p1', 'p1', 'parent', ''));
+    expect((await pending).map(c => c.hash)).toEqual(['sHash', 'p1']);
+  });
+
   it('hides a stash whose base is not in the loaded window (no filter active)', async () => {
     mockExec(service, async (args) => {
       if (args[0] === 'log' && !args.includes('--no-walk')) {
