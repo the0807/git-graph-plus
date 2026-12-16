@@ -225,8 +225,16 @@ describe('parseRefs', () => {
       expect(parseRefs('stash')).toEqual([{ type: 'stash', name: 'stash' }]);
     });
 
-    it('skips blank entries between commas', () => {
-      expect(parseRefs('main, ,origin/main', ['origin'])).toEqual([
+    it('keeps a comma inside a ref name', () => {
+      expect(parseRefs('HEAD -> refs/heads/main, refs/heads/feat,x, tag: refs/tags/v1,2')).toEqual([
+        { type: 'head', name: 'main' },
+        { type: 'branch', name: 'feat,x' },
+        { type: 'tag', name: 'v1,2' },
+      ]);
+    });
+
+    it('skips blank entries between separators', () => {
+      expect(parseRefs('main, , origin/main', ['origin'])).toEqual([
         { type: 'branch', name: 'main' },
         { type: 'remote-branch', name: 'main', remote: 'origin' },
       ]);

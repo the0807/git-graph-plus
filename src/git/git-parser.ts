@@ -91,7 +91,9 @@ export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
   };
 
   const refs: Ref[] = [];
-  for (const raw of refStr.split(',')) {
+  // git joins %D entries with ", ". A ref name may hold a comma (`feat,x`)
+  // but never a space, so only the comma-space pair separates entries.
+  for (const raw of refStr.split(', ')) {
     const refName = raw.trim();
     // Shallow-clone / replace-object markers, not refs.
     if (!refName || refName === 'grafted' || refName === 'replaced') continue;
