@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks, PATH_CHUNK_ROWS } from '../graph-viewport';
+import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks, graphColumns, visibleRowRange, BUFFER_ROWS, MIN_MESSAGE_WIDTH, PATH_CHUNK_ROWS } from '../graph-viewport';
 import type { GraphLinkData, GraphPathData } from '../types';
 
 const path = (...ys: number[]): GraphPathData => ({ points: ys.map(y => ({ x: 0, y })), color: 0 });
@@ -60,5 +60,26 @@ describe('visibleLinks', () => {
 
   it('finds a link drawn upwards into the view', () => {
     expect(visibleLinks([link(12, 9.5)], false, 0, 10)).toHaveLength(1);
+  });
+});
+
+describe('visibleRowRange', () => {
+  it('adds the buffer around the viewport, clamped to the rows', () => {
+    expect(visibleRowRange(0, 300, 30, 1000)).toEqual({ start: 0, end: 10 + BUFFER_ROWS });
+    expect(visibleRowRange(3000, 300, 30, 1000)).toEqual({ start: 100 - BUFFER_ROWS, end: 110 + BUFFER_ROWS });
+    expect(visibleRowRange(3000, 300, 30, 105)).toEqual({ start: 100 - BUFFER_ROWS, end: 105 });
+  });
+});
+
+describe('graphColumns', () => {
+  it('fits a narrow graph without sideways scrolling', () => {
+    expect(graphColumns([], 800, 300)).toEqual({ graphWidth: 30, horizontalScroll: false, contentWidth: 0 });
+    expect(graphColumns([10, 40, 20], 800, 300)).toEqual({ graphWidth: 46, horizontalScroll: false, contentWidth: 0 });
+  });
+
+  it('scrolls sideways once the graph would squeeze the message', () => {
+    const cols = graphColumns([1000], 800, 300);
+    expect(cols.horizontalScroll).toBe(true);
+    expect(cols.contentWidth).toBe(cols.graphWidth + MIN_MESSAGE_WIDTH + 300);
   });
 });

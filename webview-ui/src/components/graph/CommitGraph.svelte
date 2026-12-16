@@ -3,7 +3,8 @@
   import { onHostMessage } from '../../lib/utils/host-request';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView } from '../../lib/graph-viewport';
+  import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView, graphColumns, visibleRowRange, X_SCALE } from '../../lib/graph-viewport';
+  import { compareRequest } from '../../lib/compare-selection';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -129,9 +130,6 @@
   // Rows of breathing room kept between the selection and the viewport edge when
   // stepping with the arrow keys, so context above/below the selection stays visible.
   const KEYBOARD_NAV_SCROLL_MARGIN_ROWS = 3;
-  // SourceGit uses unitWidth=12 for X coordinates, we scale them up for display
-  const X_SCALE = 1.05; // multiply SourceGit X coords by this for pixel positions
-  const BUFFER_ROWS = 20; // Larger buffer to keep lines visible during scroll
 
   let container: HTMLDivElement | undefined = $state();
   let scrollTop = $state(0);
@@ -171,15 +169,6 @@
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.
   let RIGHT_COLS_WIDTH = $derived(120 + 75 + dateColWidth);
-  const MIN_MESSAGE_WIDTH = 120;
-
-  // In huge repos (e.g. nixpkgs) hundreds of concurrent branches make the graph
-  // grow wider than the whole viewport, which would push the commit message off
-  // screen and break column alignment. Cap the graph at whatever space is left
-  // after the message + right columns; lanes beyond the cap are clipped.
-  let maxGraphWidth = $derived(
-    Math.max(120, viewportWidth - RIGHT_COLS_WIDTH - MIN_MESSAGE_WIDTH)
-  );
 
   // Bring a row into view when it is off-screen. 'edge' (keyboard stepping)
   // scrolls the minimum amount so the view follows the selection one row at a
@@ -280,41 +269,16 @@
 
   let totalHeight = $derived(displayCommits.length * ROW_HEIGHT);
 
-  // Full lane span, ignoring the clip cap. Used to decide whether the graph has
-  // grown wide enough to switch from clipping to horizontal scrolling.
-  let naturalGraphWidth = $derived.by(() => {
-    if (displayLeftMargin.length === 0) return 30;
-    let maxMargin = 0;
-    for (const m of displayLeftMargin) if (m > maxMargin) maxMargin = m;
-    return Math.ceil(maxMargin * X_SCALE) + 4;
-  });
+  // In huge repos (e.g. nixpkgs) hundreds of concurrent branches make the
+  // graph wider than the viewport: rows then scroll sideways (see graphColumns).
+  let columns = $derived(graphColumns(displayLeftMargin, viewportWidth, RIGHT_COLS_WIDTH));
+  let graphWidth = $derived(columns.graphWidth);
+  let horizontalScroll = $derived(columns.horizontalScroll);
+  let contentWidth = $derived(columns.contentWidth);
 
-  // Switch to horizontal scrolling only once the graph is wide enough that the
-  // message would otherwise be squeezed below its minimum (i.e. exactly when we'd
-  // have started clipping lanes). Below that the graph fits with a usable message
-  // column, so normal mode is kept — avoids a premature scrollbar and empty space
-  // on the right when the content is narrower than the viewport.
-  let horizontalScroll = $derived(naturalGraphWidth > maxGraphWidth);
-
-  // The graph always renders at its full natural width. In normal mode that fits
-  // (we only switch to scroll mode once it would exceed maxGraphWidth), so the graph
-  // looks identical either way — only the message column and scrolling differ.
-  let graphWidth = $derived(naturalGraphWidth);
-
-  // Explicit row/header width in scroll mode so the container shows a horizontal
-  // scrollbar. Never narrower than the viewport, so rows always fill the width and
-  // the pinned meta stays flush right. 0 means "let the normal flex/100% layout decide".
-  let contentWidth = $derived(
-    horizontalScroll ? Math.max(graphWidth + MIN_MESSAGE_WIDTH + RIGHT_COLS_WIDTH, viewportWidth) : 0
-  );
-
-  let startIndex = $derived(Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_ROWS));
-  let endIndex = $derived(
-    Math.min(
-      displayCommits.length,
-      Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + BUFFER_ROWS
-    )
-  );
+  let rowRange = $derived(visibleRowRange(scrollTop, viewportHeight, ROW_HEIGHT, displayCommits.length));
+  let startIndex = $derived(rowRange.start);
+  let endIndex = $derived(rowRange.end);
 
   let visibleCommits = $derived(
     displayCommits.slice(startIndex, endIndex).map((commit, i) => ({
@@ -837,27 +801,14 @@
     // CommitDetails, which is the listener for the compare/section responses.
     // Opening it via "View Changes" re-runs this effect and (re)loads the data.
     if (!uiStore.multiSelectArmed || !uiStore.showBottomPanel) { lastCompareKey = ''; return; }
-    const sel = uiStore.selectedCommitHashes;
-    if (sel.length < 2) { lastCompareKey = ''; return; }
-    // Order by display order (newest first).
-    const idx = new Map(displayCommits.map((c, i) => [c.hash, i]));
-    const ordered = [...sel].sort((a, b) => (idx.get(a) ?? 0) - (idx.get(b) ?? 0));
-    const key = ordered.join(',');
-    if (key === lastCompareKey) return;
-    lastCompareKey = key;
+    const req = compareRequest(uiStore.selectedCommitHashes, displayCommits);
+    if (!req) { lastCompareKey = ''; return; }
+    if (req.key === lastCompareKey) return;
+    lastCompareKey = req.key;
     uiStore.comparing = true;
     uiStore.selectedCommitHash = null;
-    if (ordered.length === 2) {
-      const ref2 = ordered[0];                 // newer
-      const ref1 = ordered[1];                 // older
-      uiStore.compareRef1 = ref1; uiStore.compareRef2 = ref2;
-      vscode.postMessage({ type: 'compareCommits', payload: { ref1, ref2 } });
-    } else {
-      const head = ordered[0];
-      const oldest = ordered[ordered.length - 1];
-      uiStore.compareRef1 = `${oldest}^`; uiStore.compareRef2 = head;
-      vscode.postMessage({ type: 'getMultiCommitFiles', payload: { hashes: ordered } });
-    }
+    uiStore.compareRef1 = req.ref1; uiStore.compareRef2 = req.ref2;
+    vscode.postMessage(req.message);
   });
 
   // ←/→ fold and unfold the selected merge (#95), like a tree view.

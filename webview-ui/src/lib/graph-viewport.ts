@@ -84,3 +84,44 @@ export function visibleLinks(links: readonly GraphLinkData[], sorted: boolean, s
   }
   return out;
 }
+
+/** Rows rendered above and below the viewport, so lines stay drawn while scrolling. */
+export const BUFFER_ROWS = 20;
+
+/** The row range [start, end) to render for a scroll position. */
+export function visibleRowRange(scrollTop: number, viewportHeight: number, rowHeight: number, rowCount: number): { start: number; end: number } {
+  return {
+    start: Math.max(0, Math.floor(scrollTop / rowHeight) - BUFFER_ROWS),
+    end: Math.min(rowCount, Math.ceil((scrollTop + viewportHeight) / rowHeight) + BUFFER_ROWS),
+  };
+}
+
+/** Graph x units (lanes) to pixels. */
+export const X_SCALE = 1.05;
+/** Width always kept for the commit message column. */
+export const MIN_MESSAGE_WIDTH = 120;
+
+export interface GraphColumns {
+  /** The graph's full width, every lane included. */
+  graphWidth: number;
+  /** True once the graph would squeeze the message below its minimum: rows
+   *  then scroll sideways instead of clipping lanes (huge repos). */
+  horizontalScroll: boolean;
+  /** Row width while scrolling sideways, never narrower than the viewport;
+   *  0 lets the normal layout decide. */
+  contentWidth: number;
+}
+
+/** Lay out the graph column against the message and the right-hand columns. */
+export function graphColumns(leftMargins: readonly number[], viewportWidth: number, rightColsWidth: number): GraphColumns {
+  let maxMargin = 0;
+  for (const m of leftMargins) if (m > maxMargin) maxMargin = m;
+  const graphWidth = leftMargins.length === 0 ? 30 : Math.ceil(maxMargin * X_SCALE) + 4;
+  const maxGraphWidth = Math.max(120, viewportWidth - rightColsWidth - MIN_MESSAGE_WIDTH);
+  const horizontalScroll = graphWidth > maxGraphWidth;
+  return {
+    graphWidth,
+    horizontalScroll,
+    contentWidth: horizontalScroll ? Math.max(graphWidth + MIN_MESSAGE_WIDTH + rightColsWidth, viewportWidth) : 0,
+  };
+}
