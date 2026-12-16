@@ -434,6 +434,21 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(leftRef).not.toContain('~1');
   });
 
+  it('openDiff reads a renamed file\'s left side from its old path', async () => {
+    const vscode = await import('vscode');
+    H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');
+    H.git.fileExistsAtRef.mockResolvedValue(true);
+
+    await dispatch({ type: 'openDiff', payload: { file: 'new.md', oldPath: 'old.md', commitHash: '2222222' } });
+
+    expect(H.git.fileExistsAtRef).toHaveBeenCalledWith('1111111111111111111111111111111111111111', 'old.md');
+    expect(H.git.fileExistsAtRef).toHaveBeenCalledWith('2222222', 'new.md');
+    const diffCall = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
+      .find(c => c[0] === 'vscode.diff')!;
+    expect((diffCall[1] as { fsPath: string }).fsPath).toContain('old.md');
+    expect((diffCall[2] as { fsPath: string }).fsPath).toContain('new.md');
+  });
+
   it('openDiff checks both sides of a commit diff at once', async () => {
     H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');
     const pending: Array<() => void> = [];

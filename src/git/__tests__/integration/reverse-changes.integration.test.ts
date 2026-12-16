@@ -312,3 +312,40 @@ describe('GitService integration — reverseCommitChanges with no-trailing-newli
     expect(readBytes('f')).toBe('a\nb\n');
   });
 });
+
+describe('GitService integration — a renamed file', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+  let hash: string;
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    svc = new GitService(repo.path);
+    commit(repo.path, 'base', { 'old.txt': BASE_F });
+    runGit(repo.path, ['mv', 'old.txt', 'new.txt']);
+    // A rename that also edits two lines far apart: two hunks.
+    hash = commit(repo.path, 'rename', { 'new.txt': CHANGED_F });
+  });
+  afterEach(() => repo.cleanup());
+
+  it('shows the rename with only its edits when given the old path', async () => {
+    const diff = (await svc.showCommitDiff(hash, 'new.txt', 'old.txt'))[0];
+    expect(diff.file).toBe('new.txt');
+    expect(diff.oldFile).toBe('old.txt');
+    expect(diff.hunks.length).toBe(2);
+  });
+
+  it('undoes the whole change: the file moves back with its old content', async () => {
+    await svc.reverseCommitChanges(hash, 'new.txt', undefined, 'old.txt');
+    expect(existsSync(join(repo.path, 'new.txt'))).toBe(false);
+    expect(read(repo, 'old.txt')).toBe(BASE_F);
+  });
+
+  it('undoes one hunk in place, keeping the new name and the other hunk', async () => {
+    await svc.reverseCommitChanges(hash, 'new.txt', { hunkIndex: 0 }, 'old.txt');
+    expect(existsSync(join(repo.path, 'old.txt'))).toBe(false);
+    const result = read(repo, 'new.txt');
+    expect(result).toContain('\nbeta\n');
+    expect(result).toContain('\nxi2\n');
+  });
+});

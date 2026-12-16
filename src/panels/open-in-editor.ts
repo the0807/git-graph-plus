@@ -22,6 +22,13 @@ async function toGitDiffUri(git: EditorHost['gitService'], fullPath: string, fil
   return toGitUri(fullPath, usableRef);
 }
 
+/** The path a diff's left (older) side reads: a renamed file's old path,
+ *  where the file lived before the change, else the file itself. */
+function oldSide(host: EditorHost, file: string, oldPath: string | undefined, op: string): { file: string; fullPath: string } {
+  if (!oldPath || oldPath === file) return { file, fullPath: host.resolveRepoRelativePath(file, op) };
+  return { file: oldPath, fullPath: host.resolveRepoRelativePath(oldPath, op) };
+}
+
 /** The working-tree file URI, or an empty `git:` URI when the file is gone
  *  from disk (e.g. an unstaged deletion) so the diff renders it as removed. */
 async function workingTreeDiffUri(git: EditorHost['gitService'], fullPath: string): Promise<vscode.Uri> {
@@ -72,6 +79,7 @@ export async function openDiffInEditor(
   file: string,
   staged?: boolean,
   commitHash?: string,
+  oldPath?: string,
 ): Promise<void> {
   // Validate that the webview-supplied path stays inside the repo before
   // we feed it to vscode.diff / build URIs. resolveRepoRelativePath throws
@@ -81,8 +89,9 @@ export async function openDiffInEditor(
   if (commitHash) {
     // Commit diff: parent vs commit. Resolve the parent to a full SHA — the
     // `<sha>~1` shorthand isn't understood by markdown-diff tooling (#51).
+    const left = oldSide(host, file, oldPath, 'openDiff');
     const [leftUri, rightUri, label] = await Promise.all([
-      host.gitService.resolveDiffBaseRef(commitHash).then(parentRef => toGitDiffUri(host.gitService, fullPath, file, parentRef)),
+      host.gitService.resolveDiffBaseRef(commitHash).then(parentRef => toGitDiffUri(host.gitService, left.fullPath, left.file, parentRef)),
       toGitDiffUri(host.gitService, fullPath, file, commitHash),
       host.abbrev(commitHash),
     ]);
@@ -104,22 +113,23 @@ export async function openDiffInEditor(
   }
 }
 
-export async function openCompareDiffInEditor(host: EditorHost, file: string, ref1: string, ref2: string): Promise<void> {
+export async function openCompareDiffInEditor(host: EditorHost, file: string, ref1: string, ref2: string, oldPath?: string): Promise<void> {
   // Same validation as openDiffInEditor — the path must stay inside the repo
   // before being embedded in the diff editor and the content-provider URI.
   const fullPath = host.resolveRepoRelativePath(file, 'openCompareDiff');
+  const left = oldSide(host, file, oldPath, 'openCompareDiff');
   // ref1 = 'working' means compare ref2 against working tree
   if (ref1 === 'working' || ref2 === 'working') {
     const commitRef = ref1 === 'working' ? ref2 : ref1;
     const [commitUri, workingUri, label] = await Promise.all([
-      toGitDiffUri(host.gitService, fullPath, file, commitRef),
+      toGitDiffUri(host.gitService, left.fullPath, left.file, commitRef),
       workingTreeDiffUri(host.gitService, fullPath),
       host.abbrev(commitRef),
     ]);
     await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, `${file} (${label} ↔ Working Tree)`);
   } else {
     const [leftUri, rightUri, label1, label2] = await Promise.all([
-      toGitDiffUri(host.gitService, fullPath, file, ref1),
+      toGitDiffUri(host.gitService, left.fullPath, left.file, ref1),
       toGitDiffUri(host.gitService, fullPath, file, ref2),
       host.abbrev(ref1),
       host.abbrev(ref2),

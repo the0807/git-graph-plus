@@ -488,15 +488,19 @@ export class GitDiff {
     hash: string,
     file: string,
     selection?: { hunkIndex?: number; lineIndices?: number[] },
+    oldPath?: string,
   ): Promise<void> {
     this.git.assertSafeRef(hash, 'apply');
     this.git.assertSafePath(file, 'apply');
+    // A renamed file needs both paths, or git reads it as wholly added and
+    // the reverse deletes it (see showCommitDiff).
+    const paths = oldPath && oldPath !== file ? [oldPath, file] : [file];
 
     // Read the diff as latin1 (one char per byte) and send it back the same way,
     // so the patch git applies is byte-identical to the file's real content
     // whatever its encoding (UTF-8, EUC-KR, ...). The hunk/line selection only
     // looks at diff structure, which is ASCII.
-    const { raw } = await this.commitFileDiff(hash, [file], 'binary');
+    const { raw } = await this.commitFileDiff(hash, paths, 'binary');
     if (!raw.trim()) {
       throw new GitError(`No changes to reverse for ${file} in ${await this.git.shortHash(hash)}`, null, []);
     }

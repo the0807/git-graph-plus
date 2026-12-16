@@ -144,6 +144,31 @@ function normalizeWholeFileHeader(header: string[], oldCount: number, newCount: 
 }
 
 /**
+ * A rename or copy header turned into a plain modification of the new path.
+ * Reversing one hunk of a renamed file undoes that hunk where the file is now;
+ * with the rename lines kept, `git apply --reverse` would also move the file
+ * back to its old path. The new path is read from the `+++` line, keeping
+ * git's quoting.
+ */
+function inPlaceHeader(header: string[]): string[] {
+  if (!header.some((l) => /^(rename|copy) from /.test(l))) { return header; }
+  const plus = header.find((l) => l.startsWith('+++ '));
+  if (!plus) { return header; }
+  const target = plus.slice('+++ '.length);
+  const quoted = target.startsWith('"');
+  const newPath = quoted ? target.slice('"b/'.length, -1) : target.slice('b/'.length);
+  const side = (prefix: string) => (quoted ? `"${prefix}/${newPath}"` : `${prefix}/${newPath}`);
+  const out: string[] = [];
+  for (const line of header) {
+    if (/^(similarity index|dissimilarity index|rename from|rename to|copy from|copy to) /.test(line)) { continue; }
+    if (line.startsWith('diff --git ')) { out.push(`diff --git ${side('a')} ${side('b')}`); continue; }
+    if (line.startsWith('--- ')) { out.push(`--- ${side('a')}`); continue; }
+    out.push(line);
+  }
+  return out;
+}
+
+/**
  * Build a patch containing a single hunk from `rawFileDiff`, optionally narrowed
  * to a subset of that hunk's changed lines. The result is meant to be applied
  * with `git apply --reverse` to undo those changes in the working tree.
@@ -310,6 +335,6 @@ export function buildReversePatch(rawFileDiff: string, hunkIndex: number, lineIn
   }
 
   const headerLine = rewriteHunkHeader(hunk.headerLine, oldCount, newCount);
-  const finalHeader = normalizeWholeFileHeader(header, oldCount, newCount);
+  const finalHeader = normalizeWholeFileHeader(inPlaceHeader(header), oldCount, newCount);
   return [...finalHeader, headerLine, ...body].join('\n') + '\n';
 }

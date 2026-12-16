@@ -27,7 +27,7 @@ export const detailsHandlers = {
 
   getFileDiff: async (ctx, message) => {
     const ticket = ctx.sequences.fileDiff.issue();
-    const diffs = await ctx.gitService.showCommitDiff(message.payload.hash, message.payload.file);
+    const diffs = await ctx.gitService.showCommitDiff(message.payload.hash, message.payload.file, message.payload.oldPath);
     if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     ctx.post({
       type: 'fileDiffData',
@@ -69,13 +69,14 @@ export const detailsHandlers = {
 
   openDiff: async (ctx, message) => {
     if (message.payload.ref1 && message.payload.ref2) {
-      await openCompareDiffInEditor(ctx, message.payload.file, message.payload.ref1, message.payload.ref2);
+      await openCompareDiffInEditor(ctx, message.payload.file, message.payload.ref1, message.payload.ref2, message.payload.oldPath);
     } else {
       await openDiffInEditor(
         ctx,
         message.payload.file,
         message.payload.staged ?? false,
         message.payload.commitHash,
+        message.payload.oldPath,
       );
     }
   },
@@ -173,8 +174,8 @@ export const detailsHandlers = {
   },
 
   reverseCommitChanges: async (ctx, message) => {
-    const { commit, file, hunkIndex, lineIndices } = message.payload;
-    await ctx.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices });
+    const { commit, file, oldPath, hunkIndex, lineIndices } = message.payload;
+    await ctx.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices }, oldPath);
     ctx.postOperationComplete('reverseCommitChanges');
     void vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
     await ctx.refreshAll();

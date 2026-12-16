@@ -25,7 +25,7 @@ function commit(over: Partial<Commit> = {}): Commit {
   };
 }
 
-function deliverCommitDiff(hash: string, files: Array<{ path: string; status: string }>) {
+function deliverCommitDiff(hash: string, files: Array<{ path: string; status: string; oldPath?: string }>) {
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'commitDiffData', payload: { hash, files } },
   }));
@@ -587,6 +587,24 @@ describe('CommitDetails — file tree & diff', () => {
     );
     expect(req).toBeDefined();
     expect((req!.data as { payload: { file: string } }).payload.file).toBe('a.ts');
+  });
+
+  it('sends a renamed file\'s old path with its diff and editor requests', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'new.ts', status: 'R', oldPath: 'old.ts' }]);
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+      .find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await waitFor(() => container.querySelector('.file-item'));
+    globalThis.__postedMessages = [];
+    const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    await fireEvent.click(fileBtn);
+    await fireEvent.dblClick(fileBtn);
+    const payloadOf = (type: string) => (globalThis.__postedMessages.find(
+      (m) => (m.data as { type?: string }).type === type,
+    )?.data as { payload: { file: string; oldPath?: string } } | undefined)?.payload;
+    expect(payloadOf('getFileDiff')).toMatchObject({ file: 'new.ts', oldPath: 'old.ts' });
+    expect(payloadOf('openDiff')).toMatchObject({ file: 'new.ts', oldPath: 'old.ts' });
   });
 
   it('right-clicking a file outlines it (context-active) until the menu closes', async () => {

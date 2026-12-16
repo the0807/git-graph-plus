@@ -111,7 +111,14 @@
   // Single entry point for every reverse action. Omitting hunkIndex reverses the
   // whole file; omitting lineIndices reverses the whole hunk (see patch-builder).
   function postReverse(commit: string, file: string, hunkIndex?: number, lineIndices?: number[]) {
-    vscode.postMessage({ type: 'reverseCommitChanges', payload: { commit, file, hunkIndex, lineIndices } });
+    vscode.postMessage({ type: 'reverseCommitChanges', payload: { commit, file, oldPath: oldPathOf(file), hunkIndex, lineIndices } });
+  }
+
+  /** A renamed file's path before the change. git pairs the two sides as a
+   *  rename only when it is given both paths; with the new one alone the file
+   *  reads as wholly added. */
+  function oldPathOf(file: string): string | undefined {
+    return files.find(f => f.path === file)?.oldPath;
   }
 
   // Right-click on a diff line (committed view). FileDiffView hands us the
@@ -298,7 +305,7 @@
     if (selectedFile && activeHash && activeHash !== 'UNCOMMITTED') {
       // Check if we already have the diff
       if (!diffs.some(d => d.file === selectedFile)) {
-         vscode.postMessage({ type: 'getFileDiff', payload: { hash: activeHash, file: selectedFile } });
+         vscode.postMessage({ type: 'getFileDiff', payload: { hash: activeHash, file: selectedFile, oldPath: oldPathOf(selectedFile) } });
       }
     }
   });
@@ -311,8 +318,7 @@
     const ref1 = uiStore.compareRef1;
     if (!file || commit || !uiStore.comparing || !ref1 || multiFileCommits) return;
     if (diffs.some(d => d.file === file)) return;
-    const oldPath = files.find(f => f.path === file)?.oldPath;
-    vscode.postMessage({ type: 'getCompareFileDiff', payload: { ref1, ref2: uiStore.compareRef2, file, oldPath } });
+    vscode.postMessage({ type: 'getCompareFileDiff', payload: { ref1, ref2: uiStore.compareRef2, file, oldPath: oldPathOf(file) } });
   });
 
   // A 3+ commit selection reads an opened file's per-commit diffs on demand.
@@ -666,12 +672,13 @@
   /** Open a changed file's diff in the editor, for whatever this view shows:
    *  a commit, a comparison of two refs, a ref against the working tree. */
   function openFileDiff(path: string) {
+    const oldPath = oldPathOf(path);
     if (commit) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, commitHash: commit.hash } });
+      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, commitHash: commit.hash } });
     } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
+      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
     } else if (uiStore.comparing && uiStore.compareRef1) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, ref1: uiStore.compareRef1, ref2: 'working' } });
+      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: 'working' } });
     } else {
       vscode.postMessage({ type: 'openDiff', payload: { file: path } });
     }

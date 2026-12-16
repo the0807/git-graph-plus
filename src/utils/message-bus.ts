@@ -27,7 +27,7 @@ export type WebviewMessage =
   | { type: 'predictCherryPickConflicts'; payload: { commits: string[]; requestId?: string } }
   | { type: 'checkout'; payload: { ref: string; pullAfter?: boolean; localChanges?: LocalChangesChoice } }
   | { type: 'getCommitDiff'; payload: { hash: string } }
-  | { type: 'getFileDiff'; payload: { hash: string; file: string } }
+  | { type: 'getFileDiff'; payload: { hash: string; file: string; oldPath?: string } }
   | { type: 'getGrammar'; payload: { requestId: string; languageId: string } }
   | { type: 'getCommitData'; payload: { hash: string } }
   | { type: 'getCommitSignature'; payload: { hash: string } }
@@ -60,13 +60,13 @@ export type WebviewMessage =
   | { type: 'commitFixup'; payload: { commit: string } }
   | { type: 'commitSquash'; payload: { commit: string } }
   | { type: 'commitAmendFixup'; payload: { commit: string; message: string } }
-  | { type: 'reverseCommitChanges'; payload: { commit: string; file: string; hunkIndex?: number; lineIndices?: number[] } }
+  | { type: 'reverseCommitChanges'; payload: { commit: string; file: string; oldPath?: string; hunkIndex?: number; lineIndices?: number[] } }
   | { type: 'dragRebase'; payload: { source: string; target: string; localChanges?: LocalChangesChoice } }
   | { type: 'dragMerge'; payload: { source: string; target: string; localChanges?: LocalChangesChoice } }
   | { type: 'addRemote'; payload: { name: string; url: string } }
   | { type: 'removeRemote'; payload: { name: string } }
   | { type: 'setRemoteUrl'; payload: { name: string; url: string } }
-  | { type: 'openDiff'; payload: { file: string; commitHash?: string; ref1?: string; ref2?: string; staged?: boolean } }
+  | { type: 'openDiff'; payload: { file: string; oldPath?: string; commitHash?: string; ref1?: string; ref2?: string; staged?: boolean } }
   | { type: 'openExternalDiff'; payload: { hash: string; file: string } }
   | { type: 'openFile'; payload: { file: string; ref?: string } }
   | { type: 'revealInExplorer'; payload: { file: string } }
