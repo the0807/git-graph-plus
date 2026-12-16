@@ -40,7 +40,7 @@
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
   import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../../lib/checkout-flow';
-  import { isWorktreeRef, refBadgeColor, refLabel } from '../../lib/ref-badge';
+  import { isWorktreeRef, refBadgeColor, refLabel, graphRefBadges } from '../../lib/ref-badge';
 
 
   interface Props {
@@ -979,45 +979,17 @@
               {:else if currentBranchRemoteAhead.has(commit.hash)}
                 <span class="remote-dot" use:tooltip={t('graph.remoteOnly')}></span>
               {/if}
-              {#each commit.refs.filter(r => {
-                  if (r.type === 'working-dir') return false;
-                  if (r.type === 'remote-branch') {
-                    if (r.name === 'HEAD') return false;
-                    if (remoteFilter.length > 0 && !remoteFilter.includes(r.remote ?? '')) return false;
-                    // Tracked remote branches are shown as cloud-only badges alongside the local badge.
-                    // Skip this optimization when local badges are hidden — show the full remote badge instead.
-                    if (remoteFilter.length === 0 || remoteFilter.includes('local')) {
-                      const localRefs = commit.refs.filter(lr => lr.type === 'branch' || lr.type === 'head');
-                      for (const lr of localRefs) {
-                        const localInfo = localBranchMap.get(lr.name);
-                        if (localInfo?.upstream === `${r.remote}/${r.name}`) return false;
-                      }
-                    }
-                  }
-                  if ((r.type === 'branch' || r.type === 'head') && remoteFilter.length > 0 && !remoteFilter.includes('local')) {
-                    return false;
-                  }
-                  return true;
-                }).sort((a, b) => {
-                  const order = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4, 'working-dir': 5 };
-                  return (order[a.type] ?? 4) - (order[b.type] ?? 4);
-                }) as ref}
-                  {@const hasRemote = (ref.type === 'branch' || ref.type === 'head') && (() => {
-                    const localInfo = localBranchMap.get(ref.name);
-                    if (!localInfo?.upstream) return false;
-                    return commit.refs.some(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === localInfo.upstream);
-                  })()}
-                  {@const trackedUpstream = (ref.type === 'branch' || ref.type === 'head') ? (localBranchMap.get(ref.name)?.upstream ?? null) : null}
+              {#each graphRefBadges(commit.refs, remoteFilter, name => localBranchMap.get(name)?.upstream) as { ref, cloudUpstream }}
                   {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
                   {@const badgeColor = refBadgeColor(ref, isWtBranch, nodeColor)}
-                  {@const showCloudOnly = hasRemote && trackedUpstream && (remoteFilter.length === 0 || (remoteFilter.includes('local') && remoteFilter.includes(commit.refs.find(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === trackedUpstream)?.remote ?? '')))}
+                  {@const showCloudOnly = cloudUpstream !== null}
                   {#if showCloudOnly}
                     <span
                       class="ref-badge badge-cloud-only"
                       style="--badge-color: {badgeColor};"
                       class:badge-head={ref.type === 'head'}
                       class:badge-fixed={isWtBranch}
-                      use:tooltip={trackedUpstream ?? ''}
+                      use:tooltip={cloudUpstream ?? ''}
                       onclick={(e) => handleRefBadgeClick(e, ref)}
                       ondblclick={(e) => {
                         e.stopPropagation();

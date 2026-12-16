@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { REF_COLORS, detailRefs, isWorktreeRef, refBadgeColor, refLabel } from '../ref-badge';
+import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refLabel } from '../ref-badge';
 import type { Ref } from '../types';
 
 const ref = (type: Ref['type'], name: string, remote?: string): Ref => ({ type, name, remote });
@@ -42,5 +42,41 @@ describe('detailRefs', () => {
       ref('stash', 'stash@{0}'), ref('branch', 'b'), ref('branch', 'a'), ref('head', 'c'), ref('working-dir', ''),
     ];
     expect(detailRefs(refs).map(refLabel)).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
+  });
+});
+
+describe('graphRefBadges', () => {
+  const local: Ref = { type: 'branch', name: 'main' };
+  const head: Ref = { type: 'head', name: 'dev' };
+  const tracked: Ref = { type: 'remote-branch', name: 'main', remote: 'origin' };
+  const other: Ref = { type: 'remote-branch', name: 'main', remote: 'fork' };
+  const tag: Ref = { type: 'tag', name: 'v1' };
+  const upstreams: Record<string, string> = { main: 'origin/main' };
+  const upstreamOf = (name: string) => upstreams[name];
+  const badges = (refs: Ref[], filter: string[]) =>
+    graphRefBadges(refs, filter, upstreamOf).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
+
+  it('orders HEAD, branches, remote branches, tags and drops the working dir and <remote>/HEAD', () => {
+    const refs: Ref[] = [
+      tag, other, { type: 'working-dir', name: 'wd' }, { type: 'remote-branch', name: 'HEAD', remote: 'origin' }, local, head,
+    ];
+    expect(badges(refs, [])).toEqual(['dev', 'main', 'fork/main', 'v1']);
+  });
+
+  it('turns the tracked remote branch on the same commit into a cloud mark', () => {
+    expect(badges([local, tracked, other], [])).toEqual(['main (origin/main)', 'fork/main']);
+  });
+
+  it('keeps a full remote badge when the upstream is on another commit', () => {
+    expect(badges([local, other], [])).toEqual(['main', 'fork/main']);
+  });
+
+  it('shows the cloud mark only when the upstream remote is in the source filter', () => {
+    expect(badges([local, tracked], ['local', 'origin'])).toEqual(['main (origin/main)']);
+    expect(badges([local, tracked], ['local'])).toEqual(['main']);
+  });
+
+  it('hides local badges, and shows the remote one in full, when local is filtered out', () => {
+    expect(badges([local, tracked, tag], ['origin'])).toEqual(['origin/main', 'v1']);
   });
 });

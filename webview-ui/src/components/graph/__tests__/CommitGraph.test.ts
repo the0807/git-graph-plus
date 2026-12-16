@@ -1465,6 +1465,26 @@ describe('CommitGraph avatars', () => {
   });
 });
 
+describe('CommitGraph ref badges', () => {
+  afterEach(() => { branchStore.branches = []; });
+
+  it("draws a tracked upstream on the same commit as the local badge's cloud mark", async () => {
+    const tip = makeCommit('h1', 'first');
+    tip.refs = [
+      { type: 'remote-branch', name: 'main', remote: 'origin' },
+      { type: 'branch', name: 'main' },
+      { type: 'tag', name: 'v1' },
+    ];
+    commitStore.setData(makeGraphData([tip]));
+    branchStore.branches = [{ name: 'main', current: false, upstream: 'origin/main', ahead: 0, behind: 0, hash: 'h1' }];
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const labels = Array.from(container.querySelectorAll('.ref-badge:not(.badge-cloud-only)')).map(b => b.textContent?.trim());
+    expect(labels).toEqual(['main', 'v1']);
+    expect(container.querySelectorAll('.badge-cloud-only')).toHaveLength(1);
+  });
+});
+
 describe('CommitGraph ref badge clicks (#117)', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 220));
 
