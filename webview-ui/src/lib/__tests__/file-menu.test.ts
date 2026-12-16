@@ -1,0 +1,126 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { buildCommitFileMenu, buildUncommittedFileMenu, type CommitFileMenuContext } from '../file-menu';
+import { modalStore } from '../stores/modals.svelte';
+import { uiStore } from '../stores/ui.svelte';
+import type { Commit } from '../types';
+import type { MenuItem } from '../../components/common/ContextMenu.svelte';
+
+const person = { name: 'a', email: 'a@x', date: '' };
+const COMMIT: Commit = { hash: 'c1', abbreviatedHash: 'c1', author: person, committer: person, subject: 'stash subject', body: '', parents: ['p'], refs: [] };
+
+function ctx(over: Partial<CommitFileMenuContext> = {}): CommitFileMenuContext {
+  return {
+    commit: COMMIT,
+    stashIndex: null,
+    canReverse: false,
+    selectedPaths: new Set(),
+    lfsFiles: new Set(),
+    lfsLocks: new Map(),
+    openDiff: vi.fn(),
+    reverseFile: vi.fn(),
+    ...over,
+  };
+}
+
+const labels = (items: MenuItem[]) => items.filter(i => !i.separator).map(i => i.label);
+function click(items: MenuItem[], label: string) {
+  const found = items.find(i => i.label === label);
+  if (!found) throw new Error(`no "${label}" item`);
+  found.action();
+}
+const posted = () => globalThis.__postedMessages.map(m => m.data);
+
+beforeEach(() => {
+  uiStore.comparing = false;
+  uiStore.compareRef1 = '';
+  uiStore.compareRef2 = '';
+  modalStore.closeStashRestore();
+});
+
+describe('buildCommitFileMenu', () => {
+  it('offers open, diff, patch and path items for a committed file', () => {
+    expect(labels(buildCommitFileMenu('a.ts', ctx()))).toEqual([
+      'Open File', 'Open Changes', 'Open with External Diff Tool',
+      'Create Patch',
+      'Reveal in File Explorer', 'Copy Path', 'Copy Relative Path',
+    ]);
+  });
+
+  it('opens the file at the commit, so a file deleted since still opens (#122)', () => {
+    click(buildCommitFileMenu('a.ts', ctx()), 'Open File');
+    expect(posted()).toContainEqual({ type: 'openFile', payload: { file: 'a.ts', ref: 'c1' } });
+  });
+
+  it('opens the file at the compared ref when comparing, skipping the working tree', () => {
+    uiStore.comparing = true;
+    uiStore.compareRef1 = 'main';
+    uiStore.compareRef2 = 'working';
+    click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'Open File');
+    uiStore.compareRef2 = 'feat';
+    click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'Open File');
+    expect(posted()).toEqual([
+      { type: 'openFile', payload: { file: 'a.ts', ref: 'main' } },
+      { type: 'openFile', payload: { file: 'a.ts', ref: 'feat' } },
+    ]);
+  });
+
+  it('leaves out commit-only items when comparing refs', () => {
+    const items = labels(buildCommitFileMenu('a.ts', ctx({ commit: null, canReverse: true })));
+    expect(items).not.toContain('Open with External Diff Tool');
+    expect(items).not.toContain('Reverse File');
+    expect(items).not.toContain('Create Patch');
+  });
+
+  it('offers Reverse File as a danger item only when reversing is possible', () => {
+    expect(labels(buildCommitFileMenu('a.ts', ctx()))).not.toContain('Reverse File');
+    const reverseFile = vi.fn();
+    const items = buildCommitFileMenu('a.ts', ctx({ canReverse: true, reverseFile }));
+    expect(items.find(i => i.label === 'Reverse File')?.danger).toBe(true);
+    click(items, 'Reverse File');
+    expect(reverseFile).toHaveBeenCalledWith('c1', 'a.ts');
+  });
+
+  it('acts on the whole selection when the file is part of a 2+ file selection', () => {
+    const selectedPaths = new Set(['a.ts', 'b.ts']);
+    const items = buildCommitFileMenu('a.ts', ctx({ selectedPaths }));
+    click(items, 'Create Patch from 2 selected files');
+    expect(posted()).toContainEqual({ type: 'saveCommitPatch', payload: { hash: 'c1', paths: ['a.ts', 'b.ts'] } });
+  });
+
+  it('acts on the file alone when it is outside the selection', () => {
+    const items = buildCommitFileMenu('c.ts', ctx({ selectedPaths: new Set(['a.ts', 'b.ts']) }));
+    click(items, 'Create Patch');
+    expect(posted()).toContainEqual({ type: 'saveCommitPatch', payload: { hash: 'c1', paths: ['c.ts'] } });
+  });
+
+  it('offers restoring from a stash commit', () => {
+    click(buildCommitFileMenu('a.ts', ctx({ stashIndex: 2 })), 'Restore file from stash');
+    expect(modalStore.stashRestore).toMatchObject({ show: true, index: 2, message: 'stash subject', paths: ['a.ts'] });
+  });
+
+  it('offers LFS lock for an unlocked LFS file, and unlock or force unlock for a locked one', () => {
+    expect(labels(buildCommitFileMenu('a.bin', ctx({ lfsFiles: new Set(['a.bin']) })))).toContain('LFS Lock');
+    const locked = buildCommitFileMenu('a.bin', ctx({ lfsFiles: new Set(['a.bin']), lfsLocks: new Map([['a.bin', 'kim']]) }));
+    expect(labels(locked)).toEqual(expect.arrayContaining(['LFS Unlock', 'LFS Force Unlock']));
+    expect(labels(locked)).not.toContain('LFS Lock');
+    click(locked, 'LFS Force Unlock');
+    expect(posted()).toContainEqual({ type: 'lfsUnlock', payload: { file: 'a.bin', force: true } });
+    expect(labels(buildCommitFileMenu('a.ts', ctx()))).not.toContain('LFS Lock');
+  });
+});
+
+describe('buildUncommittedFileMenu', () => {
+  it('offers open, diff and path items', () => {
+    const openDiff = vi.fn();
+    const items = buildUncommittedFileMenu({ path: 'a.ts', status: 'M' }, openDiff);
+    expect(labels(items)).toEqual(['Open File', 'Open Changes', 'Reveal in File Explorer', 'Copy Path', 'Copy Relative Path']);
+    click(items, 'Open Changes');
+    expect(openDiff).toHaveBeenCalled();
+    click(items, 'Copy Relative Path');
+    expect(posted()).toContainEqual({ type: 'copyToClipboard', payload: { text: 'a.ts' } });
+  });
+
+  it('has no diff to open for a nested repo', () => {
+    expect(labels(buildUncommittedFileMenu({ path: 'sub', status: 'N' }, vi.fn()))).not.toContain('Open Changes');
+  });
+});
