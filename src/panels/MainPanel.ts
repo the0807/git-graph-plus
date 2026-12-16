@@ -4,7 +4,6 @@ import { stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict } from '../git/git-error-formatter';
-import { UNCOMMITTED_HASH } from '../git/uncommitted';
 import { configReactions } from './config-reactions';
 import { showAuthFailure } from './auth-failure';
 import { readConflictState } from './conflict-state';
@@ -12,7 +11,7 @@ import { errorMessageOf } from '../utils/error-message';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
-import { windowLog } from '../git/log-window';
+import { swapUncommittedRow, windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
@@ -804,20 +803,18 @@ export class MainPanel {
         // `git log` over the whole loaded window on every save.
         const row = await this.gitService.uncommittedRow();
         if (repoGeneration !== this.repoGeneration || this.rawLog !== raw) return;
-        const old = raw.commits[0]?.hash === UNCOMMITTED_HASH ? raw.commits[0] : null;
-        const real = old ? raw.commits.slice(1) : raw.commits;
-        const commits = row ? [row, ...real] : real;
-        if (old && row) {
+        const swap = swapUncommittedRow(raw.commits, row);
+        if (swap.change === 'row') {
+          const { commits } = swap;
           // The row stays, so the layout does too: send just the row instead
           // of re-laying out and re-posting the whole loaded log on every save.
-          if (old.subject === row.subject && old.body === row.body) return;
           if (this.fullGraphCache?.raw === raw.commits) this.fullGraphCache = { raw: commits, data: this.fullGraphCache.data };
           this.rawLog = { ...raw, commits };
-          this.post({ type: 'uncommittedRow', payload: { row } });
-        } else if (old || row) {
+          this.post({ type: 'uncommittedRow', payload: { row: swap.row } });
+        } else if (swap.change === 'log') {
           this.post({
             type: 'logData',
-            payload: this.buildLogPayload(commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit),
+            payload: this.buildLogPayload(swap.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit),
           });
         }
       } else if (scope === 'status') {

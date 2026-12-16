@@ -21,3 +21,25 @@ export function windowLog(fetched: readonly Commit[], limit: number): { commits:
   const commits = kept.filter(c => c.hash === UNCOMMITTED_HASH || !isPinnedRow(c) || keptReal.has(c.parents[0]));
   return { commits, hasMore: real > limit };
 }
+
+/**
+ * A loaded log with its Uncommitted row replaced by `row` (null: none). A
+ * working-tree edit can't move any commit or ref, only this row, so a save
+ * swaps it in instead of re-running `git log` over the loaded window.
+ * `change` says what the webview needs: nothing, just the new row (same
+ * layout), or the whole log (the row appeared or went away).
+ */
+export function swapUncommittedRow(
+  commits: Commit[],
+  row: Commit | null,
+): { change: 'none' } | { change: 'row'; commits: Commit[]; row: Commit } | { change: 'log'; commits: Commit[] } {
+  const old = commits[0]?.hash === UNCOMMITTED_HASH ? commits[0] : null;
+  if (!old && !row) return { change: 'none' };
+  const real = old ? commits.slice(1) : commits;
+  if (old && row) {
+    return old.subject === row.subject && old.body === row.body
+      ? { change: 'none' }
+      : { change: 'row', commits: [row, ...real], row };
+  }
+  return { change: 'log', commits: row ? [row, ...real] : real };
+}
