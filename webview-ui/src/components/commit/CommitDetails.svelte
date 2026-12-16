@@ -382,7 +382,10 @@
           }
         }
       }
-      if (msg.type === 'fullRefresh') {
+      // A working-tree or index change (a save, a `git add` in Source Control)
+      // refreshes only the graph's uncommitted row and sends no fullRefresh,
+      // so follow the watcher's status events too.
+      if (msg.type === 'fullRefresh' || (msg.type === 'repoChanged' && msg.payload.what === 'status')) {
         if (activeHash === 'UNCOMMITTED') {
           uncommittedDiffCache = new Map();
           vscode.postMessage({ type: 'getUncommittedDiff' });

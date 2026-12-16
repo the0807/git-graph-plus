@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import CommitDetails, { statusColor } from '../CommitDetails.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -1600,6 +1601,20 @@ describe('CommitDetails — fullRefresh while UNCOMMITTED', () => {
         (m) => (m.data as { type?: string }).type === 'getUncommittedDiff'
       )).toBe(true);
     });
+  });
+
+  // A save or `git add` only swaps the graph's uncommitted row: no fullRefresh comes.
+  it('re-requests on a working-tree change, but not on a ref change', async () => {
+    render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    const requested = () => globalThis.__postedMessages.some(
+      (m) => (m.data as { type?: string }).type === 'getUncommittedDiff'
+    );
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'refs' } } }));
+    await tick();
+    expect(requested()).toBe(false);
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
+    await waitFor(() => expect(requested()).toBe(true));
   });
 });
 
