@@ -5,6 +5,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
+  import { deleteRemoteBranchTarget } from '../../../../src/git/upstream-ref';
 
   interface Props {
     branchName: string;
@@ -18,17 +19,9 @@
   let deleteBtn: HTMLButtonElement | undefined = $state();
 
   const linkedWorktree = $derived(branchStore.worktrees.find(w => !w.isMain && w.branch === branchName));
-  const hasRemote = $derived((() => {
-    const localInfo = branchStore.branches.find(b => !b.remote && b.name === branchName);
-    if (localInfo?.upstream) {
-      // Check if the upstream remote branch actually exists in the branch list
-      return branchStore.branches.some(b => b.remote && b.name === localInfo.upstream);
-    }
-    // Fallback: check if any remote has a branch with this exact name
-    return branchStore.remotes.some(r =>
-      branchStore.branches.some(b => b.remote && b.name === `${r.name}/${branchName}`)
-    );
-  })());
+  // The same lookup the host deletes with, so the option is offered exactly
+  // when there is a remote branch it will remove.
+  const hasRemote = $derived(deleteRemoteBranchTarget(branchName, branchStore.branches, branchStore.remotes.map(r => r.name)) !== null);
 
   onMount(() => { deleteBtn?.focus(); });
 </script>

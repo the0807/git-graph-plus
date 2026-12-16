@@ -20,6 +20,7 @@
   "rebasedBranchOnto": "已将 {0} rebase 到 {1}",
   "mergedBranchInto": "已将 {0} merge 到 {1}",
   "pushAfterMergeFailed": "Merge 成功，但后续 push 失败：{0}",
+  "deleteRemoteAfterDeleteFailed": "已删除分支 '{0}'，但删除其远程分支失败：{1}",
   "deleteSourceAfterMergeFailed": "Merge 成功，但删除 '{0}' 失败：{1}",
   "fastForwarded": "已将 '{0}' fast-forward 至 '{1}'",
   "fetched": "Fetch 完成",

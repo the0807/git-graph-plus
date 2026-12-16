@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { splitUpstreamRef } from '../../git/upstream-ref';
+import { deleteRemoteBranchTarget } from '../../git/upstream-ref';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
@@ -85,23 +85,20 @@ export const branchesHandlers = {
       const worktreePath = ctx.assertSafeArgPath(message.payload.worktreePath, 'deleteBranch');
       await ctx.gitService.worktreeRemove(worktreePath, true);
     }
-    // Read the upstream before the local branch (and its config) is gone:
-    // looked up afterwards it was never found, so the remote delete always
-    // fell back to a same-named branch on the default remote.
-    const upstream = message.payload.deleteRemote
-      ? await Promise.all([ctx.gitService.branches(), ctx.gitService.remotes()]).then(([branches, remotes]) => {
-        const up = branches.find(b => !b.remote && b.name === message.payload.name)?.upstream;
-        return up ? splitUpstreamRef(up, remotes.map(r => r.name)) : null;
-      })
+    // Resolve the remote branch before the local branch (and its upstream
+    // config) is gone: looked up afterwards it would never be found.
+    const target = message.payload.deleteRemote
+      ? await Promise.all([ctx.gitService.branches(), ctx.gitService.remotes()])
+        .then(([branches, remotes]) => deleteRemoteBranchTarget(message.payload.name, branches, remotes.map(r => r.name)))
       : null;
     await ctx.gitService.deleteBranch(message.payload.name, message.payload.force);
-    // Delete remote branch if requested
-    if (message.payload.deleteRemote) {
-      if (upstream) {
-        await ctx.gitService.deleteRemoteBranch(upstream.branch, upstream.remote);
-      } else {
-        // Fallback: try origin
-        try { await ctx.gitService.deleteRemoteBranch(message.payload.name); } catch { /* ignore */ }
+    // Non-fatal: the local branch is already gone, so report the remote
+    // failure separately instead of failing the whole delete.
+    if (target) {
+      try {
+        await ctx.gitService.deleteRemoteBranch(target.branch, target.remote);
+      } catch (err) {
+        ctx.post({ type: 'error', payload: { message: t('deleteRemoteAfterDeleteFailed', message.payload.name, errorMessageOf(err)) } });
       }
     }
     ctx.postOperationComplete('deleteBranch');

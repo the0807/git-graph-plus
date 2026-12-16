@@ -20,6 +20,7 @@
   "rebasedBranchOnto": "{0}을(를) {1} 위로 rebase 했습니다",
   "mergedBranchInto": "{0}을(를) {1}에 merge 했습니다",
   "pushAfterMergeFailed": "Merge는 성공했지만 이후 push에 실패했습니다: {0}",
+  "deleteRemoteAfterDeleteFailed": "브랜치 '{0}'은(는) 삭제했지만 원격 브랜치 삭제에 실패했습니다: {1}",
   "deleteSourceAfterMergeFailed": "Merge는 성공했지만 '{0}' 삭제에 실패했습니다: {1}",
   "fastForwarded": "'{0}'을(를) '{1}'로 fast-forward 완료",
   "fetched": "Fetch 완료",

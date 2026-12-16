@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseLog, parseStatusPorcelainZ, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus, parseBisectCulprit } from '../git-parser';
-import { splitUpstreamRef } from '../upstream-ref';
+import { splitUpstreamRef, deleteRemoteBranchTarget } from '../upstream-ref';
 
 
 describe('parseLog', () => {
@@ -1054,5 +1054,26 @@ describe('parseBisectCulprit', () => {
 
   it('returns null while the bisect is still running', () => {
     expect(parseBisectCulprit(`# bad: [${sha}] introduce bug\ngit bisect bad ${sha}\n`)).toBeNull();
+  });
+});
+
+describe('deleteRemoteBranchTarget', () => {
+  const local = (name: string, upstream?: string) => ({ name, upstream });
+  const remote = (full: string, r: string) => ({ name: full, remote: r });
+
+  it('takes the upstream while it exists, on its own remote and name', () => {
+    expect(deleteRemoteBranchTarget('feat', [local('feat', 'my/fork/old'), remote('my/fork/old', 'my/fork')], ['origin', 'my/fork']))
+      .toEqual({ remote: 'my/fork', branch: 'old' });
+  });
+
+  it('falls back to a same-named branch on the remote that has it, origin first', () => {
+    expect(deleteRemoteBranchTarget('feat', [local('feat'), remote('upstream/feat', 'upstream')], ['origin', 'upstream']))
+      .toEqual({ remote: 'upstream', branch: 'feat' });
+    expect(deleteRemoteBranchTarget('feat', [local('feat', 'gone/feat'), remote('upstream/feat', 'upstream'), remote('origin/feat', 'origin')], ['upstream', 'origin']))
+      .toEqual({ remote: 'origin', branch: 'feat' });
+  });
+
+  it('finds nothing when no remote has the branch', () => {
+    expect(deleteRemoteBranchTarget('feat', [local('feat')], ['origin'])).toBeNull();
   });
 });

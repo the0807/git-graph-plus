@@ -20,6 +20,7 @@
   "rebasedBranchOnto": "Rebased {0} onto {1}",
   "mergedBranchInto": "Merged {0} into {1}",
   "pushAfterMergeFailed": "Merge succeeded, but the follow-up push failed: {0}",
+  "deleteRemoteAfterDeleteFailed": "Branch '{0}' deleted, but deleting its remote branch failed: {1}",
   "deleteSourceAfterMergeFailed": "Merge succeeded, but deleting '{0}' failed: {1}",
   "fastForwarded": "Fast-forwarded '{0}' to '{1}'",
   "fetched": "Fetch complete",

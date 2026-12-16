@@ -17,3 +17,26 @@ export function splitUpstreamRef(upstream: string, remoteNames: readonly string[
   }
   return { remote, branch: upstream.slice(remote.length + 1) };
 }
+
+/** What deleteRemoteBranchTarget needs of a branch (BranchInfo fits). */
+interface BranchLike { name: string; remote?: string; upstream?: string }
+
+/**
+ * The remote branch "also delete the remote branch" removes for local branch
+ * `name`: its upstream while that still exists, else a remote branch of the
+ * same name (on `origin` when it has one, else the first remote that does).
+ * Null when there is none. Shared by the delete modal, which offers the
+ * option only when this finds one, and the handler that deletes it.
+ */
+export function deleteRemoteBranchTarget(
+  name: string,
+  branches: readonly BranchLike[],
+  remoteNames: readonly string[],
+): { remote: string; branch: string } | null {
+  const exists = (full: string) => branches.some(b => b.remote && b.name === full);
+  const upstream = branches.find(b => !b.remote && b.name === name)?.upstream;
+  if (upstream && exists(upstream)) return splitUpstreamRef(upstream, remoteNames);
+  const holders = remoteNames.filter(r => exists(`${r}/${name}`));
+  const remote = holders.includes('origin') ? 'origin' : holders[0];
+  return remote ? { remote, branch: name } : null;
+}
