@@ -119,21 +119,28 @@ export class MainPanel {
     // the network, so every commit click reuses it until something changes:
     // a watcher event, a repo switch, a lock/unlock or a manual refresh.
     const service = this.gitService;
-    if (fresh || this.lfsData?.service !== service) {
-      const data = MainPanel.readLfsData(service);
-      this.lfsData = { service, data };
+    const cached = this.lfsData?.service === service ? this.lfsData : null;
+    if (fresh || !cached || cached.filesStale) {
+      // A working-tree or index edit can change the LFS file list (ls-files
+      // also reads the index) but not the lock server's answer, so a save
+      // re-reads the files and keeps the locks instead of asking the server.
+      const data = MainPanel.readLfsData(service, !fresh && cached ? cached.data : null);
+      this.lfsData = { service, data, filesStale: false };
       // A failure isn't cached; the next click tries again.
       data.catch(() => { if (this.lfsData?.data === data) this.lfsData = null; });
     }
     this.post({ type: 'lfsData', payload: await this.lfsData!.data });
   }
 
-  private lfsData: { service: GitService; data: Promise<LfsData> } | null = null;
+  private lfsData: { service: GitService; data: Promise<LfsData>; filesStale: boolean } | null = null;
 
-  private static async readLfsData(service: GitService): Promise<LfsData> {
+  /** `previous`: an earlier answer whose locks are still current. */
+  private static async readLfsData(service: GitService, previous: Promise<LfsData> | null): Promise<LfsData> {
     const files = await service.lfsLsFiles();
-    const locks = files.length > 0 ? await service.lfsLocks() : [];
-    return { files, locks };
+    if (files.length === 0) return { files, locks: [] };
+    // Locks were only asked for when there were LFS files.
+    const reusable = previous ? await previous.then(p => (p.files.length > 0 ? p : null), () => null) : null;
+    return { files, locks: reusable ? reusable.locks : await service.lfsLocks() };
   }
 
   public static setExtraEnv(env: Record<string, string>): void {
@@ -1127,7 +1134,8 @@ export class MainPanel {
   }
 
   private async onRepoChanged(what: string): Promise<void> {
-    this.lfsData = null;
+    if (what === 'status' && this.lfsData) this.lfsData.filesStale = true;
+    else this.lfsData = null;
     this.post({
       type: 'repoChanged',
       payload: { what },

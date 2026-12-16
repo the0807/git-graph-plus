@@ -328,18 +328,27 @@ describe('MainPanel LFS data (issue #70)', () => {
 
   it('asks again after a repo change, a manual refresh, or a failure', async () => {
     H.git.lfsLsFiles.mockResolvedValue([lfsFile]);
+    H.git.lfsLocks.mockResolvedValue([lock]);
     await dispatch({ type: 'getLfsFiles' });
     const panel = MainPanel.currentPanel as unknown as { onRepoChanged(what: string): Promise<void> };
+    // A save re-reads the files but keeps the locks: no lock server call.
     await panel.onRepoChanged('status');
     await dispatch({ type: 'getLfsFiles' });
     expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(2);
+    expect(H.git.lfsLocks).toHaveBeenCalledTimes(1);
+    expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [lock] });
+    // A ref change asks the server again.
+    await panel.onRepoChanged('refs');
+    await dispatch({ type: 'getLfsFiles' });
+    expect(H.git.lfsLocks).toHaveBeenCalledTimes(2);
+    H.git.lfsLocks.mockResolvedValue([]);
     await dispatch({ type: 'getLfsFiles', payload: { recheckLocks: true } });
-    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(3);
+    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(4);
 
     H.git.lfsLsFiles.mockRejectedValueOnce(new Error('lfs broke'));
     await dispatch({ type: 'getLfsFiles', payload: { recheckLocks: true } });
     await dispatch({ type: 'getLfsFiles' });
-    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(5);
+    expect(H.git.lfsLsFiles).toHaveBeenCalledTimes(6);
     expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [] });
   });
 
