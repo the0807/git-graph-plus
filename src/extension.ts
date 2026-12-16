@@ -146,7 +146,8 @@ export function activate(context: vscode.ExtensionContext) {
   // (once the built-in extension had its chance to supply a path). Only in a
   // git checkout: the extension activates in every workspace, and a folder that
   // isn't a repo doesn't need git. Opening the graph always checks (see open).
-  if (isInsideGitCheckout(activeRepoPath)) {
+  const inGitCheckout = isInsideGitCheckout(activeRepoPath);
+  if (inGitCheckout) {
     void gitPathResolved.then(async () => {
       if (!(await isGitAvailable())) void showGitNotFound();
     });
@@ -168,7 +169,9 @@ export function activate(context: vscode.ExtensionContext) {
   // --- Sidebar tree views ---
   const sidebar = new Sidebar(activeGitService, activeRepoPath);
   context.subscriptions.push(sidebar);
-  sidebar.prefetch().catch((err) => { logWarning('sidebar prefetch failed', err); });
+  // Outside a git checkout every view's read would fail (and log a warning
+  // each); a repo discovery finds later refreshes the sidebar itself.
+  if (inGitCheckout) sidebar.prefetch().catch((err) => { logWarning('sidebar prefetch failed', err); });
 
   // --- File Watcher ---
   // This watcher owns the sidebar; the graph panel runs its own FileWatcher
