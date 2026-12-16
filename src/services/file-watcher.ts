@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { resolveGitDirs, classifyPath } from './file-watcher-helpers';
-import { watchBuiltinGitStatus } from '../git/vscode-git-bridge';
+import { watchBuiltinGitStatus } from './vscode-git-bridge';
 
 export class FileWatcher implements vscode.Disposable {
   private watchers: vscode.FileSystemWatcher[] = [];

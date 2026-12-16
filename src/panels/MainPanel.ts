@@ -13,7 +13,7 @@ import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import { windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
-import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
+import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { mayHaveOperationInProgress, resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';

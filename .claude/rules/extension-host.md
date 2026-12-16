@@ -7,7 +7,7 @@ paths:
 
 # Extension host
 
-- **`src/git/` must not import `vscode`.** It is unit/integration-tested against the real git CLI. Anything VS Code-aware lives in `extension.ts`, `panels/`, or a bridge (`vscode-git-bridge.ts`) and is injected (`setGitBinaryPath`, `setExtraEnv`, auth retry handler).
+- **`src/git/` must not import `vscode`.** It is unit/integration-tested against the real git CLI. Anything VS Code-aware lives in `extension.ts`, `panels/`, `services/`, or a bridge (`services/vscode-git-bridge.ts`) and is injected (`setGitBinaryPath`, `setExtraEnv`, auth retry handler).
 - **Treat webview input as untrusted.** A ref, path, URL or config value from a message is validated before it reaches git, so a value starting with `-` can't become an option: a GitService method that takes one checks it with its private `assertSafeRef` / `assertSafePath` / `assertSafeRemoteUrl` / `assertSafeConfigValue`, and a path the panel uses itself goes through `assertSafeArgPath` (`utils/path-validation.ts`).
 - **No floating promises.** Every promise is awaited, returned, or handed to `runInBackground()` (`utils/background.ts`), which logs its failure. The type-aware lint rules `no-floating-promises` / `no-misused-promises` enforce this in `src/`.
 - **Clean up subscriptions.** Every VS Code subscription (commands, watchers, event listeners) goes into a `disposables` list that is disposed with its owner.

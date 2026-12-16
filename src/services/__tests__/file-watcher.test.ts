@@ -16,7 +16,7 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('../../git/vscode-git-bridge', () => ({
+vi.mock('../vscode-git-bridge', () => ({
   watchBuiltinGitStatus: (_repo: string, onChange: () => void) => {
     h.scm.onChange = onChange;
     return { dispose: h.scm.dispose };

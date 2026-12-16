@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { samePath } from '../utils/path';
 import { logWarning } from '../utils/log';
-import { scmStateSignature, type ScmStateLike } from '../services/file-watcher-helpers';
+import { scmStateSignature, type ScmStateLike } from './file-watcher-helpers';
 
 /**
  * Minimal shape of the built-in `vscode.git` extension API that we use here.

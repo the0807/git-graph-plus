@@ -10,7 +10,7 @@ import { Sidebar } from './views/sidebar';
 import { registerSidebarCommands } from './views/sidebar-commands';
 import { RepoDiscoveryService } from './services/repo-discovery';
 import { followScmSelection } from './git/scm-selection';
-import { getBuiltinGitApi } from './git/vscode-git-bridge';
+import { getBuiltinGitApi } from './services/vscode-git-bridge';
 import { samePath } from './utils/path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';

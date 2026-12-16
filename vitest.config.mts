@@ -29,7 +29,7 @@ export default defineConfig({
         // sequence-guard, path-validation) have real logic + tests, so keep
         // them in the coverage report.
         'src/utils/message-bus.ts',
-        'src/git/vscode-git-bridge.ts',
+        'src/services/vscode-git-bridge.ts',
         // Webview entry + canvas-bound rendering + shiki-bound highlighter
         // are exercised manually in the running extension; not worth shimming
         // for unit tests.
