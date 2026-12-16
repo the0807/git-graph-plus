@@ -375,6 +375,90 @@ describe('GitService', () => {
     });
   });
 
+  describe('commit click latency', () => {
+    // Each git call resolves a tick later; `peak` is how many ran at once.
+    function track(svc: GitService, answer: (args: string[]) => string | Error) {
+      const seen: string[][] = [];
+      let inFlight = 0;
+      let peak = 0;
+      mockExec(svc, async (args: string[]) => {
+        seen.push(args);
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise(r => setTimeout(r, 5));
+        inFlight--;
+        const out = answer(args);
+        if (out instanceof Error) throw out;
+        return out;
+      });
+      return { seen, peak: () => peak };
+    }
+
+    it('reads the stash list, the parents and the file list at once', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      const t = track(svc, args => {
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args[0] === 'diff') return 'M\ta.txt\n';
+        return '';
+      });
+      expect(await svc.showCommitFiles('c1')).toEqual([{ path: 'a.txt', status: 'M' }]);
+      expect(t.peak()).toBe(3);
+    });
+
+    it('a root commit, whose early first-parent diff fails, still lists its files', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      const t = track(svc, args => {
+        if (args.includes('--format=%P')) return '\n';
+        if (args[0] === 'diff') return new GitError("bad revision 'root^'", 128, args);
+        if (args[0] === 'diff-tree') return 'A\tfirst.txt\n';
+        return '';
+      });
+      expect(await svc.showCommitFiles('root')).toEqual([{ path: 'first.txt', status: 'A' }]);
+      expect(t.seen.some(a => a[0] === 'diff-tree')).toBe(true);
+    });
+
+    it('re-runs the diff to surface a real failure on a normal commit', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      track(svc, args => {
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args[0] === 'diff') return new GitError('fatal: out of memory', 128, args);
+        return '';
+      });
+      await expect(svc.showCommitDiff('c1', 'a.txt')).rejects.toThrow('out of memory');
+    });
+
+    it('reads a file diff alongside the stash list and parents', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      const t = track(svc, args => {
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args[0] === 'diff') return 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+y\n';
+        return '';
+      });
+      const [diff] = await svc.showCommitDiff('c1', 'a.txt');
+      expect(diff.file).toBe('a.txt');
+      expect(t.peak()).toBeGreaterThanOrEqual(3);
+    });
+
+    it('reads the diffs of several selected commits at once', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      let diffsRunning = 0;
+      let diffPeak = 0;
+      mockExec(svc, async (args: string[]) => {
+        const isDiff = args.includes('--no-color');
+        if (isDiff) { diffsRunning++; diffPeak = Math.max(diffPeak, diffsRunning); }
+        await new Promise(r => setTimeout(r, 5));
+        if (isDiff) diffsRunning--;
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args.includes('--name-status')) return 'M\ta.txt\n';
+        if (isDiff) return 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+y\n';
+        return '';
+      });
+      const res = await svc.multiCommitSections(['c3', 'c2', 'c1']);
+      expect(res.sections.map(s => s.commit)).toEqual(['c3', 'c2', 'c1']);
+      expect(diffPeak).toBe(3);
+    });
+  });
+
   describe('getUncommittedDiff', () => {
     it('returns staged and unstaged file lists', async () => {
       // porcelain format: XY PATH (X=staged, Y=unstaged)

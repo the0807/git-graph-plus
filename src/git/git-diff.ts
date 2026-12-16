@@ -15,6 +15,8 @@ export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
 /** Max `git show` processes reading file contents for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
+/** Commits whose diffs a multi-commit selection reads at once; each also reads file text 8 at a time. */
+const MULTI_COMMIT_CONCURRENCY = 3;
 
 type FileContentSource =
   | { kind: 'empty' }
@@ -205,10 +207,9 @@ export class GitDiff {
   }
 
   /**
-   * If `hash` is one of the repo's stashes, returns its parent hashes
-   * (parent 1 = base commit, parent 2 = index snapshot, parent 3 = untracked
-   * snapshot when the stash was created with --include-untracked). Returns
-   * null for ordinary commits.
+   * The commit's parents and whether it is one of the repo's stashes (whose
+   * parents are: 1 = base commit, 2 = index snapshot, 3 = untracked snapshot
+   * when the stash was created with --include-untracked).
    *
    * A stash is internally a merge commit, so the generic merge-diff path would
    * union the diff against every parent — including the untracked snapshot,
@@ -217,24 +218,34 @@ export class GitDiff {
    * and the untracked files as "deleted" (issue #45). Callers special-case
    * stashes so the changes view shows only what the stash actually changed.
    */
-  private async stashParents(hash: string): Promise<string[] | null> {
-    const stashes = await this.git.stashList();
-    const isStash = stashes.some(s =>
+  private async commitShape(hash: string): Promise<{ parents: string[]; stash: boolean }> {
+    const [stashes, parents] = await Promise.all([this.git.stashList(), this.git.commitParents(hash)]);
+    const stash = stashes.some(s =>
       s.hash && (s.hash === hash || s.hash.startsWith(hash) || hash.startsWith(s.hash)),
     );
-    if (!isStash) return null;
-    return this.git.commitParents(hash);
+    return { parents, stash };
+  }
+
+  /**
+   * Starts the first-parent diff before the commit's parents are known, so a
+   * click waits on one round of git calls, not two. A root commit has no
+   * `hash^`, so a failure here is expected: the caller then takes the root path,
+   * or re-runs the diff to surface a real error.
+   */
+  private firstParentDiff(hash: string, args: string[], file: string | undefined, decode: 'content' | 'binary' = 'content'): Promise<string | null> {
+    const full = [...args, `${hash}^..${hash}`];
+    if (file) full.push('--', file);
+    return this.git.exec(full, { decode }).then(raw => raw, () => null);
   }
 
   async showCommitFiles(hash: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
     this.git.assertSafeRef(hash, 'show');
 
-    const stashParents = await this.stashParents(hash);
-    if (stashParents) {
-      return this.showStashFiles(hash, stashParents);
+    const firstParent = this.firstParentDiff(hash, ['diff', '--name-status'], undefined);
+    const { parents, stash } = await this.commitShape(hash);
+    if (stash) {
+      return this.showStashFiles(hash, parents);
     }
-
-    const parents = await this.git.commitParents(hash);
 
     if (parents.length === 0) {
       // Root commit has no parent - --root compares against empty tree
@@ -248,14 +259,14 @@ export class GitDiff {
     // --first-parent`, GitHub and other git GUIs. Diffing against every parent
     // and unioning the results would also list everything the target branch
     // gained since the fork point, none of which the merge introduced (#98).
-    const raw = await this.git.exec(['diff', '--name-status', `${hash}^..${hash}`]);
+    const raw = await firstParent ?? await this.git.exec(['diff', '--name-status', `${hash}^..${hash}`]);
     return parseNameStatus(raw);
   }
 
   /**
    * File list for a stash: tracked changes vs the base commit (first parent),
    * plus the untracked snapshot (third parent, when present) whose files are
-   * all additions. See {@link stashParents} for why the generic path is wrong.
+   * all additions. See {@link commitShape} for why the generic path is wrong.
    */
   private async showStashFiles(
     hash: string,
@@ -324,26 +335,14 @@ export class GitDiff {
     this.git.assertSafeRef(hash, 'show');
     if (file) this.git.assertSafePath(file, 'show');
 
-    const stashParents = await this.stashParents(hash);
-    if (stashParents) {
-      return this.showStashDiff(hash, stashParents, file);
+    const firstParent = this.firstParentDiff(hash, ['diff', '--no-color'], file);
+    const { parents, stash } = await this.commitShape(hash);
+    if (stash) {
+      return this.showStashDiff(hash, parents, file);
     }
-
-    if (file) {
-      const result = await this.commitFileDiff(hash, file);
-      return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
-    }
-
-    // Overview (no specific file).
-    const parents = await this.git.commitParents(hash);
-    if (parents.length === 0) {
-      // Root commit: diff against empty tree.
-      const parsed = parseDiff(await this.git.exec(['show', '--no-color', '--format=', hash], { decode: 'content' }));
-      return this.attachDiffContent(parsed, { kind: 'empty' }, { kind: 'ref', ref: hash });
-    }
-    // Single-parent commit, or merge overview (first-parent diff).
-    const parsed = parseDiff(await this.git.exec(['diff', '--no-color', `${hash}^..${hash}`], { decode: 'content' }));
-    return this.attachDiffContent(parsed, { kind: 'ref', ref: parents[0] }, { kind: 'ref', ref: hash });
+    // One file, or the whole commit (the overview).
+    const result = await this.commitFileDiff(hash, file, 'content', { parents, firstParent });
+    return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
   }
 
   /**
@@ -353,21 +352,28 @@ export class GitDiff {
    * patch we reverse ({@link reverseCommitChanges}) can never pick different
    * parents.
    */
-  private async commitFileDiff(hash: string, file: string, decode: 'content' | 'binary' = 'content'): Promise<CommitFileDiffResult> {
+  private async commitFileDiff(
+    hash: string,
+    file: string | undefined,
+    decode: 'content' | 'binary' = 'content',
+    known?: { parents: string[]; firstParent: Promise<string | null> },
+  ): Promise<CommitFileDiffResult> {
     this.git.assertSafeRef(hash, 'diff');
-    this.git.assertSafePath(file, 'diff');
-    const parents = await this.git.commitParents(hash);
+    if (file) this.git.assertSafePath(file, 'diff');
+    const pathspec = file ? ['--', file] : [];
+    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', '--no-color'], file, decode);
+    const parents = known?.parents ?? await this.git.commitParents(hash);
 
     if (parents.length === 0) {
       // Root commit: diff against the empty tree.
-      const raw = await this.git.exec(['show', '--no-color', '--format=', hash, '--', file], { decode });
+      const raw = await this.git.exec(['show', '--no-color', '--format=', hash, ...pathspec], { decode });
       return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
     // Merge commits use the first parent too, matching showCommitFiles and the
     // whole-commit overview, so the file list, its diffs and the reverse patch
     // all describe the same change (#98).
-    const raw = await this.git.exec(['diff', '--no-color', `${hash}^..${hash}`, '--', file], { decode });
+    const raw = await firstParent ?? await this.git.exec(['diff', '--no-color', `${hash}^..${hash}`, ...pathspec], { decode });
     return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
   }
 
@@ -410,7 +416,7 @@ export class GitDiff {
   /**
    * Diff for a stash: tracked changes vs the base commit (first parent), plus
    * the untracked snapshot (third parent, when present) shown as additions.
-   * See {@link stashParents} for why the generic path is wrong.
+   * See {@link commitShape} for why the generic path is wrong.
    */
   private async showStashDiff(hash: string, parents: string[], file?: string): Promise<DiffData[]> {
     this.git.assertSafeRef(parents[0], 'diff');
@@ -455,10 +461,10 @@ export class GitDiff {
       hashes.map(async commit => ({ commit, files: await this.showCommitFiles(commit) })),
     );
     const files = this.mergeNameStatus(perCommit.map(p => p.files));
-    const sections: Array<{ file: string; commit: string; diff: DiffData }> = [];
-    for (const { commit, files: cf } of perCommit) {
-      const allDiffs = await this.showCommitDiff(commit);          // whole-commit diff, 1 git call
+    const perCommitSections = await mapLimit(perCommit, MULTI_COMMIT_CONCURRENCY, async ({ commit, files: cf }) => {
+      const allDiffs = await this.showCommitDiff(commit);          // whole-commit diff
       const byFile = new Map(allDiffs.map(d => [d.file, d]));
+      const commitSections: Array<{ file: string; commit: string; diff: DiffData }> = [];
       for (const f of cf) {
         let d = byFile.get(f.path);
         if (!d) {
@@ -467,10 +473,11 @@ export class GitDiff {
           const perFile = await this.showCommitDiff(commit, f.path);
           d = perFile[0];
         }
-        if (d) sections.push({ file: f.path, commit, diff: d });
+        if (d) commitSections.push({ file: f.path, commit, diff: d });
       }
-    }
-    return { files, sections };
+      return commitSections;
+    });
+    return { files, sections: perCommitSections.flat() };
   }
 
   /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
