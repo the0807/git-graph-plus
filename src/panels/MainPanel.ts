@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { UNCOMMITTED_HASH } from '../git/uncommitted';
+import { configReactions } from './config-reactions';
 import { errorMessageOf } from '../utils/error-message';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { samePath } from '../utils/path';
@@ -270,53 +271,7 @@ export class MainPanel {
     this.fileWatcher = this.createFileWatcher(repoPath);
     this.disposables.push(this.fileWatcher);
 
-    this.disposables.push(
-      vscode.workspace.onDidChangeConfiguration(e => {
-        if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) {
-          this.fileWatcher.enabled = readAutoRefresh();
-        }
-        if (e.affectsConfiguration('gitGraphPlus.locale')) {
-          this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } });
-        }
-        for (const setting of changedWebviewSettings(key => e.affectsConfiguration(key))) {
-          this.post(setting.message());
-        }
-        // One refresh however many of these changed together (Settings Sync).
-        if (['graphSortOrder', 'showReflogCommits', 'branchColors'].some(key => e.affectsConfiguration(`gitGraphPlus.${key}`))) {
-          runInBackground(this.refreshAll(), 'refresh');
-        }
-        if (
-          e.affectsConfiguration('gitGraphPlus.commitMessageLinks') ||
-          e.affectsConfiguration('gitGraphPlus.autoDetectRepoLinks') ||
-          e.affectsConfiguration('gitGraphPlus.repoLinkHosts')
-        ) {
-          runInBackground(this.postCommitLinkRules(), 'commit link rules');
-        }
-        if (e.affectsConfiguration('workbench.tree.indent') || e.affectsConfiguration('workbench.tree.renderIndentGuides')) {
-          this.postTreeSettings();
-        }
-        if (
-          e.affectsConfiguration('workbench.colorTheme') ||
-          e.affectsConfiguration('window.autoDetectColorScheme') ||
-          e.affectsConfiguration('workbench.preferredDarkColorTheme') ||
-          e.affectsConfiguration('workbench.preferredLightColorTheme') ||
-          e.affectsConfiguration('workbench.preferredHighContrastColorTheme') ||
-          e.affectsConfiguration('workbench.preferredHighContrastLightColorTheme')
-        ) {
-          runInBackground(this.postSyntaxTheme(), 'syntax theme load');
-        }
-        if (e.affectsConfiguration('workbench.iconTheme')) {
-          runInBackground(this.postFileIconTheme(), 'file icon theme load');
-        }
-        if (e.affectsConfiguration('gitGraphPlus.timeout')) {
-          this.gitService.setDefaultTimeout(readTimeoutMs());
-        }
-        if (e.affectsConfiguration('gitGraphPlus.diffEncoding') || e.affectsConfiguration('files.encoding')) {
-          // Applies to the next diff the user opens.
-          this.gitService.setFallbackEncoding(readDiffEncoding(this.repoPath));
-        }
-      })
-    );
+    this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => this.onConfigurationChanged(e)));
 
     // Light/high-contrast themes pick different icon variants; resend the kind.
     const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
@@ -343,6 +298,26 @@ export class MainPanel {
     // Discover repos (including submodules) once on init
     runInBackground(this.sendRepoList(), 'repo discovery');
     this.maybeWriteCommitGraph();
+  }
+
+  private onConfigurationChanged(e: vscode.ConfigurationChangeEvent): void {
+    for (const setting of changedWebviewSettings(key => e.affectsConfiguration(key))) {
+      this.post(setting.message());
+    }
+    for (const reaction of configReactions(key => e.affectsConfiguration(key))) {
+      switch (reaction) {
+        case 'autoRefresh': this.fileWatcher.enabled = readAutoRefresh(); break;
+        case 'locale': this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } }); break;
+        case 'refresh': runInBackground(this.refreshAll(), 'refresh'); break;
+        case 'commitLinkRules': runInBackground(this.postCommitLinkRules(), 'commit link rules'); break;
+        case 'treeSettings': this.postTreeSettings(); break;
+        case 'syntaxTheme': runInBackground(this.postSyntaxTheme(), 'syntax theme load'); break;
+        case 'fileIconTheme': runInBackground(this.postFileIconTheme(), 'file icon theme load'); break;
+        case 'timeout': this.gitService.setDefaultTimeout(readTimeoutMs()); break;
+        // Applies to the next diff the user opens.
+        case 'diffEncoding': this.gitService.setFallbackEncoding(readDiffEncoding(this.repoPath)); break;
+      }
+    }
   }
 
   public static createOrShow(extensionUri: vscode.Uri, repoPathHint?: string): void {
