@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { resolveGitDirs, classifyPath, shouldRefreshGraph, scmStateSignature } from '../file-watcher-helpers';
+import { resolveGitDirs, classifyPath, shouldRefreshGraph, scmStateSignature, mayHaveOperationInProgress } from '../file-watcher-helpers';
 
 describe('resolveGitDirs', () => {
   let root: string;
@@ -164,5 +164,40 @@ describe('scmStateSignature', () => {
     expect(scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/a')], untrackedChanges: [ch('/r/new')] })).not.toBe(base);
     expect(scmStateSignature({ ...empty, indexChanges: [ch('/r/a')] })).not.toBe(base);
     expect(scmStateSignature({ ...empty, workingTreeChanges: [ch('/r/a', 6)] })).not.toBe(base);
+  });
+});
+
+describe('mayHaveOperationInProgress', () => {
+  let gitDir: string;
+  beforeEach(() => { gitDir = mkdtempSync(join(tmpdir(), 'fwh-op-')); });
+  afterEach(() => { rmSync(gitDir, { recursive: true, force: true }); });
+
+  it('is false for a clean gitdir', async () => {
+    expect(await mayHaveOperationInProgress(gitDir, gitDir)).toBe(false);
+  });
+
+  it('ignores the REBASE_HEAD git leaves behind after a finished rebase', async () => {
+    writeFileSync(join(gitDir, 'REBASE_HEAD'), 'abc\n');
+    expect(await mayHaveOperationInProgress(gitDir, gitDir)).toBe(false);
+  });
+
+  it.each(['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'SQUASH_MSG'])('sees %s', async (marker) => {
+    writeFileSync(join(gitDir, marker), 'x\n');
+    expect(await mayHaveOperationInProgress(gitDir, gitDir)).toBe(true);
+  });
+
+  it.each(['rebase-merge', 'rebase-apply'])('sees a running rebase (%s)', async (dir) => {
+    mkdirSync(join(gitDir, dir));
+    expect(await mayHaveOperationInProgress(gitDir, gitDir)).toBe(true);
+  });
+
+  it('always says yes with the reftable backend, whose refs are not files', async () => {
+    const common = mkdtempSync(join(tmpdir(), 'fwh-common-'));
+    try {
+      mkdirSync(join(common, 'reftable'));
+      expect(await mayHaveOperationInProgress(gitDir, common)).toBe(true);
+    } finally {
+      rmSync(common, { recursive: true, force: true });
+    }
   });
 });

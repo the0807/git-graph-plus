@@ -388,6 +388,19 @@ describe('GitService', () => {
     });
   });
 
+  describe('getOperationState', () => {
+    it('reads MERGE_HEAD, CHERRY_PICK_HEAD and REVERT_HEAD with one git call', async () => {
+      const svc = new GitService('/tmp/no-such-repo');
+      const calls: string[][] = [];
+      mockExec(svc, async (args: string[]) => {
+        calls.push(args);
+        return 'MERGE_HEAD missing\nabc123 commit 200\nREVERT_HEAD missing\n';
+      });
+      expect(await svc.getOperationState()).toEqual({ type: 'cherry-pick' });
+      expect(calls).toEqual([['cat-file', '--batch-check']]);
+    });
+  });
+
   describe('getEmptyTreeRef', () => {
     it('reads the object format once per repo, and again after a failure', async () => {
       const svc = new GitService('/tmp/test-repo');

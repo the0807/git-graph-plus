@@ -1789,12 +1789,18 @@ export class GitService {
   }
 
   async getOperationState(): Promise<{ type: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'squash' | null }> {
-    const [merge, cherryPick, revert] = await Promise.allSettled([
-      this.exec(['rev-parse', '--verify', 'MERGE_HEAD'], { silent: true }),
-      this.exec(['rev-parse', '--verify', 'CHERRY_PICK_HEAD'], { silent: true }),
-      this.exec(['rev-parse', '--verify', 'REVERT_HEAD'], { silent: true }),
-    ]);
-    if (merge.status === 'fulfilled') return { type: 'merge' };
+    // One process answers all three: `cat-file --batch-check` prints `<name> missing`
+    // for each that doesn't exist. Reading refs through git (not as files) also
+    // finds them where the reftable backend stores them.
+    const out = await this.exec(['cat-file', '--batch-check'], {
+      stdin: 'MERGE_HEAD\nCHERRY_PICK_HEAD\nREVERT_HEAD\n',
+      silent: true,
+    }).catch(() => '');
+    const [merge, cherryPick, revert] = [0, 1, 2].map(i => {
+      const line = out.split('\n')[i] ?? '';
+      return line !== '' && !line.endsWith(' missing');
+    });
+    if (merge) return { type: 'merge' };
     // Don't rely on REBASE_HEAD: git leaves it behind after `rebase --continue`
     // succeeds, which would falsely report a rebase as still in progress. The
     // canonical marker is the rebase state directory.
@@ -1802,8 +1808,8 @@ export class GitService {
     if (existsSync(join(gitDir, 'rebase-merge')) || existsSync(join(gitDir, 'rebase-apply'))) {
       return { type: 'rebase' };
     }
-    if (cherryPick.status === 'fulfilled') return { type: 'cherry-pick' };
-    if (revert.status === 'fulfilled') return { type: 'revert' };
+    if (cherryPick) return { type: 'cherry-pick' };
+    if (revert) return { type: 'revert' };
     if (existsSync(join(gitDir, 'SQUASH_MSG'))) return { type: 'squash' };
     return { type: null };
   }

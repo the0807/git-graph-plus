@@ -14,7 +14,7 @@ import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-
 import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
-import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
+import { mayHaveOperationInProgress, resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
@@ -1112,21 +1112,13 @@ export class MainPanel {
 
     // Skip the conflict + operation state probe (2 git subprocess spawns)
     // when we already know no operation is in progress: nothing in memory
-    // says we have unresolved conflicts, and none of the on-disk markers
-    // (MERGE_HEAD / REBASE_HEAD / CHERRY_PICK_HEAD / REVERT_HEAD) exist.
-    // For pure working-tree edits the watcher fires often; this avoids
-    // spawning two git processes for every keystroke.
+    // says we have unresolved conflicts, and none of git's on-disk markers
+    // exist. For pure working-tree edits the watcher fires often; this avoids
+    // spawning two git processes for every keystroke. For linked worktrees
+    // the markers live in the worktree's resolved gitdir, not `<repo>/.git`.
     if (this.allConflictFiles.length === 0) {
-      // For linked worktrees, `.git` is a *file* and these markers live in
-      // the worktree's resolved gitdir. Using `<repo>/.git/MERGE_HEAD`
-      // unconditionally would suppress the conflict UI inside a worktree
-      // even when a real merge / rebase is in progress.
-      const gitDir = resolveGitDirs(this.repoPath).gitDir;
-      const markers = ['MERGE_HEAD', 'REBASE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'];
-      const anyMarker = (await Promise.all(markers.map(m =>
-        access(path.join(gitDir, m)).then(() => true).catch(() => false),
-      ))).some(Boolean);
-      if (!anyMarker) return;
+      const { gitDir, commonDir } = resolveGitDirs(this.repoPath);
+      if (!(await mayHaveOperationInProgress(gitDir, commonDir))) return;
     }
 
     // Detect conflict state (from external terminal operations or index changes)
