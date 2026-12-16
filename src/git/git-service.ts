@@ -23,6 +23,7 @@ import { hasControlChars } from './control-chars';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
 import { mapLimit } from '../utils/map-limit';
+import { pathBatches } from '../utils/path-batches';
 import { aggregateStats, type RepoStats } from './git-stats';
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
@@ -687,7 +688,8 @@ export class GitService {
     const stashHashes = stashes.map(s => s.hash).filter(Boolean) as string[];
     if (stashHashes.length === 0) return [];
     try {
-      return parseLog(await this.exec(['log', '--no-walk', `--format=${GitService.BASE_LOG_FORMAT}`, ...stashHashes]));
+      // Through --stdin: hundreds of stashes would overflow Windows' command line.
+      return parseLog(await this.exec(['log', '--no-walk', `--format=${GitService.BASE_LOG_FORMAT}`, '--stdin'], { stdin: stashHashes.join('\n') + '\n' }));
     } catch (err) {
       this.warn('stash log error', err);
       return [];
@@ -819,27 +821,24 @@ export class GitService {
       this.stashList(),
       unfiltered && options?.includeReflog ? this.reflogTips() : Promise.resolve([]),
     ]);
+    const extraTips = new Set<string>(reflogTips);
     if (unfiltered) {
-      const seen = new Set<string>();
       for (const s of stashes) {
         const base = s.parentHash;
-        if (base && /^[0-9a-f]{7,64}$/i.test(base) && !seen.has(base)) {
-          seen.add(base);
-          args.push(base);
-        }
+        if (base && /^[0-9a-f]{7,64}$/i.test(base)) extraTips.add(base);
       }
     }
 
-    // Reflog tips go through --stdin: a long reflog would overflow the Windows
-    // command-line limit as arguments.
-    if (reflogTips.length > 0) args.push('--stdin');
+    // Extra start points go through --stdin: a long reflog or stash list
+    // would overflow the Windows command-line limit as arguments.
+    if (extraTips.size > 0) args.push('--stdin');
 
     // A selected branch can share its name with a working-tree path. Must come
     // after every revision option (including --stdin): anything past `--` is a path.
     args.push('--');
 
     const [raw, remoteNames, stashCommits] = await Promise.all([
-      reflogTips.length > 0 ? this.exec(args, { stdin: reflogTips.join('\n') + '\n' }) : this.exec(args),
+      extraTips.size > 0 ? this.exec(args, { stdin: [...extraTips].join('\n') + '\n' }) : this.exec(args),
       this.getRemoteNames(),
       this.readStashCommits(stashes),
     ]);
@@ -1749,8 +1748,9 @@ export class GitService {
     // records a "deleted by us/them" resolution where the file is gone;
     // :(literal) stops a name like `a*.txt` from matching as a glob.
     const conflicted = await this.getConflictFiles();
-    if (conflicted.length > 0) {
-      await this.exec(['add', '-A', '--', ...conflicted.map(f => `:(literal)${f}`)]);
+    // In batches: hundreds of conflicted paths overflow Windows' command line.
+    for (const batch of pathBatches(conflicted.map(f => `:(literal)${f}`))) {
+      await this.exec(['add', '-A', '--', ...batch]);
     }
     const state = await this.getOperationState();
     switch (state.type) {
@@ -1853,8 +1853,11 @@ export class GitService {
     };
     // A path in neither tree still goes to the tracked restore, so git reports it.
     const fromStash = paths.filter(p => holds(tracked, p) || !holds(untracked, p));
-    if (fromStash.length > 0) await this.exec(['restore', `--source=${ref}`, '--', ...fromStash]);
-    if (untracked.length > 0) await this.exec(['restore', `--source=${untrackedRef}`, '--', ...untracked.map(f => `:(literal)${f}`)]);
+    // In batches: a restored folder can list more files than Windows' command line holds.
+    for (const batch of pathBatches(fromStash)) await this.exec(['restore', `--source=${ref}`, '--', ...batch]);
+    for (const batch of pathBatches(untracked.map(f => `:(literal)${f}`))) {
+      await this.exec(['restore', `--source=${untrackedRef}`, '--', ...batch]);
+    }
   }
 
   async cherryPick(hashes: string | string[], options?: { noCommit?: boolean }): Promise<void> {

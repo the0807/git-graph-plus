@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { getGitBinaryPath } from '../git/git-binary';
 import { createLimiter } from '../utils/map-limit';
+import { pathBatches } from '../utils/path-batches';
 
 export type RepoType = 'root' | 'submodule' | 'nested';
 
@@ -25,26 +26,6 @@ const MAX_DEPTH = 3;
 // calls take a slot, never the recursion, so the walk can't deadlock.
 const gitSlot = createLimiter(8);
 const fsSlot = createLimiter(32);
-
-/** Keeps each command line well under Windows' 32k-character limit. */
-const MAX_PATHSPEC_CHARS = 8000;
-
-function pathBatches(paths: string[]): string[][] {
-  const batches: string[][] = [];
-  let batch: string[] = [];
-  let length = 0;
-  for (const p of paths) {
-    if (batch.length > 0 && length + p.length > MAX_PATHSPEC_CHARS) {
-      batches.push(batch);
-      batch = [];
-      length = 0;
-    }
-    batch.push(p);
-    length += p.length + 1;
-  }
-  if (batch.length > 0) batches.push(batch);
-  return batches;
-}
 
 export class RepoDiscoveryService {
   private static cache: { repos: RepoInfo[]; cacheKey: string } | null = null;

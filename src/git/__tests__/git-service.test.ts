@@ -1472,6 +1472,21 @@ describe('GitService.stashRestoreFiles', () => {
     ]);
   });
 
+  it('splits a long path list over several restores (Windows command-line limit)', async () => {
+    const paths = Array.from({ length: 400 }, (_, i) => `src/some/fairly/deep/folder/file-${String(i).padStart(4, '0')}.ts`);
+    const restores: string[][] = [];
+    mockExec(svc, async (args) => {
+      if (args[0] === 'rev-parse') throw new Error('no untracked snapshot');
+      if (args[0] === 'ls-tree') return paths.join('\0') + '\0';
+      if (args[0] === 'restore') restores.push(args.slice(args.indexOf('--') + 1));
+      return '';
+    });
+    await svc.stashRestoreFiles(0, paths);
+    expect(restores.length).toBeGreaterThan(1);
+    expect(restores.flat()).toEqual(paths);
+    for (const batch of restores) expect(batch.join(' ').length).toBeLessThan(10_000);
+  });
+
   it('rejects a negative index', async () => {
     await expect(svc.stashRestoreFiles(-1, ['a.ts'])).rejects.toThrow('Invalid stash index');
   });
@@ -1486,5 +1501,22 @@ describe('GitService.stashRestoreFiles', () => {
 
   it('rejects an unsafe path', async () => {
     await expect(svc.stashRestoreFiles(0, ['../escape'])).rejects.toThrow('Unsafe path');
+  });
+});
+
+describe('GitService.continueOperation', () => {
+  it('marks a long list of conflicted files resolved in several adds (Windows command-line limit)', async () => {
+    const svc = new GitService('/tmp/repo');
+    const files = Array.from({ length: 400 }, (_, i) => `src/some/fairly/deep/folder/file-${String(i).padStart(4, '0')}.ts`);
+    const adds: string[][] = [];
+    mockExec(svc, async (args) => {
+      if (args[0] === 'diff') return files.join('\0') + '\0';
+      if (args[0] === 'add') adds.push(args.slice(args.indexOf('--') + 1));
+      if (args[0] === 'cat-file') return 'MERGE_HEAD missing\nCHERRY_PICK_HEAD missing\nREVERT_HEAD missing\n';
+      return '';
+    });
+    await svc.continueOperation();
+    expect(adds.length).toBeGreaterThan(1);
+    expect(adds.flat()).toEqual(files.map(f => `:(literal)${f}`));
   });
 });
