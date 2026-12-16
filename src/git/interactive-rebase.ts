@@ -1,0 +1,116 @@
+import { existsSync } from 'fs';
+import { readFile, writeFile, unlink } from 'fs/promises';
+import { join } from 'path';
+import { randomUUID } from 'crypto';
+import { GitError } from './git-error';
+import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
+import type { WorktreeInfo } from './types';
+
+/** The git access GitInteractiveRebase needs, provided by GitService. */
+export interface InteractiveRebaseGitHost {
+  exec(args: string[], options?: { silent?: boolean; timeout?: number; env?: Record<string, string> }): Promise<string>;
+  assertSafeRef(ref: string, context: string): void;
+  gitDir(): string;
+  warn(what: string, err?: unknown): void;
+  worktreeList(): Promise<WorktreeInfo[]>;
+  /** The timeout for a command that may legitimately run long (network budget). */
+  longTimeoutMs(): number;
+}
+
+/**
+ * `git rebase -i` driven from a todo list the user arranged in the panel:
+ * the list is written to a file that GIT_SEQUENCE_EDITOR copies over git's
+ * own todo, honoring `rebase.updateRefs`.
+ */
+export class GitInteractiveRebase {
+  constructor(private readonly git: InteractiveRebaseGitHost) {}
+
+  /**
+   * Interactive rebase: takes a list of todo entries and applies them.
+   * Each entry: { action: 'pick'|'squash'|'fixup'|'edit'|'reword'|'drop', hash: string }
+   * A null `base` rebases from the root commit (`git rebase -i --root`), so the
+   * root itself is in the todo list (#129). `autostash` stashes tracked local
+   * changes before the rebase and reapplies them after it (#131).
+   */
+  async run(
+    base: string | null,
+    todos: RebaseTodoInput[],
+    options?: { autostash?: boolean }
+  ): Promise<void> {
+    if (base !== null) this.git.assertSafeRef(base, 'rebase -i');
+    const rebaseArgs = ['rebase', '-i', ...(options?.autostash ? ['--autostash'] : []), base ?? '--root'];
+    const todoContent = buildRebaseTodo(todos, await this.updateRefs());
+    const todoFile = join(this.git.gitDir(), `ghg-rebase-todo-${randomUUID()}`);
+
+    try {
+      await writeFile(todoFile, todoContent, 'utf-8');
+
+      // Use cp/copy to overlay the rebase-todo with our prebuilt one. The path
+      // is passed via env var rather than spliced into the command string so
+      // that cmd.exe / sh expansion handles repo paths containing &, |, (, ),
+      // ^, etc. safely without manual escaping.
+      try {
+        await this.git.exec(rebaseArgs, {
+          env: { GHG_TODO_FILE: todoFile, GIT_SEQUENCE_EDITOR: `cp -- "$GHG_TODO_FILE"` },
+          // A hook or `exec` line that waits for input would otherwise keep the
+          // UI busy forever. Long rebases are legitimate, so allow at least the
+          // network-operation budget.
+          timeout: this.git.longTimeoutMs(),
+        });
+      } catch (err) {
+        // git rebase -i exits non-zero when it intentionally pauses for an `edit`
+        // step or a conflict. In both cases `.git/rebase-merge` (or rebase-apply)
+        // remains on disk and the UI banner will guide the user to continue / abort.
+        // Treat that as a successful "paused" outcome instead of throwing, which
+        // would surface a redundant error dialog on top of the banner. A timeout
+        // or spawn failure (no exit code) is still an error.
+        if (!(err instanceof GitError) || err.exitCode === null) throw err;
+        if (!(await this.stoppedMidway())) {
+          // git refused the todo before applying anything (e.g. an invalid
+          // line) yet left the rebase open with HEAD on the base: undo that
+          // so the branch and working tree are back as they were.
+          if (existsSync(join(this.git.gitDir(), 'rebase-merge'))) {
+            await this.git.exec(['rebase', '--abort']).catch((abortErr: unknown) => this.git.warn('rebase --abort failed', abortErr));
+          }
+          throw err;
+        }
+      }
+    } finally {
+      // Best effort: a leftover temp file is harmless and may already be gone.
+      await unlink(todoFile).catch(() => {});
+    }
+  }
+
+  /** Whether an interactive rebase stopped after running at least one todo
+   *  line (an `edit`, a conflict, a failing `exec`): git records each line it
+   *  ran in rebase-merge/done, which stays empty when the todo was refused. */
+  private async stoppedMidway(): Promise<boolean> {
+    const done = await readFile(join(this.git.gitDir(), 'rebase-merge', 'done'), 'utf-8').catch(() => '');
+    return done.trim().length > 0;
+  }
+
+  /**
+   * The `update-ref` targets git would add to the todo under
+   * `rebase.updateRefs`: local branches by the commit they point at, minus
+   * any checked out in a worktree (the current branch included), which git
+   * leaves alone too. Undefined when the setting is off.
+   */
+  private async updateRefs(): Promise<Map<string, string[]> | undefined> {
+    const enabled = (await this.git.exec(['config', '--type=bool', '--get', 'rebase.updateRefs'], { silent: true })
+      .catch(() => '')).trim() === 'true';
+    if (!enabled) return undefined;
+    const [raw, worktrees] = await Promise.all([
+      this.git.exec(['for-each-ref', '--format=%(objectname)%00%(refname)', 'refs/heads'], { silent: true }),
+      this.git.worktreeList(),
+    ]);
+    const checkedOut = new Set(worktrees.map(w => `refs/heads/${w.branch}`));
+    const byCommit = new Map<string, string[]>();
+    for (const line of raw.split('\n')) {
+      const [hash, ref] = line.split('\0');
+      if (!hash || !ref || checkedOut.has(ref)) continue;
+      const list = byCommit.get(hash);
+      if (list) list.push(ref); else byCommit.set(hash, [ref]);
+    }
+    return byCommit;
+  }
+}
