@@ -26,15 +26,12 @@ describe('GitService integration — diffs under user diff config', () => {
     expect(diff.hunks).toHaveLength(1);
   });
 
-  it('ignores diff.mnemonicPrefix for working-tree and index diffs', async () => {
+  it('ignores diff.mnemonicPrefix for working-tree diffs', async () => {
     runGit(repo.path, ['config', 'diff.mnemonicPrefix', 'true']);
     writeFile(repo.path, 'f.txt', 'one\nthree\n');
-    const unstaged = await svc.getUncommittedFileDiff('f.txt', false);
-    expect(unstaged?.file).toBe('f.txt');
-    expect(unstaged?.content?.newPath).toBe('f.txt');
-    runGit(repo.path, ['add', 'f.txt']);
-    const staged = await svc.getUncommittedFileDiff('f.txt', true);
-    expect(staged?.file).toBe('f.txt');
+    const [diff] = await svc.diffCommitToWorking('HEAD', ['f.txt']);
+    expect(diff.file).toBe('f.txt');
+    expect(diff.content?.newPath).toBe('f.txt');
   });
 
   it('reverses a change under diff.noprefix', async () => {

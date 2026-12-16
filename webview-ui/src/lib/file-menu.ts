@@ -117,19 +117,3 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
   items.push(MENU_SEPARATOR, ...pathMenuItems(path));
   return items;
 }
-
-/** The menu of an uncommitted file. Nested repos ('N') have no diff to open. */
-export function buildUncommittedFileMenu(
-  node: { path: string; status?: string },
-  openDiff: () => void,
-): MenuItem[] {
-  const vscode = getVsCodeApi();
-  const items: MenuItem[] = [
-    { label: t('file.open'), action: () => vscode.postMessage({ type: 'openFile', payload: { file: node.path } }) },
-  ];
-  if (node.status !== 'N') {
-    items.push({ label: t('file.openChanges'), action: openDiff });
-  }
-  items.push(MENU_SEPARATOR, ...pathMenuItems(node.path));
-  return items;
-}

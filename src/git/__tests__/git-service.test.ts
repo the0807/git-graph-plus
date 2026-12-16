@@ -1216,40 +1216,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('getUncommittedFileDiff', () => {
-    it('passes --cached for staged files', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.getUncommittedFileDiff('src/foo.ts', true);
-      expect(calls[0]).toContain('--cached');
-      expect(calls[0]).toContain('src/foo.ts');
-    });
-
-    it('omits --cached for unstaged files', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.getUncommittedFileDiff('src/foo.ts', false);
-      expect(calls[0]).not.toContain('--cached');
-      expect(calls[0]).toContain('src/foo.ts');
-    });
-
-    it('rejects path starting with - for unstaged untracked file', async () => {
-      // Untracked branch passes file directly to `git diff --no-index`; path
-      // must be validated before reaching git so a malicious filename cannot
-      // be misinterpreted as a flag.
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        // Pretend the file is untracked: first call (ls-files --error-unmatch) throws.
-        if (args[0] === 'ls-files') throw new GitError('', 1, args);
-        return '';
-      });
-      await expect(service.getUncommittedFileDiff('--evil', false)).rejects.toThrow();
-    });
-  });
-
   describe('stageFile', () => {
     it('passes -- before the path to prevent flag injection', async () => {
       const calls: string[][] = [];

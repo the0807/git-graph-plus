@@ -140,28 +140,6 @@ export class GitDiff {
     return this.attachDiffContent(parsed, { kind: 'index' }, { kind: 'working' });
   }
 
-  async getUncommittedFileDiff(file: string, staged: boolean): Promise<DiffData | null> {
-    this.git.assertSafePath(file, 'diff');
-    if (staged) {
-      const raw = await this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, '--cached', '--', file], { decode: 'content' }).catch(() => '');
-      const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'ref', ref: 'HEAD' }, { kind: 'index' });
-      return parsed[0] ?? null;
-    }
-    // The tracked diff starts alongside the tracked check; an untracked file discards it.
-    const trackedDiff = this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, '--', file], { decode: 'content' }).catch(() => '');
-    const isTracked = await this.git.exec(['ls-files', '--error-unmatch', '--', file]).then(() => true).catch(() => false);
-    if (!isTracked) {
-      // --no-index exits with code 1 when differences found (normal); stdout has the diff
-      const raw = await this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, '--no-index', '--', '/dev/null', file], { decode: 'content' })
-        .catch(err => (err instanceof GitError && err.exitCode === 1) ? err.stdout : '');
-      const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'empty' }, { kind: 'working' });
-      return parsed[0] ?? null;
-    }
-    const raw = await trackedDiff;
-    const parsed = await this.attachDiffContent(parseDiff(raw, file), { kind: 'index' }, { kind: 'working' });
-    return parsed[0] ?? null;
-  }
-
   /** The object name `git cat-file`/`git show` reads one side from; null for a side not in git. */
   private blobSpec(source: FileContentSource, file: string): string | null {
     if (source.kind === 'index') return `:${file}`;

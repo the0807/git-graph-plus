@@ -7,11 +7,10 @@
 
   interface Props {
     file: string;
-    staged: boolean;
     commitHash?: string;
   }
 
-  let { file, staged, commitHash }: Props = $props();
+  let { file, commitHash }: Props = $props();
 
   const vscode = getVsCodeApi();
 
@@ -38,9 +37,6 @@
     if (commitHash) {
       oldRef = `${commitHash}~1`;
       newRef = commitHash;
-    } else if (staged) {
-      oldRef = 'HEAD';
-      newRef = ':0';
     } else {
       oldRef = ':0';
       newRef = 'working';

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { buildCommitFileMenu, buildUncommittedFileMenu, type CommitFileMenuContext } from '../file-menu';
+import { buildCommitFileMenu, type CommitFileMenuContext } from '../file-menu';
 import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { Commit } from '../types';
@@ -106,21 +106,5 @@ describe('buildCommitFileMenu', () => {
     click(locked, 'LFS Force Unlock');
     expect(posted()).toContainEqual({ type: 'lfsUnlock', payload: { file: 'a.bin', force: true } });
     expect(labels(buildCommitFileMenu('a.ts', ctx()))).not.toContain('LFS Lock');
-  });
-});
-
-describe('buildUncommittedFileMenu', () => {
-  it('offers open, diff and path items', () => {
-    const openDiff = vi.fn();
-    const items = buildUncommittedFileMenu({ path: 'a.ts', status: 'M' }, openDiff);
-    expect(labels(items)).toEqual(['Open File', 'Open Changes', 'Reveal in File Explorer', 'Copy Path', 'Copy Relative Path']);
-    click(items, 'Open Changes');
-    expect(openDiff).toHaveBeenCalled();
-    click(items, 'Copy Relative Path');
-    expect(posted()).toContainEqual({ type: 'copyToClipboard', payload: { text: 'a.ts' } });
-  });
-
-  it('has no diff to open for a nested repo', () => {
-    expect(labels(buildUncommittedFileMenu({ path: 'sub', status: 'N' }, vi.fn()))).not.toContain('Open Changes');
   });
 });

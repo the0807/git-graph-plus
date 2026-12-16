@@ -15,8 +15,8 @@ beforeEach(() => {
 });
 
 describe('ImageDiff — ref selection', () => {
-  it('working-tree mode (unstaged) requests :0 (index) and "working"', async () => {
-    render(ImageDiff, { file: 'logo.png', staged: false });
+  it('without a commit, requests :0 (index) and "working"', async () => {
+    render(ImageDiff, { file: 'logo.png' });
     await waitFor(() => {
       expect(globalThis.__postedMessages.length).toBeGreaterThanOrEqual(2);
     });
@@ -28,21 +28,8 @@ describe('ImageDiff — ref selection', () => {
     expect(refs).toContain('working');
   });
 
-  it('staged mode requests HEAD and :0', async () => {
-    render(ImageDiff, { file: 'logo.png', staged: true });
-    await waitFor(() => {
-      expect(globalThis.__postedMessages.length).toBeGreaterThanOrEqual(2);
-    });
-    const refs = globalThis.__postedMessages
-      .map(m => (m.data as { type?: string; payload?: { ref?: string } }))
-      .filter(d => d.type === 'getImageAtRef')
-      .map(d => d.payload!.ref!);
-    expect(refs).toContain('HEAD');
-    expect(refs).toContain(':0');
-  });
-
   it('commit mode requests <hash>~1 and <hash>', async () => {
-    render(ImageDiff, { file: 'logo.png', staged: false, commitHash: 'abc1234' });
+    render(ImageDiff, { file: 'logo.png', commitHash: 'abc1234' });
     await waitFor(() => {
       expect(globalThis.__postedMessages.length).toBeGreaterThanOrEqual(2);
     });
@@ -57,14 +44,14 @@ describe('ImageDiff — ref selection', () => {
 
 describe('ImageDiff — mode switching', () => {
   it('renders three mode buttons and side-by-side is active by default', () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     expect(buttons.length).toBe(3);
     expect(buttons[0].classList.contains('active')).toBe(true);
   });
 
   it('clicking Swipe activates swipe mode and renders the swipe divider', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
     expect(buttons[1].classList.contains('active')).toBe(true);
@@ -72,7 +59,7 @@ describe('ImageDiff — mode switching', () => {
   });
 
   it('clicking Onion Skin activates onion mode and renders the slider', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[2]);
     expect(buttons[2].classList.contains('active')).toBe(true);
@@ -82,12 +69,12 @@ describe('ImageDiff — mode switching', () => {
 
 describe('ImageDiff — image rendering', () => {
   it('side-by-side renders "No image" placeholders before data arrives', () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     expect(container.querySelectorAll('.no-image').length).toBe(2);
   });
 
   it('renders Before image when an imageData message matching oldRef arrives', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     deliverImage({ ref: ':0', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
     await waitFor(() => {
       const noImage = container.querySelectorAll('.no-image').length;
@@ -99,7 +86,7 @@ describe('ImageDiff — image rendering', () => {
   });
 
   it('ignores imageData for unrelated paths', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     deliverImage({ ref: ':0', path: 'other.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
     // Should still show two "No image" placeholders
     await new Promise(r => setTimeout(r, 30));
@@ -109,7 +96,7 @@ describe('ImageDiff — image rendering', () => {
 
 describe('ImageDiff — swipe interaction', () => {
   it('mousedown on divider then mousemove updates clip position', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     // switch to swipe mode
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
@@ -133,7 +120,7 @@ describe('ImageDiff — swipe interaction', () => {
   });
 
   it('mouse drag clamps the position to [0, 100]', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
     const divider = container.querySelector<HTMLDivElement>('.swipe-divider')!;
@@ -150,7 +137,7 @@ describe('ImageDiff — swipe interaction', () => {
   });
 
   it('mousemove without prior mousedown does not change position', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
     const divider = container.querySelector<HTMLDivElement>('.swipe-divider')!;
@@ -175,7 +162,7 @@ describe('ImageDiff — image info & onion slider', () => {
     }
     (globalThis as unknown as { Image: typeof StubImage }).Image = StubImage;
     try {
-      const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+      const { container } = render(ImageDiff, { file: 'x.png' });
       // Three sizes: B (< 1024), KB (< 1MB), MB (>= 1MB).
       // base64.length * 3/4 = bytes — so 12-char base64 ≈ 9 bytes (B branch),
       // 2000-char ≈ 1500 bytes (KB branch), 2,000,000-char ≈ 1.5MB (MB branch).
@@ -187,7 +174,7 @@ describe('ImageDiff — image info & onion slider', () => {
       });
 
       // Re-render with bigger payload to hit KB branch
-      const k = render(ImageDiff, { file: 'k.png', staged: false });
+      const k = render(ImageDiff, { file: 'k.png' });
       deliverImage({ ref: ':0', path: 'k.png', base64: 'a'.repeat(2000), mimeType: 'image/png' });
       await new Promise(r => setTimeout(r, 0));
       await waitFor(() => {
@@ -196,7 +183,7 @@ describe('ImageDiff — image info & onion slider', () => {
       });
 
       // Re-render with multi-MB payload to hit MB branch
-      const m = render(ImageDiff, { file: 'm.png', staged: false });
+      const m = render(ImageDiff, { file: 'm.png' });
       deliverImage({ ref: ':0', path: 'm.png', base64: 'a'.repeat(2_000_000), mimeType: 'image/png' });
       await new Promise(r => setTimeout(r, 0));
       await waitFor(() => {
@@ -209,7 +196,7 @@ describe('ImageDiff — image info & onion slider', () => {
   });
 
   it('onion slider updates the overlay opacity', async () => {
-    const { container } = render(ImageDiff, { file: 'x.png', staged: false });
+    const { container } = render(ImageDiff, { file: 'x.png' });
     // switch to onion mode
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[2]);

@@ -1175,7 +1175,6 @@ export class GitService {
   }
 
   diff(...args: Parameters<GitDiff['diff']>): ReturnType<GitDiff['diff']> { return this.diffs.diff(...args); }
-  getUncommittedFileDiff(...args: Parameters<GitDiff['getUncommittedFileDiff']>): ReturnType<GitDiff['getUncommittedFileDiff']> { return this.diffs.getUncommittedFileDiff(...args); }
   diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
   diffFiles(...args: Parameters<GitDiff['diffFiles']>): ReturnType<GitDiff['diffFiles']> { return this.diffs.diffFiles(...args); }
   showCommitFiles(...args: Parameters<GitDiff['showCommitFiles']>): ReturnType<GitDiff['showCommitFiles']> { return this.diffs.showCommitFiles(...args); }

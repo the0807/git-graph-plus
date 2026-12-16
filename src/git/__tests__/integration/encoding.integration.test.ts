@@ -45,7 +45,7 @@ describe('GitService integration — non-UTF-8 file content (#101)', () => {
     svc.setFallbackEncoding('euc-kr');
     writeFileSync(join(repo.path, 'legacy.txt'), euckr('a\n안녕\n'));
 
-    const diff = await svc.getUncommittedFileDiff('legacy.txt', false);
+    const [diff] = await svc.diffCommitToWorking('HEAD', ['legacy.txt']);
     expect(diff?.hunks[0].lines.find(l => l.type === 'add')?.content).toBe('안녕');
     expect(diff?.content?.newText).toBe('a\n안녕\n');
   });

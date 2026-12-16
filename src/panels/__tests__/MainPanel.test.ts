@@ -464,36 +464,6 @@ it('getLog fetches log + branches and posts logData', async () => {
     await done;
   });
 
-  it('openDiff for a new staged file diffs the empty tree against the index (HEAD has no such file)', async () => {
-    const vscode = await import('vscode');
-    // HEAD lacks the new file, the index has it.
-    H.git.fileExistsAtRef.mockImplementation(async (ref: string) => ref !== 'HEAD');
-
-    await dispatch({ type: 'openDiff', payload: { file: 'added.txt', staged: true } });
-
-    const diffCall = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
-      .find(c => c[0] === 'vscode.diff')!;
-    expect(diffCall).toBeDefined();
-    const leftRef = JSON.parse((diffCall[1] as { query: string }).query).ref;
-    const rightRef = JSON.parse((diffCall[2] as { query: string }).query).ref;
-    expect(leftRef).toBe('4b825dc642cb6eb9a060e54bf8d69288fbee4904'); // empty tree
-    expect(rightRef).toBe(''); // index
-  });
-
-  it('openDiff for a new untracked file diffs the empty tree as the base (index has no such file)', async () => {
-    const vscode = await import('vscode');
-    // The file is absent from the index (untracked).
-    H.git.fileExistsAtRef.mockResolvedValue(false);
-
-    await dispatch({ type: 'openDiff', payload: { file: 'untracked.txt', staged: false } });
-
-    const diffCall = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
-      .find(c => c[0] === 'vscode.diff')!;
-    expect(diffCall).toBeDefined();
-    const leftRef = JSON.parse((diffCall[1] as { query: string }).query).ref;
-    expect(leftRef).toBe('4b825dc642cb6eb9a060e54bf8d69288fbee4904'); // empty tree base
-  });
-
   it('openDiff for a file added in a commit diffs the empty tree against the commit (parent lacks it)', async () => {
     const vscode = await import('vscode');
     H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');

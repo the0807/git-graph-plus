@@ -78,10 +78,7 @@ export class MainPanel {
   /** One stale-response guard per kind of request (see SequenceGuard).
    *  Selecting a commit (its file list) and selecting a file (that file's
    *  diff) are separate axes, so a file request must not invalidate a pending
-   *  commit-files request and vice versa. getFileDiff and
-   *  getUncommittedFileDiff share `fileDiff` because both deliver
-   *  `fileDiffData` to the same panel: a newer file selection supersedes an
-   *  older one whether it is committed or not. `commitFiles` likewise covers
+   *  commit-files request and vice versa. `commitFiles` covers
    *  every request that fills the details file list: a commit's files, a
    *  compare and a multi-commit selection. */
   readonly sequences = {

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import CommitDetails, { statusColor } from '../CommitDetails.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -28,12 +27,6 @@ function commit(over: Partial<Commit> = {}): Commit {
 function deliverCommitDiff(hash: string, files: Array<{ path: string; status: string; oldPath?: string }>) {
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'commitDiffData', payload: { hash, files } },
-  }));
-}
-
-function deliverUncommittedDiff(staged: Array<{ path: string; status: string }>, unstaged: Array<{ path: string; status: string }>) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'uncommittedDiffData', payload: { staged, unstaged } },
   }));
 }
 
@@ -85,7 +78,6 @@ describe('statusColor', () => {
     expect(statusColor('D')).toContain('--vscode-gitDecoration-deletedResourceForeground');
     expect(statusColor('R')).toContain('--vscode-gitDecoration-renamedResourceForeground');
     expect(statusColor('C')).toContain('--vscode-gitDecoration-modifiedResourceForeground');
-    expect(statusColor('N')).toContain('--vscode-gitDecoration-untrackedResourceForeground');
   });
   it('falls back to text-secondary for unknown status', () => {
     expect(statusColor('?')).toBe('var(--text-secondary)');
@@ -106,15 +98,6 @@ describe('CommitDetails — request flow', () => {
     expect((req!.data as { payload: { hash: string } }).payload.hash).toBe('h1');
   });
 
-  it('posts getUncommittedDiff when commit.hash === UNCOMMITTED', async () => {
-    render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    await waitFor(() => {
-      expect(globalThis.__postedMessages.some(
-        (m) => (m.data as { type?: string }).type === 'getUncommittedDiff'
-      )).toBe(true);
-    });
-  });
-
   it('posts getCommitSignature when a real commit is mounted', async () => {
     render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await waitFor(() => {
@@ -126,17 +109,6 @@ describe('CommitDetails — request flow', () => {
     });
   });
 
-  it('does not post getCommitSignature for UNCOMMITTED', async () => {
-    render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    await waitFor(() => {
-      expect(globalThis.__postedMessages.some(
-        (m) => (m.data as { type?: string }).type === 'getUncommittedDiff'
-      )).toBe(true);
-    });
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'getCommitSignature'
-    )).toBe(false);
-  });
 });
 
 describe('CommitDetails — signature', () => {
@@ -315,20 +287,6 @@ describe('CommitDetails — tabs', () => {
     expect(commitTab.classList.contains('active')).toBe(true);
   });
 
-  it('UNCOMMITTED shows Staged/Unstaged tabs', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommittedDiff(
-      [{ path: 'a.ts', status: 'M' }],
-      [{ path: 'b.ts', status: 'A' }, { path: 'c.ts', status: 'A' }],
-    );
-    await waitFor(() => {
-      const text = container.querySelector('.top-tab')?.textContent ?? '';
-      expect(text.toLowerCase()).toMatch(/staged|unstaged/);
-    });
-    const tabs = Array.from(container.querySelectorAll('.top-tab')).map(t => t.textContent?.toLowerCase() ?? '');
-    expect(tabs.some(t => t.includes('staged'))).toBe(true);
-    expect(tabs.some(t => t.includes('unstaged'))).toBe(true);
-  });
 });
 
 describe('CommitDetails — header actions', () => {
@@ -570,10 +528,6 @@ describe('CommitDetails — combined layout (#135)', () => {
     expect(openDiffs()).toEqual([]);
   });
 
-  it('keeps the tabs for uncommitted changes', () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    expect(container.querySelectorAll('.top-tab')).toHaveLength(2);
-  });
 });
 
 describe('CommitDetails — file tree & diff', () => {
@@ -762,148 +716,6 @@ describe('CommitDetails — diff mode toggle', () => {
     await waitFor(() => {
       // ImageDiff has its own toolbar with Side by Side / Swipe / Onion Skin
       expect(container.querySelector('.image-diff')).not.toBeNull();
-    });
-  });
-});
-
-describe('CommitDetails — uncommitted (staged/unstaged)', () => {
-  function deliverUncommitted(staged: Array<{ path: string; status: string }>, unstaged: Array<{ path: string; status: string }>) {
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'uncommittedDiffData', payload: { staged, unstaged } },
-    }));
-  }
-
-  it('compacts deep folder chains in both staged and unstaged trees', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted(
-      [{ path: 'src/main/java/App.java', status: 'M' }],
-      [{ path: 'tests/unit/App.test.ts', status: 'A' }],
-    );
-    await waitFor(() => expect(container.querySelector('.file-item')).toBeTruthy());
-    expect(container.querySelector('.dir-name')?.textContent?.replace(/\s+/g, '')).toBe('src/main/java');
-
-    const unstagedTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /unstaged/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(unstagedTab);
-    await waitFor(() => {
-      expect(container.querySelector('.dir-name')?.textContent?.replace(/\s+/g, '')).toBe('tests/unit');
-    });
-  });
-
-  it('shows "No staged changes" when staged list is empty', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([], [{ path: 'a.ts', status: 'M' }]);
-    await waitFor(() => container.querySelector('.empty-state-text'));
-    expect(container.querySelector('.empty-state-text')?.textContent).toMatch(/no staged/i);
-  });
-
-  it('switching to Unstaged tab clears selectedFile and shows unstaged list', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted(
-      [{ path: 'a.ts', status: 'M' }],
-      [{ path: 'b.ts', status: 'A' }],
-    );
-    await waitFor(() => container.querySelectorAll('.file-item').length > 0);
-    const unstagedTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /unstaged/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(unstagedTab);
-    await waitFor(() => {
-      const text = Array.from(container.querySelectorAll('.file-name')).map(el => el.textContent);
-      expect(text).toContain('b.ts');
-    });
-  });
-
-  it('switching back to the Staged tab re-activates it and shows the staged list', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([{ path: 'a.ts', status: 'M' }], [{ path: 'b.ts', status: 'A' }]);
-    await waitFor(() => container.querySelectorAll('.file-item').length > 0);
-    const tabs = () => Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'));
-    await fireEvent.click(tabs().find(t => /unstaged/i.test(t.textContent ?? ''))!);
-    const stagedTab = tabs().find(t => /^staged/i.test(t.textContent?.trim() ?? ''))!;
-    await fireEvent.click(stagedTab);
-    expect(stagedTab.classList.contains('active')).toBe(true);
-    await waitFor(() => {
-      const text = Array.from(container.querySelectorAll('.file-name')).map(el => el.textContent);
-      expect(text).toContain('a.ts');
-    });
-  });
-
-  it('nested-repo file (status N) shows the nested-repo hint when selected', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted(
-      [],
-      [{ path: 'sub-repo', status: 'N' }],
-    );
-    await waitFor(() => container.querySelector('.top-tab'));
-    const unstagedTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /unstaged/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(unstagedTab);
-    await waitFor(() => container.querySelector('.file-item'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
-    await waitFor(() => {
-      expect(container.querySelector('.diff-empty')).not.toBeNull();
-    });
-  });
-
-  it('does NOT request file diff when clicking a nested-repo (status N) file', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([], [{ path: 'sub', status: 'N' }]);
-    const unstagedTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /unstaged/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(unstagedTab);
-    await waitFor(() => container.querySelector('.file-item'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'getUncommittedFileDiff'
-    )).toBe(false);
-  });
-
-  it('double-clicking an uncommitted file leaves its inline diff open, whether it was open or closed', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([{ path: 'a.ts', status: 'M' }], []);
-    await waitFor(() => container.querySelector('.file-item'));
-    const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
-    await realDblClick(fileBtn);
-    expect(fileBtn.classList.contains('selected')).toBe(true);
-    await realDblClick(fileBtn);
-    await new Promise((r) => setTimeout(r, 400));
-    expect(fileBtn.classList.contains('selected')).toBe(true);
-  });
-
-  it('double-clicking an unstaged file opens its working-tree diff', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([], [{ path: 'a.ts', status: 'M' }]);
-    const unstagedTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /unstaged/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(unstagedTab);
-    await waitFor(() => container.querySelector('.file-item'));
-    globalThis.__postedMessages = [];
-    await fireEvent.dblClick(container.querySelector<HTMLButtonElement>('.file-item')!);
-    const msg = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'openDiff');
-    expect(msg).toBeDefined();
-    expect((msg!.data as { payload: unknown }).payload).toMatchObject({ file: 'a.ts', staged: false });
-  });
-
-  it('double-clicking a staged file opens its staged diff', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([{ path: 'a.ts', status: 'M' }], []);
-    await waitFor(() => container.querySelector('.file-item'));
-    globalThis.__postedMessages = [];
-    await fireEvent.dblClick(container.querySelector<HTMLButtonElement>('.file-item')!);
-    const msg = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'openDiff');
-    expect(msg).toBeDefined();
-    expect((msg!.data as { payload: unknown }).payload).toMatchObject({ file: 'a.ts', staged: true });
-  });
-
-  it('right-clicking an uncommitted file opens a context menu with Open changes', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommitted([{ path: 'a.ts', status: 'M' }], []);
-    await waitFor(() => container.querySelector('.file-item'));
-    await fireEvent.contextMenu(container.querySelector<HTMLButtonElement>('.file-item')!, { clientX: 10, clientY: 10 });
-    await waitFor(() => {
-      const text = Array.from(container.querySelectorAll('*')).map(el => el.textContent ?? '').join(' ');
-      expect(text.toLowerCase()).toContain('open changes');
     });
   });
 });
@@ -1619,65 +1431,6 @@ describe('CommitDetails — file context menu actions', () => {
   });
 });
 
-describe('CommitDetails — uncommitted file context menu actions', () => {
-  async function openUncommittedMenu(container: HTMLElement) {
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'uncommittedDiffData', payload: { staged: [{ path: 'src/a.ts', status: 'M' }], unstaged: [] } },
-    }));
-    await waitFor(() => container.querySelector('.file-item'));
-    await fireEvent.contextMenu(container.querySelector('.file-item')!, { clientX: 10, clientY: 10 });
-    await waitFor(() => container.querySelector('.context-menu'));
-  }
-
-  function findItem(re: RegExp) {
-    return Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => re.test((b.textContent ?? '').trim()))!;
-  }
-
-  it('"Open file" posts openFile', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    await openUncommittedMenu(container);
-    globalThis.__postedMessages = [];
-    await fireEvent.click(findItem(/^open file$/i));
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'openFile');
-    expect((req!.data as { payload: { file: string } }).payload.file).toBe('src/a.ts');
-  });
-
-  it('"Open changes" posts openDiff with staged flag', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    await openUncommittedMenu(container);
-    globalThis.__postedMessages = [];
-    await fireEvent.click(findItem(/open changes/i));
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'openDiff');
-    expect((req!.data as { payload: { file: string; staged: boolean } }).payload).toMatchObject({
-      file: 'src/a.ts',
-      staged: true,
-    });
-  });
-
-  it('"Reveal in File Explorer" posts revealInExplorer', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    await openUncommittedMenu(container);
-    globalThis.__postedMessages = [];
-    await fireEvent.click(findItem(/reveal/i));
-    expect(globalThis.__postedMessages.some((m) => (m.data as { type?: string }).type === 'revealInExplorer')).toBe(true);
-  });
-
-  it('"Copy Path" posts copyFilePath and "Copy Relative Path" posts copyToClipboard', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    await openUncommittedMenu(container);
-    globalThis.__postedMessages = [];
-    await fireEvent.click(findItem(/^copy path$/i));
-    expect(globalThis.__postedMessages.some((m) => (m.data as { type?: string }).type === 'copyFilePath')).toBe(true);
-
-    await openUncommittedMenu(container);
-    globalThis.__postedMessages = [];
-    await fireEvent.click(findItem(/relative path/i));
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'copyToClipboard');
-    expect((req!.data as { payload: { text: string } }).payload.text).toBe('src/a.ts');
-  });
-});
-
 describe('CommitDetails — side-by-side scroll sync', () => {
   // Both panes share .diff-panel's vertical scroller; only horizontal scroll
   // is per-pane, and it is mirrored to the other pane.
@@ -1704,37 +1457,6 @@ describe('CommitDetails — side-by-side scroll sync', () => {
     panes[0].scrollLeft = 75;
     await fireEvent.scroll(panes[0]);
     expect(panes[1].scrollLeft).toBe(75);
-  });
-});
-
-describe('CommitDetails — fullRefresh while UNCOMMITTED', () => {
-  it('re-requests uncommitted diff and any selected-file diff', async () => {
-    render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    // First seed the uncommitted data so we have a selectable file
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'uncommittedDiffData', payload: { staged: [{ path: 'a.ts', status: 'M' }], unstaged: [] } },
-    }));
-    globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'fullRefresh' } }));
-    await waitFor(() => {
-      expect(globalThis.__postedMessages.some(
-        (m) => (m.data as { type?: string }).type === 'getUncommittedDiff'
-      )).toBe(true);
-    });
-  });
-
-  // A save or `git add` only swaps the graph's uncommitted row: no fullRefresh comes.
-  it('re-requests on a working-tree change, but not on a ref change', async () => {
-    render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    const requested = () => globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'getUncommittedDiff'
-    );
-    globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'refs' } } }));
-    await tick();
-    expect(requested()).toBe(false);
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
-    await waitFor(() => expect(requested()).toBe(true));
   });
 });
 
@@ -2017,14 +1739,6 @@ describe('CommitDetails — file list/tree toggle', () => {
     expect(first.classList.contains('selected')).toBe(true);
   });
 
-  it('supports list view for uncommitted changes', async () => {
-    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommittedDiff([{ path: 'lib/x.ts', status: 'M' }], []);
-    await waitFor(() => expect(container.querySelector('.file-item .file-dir')?.textContent).toBe('lib'));
-    expect(container.querySelector('.dir-item')).toBeNull();
-  });
-
   it('hides the sort button in tree view', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
@@ -2108,12 +1822,6 @@ describe('CommitDetails — file icons', () => {
     expect(container.querySelector('img.file-icon')).toBeNull();
   });
 
-  it('uses theme icons in the uncommitted view too', async () => {
-    fileIconStore.set(iconTheme, 'dark');
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
-    deliverUncommittedDiff([{ path: 'lib/x.ts', status: 'M' }], []);
-    await waitFor(() => expect(container.querySelector('.file-item img.file-icon')?.getAttribute('src')).toBe('u/ts.svg'));
-  });
 });
 
 describe('CommitDetails — tree indentation and guides', () => {

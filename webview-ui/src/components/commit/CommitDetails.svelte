@@ -6,7 +6,6 @@
       case 'D': return 'var(--vscode-gitDecoration-deletedResourceForeground, #f44336)';
       case 'R': return 'var(--vscode-gitDecoration-renamedResourceForeground, #2196f3)';
       case 'C': return 'var(--vscode-gitDecoration-modifiedResourceForeground, #9c27b0)';
-      case 'N': return 'var(--vscode-gitDecoration-untrackedResourceForeground, #9e9e9e)';
       default: return 'var(--text-secondary)';
     }
   }
@@ -47,8 +46,7 @@
   import { hasMarkdown } from '../../lib/markdown-detect';
   import { trackDrag } from '../../lib/utils/drag';
   import { MENU_SEPARATOR } from '../../lib/menu';
-  import { buildCommitFileMenu, buildUncommittedFileMenu } from '../../lib/file-menu';
-  import { uncommittedKey, parseUncommittedKey } from '../../lib/utils/uncommitted-key';
+  import { buildCommitFileMenu } from '../../lib/file-menu';
 
   interface Props {
     commit?: Commit;
@@ -94,8 +92,6 @@
   let selectedFile = $state<string | null>(null);
   // Files Ctrl/Cmd-clicked for "Create Patch from selected" (committed view only).
   let selectedPatchFiles = $state<Set<string>>(new Set());
-  let uncommittedFiles = $state<{ staged: CommitFile[]; unstaged: CommitFile[] } | null>(null);
-  let uncommittedDiffCache = $state(new Map<string, DiffData>());
   let lfsFiles = $state<Array<{ oid: string; path: string }>>([]);
   let lfsLocks = $state<Array<{ path: string; owner: string; id: string }>>([]);
   // On-demand signature for the selected commit, fetched independently of the
@@ -104,8 +100,7 @@
 
   let fileContextMenu = $state<{ x: number; y: number; items: MenuItem[]; compact?: boolean } | null>(null);
   // The row a context menu is currently open on, so it stays outlined (like the
-  // commit graph's right-click highlight) until the menu closes. Same key scheme
-  // as `selected`: `${staged|unstaged}:path` for uncommitted rows, plain path otherwise.
+  // commit graph's right-click highlight) until the menu closes. Keyed by path.
   let contextMenuRowKey = $state<string | null>(null);
 
   // Single entry point for every reverse action. Omitting hunkIndex reverses the
@@ -168,35 +163,19 @@
   let endResize = $state<(() => void) | null>(null);
   // svelte-ignore state_referenced_locally
   let activeTab = $state<'commit' | 'changes'>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
-  let uncommittedTab = $state<'staged' | 'unstaged'>('staged');
   // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
   // beside its files with no tabs, and a click opens the file's diff in the
-  // editor. Uncommitted changes and comparisons have no details to show, so
-  // they keep the tabbed view.
-  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit && commit.hash !== 'UNCOMMITTED');
+  // editor. A comparison has no details to show, so it keeps the tabbed view.
+  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit);
 
   let activeHash = $state('');
 
-  let selectedDiff = $derived(
-    activeHash === 'UNCOMMITTED'
-      ? (selectedFile ? uncommittedDiffCache.get(selectedFile) ?? null : null)
-      : (diffs.find(d => d.file === (selectedFile ?? '')) ?? null)
-  );
+  let selectedDiff = $derived(diffs.find(d => d.file === (selectedFile ?? '')) ?? null);
 
   let selectedSections = $derived.by(() => {
     if (!selectedFile) return [];
     return (sectionCache.get(selectedFile) ?? [])
       .map(s => ({ ...s, shortHash: shortHash(s.commit), subject: commitStore.getCommit(s.commit)?.subject ?? '' }));
-  });
-
-  // True when the selected uncommitted entry is a nested git repo that isn't
-  // registered as a submodule — git can't diff inside it, so we show a hint
-  // instead of an empty diff pane.
-  let selectedIsNestedRepo = $derived.by(() => {
-    if (activeHash !== 'UNCOMMITTED' || !selectedFile || !uncommittedFiles) return false;
-    const { path: filePath, staged: isStaged } = parseUncommittedKey(selectedFile);
-    const list = isStaged ? uncommittedFiles.staged : uncommittedFiles.unstaged;
-    return list.some(f => f.path === filePath && f.status === 'N');
   });
 
   // The files panel is on the left in the tabbed view and on the right in the
@@ -247,13 +226,8 @@
       resetMultiCommit();
       selectedFile = null;
       selectedPatchFiles = new Set();
-      uncommittedFiles = null;
-      uncommittedDiffCache = new Map();
       signature = null;
-      if (hash === 'UNCOMMITTED') {
-        activeTab = 'changes';
-        vscode.postMessage({ type: 'getUncommittedDiff' });
-      } else if (hash) {
+      if (hash) {
         // A pending tab request for this commit wins; a stash opens on its
         // changes (as from the sidebar); otherwise
         // gitGraphPlus.commitDetails.defaultTab (#72). Untracked so changing
@@ -311,7 +285,7 @@
 
   $effect(() => {
     // The combined layout has no inline diff to fill.
-    if (selectedFile && activeHash && activeHash !== 'UNCOMMITTED' && !combined) {
+    if (selectedFile && activeHash && !combined) {
       // Check if we already have the diff
       if (!diffs.some(d => d.file === selectedFile)) {
          vscode.postMessage({ type: 'getFileDiff', payload: { hash: activeHash, file: selectedFile, oldPath: oldPathOf(selectedFile) } });
@@ -345,32 +319,6 @@
 
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
-      if (msg.type === 'uncommittedDiffData') {
-        // Discard stale responses that arrive after the user has navigated to a
-        // real commit — the data is only meaningful while viewing UNCOMMITTED.
-        if (activeHash !== 'UNCOMMITTED') return;
-        uncommittedFiles = msg.payload;
-        if (selectedFile) {
-          const { path: filePath, staged: isStaged } = parseUncommittedKey(selectedFile);
-          const list = isStaged ? msg.payload.staged : msg.payload.unstaged;
-          if (!list.some((f: { path: string }) => f.path === filePath)) {
-            selectedFile = null;
-          }
-        }
-      }
-      // A working-tree or index change (a save, a `git add` in Source Control)
-      // refreshes only the graph's uncommitted row and sends no fullRefresh,
-      // so follow the watcher's status events too.
-      if (msg.type === 'fullRefresh' || (msg.type === 'repoChanged' && msg.payload.what === 'status')) {
-        if (activeHash === 'UNCOMMITTED') {
-          uncommittedDiffCache = new Map();
-          vscode.postMessage({ type: 'getUncommittedDiff' });
-          if (selectedFile) {
-            const { path: filePath, staged: isStaged } = parseUncommittedKey(selectedFile);
-            vscode.postMessage({ type: 'getUncommittedFileDiff', payload: { file: filePath, staged: isStaged } });
-          }
-        }
-      }
       if (msg.type === 'multiCommitFilesData') {
         if (commit || !uiStore.comparing) return; // only valid in compare mode
         files = msg.payload.files.map(({ commits: _commits, ...f }) => f);
@@ -401,13 +349,7 @@
         const cmp = msg.payload.compare;
         if (cmp && (commit || !uiStore.comparing || cmp.ref1 !== uiStore.compareRef1 || cmp.ref2 !== uiStore.compareRef2)) return;
         if (msg.payload.diff) {
-          if (msg.payload.hash === 'UNCOMMITTED' && msg.payload.key) {
-            const next = new Map(uncommittedDiffCache);
-            next.set(msg.payload.key, msg.payload.diff);
-            uncommittedDiffCache = next;
-          } else {
-            diffs = [...diffs.filter(d => d.file !== msg.payload.file), msg.payload.diff];
-          }
+          diffs = [...diffs.filter(d => d.file !== msg.payload.file), msg.payload.diff];
         }
       }
       if (msg.type === 'lfsData') {
@@ -479,26 +421,17 @@
   }
 
   let fileTree = $derived(buildFileTree(files));
-  // Memoize the uncommitted trees too. They were rebuilt inline in the
-  // template ({@render renderUncommittedTree(buildFileTree(...))}), so any
-  // reactive change (selection, expand/collapse) re-ran buildFileTree over
-  // both lists on every render.
-  let stagedTree = $derived(uncommittedFiles ? buildFileTree(uncommittedFiles.staged) : []);
-  let unstagedTree = $derived(uncommittedFiles ? buildFileTree(uncommittedFiles.unstaged) : []);
 
   // Flat list view (issue #60). Derived alongside the trees so toggling is instant.
   let isListView = $derived(uiPrefs.fileViewMode === 'list');
   let fileList = $derived(toFlatFileList(files, uiPrefs.fileSortKey));
-  let stagedList = $derived(uncommittedFiles ? toFlatFileList(uncommittedFiles.staged, uiPrefs.fileSortKey) : []);
-  let unstagedList = $derived(uncommittedFiles ? toFlatFileList(uncommittedFiles.unstaged, uiPrefs.fileSortKey) : []);
 
   // Parent folder of the selected file: its children's guide at that level is
   // drawn highlighted, as in VS Code trees.
   let activeGuideDir = $derived.by(() => {
     if (!selectedFile) return null;
-    const p = parseUncommittedKey(selectedFile).path;
-    const i = p.lastIndexOf('/');
-    return i >= 0 ? p.slice(0, i) : null;
+    const i = selectedFile.lastIndexOf('/');
+    return i >= 0 ? selectedFile.slice(0, i) : null;
   });
 
   function toggleFileViewMode(): void {
@@ -545,23 +478,13 @@
   // first. Compacted chains (a/b/c) are a single row, so a single key.
   function selectedFileAncestorKeys(): string[] {
     if (!selectedFile || isListView) return [];
-    let nodes: FileTreeNode[];
-    let prefix = '';
-    let filePath = selectedFile;
-    if (activeHash === 'UNCOMMITTED') {
-      const m = /^(staged|unstaged):(.*)$/.exec(selectedFile);
-      if (!m) return [];
-      prefix = `${m[1]}:`;
-      filePath = m[2];
-      nodes = m[1] === 'staged' ? stagedTree : unstagedTree;
-    } else {
-      nodes = fileTree;
-    }
+    const filePath = selectedFile;
+    let nodes = fileTree;
     const keys: string[] = [];
     for (;;) {
       const dir = nodes.find(n => !n.isFile && filePath.startsWith(n.path + '/'));
       if (!dir) break;
-      keys.push(prefix + dir.path);
+      keys.push(dir.path);
       nodes = dir.children;
     }
     return keys;
@@ -637,21 +560,6 @@
     }
   });
 
-  $effect(() => {
-    if (uncommittedFiles) {
-      const dirs = new Set<string>();
-      for (const { path: p } of uncommittedFiles.staged) {
-        const parts = p.split('/');
-        parts.slice(0, -1).forEach((_, i) => dirs.add(uncommittedKey(parts.slice(0, i + 1).join('/'), true)));
-      }
-      for (const { path: p } of uncommittedFiles.unstaged) {
-        const parts = p.split('/');
-        parts.slice(0, -1).forEach((_, i) => dirs.add(uncommittedKey(parts.slice(0, i + 1).join('/'), false)));
-      }
-      expandedDirs = dirs;
-    }
-  });
-
   function statusLabel(s?: string): string {
     switch (s) {
       case 'A': return t('details.statusAdded');
@@ -659,8 +567,6 @@
       case 'D': return t('details.statusDeleted');
       case 'R': return t('details.statusRenamed');
       case 'C': return t('details.statusCopied');
-      case 'U': return t('details.statusUntracked');
-      case 'N': return t('details.nestedRepoLabel');
       default: return '';
     }
   }
@@ -688,8 +594,6 @@
       vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
     } else if (uiStore.comparing && uiStore.compareRef1) {
       vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: 'working' } });
-    } else {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path } });
     }
   }
 
@@ -793,40 +697,6 @@
     }
     fileContextMenu = { x: e.clientX, y: e.clientY, items };
   }
-
-  function onUncommittedFileClick(e: MouseEvent, node: { path: string; status?: string }, staged: boolean) {
-    // The second click of a double-click: ondblclick handles it.
-    if (e.detail > 1) return;
-    const key = uncommittedKey(node.path, staged);
-    if (selectedFile === key) {
-      deferCollapse(() => { if (selectedFile === key) selectedFile = null; });
-      return;
-    }
-    cancelPendingCollapse();
-    selectedFile = key;
-    // Nested repos can't be diffed from the parent — skip the fetch and let
-    // the UI render the dedicated hint pane instead.
-    if (node.status !== 'N' && !uncommittedDiffCache.has(key)) {
-      vscode.postMessage({ type: 'getUncommittedFileDiff', payload: { file: node.path, staged } });
-    }
-  }
-
-  /** Open an uncommitted change in the editor: staged → HEAD↔index, unstaged →
-   *  index↔working. Nested repos ('N') can't be diffed from the parent; new
-   *  files are diffed against the empty tree by the backend. */
-  function openUncommittedDiff(node: { path: string; status?: string }, staged: boolean) {
-    if (node.status !== 'N') {
-      vscode.postMessage({ type: 'openDiff', payload: { file: node.path, staged } });
-    }
-  }
-
-  function onUncommittedFileContextMenu(e: MouseEvent, node: { path: string; status?: string }, staged: boolean) {
-    e.preventDefault();
-    contextMenuRowKey = uncommittedKey(node.path, staged);
-    const items = buildUncommittedFileMenu(node, () => openUncommittedDiff(node, staged));
-    fileContextMenu = { x: e.clientX, y: e.clientY, items };
-  }
-
 </script>
 
 <svelte:window onkeydown={handleFileNavKey} />
@@ -1017,78 +887,6 @@
               {/each}
             {/if}
           {/snippet}
-          {#if activeHash === 'UNCOMMITTED' && uncommittedFiles}
-            {#snippet uncommittedFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], staged: boolean, dir: string | null)}
-              <button
-                class="file-item"
-                data-file-key={uncommittedKey(node.path, staged)}
-                class:selected={selectedFile === uncommittedKey(node.path, staged)}
-                class:context-active={contextMenuRowKey === uncommittedKey(node.path, staged)}
-                style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
-                onclick={(e) => onUncommittedFileClick(e, node, staged)}
-                ondblclick={() => { cancelPendingCollapse(); openUncommittedDiff(node, staged); }}
-                oncontextmenu={(e) => onUncommittedFileContextMenu(e, node, staged)}
-              >
-                {@render indentGuides(ancestors)}
-                <span class="twistie"></span>
-                <FileIcon path={node.path} />
-                <span class="file-name truncate">{node.name}</span>
-                {#if dir}
-                  <span class="file-dir truncate" title={node.path}>{dir}</span>
-                {/if}
-                {#if node.status}
-                  <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
-                {/if}
-              </button>
-            {/snippet}
-            {#snippet renderUncommittedTree(nodes: FileTreeNode[], ancestors: string[], staged: boolean)}
-              {#each nodes as node}
-                {#if node.isFile}
-                  {@render uncommittedFileRow(node, ancestors, staged, null)}
-                {:else}
-                  <button
-                    class="dir-item"
-                    data-dir-key={uncommittedKey(node.path, staged)}
-                    style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
-                    onclick={() => toggleDir(uncommittedKey(node.path, staged))}
-                  >
-                    {@render indentGuides(ancestors)}
-                    <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(uncommittedKey(node.path, staged))} class:codicon-chevron-down={expandedDirs.has(uncommittedKey(node.path, staged))}></i></span>
-                    <FileIcon path={node.path} folder expanded={expandedDirs.has(uncommittedKey(node.path, staged))} />
-                    <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
-                  </button>
-                  {#if expandedDirs.has(uncommittedKey(node.path, staged))}
-                    {@render renderUncommittedTree(node.children, [...ancestors, node.path], staged)}
-                  {/if}
-                {/if}
-              {/each}
-            {/snippet}
-            {#if uncommittedTab === 'staged'}
-              {#if uncommittedFiles.staged.length > 0}
-                {#if isListView}
-                  {#each stagedList as f (f.path)}
-                    {@render uncommittedFileRow(f, [], true, f.dir)}
-                  {/each}
-                {:else}
-                  {@render renderUncommittedTree(stagedTree, [], true)}
-                {/if}
-              {:else}
-                <div class="empty-state-text">{t('details.noStaged')}</div>
-              {/if}
-            {:else}
-              {#if uncommittedFiles.unstaged.length > 0}
-                {#if isListView}
-                  {#each unstagedList as f (f.path)}
-                    {@render uncommittedFileRow(f, [], false, f.dir)}
-                  {/each}
-                {:else}
-                  {@render renderUncommittedTree(unstagedTree, [], false)}
-                {/if}
-              {:else}
-                <div class="empty-state-text">{t('details.noUnstaged')}</div>
-              {/if}
-            {/if}
-          {:else if activeHash !== 'UNCOMMITTED'}
           {#snippet commitFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
             <button
               class="file-item"
@@ -1151,7 +949,6 @@
           {:else}
             {@render renderTree(fileTree, [])}
           {/if}
-          {/if}
         </div>
       </div>
 {/snippet}
@@ -1159,14 +956,7 @@
 <div class="commit-details">
   <!-- Top tabs -->
   <div class="top-tabs">
-    {#if commit?.hash === 'UNCOMMITTED'}
-      <button class="top-tab" class:active={uncommittedTab === 'staged'} onclick={() => { uncommittedTab = 'staged'; selectedFile = null; }}>
-        Staged <span class="tab-count">{uncommittedFiles?.staged.length ?? 0}</span>
-      </button>
-      <button class="top-tab" class:active={uncommittedTab === 'unstaged'} onclick={() => { uncommittedTab = 'unstaged'; selectedFile = null; }}>
-        Unstaged <span class="tab-count">{uncommittedFiles?.unstaged.length ?? 0}</span>
-      </button>
-    {:else if combined}
+    {#if combined}
       <span class="top-title">{t('details.commit')}</span>
     {:else}
       {#if commit}
@@ -1221,13 +1011,7 @@
       {@render filesPanel()}
       {@render resizeHandle()}
 
-      {#if selectedIsNestedRepo}
-        <div class="diff-wrapper">
-          <div class="diff-panel">
-            <div class="diff-empty">{t('details.nestedRepoHint')}</div>
-          </div>
-        </div>
-      {:else if selectedSections.length > 0}
+      {#if selectedSections.length > 0}
         <div class="sections-pane">
           {#each selectedSections as sec (sec.commit)}
             <FileDiffView
@@ -1245,7 +1029,6 @@
         <FileDiffView
           diff={selectedDiff}
           commitHash={commit?.hash}
-          staged={selectedFile ? parseUncommittedKey(selectedFile).staged : false}
           onReverse={canReverseInThisView ? handleDiffReverse : undefined}
           onReverseHunk={canReverseInThisView ? handleHunkReverse : undefined}
           onReverseLines={canReverseInThisView ? handleLinesReverse : undefined}
@@ -1772,28 +1555,6 @@
     flex-shrink: 0;
   }
 
-  /* ── Diff panel ── */
-  .diff-wrapper {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: var(--vscode-editor-font-size, 12px);
-  }
-
-  .diff-panel {
-    flex: 1;
-    overflow: auto;
-  }
-
-  .diff-empty {
-    padding: 20px;
-    text-align: center;
-    color: var(--text-secondary);
-  }
-
   .lfs-badge {
     display: flex;
     align-items: center;
@@ -1823,12 +1584,6 @@
     font-size: 1em;
   }
 
-  .empty-state-text {
-    padding: 16px 8px;
-    color: var(--text-muted, #888);
-    font-size: 12px;
-    text-align: center;
-  }
 
   .sections-pane { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
 

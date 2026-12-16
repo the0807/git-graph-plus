@@ -57,27 +57,11 @@ export const detailsHandlers = {
     ctx.post({ type: 'uncommittedDiffData', payload: result });
   },
 
-  getUncommittedFileDiff: async (ctx, message) => {
-    // Same guard as getFileDiff: rapid switching between uncommitted files
-    // must not let a slow earlier diff overwrite the current selection.
-    const ticket = ctx.sequences.fileDiff.issue();
-    const diff = await ctx.gitService.getUncommittedFileDiff(message.payload.file, message.payload.staged);
-    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
-    const key = (message.payload.staged ? 'staged' : 'unstaged') + ':' + message.payload.file;
-    ctx.post({ type: 'fileDiffData', payload: { hash: 'UNCOMMITTED', file: message.payload.file, key, diff } });
-  },
-
   openDiff: async (ctx, message) => {
     if (message.payload.ref1 && message.payload.ref2) {
       await openCompareDiffInEditor(ctx, message.payload.file, message.payload.ref1, message.payload.ref2, message.payload.oldPath);
-    } else {
-      await openDiffInEditor(
-        ctx,
-        message.payload.file,
-        message.payload.staged ?? false,
-        message.payload.commitHash,
-        message.payload.oldPath,
-      );
+    } else if (message.payload.commitHash) {
+      await openDiffInEditor(ctx, message.payload.file, message.payload.commitHash, message.payload.oldPath);
     }
   },
 

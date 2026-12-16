@@ -66,7 +66,7 @@ export type WebviewMessage =
   | { type: 'addRemote'; payload: { name: string; url: string } }
   | { type: 'removeRemote'; payload: { name: string } }
   | { type: 'setRemoteUrl'; payload: { name: string; url: string } }
-  | { type: 'openDiff'; payload: { file: string; oldPath?: string; commitHash?: string; ref1?: string; ref2?: string; staged?: boolean } }
+  | { type: 'openDiff'; payload: { file: string; oldPath?: string; commitHash?: string; ref1?: string; ref2?: string } }
   | { type: 'openExternalDiff'; payload: { hash: string; file: string } }
   | { type: 'openFile'; payload: { file: string; ref?: string } }
   | { type: 'revealInExplorer'; payload: { file: string } }
@@ -124,7 +124,6 @@ export type WebviewMessage =
   | { type: 'showNotification'; payload: { message: string } }
   | { type: 'showTagDetails'; payload: { name: string } }
   | { type: 'getUncommittedDiff' }
-  | { type: 'getUncommittedFileDiff'; payload: { file: string; staged: boolean } }
   | { type: 'getMultiCommitFiles'; payload: { hashes: string[] } }
   | { type: 'getMultiCommitFileSections'; payload: { file: string; commits: MultiCommitFileCommit[] } }
   | { type: 'getAvatars'; payload: { emails: string[] } }
@@ -150,7 +149,7 @@ export type ExtensionMessage =
   | { type: 'branchData'; payload: BranchData }
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData } }
   | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string; oldPath?: string }> } }
-  | { type: 'fileDiffData'; payload: { hash: string; file: string; key?: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
+  | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus>; requested: string[] } }
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }

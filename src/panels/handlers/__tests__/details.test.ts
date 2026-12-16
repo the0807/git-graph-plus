@@ -53,12 +53,6 @@ describe('details handlers', () => {
     expect(h.posted).toEqual([{ type: 'multiCommitFileSectionsData', payload: { file: 'm.ts', commits: [{ commit: 'x' }], sections: [{ commit: 'x', diff: { file: 'm.ts' } }] } }]);
   });
 
-  it('getUncommittedFileDiff keys the diff by side and file', async () => {
-    gitReturns('getUncommittedFileDiff', { file: 'a.ts' });
-    await send({ type: 'getUncommittedFileDiff', payload: { file: 'a.ts', staged: true } });
-    expect(h.posted[0]).toEqual({ type: 'fileDiffData', payload: { hash: 'UNCOMMITTED', file: 'a.ts', key: 'staged:a.ts', diff: { file: 'a.ts' } } });
-  });
-
   it('getCompareFileDiff asks for both sides of a rename and keys the diff by the requested path', async () => {
     gitReturns('diffCommits', [{ file: 'other.ts' }, { file: 'old.ts', newFile: 'new.ts' }]);
     await send({ type: 'getCompareFileDiff', payload: { ref1: 'a', ref2: 'b', file: 'new.ts', oldPath: 'old.ts' } });

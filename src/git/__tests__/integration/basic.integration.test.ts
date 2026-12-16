@@ -626,32 +626,6 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
-  describe('getUncommittedFileDiff', () => {
-    it('returns staged diff when staged=true', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'one\n' });
-      const { writeFileSync } = await import('fs');
-      writeFileSync(`${repo.path}/a.txt`, 'two\n');
-      runGit(repo.path, ['add', 'a.txt']);
-
-      const staged = await svc.getUncommittedFileDiff('a.txt', true);
-      expect(staged).not.toBeNull();
-      expect(staged?.file).toBe('a.txt');
-
-      // unstaged view should be empty since we already staged
-      const unstaged = await svc.getUncommittedFileDiff('a.txt', false);
-      expect(unstaged?.hunks.length ?? 0).toBe(0);
-    });
-
-    it('returns full diff for new untracked file', async () => {
-      commit(repo.path, 'init');
-      const { writeFileSync } = await import('fs');
-      writeFileSync(`${repo.path}/new.txt`, 'hello\n');
-      const diff = await svc.getUncommittedFileDiff('new.txt', false);
-      expect(diff).not.toBeNull();
-      expect(diff?.file).toContain('new.txt');
-    });
-  });
-
   describe('isRemoteBranch', () => {
     it('returns true for refs prefixed with a known remote', async () => {
       commit(repo.path, 'init');
