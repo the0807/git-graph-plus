@@ -798,13 +798,27 @@ describe('MainPanel error handling', () => {
   });
 
   it('posts conflictData when a failing mutation leaves conflicted files', async () => {
-    H.git.merge.mockRejectedValue(new GitError('CONFLICT', 1, ['merge']));
+    const vscode = await import('vscode');
+    H.git.merge.mockRejectedValue(new GitError('', 1, ['merge'], 'CONFLICT (content): Merge conflict in a.ts\nAutomatic merge failed; fix conflicts and then commit the result.\n'));
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
     H.git.getOperationState.mockResolvedValue({ type: 'merge' });
     await dispatch({ type: 'merge', payload: { branch: 'x' } });
     const data = postedOfType('conflictData').at(-1)!;
     expect(data.payload!.operation).toBe('merge');
     expect((data.payload!.files as unknown[]).length).toBe(1);
+    // The conflict UI explains it: no error toast, Source Control comes forward.
+    expect(postedOfType('error')).toHaveLength(0);
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('workbench.view.scm');
+  });
+
+  it('still shows a failure that an unresolved conflict did not cause', async () => {
+    const vscode = await import('vscode');
+    H.git.checkout.mockRejectedValue(new GitError('error: you need to resolve your current index first\na.ts: needs merge\n', 1, ['checkout']));
+    H.git.getConflictFiles.mockResolvedValue(['a.ts']);
+    H.git.getOperationState.mockResolvedValue({ type: 'merge' });
+    await dispatch({ type: 'checkout', payload: { ref: 'main' } });
+    expect(postedOfType('error').at(-1)!.payload!.source).toBe('checkout');
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith('workbench.view.scm');
   });
 });
 
@@ -825,7 +839,7 @@ describe('MainPanel continueOperation', () => {
   });
 
   it('reports the next conflict instead of success when continuing hits one', async () => {
-    H.git.continueOperation.mockRejectedValueOnce(new GitError('CONFLICT', 1, ['rebase']));
+    H.git.continueOperation.mockRejectedValueOnce(new GitError('error: could not apply b1... edit b\n', 1, ['rebase'], 'CONFLICT (content): Merge conflict in b.ts\n'));
     H.git.getConflictFiles.mockResolvedValue(['b.ts']);
     H.git.getOperationState.mockResolvedValue({ type: 'rebase' });
     await dispatch({ type: 'continueOperation' });

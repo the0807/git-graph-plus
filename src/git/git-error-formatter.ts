@@ -17,6 +17,17 @@ export function isAuthFailure(stderr: string): boolean {
   return isCredentialFailure(stderr) || SSH_FAILURE_RE.test(stderr);
 }
 
+/** How git says a command stopped at a conflict it just hit: merge, rebase,
+ *  cherry-pick, revert, stash apply and pull print `CONFLICT (...)` lines and
+ *  a "resolve all conflicts" / "could not apply" hint, on stdout or stderr. */
+const CONFLICT_STOP_RE = /^CONFLICT \(|automatic merge failed|could not apply|resolve all conflicts|after resolving the conflicts/im;
+
+/** True when a failed command's output says it stopped at a new conflict,
+ *  as opposed to failing for another reason while one was already there. */
+export function stoppedAtConflict(stderr: string, stdout = ''): boolean {
+  return CONFLICT_STOP_RE.test(stderr) || CONFLICT_STOP_RE.test(stdout);
+}
+
 /** Classify a remote URL's transport so the UI can show the right hint
  *  (SSH key vs HTTPS credential helper). */
 export function transportFromRemoteUrl(url: string): 'ssh' | 'https' | 'unknown' {

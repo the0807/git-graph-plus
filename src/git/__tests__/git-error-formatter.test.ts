@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatGitError, isAuthFailure, isCredentialFailure, transportFromRemoteUrl } from '../git-error-formatter';
+import { formatGitError, isAuthFailure, isCredentialFailure, stoppedAtConflict, transportFromRemoteUrl } from '../git-error-formatter';
 
 describe('formatGitError', () => {
   describe('prefix stripping', () => {
@@ -249,5 +249,19 @@ describe('transportFromRemoteUrl', () => {
   it('returns unknown for anything else (incl. empty)', () => {
     expect(transportFromRemoteUrl('')).toBe('unknown');
     expect(transportFromRemoteUrl('file:///srv/repo.git')).toBe('unknown');
+  });
+});
+
+describe('stoppedAtConflict', () => {
+  it('recognises the output of a command that stopped at a new conflict', () => {
+    expect(stoppedAtConflict('', 'CONFLICT (content): Merge conflict in a.ts\nAutomatic merge failed; fix conflicts and then commit the result.\n')).toBe(true);
+    expect(stoppedAtConflict('error: could not apply 1a2b3c... edit\nhint: Resolve all conflicts manually, mark them as resolved with\n')).toBe(true);
+    expect(stoppedAtConflict('', 'CONFLICT (modify/delete): b.ts deleted in HEAD and modified in stash.\n')).toBe(true);
+  });
+
+  it('is false for a failure that merely happens while a conflict is unresolved', () => {
+    expect(stoppedAtConflict('error: you need to resolve your current index first\na.ts: needs merge\n')).toBe(false);
+    expect(stoppedAtConflict('error: Committing is not possible because you have unmerged files.\n')).toBe(false);
+    expect(stoppedAtConflict('fatal: bad revision \'x\'\n')).toBe(false);
   });
 });

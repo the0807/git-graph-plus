@@ -3,7 +3,7 @@ import * as path from 'path';
 import { readFile, access, stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
-import { isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
+import { isAuthFailure, stoppedAtConflict, transportFromRemoteUrl } from '../git/git-error-formatter';
 import { errorMessageOf } from '../utils/error-message';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { samePath } from '../utils/path';
@@ -786,15 +786,14 @@ export class MainPanel {
         type: 'conflictData',
         payload: { operation: (opState.type === 'squash' ? 'merge' : opState.type) ?? 'merge', files: conflictFiles.map(f => ({ path: f, resolved: false })) },
       });
-      // If we entered the catch with an existing conflict (e.g. stageFile / refreshConflicts
-      // failed while in a paused merge, or an abort failed), still surface the underlying
-      // error — otherwise the failure is invisible because the conflict UI just re-renders
-      // unchanged.
-      if (message.type === 'stageFile' || message.type === 'refreshConflicts' || message.type === 'abortOperation') {
-        this.post({
-          type: 'error',
-          payload: { message: errorMessage, source: message.type },
-        });
+      // Only a command that stopped at a conflict it just hit is explained by
+      // the conflict UI. Any other failure while one is unresolved (a checkout
+      // git refuses, a diff that can't be read, a failed abort) still shows
+      // its own error, or it would vanish behind the unchanged conflict view.
+      const newConflict = err instanceof GitError && stoppedAtConflict(err.stderr, err.stdout);
+      if (!newConflict) {
+        this.post({ type: 'error', payload: { message: errorMessage, source: message.type } });
+        return;
       }
       // Focus the Source Control sidebar so the user can resolve conflicts
       runInBackground(Promise.resolve(vscode.commands.executeCommand('workbench.view.scm')), 'focusing Source Control');
