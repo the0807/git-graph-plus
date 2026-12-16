@@ -1132,6 +1132,45 @@ describe('Checkout Commit context menu (#75)', () => {
     expect(document.querySelector('.modal')).toBeNull();
   });
 
+  function setupStash() {
+    const head = makeCommit('b'.repeat(40), 'latest', [HASH]);
+    head.refs = [{ type: 'head', name: 'main' }];
+    const stash = makeCommit(HASH, 'WIP on main');
+    stash.refs = [{ type: 'stash', name: 'stash@{0}' }];
+    commitStore.setData(makeGraphData([head, stash]));
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: head.hash }];
+  }
+
+  it('double-clicking a stash row selects it and checks nothing out', async () => {
+    setupStash();
+    const { container } = render(CommitGraph, {});
+    await tick();
+    globalThis.__postedMessages = [];
+    await doubleClick(container.querySelectorAll<HTMLElement>('.commit-row')[1]);
+    await tick();
+    await answerDirty(false);
+    expect(checkoutMessages()).toEqual([]);
+    expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'checkDirty')).toBe(false);
+    expect(uiStore.selectedCommitHash).toBe(HASH);
+  });
+
+  it('a stash badge acts as its row: a click selects it, a double-click checks nothing out', async () => {
+    setupStash();
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const badge = Array.from(container.querySelectorAll<HTMLElement>('.ref-badge'))
+      .find(el => (el.textContent ?? '').includes('stash@{0}'))!;
+    globalThis.__postedMessages = [];
+    await doubleClick(badge);
+    await tick();
+    await answerDirty(false);
+    expect(checkoutMessages()).toEqual([]);
+    expect(uiStore.selectedCommitHash).toBe(HASH);
+    await fireEvent.keyDown(badge, { key: 'Enter' });
+    await answerDirty(false);
+    expect(checkoutMessages()).toEqual([]);
+  });
+
   it('double-clicking a tag label checks out the tag directly on a clean tree', async () => {
     const head = makeCommit('b'.repeat(40), 'latest', [HASH]);
     head.refs = [{ type: 'head', name: 'main' }];

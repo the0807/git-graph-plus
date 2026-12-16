@@ -17,7 +17,7 @@
   import ContextMenu from '../common/ContextMenu.svelte';
   import type { MenuItem } from '../common/ContextMenu.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import type { Commit, GraphLinkData } from '../../lib/types';
+  import type { Commit, GraphLinkData, Ref } from '../../lib/types';
   import { computeBranchSets, type BranchSets } from '../../lib/utils/branch-sets';
   import { sortRefsForMenu, joinMenuGroups } from '../../lib/menu';
   import { buildRefMenuItems } from '../../lib/ref-menu';
@@ -624,8 +624,9 @@
   // that mean something to the row still pass through: modifier clicks for
   // multi-select, and picking the good commit while bisect waits for one. With
   // badge checkout off (#134) a badge is just part of the row, so clicks pass too.
-  function handleRefBadgeClick(e: MouseEvent) {
-    if (!uiStore.dblClickCheckoutRefBadge || bisectBadCommit || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // A stash badge has no checkout, so it is always part of the row.
+  function handleRefBadgeClick(e: MouseEvent, ref: Ref) {
+    if (ref.type === 'stash' || !uiStore.dblClickCheckoutRefBadge || bisectBadCommit || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.stopPropagation();
   }
 
@@ -649,7 +650,9 @@
     dblClickHash = null;
     // The first click toggled an already-selected row off; select it back.
     if (uiStore.selectedCommitHash !== commit.hash) selectCommit(commit.hash);
-    if (!checkout) return;
+    // A stash is not a place to check out: detaching HEAD onto its commit
+    // leaves the graph on a stash's internal merge.
+    if (!checkout || commit.refs.some(r => r.type === 'stash')) return;
     // HEAD's own row is where we already are: nothing to check out (switch to
     // another branch on it with its badge or the context menu instead).
     if (commit.refs.some(r => r.type === 'head')) return;
@@ -1191,7 +1194,7 @@
                       class:badge-head={ref.type === 'head'}
                       class:badge-fixed={isWtBranch}
                       use:tooltip={trackedUpstream ?? ''}
-                      onclick={handleRefBadgeClick}
+                      onclick={(e) => handleRefBadgeClick(e, ref)}
                       ondblclick={(e) => {
                         e.stopPropagation();
                         // The checked-out branch: already there, just select the row.
@@ -1218,16 +1221,18 @@
                     data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
                     class:drag-over={branchDrag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
                     onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') branchDrag.pointerDown(e, ref.name); }}
-                    use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : ''}
-                    onclick={handleRefBadgeClick}
+                    use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash' ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : ''}
+                    onclick={(e) => handleRefBadgeClick(e, ref)}
                     ondblclick={(e) => {
+                      // A stash badge acts as its row: the row's double-click selects it.
+                      if (ref.type === 'stash') return;
                       e.stopPropagation();
                       // The checked-out branch (or detached HEAD): already there, just select the row.
                       if (!uiStore.dblClickCheckoutRefBadge || ref.type === 'head') { handleRowDblClick(commit, false); return; }
                       if (ref.type === 'remote-branch') {
                         checkoutRemoteBadge(ref.remote!, ref.name);
-                      } else if (ref.type === 'tag' || ref.type === 'stash') {
-                        checkoutDetached(ref.type === 'stash' ? commit.hash : ref.name);
+                      } else if (ref.type === 'tag') {
+                        checkoutDetached(ref.name);
                       } else {
                         checkoutBranch(ref.name, false, {}, true);
                       }
@@ -1238,9 +1243,9 @@
                       if (e.key === 'Enter') {
                         if (ref.type === 'remote-branch') {
                           checkoutRemoteBadge(ref.remote!, ref.name);
-                        } else if (ref.type === 'tag' || ref.type === 'stash') {
-                          checkoutDetached(ref.type === 'stash' ? commit.hash : ref.name);
-                        } else if (ref.type !== 'head') {
+                        } else if (ref.type === 'tag') {
+                          checkoutDetached(ref.name);
+                        } else if (ref.type !== 'head' && ref.type !== 'stash') {
                           checkoutBranch(ref.name, false, {}, true);
                         }
                       }
