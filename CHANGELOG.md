@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.1 (2026-12-17)
+
+### Improvements
+- **Dark Theme Colors** - Dark themes keep the original Material colors for status and action marks (the no-conflict check, Merge/Reset option dots, Reflog dots, rebase badges), which read better there. Light and high-contrast themes keep the theme colors.
+
+### Performance
+- **Faster Commit Clicks** - Clicking a commit with one parent no longer reads the stash list, one git call less per click.
+- **Quiet Startup Outside a Repository** - In a folder that isn't a git repository, the sidebar no longer runs git on startup only to fail and log warnings.
+
+### Bug Fixes
+- **Stale Branches After an Operation** - After a rebase, pull or other longer operation, the graph and sidebar could show the branches and HEAD from before it until the next change. A refresh now always reads the refs afresh.
+- **Search After Reload** - An active graph search runs again when the graph refreshes or loads more commits, so its count stays right and newly loaded matches are found.
+- **Staged Count** - The staged file count no longer falls back to an older value when two updates arrive out of order.
+- **Reflog Input** - The ref and limit the Reflog view asks for are validated, so a value starting with `-` can't reach git as an option.
+- **Repository List** - A failed repository scan is now logged in the Git Graph+ output channel instead of being dropped.
+
 ## 0.9.0 (2026-12-16)
 
 ### New Features
