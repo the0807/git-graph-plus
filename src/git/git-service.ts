@@ -78,14 +78,14 @@ export function binCommitTime(iso: string): { weekday: number; hour: number } | 
 
 export class GitService {
   private activityLog: Array<{ command: string; timestamp: string; success: boolean; duration: number }> = [];
-  private cachedRemoteNames: string[] | null = null;
-  private remoteNamesCacheTime = 0;
-  private pendingRemoteNames: Promise<string[]> | null = null;
-  // Bumped when a remote is added or removed, per repo path and shared by
-  // every instance: the sidebar's and the panel's caches both drop the old
-  // list, not just the one belonging to the instance that made the change.
-  private static remotesGeneration = new Map<string, number>();
-  private remoteNamesGeneration = 0;
+  // `git remote` output per repo path, shared by every instance (the sidebar
+  // and the panel each own one): a remote added or removed through either
+  // drops the list for both. `reads` holds the call in flight.
+  private static remoteNames = {
+    cache: new Map<string, { names: string[]; time: number }>(),
+    reads: new Map<string, Promise<string[]>>(),
+  };
+  private static readonly REMOTE_NAMES_TTL_MS = 30_000;
   private extraEnv: Record<string, string> = {};
   // Default per-command timeout (ms). Callers can override per call via the
   // `timeout` option; this is the fallback used when they don't. Configurable
@@ -1002,40 +1002,37 @@ export class GitService {
   }
 
   private invalidateRemoteNames(): void {
-    this.cachedRemoteNames = null;
-    GitService.remotesGeneration.set(this.repoPath, (GitService.remotesGeneration.get(this.repoPath) ?? 0) + 1);
+    GitService.remoteNames.cache.delete(this.repoPath);
+    // A read already running may have seen the old list; don't let it land.
+    GitService.remoteNames.reads.delete(this.repoPath);
   }
 
   private async getRemoteNames(): Promise<string[]> {
-    const now = Date.now();
-    const generation = GitService.remotesGeneration.get(this.repoPath) ?? 0;
-    if (this.cachedRemoteNames && now - this.remoteNamesCacheTime < 30000 && this.remoteNamesGeneration === generation) {
-      return this.cachedRemoteNames;
+    const { cache, reads } = GitService.remoteNames;
+    const hit = cache.get(this.repoPath);
+    if (hit && Date.now() - hit.time < GitService.REMOTE_NAMES_TTL_MS) return hit.names;
+    // Concurrent callers share one `git remote` process.
+    const running = reads.get(this.repoPath);
+    if (running) return running;
+    const read: Promise<string[]> = this.readRemoteNames(() => reads.get(this.repoPath) === read);
+    reads.set(this.repoPath, read);
+    return read;
+  }
+
+  /** One `git remote` run. `isCurrent` says whether no invalidation happened
+   *  meanwhile, so a list read before a remote change is never cached. */
+  private async readRemoteNames(isCurrent: () => boolean): Promise<string[]> {
+    const { cache, reads } = GitService.remoteNames;
+    try {
+      const names = (await this.exec(['remote'])).trim().split('\n').filter(Boolean);
+      if (isCurrent()) cache.set(this.repoPath, { names, time: Date.now() });
+      return names;
+    } catch (err) {
+      this.warn('failed to get remote names', err);
+      return [];
+    } finally {
+      if (isCurrent()) reads.delete(this.repoPath);
     }
-    // Dedupe concurrent callers: if a request is already in flight, await it
-    // instead of spawning a duplicate `git remote` process.
-    if (this.pendingRemoteNames) {
-      return this.pendingRemoteNames;
-    }
-    const inflight = (async () => {
-      try {
-        const raw = await this.exec(['remote']);
-        const names = raw.trim().split('\n').filter(Boolean);
-        this.cachedRemoteNames = names;
-        this.remoteNamesCacheTime = Date.now();
-        // The generation this list was read under: a change made while
-        // `git remote` ran leaves it stale, so it is read again next time.
-        this.remoteNamesGeneration = generation;
-        return names;
-      } catch (err) {
-        this.warn('failed to get remote names', err);
-        return [];
-      } finally {
-        this.pendingRemoteNames = null;
-      }
-    })();
-    this.pendingRemoteNames = inflight;
-    return inflight;
   }
 
   /**

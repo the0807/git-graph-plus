@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError } from '../git-service';
-import { mockExec } from './git-service.helpers';
+import { mockExec, seedRemoteNames } from './git-service.helpers';
 
 describe('GitService.log', () => {
   let service: GitService;
@@ -14,8 +14,7 @@ describe('GitService.log', () => {
 
     beforeEach(() => {
       calls = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       mockExec(service, async (args) => { calls.push(args); return ''; });
     });
 
@@ -59,8 +58,7 @@ describe('GitService.log', () => {
 
     beforeEach(() => {
       calls = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       mockExec(service, async (args) => { calls.push(args); return ''; });
     });
 
@@ -133,10 +131,7 @@ describe('GitService.log() with stashes', () => {
   beforeEach(() => {
     service = new GitService('/tmp/repo');
     // bypass getRemoteNames network — set cache directly
-    (service as unknown as { cachedRemoteNames: string[]; remoteNamesCacheTime: number })
-      .cachedRemoteNames = [];
-    (service as unknown as { cachedRemoteNames: string[]; remoteNamesCacheTime: number })
-      .remoteNamesCacheTime = Date.now();
+    seedRemoteNames(service, []);
   });
 
   // Build a single log record using the GitService format separators.
@@ -245,10 +240,7 @@ describe('GitService.log() uncommitted porcelain branches', () => {
   let service: GitService;
   beforeEach(() => {
     service = new GitService('/tmp/repo');
-    (service as unknown as { cachedRemoteNames: string[]; remoteNamesCacheTime: number })
-      .cachedRemoteNames = [];
-    (service as unknown as { cachedRemoteNames: string[]; remoteNamesCacheTime: number })
-      .remoteNamesCacheTime = Date.now();
+    seedRemoteNames(service, []);
   });
 
   function record() {
@@ -292,10 +284,7 @@ describe('GitService.log() arg construction', () => {
   let service: GitService;
   beforeEach(() => {
     service = new GitService('/tmp/repo');
-    (service as unknown as { cachedRemoteNames: string[]; remoteNamesCacheTime: number })
-      .cachedRemoteNames = [];
-    (service as unknown as { cachedRemoteNames: string[]; remoteNamesCacheTime: number })
-      .remoteNamesCacheTime = Date.now();
+    seedRemoteNames(service, []);
   });
 
   it('uses --topo-order when sortOrder=topological', async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GitService } from '../git-service';
-import { mockExec } from './git-service.helpers';
+import { mockExec, seedRemoteNames } from './git-service.helpers';
 
 const HASH = 'abcdef1234567890abcdef1234567890abcdef12';
 
@@ -34,8 +34,7 @@ describe('GitService.logPinnedCommit', () => {
   beforeEach(() => {
     service = new GitService('/tmp/test-repo');
     calls = [];
-    (service as any).cachedRemoteNames = [];
-    (service as any).remoteNamesCacheTime = Date.now();
+    seedRemoteNames(service, []);
   });
 
   it('rejects a hash starting with "-" (option injection)', async () => {

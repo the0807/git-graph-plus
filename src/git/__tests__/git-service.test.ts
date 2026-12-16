@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError, binCommitTime } from '../git-service';
-import { mockExec } from './git-service.helpers';
+import { mockExec, seedRemoteNames } from './git-service.helpers';
 
 describe('GitService', () => {
   let service: GitService;
@@ -58,8 +58,7 @@ describe('GitService', () => {
     it('pushes tag to all remotes', async () => {
       const calls: string[][] = [];
       // Mock getRemoteNames to return two remotes
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       mockExec(service, async (args) => { calls.push(args); return ''; });
 
       await service.pushTagToAllRemotes('v1.0');
@@ -70,8 +69,7 @@ describe('GitService', () => {
 
     it('does nothing with no remotes', async () => {
       const calls: string[][] = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       mockExec(service, async (args) => { calls.push(args); return ''; });
 
       await service.pushTagToAllRemotes('v1.0');
@@ -82,8 +80,7 @@ describe('GitService', () => {
   describe('deleteTagFromAllRemotes', () => {
     it('deletes the tag from every remote', async () => {
       const calls: string[][] = [];
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       mockExec(service, async (args) => { calls.push(args); return ''; });
 
       await service.deleteTagFromAllRemotes('v1.0');
@@ -94,8 +91,7 @@ describe('GitService', () => {
 
     it('skips remotes that do not have the tag and keeps deleting from the rest', async () => {
       const calls: string[][] = [];
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[1] === 'origin') {
@@ -111,8 +107,7 @@ describe('GitService', () => {
 
     it('surfaces non-skippable errors after attempting every remote', async () => {
       const calls: string[][] = [];
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[1] === 'origin') {
@@ -128,8 +123,7 @@ describe('GitService', () => {
 
     it('does nothing with no remotes', async () => {
       const calls: string[][] = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       mockExec(service, async (args) => { calls.push(args); return ''; });
 
       await service.deleteTagFromAllRemotes('v1.0');
@@ -137,8 +131,7 @@ describe('GitService', () => {
     });
 
     it('aggregates errors when more than one remote fails', async () => {
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       mockExec(service, async (args) => {
         throw new GitError(`fatal: failed for ${args[1]}`, 128, args);
       });
@@ -569,8 +562,7 @@ describe('GitService', () => {
     let calls: string[][];
     beforeEach(() => {
       calls = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       mockExec(service, async (args) => { calls.push(args); return ''; });
     });
 
@@ -723,12 +715,11 @@ describe('GitService', () => {
 
     it('falls back to the default remote without an upstream, and skips with none', async () => {
       onBranch('feature');
-      (service as any).cachedRemoteNames = ['upstream', 'origin'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['upstream', 'origin']);
       await service.pushCommit('c0ffee');
       expect(pushCalls()).toEqual([['push', 'origin', 'c0ffee:refs/heads/feature']]);
 
-      (service as any).cachedRemoteNames = [];
+      seedRemoteNames(service, []);
       expect(await service.pushCommit('c0ffee')).toEqual({ pushed: false, reason: 'no-remote' });
     });
 
@@ -831,8 +822,7 @@ describe('GitService', () => {
       (service as any).branches = async () => [
         { name: 'feature', current: true, ahead: 0, behind: 0, hash: 'abc' },
       ];
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       await service.pushCurrentBranch({ force: 'with-lease' });
       expect(calls.filter(c => c[0] === 'push')).toHaveLength(1);
       expect(calls.find(c => c[0] === 'push')).toContain('-u');
@@ -845,8 +835,7 @@ describe('GitService', () => {
       (service as any).branches = async () => [
         { name: 'feature', current: true, ahead: 0, behind: 0, hash: 'abc' },
       ];
-      (service as any).cachedRemoteNames = ['upstream', 'fork'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['upstream', 'fork']);
       await service.pushCurrentBranch();
       expect(calls.find(c => c[0] === 'push')).toContain('upstream');
     });
@@ -855,8 +844,7 @@ describe('GitService', () => {
       (service as any).branches = async () => [
         { name: 'feature', current: true, ahead: 0, behind: 0, hash: 'abc' },
       ];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       const result = await service.pushCurrentBranch();
       expect(calls).toHaveLength(0);
       expect(result).toEqual({ pushed: false, reason: 'no-remote' });
@@ -878,8 +866,7 @@ describe('GitService', () => {
     });
 
     it('pushes the named branch with -u to the default remote', async () => {
-      (service as any).cachedRemoteNames = ['origin', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'upstream']);
       await service.publishBranch('feature/x');
       expect(calls.filter(c => c[0] === 'push')).toHaveLength(1);
       expect(calls.find(c => c[0] === 'push')).toContain('-u');
@@ -888,15 +875,13 @@ describe('GitService', () => {
     });
 
     it('falls back to the first remote when origin is absent', async () => {
-      (service as any).cachedRemoteNames = ['upstream', 'fork'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['upstream', 'fork']);
       await service.publishBranch('feature/x');
       expect(calls.find(c => c[0] === 'push')).toContain('upstream');
     });
 
     it('follows git: branch.<name>.pushRemote, then remote.pushDefault, then branch.<name>.remote', async () => {
-      (service as any).cachedRemoteNames = ['origin', 'fork', 'upstream'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'fork', 'upstream']);
       const cfg: Record<string, string> = { 'remote.pushDefault': 'fork', 'branch.main.remote': 'upstream' };
       mockExec(service, async (args) => {
         calls.push(args);
@@ -920,8 +905,7 @@ describe('GitService', () => {
     });
 
     it('ignores a push destination that is a URL rather than a named remote', async () => {
-      (service as any).cachedRemoteNames = ['origin', 'fork'];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, ['origin', 'fork']);
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[0] === 'config' && args[2] === 'remote.pushDefault') return 'https://example.com/r.git\n';
@@ -932,8 +916,7 @@ describe('GitService', () => {
     });
 
     it('skips when there are no remotes', async () => {
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       const result = await service.publishBranch('feature/x');
       expect(calls).toHaveLength(0);
       expect(result).toEqual({ pushed: false, reason: 'no-remote' });
@@ -954,7 +937,7 @@ describe('GitService', () => {
       expect(execCalls).toBe(1); // second call hit the cache
     });
 
-    it('dedupes concurrent callers via pendingRemoteNames', async () => {
+    it('dedupes concurrent callers onto one git remote', async () => {
       let execCalls = 0;
       mockExec(service, async (args) => {
         if (args[0] === 'remote') execCalls++;
@@ -974,15 +957,6 @@ describe('GitService', () => {
       expect(execCalls).toBe(1);
     });
 
-    it('addRemote invalidates the cache', async () => {
-      // Pre-populate as if cached.
-      (service as any).cachedRemoteNames = ['origin'];
-      (service as any).remoteNamesCacheTime = Date.now();
-      mockExec(service, async () => '');
-      await service.addRemote('upstream', 'https://example.com/u.git');
-      expect((service as any).cachedRemoteNames).toBeNull();
-    });
-
     it('a remote added through one instance reaches the other instances of that repo', async () => {
       const panel = new GitService('/tmp/remote-cache-shared');
       const sidebar = new GitService('/tmp/remote-cache-shared');
@@ -1000,12 +974,32 @@ describe('GitService', () => {
       expect(await (sidebar as any).getRemoteNames()).toEqual(['origin', 'upstream']);
     });
 
-    it('removeRemote invalidates the cache', async () => {
-      (service as any).cachedRemoteNames = ['origin'];
-      (service as any).remoteNamesCacheTime = Date.now();
-      mockExec(service, async () => '');
-      await service.removeRemote('origin');
-      expect((service as any).cachedRemoteNames).toBeNull();
+    it('reads the list again after a remote is removed', async () => {
+      let remotes = 'origin\nfork\n';
+      mockExec(service, async (args) => {
+        if (args[0] === 'remote' && args[1] === 'remove') { remotes = 'origin\n'; return ''; }
+        return args[0] === 'remote' ? remotes : '';
+      });
+      expect(await (service as any).getRemoteNames()).toEqual(['origin', 'fork']);
+      await service.removeRemote('fork');
+      expect(await (service as any).getRemoteNames()).toEqual(['origin']);
+    });
+
+    it('does not cache a list read while a remote was being added', async () => {
+      let release!: (v: string) => void;
+      let reads = 0;
+      mockExec(service, async (args) => {
+        if (args[0] === 'remote' && args.length === 1) {
+          reads++;
+          return reads === 1 ? new Promise<string>(r => { release = r; }) : 'origin\nupstream\n';
+        }
+        return '';
+      });
+      const stale = (service as any).getRemoteNames();
+      await service.addRemote('upstream', 'https://example.com/u.git');
+      release('origin\n');
+      expect(await stale).toEqual(['origin']);
+      expect(await (service as any).getRemoteNames()).toEqual(['origin', 'upstream']);
     });
   });
 
@@ -1235,8 +1229,7 @@ describe('GitService', () => {
 
     it('passes valid query/author/dates through', async () => {
       const calls: string[][] = [];
-      (service as any).cachedRemoteNames = [];
-      (service as any).remoteNamesCacheTime = Date.now();
+      seedRemoteNames(service, []);
       mockExec(service, async (args) => { calls.push(args); return ''; });
 
       await service.searchCommits('fix bug', { author: 'jane', after: '2024-01-01', before: '2024-12-31' });

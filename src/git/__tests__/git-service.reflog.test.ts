@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GitService } from '../git-service';
+import { mockExec, seedRemoteNames } from './git-service.helpers';
 
 type ExecOpts = { stdin?: string } | undefined;
 
@@ -18,7 +19,7 @@ describe('GitService.log with includeReflog (issue #64)', () => {
   const mainLog = () => calls.find(c => c.args[0] === 'log' && c.args.some(a => a.startsWith('--format=%x01')))!;
 
   function mock(reflogOut: string | Error) {
-    (service as any).exec = async (args: string[], opts?: ExecOpts) => {
+    mockExec(service, async (args: string[], opts?: ExecOpts) => {
       calls.push({ args, opts });
       if (args[0] === 'log' && args.includes('-g')) {
         if (reflogOut instanceof Error) throw reflogOut;
@@ -28,14 +29,13 @@ describe('GitService.log with includeReflog (issue #64)', () => {
         return record(MAIN, BASE, 'HEAD -> main') + record(DANGLING, BASE) + record(BASE, '');
       }
       return '';
-    };
+    });
   }
 
   beforeEach(() => {
     service = new GitService('/tmp/test-repo');
     calls = [];
-    (service as any).cachedRemoteNames = [];
-    (service as any).remoteNamesCacheTime = Date.now();
+    seedRemoteNames(service, []);
   });
 
   it('walks only the HEAD and local-branch reflogs (never refs/stash)', async () => {
