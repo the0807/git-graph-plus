@@ -11,6 +11,7 @@ import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { parseRemoteHost } from './commit-link-rules';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
+import type { ExecOptions, GitHost } from './git-host';
 import { GitFlow } from './git-flow';
 import { GitPush } from './git-push';
 import { GitInteractiveRebase } from './interactive-rebase';
@@ -99,7 +100,57 @@ export class GitService {
     return p;
   }
 
-  constructor(private repoPath: string) {}
+  private readonly host: GitHost;
+  private readonly reflog: GitReflog;
+  private readonly signatures: GitSignatures;
+  private readonly diffs: GitDiff;
+  private readonly predictor: ConflictPredictor;
+  private readonly pusher: GitPush;
+  private readonly userConfig: GitUserConfig;
+  private readonly interactiveRebaseRunner: GitInteractiveRebase;
+  private readonly operation: GitOperation;
+  private readonly stash: GitStash;
+  private readonly bisect: GitBisect;
+  private readonly lfs: GitLfs;
+  private readonly flow: GitFlow;
+
+  constructor(private repoPath: string) {
+    // Each call goes back through `this`, so a test that stubs exec (or
+    // branches, ...) on this instance reaches every module.
+    this.host = {
+      repoPath,
+      fallbackEncoding: () => this.fallbackEncoding,
+      exec: (...args) => this.exec(...args),
+      execWithAuthRetry: (args, remote) => this.execWithAuthRetry(args, remote),
+      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
+      assertSafePath: (path, context) => this.assertSafePath(path, context),
+      assertSafeArgPath: (path, context) => this.assertSafeArgPath(path, context),
+      warn: (what, err) => this.warn(what, err),
+      gitDir: () => this.gitDir(),
+      longTimeoutMs: () => Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS),
+      dedupe: (key, fn) => this.dedupe(key, fn),
+      getRemoteNames: () => this.getRemoteNames(),
+      invalidateRemoteNames: () => this.invalidateRemoteNames(),
+      branches: () => this.branches(),
+      stashList: () => this.stashList(),
+      worktreeList: () => this.worktreeList(),
+      shortHash: hash => this.shortHash(hash),
+      commitParents: hash => this.commitParents(hash),
+      getEmptyTreeRef: () => this.getEmptyTreeRef(),
+    };
+    this.reflog = new GitReflog(this.host);
+    this.signatures = new GitSignatures(this.host);
+    this.diffs = new GitDiff(this.host);
+    this.predictor = new ConflictPredictor(this.host);
+    this.pusher = new GitPush(this.host);
+    this.userConfig = new GitUserConfig(this.host);
+    this.interactiveRebaseRunner = new GitInteractiveRebase(this.host);
+    this.operation = new GitOperation(this.host);
+    this.stash = new GitStash(this.host);
+    this.bisect = new GitBisect(this.host);
+    this.lfs = new GitLfs(this.host);
+    this.flow = new GitFlow(this.host);
+  }
 
   /**
    * Override the default per-command timeout (in milliseconds). Non-positive
@@ -390,50 +441,16 @@ export class GitService {
   }
 
   // --- Reflog (see GitReflog) ---
-  private reflogInstance: GitReflog | null = null;
-  private get reflog(): GitReflog {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.reflogInstance ??= new GitReflog({
-      exec: (...args) => this.exec(...args),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      warn: (what, err) => this.warn(what, err),
-    });
-  }
 
   getReflog(limit?: number, ref?: string): Promise<{ entries: ReflogEntry[]; hasMore: boolean }> { return this.reflog.read(limit, ref); }
 
   // --- Signatures (see GitSignatures) ---
-  private signaturesInstance: GitSignatures | null = null;
-  private get signatures(): GitSignatures {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.signaturesInstance ??= new GitSignatures({
-      exec: (...args) => this.exec(...args),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      warn: (what, err) => this.warn(what, err),
-    });
-  }
 
   getCommitSignature(hash: string): Promise<CommitSignature> { return this.signatures.ofCommit(hash); }
   getSignatureStatuses(hashes: string[]): Promise<Record<string, SignatureStatus>> { return this.signatures.statuses(hashes); }
 
-  /**
-   * How stdout is turned into a string:
-   * - `utf8` (default): git's own output (refs, log formats, porcelain).
-   * - `content`: carries file bytes (diffs, `show <ref>:<file>`); decoded via
-   *   {@link decodeContent} so non-UTF-8 files honour the fallback encoding.
-   * - `binary`: latin1, one char per byte, for patches that are fed back to
-   *   git and must round-trip byte-exact whatever the file's encoding.
-   * - `base64`: the raw bytes base64-encoded (images for the webview).
-   */
-  private exec(args: string[], options?: {
-    stdin?: string | Buffer;
-    timeout?: number;
-    silent?: boolean;
-    maxBufferBytes?: number;
-    decode?: 'utf8' | 'content' | 'binary' | 'base64';
-    /** Extra environment for this command only, on top of spawnEnv(). */
-    env?: Record<string, string>;
-  }): Promise<string> {
+  /** Run one git command in the repo; see {@link ExecOptions}. */
+  private exec(args: string[], options?: ExecOptions): Promise<string> {
     const startTime = Date.now();
     const command = `git ${args.join(' ')}`;
     const timeoutMs = options?.timeout ?? this.defaultTimeoutMs;
@@ -1038,22 +1055,6 @@ export class GitService {
   }
 
   // --- Diff (see GitDiff) ---
-  private diffsInstance: GitDiff | null = null;
-  private get diffs(): GitDiff {
-    // Calls go through `this` so a test that stubs exec (or a helper) on this
-    // instance reaches them.
-    return this.diffsInstance ??= new GitDiff({
-      repoPath: this.repoPath,
-      fallbackEncoding: () => this.fallbackEncoding,
-      exec: (args, options) => this.exec(args, options),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      assertSafePath: (path, context) => this.assertSafePath(path, context),
-      commitParents: hash => this.commitParents(hash),
-      stashList: () => this.stashList(),
-      shortHash: hash => this.shortHash(hash),
-      getEmptyTreeRef: () => this.getEmptyTreeRef(),
-    });
-  }
 
   diff(...args: Parameters<GitDiff['diff']>): ReturnType<GitDiff['diff']> { return this.diffs.diff(...args); }
   diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
@@ -1188,14 +1189,6 @@ export class GitService {
   }
 
   // --- Conflict prediction (see ConflictPredictor) ---
-  private predictorInstance: ConflictPredictor | null = null;
-  private get predictor(): ConflictPredictor {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.predictorInstance ??= new ConflictPredictor({
-      exec: (args, options) => this.exec(args, options),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-    });
-  }
 
   predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
     return this.predictor.predictMerge(ours, theirs, mergeBase);
@@ -1334,18 +1327,6 @@ export class GitService {
   }
 
   // --- Push (see GitPush) ---
-  private pushInstance: GitPush | null = null;
-  private get pusher(): GitPush {
-    // Calls go through `this` so a test that stubs exec/branches on this
-    // instance reaches them.
-    return this.pushInstance ??= new GitPush({
-      exec: (args, options) => this.exec(args, options),
-      execWithAuthRetry: (args, remote) => this.execWithAuthRetry(args, remote),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      branches: () => this.branches(),
-      getRemoteNames: () => this.getRemoteNames(),
-    });
-  }
 
   push(...args: Parameters<GitPush['push']>): ReturnType<GitPush['push']> { return this.pusher.push(...args); }
   pushCurrentBranch(...args: Parameters<GitPush['pushCurrentBranch']>): ReturnType<GitPush['pushCurrentBranch']> { return this.pusher.pushCurrentBranch(...args); }
@@ -1432,13 +1413,6 @@ export class GitService {
   }
 
   // --- User identity (see GitUserConfig) ---
-  private userConfigInstance: GitUserConfig | null = null;
-  private get userConfig(): GitUserConfig {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.userConfigInstance ??= new GitUserConfig({
-      exec: (args, options) => this.exec(args, options),
-    });
-  }
 
   getUserDetails(): Promise<UserDetails> { return this.userConfig.details(); }
   setUserIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> { return this.userConfig.setIdentity(scope, name, email); }
@@ -1486,18 +1460,6 @@ export class GitService {
     return this.interactiveRebaseRunner.run(...args);
   }
 
-  private interactiveRebaseInstance: GitInteractiveRebase | null = null;
-  private get interactiveRebaseRunner(): GitInteractiveRebase {
-    // Calls go through `this` so a test that stubs exec on this instance reaches them.
-    return this.interactiveRebaseInstance ??= new GitInteractiveRebase({
-      exec: (args, options) => this.exec(args, options),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      gitDir: () => this.gitDir(),
-      warn: (what, err) => this.warn(what, err),
-      worktreeList: () => this.worktreeList(),
-      longTimeoutMs: () => Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS),
-    });
-  }
 
   /**
    * Get commits between base and HEAD for interactive rebase preview. A null
@@ -1580,14 +1542,6 @@ export class GitService {
   }
 
   // --- Operation in progress (see GitOperation) ---
-  private operationInstance: GitOperation | null = null;
-  private get operation(): GitOperation {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.operationInstance ??= new GitOperation({
-      exec: (...args) => this.exec(...args),
-      gitDir: () => this.gitDir(),
-    });
-  }
 
   getConflictFiles(): Promise<string[]> { return this.operation.conflictFiles(); }
   getOperationState(): Promise<{ type: OperationType | null }> { return this.operation.state(); }
@@ -1595,15 +1549,6 @@ export class GitService {
   abortOperation(): Promise<void> { return this.operation.abort(); }
 
   // --- Stash (see GitStash) ---
-  private stashInstance: GitStash | null = null;
-  private get stash(): GitStash {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.stashInstance ??= new GitStash({
-      exec: (...args) => this.exec(...args),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      assertSafePath: (file, context) => this.assertSafePath(file, context),
-    });
-  }
 
   stashSave(...args: Parameters<GitStash['save']>): ReturnType<GitStash['save']> { return this.stash.save(...args); }
   /** The commit at stash@{0}, or null without stashes. */
@@ -1735,15 +1680,6 @@ export class GitService {
   }
 
   // --- Bisect (see GitBisect) ---
-  private bisectInstance: GitBisect | null = null;
-  private get bisect(): GitBisect {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.bisectInstance ??= new GitBisect({
-      exec: (args) => this.exec(args),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      gitDir: () => this.gitDir(),
-    });
-  }
 
   bisectStart(bad?: string, good?: string): Promise<string> { return this.bisect.start(bad, good); }
   bisectGood(ref?: string): Promise<string> { return this.bisect.mark('good', ref); }
@@ -1773,15 +1709,6 @@ export class GitService {
   }
 
   // --- Git LFS (see GitLfs) ---
-  private lfsInstance: GitLfs | null = null;
-  private get lfs(): GitLfs {
-    // Calls go through `this` so a test that stubs exec on this instance reaches it.
-    return this.lfsInstance ??= new GitLfs({
-      exec: (args) => this.exec(args),
-      assertSafePath: (file, context) => this.assertSafePath(file, context),
-      warn: (message) => this.warn(message),
-    });
-  }
 
   lfsLsFiles(): Promise<Array<{ oid: string; path: string }>> { return this.lfs.lsFiles(); }
   lfsLock(file: string): Promise<string> { return this.lfs.lock(file); }
@@ -1818,16 +1745,6 @@ export class GitService {
   }
 
   // --- Git Flow (see GitFlow) ---
-  private flowInstance: GitFlow | null = null;
-  private get flow(): GitFlow {
-    // Calls go through `this` so a test that stubs exec/branches on this
-    // instance reaches them.
-    return this.flowInstance ??= new GitFlow({
-      exec: (args, options) => this.exec(args, options),
-      assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
-      branches: () => this.branches(),
-    });
-  }
 
   flowInit(options: FlowConfig): Promise<string> { return this.flow.init(options); }
   /** Start a flow branch: a feature name, or a release/hotfix version. */
