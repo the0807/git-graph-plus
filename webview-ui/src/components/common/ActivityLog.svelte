@@ -6,23 +6,13 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { ActivityLogEntry } from '../../lib/types';
+  import { formatDuration, friendlyCommand, isUserAction } from '../../lib/activity-log';
 
   const vscode = getVsCodeApi();
-
-  // User-facing git actions (filter out internal queries)
-  const ACTION_PATTERNS = [
-    'merge', 'rebase', 'cherry-pick', 'revert', 'reset',
-    'checkout', 'branch -', 'tag ', 'push', 'pull', 'fetch',
-    'stash', 'commit', 'remote add', 'remote remove',
-  ];
 
   let allEntries = $state<ActivityLogEntry[]>([]);
   let showAll = $state(false);
   let autoRefresh = $state(true);
-
-  function isUserAction(cmd: string): boolean {
-    return ACTION_PATTERNS.some(p => cmd.includes(p));
-  }
 
   let displayEntries = $derived(
     showAll ? allEntries : allEntries.filter(e => isUserAction(e.command))
@@ -34,19 +24,6 @@
 
   function formatTime(timestamp: string): string {
     return new Date(timestamp).toLocaleTimeString();
-  }
-
-  function formatDuration(ms: number): string {
-    if (ms < 1000) return `${ms}ms`;
-    return `${(ms / 1000).toFixed(1)}s`;
-  }
-
-  function friendlyCommand(cmd: string): string {
-    // Strip "git " prefix and long format strings
-    let friendly = cmd.replace(/^git\s+/, '');
-    // Truncate --format=... args
-    friendly = friendly.replace(/--format=[^\s]+/g, '--format=…');
-    return friendly;
   }
 
   onMount(() => {

@@ -1,0 +1,62 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { HighlighterCore } from 'shiki';
+import type { DiffData } from '../../types';
+
+// Shiki itself is out of scope here: a highlight is the line wrapped in <b>.
+vi.mock('../highlighter', () => ({
+  ensureFileLanguage: vi.fn(async (_h: unknown, path: string) => (path.endsWith('.ts') ? 'ts' : null)),
+  ensureSyntaxTheme: vi.fn(async () => 'user-theme'),
+  highlightFileLines: vi.fn(async (_h: unknown, text: string, _l: string, _t: string, wanted: Set<number>) => {
+    const lines = text.split('\n');
+    return new Map([...wanted].map(n => [n, `<b>${lines[n - 1]}</b>`]));
+  }),
+  highlightLineSync: vi.fn((_h: unknown, content: string) => `<b>${content}</b>`),
+  yieldToEventLoop: vi.fn(async () => {}),
+}));
+
+import { highlightDiff, wantedLineNumbers } from '../diff-highlight';
+
+const h = {} as HighlighterCore;
+const hunks: DiffData['hunks'] = [{
+  oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, header: '',
+  lines: [
+    { type: 'context', content: 'a', oldLineNumber: 1, newLineNumber: 1 },
+    { type: 'delete', content: 'b', oldLineNumber: 2 },
+    { type: 'add', content: 'B', newLineNumber: 2 },
+  ],
+}] as DiffData['hunks'];
+
+const options = (over: object = {}) => ({
+  hunks, mode: 'inline' as const, userTheme: null, fallbackTheme: 'dark-plus', languages: null,
+  requestGrammar: async () => null, stale: () => false, ...over,
+});
+
+describe('wantedLineNumbers', () => {
+  it('shows deleted lines on the old side and the rest on the new side inline', () => {
+    expect([...wantedLineNumbers(hunks, 'old', 'inline')]).toEqual([2]);
+    expect([...wantedLineNumbers(hunks, 'new', 'inline')]).toEqual([1, 2]);
+  });
+
+  it('shows context lines on both sides side by side', () => {
+    expect([...wantedLineNumbers(hunks, 'old', 'side-by-side')]).toEqual([1, 2]);
+  });
+});
+
+describe('highlightDiff', () => {
+  it('highlights each side of the whole file by file line', async () => {
+    const diff = { file: 'a.ts', hunks, content: { oldText: 'a\nb', newText: 'a\nB' } } as DiffData;
+    const map = await highlightDiff(h, diff, options());
+    expect(map?.get('old:2')).toBe('<b>b</b>');
+    expect(map?.get('new:2')).toBe('<b>B</b>');
+  });
+
+  it('falls back to line by line without the file content', async () => {
+    const map = await highlightDiff(h, { file: 'a.ts', hunks } as DiffData, options());
+    expect(map?.get('1-2')).toBe('<b>B</b>');
+  });
+
+  it('is empty when nothing can highlight the file, and null once stale', async () => {
+    expect((await highlightDiff(h, { file: 'a.bin', hunks } as DiffData, options()))?.size).toBe(0);
+    expect(await highlightDiff(h, { file: 'a.ts', hunks } as DiffData, options({ stale: () => true }))).toBeNull();
+  });
+});

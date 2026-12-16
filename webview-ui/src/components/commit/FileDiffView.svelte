@@ -4,15 +4,8 @@
   import type { DiffData } from '../../lib/types';
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import {
-    highlightLineSync,
-    highlightFileLines,
-    yieldToEventLoop,
-    getHighlighter,
-    ensureFileLanguage,
-    ensureSyntaxTheme,
-    activeShikiTheme,
-  } from '../../lib/utils/highlighter';
+  import { getHighlighter, activeShikiTheme } from '../../lib/utils/highlighter';
+  import { highlightDiff, MAX_HIGHLIGHT_LINES } from '../../lib/utils/diff-highlight';
   import { escapeHtml } from '../../lib/utils/html';
   import { requestGrammar } from '../../lib/utils/grammar-request';
   import { syntaxStore } from '../../lib/stores/syntax.svelte';
@@ -314,9 +307,6 @@
     };
   });
 
-  const MAX_HIGHLIGHT_LINES = 5000;
-  const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
-
   // Tracks the VS Code color theme so highlighting re-runs (with the matching
   // light/dark token colours) when the user switches themes mid-session.
   let shikiTheme = $state<'dark-plus' | 'light-plus'>(activeShikiTheme());
@@ -352,102 +342,17 @@
     const userTheme = syntaxStore.theme;
     const languages = syntaxStore.languages;
     const mode = diffMode;
-    const oldWanted = wantedLineNumbers(visibleHunks, 'old', mode);
-    const newWanted = wantedLineNumbers(visibleHunks, 'new', mode);
-    const newPath = target.content?.newPath ?? target.newFile ?? target.file;
-    const oldPath = target.content?.oldPath ?? target.oldFile ?? target.file;
-    // Yield to the event loop between chunks so a multi-thousand-line diff
-    // doesn't freeze the panel. Each batch processes CHUNK_SIZE lines then
-    // hands control back to the event loop.
-    const CHUNK_SIZE = 250;
     let cancelled = false;
     const stale = () => cancelled || diff !== target;
     getHighlighter()
-      .then(async h => {
-        if (stale()) return;
-        const theme = userTheme ? await ensureSyntaxTheme(h, userTheme) : fallbackTheme;
-        if (stale()) return;
-        // Grammars load on demand (the editor's grammar from an installed
-        // extension, else a bundled one).
-        const fileLanguage = (path: string) => ensureFileLanguage(h, path, languages, requestGrammar);
-        if (target.content) {
-          // Whole-file pass: tokenizing each side from the top keeps multi-line
-          // constructs (block comments, template strings) coloured correctly.
-          // Only the lines up to the last shown one need tokenizing.
-          const maxOf = (s: Set<number>) => (s.size ? Math.max(...s) : 0);
-          const linesToHighlight = maxOf(oldWanted) + maxOf(newWanted);
-          if (linesToHighlight <= MAX_FULL_FILE_HIGHLIGHT_LINES) {
-            const [oldLang, newLang] = await Promise.all([
-              oldWanted.size ? fileLanguage(oldPath) : Promise.resolve(null),
-              newWanted.size ? fileLanguage(newPath) : Promise.resolve(null),
-            ]);
-            if (stale()) return;
-            const newMap = new Map<string, string>();
-            const sides = [
-              { side: 'old', lang: oldLang, text: target.content.oldText, wanted: oldWanted },
-              { side: 'new', lang: newLang, text: target.content.newText, wanted: newWanted },
-            ];
-            for (const { side, lang, text, wanted } of sides) {
-              if (!lang) continue;
-              const lines = await highlightFileLines(h, text, lang, theme, wanted, stale);
-              if (!lines) return;
-              lines.forEach((html, n) => newMap.set(`${side}:${n}`, html));
-            }
-            highlightedLines = newMap;
-            return;
-          }
-        }
-        // Per-line fallback; bail out to plain escaping when nothing can
-        // highlight this file, skipping a pointless full pass.
-        const lang = (await fileLanguage(newPath)) ?? (oldPath !== newPath ? await fileLanguage(oldPath) : null);
-        if (stale()) return;
-        if (!lang) { highlightedLines = new Map(); return; }
-        if (stale()) return;
-        const newMap = new Map<string, string>();
-        const flat: Array<{ key: string; content: string }> = [];
-        for (const hunk of visibleHunks) {
-          for (let i = 0; i < hunk.lines.length; i++) {
-            flat.push({ key: `${hunk.oldStart}-${i}`, content: hunk.lines[i].content });
-          }
-        }
-        for (let i = 0; i < flat.length; i += CHUNK_SIZE) {
-          if (stale()) return;
-          const end = Math.min(i + CHUNK_SIZE, flat.length);
-          for (let j = i; j < end; j++) {
-            newMap.set(flat[j].key, highlightLineSync(h, flat[j].content, lang, theme));
-          }
-          // Yield to the event loop so user interaction (scroll, switch file)
-          // can interrupt mid-highlight without paying for the whole pass.
-          if (end < flat.length) await yieldToEventLoop();
-        }
-        if (stale()) return;
-        highlightedLines = newMap;
-      })
+      .then(h => stale() ? null : highlightDiff(h, target, {
+        hunks: visibleHunks, mode, userTheme, fallbackTheme, languages, requestGrammar, stale,
+      }))
+      .then(map => { if (map && !stale()) highlightedLines = map; })
       // Highlighting is cosmetic: on failure the diff stays as plain text.
       .catch(() => {});
     return () => { cancelled = true; };
   });
-
-  // Line numbers of one side of the file that the view shows (getHighlighted's
-  // keys): deleted lines on the old side, added lines on the new one, and
-  // context lines on the new side, or on both side by side.
-  function wantedLineNumbers(
-    hunks: DiffData['hunks'],
-    side: 'old' | 'new',
-    mode: 'inline' | 'side-by-side',
-  ): Set<number> {
-    const out = new Set<number>();
-    for (const hunk of hunks) {
-      for (const line of hunk.lines) {
-        const shown = side === 'old'
-          ? line.type === 'delete' || (mode === 'side-by-side' && line.type === 'context')
-          : line.type !== 'delete';
-        const n = side === 'old' ? line.oldLineNumber : line.newLineNumber;
-        if (shown && n !== undefined) out.add(n);
-      }
-    }
-    return out;
-  }
 
   function getHighlighted(
     hunkStart: number,

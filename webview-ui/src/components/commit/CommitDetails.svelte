@@ -30,6 +30,9 @@
   import ContextMenu from '../common/ContextMenu.svelte';
   import type { MenuItem } from '../common/ContextMenu.svelte';
   import RefBadge from '../common/RefBadge.svelte';
+  import { signerDisplay } from '../../lib/signer-display';
+  import { LruCache } from '../../lib/utils/lru-cache';
+  import { buildDiffLineMenu } from '../../lib/diff-line-menu';
   import { detailRefs } from '../../lib/ref-badge';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -98,28 +101,6 @@
   // graph-wide setting so the panel always shows verification status.
   let signature = $state<CommitSignature | null>(null);
 
-  // Build a "Name <email>" display for the *verified* signer. git's %GS varies
-  // by format: GPG often yields "Name <email>", SSH yields just the principal
-  // email. Only a "good" signature has a verified identity, so we only enrich
-  // from the committer in that case. For unverified signatures git could not
-  // confirm who signed it (%GS is usually empty), so we must NOT fabricate an
-  // identity from the committer — we just show whatever %GS actually returned.
-  function signerDisplay(): string {
-    const s = signature?.signer?.trim() ?? '';
-    if (signature?.status !== 'good') return s;
-    if (s.includes('<') && s.includes('>')) return s;
-    if (s.includes('@')) {
-      const name = commit?.committer?.name ?? commit?.author?.name ?? '';
-      return name ? `${name} <${s}>` : s;
-    }
-    if (s) {
-      const email = commit?.committer?.email ?? commit?.author?.email ?? '';
-      return email ? `${s} <${email}>` : s;
-    }
-    const name = commit?.committer?.name ?? '';
-    const email = commit?.committer?.email ?? '';
-    return (name || email) ? `${name} <${email}>`.trim() : '';
-  }
   let fileContextMenu = $state<{ x: number; y: number; items: MenuItem[]; compact?: boolean } | null>(null);
   // The row a context menu is currently open on, so it stays outlined (like the
   // commit graph's right-click highlight) until the menu closes. Same key scheme
@@ -132,41 +113,12 @@
     vscode.postMessage({ type: 'reverseCommitChanges', payload: { commit, file, hunkIndex, lineIndices } });
   }
 
-  // Right-click on a diff line (committed view) → offer to copy any selected
-  // text and to reverse the clicked hunk against the working tree. FileDiffView
-  // hands us the location and the hunk index; we build the menu here since this
-  // component already owns the ContextMenu host.
+  // Right-click on a diff line (committed view). FileDiffView hands us the
+  // location and the hunk; the menu lives here, with the file tree's.
   function handleDiffReverse(target: ReverseTarget) {
-    const items: MenuItem[] = [];
-    if (target.selectionText) {
-      items.push({
-        label: t('file.copySelection'),
-        action: () => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: target.selectionText } }); fileContextMenu = null; },
-      });
-    }
-    // copyLinesText is '' for a lone blank line, so gate on presence (!== undefined).
-    if (target.copyLinesText !== undefined) {
-      const text = target.copyLinesText;
-      const count = target.copyLinesCount ?? 0;
-      items.push({
-        label: `${t('file.copyLines')} (${count})`,
-        action: () => { vscode.postMessage({ type: 'copyToClipboard', payload: { text } }); fileContextMenu = null; },
-      });
-    }
-    // When the user has dragged a line-selection, offer to reverse just those
-    // changed lines (lineIndices) in addition to the whole-hunk action below.
-    if (target.selectedLineIndices?.length) {
-      const lineIndices = target.selectedLineIndices;
-      items.push({
-        label: `${t('file.reverseLines')} (${lineIndices.length})`,
-        danger: true,
-        action: () => { postReverse(target.commitHash, target.file, target.hunkIndex, lineIndices); fileContextMenu = null; },
-      });
-    }
-    items.push({
-      label: t('file.reverseHunk'),
-      danger: true,
-      action: () => { postReverse(target.commitHash, target.file, target.hunkIndex); fileContextMenu = null; },
+    const items = buildDiffLineMenu(target, {
+      copy: text => { vscode.postMessage({ type: 'copyToClipboard', payload: { text } }); fileContextMenu = null; },
+      reverse: lineIndices => { postReverse(target.commitHash, target.file, target.hunkIndex, lineIndices); fileContextMenu = null; },
     });
     fileContextMenu = { x: target.x, y: target.y, items };
   }
@@ -184,21 +136,7 @@
   let previewPos = $state<{ x: number; y: number } | null>(null);
   let hoveredHash = $state<string | null>(null);
   // Bounded LRU so hover previews over many commits don't grow the cache without limit.
-  const PREVIEW_CACHE_MAX = 100;
-  const previewCache = new Map<string, Commit>();
-  function previewCacheSet(hash: string, c: Commit) {
-    if (previewCache.has(hash)) previewCache.delete(hash); // re-insert to move to MRU end
-    previewCache.set(hash, c);
-    if (previewCache.size > PREVIEW_CACHE_MAX) {
-      const oldest = previewCache.keys().next().value;
-      if (oldest !== undefined) previewCache.delete(oldest);
-    }
-  }
-  function previewCacheGet(hash: string): Commit | undefined {
-    const c = previewCache.get(hash);
-    if (c) { previewCache.delete(hash); previewCache.set(hash, c); } // bump to MRU
-    return c;
-  }
+  const previewCache = new LruCache<string, Commit>(100);
   let previewTimeout: ReturnType<typeof setTimeout> | null = null;
 
   const lfsFileSet = $derived(new Set(lfsFiles.map(f => f.path)));
@@ -467,7 +405,7 @@
       }
       if (msg.type === 'commitData') {
         const c = msg.payload.commit;
-        previewCacheSet(c.hash, c);
+        previewCache.set(c.hash, c);
         // Warm the cached avatar (resolved by the extension host).
         avatarStore.url(c.author.email);
 
@@ -490,7 +428,7 @@
     hoveredHash = hash;
 
     previewTimeout = setTimeout(() => {
-      const cached = previewCacheGet(hash) || commitStore.getCommit(hash);
+      const cached = previewCache.get(hash) || commitStore.getCommit(hash);
       if (cached) {
         // Warm the cached avatar (resolved by the extension host).
         avatarStore.url(cached.author.email);
@@ -979,7 +917,7 @@
             </span>
           </div>
           {#if signature && signature.status !== 'none'}
-            {@const who = signerDisplay()}
+            {@const who = signerDisplay(signature, commit)}
             {#if who || signature.keyId}
               <div class="meta-row">
                 <span class="meta-label">{t('details.signature')}</span>
