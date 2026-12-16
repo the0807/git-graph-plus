@@ -39,6 +39,7 @@ function makeCtx() {
     sequences: {
       commitFiles: new SequenceGuard(),
       fileDiff: new SequenceGuard(),
+      uncommitted: new SequenceGuard(),
     },
   };
   return { ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };

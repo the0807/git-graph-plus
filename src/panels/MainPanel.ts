@@ -84,6 +84,8 @@ export class MainPanel {
     stats: new SequenceGuard(),
     commitFiles: new SequenceGuard(),
     fileDiff: new SequenceGuard(),
+    /** The staged/unstaged lists, asked for again after every repo change. */
+    uncommitted: new SequenceGuard(),
   };
   cachedRepos: RepoInfo[] = [];
   private disposed = false;

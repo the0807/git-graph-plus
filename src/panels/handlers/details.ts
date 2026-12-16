@@ -53,7 +53,11 @@ export const detailsHandlers = {
   },
 
   getUncommittedDiff: async (ctx) => {
+    // Asked for after every repo change: an older answer landing last would
+    // show the staged count from before the newer change.
+    const ticket = ctx.sequences.uncommitted.issue();
     const result = await ctx.gitService.getUncommittedDiff();
+    if (!ctx.sequences.uncommitted.isCurrent(ticket)) return;
     ctx.post({ type: 'uncommittedDiffData', payload: result });
   },
 

@@ -23,6 +23,20 @@ describe('details handlers', () => {
     expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: 'new', files: [{ path: 'b.ts' }] } }]);
   });
 
+  it('getUncommittedDiff drops an answer that arrives after a newer one', async () => {
+    let releaseFirst!: (v: unknown) => void;
+    const getUncommittedDiff = (h.gitProxy as Record<string, Mock>).getUncommittedDiff;
+    const newer = { staged: [{ path: 'a.ts', status: 'M' }], unstaged: [] };
+    getUncommittedDiff
+      .mockImplementationOnce(() => new Promise(r => { releaseFirst = r; }))
+      .mockResolvedValueOnce(newer);
+    const first = send({ type: 'getUncommittedDiff' });
+    await send({ type: 'getUncommittedDiff' });
+    releaseFirst({ staged: [], unstaged: [] });
+    await first;
+    expect(h.posted).toEqual([{ type: 'uncommittedDiffData', payload: newer }]);
+  });
+
   it('a slow compare does not replace the file list of a newer compare', async () => {
     let releaseFirst!: (v: unknown) => void;
     (h.gitProxy as Record<string, Mock>).diffFiles
