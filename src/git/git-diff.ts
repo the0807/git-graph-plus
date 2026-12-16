@@ -13,6 +13,10 @@ import type { DiffData, MultiCommitFileCommit, StashEntry } from './types';
  *  shipping megabytes over IPC. */
 export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
 
+/** Room per blob in `cat-file --batch` output beyond its spec and content:
+ *  the type, size and separators of its header line, and the trailing newline. */
+const BLOB_HEADER_SLACK = 64;
+
 /** Max working-tree reads (or `git show` fallbacks) for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
 /** Commits a multi-commit selection reads at once (file lists, or one file's
@@ -165,9 +169,17 @@ export class GitDiff {
     let raw: string;
     try {
       // latin1: one char per byte, so blob sizes index the output directly.
-      raw = await this.git.exec(['cat-file', '--batch'], { stdin: batch.join('\n') + '\n', decode: 'binary', silent: true });
+      // --batch prints every blob in full, oversized ones too: cap the output
+      // at what blobs within the limit can fill, so one huge file stops git
+      // early instead of streaming up to the default buffer only to be dropped.
+      raw = await this.git.exec(['cat-file', '--batch'], {
+        stdin: batch.join('\n') + '\n',
+        decode: 'binary',
+        silent: true,
+        maxBufferBytes: batch.reduce((n, spec) => n + MAX_DIFF_CONTENT_BYTES + spec.length + BLOB_HEADER_SLACK, 0),
+      });
     } catch {
-      return blobs; // each side then falls back to its own read
+      return blobs; // each side then falls back to its own (size-capped) read
     }
     let pos = 0;
     for (const spec of batch) {
