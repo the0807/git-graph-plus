@@ -147,24 +147,25 @@ export class GitFlow {
 
   /** Local feature/release/hotfix branches, by their configured prefixes. */
   async branches(): Promise<FlowBranches> {
-    // Listed alongside the config read; its failure matters only once a config exists.
+    // Read from the refs, not `git branch --list`, whose display text marks a
+    // branch checked out in another worktree with `+ ` and lists a detached
+    // HEAD as a pseudo-branch. Listed alongside the config read; its failure
+    // matters only once a config exists.
     const [config, list] = await Promise.all([
       this.config(),
-      this.git.exec(['branch', '--list']).then(
-        out => ({ raw: out.trim() }),
+      this.git.branches().then(
+        all => ({ names: all.filter(b => !b.remote).map(b => b.name) }),
         (err: unknown) => ({ err }),
       ),
     ]);
     if (!config) return { features: [], releases: [], hotfixes: [] };
     if ('err' in list) throw list.err;
-    const { raw } = list;
-
-    const branches = raw.split('\n').map(b => b.replace(/^\*?\s+/, '').trim()).filter(Boolean);
+    const { names } = list;
 
     return {
-      features: branches.filter(b => b.startsWith(config.featurePrefix)),
-      releases: branches.filter(b => b.startsWith(config.releasePrefix)),
-      hotfixes: branches.filter(b => b.startsWith(config.hotfixPrefix)),
+      features: names.filter(b => b.startsWith(config.featurePrefix)),
+      releases: names.filter(b => b.startsWith(config.releasePrefix)),
+      hotfixes: names.filter(b => b.startsWith(config.hotfixPrefix)),
     };
   }
 

@@ -397,18 +397,16 @@ describe('GitService.getFlowBranches', () => {
   it('groups branches by configured prefixes', async () => {
     const responses: Record<string, string> = {
       [FLOW_CONFIG_READ]: FLOW_CONFIG,
-      'branch --list': [
-        '* develop',
-        '  feature/login',
-        '  feature/signup',
-        '  release/1.0',
-        '  hotfix/1.0.1',
-        '  main',
-      ].join('\n'),
     };
+    // A branch checked out in another worktree (`git branch` shows it as
+    // `+ feature/signup`) and origin's branches must not change the groups.
+    const refs = ['develop', 'feature/login', 'feature/signup', 'release/1.0', 'hotfix/1.0.1', 'main']
+      .map(b => `${b === 'develop' ? '*' : ' '}${b}\0abc1234\0\0\0refs/heads/${b}`)
+      .concat(' origin/feature/remote\0abc1234\0\0\0refs/remotes/origin/feature/remote');
     mockExec(service, async (args) => {
       const key = args.join(' ');
       if (key in responses) return responses[key];
+      if (args[0] === 'for-each-ref') return refs.join('\n');
       return '';
     });
     const result = await service.getFlowBranches();
