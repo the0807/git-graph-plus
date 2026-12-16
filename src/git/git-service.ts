@@ -239,6 +239,12 @@ export class GitService {
   private static readonly BASE_LOG_FORMAT =
     '%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b';
 
+  /** Where the whole history starts: every branch, remote branch and tag,
+   *  plus HEAD itself, which a detached HEAD leaves on no branch (issue #63).
+   *  Not `--all`: that also walks refs/stash (each stash's WIP, index and
+   *  untracked commits) and refs/notes, which aren't history. */
+  private static readonly HISTORY_REFS = ['--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD'];
+
   // The empty tree object, keyed by the repo's hash algorithm. Used as the diff
   // base for root commits (no parent) so the diff renders the file as fully added.
   private static readonly EMPTY_TREE: Record<string, string> = {
@@ -755,10 +761,7 @@ export class GitService {
         args.push(branch);
       }
     } else if (!options?.remoteFilter || options.remoteFilter.length === 0) {
-      // Include HEAD itself as a start point: in a detached HEAD the current
-      // commit is reachable from no branch/tag, so the globs alone would omit
-      // it entirely (issue #63).
-      args.push('--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD');
+      args.push(...GitService.HISTORY_REFS);
     } else {
       for (const source of options.remoteFilter) {
         if (source === 'local') {
@@ -2068,7 +2071,7 @@ export class GitService {
       'log',
       `--format=${GitService.BASE_LOG_FORMAT}`,
       '--decorate=full',
-      '--all',
+      ...GitService.HISTORY_REFS,
       '--topo-order',
       `--max-count=${options?.limit ?? 200}`,
     ];
@@ -2101,7 +2104,7 @@ export class GitService {
       'log',
       `--format=${GitService.BASE_LOG_FORMAT}`,
       '--decorate=full',
-      '--all',
+      ...GitService.HISTORY_REFS,
       `--max-count=${limit}`,
       '--',
       filePath,
@@ -2206,7 +2209,7 @@ export class GitService {
 
   /** Commits per author and per author-local weekday/hour, from one walk of all refs. */
   async stats(): Promise<RepoStats> {
-    return aggregateStats(await this.exec(['log', '--all', '--no-merges', '--format=%aN%x00%aE%x00%aI']));
+    return aggregateStats(await this.exec(['log', ...GitService.HISTORY_REFS, '--no-merges', '--format=%aN%x00%aE%x00%aI']));
   }
 
   // --- Patch ---

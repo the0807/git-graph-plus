@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { writeFileSync } from 'fs';
+import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
@@ -22,6 +24,19 @@ describe('GitService integration — search & stats', () => {
       const subjects = results.map(c => c.subject);
       expect(subjects).toContain('feat: add login flow');
       expect(subjects).not.toContain('fix: handle null user');
+    });
+
+    it('leaves out the internal commits of a stash and notes', async () => {
+      commit(repo.path, 'base', { 'a.txt': '1\n' });
+      writeFileSync(join(repo.path, 'a.txt'), '2\n');
+      runGit(repo.path, ['stash', 'push', '-m', 'parked']);
+      runGit(repo.path, ['notes', 'add', '-m', 'a note', 'HEAD']);
+
+      const subjects = (await svc.searchCommits('')).map(c => c.subject);
+      expect(subjects).toEqual(['base']);
+      expect((await svc.searchByFile('a.txt')).map(c => c.subject)).toEqual(['base']);
+      const stats = await svc.stats();
+      expect(stats.byAuthor.reduce((n, a) => n + a.count, 0)).toBe(1);
     });
 
     it('filters by author', async () => {
