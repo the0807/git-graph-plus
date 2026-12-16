@@ -21,12 +21,12 @@ describe('remoteOfFailedOp', () => {
   });
 
   it("falls back to the current branch's upstream remote, even one with a slash", async () => {
-    const g = git([{ name: 'main', current: true, remote: false, upstream: 'my/fork/main' }], ['origin', 'my/fork']);
+    const g = git([{ name: 'main', current: true, upstream: 'my/fork/main' }], ['origin', 'my/fork']);
     expect(await remoteOfFailedOp(g, fetchMsg())).toBe('my/fork');
   });
 
   it('falls back to origin without an upstream or when reading refs fails', async () => {
-    expect(await remoteOfFailedOp(git([{ name: 'main', current: true, remote: false }], ['origin']), fetchMsg())).toBe('origin');
+    expect(await remoteOfFailedOp(git([{ name: 'main', current: true }], ['origin']), fetchMsg())).toBe('origin');
     const failing = { branches: vi.fn(async () => { throw new Error('x'); }), remotes: vi.fn(async () => []) };
     expect(await remoteOfFailedOp(failing, fetchMsg())).toBe('origin');
   });

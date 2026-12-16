@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { access, stat } from 'fs/promises';
+import { stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict } from '../git/git-error-formatter';
 import { UNCOMMITTED_HASH } from '../git/uncommitted';
 import { configReactions } from './config-reactions';
 import { showAuthFailure } from './auth-failure';
+import { readConflictState } from './conflict-state';
 import { errorMessageOf } from '../utils/error-message';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
@@ -17,7 +18,7 @@ import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-
 import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
-import { mayHaveOperationInProgress, resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
+import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
@@ -973,52 +974,23 @@ export class MainPanel {
       runInBackground(this.postCommitLinkRules(), 'commit link rules');
     }
 
-    // Skip the conflict + operation state probe (2 git subprocess spawns)
-    // when we already know no operation is in progress: nothing in memory
-    // says we have unresolved conflicts, and none of git's on-disk markers
-    // exist. For pure working-tree edits the watcher fires often; this avoids
-    // spawning two git processes for every keystroke. For linked worktrees
-    // the markers live in the worktree's resolved gitdir, not `<repo>/.git`.
-    if (this.allConflictFiles.length === 0) {
-      const { gitDir, commonDir } = resolveGitDirs(this.repoPath);
-      if (!(await mayHaveOperationInProgress(gitDir, commonDir))) return;
-    }
-
-    // Detect conflict state (from external terminal operations or index changes)
-    const [conflictFiles, opState] = await Promise.all([
-      this.gitService.getConflictFiles(),
-      this.gitService.getOperationState(),
-    ]);
-
-    if (conflictFiles.length > 0 && opState.type) {
-      // New or updated conflict (merge/rebase started externally or in-progress)
-      if (this.allConflictFiles.length === 0) {
-        this.allConflictFiles = conflictFiles;
-      }
-      const conflictSet = new Set(conflictFiles);
-      this.post({
-        type: 'conflictData',
-        payload: {
-          operation: opState.type,
-          files: this.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
-        },
-      });
-    } else if (conflictFiles.length === 0 && opState.type === 'rebase') {
-      // Same worktree concern as the marker check above — rebase-merge state
-      // lives in the per-worktree gitdir.
-      const gitDir = resolveGitDirs(this.repoPath).gitDir;
-      const stoppedShaPath = path.join(gitDir, 'rebase-merge', 'stopped-sha');
-      const editPaused = await access(stoppedShaPath).then(() => true).catch(() => false);
-      if (editPaused) {
-        this.post({
-          type: 'operationPaused',
-          payload: { operation: 'rebase' },
-        });
-      }
-    } else if (this.allConflictFiles.length > 0 && !opState.type) {
-      // Operation was completed or aborted externally - notify webview to dismiss conflict UI
-      this.allConflictFiles = [];
-      this.postOperationComplete('merge');
+    const state = await readConflictState(this.gitService, this.repoPath, this.allConflictFiles);
+    switch (state.kind) {
+      case 'conflict':
+        // New or updated conflict (merge/rebase started externally or in progress).
+        this.allConflictFiles = state.known;
+        this.post({ type: 'conflictData', payload: { operation: state.operation, files: state.files } });
+        break;
+      case 'rebasePaused':
+        this.post({ type: 'operationPaused', payload: { operation: 'rebase' } });
+        break;
+      case 'ended':
+        // Completed or aborted elsewhere: dismiss the conflict UI.
+        this.allConflictFiles = [];
+        this.postOperationComplete('merge');
+        break;
+      case 'none':
+        break;
     }
   }
 
