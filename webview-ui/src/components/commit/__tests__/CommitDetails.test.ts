@@ -195,6 +195,34 @@ describe('CommitDetails — commit info rendering', () => {
   });
 });
 
+describe('CommitDetails — message view', () => {
+  const markdownCommit = () => commit({ subject: 'docs: notes', body: '- one\n- two\n\n**bold** text' });
+  const toggle = (container: HTMLElement, label: RegExp) =>
+    Array.from(container.querySelectorAll<HTMLButtonElement>('.message-view-toggle button')).find(b => label.test(b.textContent ?? ''))!;
+
+  it('renders Markdown by default and plain text on request', async () => {
+    const { container } = render(CommitDetails, { commit: markdownCommit() });
+    await openCommitTab(container);
+    expect(container.querySelector('.message-markdown')).not.toBeNull();
+    await fireEvent.click(toggle(container, /plain/i));
+    expect(container.querySelector('.message-markdown')).toBeNull();
+    expect(container.querySelector('.message-subject')?.textContent).toBe('docs: notes');
+  });
+
+  it('keeps the plain choice across a tab switch, but not for another commit', async () => {
+    const { container, rerender } = render(CommitDetails, { commit: markdownCommit() });
+    const commitTab = await openCommitTab(container);
+    await fireEvent.click(toggle(container, /plain/i));
+    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab')).find(t => /change/i.test(t.textContent ?? ''))!;
+    await fireEvent.click(changesTab);
+    await fireEvent.click(commitTab);
+    expect(container.querySelector('.message-markdown')).toBeNull();
+    await rerender({ commit: { ...markdownCommit(), hash: 'other' } });
+    await openCommitTab(container);
+    expect(container.querySelector('.message-markdown')).not.toBeNull();
+  });
+});
+
 describe('CommitDetails — files list', () => {
   it('renders file count and list when commitDiffData arrives', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });

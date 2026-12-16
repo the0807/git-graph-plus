@@ -4,36 +4,28 @@
   import { statusColor, statusLabel } from '../../lib/file-status';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import FileDiffView from './FileDiffView.svelte';
   import type { ReverseTarget } from './FileDiffView.svelte';
   import ContextMenu from '../common/ContextMenu.svelte';
   import type { MenuItem } from '../common/ContextMenu.svelte';
-  import RefBadge from '../common/RefBadge.svelte';
-  import { signerDisplay } from '../../lib/signer-display';
   import { LruCache } from '../../lib/utils/lru-cache';
-  import { showInGraph } from '../../lib/show-in-graph';
   import { buildDiffLineMenu } from '../../lib/diff-line-menu';
-  import { detailRefs } from '../../lib/ref-badge';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import LinkifiedText from '../common/LinkifiedText.svelte';
+  import CommitInfo, { type MessageOverride } from './CommitInfo.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
   import { buildFileTree, collectFilePaths, allFolderPaths, folderKeysAbove, folderToToggle, type FileTreeNode } from '../../lib/utils/fileTree';
   import { toggleFileSelection } from '../../lib/file-selection';
   import FileIcon from '../common/FileIcon.svelte';
-  import Markdown from '../common/Markdown.svelte';
-  import { hasMarkdown } from '../../lib/markdown-detect';
   import { trackDrag } from '../../lib/utils/drag';
   import { MENU_SEPARATOR } from '../../lib/menu';
   import { buildCommitFileMenu } from '../../lib/file-menu';
@@ -43,22 +35,8 @@
   }
 
   let { commit }: Props = $props();
-  const shownRefs = $derived(commit ? detailRefs(commit.refs) : []);
-
-  // Commit message rendering: auto-detect Markdown per commit. When the message
-  // has no Markdown we show plain text with no toggle. When it does, we default
-  // to Markdown and let the user switch to plain — that choice applies only
-  // while viewing this commit (keyed by hash), so navigating re-detects.
-  let messageOverride = $state<{ hash: string; mode: 'markdown' | 'plain' } | null>(null);
-  const messageText = $derived(
-    commit ? (commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject) : '',
-  );
-  const messageHasMarkdown = $derived(hasMarkdown(messageText));
-  const messageMode = $derived<'markdown' | 'plain'>(
-    messageOverride && commit && messageOverride.hash === commit.hash
-      ? messageOverride.mode
-      : 'markdown',
-  );
+  // Markdown or plain for the commit shown, kept across tab switches (see CommitInfo).
+  let messageOverride = $state<MessageOverride | null>(null);
 
   const vscode = getVsCodeApi();
 
@@ -648,152 +626,6 @@
 
 <svelte:window onkeydown={handleFileNavKey} />
 
-{#snippet commitInfo(commit: Commit)}
-      <div class="info-section">
-        <div class="info-columns">
-          <!-- Author -->
-          <div class="info-column">
-            <div class="info-label">{t('details.author')}</div>
-            <div class="person-info">
-              {#if avatarStore.enabled}
-                <img class="avatar-lg" src={avatarStore.url(commit.author.email)} alt="" />
-              {/if}
-              <div class="person-details">
-                <div class="person-name">
-                  {displayName(commit.author.name, commit.author.email)}
-                  <span class="person-email">&lt;{commit.author.email}&gt;</span>
-                  {#if signature && signature.status !== 'none'}
-                    <i
-                      class="codicon codicon-{signature.status === 'good' ? 'pass' : 'question'} sig-glyph sig-glyph-{signature.status}"
-                      use:tooltip={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
-                    ></i>
-                  {/if}
-                </div>
-                <div class="person-date">{dateFormatStore.longWithRelative(commit.author.date)}</div>
-              </div>
-            </div>
-          </div>
-          <!-- Committer (Only show if different from author) -->
-          {#if commit.author.email !== commit.committer.email || commit.author.name !== commit.committer.name}
-            <div class="info-column">
-              <div class="info-label">{t('details.committer')}</div>
-              <div class="person-info">
-                {#if avatarStore.enabled}
-                  <img class="avatar-lg" src={avatarStore.url(commit.committer.email)} alt="" />
-                {/if}
-                <div class="person-details">
-                  <div class="person-name">
-                    {displayName(commit.committer.name, commit.committer.email)}
-                    <span class="person-email">&lt;{commit.committer.email}&gt;</span>
-                  </div>
-                  <div class="person-date">{dateFormatStore.longWithRelative(commit.committer.date)}</div>
-                </div>
-              </div>
-            </div>
-          {/if}
-        </div>
-
-        <!-- Refs, SHA, Parents -->
-        <div class="meta-rows">
-          {#if shownRefs.length > 0}
-            <div class="meta-row">
-              <span class="meta-label">{t('details.refs')}</span>
-              <span class="meta-value">
-                {#each shownRefs as ref}
-                  <RefBadge {ref} />
-                {/each}
-              </span>
-            </div>
-          {/if}
-          <div class="meta-row">
-            <span class="meta-label">{t('details.sha')}</span>
-            <span class="meta-value mono">{commit.hash}
-              <div class="copy-btns">
-                <button
-                  class="copy-btn"
-                  onclick={() => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.hash } })}
-                  aria-label={t('details.copyFullSha')}
-                  use:tooltip={t('details.copyFullSha')}
-                >
-                  <i class="codicon codicon-copy"></i>
-                </button>
-                <button
-                  class="copy-btn"
-                  onclick={() => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.abbreviatedHash } })}
-                  aria-label={t('details.copyShortSha')}
-                  use:tooltip={t('details.copyShortSha')}
-                >
-                  <i class="codicon codicon-git-commit"></i>
-                </button>
-              </div>
-            </span>
-          </div>
-          {#if signature && signature.status !== 'none'}
-            {@const who = signerDisplay(signature, commit)}
-            {#if who || signature.keyId}
-              <div class="meta-row">
-                <span class="meta-label">{t('details.signature')}</span>
-                <span class="meta-value sig-value">
-                  <span class="sig-detail">
-                    {#if who}{who}{/if}{#if signature.keyId}{@const keyLabel = signature.keyId.startsWith('SHA256:') ? 'SSH Key' : 'GPG Key ID'}{#if who}{' ' /* a bare space here would be trimmed */}{/if}({keyLabel}: <span class="mono">{signature.keyId}</span>){/if}
-                  </span>
-                </span>
-              </div>
-            {/if}
-          {/if}
-          {#if commit.parents.length > 0}
-            <div class="meta-row">
-              <span class="meta-label">{t('details.parents')}</span>
-              <span class="meta-value mono">
-                {#each commit.parents as parent, i}
-                  {#if i > 0}, {/if}
-                  <button
-                    class="parent-link"
-                    onmouseenter={(e) => handleParentMouseEnter(e, parent)}
-                    onmouseleave={handleParentMouseLeave}
-                    onclick={() => {
-                      handleParentMouseLeave();
-                      // Select it in the graph and scroll there, unhiding a
-                      // folded parent (#95) or fetching one outside the window.
-                      // The graph keeps this commit's row marked to come back to.
-                      uiStore.noteJump(commit.hash, parent);
-                      showInGraph(parent);
-                    }}
-                  >{shortHash(parent)}</button>
-                {/each}
-              </span>
-            </div>
-          {/if}
-        </div>
-      </div>
-
-      <!-- Commit message -->
-      <div class="message-section">
-        {#if messageHasMarkdown}
-          <div class="message-view-toggle">
-            <button
-              class:active={messageMode === 'markdown'}
-              onclick={() => { messageOverride = { hash: commit.hash, mode: 'markdown' }; }}
-            >{t('details.viewMarkdown')}</button>
-            <button
-              class:active={messageMode === 'plain'}
-              onclick={() => { messageOverride = { hash: commit.hash, mode: 'plain' }; }}
-            >{t('details.viewPlain')}</button>
-          </div>
-        {/if}
-        {#if messageHasMarkdown && messageMode === 'markdown'}
-          <div class="message-markdown">
-            <Markdown text={messageText} />
-          </div>
-        {:else}
-          <div class="message-subject"><LinkifiedText text={commit.subject} /></div>
-          {#if commit.body}
-            <div class="message-body"><LinkifiedText text={commit.body} /></div>
-          {/if}
-        {/if}
-      </div>
-{/snippet}
-
 {#snippet filesPanel()}
       <div class="files-panel" style="width: {filesPanelWidth}px">
         <div class="files-header">
@@ -939,7 +771,7 @@
     {@const c = commit}
     <div class="combined-content">
       <div class="commit-tab-content combined-info">
-        {@render commitInfo(c)}
+        <CommitInfo commit={c} {signature} bind:messageOverride onParentEnter={handleParentMouseEnter} onParentLeave={handleParentMouseLeave} />
       </div>
       {@render resizeHandle()}
       {@render filesPanel()}
@@ -949,7 +781,7 @@
   {:else if activeTab === 'commit' && commit}
     {@const c = commit}
     <div class="commit-tab-content">
-      {@render commitInfo(c)}
+      <CommitInfo commit={c} {signature} bind:messageOverride onParentEnter={handleParentMouseEnter} onParentLeave={handleParentMouseLeave} />
     </div>
 
   <!-- Changes tab -->
@@ -1094,242 +926,6 @@
     padding: 10px 14px;
   }
 
-  .info-section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .info-columns {
-    display: flex;
-    gap: 20px;
-  }
-
-  .info-column {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .info-label {
-    font-size: 0.85em;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    color: var(--text-secondary);
-    margin-bottom: 4px;
-    opacity: 0.8;
-    text-transform: uppercase;
-  }
-
-  .person-info {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  .avatar-lg {
-    width: 2.4em;
-    height: 2.4em;
-    border-radius: 50%;
-    flex-shrink: 0;
-    border: 1px solid var(--border-color);
-  }
-
-  .person-details {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: 2.4em;
-  }
-
-  .person-name {
-    font-weight: 600;
-    line-height: 1.2;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .person-email {
-    font-weight: 400;
-    color: var(--text-secondary);
-    font-size: 0.85em;
-    opacity: 0.7;
-  }
-
-  .person-date {
-    font-size: 0.85em;
-    color: var(--text-secondary);
-    margin-top: 2px;
-    opacity: 0.8;
-  }
-
-  /* ── Meta rows ── */
-  .meta-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 0 5px; /* slight horizontal padding for alignment */
-  }
-
-  .meta-row {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-  }
-
-  .meta-label {
-    width: 70px;
-    flex-shrink: 0;
-    font-size: 0.85em;
-    font-weight: 700;
-    color: var(--text-secondary);
-    opacity: 0.8;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  .meta-value {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-
-  .mono {
-    font-family: var(--vscode-editor-font-family, monospace);
-  }
-
-  .sig-value {
-    gap: 8px;
-  }
-
-  .sig-detail {
-    font-size: 0.85em;
-    color: var(--text-secondary);
-  }
-
-  /* Inline status glyph shown right after the author email. The single space
-     between the email span and this icon comes from the markup whitespace, so
-     no extra left margin (which would read as a double space). */
-  .sig-glyph {
-    font-size: 0.95em;
-    vertical-align: middle;
-  }
-
-  .sig-glyph-good {
-    color: var(--vscode-testing-iconPassed, #4caf50);
-  }
-
-  .sig-glyph-unverified {
-    color: var(--vscode-editorWarning-foreground, #d7a000);
-  }
-
-  .copy-btns {
-    display: inline-flex;
-    gap: 2px;
-    margin-left: 4px;
-    align-items: center;
-  }
-
-  .copy-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    padding: 2px;
-    border-radius: 3px;
-    display: inline-flex;
-    align-items: center;
-    opacity: 0.6;
-    transition: opacity 0.1s, background 0.1s;
-  }
-
-  .copy-btn:hover {
-    opacity: 1;
-    background: rgba(128, 128, 128, 0.2);
-  }
-
-  .copy-btn i {
-    font-size: 1.1em;
-  }
-
-  .parent-link {
-    background: transparent;
-    color: var(--vscode-textLink-foreground, #3794ff);
-    border: none;
-    cursor: pointer;
-    font-family: var(--vscode-editor-font-family, monospace);
-    padding: 0;
-  }
-
-  .parent-link:hover {
-    text-decoration: underline;
-  }
-
-  /* Details size; the look is the shared .ref-badge (global.css). */
-  .meta-value :global(.ref-badge) {
-    font-size: 0.9em;
-    margin-right: 6px;
-  }
-
-  /* ── Message ── */
-  .message-section {
-    margin-top: 8px;
-    background: rgba(128, 128, 128, 0.05);
-    padding: 10px 12px;
-    border-radius: 6px;
-    border: 1px solid rgba(128, 128, 128, 0.1);
-  }
-
-  :global(body.vscode-light) .message-section {
-    background: rgba(0, 0, 0, 0.03);
-    border-color: rgba(0, 0, 0, 0.08);
-  }
-
-  .message-subject {
-    font-weight: 700;
-    font-size: 1.05em;
-    line-height: 1.4;
-  }
-
-  .message-body {
-    color: var(--text-primary);
-    white-space: pre-wrap;
-    line-height: 1.5;
-    margin-top: 6px;
-    font-family: var(--vscode-editor-font-family, monospace);
-  }
-
-  .message-view-toggle {
-    display: flex;
-    gap: 2px;
-    margin-bottom: 8px;
-  }
-  .message-view-toggle button {
-    padding: 2px 8px;
-    font-size: 11px;
-    border: 1px solid var(--vscode-panel-border);
-    background: transparent;
-    color: var(--vscode-descriptionForeground);
-    cursor: pointer;
-    border-radius: 3px;
-  }
-  .message-view-toggle button.active {
-    background: var(--vscode-button-secondaryBackground, var(--vscode-toolbar-activeBackground));
-    color: var(--vscode-foreground);
-  }
-  .message-markdown {
-    font-size: var(--vscode-font-size, 13px);
-    line-height: 1.5;
-  }
-
-  /* ── Changes tab ── */
   .changes-tab-content {
     flex: 1;
     display: flex;
