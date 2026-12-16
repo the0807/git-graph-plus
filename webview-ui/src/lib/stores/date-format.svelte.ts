@@ -72,6 +72,13 @@ class DateFormatStore {
     return formatLongDate(dateStr, this.locale);
   }
 
+  /** The commit details date: the full date with the relative time after it. */
+  longWithRelative(dateStr: string): string {
+    const long = this.long(dateStr);
+    const relative = this.relative(dateStr);
+    return relative === long ? long : `${long} (${relative})`;
+  }
+
   relative(dateStr: string, style: Intl.RelativeTimeFormatStyle = 'long'): string {
     // Reading `now` subscribes to the tick; the current time keeps the label
     // exact for data that arrived between ticks.

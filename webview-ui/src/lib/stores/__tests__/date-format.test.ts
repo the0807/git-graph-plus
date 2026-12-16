@@ -47,6 +47,14 @@ describe('dateFormatStore', () => {
     expect(dateFormatStore.tooltip(fiveMinAgo)).toBe(`5 minutes ago · ${dateFormatStore.long(fiveMinAgo)}`);
   });
 
+  it('longWithRelative() puts the relative time after the full date, whatever the type', () => {
+    const fiveMinAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+    for (const type of ['absolute', 'relative'] as const) {
+      dateFormatStore.set({ type, format: 'default', pattern: '', locale: 'en-US' });
+      expect(dateFormatStore.longWithRelative(fiveMinAgo)).toBe(`${dateFormatStore.long(fiveMinAgo)} (5 minutes ago)`);
+    }
+  });
+
   it('startClock() advances now and the disposer stops it', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 0, 1));

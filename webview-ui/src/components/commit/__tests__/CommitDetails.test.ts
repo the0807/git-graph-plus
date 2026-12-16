@@ -181,6 +181,13 @@ describe('CommitDetails — commit info rendering', () => {
     expect(text).toContain('abcdef1'); // short hash
   });
 
+  it('shows the relative time after the full date', async () => {
+    const date = new Date(Date.now() - 3 * 24 * 3600_000).toISOString();
+    const { container } = render(CommitDetails, { commit: commit({ author: { name: 'Alice', email: 'a@x.com', date } }) });
+    await openCommitTab(container);
+    expect(container.querySelector('.person-date')?.textContent).toMatch(/\(3 days ago\)$/);
+  });
+
   it('omits the committer column when committer matches author', async () => {
     const { container } = render(CommitDetails, { commit: commit() });
     await openCommitTab(container);

@@ -722,7 +722,7 @@
                     ></i>
                   {/if}
                 </div>
-                <div class="person-date">{dateFormatStore.long(commit.author.date)}</div>
+                <div class="person-date">{dateFormatStore.longWithRelative(commit.author.date)}</div>
               </div>
             </div>
           </div>
@@ -739,7 +739,7 @@
                     {displayName(commit.committer.name, commit.committer.email)}
                     <span class="person-email">&lt;{commit.committer.email}&gt;</span>
                   </div>
-                  <div class="person-date">{dateFormatStore.long(commit.committer.date)}</div>
+                  <div class="person-date">{dateFormatStore.longWithRelative(commit.committer.date)}</div>
                 </div>
               </div>
             </div>
