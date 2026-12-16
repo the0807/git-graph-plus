@@ -518,6 +518,7 @@ export const en = {
   'conflict.banner.title': '{operation} Conflict',
   'conflict.op.merge': 'Merge',
   'conflict.op.rebase': 'Rebase',
+  'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-Pick',
   'conflict.markResolved': 'Mark as resolved (git add)',

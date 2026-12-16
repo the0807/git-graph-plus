@@ -1857,7 +1857,7 @@ export class GitService {
     }
   }
 
-  async getOperationState(): Promise<{ type: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'squash' | null }> {
+  async getOperationState(): Promise<{ type: 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash' | null }> {
     // One process answers all three: `cat-file --batch-check` prints `<name> missing`
     // for each that doesn't exist. Reading refs through git (not as files) also
     // finds them where the reftable backend stores them.
@@ -1874,6 +1874,9 @@ export class GitService {
     // succeeds, which would falsely report a rebase as still in progress. The
     // canonical marker is the rebase state directory.
     const gitDir = this.gitDir();
+    // `git am` keeps its state in rebase-apply too, marked by an `applying`
+    // file; continuing or aborting it with `rebase` would fail.
+    if (existsSync(join(gitDir, 'rebase-apply', 'applying'))) return { type: 'am' };
     if (existsSync(join(gitDir, 'rebase-merge')) || existsSync(join(gitDir, 'rebase-apply'))) {
       return { type: 'rebase' };
     }
@@ -1898,6 +1901,7 @@ export class GitService {
       case 'merge': await this.exec(['commit', '--no-edit']); break;
       case 'squash': await this.exec(['commit', '--no-edit']); break;
       case 'rebase': await this.exec(['rebase', '--continue']); break;
+      case 'am': await this.exec(['am', '--continue']); break;
       case 'cherry-pick': await this.exec(['cherry-pick', '--continue']); break;
       case 'revert': await this.exec(['revert', '--continue']); break;
     }
@@ -1912,6 +1916,7 @@ export class GitService {
       // keeping unrelated local edits that `reset --hard` would destroy.
       case 'squash': await this.exec(['reset', '--merge', 'HEAD']); break;
       case 'rebase': await this.abortRebase(); break;
+      case 'am': await this.exec(['am', '--abort']); break;
       case 'cherry-pick': await this.exec(['cherry-pick', '--abort']); break;
       case 'revert': await this.exec(['revert', '--abort']); break;
     }

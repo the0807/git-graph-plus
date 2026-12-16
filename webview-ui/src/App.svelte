@@ -61,6 +61,7 @@
   const CONFLICT_OP_KEYS: Record<string, I18nKey> = {
     merge: 'conflict.op.merge',
     rebase: 'conflict.op.rebase',
+    am: 'conflict.op.am',
     revert: 'conflict.op.revert',
     'cherry-pick': 'conflict.op.cherryPick',
   };

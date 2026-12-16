@@ -520,6 +520,7 @@ export const ko: Record<I18nKey, string> = {
   'conflict.banner.title': '{operation} 충돌',
   'conflict.op.merge': 'Merge',
   'conflict.op.rebase': 'Rebase',
+  'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-Pick',
   'conflict.markResolved': '해결됨으로 표시 (git add)',

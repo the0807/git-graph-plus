@@ -520,6 +520,7 @@ export const zh: Record<I18nKey, string> = {
   'conflict.banner.title': '{operation} 冲突',
   'conflict.op.merge': 'Merge',
   'conflict.op.rebase': 'Rebase',
+  'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-Pick',
   'conflict.markResolved': '标记为已解决 (git add)',

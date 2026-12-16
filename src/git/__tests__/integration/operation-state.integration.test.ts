@@ -26,6 +26,22 @@ describe('GitService.getOperationState — operation detection', () => {
     expect((await svc.getOperationState()).type).toBeNull();
   });
 
+  it('detects a stopped git am apart from a rebase, and aborts it with am --abort', async () => {
+    commit(repo.path, 'init', { 'a.txt': 'base\n' });
+    const patched = commit(repo.path, 'edit', { 'a.txt': 'patched\n' });
+    const patch = runGit(repo.path, ['format-patch', '-1', '--stdout', patched]);
+    runGit(repo.path, ['reset', '--hard', 'HEAD~1']);
+    commit(repo.path, 'clash', { 'a.txt': 'other\n' });
+    const before = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(repo.path, 'p.patch'), patch);
+    expect(() => runGit(repo.path, ['am', 'p.patch'])).toThrow();
+
+    expect((await svc.getOperationState()).type).toBe('am');
+    await svc.abortOperation();
+    expect((await svc.getOperationState()).type).toBeNull();
+    expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(before);
+  });
+
   describe('rebase detection (a79f444 regression)', () => {
     it('detects rebase via rebase-merge state directory', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
