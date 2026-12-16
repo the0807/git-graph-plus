@@ -1,4 +1,4 @@
-import type { WebviewMessage } from '../vscode-api';
+import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import type { ConflictPrediction } from '../types';
 import { requestFromHost } from './host-request';
 
@@ -13,16 +13,23 @@ export const CONFLICT_PREDICTION_TIMEOUT_MS = 2 * 60_000;
 
 /**
  * Ask the host whether an operation would conflict and report the answer.
- * Returns a cancel function for the component's cleanup.
+ * Returns a cancel function for the component's cleanup, which also tells the
+ * host to stop a prediction still running (a long rebase replays commit by
+ * commit).
  */
 export function predictConflicts(
   build: (requestId: string) => WebviewMessage,
   onResult: (prediction: ConflictPrediction) => void,
 ): () => void {
-  const req = requestFromHost('conflictPrediction', build, CONFLICT_PREDICTION_TIMEOUT_MS);
+  let requestId = '';
+  let settled = false;
+  const req = requestFromHost('conflictPrediction', id => { requestId = id; return build(id); }, CONFLICT_PREDICTION_TIMEOUT_MS);
   req.promise.then(
-    ({ hasConflict, files, truncated, unknown }) => onResult({ hasConflict, files, truncated, unknown }),
-    () => onResult({ hasConflict: false, files: [], unknown: true }),
+    ({ hasConflict, files, unknown }) => { settled = true; onResult({ hasConflict, files, unknown }); },
+    () => { settled = true; onResult({ hasConflict: false, files: [], unknown: true }); },
   );
-  return req.cancel;
+  return () => {
+    req.cancel();
+    if (!settled) getVsCodeApi().postMessage({ type: 'cancelConflictPrediction', payload: { requestId } });
+  };
 }

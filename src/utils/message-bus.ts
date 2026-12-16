@@ -25,6 +25,7 @@ export type WebviewMessage =
   | { type: 'getResetImpact'; payload: { ref: string; requestId: string } }
   | { type: 'predictConflicts'; payload: { ours: string; theirs: string; mode?: 'rebase'; mergeBase?: string; requestId?: string } }
   | { type: 'predictCherryPickConflicts'; payload: { commits: string[]; requestId?: string } }
+  | { type: 'cancelConflictPrediction'; payload: { requestId: string } }
   | { type: 'checkout'; payload: { ref: string; pullAfter?: boolean; localChanges?: LocalChangesChoice } }
   | { type: 'getCommitDiff'; payload: { hash: string } }
   | { type: 'getFileDiff'; payload: { hash: string; file: string; oldPath?: string } }

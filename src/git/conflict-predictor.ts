@@ -1,7 +1,20 @@
 import { GitError } from './git-error';
 import type { ConflictPrediction } from './types';
+import { logWarning } from '../utils/log';
 
 const UNKNOWN_PREDICTION: ConflictPrediction = { hasConflict: false, files: [], unknown: true };
+
+/** How long a rebase or cherry-pick replay may run before it gives up and
+ *  reports "could not check": it probes one commit at a time, so a long
+ *  branch would otherwise keep the modal waiting. */
+export const PREDICTION_BUDGET_MS = 30_000;
+/** The most one merge-tree probe may take. */
+const PROBE_TIMEOUT_MS = 15_000;
+
+export interface PredictOptions {
+  /** Aborted when the modal that asked closes: the replay stops at the next commit. */
+  signal?: AbortSignal;
+}
 
 /** The git access ConflictPredictor needs, provided by GitService. */
 export interface PredictorGitHost {
@@ -45,7 +58,8 @@ export class ConflictPredictor {
       : UNKNOWN_PREDICTION;
   }
 
-  async predictRebase(branch: string, onto: string): Promise<ConflictPrediction> {
+  async predictRebase(branch: string, onto: string, options: PredictOptions = {}): Promise<ConflictPrediction> {
+    const deadline = Date.now() + PREDICTION_BUDGET_MS;
     this.git.assertSafeRef(branch, 'merge-tree');
     this.git.assertSafeRef(onto, 'merge-tree');
 
@@ -72,33 +86,27 @@ export class ConflictPredictor {
     }
 
     if (commitList.length === 0) return { hasConflict: false, files: [] };
-
-    // Cap the per-commit conflict probe at 20 to keep the preview responsive.
-    // Surface `truncated` so the UI can tell the user the prediction only
-    // covers the first 20 commits instead of silently under-reporting.
-    const PROBE_LIMIT = 20;
-    const truncated = commitList.length > PROBE_LIMIT;
-    const commits = commitList.slice(0, PROBE_LIMIT);
-
-    return this.predictSequential(onto, commits, truncated);
+    return this.predictSequential(onto, commitList, deadline, options.signal);
   }
 
   /**
    * Predicts conflicts for cherry-picking `commits` (oldest→newest) onto HEAD,
    * replaying them in order the way `git cherry-pick a b c` applies them, so a
-   * commit that builds on an earlier selected one isn't flagged. Probes at most
-   * 20 commits (`truncated` says so).
+   * commit that builds on an earlier selected one isn't flagged.
    */
-  async predictCherryPick(commits: string[]): Promise<ConflictPrediction> {
+  async predictCherryPick(commits: string[], options: PredictOptions = {}): Promise<ConflictPrediction> {
     for (const c of commits) this.git.assertSafeRef(c, 'merge-tree');
     if (commits.length === 0) return { hasConflict: false, files: [] };
-    const PROBE_LIMIT = 20;
-    return this.predictSequential('HEAD', commits.slice(0, PROBE_LIMIT), commits.length > PROBE_LIMIT);
+    return this.predictSequential('HEAD', commits, Date.now() + PREDICTION_BUDGET_MS, options.signal);
   }
 
   /** Replays `commits` onto `onto` one by one with merge-tree and reports the
-   *  first conflicting commit's files. Shared by rebase and cherry-pick. */
-  private async predictSequential(onto: string, commits: string[], truncated: boolean): Promise<ConflictPrediction> {
+   *  first conflicting commit's files. Shared by rebase and cherry-pick.
+   *  Past `deadline` it reports "could not check" rather than a verdict on
+   *  only part of the commits. */
+  private async predictSequential(
+    onto: string, commits: string[], deadline: number, signal?: AbortSignal,
+  ): Promise<ConflictPrediction> {
     // Replay each commit sequentially onto an accumulating tree, mirroring how
     // a real rebase applies commits one after another. The key is *chaining*:
     // merge-tree --write-tree prints the merged tree OID, which we feed as the
@@ -110,10 +118,19 @@ export class ConflictPredictor {
     // never had the file. Like a real rebase, we stop at the first conflicting
     // commit: once a step conflicts there is no resolved tree to chain from, so
     // we report that commit's files and surface the conflict.
+    const outOfTime = (checked: number): ConflictPrediction => {
+      logWarning(`conflict prediction gave up after ${PREDICTION_BUDGET_MS / 1000}s: checked ${checked} of ${commits.length} commits`);
+      return UNKNOWN_PREDICTION;
+    };
+    const probeTimeout = () => Math.min(PROBE_TIMEOUT_MS, deadline - Date.now());
+
     let ours = onto;
-    for (const commit of commits) {
+    for (const [i, commit] of commits.entries()) {
+      // Nobody waits for an aborted answer: stop without probing further.
+      if (signal?.aborted) return UNKNOWN_PREDICTION;
+      if (probeTimeout() <= 0) return outOfTime(i);
       if (this.mergeBaseSupported !== false) {
-        const result = await this.mergeTreeCheck(ours, commit, `${commit}^`);
+        const result = await this.mergeTreeCheck(ours, commit, `${commit}^`, probeTimeout());
         if (result.kind === 'unknown-option') {
           // Old git (<2.40): no --merge-base, so the isolation/chaining form
           // is unavailable. Switch to the cumulative fallback for good.
@@ -121,7 +138,7 @@ export class ConflictPredictor {
         } else if (result.kind === 'ok') {
           this.mergeBaseSupported = true;
           if (result.value.hasConflict) {
-            return { hasConflict: true, files: result.value.files, truncated };
+            return { hasConflict: true, files: result.value.files };
           }
           if (result.value.tree) {
             ours = result.value.tree;
@@ -136,22 +153,29 @@ export class ConflictPredictor {
       // original `onto`. We can't chain trees here (a bare tree has no history
       // for git to derive a merge base from), so this keeps the legacy, over-
       // reporting behavior — acceptable for the rare pre-2.40 git.
-      const result = await this.mergeTreeCheck(onto, commit);
-      // A commit git could not probe leaves the whole replay unverified.
-      if (result.kind !== 'ok') return UNKNOWN_PREDICTION;
+      // A merge-base probe the deadline cut short lands here too.
+      if (probeTimeout() <= 0) return outOfTime(i);
+      const result = await this.mergeTreeCheck(onto, commit, undefined, probeTimeout());
+      if (result.kind !== 'ok') {
+        if (probeTimeout() <= 0) return outOfTime(i);
+        // A commit git could not probe leaves the whole replay unverified.
+        return UNKNOWN_PREDICTION;
+      }
       if (result.value.hasConflict) {
-        return { hasConflict: true, files: result.value.files, truncated };
+        return { hasConflict: true, files: result.value.files };
       }
     }
 
-    return { hasConflict: false, files: [], truncated };
+    return { hasConflict: false, files: [] };
   }
 
   /** Tagged result so callers can distinguish "old git doesn't accept
    *  --merge-base" (one-time capability probe, permanent fallback) from
    *  "this particular call failed with a bad ref / missing object"
    *  (transient, must not poison the capability flag). */
-  private async mergeTreeCheck(ours: string, theirs: string, mergeBase?: string): Promise<
+  private async mergeTreeCheck(
+    ours: string, theirs: string, mergeBase?: string, timeout = PROBE_TIMEOUT_MS,
+  ): Promise<
     | { kind: 'ok'; value: { hasConflict: boolean; files: string[]; tree?: string } }
     | { kind: 'unknown-option' }
     | { kind: 'error' }
@@ -169,7 +193,7 @@ export class ConflictPredictor {
     let stderr = '';
     let code: number | null = 0;
     try {
-      stdout = await this.git.exec(args, { silent: true, timeout: 15000 });
+      stdout = await this.git.exec(args, { silent: true, timeout });
     } catch (err) {
       if (!(err instanceof GitError)) return { kind: 'error' };
       stdout = err.stdout;

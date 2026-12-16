@@ -11,7 +11,7 @@ const trigger = createRawSnippet(() => ({
   render: () => `<span class="trigger-label">Merge conflict in 2 file(s)</span>`,
 }));
 
-function renderPopover(props: { files: string[]; truncated?: boolean }) {
+function renderPopover(props: { files: string[] }) {
   return render(ConflictFilesPopover, { props: { ...props, children: trigger } });
 }
 
@@ -44,21 +44,6 @@ describe('ConflictFilesPopover', () => {
     expect(header.textContent).toContain('Conflicting files');
     // The count already lives in the trigger label, so it must not be repeated here.
     expect(header.textContent).not.toContain('3');
-  });
-
-  it('shows a truncation note when truncated', async () => {
-    const { container } = renderPopover({ files: ['src/a.ts'], truncated: true });
-    await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
-
-    const note = container.querySelector('.conflict-files-popover__truncated');
-    expect(note).not.toBeNull();
-    expect(note!.textContent).toContain('checked first 20 commits only');
-  });
-
-  it('omits the truncation note when not truncated', async () => {
-    const { container } = renderPopover({ files: ['src/a.ts'], truncated: false });
-    await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
-    expect(container.querySelector('.conflict-files-popover__truncated')).toBeNull();
   });
 
   it('never shows a popover when there are no files', async () => {

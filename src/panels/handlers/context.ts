@@ -11,6 +11,7 @@ export type PanelContext = Pick<MainPanel,
   | 'assertSafeArgPath'
   | 'buildLogPayload'
   | 'cachedRepos'
+  | 'cancelConflictPrediction'
   | 'collapsedMerges'
   | 'currentBranchFilter'
   | 'currentLimit'

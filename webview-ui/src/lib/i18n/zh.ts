@@ -434,7 +434,6 @@ export const zh: Record<I18nKey, string> = {
   'rebase.checkingConflicts': '正在检查 Rebase 冲突',
   'rebase.conflictWarning': 'Rebase 冲突 {count} 个文件',
   'rebase.noConflict': '无 Rebase 冲突',
-  'rebase.predictionTruncated': '仅检查了前 20 个 commit',
 
   // Rebase modal
   'rebaseBranch.title': 'Rebase 分支',

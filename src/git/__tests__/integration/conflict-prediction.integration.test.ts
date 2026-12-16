@@ -69,7 +69,7 @@ describe('GitService integration — conflict prediction', () => {
 
     it('replays the selection in order, so a commit building on an earlier one is clean', async () => {
       const { add, edit } = setupTopic();
-      expect(await svc.predictCherryPickConflicts([add, edit])).toEqual({ hasConflict: false, files: [], truncated: false });
+      expect(await svc.predictCherryPickConflicts([add, edit])).toEqual({ hasConflict: false, files: [] });
     });
 
     it('flags a commit whose prerequisite is not picked', async () => {
@@ -116,28 +116,6 @@ describe('GitService integration — conflict prediction', () => {
       const result = await svc.predictRebaseConflicts('topic', 'main');
       expect(result.hasConflict).toBe(true);
       expect(result.files).toEqual(['doomed.txt']);
-    });
-
-    it('flags truncated when the branch has more than 20 commits to replay', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      for (let i = 0; i < 25; i++) commit(repo.path, `topic ${i}`, { [`t${i}.txt`]: `${i}\n` });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main edit', { 'm.txt': 'm\n' });
-
-      const result = await svc.predictRebaseConflicts('topic', 'main');
-      expect(result.truncated).toBe(true);
-    });
-
-    it('does not flag truncated when 20 or fewer commits replay', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      commit(repo.path, 'topic edit', { 'b.txt': 'b\n' });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main edit', { 'm.txt': 'm\n' });
-
-      const result = await svc.predictRebaseConflicts('topic', 'main');
-      expect(result.truncated).toBeFalsy();
     });
 
     it('skips a topic commit whose change main already has, as git rebase does', async () => {

@@ -23,7 +23,7 @@ import { GitStash } from './git-stash';
 import { GitOperation, type OperationType } from './git-operation';
 import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
-import { ConflictPredictor } from './conflict-predictor';
+import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry } from './types';
 import { formatWarning, logWarning } from '../utils/log';
@@ -625,11 +625,11 @@ export class GitService {
   predictConflicts(ours: string, theirs: string, mergeBase?: string): Promise<ConflictPrediction> {
     return this.predictor.predictMerge(ours, theirs, mergeBase);
   }
-  predictRebaseConflicts(branch: string, onto: string): Promise<ConflictPrediction> {
-    return this.predictor.predictRebase(branch, onto);
+  predictRebaseConflicts(branch: string, onto: string, options?: PredictOptions): Promise<ConflictPrediction> {
+    return this.predictor.predictRebase(branch, onto, options);
   }
-  predictCherryPickConflicts(commits: string[]): Promise<ConflictPrediction> {
-    return this.predictor.predictCherryPick(commits);
+  predictCherryPickConflicts(commits: string[], options?: PredictOptions): Promise<ConflictPrediction> {
+    return this.predictor.predictCherryPick(commits, options);
   }
 
   // --- Bisect (see GitBisect) ---

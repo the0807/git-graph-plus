@@ -45,14 +45,18 @@ export const branchesHandlers = {
 
   predictConflicts: async (ctx, message) => {
     const { ours, theirs, mode, mergeBase, requestId } = message.payload;
-    await ctx.postConflictPrediction(requestId, () => mode === 'rebase'
-      ? ctx.gitService.predictRebaseConflicts(ours, theirs)
+    await ctx.postConflictPrediction(requestId, signal => mode === 'rebase'
+      ? ctx.gitService.predictRebaseConflicts(ours, theirs, { signal })
       : ctx.gitService.predictConflicts(ours, theirs, mergeBase));
   },
 
   predictCherryPickConflicts: async (ctx, message) => {
     const { commits, requestId } = message.payload;
-    await ctx.postConflictPrediction(requestId, () => ctx.gitService.predictCherryPickConflicts(commits));
+    await ctx.postConflictPrediction(requestId, signal => ctx.gitService.predictCherryPickConflicts(commits, { signal }));
+  },
+
+  cancelConflictPrediction: (ctx, message) => {
+    ctx.cancelConflictPrediction(message.payload.requestId);
   },
 
   checkout: async (ctx, message) => {

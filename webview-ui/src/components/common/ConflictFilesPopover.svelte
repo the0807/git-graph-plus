@@ -5,11 +5,10 @@
 
   interface Props {
     files: string[];
-    truncated?: boolean;
     children: Snippet;
   }
 
-  let { files, truncated = false, children }: Props = $props();
+  let { files, children }: Props = $props();
 
   let open = $state(false);
   let triggerEl: HTMLSpanElement | undefined = $state();
@@ -92,9 +91,6 @@
         <li class="conflict-files-popover__item" use:tooltip={file}>{file}</li>
       {/each}
     </ul>
-    {#if truncated}
-      <div class="conflict-files-popover__truncated">{t('rebase.predictionTruncated')}</div>
-    {/if}
   </div>
 {/if}
 
@@ -149,13 +145,5 @@
     line-height: 1.6;
     word-break: break-all;
     color: var(--text-secondary);
-  }
-
-  .conflict-files-popover__truncated {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--border-color);
-    color: var(--text-secondary);
-    font-size: 0.9em;
   }
 </style>

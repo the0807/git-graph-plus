@@ -44,7 +44,7 @@ const H = vi.hoisted(() => {
     push: vi.fn(async () => ''),
     pushCurrentBranch: vi.fn(async () => ({ pushed: true })),
     pushCommit: vi.fn(async () => ({ pushed: true })),
-    predictCherryPickConflicts: vi.fn(async () => ({ hasConflict: true, files: ['a.ts'], truncated: false })),
+    predictCherryPickConflicts: vi.fn(async () => ({ hasConflict: true, files: ['a.ts'] })),
     setRemoteUrl: vi.fn(async () => {}),
     setWarningHandler: vi.fn(),
     setAuthRetryHandler: vi.fn(),
@@ -645,8 +645,25 @@ it('getLog fetches log + branches and posts logData', async () => {
 
   it('predictCherryPickConflicts replies with a conflictPrediction carrying the requestId', async () => {
     await dispatch({ type: 'predictCherryPickConflicts', payload: { commits: ['a1', 'b2'], requestId: 'r1' } });
-    expect(H.git.predictCherryPickConflicts).toHaveBeenCalledWith(['a1', 'b2']);
-    expect(postedOfType('conflictPrediction').at(-1)!.payload).toEqual({ hasConflict: true, files: ['a.ts'], truncated: false, requestId: 'r1' });
+    expect(H.git.predictCherryPickConflicts).toHaveBeenCalledWith(['a1', 'b2'], { signal: expect.any(AbortSignal) });
+    expect(postedOfType('conflictPrediction').at(-1)!.payload).toEqual({ hasConflict: true, files: ['a.ts'], requestId: 'r1' });
+  });
+
+  it('cancelConflictPrediction aborts the running prediction and drops its answer', async () => {
+    let signal: AbortSignal | undefined;
+    let finish = () => {};
+    H.git.predictCherryPickConflicts.mockImplementationOnce((_commits: string[], opts?: { signal?: AbortSignal }) => {
+      signal = opts?.signal;
+      return new Promise(resolve => { finish = () => resolve({ hasConflict: false, files: [] }); });
+    });
+    const before = postedOfType('conflictPrediction').length;
+    const pending = dispatch({ type: 'predictCherryPickConflicts', payload: { commits: ['a1'], requestId: 'r2' } });
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    await dispatch({ type: 'cancelConflictPrediction', payload: { requestId: 'r2' } });
+    expect(signal!.aborted).toBe(true);
+    finish();
+    await pending;
+    expect(postedOfType('conflictPrediction')).toHaveLength(before);
   });
 
   it('checkout with stash stashes before checking out', async () => {

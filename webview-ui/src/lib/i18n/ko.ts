@@ -434,7 +434,6 @@ export const ko: Record<I18nKey, string> = {
   'rebase.checkingConflicts': 'Rebase 충돌 확인 중',
   'rebase.conflictWarning': 'Rebase 시 충돌 발생({count}개)',
   'rebase.noConflict': 'Rebase 시 충돌 없음',
-  'rebase.predictionTruncated': '처음 20개 커밋만 확인함',
 
   // Rebase modal
   'rebaseBranch.title': 'Rebase Branch',

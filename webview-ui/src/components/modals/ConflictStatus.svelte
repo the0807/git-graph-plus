@@ -34,15 +34,13 @@
     <i class="codicon codicon-question"></i>
     <span>{t('common.conflictCheckUnavailable')}</span>
   {:else if prediction.hasConflict}
-    <ConflictFilesPopover files={prediction.files} truncated={prediction.truncated}>
+    <ConflictFilesPopover files={prediction.files}>
       <i class="codicon codicon-warning"></i>
       <span>{t(labels.conflict, { count: String(prediction.files.length) })}</span>
     </ConflictFilesPopover>
-    {#if prediction.truncated}<span class="conflict-truncated">({t('rebase.predictionTruncated')})</span>{/if}
   {:else}
     <i class="codicon codicon-check modal-status-check"></i>
     <span>{t(labels.none)}</span>
-    {#if prediction.truncated}<span class="conflict-truncated">({t('rebase.predictionTruncated')})</span>{/if}
   {/if}
 </div>
 
@@ -58,5 +56,4 @@
 
   .conflict-status.is-warning { color: var(--status-warning); }
   .conflict-status.is-success { color: var(--status-success); }
-  .conflict-truncated { color: var(--text-secondary); font-size: 0.9em; }
 </style>

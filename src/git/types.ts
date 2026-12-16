@@ -274,8 +274,6 @@ export type FlowType = 'feature' | 'release' | 'hotfix';
 export interface ConflictPrediction {
   hasConflict: boolean;
   files: string[];
-  /** Only the first commits were probed. */
-  truncated?: boolean;
   /** git could not tell (an error, a timeout, a git too old for merge-tree
    *  --write-tree): `hasConflict` is then false but means nothing. */
   unknown?: boolean;

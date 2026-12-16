@@ -89,6 +89,8 @@ export class MainPanel {
   };
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
+  /** Running conflict predictions by request id, so the webview can cancel one. */
+  private readonly predictionAborts = new Map<string, AbortController>();
   private readonly appearance: PanelAppearance;
   public static onSidebarRefresh: ((data: BranchData, repoPath: string) => void) | null = null;
   public static onRepoChange: ((repoPath: string) => void) | null = null;
@@ -524,17 +526,31 @@ export class MainPanel {
   /**
    * Answer a conflict prediction request. A prediction is advisory: when it
    * fails the modal says it could not check, instead of an error toast (or
-   * no answer, which would leave the modal checking forever).
+   * no answer, which would leave the modal checking forever). A request the
+   * webview cancelled (its modal closed) gets no answer.
    */
-  async postConflictPrediction(requestId: string | undefined, predict: () => Promise<ConflictPrediction>): Promise<void> {
+  async postConflictPrediction(
+    requestId: string | undefined,
+    predict: (signal: AbortSignal) => Promise<ConflictPrediction>,
+  ): Promise<void> {
+    const abort = new AbortController();
+    if (requestId) this.predictionAborts.set(requestId, abort);
     let result: ConflictPrediction;
     try {
-      result = await predict();
+      result = await predict(abort.signal);
     } catch (err) {
       logWarning('conflict prediction failed', err);
       result = { hasConflict: false, files: [], unknown: true };
+    } finally {
+      if (requestId) this.predictionAborts.delete(requestId);
     }
+    if (abort.signal.aborted) return;
     this.post({ type: 'conflictPrediction', payload: { ...result, requestId } });
+  }
+
+  /** Stop a running conflict prediction: the modal that asked has closed. */
+  cancelConflictPrediction(requestId: string): void {
+    this.predictionAborts.get(requestId)?.abort();
   }
 
   /** Tell the webview an operation succeeded (closes its modal / progress). */
@@ -1044,6 +1060,7 @@ export class MainPanel {
     // for an unrelated reason should not surface a stale modal.
     MainPanel.pendingModal = null;
     MainPanel.currentPanel = undefined;
+    for (const abort of this.predictionAborts.values()) abort.abort();
     this.panel.dispose();
     while (this.disposables.length) {
       const disposable = this.disposables.pop();

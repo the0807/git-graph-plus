@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'events';
 import { GitService } from '../git-service';
+import { PREDICTION_BUDGET_MS } from '../conflict-predictor';
 
 // predictConflicts / predictRebaseConflicts drive `git merge-tree` through a
 // raw spawn (mergeTreeCheck). The happy paths run against real git in the
@@ -28,12 +29,16 @@ const spawnMock = vi.mocked(childProcess.spawn);
 // Per-spawn scripted responses, consumed in call order.
 let responses: SpawnResponse[] = [];
 let spawnArgs: string[][] = [];
+// Runs on each spawn, e.g. to move the clock while a probe runs.
+let onSpawn: (() => void) | null = null;
 
 beforeEach(() => {
   responses = [];
   spawnArgs = [];
+  onSpawn = null;
   spawnMock.mockImplementation((_bin: string, args: readonly string[]) => {
     spawnArgs.push([...args]);
+    onSpawn?.();
     const proc = fakeProc();
     const resp = responses.shift() ?? { code: 0 };
     // Emit asynchronously, the way a real child would, after the caller has
@@ -53,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('predictConflicts fallbacks', () => {
@@ -196,5 +202,53 @@ describe('predictRebaseConflicts fallbacks', () => {
     const result = await service.predictRebaseConflicts('branch', 'onto');
     expect(result.unknown).toBe(true);
     expect(result.hasConflict).toBe(false);
+  });
+});
+
+describe('replay limits', () => {
+  const tree = 'b'.repeat(40);
+
+  it('reports "could not check" once the time budget runs out, not a verdict on part of the commits', async () => {
+    const service = new GitService('/tmp/repo');
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onSpawn = () => { now += PREDICTION_BUDGET_MS; };
+    responses = [{ stdout: `${tree}\n`, code: 0 }];
+
+    const result = await service.predictCherryPickConflicts(['c1', 'c2', 'c3']);
+    expect(result).toEqual({ hasConflict: false, files: [], unknown: true });
+    expect(spawnArgs).toHaveLength(1);
+  });
+
+  it('still reports a conflict found before the budget runs out', async () => {
+    const service = new GitService('/tmp/repo');
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onSpawn = () => { now += PREDICTION_BUDGET_MS - 1; };
+    responses = [{ stdout: `${tree}\n100644 ${'c'.repeat(40)} 2\tx.ts\n\nCONFLICT (content)\n`, code: 1 }];
+
+    const result = await service.predictCherryPickConflicts(['c1', 'c2']);
+    expect(result).toEqual({ hasConflict: true, files: ['x.ts'] });
+  });
+
+  it('probes every commit, with no cap on their number, while time remains', async () => {
+    const service = new GitService('/tmp/repo');
+    const commits = Array.from({ length: 30 }, (_, i) => `c${i}`);
+    responses = commits.map(() => ({ stdout: `${tree}\n`, code: 0 }));
+
+    const result = await service.predictCherryPickConflicts(commits);
+    expect(result).toEqual({ hasConflict: false, files: [] });
+    expect(spawnArgs).toHaveLength(30);
+  });
+
+  it('stops probing once the request is aborted', async () => {
+    const service = new GitService('/tmp/repo');
+    const abort = new AbortController();
+    onSpawn = () => abort.abort();
+    responses = [{ stdout: `${tree}\n`, code: 0 }];
+
+    const result = await service.predictCherryPickConflicts(['c1', 'c2', 'c3'], { signal: abort.signal });
+    expect(result.unknown).toBe(true);
+    expect(spawnArgs).toHaveLength(1);
   });
 });
