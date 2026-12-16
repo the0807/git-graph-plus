@@ -7,15 +7,40 @@ const h = vi.hoisted(() => ({
     onDidOpenRepository: (cb: (repo: unknown) => void) => { dispose(): void };
   },
   openListeners: [] as Array<(repo: unknown) => void>,
+  /** Overrides the extension lookup when set. */
+  extension: undefined as undefined | (() => unknown),
 }));
 
 vi.mock('vscode', () => ({
   extensions: {
-    getExtension: () => (h.api ? { isActive: true, exports: { getAPI: () => h.api } } : undefined),
+    getExtension: () => (h.extension ? h.extension() : h.api ? { isActive: true, exports: { getAPI: () => h.api } } : undefined),
   },
 }));
 
-import { watchBuiltinGitStatus } from '../vscode-git-bridge';
+import { getBuiltinGitApi, watchBuiltinGitStatus } from '../vscode-git-bridge';
+
+describe('getBuiltinGitApi', () => {
+  beforeEach(() => { h.api = null; h.extension = undefined; });
+
+  it('is null without the built-in git extension', async () => {
+    expect(await getBuiltinGitApi()).toBeNull();
+  });
+
+  it('activates the extension first when it is not active yet', async () => {
+    const api = { repositories: [] };
+    const activate = vi.fn(async () => ({ getAPI: () => api }));
+    h.extension = () => ({ isActive: false, activate });
+    expect(await getBuiltinGitApi()).toBe(api);
+    expect(activate).toHaveBeenCalled();
+  });
+
+  it('is null when the extension fails to activate or has no API', async () => {
+    h.extension = () => ({ isActive: false, activate: async () => { throw new Error('disabled'); } });
+    expect(await getBuiltinGitApi()).toBeNull();
+    h.extension = () => ({ isActive: true, exports: { getAPI: () => { throw new Error('git.enabled is off'); } } });
+    expect(await getBuiltinGitApi()).toBeNull();
+  });
+});
 
 function fakeRepo(root: string) {
   const listeners: Listener[] = [];
@@ -36,6 +61,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('watchBuiltinGitStatus', () => {
   beforeEach(() => {
+    h.extension = undefined;
     h.openListeners.length = 0;
     h.api = {
       repositories: [],

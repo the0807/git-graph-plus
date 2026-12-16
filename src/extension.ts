@@ -9,7 +9,8 @@ import { StatusBarManager } from './views/status-bar';
 import { Sidebar } from './views/sidebar';
 import { registerSidebarCommands } from './views/sidebar-commands';
 import { RepoDiscoveryService } from './services/repo-discovery';
-import { followScmSelection, type ScmRepositories } from './git/scm-selection';
+import { followScmSelection } from './git/scm-selection';
+import { getBuiltinGitApi } from './git/vscode-git-bridge';
 import { samePath } from './utils/path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';
@@ -124,30 +125,22 @@ export function activate(context: vscode.ExtensionContext) {
   };
   let activeGitService = createGitService(activeRepoPath);
 
-  // Inject VS Code's built-in git extension askpass env so authentication prompts work
-  const builtinGit = vscode.extensions.getExtension('vscode.git');
-  let gitPathResolved: Promise<unknown> = Promise.resolve();
-  if (builtinGit) {
-    const waitForGit = builtinGit.isActive ? Promise.resolve(builtinGit.exports) : Promise.resolve(builtinGit.activate());
-    gitPathResolved = waitForGit.then((ext: { getAPI(version: number): { git: { env?: Record<string, string>; path?: string } } }) => {
-      try {
-        const git = ext.getAPI(1)?.git;
-        if (git?.env) {
-          gitEnv = git.env;
-          activeGitService.setExtraEnv(git.env);
-          MainPanel.setExtraEnv(git.env);
-        }
-        // The built-in extension's resolved path already honors `git.path`; adopt
-        // it as the fallback for when the user hasn't set a valid `git.path`.
-        if (typeof git?.path === 'string' && git.path) {
-          apiGitPath = git.path;
-          applyGitPath();
-        }
-      } catch { /* built-in git extension API unavailable */ }
-    // The built-in git extension is disabled or failed to activate: keep our
-    // own git.path resolution and the default environment.
-    }).catch(() => {});
-  }
+  // The built-in git extension's API, or null without it. Its askpass env
+  // makes authentication prompts work; its resolved path already honors
+  // `git.path` and is the fallback when the user hasn't set a valid one.
+  const builtinGitApi = getBuiltinGitApi();
+  const gitPathResolved = builtinGitApi.then(api => {
+    const git = api?.git;
+    if (git?.env) {
+      gitEnv = git.env;
+      activeGitService.setExtraEnv(git.env);
+      MainPanel.setExtraEnv(git.env);
+    }
+    if (typeof git?.path === 'string' && git.path) {
+      apiGitPath = git.path;
+      applyGitPath();
+    }
+  }).catch((err: unknown) => logWarning('adopting the built-in git extension\'s settings failed', err));
 
   // Every feature runs the git CLI, so say so up front when it can't be found
   // (once the built-in extension had its chance to supply a path). Only in a
@@ -265,32 +258,19 @@ export function activate(context: vscode.ExtensionContext) {
     MainPanel.createOrShow(context.extensionUri, activeRepoPath);
   }
 
-  // Auto-switch sidebar when the active editor moves to a different repo
-  if (builtinGit) {
-    const waitForGitApi = builtinGit.isActive
-      ? Promise.resolve(builtinGit.exports)
-      : Promise.resolve(builtinGit.activate());
-    waitForGitApi.then((ext: {
-      getAPI(version: number): ScmRepositories & {
-        getRepository(uri: vscode.Uri): { rootUri: vscode.Uri } | null;
-      }
-    }) => {
-      try {
-        const gitApi = ext.getAPI(1);
-
-        context.subscriptions.push(followScmSelection(gitApi, switchToRepo));
-
-        context.subscriptions.push(
-          vscode.window.onDidChangeActiveTextEditor(editor => {
-            if (!editor) { return; }
-            const repo = gitApi.getRepository(editor.document.uri);
-            if (repo?.rootUri) { switchToRepo(repo.rootUri.fsPath); }
-          })
-        );
-      } catch { /* git API unavailable */ }
-    // Without the built-in git extension there is no SCM selection to follow.
-    }).catch(() => {});
-  }
+  // Follow the repo selected in Source Control and the active editor's repo.
+  // Without the built-in git extension there is no selection to follow.
+  runInBackground(builtinGitApi.then(gitApi => {
+    if (!gitApi) return;
+    context.subscriptions.push(followScmSelection(gitApi, switchToRepo));
+    context.subscriptions.push(
+      vscode.window.onDidChangeActiveTextEditor(editor => {
+        if (!editor) { return; }
+        const repo = gitApi.getRepository(editor.document.uri);
+        if (repo?.rootUri) { switchToRepo(repo.rootUri.fsPath); }
+      })
+    );
+  }), 'following the Source Control selection');
 
   context.subscriptions.push(
     vscode.commands.registerCommand('git-graph-plus.open', openGraph),

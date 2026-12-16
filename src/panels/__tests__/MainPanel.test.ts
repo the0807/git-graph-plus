@@ -167,7 +167,12 @@ vi.mock('../../services/file-watcher', () => ({
   },
 }));
 vi.mock('../../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => H.repos), clearCache: vi.fn() } }));
-vi.mock('../../git/vscode-git-bridge', () => ({ triggerVSCodeGitAuth: vi.fn(async () => false), watchBuiltinGitStatus: vi.fn(() => ({ dispose() {} })) }));
+// The real getBuiltinGitApi reads the vscode.git extension mocked above.
+vi.mock('../../git/vscode-git-bridge', async importOriginal => ({
+  ...await importOriginal<typeof import('../../git/vscode-git-bridge')>(),
+  triggerVSCodeGitAuth: vi.fn(async () => false),
+  watchBuiltinGitStatus: vi.fn(() => ({ dispose() {} })),
+}));
 vi.mock('../../services/file-icon-theme', () => ({
   loadFileIconTheme: vi.fn(async () => ({ theme: { iconUris: { file: 'uri:file' } }, resourceRoot: '/icons' })),
 }));

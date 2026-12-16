@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { samePath } from '../utils/path';
+import { logWarning } from '../utils/log';
 import { scmStateSignature, type ScmStateLike } from '../services/file-watcher-helpers';
 
 /**
@@ -14,25 +15,39 @@ interface GitRepositoryState extends ScmStateLike {
 interface GitRepository {
   rootUri: vscode.Uri;
   state?: GitRepositoryState;
+  ui: { selected: boolean; onDidChange: vscode.Event<void> };
   fetch(options?: { remote?: string; ref?: string; all?: boolean; prune?: boolean; depth?: number }): Promise<void>;
 }
 
-interface GitApi {
+export interface GitApi {
+  /** The git binary the extension resolved (it honors `git.path`), and the
+   *  environment it runs git with (askpass, so authentication prompts work). */
+  git: { path?: string; env?: Record<string, string> };
   repositories: GitRepository[];
-  onDidOpenRepository?: vscode.Event<GitRepository>;
+  onDidOpenRepository: vscode.Event<GitRepository>;
+  onDidCloseRepository?: vscode.Event<GitRepository>;
+  getRepository(uri: vscode.Uri): GitRepository | null;
 }
 
 interface GitExtension {
   getAPI(version: 1): GitApi;
 }
 
-async function getGitApi(): Promise<GitApi | null> {
+/**
+ * The built-in `vscode.git` extension's API, activating it if needed. Null
+ * when the extension is disabled, failed to activate or `git.enabled` is off:
+ * every caller then falls back to its own behavior.
+ */
+export async function getBuiltinGitApi(): Promise<GitApi | null> {
   const ext = vscode.extensions.getExtension<GitExtension>('vscode.git');
   if (!ext) return null;
-  if (!ext.isActive) {
-    try { await ext.activate(); } catch { return null; }
+  try {
+    const exports = ext.isActive ? ext.exports : await ext.activate();
+    return exports.getAPI(1);
+  } catch (err) {
+    logWarning('built-in git extension API unavailable', err);
+    return null;
   }
-  try { return ext.exports.getAPI(1); } catch { return null; }
 }
 
 /**
@@ -50,7 +65,7 @@ async function getGitApi(): Promise<GitApi | null> {
  * message.
  */
 export async function triggerVSCodeGitAuth(repoPath: string, remote?: string): Promise<boolean> {
-  const api = await getGitApi();
+  const api = await getBuiltinGitApi();
   if (!api) return false;
   const repo = api.repositories.find(r => samePath(r.rootUri.fsPath, repoPath));
   if (!repo) return false;
@@ -83,11 +98,11 @@ export function watchBuiltinGitStatus(repoPath: string, onChange: () => void): v
       onChange();
     }));
   };
-  getGitApi().then(api => {
+  getBuiltinGitApi().then(api => {
     if (!api || disposed) return;
     api.repositories.forEach(attach);
-    if (!attached && api.onDidOpenRepository) subs.push(api.onDidOpenRepository(attach));
-  }).catch(() => { /* git API unavailable */ });
+    if (!attached) subs.push(api.onDidOpenRepository(attach));
+  }).catch((err: unknown) => logWarning('watching the built-in git status failed', err));
   return {
     dispose() {
       disposed = true;

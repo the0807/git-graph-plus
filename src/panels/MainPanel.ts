@@ -13,7 +13,7 @@ import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import { windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
-import { triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
+import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../git/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { mayHaveOperationInProgress, resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
@@ -207,26 +207,12 @@ export class MainPanel {
    * limits and can miss repos that VS Code's SCM view already knows about.
    */
   private async getVsCodeGitRepoPaths(): Promise<string[]> {
-    try {
-      const gitExtension = vscode.extensions.getExtension('vscode.git');
-      if (!gitExtension) return [];
-
-      const extensionExports = gitExtension.isActive
-        ? gitExtension.exports
-        : await gitExtension.activate();
-      const api = (extensionExports as {
-        getAPI?: (version: number) => {
-          repositories?: Array<{ rootUri?: vscode.Uri }>;
-        };
-      } | undefined)?.getAPI?.(1);
-
-      return (api?.repositories ?? [])
-        .map(repo => repo.rootUri?.fsPath)
-        .filter((repoPath): repoPath is string => typeof repoPath === 'string' && repoPath.length > 0);
-    } catch {
-      return [];
-    }
+    const api = await getBuiltinGitApi();
+    return (api?.repositories ?? [])
+      .map(repo => repo.rootUri?.fsPath)
+      .filter((repoPath): repoPath is string => typeof repoPath === 'string' && repoPath.length > 0);
   }
+
 
   makeBranchColorResolver(): (name: string) => string | undefined {
     return makeBranchColorResolver(compileBranchColorRules(readBranchColorsSetting()));
