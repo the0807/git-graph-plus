@@ -83,7 +83,7 @@ function normalizeEmail(email: string): string {
  *  window — the root cause of the socket exhaustion in issue #38. */
 export class AvatarCache {
   private memory = new Map<string, string>(); // key -> data URI
-  private inflight = new Map<string, Promise<string | null>>();
+  private inflight = new Map<string, Promise<string>>();
   private fetchSlot = createLimiter(MAX_CONCURRENT_FETCHES);
   private maxDiskEntries: number;
   private ttlMs: number;
@@ -97,8 +97,8 @@ export class AvatarCache {
     this.ttlMs = opts?.ttlMs ?? DEFAULT_TTL_MS;
   }
 
-  /** Returns a base64 data URI for the avatar, or null if it cannot be loaded. */
-  async get(email: string): Promise<string | null> {
+  /** A data URI for the avatar: the fetched or cached one, else the generated one. */
+  async get(email: string): Promise<string> {
     const norm = normalizeEmail(email);
     const key = norm;
 
@@ -118,7 +118,7 @@ export class AvatarCache {
     return promise;
   }
 
-  private async load(key: string, normEmail: string): Promise<string | null> {
+  private async load(key: string, normEmail: string): Promise<string> {
     const hash = md5(normEmail);
     const diskFile = this.cacheDir ? path.join(this.cacheDir, `${hash}${DISK_SUFFIX}`) : null;
 
@@ -144,8 +144,14 @@ export class AvatarCache {
       // Refresh failed (e.g. offline). Fall back to the stale copy if we have
       // one so the avatar doesn't disappear; cache it for the session so we
       // don't retry on every render.
-      if (staleDataUri !== null) this.remember(key, staleDataUri);
-      return staleDataUri;
+      if (staleDataUri !== null) {
+        this.remember(key, staleDataUri);
+        return staleDataUri;
+      }
+      // Nothing cached: show the generated avatar, as for someone without a
+      // Gravatar, rather than a blank. Not remembered, so a later panel
+      // (back online) asks the server again.
+      return localAvatar(normEmail, AVATAR_SIZE);
     }
 
     // No avatar on the server: use the generated one. The marker goes to disk

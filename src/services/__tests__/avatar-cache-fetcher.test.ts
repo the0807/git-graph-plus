@@ -13,7 +13,11 @@ vi.mock('https', () => ({
   get: (url: string, cb: (res: unknown) => void) => h.getImpl(url, cb),
 }));
 
-import { AvatarCache } from '../avatar-cache';
+import { AvatarCache, AVATAR_SIZE } from '../avatar-cache';
+import { localAvatar } from '../local-avatar';
+
+/** What a failed fetch with nothing cached shows. */
+const GENERATED = localAvatar('a@b.com', AVATAR_SIZE);
 
 const MAX_AVATAR_BYTES = 256 * 1024;
 
@@ -81,7 +85,7 @@ describe('AvatarCache default https fetcher', () => {
     expect(uri).toMatch(/^data:image\/png;base64,/);
   });
 
-  it('returns null and drains the body on a non-200 status', async () => {
+  it('falls back to the generated avatar and drains the body on a non-200 status', async () => {
     const res = fakeRes(500);
     h.getImpl = (_url, cb) => {
       const req = fakeReq();
@@ -91,7 +95,7 @@ describe('AvatarCache default https fetcher', () => {
 
     const uri = await new AvatarCache(null).get('a@b.com');
 
-    expect(uri).toBeNull();
+    expect(uri).toBe(GENERATED);
     expect(res.resume).toHaveBeenCalled();
   });
 
@@ -109,7 +113,7 @@ describe('AvatarCache default https fetcher', () => {
     expect(res.resume).toHaveBeenCalled();
   });
 
-  it('returns null and destroys the request when the body exceeds the size cap', async () => {
+  it('falls back to the generated avatar and destroys the request when the body exceeds the size cap', async () => {
     const req = fakeReq();
     h.getImpl = (_url, cb) => {
       const res = fakeRes(200, { 'content-type': 'image/png' });
@@ -120,11 +124,11 @@ describe('AvatarCache default https fetcher', () => {
 
     const uri = await new AvatarCache(null).get('a@b.com');
 
-    expect(uri).toBeNull();
+    expect(uri).toBe(GENERATED);
     expect(req.destroy).toHaveBeenCalled();
   });
 
-  it('returns null and destroys the request on timeout', async () => {
+  it('falls back to the generated avatar and destroys the request on timeout', async () => {
     const req = fakeReq();
     // Fire the timeout callback instead of ever delivering a body.
     req.setTimeout = (_ms: number, cb: () => void) => {
@@ -138,11 +142,11 @@ describe('AvatarCache default https fetcher', () => {
 
     const uri = await new AvatarCache(null).get('a@b.com');
 
-    expect(uri).toBeNull();
+    expect(uri).toBe(GENERATED);
     expect(req.destroy).toHaveBeenCalled();
   });
 
-  it('returns null when the request emits an error', async () => {
+  it('falls back to the generated avatar when the request emits an error', async () => {
     h.getImpl = () => {
       const req = fakeReq();
       queueMicrotask(() => req.emit('error', new Error('network down')));
@@ -151,10 +155,10 @@ describe('AvatarCache default https fetcher', () => {
 
     const uri = await new AvatarCache(null).get('a@b.com');
 
-    expect(uri).toBeNull();
+    expect(uri).toBe(GENERATED);
   });
 
-  it('returns null when the response stream emits an error', async () => {
+  it('falls back to the generated avatar when the response stream emits an error', async () => {
     h.getImpl = (_url, cb) => {
       const req = fakeReq();
       const res = fakeRes(200, { 'content-type': 'image/png' });
@@ -165,6 +169,6 @@ describe('AvatarCache default https fetcher', () => {
 
     const uri = await new AvatarCache(null).get('a@b.com');
 
-    expect(uri).toBeNull();
+    expect(uri).toBe(GENERATED);
   });
 });

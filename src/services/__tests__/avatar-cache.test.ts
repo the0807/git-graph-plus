@@ -149,11 +149,14 @@ describe('AvatarCache', () => {
     expect(await fs.readdir(tmpDir)).toEqual([`${hash}-${AVATAR_SIZE}-v2`]);
   });
 
-  it('returns null when the fetch fails', async () => {
-    const failing: AvatarFetcher = async () => null;
+  it('shows the generated avatar when the fetch fails with nothing cached, and asks again next time', async () => {
+    let calls = 0;
+    const failing: AvatarFetcher = async () => { calls++; return null; };
     const cache = new AvatarCache(null, failing);
 
-    expect(await cache.get('alice@example.com')).toBeNull();
+    expect(await cache.get('alice@example.com')).toBe(localAvatar('alice@example.com', AVATAR_SIZE));
+    await cache.get('alice@example.com');
+    expect(calls).toBe(2);
   });
 
   it('re-fetches once a cached entry exceeds its TTL', async () => {
