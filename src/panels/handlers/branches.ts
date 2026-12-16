@@ -5,6 +5,7 @@ import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, setAsideLocalChanges, stashForRestore } from '../local-changes';
+import { NoPushRemoteError } from '../../git/git-service';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -62,7 +63,8 @@ export const branchesHandlers = {
     // with -u. Non-fatal — the branch already exists locally.
     if (message.payload.publish) {
       try {
-        await ctx.gitService.publishBranch(message.payload.name);
+        const result = await ctx.gitService.publishBranch(message.payload.name);
+        if (!result.pushed) throw new NoPushRemoteError(result.reason);
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, errorMessageOf(err)) } });
       }

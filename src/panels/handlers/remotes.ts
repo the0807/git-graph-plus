@@ -3,6 +3,7 @@ import { openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { stashForRestore } from '../local-changes';
+import { NoPushRemoteError } from '../../git/git-service';
 
 /** Fetch, pull, push and remote management. */
 export const remotesHandlers = {
@@ -41,13 +42,15 @@ export const remotesHandlers = {
   push: async (ctx, message) => {
     if (message.payload.commit) {
       // "Push up to here": only the commits up to this one leave.
-      await ctx.gitService.pushCommit(message.payload.commit, message.payload.remote, { force: message.payload.force });
+      const result = await ctx.gitService.pushCommit(message.payload.commit, message.payload.remote, { force: message.payload.force });
+      if (!result.pushed) throw new NoPushRemoteError(result.reason);
     } else if (!message.payload.remote && !message.payload.branch) {
       // The webview omits remote/branch when it detects an upstream.
       // Route through the branch-aware helper so a branch renamed since
       // the upstream was configured is published under its real name
       // (a bare `git push` is rejected by git in that case, #97).
-      await ctx.gitService.pushCurrentBranch({ force: message.payload.force });
+      const result = await ctx.gitService.pushCurrentBranch({ force: message.payload.force });
+      if (!result.pushed) throw new NoPushRemoteError(result.reason);
     } else {
       await ctx.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
     }

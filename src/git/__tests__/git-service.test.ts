@@ -896,11 +896,15 @@ describe('GitService', () => {
       expect(pushCalls()).toEqual([['push', 'fork', 'c0ffee:refs/heads/feature']]);
     });
 
-    it('falls back to the default remote without an upstream, and skips with none', async () => {
+    it('falls back to the only remote without an upstream, and skips with several or none', async () => {
       onBranch('feature');
-      seedRemoteNames(service, ['upstream', 'origin']);
+      seedRemoteNames(service, ['fork']);
       await service.pushCommit('c0ffee');
-      expect(pushCalls()).toEqual([['push', 'origin', 'c0ffee:refs/heads/feature']]);
+      expect(pushCalls()).toEqual([['push', 'fork', 'c0ffee:refs/heads/feature']]);
+
+      seedRemoteNames(service, ['upstream', 'origin']);
+      expect(await service.pushCommit('c0ffee')).toEqual({ pushed: false, reason: 'ambiguous-remote' });
+      expect(pushCalls()).toHaveLength(1);
 
       seedRemoteNames(service, []);
       expect(await service.pushCommit('c0ffee')).toEqual({ pushed: false, reason: 'no-remote' });
@@ -1005,7 +1009,7 @@ describe('GitService', () => {
       (service as any).branches = async () => [
         { name: 'feature', current: true, ahead: 0, behind: 0, hash: 'abc' },
       ];
-      seedRemoteNames(service, ['origin', 'upstream']);
+      seedRemoteNames(service, ['origin']);
       await service.pushCurrentBranch({ force: 'with-lease' });
       expect(calls.filter(c => c[0] === 'push')).toHaveLength(1);
       expect(calls.find(c => c[0] === 'push')).toContain('-u');
@@ -1014,13 +1018,13 @@ describe('GitService', () => {
       expect(calls.find(c => c[0] === 'push')).toContain('--force-with-lease');
     });
 
-    it('falls back to the first remote when origin is absent', async () => {
+    it('does not guess between several remotes, origin included, when none is configured', async () => {
       (service as any).branches = async () => [
         { name: 'feature', current: true, ahead: 0, behind: 0, hash: 'abc' },
       ];
-      seedRemoteNames(service, ['upstream', 'fork']);
-      await service.pushCurrentBranch();
-      expect(calls.find(c => c[0] === 'push')).toContain('upstream');
+      seedRemoteNames(service, ['origin', 'upstream']);
+      expect(await service.pushCurrentBranch()).toEqual({ pushed: false, reason: 'ambiguous-remote' });
+      expect(calls.filter(c => c[0] === 'push')).toHaveLength(0);
     });
 
     it('skips push when there are no remotes', async () => {
@@ -1049,7 +1053,7 @@ describe('GitService', () => {
     });
 
     it('pushes the named branch with -u to the default remote', async () => {
-      seedRemoteNames(service, ['origin', 'upstream']);
+      seedRemoteNames(service, ['origin']);
       await service.publishBranch('feature/x');
       expect(calls.filter(c => c[0] === 'push')).toHaveLength(1);
       expect(calls.find(c => c[0] === 'push')).toContain('-u');
@@ -1057,10 +1061,17 @@ describe('GitService', () => {
       expect(calls.find(c => c[0] === 'push')).toContain('refs/heads/feature/x');
     });
 
-    it('falls back to the first remote when origin is absent', async () => {
-      seedRemoteNames(service, ['upstream', 'fork']);
+    it('uses the only remote even when it is not called origin', async () => {
+      seedRemoteNames(service, ['fork']);
       await service.publishBranch('feature/x');
-      expect(calls.find(c => c[0] === 'push')).toContain('upstream');
+      expect(calls.find(c => c[0] === 'push')).toContain('fork');
+    });
+
+    it('does not guess between several remotes when none is configured', async () => {
+      seedRemoteNames(service, ['origin', 'fork']);
+      expect(await service.publishBranch('feature/x')).toEqual({ pushed: false, reason: 'ambiguous-remote' });
+      await expect(service.pushAllTags()).rejects.toMatchObject({ reason: 'ambiguous-remote' });
+      expect(calls.filter(c => c[0] === 'push')).toHaveLength(0);
     });
 
     it('follows git: branch.<name>.pushRemote, then remote.pushDefault, then branch.<name>.remote', async () => {
@@ -1092,10 +1103,12 @@ describe('GitService', () => {
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[0] === 'config' && args[2] === 'remote.pushDefault') return 'https://example.com/r.git\n';
+        if (args[0] === 'symbolic-ref') return 'main\n';
+        if (args[0] === 'config' && args[2] === 'branch.main.remote') return 'fork\n';
         return '';
       });
       await service.pushAllTags();
-      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'origin', '--tags']);
+      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'fork', '--tags']);
     });
 
     it('skips when there are no remotes', async () => {

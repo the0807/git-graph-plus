@@ -9,7 +9,7 @@ import { decodeContent, resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { parseRemoteHost } from './commit-link-rules';
 import { isCredentialFailure } from './git-error-formatter';
-import { GitError } from './git-error';
+import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import { GitFlow } from './git-flow';
 import { GitLfs } from './git-lfs';
 import { GitBisect } from './git-bisect';
@@ -54,7 +54,11 @@ export type CommitGraphResult =
   | 'managed-chain'
   | 'failed';
 
-export { GitError };
+export { GitError, NoPushRemoteError };
+export type { NoPushRemoteReason };
+
+/** A push that needs the default remote: done, or skipped and why. */
+export type PushOutcome = { pushed: true } | { pushed: false; reason: NoPushRemoteReason };
 
 export class GitService {
   private activityLog: Array<{ command: string; timestamp: string; success: boolean; duration: number }> = [];
@@ -1425,7 +1429,7 @@ export class GitService {
    * case publish the renamed branch under its real name and retarget the
    * upstream (-u), which also makes later bare pushes work.
    */
-  async pushCurrentBranch(options?: { force?: 'with-lease' | 'force' }): Promise<{ pushed: boolean; reason?: 'no-remote' }> {
+  async pushCurrentBranch(options?: { force?: 'with-lease' | 'force' }): Promise<PushOutcome> {
     const current = (await this.branches()).find(b => b.current);
     if (!current) {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
@@ -1439,11 +1443,9 @@ export class GitService {
       await this.push(undefined, undefined, { force: options?.force });
       return { pushed: true };
     }
-    const remote = await this.defaultPushRemote();
-    if (!remote) {
-      return { pushed: false, reason: 'no-remote' };
-    }
-    await this.push(remote, current.name, { force: options?.force, setUpstream: true });
+    const target = await this.defaultPushRemote();
+    if ('reason' in target) return { pushed: false, reason: target.reason };
+    await this.push(target.remote, current.name, { force: options?.force, setUpstream: true });
     return { pushed: true };
   }
 
@@ -1486,7 +1488,7 @@ export class GitService {
    * default remote when there is no upstream.
    * A commit source can't set an upstream, so there is no -u here.
    */
-  async pushCommit(hash: string, remote?: string, options?: { force?: 'with-lease' | 'force' }): Promise<{ pushed: boolean; reason?: 'no-remote' }> {
+  async pushCommit(hash: string, remote?: string, options?: { force?: 'with-lease' | 'force' }): Promise<PushOutcome> {
     this.assertSafeRef(hash, 'push');
     const current = (await this.branches()).find(b => b.current);
     if (!current) {
@@ -1503,8 +1505,8 @@ export class GitService {
     }
     if (!targetRemote) {
       const fallback = await this.defaultPushRemote();
-      if (!fallback) return { pushed: false, reason: 'no-remote' };
-      targetRemote = fallback;
+      if ('reason' in fallback) return { pushed: false, reason: fallback.reason };
+      targetRemote = fallback.remote;
     }
     this.assertSafeRef(targetRemote, 'push');
     const args = ['push'];
@@ -1520,28 +1522,26 @@ export class GitService {
    * "publish to remote" follow-up when creating a branch. Works whether or not
    * the branch is currently checked out. Skipped when no remotes are configured.
    */
-  async publishBranch(name: string): Promise<{ pushed: boolean; reason?: 'no-remote' }> {
+  async publishBranch(name: string): Promise<PushOutcome> {
     this.assertSafeRef(name, 'push -u');
-    const remote = await this.defaultPushRemote();
-    if (!remote) {
-      return { pushed: false, reason: 'no-remote' };
-    }
-    await this.push(remote, name, { setUpstream: true });
+    const target = await this.defaultPushRemote();
+    if ('reason' in target) return { pushed: false, reason: target.reason };
+    await this.push(target.remote, name, { setUpstream: true });
     return { pushed: true };
   }
 
   /**
-   * The remote a plain `git push` would go to, in git's own order:
-   * `branch.<current>.pushRemote`, `remote.pushDefault`,
-   * `branch.<current>.remote`, then `origin`. Where git would give up (none of
-   * those name a configured remote) the first remote is used, so a repo whose
-   * only remote isn't called origin still works. Null when there are no remotes.
+   * The remote to push to when none is named: the one config picks, in git's
+   * order (`branch.<current>.pushRemote`, `remote.pushDefault`,
+   * `branch.<current>.remote`), else the repo's only remote. With several
+   * remotes and no config, `ambiguous-remote`: git would fall back to
+   * `origin`, but whether that is the fork or the upstream is the user's call.
    */
-  private async defaultPushRemote(): Promise<string | null> {
+  private async defaultPushRemote(): Promise<{ remote: string } | { reason: NoPushRemoteReason }> {
     // Usually cached; a repo without remotes needs no further git calls.
     const remotes = await this.getRemoteNames();
     if (remotes.length === 0) {
-      return null;
+      return { reason: 'no-remote' };
     }
     const config = async (key: string) =>
       (await this.exec(['config', '--get', key], { silent: true }).catch(() => '')).trim();
@@ -1552,9 +1552,10 @@ export class GitService {
     const [branchPushRemote, branchRemote] = branch
       ? await Promise.all([config(`branch.${branch}.pushRemote`), config(`branch.${branch}.remote`)])
       : ['', ''];
-    const candidates = [branchPushRemote, pushDefault, branchRemote, 'origin'];
     // A candidate may be a URL or '.' (the local repo); only a named remote counts.
-    return candidates.find(c => c && remotes.includes(c)) ?? remotes[0];
+    const configured = [branchPushRemote, pushDefault, branchRemote].find(c => c && remotes.includes(c));
+    if (configured) return { remote: configured };
+    return remotes.length === 1 ? { remote: remotes[0] } : { reason: 'ambiguous-remote' };
   }
 
   /** `remote`, or the default push remote; throws when the repo has none. */
@@ -1563,9 +1564,9 @@ export class GitService {
       this.assertSafeRef(remote, context);
       return remote;
     }
-    const r = await this.defaultPushRemote();
-    if (!r) throw new GitError('No remote configured', null, []);
-    return r;
+    const target = await this.defaultPushRemote();
+    if ('reason' in target) throw new NoPushRemoteError(target.reason);
+    return target.remote;
   }
 
   async addRemote(name: string, url: string): Promise<void> {

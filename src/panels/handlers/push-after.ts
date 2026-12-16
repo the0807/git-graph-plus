@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
-import { errorMessageOf } from '../../utils/error-message';
+import { errorMessageOf, noPushRemoteText } from '../../utils/error-message';
+import type { NoPushRemoteReason } from '../../git/git-service';
 import { t, type L10nKey } from '../../utils/l10n';
 import type { PanelContext } from './context';
 
 /** What the optional "push after" follow-up of an operation did. */
-export type PushAfterOutcome = 'pushed' | 'no-remote' | 'failed';
+export type PushAfterOutcome = 'pushed' | NoPushRemoteReason | 'failed';
 
 /**
  * Pushes the current branch as the follow-up of an operation that already
@@ -19,7 +20,10 @@ export async function pushAfter(
 ): Promise<PushAfterOutcome> {
   try {
     const result = await ctx.gitService.pushCurrentBranch({ force });
-    return result.pushed ? 'pushed' : 'no-remote';
+    if (result.pushed) return 'pushed';
+    // Several remotes and none configured: let the user pick in the Push modal.
+    if (result.reason === 'ambiguous-remote') ctx.postShowModal({ modal: 'push' });
+    return result.reason;
   } catch (err) {
     ctx.post({ type: 'error', payload: { message: t(failedMessageId, errorMessageOf(err)) } });
     return 'failed';
@@ -37,6 +41,6 @@ export function announceWithPush(
 ): void {
   let text = messages.done;
   if (outcome === 'pushed') text = messages.pushed;
-  else if (outcome === 'no-remote') text = t('pushAfterSkippedNoRemote', messages.done);
+  else if (outcome === 'no-remote' || outcome === 'ambiguous-remote') text = t('pushAfterSkipped', messages.done, noPushRemoteText(outcome));
   void vscode.window.showInformationMessage(text);
 }

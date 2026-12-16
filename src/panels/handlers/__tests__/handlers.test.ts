@@ -54,6 +54,7 @@ function makeCtx() {
     repoPath: REPO,
     post: vi.fn((m: ExtensionMessage) => { posted.push(m); }),
     postOperationComplete: vi.fn(),
+    postShowModal: vi.fn(),
     refreshAll: vi.fn(async () => {}),
     maybeWriteCommitGraph: vi.fn(),
     postLfsData: vi.fn(async () => {}),
@@ -124,6 +125,8 @@ describe('remotes handlers', () => {
   });
 
   it('push picks push-up-to-commit, the current branch, or an explicit remote/branch', async () => {
+    gitReturns('pushCommit', { pushed: true });
+    gitReturns('pushCurrentBranch', { pushed: true });
     await send({ type: 'push', payload: { commit: 'abc', remote: 'origin', force: 'with-lease' } });
     expect(h.git.pushCommit).toHaveBeenCalledWith('abc', 'origin', { force: 'with-lease' });
 
@@ -132,6 +135,20 @@ describe('remotes handlers', () => {
 
     await send({ type: 'push', payload: { remote: 'fork', branch: 'feat', setUpstream: true } });
     expect(h.git.push).toHaveBeenCalledWith('fork', 'feat', { force: undefined, setUpstream: true });
+  });
+
+  it('push fails instead of reporting success when no remote could be picked', async () => {
+    gitReturns('pushCurrentBranch', { pushed: false, reason: 'ambiguous-remote' });
+    await expect(send({ type: 'push', payload: {} })).rejects.toMatchObject({ reason: 'ambiguous-remote' });
+    expect(V.showInformationMessage).not.toHaveBeenCalled();
+  });
+
+  it('publishing a new branch with several unconfigured remotes reports why it was skipped', async () => {
+    gitReturns('publishBranch', { pushed: false, reason: 'ambiguous-remote' });
+    await send({ type: 'createBranch', payload: { name: 'feat', publish: true } });
+    expect(h.posted.find(m => m.type === 'error')).toMatchObject({
+      payload: { message: expect.stringContaining('several remotes') },
+    });
   });
 
   it('tag push and remote tag delete go to one remote, or to all without one', async () => {
@@ -357,7 +374,15 @@ describe('push after an operation', () => {
   it.each(cases)('$name with no remote says the push was skipped, not that it pushed', async ({ message, done }) => {
     gitReturns('pushCurrentBranch', { pushed: false, reason: 'no-remote' });
     await send(message);
-    expect(V.showInformationMessage).toHaveBeenCalledWith(`${done}. Skipped push - no remote configured.`);
+    expect(V.showInformationMessage).toHaveBeenCalledWith(`${done}. Skipped push: No remote is configured.`);
+    expect(h.ctxMocks.postShowModal).not.toHaveBeenCalled();
+  });
+
+  it.each(cases)('$name with several unconfigured remotes skips the push and opens Push to pick one', async ({ message, done }) => {
+    gitReturns('pushCurrentBranch', { pushed: false, reason: 'ambiguous-remote' });
+    await send(message);
+    expect(V.showInformationMessage).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${done.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. Skipped push: There are several remotes`)));
+    expect(h.ctxMocks.postShowModal).toHaveBeenCalledWith({ modal: 'push' });
   });
 
   it.each(cases)('$name reports a failed push with the cleaned-up git error', async ({ message, done }) => {

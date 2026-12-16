@@ -1,9 +1,16 @@
-import { GitError } from '../git/git-service';
+import { GitError, NoPushRemoteError, type NoPushRemoteReason } from '../git/git-service';
 import { formatGitError } from '../git/git-error-formatter';
+import { t } from './l10n';
+
+/** Why a push without a named remote was skipped, for the user. */
+export function noPushRemoteText(reason: NoPushRemoteReason): string {
+  return reason === 'no-remote' ? t('noPushRemote') : t('ambiguousPushRemote');
+}
 
 /** The message to show for a failed operation. A GitError shows its cleaned-up
  *  stderr rather than the full "git xxx failed (exit N): ..." text. */
 export function errorMessageOf(err: unknown): string {
   if (err instanceof GitError) return formatGitError(err.stderr);
+  if (err instanceof NoPushRemoteError) return noPushRemoteText(err.reason);
   return err instanceof Error ? err.message : String(err);
 }
