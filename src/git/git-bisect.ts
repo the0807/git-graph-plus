@@ -40,11 +40,16 @@ export class GitBisect {
     // Per-worktree state: BISECT_START lives in the worktree's own gitdir.
     if (!existsSync(join(this.git.gitDir(), 'BISECT_START'))) return null;
 
-    const log = await this.git.exec(['bisect', 'log']).catch(() => '');
+    // The log, the bisect refs and HEAD don't depend on each other.
+    const [log, refsRaw, currentRaw] = await Promise.all([
+      this.git.exec(['bisect', 'log']).catch(() => ''),
+      this.git.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/']),
+      this.git.exec(['log', '-1', '--format=%H %s', 'HEAD']),
+    ]);
     const found = parseBisectCulprit(log);
     if (found) return `${found.sha} is the first bad commit\ncommit ${found.sha}\n\n    ${found.subject}`;
 
-    const refs = (await this.git.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/'])).split('\n').filter(Boolean);
+    const refs = refsRaw.split('\n').filter(Boolean);
     const goods = refs.filter((r) => r.startsWith('refs/bisect/good-'));
     if (!refs.includes('refs/bisect/bad') || goods.length === 0) {
       return 'Bisecting: waiting for both good and bad commits';
@@ -52,7 +57,7 @@ export class GitBisect {
     const vars = await this.git.exec(['rev-list', '--bisect-vars', 'refs/bisect/bad', '--not', ...goods]);
     const nr = Number(vars.match(/^bisect_nr=(\d+)/m)?.[1] ?? 0);
     const steps = Number(vars.match(/^bisect_steps=(\d+)/m)?.[1] ?? 0);
-    const current = (await this.git.exec(['log', '-1', '--format=%H %s', 'HEAD'])).trim();
+    const current = currentRaw.trim();
     const space = current.indexOf(' ');
     const sha = space < 0 ? current : current.slice(0, space);
     const subject = space < 0 ? '' : current.slice(space + 1);

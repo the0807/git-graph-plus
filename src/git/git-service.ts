@@ -1077,18 +1077,17 @@ export class GitService {
    * main / master / develop that exists locally. Returns null if none match.
    */
   async defaultBranch(): Promise<string | null> {
-    const locals = new Set((await this.branches()).filter(b => !b.remote).map(b => b.name));
-    try {
-      // Read the full name: `--short` turns into `remotes/origin/main` when a
-      // local branch `origin/main` exists, and cutting that at the first '/'
-      // picked the wrong branch.
-      const ref = (await this.exec(['symbolic-ref', 'refs/remotes/origin/HEAD'])).trim();
-      const prefix = 'refs/remotes/origin/';
-      const name = ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
-      if (name && locals.has(name)) return name;
-    } catch {
-      // No origin/HEAD configured — fall through to local fallback.
-    }
+    // Read the full name: `--short` turns into `remotes/origin/main` when a
+    // local branch `origin/main` exists, and cutting that at the first '/'
+    // picked the wrong branch. No origin/HEAD configured reads as ''.
+    const [branches, ref] = await Promise.all([
+      this.branches(),
+      this.exec(['symbolic-ref', 'refs/remotes/origin/HEAD']).then(out => out.trim(), () => ''),
+    ]);
+    const locals = new Set(branches.filter(b => !b.remote).map(b => b.name));
+    const prefix = 'refs/remotes/origin/';
+    const name = ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
+    if (name && locals.has(name)) return name;
     for (const candidate of ['main', 'master', 'develop']) {
       if (locals.has(candidate)) return candidate;
     }
@@ -1494,19 +1493,21 @@ export class GitService {
    * only remote isn't called origin still works. Null when there are no remotes.
    */
   private async defaultPushRemote(): Promise<string | null> {
+    // Usually cached; a repo without remotes needs no further git calls.
     const remotes = await this.getRemoteNames();
     if (remotes.length === 0) {
       return null;
     }
     const config = async (key: string) =>
       (await this.exec(['config', '--get', key], { silent: true }).catch(() => '')).trim();
-    const branch = (await this.exec(['symbolic-ref', '--short', '-q', 'HEAD'], { silent: true }).catch(() => '')).trim();
-    const candidates = [
-      branch ? await config(`branch.${branch}.pushRemote`) : '',
-      await config('remote.pushDefault'),
-      branch ? await config(`branch.${branch}.remote`) : '',
-      'origin',
-    ];
+    const [branch, pushDefault] = await Promise.all([
+      this.exec(['symbolic-ref', '--short', '-q', 'HEAD'], { silent: true }).then(out => out.trim(), () => ''),
+      config('remote.pushDefault'),
+    ]);
+    const [branchPushRemote, branchRemote] = branch
+      ? await Promise.all([config(`branch.${branch}.pushRemote`), config(`branch.${branch}.remote`)])
+      : ['', ''];
+    const candidates = [branchPushRemote, pushDefault, branchRemote, 'origin'];
     // A candidate may be a URL or '.' (the local repo); only a named remote counts.
     return candidates.find(c => c && remotes.includes(c)) ?? remotes[0];
   }
@@ -1971,11 +1972,15 @@ export class GitService {
     this.assertSafeRef(hash, 'commit');
     const newMessage = message.trim();
     if (!newMessage) throw new Error('Commit message must not be empty');
-    const subject = (await this.exec(['log', '-1', '--format=%s', hash])).trim();
+    const [subjectRaw, stagedRaw] = await Promise.all([
+      this.exec(['log', '-1', '--format=%s', hash]),
+      this.exec(['diff', '--cached', '--name-only']),
+    ]);
+    const subject = subjectRaw.trim();
     // `amend! ` with nothing after it is not a marker git (or our rebase
     // editor) recognises, so the commit would never fold into its target.
     if (!subject) throw new Error('Target commit has no subject to amend');
-    const staged = (await this.exec(['diff', '--cached', '--name-only'])).trim() !== '';
+    const staged = stagedRaw.trim() !== '';
     // --cleanup=whitespace keeps lines starting with `#` (e.g. issue refs),
     // which the default cleanup would strip as comments.
     await this.exec(

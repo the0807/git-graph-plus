@@ -87,10 +87,10 @@ export const branchesHandlers = {
     await ctx.gitService.deleteBranch(message.payload.name, message.payload.force);
     // Delete remote branch if requested
     if (message.payload.deleteRemote) {
-      const branches = await ctx.gitService.branches();
+      const [branches, remotes] = await Promise.all([ctx.gitService.branches(), ctx.gitService.remotes()]);
       const localInfo = branches.find(b => !b.remote && b.name === message.payload.name);
       if (localInfo?.upstream) {
-        const remoteNames = (await ctx.gitService.remotes()).map(r => r.name);
+        const remoteNames = remotes.map(r => r.name);
         const { remote, branch } = splitUpstreamRef(localInfo.upstream, remoteNames);
         await ctx.gitService.deleteRemoteBranch(branch, remote);
       } else {

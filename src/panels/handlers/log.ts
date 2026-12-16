@@ -70,7 +70,10 @@ export const logHandlers = {
     // (older or dangling). Resolve the hash first so an unknown/stale
     // entry produces a clean error instead of a git failure, then walk
     // history from that commit alone and pin the resulting slice.
-    const found = await ctx.gitService.searchByHash(message.payload.hash);
+    const [found, stashes] = await Promise.all([
+      ctx.gitService.searchByHash(message.payload.hash),
+      ctx.gitService.stashList(),
+    ]);
     if (!found) {
       ctx.post({ type: 'error', payload: { message: `Commit not found: ${message.payload.hash}` } });
       return;
@@ -78,7 +81,7 @@ export const logHandlers = {
     // A stash isn't reachable from its own ancestry walk the way the graph
     // draws it, so pin from its base commit; insertStashRows then shows
     // the stash attached right above that base.
-    const pinnedStash = (await ctx.gitService.stashList()).find(s => s.hash === found.hash);
+    const pinnedStash = stashes.find(s => s.hash === found.hash);
     const pinnedStart = pinnedStash?.parentHash ?? found.hash;
     const pinnedLimit = readInitialCommitCount();
     const pinnedOptions = { sortOrder: readGraphSortOrder() };
@@ -113,10 +116,14 @@ export const logHandlers = {
   },
 
   getBranches: async (ctx) => {
-    ctx.post({ type: 'branchData', payload: await ctx.fetchBranchData() });
     // Follow the repository's own bisect state so a bisect started or
     // reset in a terminal shows/clears the banner like a UI-driven one.
-    ctx.post({ type: 'bisectState', payload: { message: await ctx.gitService.bisectStatus().catch(() => null) } });
+    const [branchData, bisect] = await Promise.all([
+      ctx.fetchBranchData(),
+      ctx.gitService.bisectStatus().catch(() => null),
+    ]);
+    ctx.post({ type: 'branchData', payload: branchData });
+    ctx.post({ type: 'bisectState', payload: { message: bisect } });
     ctx.processPendingModal();
     ctx.processPendingReveal();
   },
