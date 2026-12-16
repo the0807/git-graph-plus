@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reflogAction, reflogActionColor, reflogActionType, reflogDisplayMessage } from '../../lib/reflog-action';
   import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
@@ -21,7 +22,7 @@
     onShowInGraph?: (hash: string) => void;
   } = $props();
 
-  // ── 데이터 ──────────────────────────────────────────────
+  // ── Data ──────────────────────────────────────────────
   let entries       = $state<ReflogEntry[]>([]);
   let loading       = $state(true);
   let hasMore       = $state(false);
@@ -30,11 +31,11 @@
   let loadFailed    = $state(false);
   let currentLimit  = $state(200);
 
-  // ── 검색 ────────────────────────────────────────────────
+  // ── Search ────────────────────────────────────────────────
   let query         = $state('');
   let inputEl: HTMLInputElement | undefined = $state();
 
-  // ── 필터 ────────────────────────────────────────────────
+  // ── Filter ────────────────────────────────────────────────
   let refOpen          = $state(false);
   let actionOpen       = $state(false);
   let selectedRef      = $state('');
@@ -51,13 +52,13 @@
   const refActive = $derived(!!selectedRef && selectedRef !== 'HEAD');
   const actionActive  = $derived(activeActions.size > 0);
 
-  // ── 필터링된 항목 ────────────────────────────────────────
+  // ── Filtered entries ────────────────────────────────────────
   const filteredEntries = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return entries.filter(entry => {
       if (danglingOnly && !entry.dangling) return false;
       if (activeActions.size > 0) {
-        const actionType = parseActionType(entry.message);
+        const actionType = reflogActionType(entry.message);
         if (!activeActions.has(actionType)) return false;
       }
       if (q) {
@@ -68,48 +69,10 @@
     });
   });
 
-  // ── 모달 ────────────────────────────────────────────────
+  // ── Menus ────────────────────────────────────────────────
   let contextMenu           = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
-  // ── 액션 파싱 ────────────────────────────────────────────
-  const ACTION_MAP: Record<string, { color: string }> = {
-    commit:        { color: 'var(--action-green)' },
-    checkout:      { color: 'var(--action-blue)' },
-    rebase:        { color: 'var(--action-purple)' },
-    reset:         { color: 'var(--action-red)' },
-    merge:         { color: 'var(--action-orange)' },
-    revert:        { color: 'var(--action-magenta)' },
-    pull:          { color: 'var(--action-cyan)' },
-    'cherry-pick': { color: 'var(--action-lime)' },
-    stash:         { color: 'var(--action-yellow)' },
-  };
-
-  function parseActionType(message: string): string {
-    for (const key of Object.keys(ACTION_MAP)) {
-      if (message.startsWith(key)) return key;
-    }
-    return message.split(':')[0] ?? 'other';
-  }
-
-  function parseAction(message: string): { type: string; color: string; subType?: string } {
-    const type = parseActionType(message);
-    let subType: string | undefined;
-
-    // Extract sub-action in parentheses: e.g., commit (amend) -> amend
-    const match = message.match(/^[^(:]+\(([^)]+)\)/);
-    if (match) {
-      subType = match[1];
-    }
-
-    return { type, color: ACTION_MAP[type]?.color ?? 'var(--action-neutral)', subType };
-  }
-
-  function getDisplayMessage(message: string): string {
-    const idx = message.indexOf(':');
-    return idx >= 0 ? message.substring(idx + 2) : message;
-  }
-
-  // ── 데이터 로드 ──────────────────────────────────────────
+  // ── Loading ──────────────────────────────────────────
   const REFLOG_TIMEOUT_MS = 30_000;
   let request: HostRequest<unknown> | null = null;
 
@@ -204,14 +167,14 @@
     }
   }
 
-  // ── 필터 ────────────────────────────────────────────────
+  // ── Filter ────────────────────────────────────────────────
   function toggleAction(action: string) {
     const next = new Set(activeActions);
     if (next.has(action)) next.delete(action); else next.add(action);
     activeActions = next;
   }
 
-  // ── 컨텍스트 메뉴 ────────────────────────────────────────
+  // ── Context menu ────────────────────────────────────────
   const sep: MenuItem = { separator: true, label: '', action: () => {} };
 
   function openContextMenu(e: MouseEvent, entry: ReflogEntry) {
@@ -236,10 +199,10 @@
   }
 </script>
 
-<!-- ── 래퍼 ───────────────────────────────────────────── -->
+<!-- ── Wrapper ───────────────────────────────────────────── -->
 <div class="reflog-wrapper">
 
-<!-- ── 검색바 + 필터 ──────────────────────────────────── -->
+<!-- ── Search bar and filters ──────────────────────────────────── -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="search-bar" role="group" onkeydown={handleKeydown}>
   <div class="search-row" class:no-results={query && filteredEntries.length === 0 && entries.length > 0}>
@@ -269,7 +232,7 @@
     {/if}
   </div>
 
-  <!-- Ref 드롭다운 -->
+  <!-- Ref dropdown -->
   <div class="filter-wrap" use:dismissOutside={refOpen ? () => { refOpen = false; } : null}>
     <button
       class="filter-btn"
@@ -298,7 +261,7 @@
     {/if}
   </div>
 
-  <!-- Action 드롭다운 -->
+  <!-- Action dropdown -->
   <div class="filter-wrap" use:dismissOutside={actionOpen ? () => { actionOpen = false; } : null}>
     <button
       class="filter-btn"
@@ -322,7 +285,7 @@
         </button>
         <div class="dd-sep"></div>
         {#each ACTION_TYPES as action}
-          {@const color = ACTION_MAP[action]?.color ?? 'var(--action-neutral)'}
+          {@const color = reflogActionColor(action)}
           <button class="dd-item" class:active={activeActions.has(action)} onclick={() => toggleAction(action)}>
             <input type="checkbox" checked={activeActions.has(action)} readonly />
             <span class="action-dot-sm" style="background: {color}"></span>
@@ -333,7 +296,7 @@
     {/if}
   </div>
 
-  <!-- 잃어버린 커밋 토글 -->
+  <!-- Lost commits toggle -->
   <button
     class="toggle-btn"
     class:active={danglingOnly}
@@ -345,7 +308,7 @@
   </button>
 </div>
 
-<!-- ── 리스트 ─────────────────────────────────────────── -->
+<!-- ── List ─────────────────────────────────────────── -->
 <div class="reflog-container">
   {#if loading}
     <div class="reflog-empty"><span class="spinner"></span> {t('reflog.loading')}</div>
@@ -367,8 +330,8 @@
       </div>
 
       {#each filteredEntries as entry (entry.selector)}
-        {@const action = parseAction(entry.message)}
-        {@const displayMsg = getDisplayMessage(entry.message)}
+        {@const action = reflogAction(entry.message)}
+        {@const displayMsg = reflogDisplayMessage(entry.message)}
         {@const idxLabel = entry.selector.match(/\{(\d+)\}/)?.[1] ?? '0'}
         <div
           class="reflog-row"
@@ -417,7 +380,7 @@
   {/if}
 </div>
 
-<!-- ── 모달 / 컨텍스트 메뉴 ──────────────────────────── -->
+<!-- ── Context menu ──────────────────────────── -->
 {#if contextMenu}
   <ContextMenu
     x={contextMenu.x}
@@ -431,7 +394,7 @@
 </div><!-- /reflog-wrapper -->
 
 <style>
-  /* ── 래퍼 ──────────────────────────────────────────── */
+  /* ── Wrapper ──────────────────────────────────────────── */
   .reflog-wrapper {
     display: flex;
     flex-direction: column;
@@ -439,7 +402,7 @@
     overflow: hidden;
   }
 
-  /* ── 검색바 ─────────────────────────────────────────── */
+  /* ── Search bar ─────────────────────────────────────────── */
   .search-bar {
     padding: 5px 14px;
     border-bottom: 1px solid var(--border-color);
@@ -526,7 +489,7 @@
     color: var(--status-danger);
   }
 
-  /* ── 필터 버튼 ──────────────────────────────────────── */
+  /* ── Filter buttons ──────────────────────────────────────── */
   .filter-wrap {
     position: relative;
     flex-shrink: 0;
@@ -587,7 +550,7 @@
 
   .chevron { font-size: 12px; opacity: 0.7; flex-shrink: 0; }
 
-  /* ── 잃어버린 커밋 토글 버튼 ────────────────────────── */
+  /* ── Lost commits toggle ────────────────────────── */
   .toggle-btn {
     display: flex;
     align-items: center;
@@ -616,7 +579,7 @@
     background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #ff9800) 12%, transparent);
   }
 
-  /* ── 드롭다운 ───────────────────────────────────────── */
+  /* ── Dropdowns ───────────────────────────────────────── */
 
   .dropdown {
     position: absolute;
@@ -726,7 +689,7 @@
     transform: rotate(45deg);
   }
 
-  /* ── 리스트 컨테이너 ─────────────────────────────────── */
+  /* ── List container ─────────────────────────────────── */
   .reflog-container {
     display: flex;
     flex-direction: column;
@@ -744,7 +707,7 @@
     gap: 8px;
   }
 
-  /* ── 헤더 ───────────────────────────────────────────── */
+  /* ── Header ───────────────────────────────────────────── */
   .reflog-header {
     display: flex;
     align-items: center;
@@ -762,7 +725,7 @@
     z-index: 10;
   }
 
-  /* ── 행 ─────────────────────────────────────────────── */
+  /* ── Row ─────────────────────────────────────────────── */
   .reflog-list {
     flex: 1;
     overflow-y: auto;
@@ -810,7 +773,7 @@
     transform: translateY(1px);
   }
 
-  /* ── 컬럼 ───────────────────────────────────────────── */
+  /* ── Columns ───────────────────────────────────────────── */
   .col-idx {
     width: 30px;
     flex-shrink: 0;
@@ -988,7 +951,7 @@
 
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* ── 더보기 ─────────────────────────────────────────── */
+  /* ── Load more ─────────────────────────────────────────── */
   .load-more-row {
     display: flex;
     justify-content: center;
