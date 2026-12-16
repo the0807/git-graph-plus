@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
@@ -132,7 +133,7 @@
   </div>
 
   {#if refError}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i>{t(refError)}</p>
+    <ModalWarning text={t(refError)} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

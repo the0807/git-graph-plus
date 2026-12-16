@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { watchStagedCount } from '../../lib/utils/staged-count';
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -103,15 +104,9 @@
   </div>
 
   {#if isPushed}
-    <p class="modal-warning" role="alert">
-      <i class="codicon codicon-warning"></i>
-      <span>{@html tHtml('amend.pushedWarning')}</span>
-    </p>
+    <ModalWarning html={tHtml('amend.pushedWarning')} />
   {:else if pushAfter}
-    <p class="modal-warning" role="alert">
-      <i class="codicon codicon-warning"></i>
-      <span>{@html tHtml('amend.pushAfterWarning')}</span>
-    </p>
+    <ModalWarning html={tHtml('amend.pushAfterWarning')} />
   {/if}
 
   <div class="form-actions">

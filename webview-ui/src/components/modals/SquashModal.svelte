@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { toCommitListItem } from '../../lib/utils/commit-list-item';
   import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
@@ -77,10 +78,7 @@
   </div>
 
   {#if hasPushedCommits}
-    <p class="modal-warning" role="alert">
-      <i class="codicon codicon-warning"></i>
-      <span>{@html tHtml('squash.pushedWarning')}</span>
-    </p>
+    <ModalWarning html={tHtml('squash.pushedWarning')} />
   {/if}
 
   <div class="form-actions">

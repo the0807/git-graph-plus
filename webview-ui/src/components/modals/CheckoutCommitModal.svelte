@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -101,10 +102,7 @@
       </span>
     </div>
     {#if commitItem}<CommitList commits={[commitItem]} />{/if}
-    <div class="modal-warning">
-      <i class="codicon codicon-warning"></i>
-      <span>{t('checkoutCommit.detachedWarning')}</span>
-    </div>
+    <ModalWarning text={t('checkoutCommit.detachedWarning')} />
   {/if}
 
   {#if dirty}
@@ -124,10 +122,7 @@
       </label>
     </div>
     {#if dirtyOption === 'discard'}
-      <p class="modal-warning" role="alert">
-        <i class="codicon codicon-warning"></i>
-        <span>{@html tHtml('checkout.discardWarning')}</span>
-      </p>
+      <ModalWarning html={tHtml('checkout.discardWarning')} />
     {/if}
   {/if}
 

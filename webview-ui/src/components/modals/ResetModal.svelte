@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
   import { onMount } from 'svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -71,10 +72,7 @@
     />
   </div>
   {#if lostCommits > 0}
-    <p class="modal-warning" role="alert">
-      <i class="codicon codicon-warning"></i>
-      <span>{t('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })}</span>
-    </p>
+    <ModalWarning text={t('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

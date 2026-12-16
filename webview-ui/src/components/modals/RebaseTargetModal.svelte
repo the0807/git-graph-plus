@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
@@ -70,10 +71,7 @@
   {/if}
 
   {#if isShared}
-    <p class="modal-warning" role="alert">
-      <i class="codicon codicon-warning"></i>
-      <span>{@html tHtml('rebaseTarget.sharedWarning')}</span>
-    </p>
+    <ModalWarning html={tHtml('rebaseTarget.sharedWarning')} />
   {/if}
 
   <div class="form-actions">

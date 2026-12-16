@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
   import CommitRangeList from '../common/CommitRangeList.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
@@ -105,7 +106,7 @@
     </div>
   {/if}
   {#if canDeleteSource && deleteSource}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('merge.deleteSourceWarning')}</span></p>
+    <ModalWarning html={tHtml('merge.deleteSourceWarning')} />
   {/if}
   <div class="form-actions">
     <ConflictStatus prediction={conflictPrediction} operation="merge" />

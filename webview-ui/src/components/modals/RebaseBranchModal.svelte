@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
@@ -52,7 +53,7 @@
     </label>
   </div>
   {#if pushAfter}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('rebase.pushAfterWarning')}</span></p>
+    <ModalWarning html={tHtml('rebase.pushAfterWarning')} />
   {/if}
   <div class="form-actions">
     <ConflictStatus prediction={conflictPrediction} operation="rebase" />

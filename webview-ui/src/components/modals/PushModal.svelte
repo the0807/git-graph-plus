@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -146,9 +147,9 @@
     </label>
   </div>
   {#if forceMode === 'with-lease'}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('push.forceWithLeaseWarning')}</span></p>
+    <ModalWarning html={tHtml('push.forceWithLeaseWarning')} />
   {:else if forceMode === 'force'}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('push.forceWarning')}</span></p>
+    <ModalWarning html={tHtml('push.forceWarning')} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

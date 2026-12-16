@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -87,11 +88,11 @@
     </label>
   </div>
   {#if branchExists}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i>{t('createBranch.branchExists', { name: name.trim() })}</p>
+    <ModalWarning text={t('createBranch.branchExists', { name: name.trim() })} />
   {:else if tagConflict}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i>{t('createBranch.tagConflict', { name: name.trim() })}</p>
+    <ModalWarning text={t('createBranch.tagConflict', { name: name.trim() })} />
   {:else if refError}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i>{t(refError)}</p>
+    <ModalWarning text={t(refError)} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from './ModalWarning.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
 
@@ -23,8 +24,5 @@
   </label>
 </div>
 {#if value === 'discard'}
-  <p class="modal-warning" role="alert">
-    <i class="codicon codicon-warning"></i>
-    <span>{@html tHtml('checkout.discardWarning')}</span>
-  </p>
+  <ModalWarning html={tHtml('checkout.discardWarning')} />
 {/if}

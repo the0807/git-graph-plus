@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
@@ -45,16 +46,13 @@
     {/if}
   </div>
   {#if force}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('deleteBranch.forceWarning')}</span></p>
+    <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
   {/if}
   {#if hasRemote && deleteRemote}
-    <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{@html tHtml('deleteBranch.deleteRemoteWarning')}</span></p>
+    <ModalWarning html={tHtml('deleteBranch.deleteRemoteWarning')} />
   {/if}
   {#if linkedWorktree}
-    <div class="modal-warning">
-      <i class="codicon codicon-warning"></i>
-      <span>{t('deleteBranch.worktreeWarning', { name: linkedWorktree.branch || branchName })}</span>
-    </div>
+    <ModalWarning text={t('deleteBranch.worktreeWarning', { name: linkedWorktree.branch || branchName })} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

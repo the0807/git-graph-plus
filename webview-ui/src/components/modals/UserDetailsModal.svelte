@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
@@ -197,12 +198,12 @@
     </div>
 
     {#if localOverrides}
-      <p class="modal-warning" role="status"><i class="codicon codicon-info"></i><span>{t('userDetails.localOverrides')}</span></p>
+      <ModalWarning text={t('userDetails.localOverrides')} icon="info" role="status" />
     {/if}
     {#if flagLike}
-      <p class="modal-warning" role="alert"><i class="codicon codicon-warning"></i><span>{t('userDetails.invalid')}</span></p>
+      <ModalWarning text={t('userDetails.invalid')} />
     {:else if emailLooksOff}
-      <p class="modal-warning" role="status"><i class="codicon codicon-warning"></i><span>{t('userDetails.emailLooksOff')}</span></p>
+      <ModalWarning text={t('userDetails.emailLooksOff')} role="status" />
     {/if}
 
     <div class="form-actions">

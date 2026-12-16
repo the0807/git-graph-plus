@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -519,10 +520,7 @@
           <span class="modal-flag-badge">--autostash</span>
         </label>
       </div>
-      <p class="modal-warning rebase-dirty-warning" role="alert">
-        <i class="codicon codicon-warning"></i>
-        <span>{autostash ? t('rebase.dirtyAutostash') : t('rebase.dirtyBlocked')}</span>
-      </p>
+      <ModalWarning text={autostash ? t('rebase.dirtyAutostash') : t('rebase.dirtyBlocked')} class="rebase-dirty-warning" />
     {/if}
 
     <div class="form-actions">
@@ -580,7 +578,7 @@
 
   /* The body is a flex column (no margin collapsing): keep the usual 6px gap
      to the buttons that `.modal-warning + .form-actions` gives. */
-  .rebase-dirty-warning {
+  :global(.rebase-dirty-warning) {
     margin-bottom: 0;
   }
 
