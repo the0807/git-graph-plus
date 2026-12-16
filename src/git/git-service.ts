@@ -2126,7 +2126,12 @@ export class GitService {
   async shortHash(hash: string): Promise<string> {
     this.abbrevLength ??= this.exec(['rev-parse', '--short', 'HEAD'], { silent: true })
       .then(out => { const n = out.trim().length; return n >= 4 && n <= 40 ? n : 7; })
-      .catch(() => 7);
+      .catch(() => {
+        // No HEAD yet (no commits) or a passing failure: use git's default
+        // for now, but read it again next time instead of keeping 7 for good.
+        this.abbrevLength = null;
+        return 7;
+      });
     return hash.slice(0, await this.abbrevLength);
   }
 

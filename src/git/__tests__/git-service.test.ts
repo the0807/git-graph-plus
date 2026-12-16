@@ -1520,3 +1520,28 @@ describe('GitService.continueOperation', () => {
     expect(adds.flat()).toEqual(files.map(f => `:(literal)${f}`));
   });
 });
+
+describe('GitService.shortHash', () => {
+  const full = '0123456789abcdef0123456789abcdef01234567';
+
+  it('reads the abbreviation length once', async () => {
+    const svc = new GitService('/tmp/repo');
+    let calls = 0;
+    mockExec(svc, async () => { calls++; return '0123456789\n'; });
+    expect(await svc.shortHash(full)).toBe('0123456789');
+    expect(await svc.shortHash(full)).toBe('0123456789');
+    expect(calls).toBe(1);
+  });
+
+  it('falls back to 7 when it can\'t be read, and reads it again next time', async () => {
+    const svc = new GitService('/tmp/repo');
+    let fail = true;
+    mockExec(svc, async () => {
+      if (fail) throw new GitError("fatal: ambiguous argument 'HEAD'", 128, ['rev-parse']);
+      return '012345678\n';
+    });
+    expect(await svc.shortHash(full)).toBe('0123456');
+    fail = false;
+    expect(await svc.shortHash(full)).toBe('012345678');
+  });
+});
