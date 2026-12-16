@@ -1400,54 +1400,32 @@ describe('GitService', () => {
     });
   });
 
-  describe('lsTree', () => {
-    it('passes -- before the path to prevent flag injection', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.lsTree('HEAD', 'src');
-      expect(calls[0]).toEqual(['ls-tree', 'HEAD', '--', 'src']);
-    });
-
-    it('omits -- when no path is given', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-
-      await service.lsTree('HEAD');
-      expect(calls[0]).toEqual(['ls-tree', 'HEAD']);
-    });
-
-    it('rejects path starting with -', async () => {
-      await expect(service.lsTree('HEAD', '-O')).rejects.toThrow("must not start with '-'");
-    });
-  });
-
   describe('path safety validation', () => {
     it('stageFile rejects empty filePath', async () => {
       await expect(service.stageFile('')).rejects.toThrow('Invalid path');
     });
 
     it('assertSafePath rejects absolute paths', async () => {
-      await expect(service.lsTree('HEAD', '/etc/passwd')).rejects.toThrow(/Unsafe path/);
+      await expect(service.fileExistsAtRef('HEAD', '/etc/passwd')).rejects.toThrow(/Unsafe path/);
     });
 
     it('assertSafePath rejects parent-traversal paths', async () => {
-      await expect(service.lsTree('HEAD', '../../../etc/passwd')).rejects.toThrow(/Unsafe path/);
-      await expect(service.lsTree('HEAD', 'src/../../../etc')).rejects.toThrow(/Unsafe path/);
+      await expect(service.fileExistsAtRef('HEAD', '../../../etc/passwd')).rejects.toThrow(/Unsafe path/);
+      await expect(service.fileExistsAtRef('HEAD', 'src/../../../etc')).rejects.toThrow(/Unsafe path/);
     });
 
     it('assertSafePath rejects empty paths', async () => {
-      await expect(service.lsTree('HEAD', '')).rejects.toThrow();
+      await expect(service.fileExistsAtRef('HEAD', '')).rejects.toThrow();
     });
 
     it('assertSafePath accepts normal relative paths', async () => {
       mockExec(service, async () => '');
-      await expect(service.lsTree('HEAD', 'src/app.ts')).resolves.toEqual([]);
+      await expect(service.fileExistsAtRef('HEAD', 'src/app.ts')).resolves.toBe(true);
     });
 
     it('assertSafePath accepts paths with dots that are not traversal', async () => {
       mockExec(service, async () => '');
-      await expect(service.lsTree('HEAD', 'src/file.name.ts')).resolves.toEqual([]);
+      await expect(service.fileExistsAtRef('HEAD', 'src/file.name.ts')).resolves.toBe(true);
     });
   });
 

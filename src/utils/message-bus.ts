@@ -91,7 +91,6 @@ export type WebviewMessage =
   | { type: 'bisectSkip' }
   | { type: 'bisectReset' }
   | { type: 'getStats' }
-  | { type: 'lsTree'; payload: { ref: string; path?: string } }
   | { type: 'checkFlowStatus' }
   | { type: 'flowInit'; payload: FlowConfig }
   | { type: 'flowAction'; payload: { flowType: string; action: string; name: string } }
@@ -172,7 +171,6 @@ export type ExtensionMessage =
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
   | { type: 'bisectState'; payload: { message: string | null } }
   | { type: 'statsData'; payload: RepoStats }
-  | { type: 'lsTreeData'; payload: { ref: string; path?: string; entries: Array<{ mode: string; type: 'blob' | 'tree'; hash: string; name: string }> } }
   | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }
   | { type: 'lfsData'; payload: LfsData }
   | { type: 'tagDetailsData'; payload: { name: string; hash: string; message?: string; isAnnotated: boolean } }

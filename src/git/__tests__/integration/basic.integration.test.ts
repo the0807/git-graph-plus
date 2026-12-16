@@ -750,24 +750,6 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
-  describe('lsTree', () => {
-    it('lists top-level entries at a ref', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'a\n', 'b.txt': 'b\n' });
-      const entries = await svc.lsTree('HEAD');
-      const names = entries.map(e => e.name);
-      expect(names).toContain('a.txt');
-      expect(names).toContain('b.txt');
-      expect(entries.every(e => e.type === 'blob' || e.type === 'tree')).toBe(true);
-    });
-
-    it('descends into subdirectories', async () => {
-      commit(repo.path, 'init', { 'src/x.ts': 'x\n', 'src/y.ts': 'y\n' });
-      const entries = await svc.lsTree('HEAD');
-      const src = entries.find(e => e.name === 'src');
-      expect(src?.type).toBe('tree');
-    });
-  });
-
   describe('signature status', () => {
     // Generating a real GPG/SSH key in CI is impractical, so these cover the
     // unsigned ("none") path against real git; the G/unverified mapping is

@@ -555,7 +555,6 @@ export const zh: Record<I18nKey, string> = {
   'imageDiff.sideBySide': '并排',
   'imageDiff.swipe': '滑动',
   'imageDiff.onionSkin': '洋葱皮',
-  'fileTree.emptyDirectory': '空目录',
   'common.dismiss': '忽略',
   'common.error': '错误',
 

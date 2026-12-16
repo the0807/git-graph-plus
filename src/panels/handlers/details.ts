@@ -215,12 +215,6 @@ export const detailsHandlers = {
     ctx.post({ type: 'fileDiffData', payload: { hash: '', file, diff, compare: { ref1, ref2 } } });
   },
 
-  // --- File tree at commit ---
-  lsTree: async (ctx, message) => {
-    const entries = await ctx.gitService.lsTree(message.payload.ref, message.payload.path);
-    ctx.post({ type: 'lsTreeData', payload: { ref: message.payload.ref, path: message.payload.path, entries } });
-  },
-
   // --- Image Diff ---
   getImageAtRef: async (ctx, message) => {
     const { ref, path: filePath } = message.payload;

@@ -555,7 +555,6 @@ export const ko: Record<I18nKey, string> = {
   'imageDiff.sideBySide': '나란히 보기',
   'imageDiff.swipe': '스와이프',
   'imageDiff.onionSkin': '겹쳐 보기',
-  'fileTree.emptyDirectory': '빈 디렉터리',
   'common.dismiss': '닫기',
   'common.error': '오류',
 

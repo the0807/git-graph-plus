@@ -553,7 +553,6 @@ export const en = {
   'imageDiff.sideBySide': 'Side by Side',
   'imageDiff.swipe': 'Swipe',
   'imageDiff.onionSkin': 'Onion Skin',
-  'fileTree.emptyDirectory': 'Empty directory',
   'common.dismiss': 'Dismiss',
   'common.error': 'Error',
 

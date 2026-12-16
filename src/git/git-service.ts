@@ -2242,24 +2242,6 @@ export class GitService {
   resetLfsLocksBackoff(): void { this.lfs.resetLocksBackoff(); }
   lfsLocks(): Promise<Array<{ path: string; owner: string; id: string }>> { return this.lfs.locks(); }
 
-  // --- File tree at commit ---
-
-  async lsTree(ref: string, path?: string): Promise<Array<{ mode: string; type: 'blob' | 'tree'; hash: string; name: string }>> {
-    this.assertSafeRef(ref, 'ls-tree');
-    const args = ['ls-tree', ref];
-    if (path) {
-      this.assertSafePath(path, 'ls-tree');
-      args.push('--', path);
-    }
-    const raw = await this.exec(args);
-    if (!raw.trim()) { return []; }
-    return raw.trim().split('\n').filter(Boolean).map(line => {
-      const match = line.match(/^(\d+)\s+(blob|tree)\s+([0-9a-f]+)\s+(.+)$/);
-      if (!match) { return { mode: '', type: 'blob' as const, hash: '', name: line }; }
-      return { mode: match[1], type: match[2] as 'blob' | 'tree', hash: match[3], name: match[4] };
-    });
-  }
-
   // --- Statistics ---
 
   /** Commits per author and per author-local weekday/hour, from one walk of all refs. */
