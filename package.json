@@ -895,6 +895,20 @@
             "markdownDescription": "%config.commitDetails.defaultTab%",
             "order": 4
           },
+          "gitGraphPlus.commitDetails.layout": {
+            "type": "string",
+            "enum": [
+              "tabs",
+              "combined"
+            ],
+            "enumDescriptions": [
+              "%config.commitDetails.layout.enum.tabs%",
+              "%config.commitDetails.layout.enum.combined%"
+            ],
+            "default": "tabs",
+            "markdownDescription": "%config.commitDetails.layout%",
+            "order": 4
+          },
           "gitGraphPlus.interactiveRebase.mode": {
             "type": "string",
             "enum": [

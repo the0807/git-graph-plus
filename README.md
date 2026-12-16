@@ -218,6 +218,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | `gitGraphPlus.showReflogCommits`       | `false`       | Also show reflog-only commits (e.g. pre-rebase originals), dimmed; also toggled from the graph search bar |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | Write/refresh the repo's commit-graph file in the background (the index `git gc` writes) so large histories load ~10x faster; Git 2.37.2+, skips shallow clones and repos that opt out |
 | `gitGraphPlus.commitDetails.defaultTab` | `commit`     | Tab the commit details panel opens on when a commit is selected (`commit`, `changes`) |
+| `gitGraphPlus.commitDetails.layout`    | `tabs`       | Commit details layout: `tabs`, or `combined` to show the details beside the changed files and open a diff in the editor on click |
 | `gitGraphPlus.locale`                  | `auto`        | UI language (`auto`, `en`, `ko`, `zh-cn`)                |
 | `gitGraphPlus.graphSortOrder`          | `topological` | Commit sort order (`topological`, `date`, `author-date`) |
 | `gitGraphPlus.graphStyle`              | `rounded`     | Graph line style (`rounded` curves, `angular` right-angled elbows) |

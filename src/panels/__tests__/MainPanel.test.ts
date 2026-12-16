@@ -278,6 +278,10 @@ describe('MainPanel construction', () => {
     expect(postedOfType('setCommitDetailsDefaultTab').at(-1)?.payload).toEqual({ tab: 'commit' });
   });
 
+  it('posts the commit details layout on init (default tabs)', () => {
+    expect(postedOfType('setCommitDetailsLayout').at(-1)?.payload).toEqual({ layout: 'tabs' });
+  });
+
   // Messages posted while the webview script is still loading are dropped, so
   // the settings sent from the constructor can be lost on first open; the
   // webview says when its listener is attached and gets them again.

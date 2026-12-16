@@ -181,6 +181,7 @@ export type ExtensionMessage =
   | { type: 'setGraphStyle'; payload: { style: GraphStyle } }
   | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
+  | { type: 'setCommitDetailsLayout'; payload: { layout: 'tabs' | 'combined' } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }

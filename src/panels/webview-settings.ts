@@ -1,6 +1,6 @@
 import {
-  readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readDateFormat,
-  readDoubleClickCheckout, readGraphColors, readGraphStyle, readInteractiveRebaseMode, readLoadMoreCommitCount,
+  readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readCommitDetailsLayout,
+  readDateFormat, readDoubleClickCheckout, readGraphColors, readGraphStyle, readInteractiveRebaseMode, readLoadMoreCommitCount,
   readModalDefaults, readRenderMarkdownInGraph, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
 import type { ExtensionMessage } from '../utils/message-bus';
@@ -25,6 +25,7 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.graphStyle'], message: () => ({ type: 'setGraphStyle', payload: { style: readGraphStyle() } }) },
   { keys: ['gitGraphPlus.autoLoadHistory'], message: () => ({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } }) },
   { keys: ['gitGraphPlus.commitDetails.defaultTab'], message: () => ({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } }) },
+  { keys: ['gitGraphPlus.commitDetails.layout'], message: () => ({ type: 'setCommitDetailsLayout', payload: { layout: readCommitDetailsLayout() } }) },
   { keys: ['gitGraphPlus.showReflogCommits'], message: () => ({ type: 'setShowReflogCommits', payload: { enabled: readShowReflogCommits() } }) },
   // Signature icons are fetched lazily by the webview, so a change needs no log reload.
   { keys: ['gitGraphPlus.showSignatureStatus'], message: () => ({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } }) },

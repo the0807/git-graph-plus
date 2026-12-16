@@ -70,6 +70,19 @@ export function readCommitDetailsDefaultTab(): CommitDetailsTab {
   return raw === 'changes' ? 'changes' : 'commit';
 }
 
+export type CommitDetailsLayout = 'tabs' | 'combined';
+
+/**
+ * Reads `gitGraphPlus.commitDetails.layout` (#135): `'tabs'` splits a commit's
+ * details and changes into two tabs; `'combined'` shows the details beside the
+ * changed files and opens a file's diff in the editor. Anything but
+ * `'combined'` falls back to the default, `'tabs'`.
+ */
+export function readCommitDetailsLayout(): CommitDetailsLayout {
+  const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('commitDetails.layout', 'tabs');
+  return raw === 'combined' ? 'combined' : 'tabs';
+}
+
 /**
  * Reads `gitGraphPlus.showReflogCommits` — whether the graph also shows
  * commits only the HEAD/local-branch reflogs remember (issue #64). Off by

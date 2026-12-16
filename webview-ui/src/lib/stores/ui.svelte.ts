@@ -65,6 +65,9 @@ class UiStore {
   autoLoadHistory = $state(true);
   // gitGraphPlus.commitDetails.defaultTab (#72): tab a newly selected commit opens on.
   commitDetailsDefaultTab = $state<'commit' | 'changes'>('commit');
+  // gitGraphPlus.commitDetails.layout (#135): 'combined' shows a commit's
+  // details beside its files, without tabs; a file's diff opens in the editor.
+  commitDetailsLayout = $state<'tabs' | 'combined'>('tabs');
   // Issue #64: graph also shows commits only the reflog remembers (dimmed).
   // Mirrors gitGraphPlus.showReflogCommits, which the extension posts.
   showReflogCommits = $state(false);

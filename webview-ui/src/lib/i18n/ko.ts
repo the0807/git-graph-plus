@@ -561,6 +561,7 @@ export const ko: Record<I18nKey, string> = {
   'details.noStaged': 'Staged 변경 사항 없음',
   'details.noUnstaged': 'Unstaged 변경 사항 없음',
   'details.dblClickToOpen': '더블클릭하여 에디터에서 열기',
+  'details.clickToOpen': '클릭하여 에디터에서 열기',
   'imageDiff.noImage': '이미지 없음',
   'imageDiff.before': '이전',
   'imageDiff.after': '이후',

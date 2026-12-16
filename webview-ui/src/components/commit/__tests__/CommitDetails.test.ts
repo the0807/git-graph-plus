@@ -516,6 +516,66 @@ async function realDblClick(el: HTMLElement) {
   await fireEvent.dblClick(el, { detail: 2 });
 }
 
+describe('CommitDetails — combined layout (#135)', () => {
+  beforeEach(() => { uiStore.commitDetailsLayout = 'combined'; });
+  afterEach(() => { uiStore.commitDetailsLayout = 'tabs'; });
+
+  const openDiffs = () => globalThis.__postedMessages
+    .filter((m) => (m.data as { type?: string }).type === 'openDiff')
+    .map((m) => (m.data as { payload: { file: string; oldPath?: string; commitHash?: string } }).payload);
+
+  it('shows the details and the files together, without tabs', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'A' }]);
+    await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
+    expect(container.querySelector('.top-tab')).toBeNull();
+    expect(container.querySelector('.message-subject')?.textContent).toContain('fix: thing');
+    expect(container.querySelector('.files-header .tab-count')?.textContent).toBe('2');
+  });
+
+  it('opens a clicked file in the editor and fetches no inline diff', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'new.ts', status: 'R', oldPath: 'old.ts' }]);
+    await waitFor(() => container.querySelector('.file-item'));
+    globalThis.__postedMessages = [];
+    const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    await fireEvent.click(fileBtn, { detail: 1 });
+    expect(fileBtn.classList.contains('selected')).toBe(true);
+    expect(openDiffs()).toEqual([{ file: 'new.ts', oldPath: 'old.ts', commitHash: 'h1' }]);
+    expect(globalThis.__postedMessages.some((m) => (m.data as { type?: string }).type === 'getFileDiff')).toBe(false);
+    expect(container.querySelector('.diff-toolbar')).toBeNull();
+  });
+
+  it('opens the editor once on a double-click and keeps the file selected', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
+    await waitFor(() => container.querySelector('.file-item'));
+    globalThis.__postedMessages = [];
+    const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    await realDblClick(fileBtn);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(openDiffs()).toHaveLength(1);
+    expect(fileBtn.classList.contains('selected')).toBe(true);
+  });
+
+  it('arrow keys move the selection without opening the editor', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'M' }]);
+    await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
+    const [first, second] = Array.from(container.querySelectorAll<HTMLButtonElement>('.file-item'));
+    await fireEvent.click(first, { detail: 1 });
+    globalThis.__postedMessages = [];
+    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(second.classList.contains('selected')).toBe(true);
+    expect(openDiffs()).toEqual([]);
+  });
+
+  it('keeps the tabs for uncommitted changes', () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'UNCOMMITTED' }) });
+    expect(container.querySelectorAll('.top-tab')).toHaveLength(2);
+  });
+});
+
 describe('CommitDetails — file tree & diff', () => {
   it('clicking a file sets selectedFile and renders the diff toolbar', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });

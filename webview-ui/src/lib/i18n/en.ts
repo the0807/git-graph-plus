@@ -559,6 +559,7 @@ export const en = {
   'details.noStaged': 'No staged changes',
   'details.noUnstaged': 'No unstaged changes',
   'details.dblClickToOpen': 'Double-click to open in editor',
+  'details.clickToOpen': 'Click to open in editor',
   'imageDiff.noImage': 'No image',
   'imageDiff.before': 'Before',
   'imageDiff.after': 'After',

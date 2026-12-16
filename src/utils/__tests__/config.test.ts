@@ -18,7 +18,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -172,6 +172,24 @@ describe('readCommitDetailsDefaultTab', () => {
   it('falls back to commit for an unknown value', () => {
     h.values['commitDetails.defaultTab'] = 'diff';
     expect(readCommitDetailsDefaultTab()).toBe('commit');
+  });
+});
+
+describe('readCommitDetailsLayout', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it('defaults to tabs when unset', () => {
+    expect(readCommitDetailsLayout()).toBe('tabs');
+  });
+
+  it('returns combined when configured', () => {
+    h.values['commitDetails.layout'] = 'combined';
+    expect(readCommitDetailsLayout()).toBe('combined');
+  });
+
+  it('falls back to tabs for an unknown value', () => {
+    h.values['commitDetails.layout'] = 'split';
+    expect(readCommitDetailsLayout()).toBe('tabs');
   });
 });
 

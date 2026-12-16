@@ -561,6 +561,7 @@ export const zh: Record<I18nKey, string> = {
   'details.noStaged': '没有 staged 的更改',
   'details.noUnstaged': '没有 unstaged 的更改',
   'details.dblClickToOpen': '双击在编辑器中打开',
+  'details.clickToOpen': '单击在编辑器中打开',
   'imageDiff.noImage': '无图像',
   'imageDiff.before': '之前',
   'imageDiff.after': '之后',

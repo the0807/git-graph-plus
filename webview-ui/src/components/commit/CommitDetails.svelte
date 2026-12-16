@@ -169,6 +169,11 @@
   // svelte-ignore state_referenced_locally
   let activeTab = $state<'commit' | 'changes'>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
   let uncommittedTab = $state<'staged' | 'unstaged'>('staged');
+  // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
+  // beside its files with no tabs, and a click opens the file's diff in the
+  // editor. Uncommitted changes and comparisons have no details to show, so
+  // they keep the tabbed view.
+  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit && commit.hash !== 'UNCOMMITTED');
 
   let activeHash = $state('');
 
@@ -194,10 +199,13 @@
     return list.some(f => f.path === filePath && f.status === 'N');
   });
 
+  // The files panel is on the left in the tabbed view and on the right in the
+  // combined one, where dragging the handle left widens it.
   function startResize(e: MouseEvent) {
     const startWidth = filesPanelWidth;
+    const sign = combined ? -1 : 1;
     endResize = trackDrag(e, (dx) => {
-      filesPanelWidth = Math.min(480, Math.max(120, startWidth + dx));
+      filesPanelWidth = Math.min(480, Math.max(120, startWidth + sign * dx));
     }, { cursor: 'col-resize', onEnd: () => { endResize = null; } });
   }
 
@@ -302,7 +310,8 @@
   });
 
   $effect(() => {
-    if (selectedFile && activeHash && activeHash !== 'UNCOMMITTED') {
+    // The combined layout has no inline diff to fill.
+    if (selectedFile && activeHash && activeHash !== 'UNCOMMITTED' && !combined) {
       // Check if we already have the diff
       if (!diffs.some(d => d.file === selectedFile)) {
          vscode.postMessage({ type: 'getFileDiff', payload: { hash: activeHash, file: selectedFile, oldPath: oldPathOf(selectedFile) } });
@@ -703,6 +712,16 @@
       selectedPatchFiles = next;
       return;
     }
+    if (combined) {
+      // Select the file and open its diff in the editor. A keyboard step
+      // (.click() from the arrow keys, detail 0) only selects, so arrowing
+      // through the list doesn't move focus to the editor at each row.
+      cancelPendingCollapse();
+      selectedFile = path;
+      selectedPatchFiles = new Set([path]);
+      if (e.detail === 1) openFileDiff(path);
+      return;
+    }
     // Plain click: select just this file (toggle off if it's the sole selection).
     if (selectedFile === path && selectedPatchFiles.size <= 1) {
       deferCollapse(() => {
@@ -812,39 +831,7 @@
 
 <svelte:window onkeydown={handleFileNavKey} />
 
-<div class="commit-details">
-  <!-- Top tabs -->
-  <div class="top-tabs">
-    {#if commit?.hash === 'UNCOMMITTED'}
-      <button class="top-tab" class:active={uncommittedTab === 'staged'} onclick={() => { uncommittedTab = 'staged'; selectedFile = null; }}>
-        Staged <span class="tab-count">{uncommittedFiles?.staged.length ?? 0}</span>
-      </button>
-      <button class="top-tab" class:active={uncommittedTab === 'unstaged'} onclick={() => { uncommittedTab = 'unstaged'; selectedFile = null; }}>
-        Unstaged <span class="tab-count">{uncommittedFiles?.unstaged.length ?? 0}</span>
-      </button>
-    {:else}
-      {#if commit}
-        <button class="top-tab" class:active={activeTab === 'commit'} onclick={() => { activeTab = 'commit'; }}>
-          {t('details.commit')}
-        </button>
-      {/if}
-      <button class="top-tab" class:active={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
-        {t('details.changes')} <span class="tab-count">{files.length}</span>
-      </button>
-    {/if}
-    <div class="tabs-actions">
-      <button class="tab-action-btn" aria-label={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} use:tooltip={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} onclick={() => { uiStore.commitDetailFullscreen = !uiStore.commitDetailFullscreen; }}>
-        <i class="codicon {uiStore.commitDetailFullscreen ? 'codicon-chevron-down' : 'codicon-chevron-up'}"></i>
-      </button>
-      <button class="tab-action-btn" aria-label={t('common.close')} use:tooltip={t('common.close')} onclick={() => { if (!uiStore.multiSelectArmed) { uiStore.selectCommit(null); } uiStore.showBottomPanel = false; uiStore.commitDetailFullscreen = false; }}>
-        <i class="codicon codicon-close"></i>
-      </button>
-    </div>
-  </div>
-
-  <!-- Commit tab -->
-  {#if activeTab === 'commit' && commit}
-    <div class="commit-tab-content">
+{#snippet commitInfo(commit: Commit)}
       <div class="info-section">
         <div class="info-columns">
           <!-- Author -->
@@ -988,14 +975,12 @@
           {/if}
         {/if}
       </div>
-    </div>
+{/snippet}
 
-  <!-- Changes tab -->
-  {:else if activeTab === 'changes'}
-    <div class="changes-tab-content">
+{#snippet filesPanel()}
       <div class="files-panel" style="width: {filesPanelWidth}px">
         <div class="files-header">
-          <span class="files-header-label">{t('details.files')}</span>
+          <span class="files-header-label">{t('details.files')}{#if combined}<span class="tab-count">{files.length}</span>{/if}</span>
           {#if isListView}
             <button
               class="files-header-btn files-sort-btn"
@@ -1112,8 +1097,8 @@
               class:context-active={contextMenuRowKey === node.path}
               style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
               onclick={(e) => onCommitFileClick(e, node.path)}
-              ondblclick={() => { cancelPendingCollapse(); openFileDiff(node.path); }}
-              use:tooltip={t('details.dblClickToOpen')}
+              ondblclick={() => { if (combined) return; cancelPendingCollapse(); openFileDiff(node.path); }}
+              use:tooltip={combined ? t('details.clickToOpen') : t('details.dblClickToOpen')}
               oncontextmenu={(e) => onCommitFileContextMenu(e, node.path)}
             >
               {@render indentGuides(ancestors)}
@@ -1169,12 +1154,72 @@
           {/if}
         </div>
       </div>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="resize-handle"
-        class:resizing={endResize !== null}
-        onmousedown={startResize}
-      ></div>
+{/snippet}
+
+<div class="commit-details">
+  <!-- Top tabs -->
+  <div class="top-tabs">
+    {#if commit?.hash === 'UNCOMMITTED'}
+      <button class="top-tab" class:active={uncommittedTab === 'staged'} onclick={() => { uncommittedTab = 'staged'; selectedFile = null; }}>
+        Staged <span class="tab-count">{uncommittedFiles?.staged.length ?? 0}</span>
+      </button>
+      <button class="top-tab" class:active={uncommittedTab === 'unstaged'} onclick={() => { uncommittedTab = 'unstaged'; selectedFile = null; }}>
+        Unstaged <span class="tab-count">{uncommittedFiles?.unstaged.length ?? 0}</span>
+      </button>
+    {:else if combined}
+      <span class="top-title">{t('details.commit')}</span>
+    {:else}
+      {#if commit}
+        <button class="top-tab" class:active={activeTab === 'commit'} onclick={() => { activeTab = 'commit'; }}>
+          {t('details.commit')}
+        </button>
+      {/if}
+      <button class="top-tab" class:active={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
+        {t('details.changes')} <span class="tab-count">{files.length}</span>
+      </button>
+    {/if}
+    <div class="tabs-actions">
+      <button class="tab-action-btn" aria-label={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} use:tooltip={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} onclick={() => { uiStore.commitDetailFullscreen = !uiStore.commitDetailFullscreen; }}>
+        <i class="codicon {uiStore.commitDetailFullscreen ? 'codicon-chevron-down' : 'codicon-chevron-up'}"></i>
+      </button>
+      <button class="tab-action-btn" aria-label={t('common.close')} use:tooltip={t('common.close')} onclick={() => { if (!uiStore.multiSelectArmed) { uiStore.selectCommit(null); } uiStore.showBottomPanel = false; uiStore.commitDetailFullscreen = false; }}>
+        <i class="codicon codicon-close"></i>
+      </button>
+    </div>
+  </div>
+
+  {#snippet resizeHandle()}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="resize-handle"
+      class:handle-left={combined}
+      class:resizing={endResize !== null}
+      onmousedown={startResize}
+    ></div>
+  {/snippet}
+
+  {#if combined && commit}
+    {@const c = commit}
+    <div class="combined-content">
+      <div class="commit-tab-content combined-info">
+        {@render commitInfo(c)}
+      </div>
+      {@render resizeHandle()}
+      {@render filesPanel()}
+    </div>
+
+  <!-- Commit tab -->
+  {:else if activeTab === 'commit' && commit}
+    {@const c = commit}
+    <div class="commit-tab-content">
+      {@render commitInfo(c)}
+    </div>
+
+  <!-- Changes tab -->
+  {:else if activeTab === 'changes'}
+    <div class="changes-tab-content">
+      {@render filesPanel()}
+      {@render resizeHandle()}
 
       {#if selectedIsNestedRepo}
         <div class="diff-wrapper">
@@ -1299,6 +1344,12 @@
     border-bottom-color: var(--vscode-focusBorder, #007fd4);
   }
 
+  /* The combined layout's one view: a title, not a tab to switch. */
+  .top-title {
+    padding: 8px 16px;
+    color: var(--text-primary);
+  }
+
   .tab-count {
     opacity: 0.6;
     font-weight: normal;
@@ -1309,13 +1360,13 @@
   .commit-tab-content {
     flex: 1;
     overflow-y: auto;
-    padding: 16px 20px;
+    padding: 10px 14px;
   }
 
   .info-section {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 8px;
   }
 
   .info-columns {
@@ -1333,7 +1384,7 @@
     font-weight: 700;
     letter-spacing: 0.05em;
     color: var(--text-secondary);
-    margin-bottom: 8px;
+    margin-bottom: 4px;
     opacity: 0.8;
     text-transform: uppercase;
   }
@@ -1341,12 +1392,12 @@
   .person-info {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
+    gap: 8px;
   }
 
   .avatar-lg {
-    width: 3.2em;
-    height: 3.2em;
+    width: 2.4em;
+    height: 2.4em;
     border-radius: 50%;
     flex-shrink: 0;
     border: 1px solid var(--border-color);
@@ -1357,12 +1408,11 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    height: 3.2em;
+    height: 2.4em;
   }
 
   .person-name {
     font-weight: 600;
-    font-size: 1.1em;
     line-height: 1.2;
     display: flex;
     align-items: center;
@@ -1382,7 +1432,7 @@
   .person-date {
     font-size: 0.85em;
     color: var(--text-secondary);
-    margin-top: 4px;
+    margin-top: 2px;
     opacity: 0.8;
   }
 
@@ -1390,9 +1440,8 @@
   .meta-rows {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 4px 5px; /* Added slight horizontal padding for alignment */
-    margin-bottom: 8px;
+    gap: 4px;
+    padding: 0 5px; /* slight horizontal padding for alignment */
   }
 
   .meta-row {
@@ -1502,8 +1551,8 @@
   .message-section {
     margin-top: 8px;
     background: rgba(128, 128, 128, 0.05);
-    padding: 16px;
-    border-radius: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
     border: 1px solid rgba(128, 128, 128, 0.1);
   }
 
@@ -1514,22 +1563,22 @@
 
   .message-subject {
     font-weight: 700;
-    font-size: 1.15em;
+    font-size: 1.05em;
     line-height: 1.4;
   }
 
   .message-body {
     color: var(--text-primary);
     white-space: pre-wrap;
-    line-height: 1.6;
-    margin-top: 10px;
+    line-height: 1.5;
+    margin-top: 6px;
     font-family: var(--vscode-editor-font-family, monospace);
   }
 
   .message-view-toggle {
     display: flex;
     gap: 2px;
-    margin-bottom: 14px;
+    margin-bottom: 8px;
   }
   .message-view-toggle button {
     padding: 2px 8px;
@@ -1557,6 +1606,17 @@
     overflow: hidden;
   }
 
+  .combined-content {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .combined-info {
+    min-width: 0;
+  }
+
   .files-panel {
     flex-shrink: 0;
     display: flex;
@@ -1580,6 +1640,10 @@
     font-weight: 600;
     text-transform: uppercase;
     color: var(--text-secondary);
+  }
+
+  .files-header-label .tab-count {
+    margin-left: 5px;
   }
 
   .files-header-btn {
@@ -1607,6 +1671,12 @@
     background: transparent;
     border-right: 1px solid var(--border-color);
     transition: background 0.15s;
+  }
+
+  /* Combined layout: the handle sits on the files panel's left edge. */
+  .resize-handle.handle-left {
+    border-right: none;
+    border-left: 1px solid var(--border-color);
   }
 
   .resize-handle:hover,

@@ -41,6 +41,9 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setCommitDetailsDefaultTab':
       uiStore.commitDetailsDefaultTab = msg.payload.tab;
       return true;
+    case 'setCommitDetailsLayout':
+      uiStore.commitDetailsLayout = msg.payload.layout;
+      return true;
     case 'setShowReflogCommits':
       uiStore.showReflogCommits = msg.payload.enabled;
       return true;
