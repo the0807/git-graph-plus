@@ -4,6 +4,7 @@ import { buildFullGraph } from '../../git/git-graph-builder';
 import { expandableMerges } from '../../git/commit-filter';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
 import { localAvatar } from '../../services/local-avatar';
+import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 
 /** The graph view: loading the log, folding and filtering it, search, reflog, stats, repo switching. */
@@ -76,7 +77,7 @@ export const logHandlers = {
       ctx.gitService.stashList(),
     ]);
     if (!found) {
-      ctx.post({ type: 'error', payload: { message: `Commit not found: ${message.payload.hash}` } });
+      ctx.post({ type: 'error', payload: { message: t('commitNotFound', message.payload.hash) } });
       return;
     }
     // A stash isn't reachable from its own ancestry walk the way the graph

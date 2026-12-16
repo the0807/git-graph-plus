@@ -81,6 +81,7 @@
   "tagPushed": "已 push 标签 '{0}'",
   "allTagsPushed": "已 push 所有标签",
   "worktreesPruned": "已清理失效的 worktree",
+  "commitNotFound": "找不到 commit：{0}",
   "backgroundTaskFailed": "部分信息加载失败，视图可能不完整。详情请查看 Git Graph+ 输出。",
   "noWorkspaceFolder": "Git Graph+: 未打开工作区文件夹。"
 }
