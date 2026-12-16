@@ -2176,6 +2176,9 @@ export class GitService {
       `--format=${GitService.BASE_LOG_FORMAT}`,
       '--decorate=full',
       ...GitService.HISTORY_REFS,
+      // Keep the file's history from before a rename, as `git log --follow`
+      // does; the search takes a single path, which --follow requires.
+      '--follow',
       `--max-count=${limit}`,
       '--',
       filePath,

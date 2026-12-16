@@ -69,6 +69,17 @@ describe('GitService integration — search & stats', () => {
       expect(results.find(c => c.subject === 'unrelated')).toBeUndefined();
     });
 
+    it('follows the file across a rename', async () => {
+      const created = commit(repo.path, 'create old', { 'old.txt': 'a\nb\nc\nd\n' });
+      runGit(repo.path, ['mv', 'old.txt', 'new.txt']);
+      commit(repo.path, 'rename');
+      commit(repo.path, 'edit new', { 'new.txt': 'a\nb\nc\nd\ne\n' });
+
+      const results = await svc.searchByFile('new.txt');
+      expect(results.map(c => c.subject)).toEqual(['edit new', 'rename', 'create old']);
+      expect(results[2].hash).toBe(created);
+    });
+
     it('returns empty for an unknown path', async () => {
       commit(repo.path, 'init');
       const results = await svc.searchByFile('does-not-exist.txt');
