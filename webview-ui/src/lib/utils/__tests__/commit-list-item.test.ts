@@ -30,7 +30,7 @@ function data(): CommitGraphData {
 describe('toCommitListItem', () => {
   it('takes the author\'s name and date for the row', () => {
     expect(toCommitListItem(data().commits[0])).toEqual({
-      hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', date: '2026-03-04T10:00:00Z',
+      hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', authorEmail: 'k@x.com', date: '2026-03-04T10:00:00Z',
     });
   });
 });
@@ -39,7 +39,7 @@ describe('commitListItem', () => {
   beforeEach(() => { commitStore.setData(data()); });
 
   it('builds the row for a loaded commit by full or abbreviated hash', () => {
-    const expected = { hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', date: '2026-03-04T10:00:00Z' };
+    const expected = { hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', authorEmail: 'k@x.com', date: '2026-03-04T10:00:00Z' };
     expect(commitListItem(FULL)).toEqual(expected);
     expect(commitListItem('abcdef1')).toEqual(expected);
   });

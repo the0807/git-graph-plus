@@ -9,6 +9,7 @@ export function toCommitListItem(commit: Commit): CommitListItem {
     abbreviatedHash: commit.abbreviatedHash,
     subject: commit.subject,
     author: commit.author.name,
+    authorEmail: commit.author.email,
     date: commit.author.date,
   };
 }

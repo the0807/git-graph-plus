@@ -7,6 +7,7 @@
     abbreviatedHash: string;
     subject: string;
     author?: string;
+    authorEmail?: string;
     /** Author date (ISO string); shown per the user's date settings. */
     date?: string;
   }
@@ -33,7 +34,7 @@
     <li class="commit-list-row">
       <span class="commit-list-hash" use:tooltip={c.hash}>{c.abbreviatedHash}</span>
       <span class="commit-list-subject" use:tooltip={c.subject}>{c.subject}</span>
-      <CommitMeta author={c.author} date={c.date} />
+      <CommitMeta author={c.author} authorEmail={c.authorEmail} date={c.date} />
     </li>
   {/each}
 </ul>

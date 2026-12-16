@@ -14,3 +14,8 @@ export function githubLoginFromEmail(email: string): string | null {
 export function displayName(name: string, email: string): string {
   return githubLoginFromEmail(email) ?? name;
 }
+
+/** The hover text for a person: "name <email>", or just the name without an email. */
+export function personTooltip(name: string, email: string): string {
+  return email ? `${displayName(name, email)} <${email}>` : name;
+}

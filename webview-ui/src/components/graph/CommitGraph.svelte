@@ -9,7 +9,7 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
-  import { displayName } from '../../lib/utils/github-login';
+  import { displayName, personTooltip } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
@@ -960,7 +960,7 @@
     {#snippet metaCells(commit: typeof displayCommits[0])}
       <div class="col-author">
         {#if commit.hash !== 'UNCOMMITTED'}
-          <span class="author-id" use:tooltip={commit.author.email ? `${displayName(commit.author.name, commit.author.email)} <${commit.author.email}>` : commit.author.name}>
+          <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
             {#if avatarStore.enabled}
               <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
             {/if}

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import CommitList from '../CommitList.svelte';
 import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
@@ -23,6 +23,21 @@ describe('CommitList', () => {
     expect(label.tagName).toBe('DIV');
     expect(label.textContent).toBe('Commits to push');
     expect(label.nextElementSibling?.classList.contains('commit-list')).toBe(true);
+  });
+
+  it('shows the author\'s email on hover, like the graph', () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(CommitList, { commits: [{ hash: 'a1', abbreviatedHash: 'a1', subject: 's', author: 'Alice', authorEmail: 'alice@example.com' }] });
+      const author = container.querySelector('.commit-meta-author')!;
+      expect(author.textContent).toBe('Alice');
+      author.dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10, bubbles: true }));
+      vi.advanceTimersByTime(500);
+      expect(document.body.querySelector('.vsg-tooltip')?.textContent).toBe('Alice <alice@example.com>');
+    } finally {
+      vi.useRealTimers();
+      document.body.innerHTML = '';
+    }
   });
 
   it('shows no label without one', () => {

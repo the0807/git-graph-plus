@@ -32,6 +32,7 @@
     subject: string;
     body: string;
     author?: string;
+    authorEmail?: string;
     /** Author date (ISO string). */
     date?: string;
     newMessage?: string;
@@ -224,6 +225,7 @@
         subject: c.subject,
         body: c.body,
         author: c.author?.name,
+        authorEmail: c.author?.email,
         date: c.author?.date,
       }));
       initialOrder = commits.map((c: Commit) => c.hash);
@@ -483,7 +485,7 @@
                 <span class="action-inline-desc">{t(`rebase.action.${todo.action}`)}</span>
               {/if}
             {/if}
-            <CommitMeta author={todo.author} date={todo.date} />
+            <CommitMeta author={todo.author} authorEmail={todo.authorEmail} date={todo.date} />
           </div>
         </div>
       {/each}
