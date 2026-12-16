@@ -1,5 +1,17 @@
 import { commitStore } from '../stores/commits.svelte';
 import type { CommitListItem } from '../../components/common/CommitList.svelte';
+import type { Commit } from '../types';
+
+/** The CommitList row for a commit. */
+export function toCommitListItem(commit: Commit): CommitListItem {
+  return {
+    hash: commit.hash,
+    abbreviatedHash: commit.abbreviatedHash,
+    subject: commit.subject,
+    author: commit.author.name,
+    date: commit.author.date,
+  };
+}
 
 /**
  * The CommitList row for a loaded commit, looked up by full or abbreviated
@@ -11,12 +23,5 @@ export function commitListItem(ref: string): CommitListItem | null {
   const lower = ref.toLowerCase();
   const commit = commitStore.getCommit(lower)
     ?? (lower.length < 40 ? commitStore.commits.find(c => c.hash.startsWith(lower)) : undefined);
-  if (!commit) return null;
-  return {
-    hash: commit.hash,
-    abbreviatedHash: commit.abbreviatedHash,
-    subject: commit.subject,
-    author: commit.author.name,
-    date: commit.author.date,
-  };
+  return commit ? toCommitListItem(commit) : null;
 }

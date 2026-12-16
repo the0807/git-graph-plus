@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toCommitListItem } from '../../lib/utils/commit-list-item';
   import { onHostMessage } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { untrack, onMount } from 'svelte';
@@ -63,9 +64,7 @@
     <span class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCountOne')}</span></span>
   </div>
 
-  <CommitList commits={[...chain].reverse().map(c => ({
-    hash: c.hash, abbreviatedHash: c.abbreviatedHash, subject: c.subject, author: c.author.name, date: c.author.date,
-  }))} />
+  <CommitList commits={[...chain].reverse().map(toCommitListItem)} />
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="squash-message">{t('squash.message')}</label>

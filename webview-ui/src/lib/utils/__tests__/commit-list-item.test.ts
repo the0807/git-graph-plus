@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { commitStore } from '../../stores/commits.svelte';
-import { commitListItem } from '../commit-list-item';
+import { commitListItem, toCommitListItem } from '../commit-list-item';
 import type { Commit, CommitGraphData } from '../../types';
 
 const FULL = 'abcdef1234567890abcdef1234567890abcdef12';
@@ -26,6 +26,14 @@ function data(): CommitGraphData {
     currentLimit: 1000,
   };
 }
+
+describe('toCommitListItem', () => {
+  it('takes the author\'s name and date for the row', () => {
+    expect(toCommitListItem(data().commits[0])).toEqual({
+      hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', date: '2026-03-04T10:00:00Z',
+    });
+  });
+});
 
 describe('commitListItem', () => {
   beforeEach(() => { commitStore.setData(data()); });

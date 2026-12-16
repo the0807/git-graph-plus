@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toCommitListItem } from '../../lib/utils/commit-list-item';
   import { untrack } from 'svelte';
   import CommitList from './CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -53,9 +54,7 @@
     <p class="modal-desc">{t('common.commitsUnavailable')}</p>
   {:else if loaded.commits.length > 0}
     <span class="modal-field-label">{label}</span>
-    <CommitList commits={loaded.commits.map(c => ({
-      hash: c.hash, abbreviatedHash: c.abbreviatedHash, subject: c.subject, author: c.author.name, date: c.author.date,
-    }))} />
+    <CommitList commits={loaded.commits.map(toCommitListItem)} />
     {#if loaded.total > loaded.commits.length}
       <p class="modal-desc">{t('common.moreCommits', { count: String(loaded.total - loaded.commits.length) })}</p>
     {/if}
