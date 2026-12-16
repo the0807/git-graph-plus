@@ -34,8 +34,7 @@ const H = vi.hoisted(() => {
     getRemoteUrl: vi.fn(async () => ''),
     getRemoteWebSourceUrl: vi.fn(async () => ''),
     getReflog: vi.fn(async () => ({ entries: [], hasMore: false })),
-    statsCommitsByAuthor: vi.fn(async () => []),
-    statsCommitsByWeekdayHour: vi.fn(async () => []),
+    stats: vi.fn(async () => ({ byAuthor: [], byWeekdayHour: [] })),
     stashSave: vi.fn(async () => {}),
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
@@ -196,8 +195,7 @@ beforeEach(() => {
   H.git.getRemoteUrl.mockResolvedValue('');
   H.git.getRemoteWebSourceUrl.mockResolvedValue('');
   H.git.getReflog.mockResolvedValue({ entries: [], hasMore: false });
-  H.git.statsCommitsByAuthor.mockResolvedValue([]);
-  H.git.statsCommitsByWeekdayHour.mockResolvedValue([]);
+  H.git.stats.mockResolvedValue({ byAuthor: [], byWeekdayHour: [] });
   H.git.showCommitDiff.mockResolvedValue([]);
   H.git.openExternalDiff.mockResolvedValue(true);
   H.git.fileExistsAtRef.mockResolvedValue(true);
@@ -834,18 +832,14 @@ describe('MainPanel orchestration logic', () => {
     await dispatch({ type: 'getRepoList' });
 
     let resolveOldReflog!: (v: unknown) => void;
-    let resolveOldAuthors!: (v: unknown) => void;
-    let resolveOldHours!: (v: unknown) => void;
+    let resolveOldStats!: (v: unknown) => void;
 
     H.git.getReflog
       .mockImplementationOnce(() => new Promise(r => { resolveOldReflog = r as (v: unknown) => void; }))
       .mockResolvedValue({ entries: [{ hash: 'bbbbbbb2', shortHash: 'bbbbbbb', selector: 'HEAD@{0}', message: 'commit: new', date: '', dangling: false }], hasMore: false });
-    H.git.statsCommitsByAuthor
-      .mockImplementationOnce(() => new Promise(r => { resolveOldAuthors = r as (v: unknown) => void; }))
-      .mockResolvedValue([{ author: 'New', email: 'new@example.com', count: 1 }]);
-    H.git.statsCommitsByWeekdayHour
-      .mockImplementationOnce(() => new Promise(r => { resolveOldHours = r as (v: unknown) => void; }))
-      .mockResolvedValue([{ weekday: 1, hour: 9, count: 1 }]);
+    H.git.stats
+      .mockImplementationOnce(() => new Promise(r => { resolveOldStats = r as (v: unknown) => void; }))
+      .mockResolvedValue({ byAuthor: [{ author: 'New', email: 'new@example.com', count: 1 }], byWeekdayHour: [{ weekday: 1, hour: 9, count: 1 }] });
 
     const pOldReflog = dispatch({ type: 'getReflog', payload: {} });
     const pOldStats = dispatch({ type: 'getStats' });
@@ -855,8 +849,7 @@ describe('MainPanel orchestration logic', () => {
     await dispatch({ type: 'getStats' });
 
     resolveOldReflog({ entries: [{ hash: 'aaaaaaa1', shortHash: 'aaaaaaa', selector: 'HEAD@{0}', message: 'commit: old', date: '', dangling: false }], hasMore: false });
-    resolveOldAuthors([{ author: 'Old', email: 'old@example.com', count: 1 }]);
-    resolveOldHours([{ weekday: 0, hour: 0, count: 1 }]);
+    resolveOldStats({ byAuthor: [{ author: 'Old', email: 'old@example.com', count: 1 }], byWeekdayHour: [{ weekday: 0, hour: 0, count: 1 }] });
     await Promise.all([pOldReflog, pOldStats]);
 
     const reflogs = postedOfType('reflogData');

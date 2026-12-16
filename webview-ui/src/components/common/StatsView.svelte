@@ -8,8 +8,7 @@
   import { t, i18n } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
 
-  interface AuthorStat { author: string; email: string; count: number; }
-  interface HourStat { weekday: number; hour: number; count: number; }
+  import type { AuthorStat, HourStat } from '../../../../src/git/git-stats';
 
   const vscode = getVsCodeApi();
   // Short weekday names in the UI language, Sunday first (index = git's
@@ -44,7 +43,8 @@
         byAuthor = msg.payload.byAuthor;
         byWeekdayHour = msg.payload.byWeekdayHour;
         loading = false;
-      } else if (msg.type === 'repoChanged') {
+      } else if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
+        // A save can't change commits; reloading would walk all history again.
         load();
       }
     }

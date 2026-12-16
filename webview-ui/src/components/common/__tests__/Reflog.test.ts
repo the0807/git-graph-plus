@@ -133,12 +133,21 @@ describe('Reflog — loading & data flow', () => {
     render(Reflog, { active: true });
     deliverReflog([entry()]);
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged' } }));
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'refs' } } }));
     await waitFor(() => {
       expect(globalThis.__postedMessages.some(
         (m) => (m.data as { type?: string }).type === 'getReflog'
       )).toBe(true);
     });
+  });
+
+  it('a working-tree change (a save) does not reload the reflog', async () => {
+    render(Reflog, { active: true });
+    deliverReflog([entry()]);
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
+    await new Promise(r => setTimeout(r, 0));
+    expect(globalThis.__postedMessages).toEqual([]);
   });
 
   it('repo switch resets the selected ref and clears stale entries before reloading', async () => {

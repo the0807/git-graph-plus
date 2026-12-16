@@ -1,5 +1,6 @@
 import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
+import type { RepoStats } from '../git/git-stats';
 
 export interface LinkRule {
   pattern: string;
@@ -163,7 +164,7 @@ export type ExtensionMessage =
   | { type: 'bisectResult'; payload: { message: string } }
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
   | { type: 'bisectState'; payload: { message: string | null } }
-  | { type: 'statsData'; payload: { byAuthor: Array<{ author: string; email: string; count: number }>; byWeekdayHour: Array<{ weekday: number; hour: number; count: number }> } }
+  | { type: 'statsData'; payload: RepoStats }
   | { type: 'lsTreeData'; payload: { ref: string; path?: string; entries: Array<{ mode: string; type: 'blob' | 'tree'; hash: string; name: string }> } }
   | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }
   | { type: 'lfsData'; payload: { files: Array<{ oid: string; path: string }>; locks: Array<{ path: string; owner: string; id: string }> } }

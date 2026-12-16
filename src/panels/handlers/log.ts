@@ -181,15 +181,9 @@ export const logHandlers = {
   // --- Statistics ---
   getStats: async (ctx) => {
     const seq = ctx.sequences.stats.issue();
-    const [byAuthor, byWeekdayHour] = await Promise.all([
-      ctx.gitService.statsCommitsByAuthor(),
-      ctx.gitService.statsCommitsByWeekdayHour(),
-    ]);
+    const stats = await ctx.gitService.stats();
     if (!ctx.sequences.stats.isCurrent(seq)) return;
-    ctx.post({
-      type: 'statsData',
-      payload: { byAuthor, byWeekdayHour },
-    });
+    ctx.post({ type: 'statsData', payload: stats });
   },
 
   // --- Avatar (cached in the extension host; see AvatarCache) ---

@@ -171,7 +171,8 @@
         hasMore = msg.payload.hasMore;
         loading = false;
         loadingMore = false;
-      } else if (msg.type === 'repoChanged') {
+      } else if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
+        // A save doesn't touch the reflog.
         if (active) {
           if (msg.payload?.what === 'repo') reloadForRepoSwitch();
           else load();

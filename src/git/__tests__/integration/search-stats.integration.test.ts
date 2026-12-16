@@ -79,13 +79,13 @@ describe('GitService integration — search & stats', () => {
     });
   });
 
-  describe('statsCommitsByAuthor', () => {
+  describe('stats: by author', () => {
     it('aggregates commit counts by author', async () => {
       runGit(repo.path, ['commit', '--allow-empty', '-m', '1', '--author=Alice <a@x.com>']);
       runGit(repo.path, ['commit', '--allow-empty', '-m', '2', '--author=Alice <a@x.com>']);
       runGit(repo.path, ['commit', '--allow-empty', '-m', '3', '--author=Bob <b@x.com>']);
 
-      const stats = await svc.statsCommitsByAuthor();
+      const stats = (await svc.stats()).byAuthor;
       const alice = stats.find(s => s.author === 'Alice');
       const bob = stats.find(s => s.author === 'Bob');
       expect(alice?.count).toBe(2);
@@ -95,20 +95,20 @@ describe('GitService integration — search & stats', () => {
 
     it('counts authors deterministically across multiple commits', async () => {
       runGit(repo.path, ['commit', '--allow-empty', '-m', 'solo', '--author=Charlie <c@x.com>']);
-      const stats = await svc.statsCommitsByAuthor();
+      const stats = (await svc.stats()).byAuthor;
       expect(stats.length).toBe(1);
       expect(stats[0].author).toBe('Charlie');
       expect(stats[0].count).toBe(1);
     });
   });
 
-  describe('statsCommitsByWeekdayHour', () => {
+  describe('stats: by weekday and hour', () => {
     it('returns weekday/hour buckets with counts', async () => {
       commit(repo.path, 'one');
       commit(repo.path, 'two');
       commit(repo.path, 'three');
 
-      const buckets = await svc.statsCommitsByWeekdayHour();
+      const buckets = (await svc.stats()).byWeekdayHour;
       // Three commits, all at the same fixed time from NOISY_ENV_OVERRIDES,
       // should land in a single bucket with count 3.
       expect(buckets.length).toBe(1);

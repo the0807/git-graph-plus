@@ -81,6 +81,17 @@ describe('StatsView', () => {
       )).toBe(true);
     });
   });
+
+  it('a working-tree change (a save) keeps the stats instead of walking history again', async () => {
+    const { container } = render(StatsView);
+    deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
+    await waitFor(() => expect(container.textContent).toContain('Kept'));
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
+    await new Promise(r => setTimeout(r, 0));
+    expect(globalThis.__postedMessages).toEqual([]);
+    expect(container.textContent).toContain('Kept');
+  });
 });
 
 describe('StatsView localization and layout', () => {
