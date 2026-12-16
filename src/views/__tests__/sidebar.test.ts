@@ -78,6 +78,22 @@ describe('Sidebar', () => {
     expect(H.providers.every(p => p.setGitService.mock.calls[0][0] === other)).toBe(true);
   });
 
+  // Each provider used to refresh itself on setGitService, and the caller then
+  // scheduled another refresh on top, hidden views included.
+  it('setRepo refreshes the visible views once, after the debounce', async () => {
+    vi.useFakeTimers();
+    try {
+      const sidebar = new Sidebar(svc, '/repo');
+      H.views[2].visible = false;
+      sidebar.setRepo({} as GitService, '/other');
+      expect(H.providers.every(p => p.refresh.mock.calls.length === 0)).toBe(true);
+      await vi.runAllTimersAsync();
+      expect(H.providers.map(p => p.refresh.mock.calls.length)).toEqual([1, 1, 0, 1, 1]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refreshes visible views now and a hidden one when it is shown', async () => {
     const sidebar = new Sidebar(svc, '/repo');
     H.views[2].visible = false;

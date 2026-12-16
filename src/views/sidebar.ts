@@ -67,11 +67,13 @@ export class Sidebar implements vscode.Disposable {
     this.setDescription(repoPath);
   }
 
-  /** Point every view at another repo. */
+  /** Point every view at another repo, and refresh them once (visible views
+   *  now, hidden ones when shown). */
   setRepo(gitService: GitService, repoPath: string): void {
     this.repoPath = repoPath;
     for (const { provider } of this.views) provider.setGitService(gitService);
     this.setDescription(repoPath);
+    this.scheduleRefresh();
   }
 
   /** Load every view's data up front, so the first expand is instant. */

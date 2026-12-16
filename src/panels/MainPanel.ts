@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { readFile, access } from 'fs/promises';
+import { readFile, access, stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, transportFromRemoteUrl } from '../git/git-error-formatter';
@@ -238,7 +238,16 @@ export class MainPanel {
     return resolveCommitLinkRules(custom, autoDetect, remoteUrl, forgeHosts);
   }
 
+  /** mtime of the git config the posted link rules were read from. */
+  private linkRulesConfigMtime: number | null = null;
+
+  private configMtime(): Promise<number | null> {
+    const { commonDir } = resolveGitDirs(this.repoPath);
+    return stat(path.join(commonDir, 'config')).then(s => s.mtimeMs, () => null);
+  }
+
   private async postCommitLinkRules(): Promise<void> {
+    this.linkRulesConfigMtime = await this.configMtime();
     const rules = await this.getCommitLinkRules();
     this.post({ type: 'setCommitLinkRules', payload: { rules } });
   }
@@ -264,19 +273,14 @@ export class MainPanel {
         if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) {
           this.fileWatcher.enabled = readAutoRefresh();
         }
-        if (e.affectsConfiguration('gitGraphPlus.graphSortOrder')) {
-          runInBackground(this.refreshAll(), 'refresh');
-        }
         if (e.affectsConfiguration('gitGraphPlus.locale')) {
           this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } });
         }
         for (const setting of changedWebviewSettings(key => e.affectsConfiguration(key))) {
           this.post(setting.message());
         }
-        if (e.affectsConfiguration('gitGraphPlus.showReflogCommits')) {
-          runInBackground(this.refreshAll(), 'refresh');
-        }
-        if (e.affectsConfiguration('gitGraphPlus.branchColors')) {
+        // One refresh however many of these changed together (Settings Sync).
+        if (['graphSortOrder', 'showReflogCommits', 'branchColors'].some(key => e.affectsConfiguration(`gitGraphPlus.${key}`))) {
           runInBackground(this.refreshAll(), 'refresh');
         }
         if (
@@ -1135,8 +1139,11 @@ export class MainPanel {
       await this.refreshAll(what === 'status' ? 'status' : 'full');
     }
     // Commit-link rules derive from the remote URL, which a working-tree edit
-    // can't change; only re-derive on ref/config-level changes.
-    if (what !== 'status') runInBackground(this.postCommitLinkRules(), 'commit link rules');
+    // can't change; only re-derive when the config file did (a ref change
+    // such as a commit or fetch leaves it alone, and re-reading it costs a git call).
+    if (what !== 'status' && (await this.configMtime()) !== this.linkRulesConfigMtime) {
+      runInBackground(this.postCommitLinkRules(), 'commit link rules');
+    }
 
     // Skip the conflict + operation state probe (2 git subprocess spawns)
     // when we already know no operation is in progress: nothing in memory

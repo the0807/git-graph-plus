@@ -251,7 +251,6 @@ export function activate(context: vscode.ExtensionContext) {
     // MainPanel.switchRepo() will call onRepoChange → switchToRepo again,
     // but the samePath guard above prevents an infinite loop.
     runInBackground(MainPanel.currentPanel?.switchRepo(newPath), 'repo switch');
-    sidebar.scheduleRefresh();
   }
 
   MainPanel.onSidebarRefresh = sidebar.showPanelData;

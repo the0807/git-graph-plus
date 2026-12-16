@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import { homeDir as getHomeDir } from '../utils/home';
 import type { WorktreeInfo, BranchData } from '../git/types';
-import { runInBackground } from '../utils/background';
 
 export class WorktreesViewProvider implements vscode.TreeDataProvider<WorktreeItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<WorktreeItem | undefined | void>();
@@ -10,10 +9,10 @@ export class WorktreesViewProvider implements vscode.TreeDataProvider<WorktreeIt
 
   constructor(private gitService: GitService) {}
 
+  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
   public setGitService(gitService: GitService): void {
     this.gitService = gitService;
     this.cache = null;
-    runInBackground(this.refresh(), 'sidebar refresh');
   }
 
   private cache: WorktreeItem[] | null = null;

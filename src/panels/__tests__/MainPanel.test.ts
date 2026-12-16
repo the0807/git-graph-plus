@@ -75,6 +75,9 @@ const H = vi.hoisted(() => {
     configScopes: {} as Record<string, { workspaceValue?: unknown; workspaceFolderValue?: unknown }>,
     configUpdate: vi.fn(async (_k: string, _v: unknown, _t: unknown) => {}),
     gitApiRepos: [] as string[],
+    // The panel's file watcher callback and configuration listener.
+    watcherOnChange: null as null | ((what: string) => void),
+    configListener: null as null | ((e: { affectsConfiguration(key: string): boolean }) => void),
   };
 });
 
@@ -119,7 +122,7 @@ vi.mock('vscode', () => {
       }),
       getWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }),
       workspaceFolders: [{ uri: { fsPath: '/repo' } }],
-      onDidChangeConfiguration: () => ({ dispose() {} }),
+      onDidChangeConfiguration: (cb: (e: { affectsConfiguration(key: string): boolean }) => void) => { H.configListener = cb; return { dispose() {} }; },
       fs: { writeFile: vi.fn(async () => {}) },
     },
     commands: { executeCommand: vi.fn() },
@@ -155,7 +158,14 @@ vi.mock('../../git/git-service', async (orig) => {
   const actual = await orig<typeof import('../../git/git-service')>();
   return { ...actual, GitService: vi.fn(() => H.git) };
 });
-vi.mock('../../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
+vi.mock('../../services/file-watcher', () => ({
+  FileWatcher: class {
+    enabled = true;
+    constructor(_repo: string, onChange: (what: string) => void) { H.watcherOnChange = onChange; }
+    suppress() {}
+    dispose() {}
+  },
+}));
 vi.mock('../../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => H.repos), clearCache: vi.fn() } }));
 vi.mock('../../git/vscode-git-bridge', () => ({ triggerVSCodeGitAuth: vi.fn(async () => false), watchBuiltinGitStatus: vi.fn(() => ({ dispose() {} })) }));
 vi.mock('../../services/file-icon-theme', () => ({
@@ -969,6 +979,7 @@ describe('MainPanel orchestration logic', () => {
 
 describe('MainPanel refresh inputs', () => {
   const panel = () => MainPanel.currentPanel as unknown as { refreshAll(): Promise<void>; currentBranchFilter?: string[] };
+  const settle = () => new Promise(r => setTimeout(r, 0));
 
   it('a refresh before the first getLog loads initialCommitCount commits', async () => {
     await panel().refreshAll();
@@ -991,6 +1002,26 @@ describe('MainPanel refresh inputs', () => {
     expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toBeUndefined();
     expect((postedOfType('fullRefresh').at(-1)!.payload as { logData: { branches?: string[] } }).logData.branches).toEqual([]);
     expect(panel().currentBranchFilter).toBeUndefined();
+  });
+
+  it('settings that need a reload refresh once when they change together', async () => {
+    await settle();
+    H.git.log.mockClear();
+    H.configListener!({ affectsConfiguration: key => ['gitGraphPlus.graphSortOrder', 'gitGraphPlus.showReflogCommits', 'gitGraphPlus.branchColors'].includes(key) });
+    await settle();
+    expect(H.git.log).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads commit link rules after a ref change only when the git config changed', async () => {
+    // Let the panel's own first read (on creation) land before counting.
+    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
+    H.git.getRemoteWebSourceUrl.mockClear();
+    H.git.log.mockClear();
+    H.watcherOnChange!('refs');
+    // The refresh runs first; then the config mtime (a real fs.stat) is compared.
+    await vi.waitFor(() => expect(H.git.log).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 50));
+    expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
   });
 
   it('reads the new repo\'s commit link rules on a repo switch', async () => {

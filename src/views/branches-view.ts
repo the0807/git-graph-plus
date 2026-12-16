@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { BranchData, BranchInfo } from '../git/types';
 import { t } from '../utils/l10n';
-import { runInBackground } from '../utils/background';
 
 type BranchTreeItem = BranchFolderItem | BranchLeafItem;
 
@@ -15,10 +14,10 @@ export class BranchesViewProvider implements vscode.TreeDataProvider<BranchTreeI
 
   constructor(private gitService: GitService) {}
 
+  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
   public setGitService(gitService: GitService): void {
     this.gitService = gitService;
     this.cache = null;
-    runInBackground(this.refresh(), 'sidebar refresh');
   }
 
   private fetchId = 0;

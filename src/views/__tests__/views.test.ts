@@ -274,12 +274,15 @@ describe.each(lifecycleCases)('$name provider lifecycle', ({ make, data }) => {
     expect((await p.getChildren()).length).toBeGreaterThan(0);
   });
 
-  it('setGitService swaps the service and refetches', async () => {
+  it('setGitService swaps the service and drops the old repo\'s data, leaving the refresh to the caller', async () => {
     const p = make(mockSvc(data)) as Provider;
     await p.getChildren();
-    p.setGitService(mockSvc(data));
-    await p.prefetch();
+    const next = mockSvc(data);
+    p.setGitService(next);
+    const method = DATA_METHODS.find(m => m in data)!;
+    expect(next[method]).not.toHaveBeenCalled();
     expect((await p.getChildren()).length).toBeGreaterThan(0);
+    expect(next[method]).toHaveBeenCalled();
   });
 
   it('dispose does not throw', () => {

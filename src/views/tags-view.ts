@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { GitService } from '../git/git-service';
 import type { TagInfo, BranchData } from '../git/types';
 import { t } from '../utils/l10n';
-import { runInBackground } from '../utils/background';
 
 export class TagsViewProvider implements vscode.TreeDataProvider<TagItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<TagItem | undefined | void>();
@@ -12,10 +11,10 @@ export class TagsViewProvider implements vscode.TreeDataProvider<TagItem> {
 
   constructor(private gitService: GitService) {}
 
+  /** Point at another repo. The caller schedules the refresh (see Sidebar.setRepo). */
   public setGitService(gitService: GitService): void {
     this.gitService = gitService;
     this.cache = null;
-    runInBackground(this.refresh(), 'sidebar refresh');
   }
 
   private fetchId = 0;
