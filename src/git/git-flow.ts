@@ -162,11 +162,16 @@ export class GitFlow {
     if (!config) return { features: [], releases: [], hotfixes: [] };
     if ('err' in list) throw list.err;
     const { names } = list;
+    // An empty prefix would claim every branch, main and develop included:
+    // such a type lists none rather than the whole repo.
+    const under = (prefix: string) => (prefix
+      ? names.filter(b => b.startsWith(prefix) && b !== config.productionBranch && b !== config.developBranch)
+      : []);
 
     return {
-      features: names.filter(b => b.startsWith(config.featurePrefix)),
-      releases: names.filter(b => b.startsWith(config.releasePrefix)),
-      hotfixes: names.filter(b => b.startsWith(config.hotfixPrefix)),
+      features: under(config.featurePrefix),
+      releases: under(config.releasePrefix),
+      hotfixes: under(config.hotfixPrefix),
     };
   }
 

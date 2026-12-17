@@ -97,6 +97,18 @@ describe('GitService git-flow', () => {
       expect(calls.filter(c => c[0] === 'config')).toHaveLength(1);
     });
 
+    it('getFlowBranches lists no branches for a type with an empty prefix', async () => {
+      mockExec(service, async (args) => (args.join(' ') === FLOW_CONFIG_READ
+        ? flowConfig({
+          'gitflow.branch.master': 'main', 'gitflow.branch.develop': 'develop',
+          'gitflow.prefix.feature': '', 'gitflow.prefix.release': 'release/', 'gitflow.prefix.hotfix': 'hotfix/',
+        })
+        : ''));
+      (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () =>
+        ['main', 'develop', 'release/1.0', 'topic'].map(n => branch(n));
+      expect(await service.getFlowBranches()).toEqual({ features: [], releases: ['release/1.0'], hotfixes: [] });
+    });
+
     it('flowStatus: not initialized when a required key is missing', async () => {
       mockExec(service, async (args) => (args.join(' ') === FLOW_CONFIG_READ
         ? flowConfig({ 'gitflow.branch.master': 'main', 'gitflow.prefix.feature': 'feature/' })
