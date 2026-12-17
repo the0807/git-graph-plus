@@ -62,7 +62,11 @@
   // The target pill as text around a ref path, so a long path is shortened
   // from the front ("new (…/v1.5)") while "new (" / " (upstream)" stay whole.
   function targetParts(remote: string): { pre: string; path: string; post: string } {
-    if (hasUpstream && remote === upstreamRemote && !upstreamRenamed) return { pre: '', path: upstream, post: ` (${t('push.upstreamTag')})` };
+    // The tag tells the tracked branch apart from the other remotes' ones,
+    // so with a single remote there is nothing to tell apart.
+    if (hasUpstream && remote === upstreamRemote && !upstreamRenamed) {
+      return { pre: '', path: upstream, post: remotes.length > 1 ? ` (${t('push.upstreamTag')})` : '' };
+    }
     const target = `${remote}/${branchName}`;
     if (remoteBranches.includes(target)) return { pre: '', path: target, post: '' };
     const [pre, post = ''] = t('push.new', { target: '\u0000' }).split('\u0000');

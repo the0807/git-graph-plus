@@ -302,3 +302,17 @@ describe('PushModal — commits to push', () => {
     expect(rangeRequests().at(-1)).toEqual({ kind: 'notOnRemote', remote: 'gitlab', to: 'HEAD' });
   });
 });
+
+describe('PushModal — upstream tag', () => {
+  const targetText = (c: HTMLElement) => c.querySelector('.modal-pill--target')!.textContent!.trim();
+
+  it('leaves the tag off with a single remote, where the upstream is the only choice', () => {
+    const { container } = render(PushModal, baseProps);
+    expect(targetText(container)).toBe('origin/main');
+  });
+
+  it('marks the tracked branch when other remotes could be picked', () => {
+    const { container } = render(PushModal, { ...baseProps, remotes: [{ name: 'origin' }, { name: 'fork' }] });
+    expect(targetText(container)).toBe('origin/main (upstream)');
+  });
+});
