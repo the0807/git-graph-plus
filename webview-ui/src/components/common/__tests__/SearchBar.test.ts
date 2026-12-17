@@ -344,7 +344,7 @@ describe('SearchBar — branch filter', () => {
   it('typing in the branch search input narrows the list', async () => {
     const { container } = render(SearchBar, { ...baseProps, branches });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
-    const search = container.querySelector<HTMLInputElement>('.branch-search-input')!;
+    const search = container.querySelector<HTMLInputElement>('.branch-search-wrap .menu-search-input')!;
     await fireEvent.input(search, { target: { value: 'feat' } });
     const items = Array.from(container.querySelectorAll('.dd-item')).map(el => el.textContent?.trim());
     expect(items.some(t => t?.includes('feature/login'))).toBe(true);

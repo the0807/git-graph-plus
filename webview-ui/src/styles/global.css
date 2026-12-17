@@ -438,3 +438,21 @@ body.vscode-high-contrast .ref-badge {
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 0.92em;
 }
+
+/* The filter field at the top of a dropdown (repositories, branches). */
+.menu-search-input {
+  width: 100%;
+  background: var(--input-bg, transparent);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: inherit;
+  font-family: inherit;
+  padding: 3px 6px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.menu-search-input:focus {
+  border-color: var(--vscode-focusBorder, #007fd4);
+}

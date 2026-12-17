@@ -234,7 +234,7 @@
           {#if showRepoFilter}
             <div class="repo-filter-wrap">
               <input
-                class="repo-filter-input"
+                class="menu-search-input"
                 type="text"
                 bind:value={repoQuery}
                 oninput={onRepoFilterInput}
@@ -525,7 +525,6 @@
   </div>
 </div>
 
-
 <style>
   .toolbar {
     display: flex;
@@ -595,7 +594,6 @@
     transform: translateY(1px);
   }
 
-
   .repo-dropdown {
     position: absolute;
     top: calc(100% + 4px);
@@ -629,23 +627,6 @@
     margin-bottom: 4px;
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
-  }
-
-  .repo-filter-input {
-    width: 100%;
-    background: var(--input-bg, transparent);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    color: var(--text-primary);
-    font-size: inherit;
-    font-family: inherit;
-    padding: 3px 6px;
-    outline: none;
-    box-sizing: border-box;
-  }
-
-  .repo-filter-input:focus {
-    border-color: var(--vscode-focusBorder, #007fd4);
   }
 
   .repo-dropdown-empty {
@@ -853,13 +834,11 @@
     border-bottom-left-radius: 0;
   }
 
-
   .flow-chevron {
     font-size: 10px;
     margin-left: -2px;
     opacity: 0.7;
   }
-
 
   .flow-dropdown {
     position: absolute;

@@ -375,7 +375,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
-    expect(container.querySelector('.repo-filter-input')).toBeNull();
+    expect(container.querySelector('.repo-filter-wrap .menu-search-input')).toBeNull();
   });
 
   it('shows a focused filter input for a long repo list', async () => {
@@ -383,7 +383,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
-    const input = container.querySelector<HTMLInputElement>('.repo-filter-input');
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input');
     expect(input).not.toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
@@ -393,7 +393,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
-    const input = container.querySelector<HTMLInputElement>('.repo-filter-input')!;
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input')!;
     await fireEvent.input(input, { target: { value: 'REPO-1' } });
     expect(itemNames(container)).toEqual(
       Array.from({ length: 10 }, (_, i) => `repo-1${i}`)
@@ -405,7 +405,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
-    const input = container.querySelector<HTMLInputElement>('.repo-filter-input')!;
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input')!;
     await fireEvent.input(input, { target: { value: 'zzz' } });
     expect(itemNames(container)).toEqual([]);
     expect(container.querySelector('.repo-dropdown-empty')).not.toBeNull();
@@ -416,7 +416,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
-    const input = container.querySelector<HTMLInputElement>('.repo-filter-input')!;
+    const input = container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input')!;
     await fireEvent.input(input, { target: { value: 'repo-1' } });
     globalThis.__postedMessages = [];
     await fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -432,10 +432,10 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
-    await fireEvent.input(container.querySelector<HTMLInputElement>('.repo-filter-input')!, { target: { value: 'repo-1' } });
+    await fireEvent.input(container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input')!, { target: { value: 'repo-1' } });
     await fireEvent.mouseDown(document.body);
     await openDropdown(container);
-    expect(container.querySelector<HTMLInputElement>('.repo-filter-input')!.value).toBe('');
+    expect(container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input')!.value).toBe('');
     expect(itemNames(container)).toHaveLength(20);
   });
 });

@@ -315,7 +315,7 @@
   <FilterDropdown bind:open={branchFilterOpen} icon="codicon-git-branch" label={t('search.branchFilter')} active={branchFilterActive} count={branchFilter.length} tooltip={t('search.branchFilterTooltip')} tall>
     <div class="branch-search-wrap">
       <input
-        class="branch-search-input"
+        class="menu-search-input"
         type="text"
         bind:value={branchQuery}
         placeholder={t('search.filterBranches')}
@@ -531,23 +531,6 @@
   .branch-search-wrap {
     padding: 6px 8px 4px;
     border-bottom: 1px solid var(--border-color);
-  }
-
-  .branch-search-input {
-    width: 100%;
-    background: var(--input-bg, transparent);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    color: var(--text-primary);
-    font-size: inherit;
-    font-family: inherit;
-    padding: 3px 6px;
-    outline: none;
-    box-sizing: border-box;
-  }
-
-  .branch-search-input:focus {
-    border-color: var(--vscode-focusBorder, #007fd4);
   }
 
   .dd-section-header {
