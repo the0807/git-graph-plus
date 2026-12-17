@@ -323,53 +323,19 @@ class ModalStore {
     map[source]?.();
   }
 
-  /** Close every open modal. */
+  /** Close every open modal: each of MODAL_KEYS through its own close
+   *  method (a key without one doesn't compile), the drag choice, and a
+   *  rebase waiting on a checkout. */
   closeAll() {
-    this.closeDeleteBranch();
-    this.closeDeleteTag();
-    this.closeCreateBranch();
-    this.closeCreateTag();
-    this.closeMerge();
-    this.closeCheckoutRemote();
-    this.closeRenameBranch();
-    this.closeDeleteRemoteBranch();
-    this.closeRemoveWorktree();
-    this.closeStashApply();
-    this.closeStashSave();
-    this.closeStashRestore();
-    this.closeAmend();
-    this.closeSetUpstream();
-    this.closeFetch();
-    this.closePull();
-    this.closePush();
-    this.closeFlowInit();
-    this.closeFlowStart();
-    this.closeFlowFinish();
-    this.closePushTag();
-    this.closeManageRemotes();
-    this.closeUserDetails();
+    for (const key of ModalStore.MODAL_KEYS) {
+      const close = `close${key.charAt(0).toUpperCase()}${key.slice(1)}` as `close${Capitalize<ModalKey>}`;
+      this[close]();
+    }
     this.closeDragAction();
-    this.closeStashDrop();
-    this.closeStashBranch();
-    this.closeDeleteRemoteTag();
-    this.closeAddWorktree();
-    this.closeTagDetails();
-    this.closeInteractiveRebase();
-    this.closeRebaseTarget();
     this.rebaseAfterCheckout = null;
-    this.closeReset();
-    this.closeRebase();
-    this.closeCherryPick();
-    this.closeRevert();
-    this.closeAutosquash();
-    this.closeSquash();
-    this.closeCheckoutCommit();
-    this.closeFastForward();
-    this.closeWorktreeBlocked();
-    this.closeAbortConfirm();
-    this.closeAddRemote();
-    this.closeNoRemotesError();
   }
 }
 
 export const modalStore = new ModalStore();
+
+type ModalKey = typeof ModalStore['MODAL_KEYS'][number];
