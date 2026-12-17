@@ -277,9 +277,22 @@ export const branchesHandlers = {
   },
 
   createTag: async (ctx, message) => {
-    await ctx.gitService.createTag(message.payload.name, message.payload.ref, message.payload.message);
+    const { name } = message.payload;
+    await ctx.gitService.createTag(name, message.payload.ref, message.payload.message);
+    // Optional follow-up, run here so it starts only once the tag exists (two
+    // messages would run concurrently). Non-fatal: the tag is already created.
+    let pushed = false;
+    if (message.payload.push) {
+      try {
+        await ctx.gitService.pushTagToAllRemotes(name);
+        pushed = true;
+      } catch (err) {
+        ctx.post({ type: 'error', payload: { message: t('pushTagAfterCreateFailed', name, errorMessageOf(err)) } });
+      }
+    }
     ctx.postOperationComplete('createTag');
-    void vscode.window.showInformationMessage(t('tagCreated', message.payload.name));
+    void vscode.window.showInformationMessage(t('tagCreated', name));
+    if (pushed) void vscode.window.showInformationMessage(t('tagPushed', name));
     await ctx.refreshAll();
   },
 

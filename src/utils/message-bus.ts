@@ -98,7 +98,7 @@ export type WebviewMessage =
   | { type: 'runClassicRebase'; payload: { base: string | null } }
   | { type: 'getRebaseCommits'; payload: { base: string | null; requestId: string } }
   | { type: 'reset'; payload: { ref: string; mode: ResetMode } }
-  | { type: 'push'; payload: { remote?: string; branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string } }
+  | { type: 'push'; payload: { remote?: string; branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string; /** Then push all tags to this remote. */ allTagsTo?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean } }
   | { type: 'stashSave'; payload: { message?: string; includeUntracked?: boolean; keepIndex?: boolean } }
@@ -127,7 +127,7 @@ export type WebviewMessage =
   | { type: 'worktreeAdd'; payload: { path: string; branch?: string; newBranch?: string } }
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
   | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string; forceDeleteBranch?: boolean } }
-  | { type: 'createTag'; payload: { name: string; ref?: string; message?: string } }
+  | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag to every remote. */ push?: boolean } }
   | { type: 'deleteTag'; payload: { name: string } }
   | { type: 'getActivityLog' }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }

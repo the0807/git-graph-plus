@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { errorMessageOf } from '../../utils/error-message';
 import { openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
@@ -39,8 +40,20 @@ export const remotesHandlers = {
     } else {
       await ctx.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
     }
+    // The tags go only after the branch did: a failed push stops here. A
+    // failure of this follow-up is non-fatal, as the branch is pushed.
+    let tagsPushed = false;
+    if (message.payload.allTagsTo) {
+      try {
+        await ctx.gitService.pushAllTags(message.payload.allTagsTo);
+        tagsPushed = true;
+      } catch (err) {
+        ctx.post({ type: 'error', payload: { message: t('pushTagsAfterPushFailed', errorMessageOf(err)) } });
+      }
+    }
     ctx.postOperationComplete('push');
     void vscode.window.showInformationMessage(t('pushed'));
+    if (tagsPushed) void vscode.window.showInformationMessage(t('allTagsPushed'));
     await ctx.refreshAll();
   },
 

@@ -9,6 +9,23 @@ import { setLogSink } from '../../../utils/log';
 const { h, send, gitReturns } = useHandlerHarness();
 
 describe('branches handlers', () => {
+  it('createTag with push pushes the tag only once it exists', async () => {
+    const order: string[] = [];
+    gitReturns('createTag').mockImplementationOnce(async () => { order.push('create'); });
+    gitReturns('pushTagToAllRemotes').mockImplementationOnce(async () => { order.push('push'); });
+    await send({ type: 'createTag', payload: { name: 'v1', push: true } });
+    expect(order).toEqual(['create', 'push']);
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('createTag');
+  });
+
+  it('createTag still completes when only its push fails, and reports the push', async () => {
+    (h.gitProxy as Record<string, Mock>).pushTagToAllRemotes.mockRejectedValueOnce(new Error('denied'));
+    await send({ type: 'createTag', payload: { name: 'v1', push: true } });
+    expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('createTag');
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+  });
+
   it('getCommitRange answers the request, with an empty list when git fails', async () => {
     const range = { kind: 'between', from: 'HEAD', to: 'topic' } as const;
     gitReturns('commitRange', { commits: [], total: 4 });

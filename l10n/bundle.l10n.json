@@ -11,6 +11,8 @@
   "stashPopAfterFastForwardFailed": "Fast-forward succeeded, but failed to restore stashed changes. Use 'git stash pop' manually.",
   "branchCreated": "Branch '{0}' created",
   "publishBranchFailed": "Branch created, but publishing '{0}' failed: {1}",
+  "pushTagAfterCreateFailed": "Tag created, but pushing '{0}' failed: {1}",
+  "pushTagsAfterPushFailed": "Pushed, but pushing the tags failed: {0}",
   "branchCreatedAndCheckedOut": "Switched to new branch '{0}'",
   "branchDeleted": "Branch '{0}' deleted",
   "branchRenamed": "Branch renamed to '{0}'",

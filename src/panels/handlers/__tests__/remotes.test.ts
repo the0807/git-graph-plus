@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, type Mock } from 'vitest';
 
 vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
 
@@ -41,6 +41,29 @@ describe('remotes handlers', () => {
     gitReturns('pushCurrentBranch', { pushed: false, reason: 'ambiguous-remote' });
     await expect(send({ type: 'push', payload: {} })).rejects.toMatchObject({ reason: 'ambiguous-remote' });
     expect(V.showInformationMessage).not.toHaveBeenCalled();
+  });
+
+  it('push with all tags pushes the tags only after the branch went', async () => {
+    const order: string[] = [];
+    gitReturns('push').mockImplementationOnce(async () => { order.push('push'); });
+    gitReturns('pushAllTags').mockImplementationOnce(async () => { order.push('tags'); });
+    await send({ type: 'push', payload: { remote: 'origin', branch: 'main', allTagsTo: 'origin' } });
+    expect(order).toEqual(['push', 'tags']);
+    expect(h.git.pushAllTags).toHaveBeenCalledWith('origin');
+    expect(V.showInformationMessage).toHaveBeenCalledWith('Pushed all tags');
+  });
+
+  it('push with all tags pushes no tags when the branch push fails', async () => {
+    (h.gitProxy as Record<string, Mock>).push.mockRejectedValueOnce(new Error('rejected'));
+    await expect(send({ type: 'push', payload: { remote: 'origin', branch: 'main', allTagsTo: 'origin' } })).rejects.toThrow('rejected');
+    expect(h.git.pushAllTags).toBeUndefined();
+  });
+
+  it('push still counts as done when only the tags fail, and says so', async () => {
+    (h.gitProxy as Record<string, Mock>).pushAllTags.mockRejectedValueOnce(new Error('tags rejected'));
+    await send({ type: 'push', payload: { remote: 'origin', branch: 'main', allTagsTo: 'origin' } });
+    expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('push');
   });
 
   it('push all tags goes to the chosen remote and confirms', async () => {

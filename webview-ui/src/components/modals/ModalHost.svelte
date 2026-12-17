@@ -154,7 +154,7 @@
     startPoint={modalStore.createTag.ref}
     subject={modalStore.createTag.subject}
     onClose={() => { modalStore.closeCreateTag(); }}
-    onCreate={(name, message, startPoint, push) => { modalStore.closeCreateTag(); vscode.postMessage({ type: 'createTag', payload: { name, ref: startPoint, message: message || undefined } }); if (push) vscode.postMessage({ type: 'pushTag', payload: { name } }); }}
+    onCreate={(name, message, startPoint, push) => { modalStore.closeCreateTag(); vscode.postMessage({ type: 'createTag', payload: { name, ref: startPoint, message: message || undefined, push } }); }}
   />
 {/if}
 
@@ -349,11 +349,12 @@
       const commitArg = modalStore.push.commit?.hash;
       modalStore.closePush();
       uiStore.operating = 'push';
+      // All tags ride on the push message, so the host pushes them only after the branch went.
+      const allTagsTo = allTags ? remote : undefined;
       vscode.postMessage({ type: 'push', payload: commitArg
         // Push up to here: only the remote matters; the backend targets the current branch.
-        ? { commit: commitArg, remote: remoteArg, force }
-        : { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream } });
-      if (allTags) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
+        ? { commit: commitArg, remote: remoteArg, force, allTagsTo }
+        : { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream, allTagsTo } });
     }}
   />
 {/if}

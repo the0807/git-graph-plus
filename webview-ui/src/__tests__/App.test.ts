@@ -6,6 +6,7 @@ import { i18n } from '../lib/i18n/index.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
 import { uiStore, BOTTOM_PANEL_DEFAULT_RATIO } from '../lib/stores/ui.svelte';
+import { defaultsStore } from '../lib/stores/defaults.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
@@ -1187,8 +1188,9 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect((req!.data as { payload: { name: string } }).payload.name).toBe('new-feat');
   });
 
-  it('CreateTagModal — onCreate posts createTag and (optionally) pushTag', async () => {
+  it('CreateTagModal — onCreate posts one createTag carrying the push, so the host pushes after creating', async () => {
     commonBranchState();
+    defaultsStore.current.createTag = { push: true };
     render(App);
     modalStore.openCreateTag('HEAD');
     await waitFor(() => document.querySelector('.modal input.modal-input'));
@@ -1196,9 +1198,10 @@ describe('App — modal action callbacks (exhaustive)', () => {
     await fireEvent.input(input, { target: { value: 'v9' } });
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'createTag'
-    )).toBe(true);
+    const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload?: { push?: boolean } });
+    expect(sent.find(m => m.type === 'createTag')?.payload?.push).toBe(true);
+    expect(sent.some(m => m.type === 'pushTag')).toBe(false);
+    defaultsStore.current.createTag = { push: true };
   });
 
   it('StashSaveModal — onSave posts stashSave', async () => {
