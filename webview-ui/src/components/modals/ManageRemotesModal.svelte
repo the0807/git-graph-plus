@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { newRemoteNameError } from '../../lib/utils/new-remote-name';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -69,7 +70,7 @@
               bind:value={editUrl}
               autofocus
               onkeydown={(e) => {
-                if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); saveEdit(remote); }
+                if (isSubmitEnter(e)) { e.preventDefault(); e.stopPropagation(); saveEdit(remote); }
                 else if (e.key === 'Escape') { e.stopPropagation(); editing = null; }
               }}
             />
@@ -121,7 +122,7 @@
         aria-label={t('addRemote.url')}
         placeholder={t('addRemote.url')}
         bind:value={newUrl}
-        onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } }}
+        onkeydown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); e.stopPropagation(); add(); } }}
       />
     </div>
     {#if nameError}

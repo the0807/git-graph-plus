@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ModalWarning from '../common/ModalWarning.svelte';
@@ -43,7 +44,7 @@
       bind:this={nameInput}
       bind:value={name}
       placeholder={t('createBranch.namePlaceholder')}
-      onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+      onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
   {#if nameError}

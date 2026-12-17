@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -32,7 +33,7 @@
     <label class="modal-field-label" for="rename-branch-input">{t('renameBranch.newName')}</label>
     <!-- svelte-ignore a11y_autofocus -->
     <input id="rename-branch-input" class="modal-input" type="text" bind:value={newName} autofocus
-      onkeydown={(e) => { if (e.key === 'Enter') submit(); }} />
+      onkeydown={(e) => { if (isSubmitEnter(e)) submit(); }} />
   </div>
   {#if refError}
     <ModalWarning text={t(refError)} />

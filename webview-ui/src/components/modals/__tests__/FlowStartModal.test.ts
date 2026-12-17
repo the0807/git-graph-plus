@@ -14,6 +14,17 @@ const baseProps = {
 beforeEach(() => { i18n.setLocale('en'); });
 
 describe('FlowStartModal', () => {
+  it('does not start on the Enter that ends an IME composition', async () => {
+    const onStart = vi.fn();
+    const { container } = render(FlowStartModal, { ...baseProps, onStart });
+    const input = container.querySelector<HTMLInputElement>('.flow-name')!;
+    await fireEvent.input(input, { target: { value: '로그인' } });
+    await fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(onStart).not.toHaveBeenCalled();
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onStart).toHaveBeenCalledWith('로그인');
+  });
+
   it('blocks a name git would refuse as a branch, saying why', async () => {
     const onStart = vi.fn();
     const { container } = render(FlowStartModal, { ...baseProps, onStart });

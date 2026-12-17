@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
   import { onMount } from 'svelte';
@@ -109,7 +110,7 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter') { e.preventDefault(); save(); }
+    if (isSubmitEnter(e)) { e.preventDefault(); save(); }
   }
 
 </script>

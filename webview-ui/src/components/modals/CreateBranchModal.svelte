@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { isCommitHash } from '../../lib/utils/git-ref';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -56,7 +57,7 @@
         type="text"
         bind:value={startPoint}
         placeholder="HEAD"
-        onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+        onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
       />
     </div>
   {/if}
@@ -69,7 +70,7 @@
       bind:this={nameInput}
       bind:value={name}
       placeholder={t('createBranch.namePlaceholder')}
-      onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+      onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
   <div class="modal-form-group">

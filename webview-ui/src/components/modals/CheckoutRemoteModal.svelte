@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import ModalWarning from '../common/ModalWarning.svelte';
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
   import { onMount } from 'svelte';
@@ -43,7 +44,7 @@
       type="text"
       bind:this={nameInput}
       bind:value={localName}
-      onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+      onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
   {#if dirty}

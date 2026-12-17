@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
   import { requestFromHost, type HostRequest, type ResponsePayload } from '../../lib/utils/host-request';
@@ -125,7 +126,7 @@
     },
     { value: 'new', icon: 'codicon-git-branch-create', title: t('worktree.createNewBranch'), flag: '-b', detail: t('worktree.createNewBranchHint') },
   ]);
-  const submitOnEnter = (e: KeyboardEvent) => { if (e.key === 'Enter') handleSubmit(); };
+  const submitOnEnter = (e: KeyboardEvent) => { if (isSubmitEnter(e)) handleSubmit(); };
 </script>
 
 <Modal title={t('worktree.addTitle')} {onClose}>

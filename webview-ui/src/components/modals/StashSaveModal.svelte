@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -23,7 +24,7 @@
     <label class="modal-field-label" for="stash-save-input">{t('stashSave.message')}</label>
     <!-- svelte-ignore a11y_autofocus -->
     <input id="stash-save-input" class="modal-input" type="text" bind:value={message} placeholder={t('stashSave.placeholder')} autofocus
-      onkeydown={(e) => { if (e.key === 'Enter') submit(); }} />
+      onkeydown={(e) => { if (isSubmitEnter(e)) submit(); }} />
   </div>
   <div class="modal-form-group">
     <label class="modal-checkbox">

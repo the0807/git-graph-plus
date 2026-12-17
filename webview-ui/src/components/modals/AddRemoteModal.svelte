@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -47,7 +48,7 @@
       type="text"
       bind:value={url}
       placeholder="https://github.com/..."
-      onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+      onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
   {#if nameError}

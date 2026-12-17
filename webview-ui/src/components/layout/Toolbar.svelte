@@ -2,6 +2,7 @@
   import { onHostMessage } from '../../lib/utils/host-request';
   import { endsOperating } from '../../lib/operating';
   import { openPushFlow } from '../../lib/push-flow';
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -108,7 +109,7 @@
       repoHighlight = (repoHighlight + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
       const el = repoListEl?.querySelectorAll<HTMLElement>('.repo-dropdown-item')[repoHighlight];
       el?.scrollIntoView?.({ block: 'nearest' });
-    } else if (e.key === 'Enter') {
+    } else if (isSubmitEnter(e)) {
       e.preventDefault();
       const repo = filteredRepos[repoHighlight];
       if (repo) pickRepo(repo.path);

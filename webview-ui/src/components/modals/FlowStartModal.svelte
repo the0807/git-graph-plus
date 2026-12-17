@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import type { FlowType } from '../../lib/types';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -51,7 +52,7 @@
         class="flow-name"
         bind:this={nameInput}
         bind:value={name}
-        onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+        onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
         placeholder={t('flow.start.namePlaceholder')}
       />
     </div>
