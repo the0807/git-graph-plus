@@ -19,8 +19,4 @@ export class SequenceGuard {
   invalidate(): void {
     this.current++;
   }
-
-  reset(): void {
-    this.current = 0;
-  }
 }

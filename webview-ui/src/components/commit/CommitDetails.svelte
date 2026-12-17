@@ -309,9 +309,6 @@
         if (msg.payload.hash !== activeHash) return;
         files = msg.payload.files;
         resetMultiCommit();
-        // Compare mode (compareCommits / compareToWorking) sends the file list
-        // only; the compare effect above fetches each opened file's diff.
-        if (msg.payload.diffs) diffs = msg.payload.diffs;
       }
       if (msg.type === 'fileDiffData') {
         if (msg.payload.hash !== activeHash) return;

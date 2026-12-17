@@ -80,19 +80,15 @@ describe('uiStore.setViewMode', () => {
   });
 });
 
-describe('uiStore multi-select mode', () => {
-  const order = ['c4', 'c3', 'c2', 'c1']; // newest → oldest
+const multiOrder = ['c4', 'c3', 'c2', 'c1']; // newest → oldest
+/** Arm multi-select with one commit, as a Ctrl/Cmd-click on it does. */
+const arm = (hash: string) => { uiStore.selectCommit(null); uiStore.modifierSelect(hash, { range: false, orderedHashes: multiOrder }); };
 
-  it('enterMultiSelect arms the mode with one commit and no single-detail hash', () => {
-    uiStore.enterMultiSelect('c3');
-    expect(uiStore.multiSelectArmed).toBe(true);
-    expect(uiStore.selectedCommitHashes).toEqual(['c3']);
-    expect(uiStore.anchorHash).toBe('c3');
-    expect(uiStore.selectedCommitHash).toBeNull();
-  });
+describe('uiStore multi-select mode', () => {
+  const order = multiOrder;
 
   it('toggleHash keeps selectedCommitHash null even at length 1 (armed mode)', () => {
-    uiStore.enterMultiSelect('c3');
+    arm('c3');
     uiStore.toggleHash('c3'); // remove → length 0
     expect(uiStore.selectedCommitHash).toBeNull();
     uiStore.toggleHash('c2'); // add → length 1
@@ -101,14 +97,14 @@ describe('uiStore multi-select mode', () => {
   });
 
   it('selectRange builds an inclusive range and never sets single hash', () => {
-    uiStore.enterMultiSelect('c4');
+    arm('c4');
     uiStore.selectRange('c2', order);
     expect(uiStore.selectedCommitHashes).toEqual(['c4', 'c3', 'c2']);
     expect(uiStore.selectedCommitHash).toBeNull();
   });
 
   it('exitMultiSelect clears the mode and selection', () => {
-    uiStore.enterMultiSelect('c4');
+    arm('c4');
     uiStore.selectRange('c2', order);
     uiStore.exitMultiSelect();
     expect(uiStore.multiSelectArmed).toBe(false);
@@ -118,7 +114,7 @@ describe('uiStore multi-select mode', () => {
   });
 
   it('selectCommit (plain) disarms the mode', () => {
-    uiStore.enterMultiSelect('c4');
+    arm('c4');
     uiStore.selectCommit('c2');
     expect(uiStore.multiSelectArmed).toBe(false);
     expect(uiStore.selectedCommitHash).toBe('c2');
@@ -127,7 +123,7 @@ describe('uiStore multi-select mode', () => {
 
   it('selectRange stays armed when anchor was cleared', () => {
     const order = ['c4', 'c3', 'c2', 'c1'];
-    uiStore.enterMultiSelect('c4');
+    arm('c4');
     uiStore.toggleHash('c4');           // removes the only commit → anchor null, still armed
     uiStore.selectRange('c2', order);   // null-anchor fallback
     expect(uiStore.multiSelectArmed).toBe(true);   // must NOT disarm
@@ -161,7 +157,7 @@ describe('uiStore.modifierSelect', () => {
   });
 
   it('modifier-click while already armed keeps building the selection', () => {
-    uiStore.enterMultiSelect('c4');
+    arm('c4');
     uiStore.modifierSelect('c2', { range: false, orderedHashes: order });
     expect(uiStore.selectedCommitHashes).toEqual(['c4', 'c2']);
   });

@@ -18,22 +18,6 @@ describe('SequenceGuard', () => {
     expect(guard.isCurrent(t1)).toBe(false);
   });
 
-  it('reset() invalidates all previously issued tickets', () => {
-    const guard = new SequenceGuard();
-    const t = guard.issue();
-    expect(guard.isCurrent(t)).toBe(true);
-    guard.reset();
-    expect(guard.isCurrent(t)).toBe(false);
-  });
-
-  it('after reset(), newly issued tickets are valid again', () => {
-    const guard = new SequenceGuard();
-    guard.issue();
-    guard.reset();
-    const t = guard.issue();
-    expect(guard.isCurrent(t)).toBe(true);
-  });
-
   it('an unissued/foreign ticket is never current', () => {
     const guard = new SequenceGuard();
     guard.issue();

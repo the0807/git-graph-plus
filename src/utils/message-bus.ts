@@ -192,7 +192,7 @@ export type ExtensionMessage =
   /** `revealHead`: the refresh follows an operation that moved HEAD (a rebase,
    *  a reset, a rebase stopped at a conflict), so the graph scrolls to it. */
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; revealHead?: boolean } }
-  | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: ChangedFile[] } }
+  | { type: 'commitDiffData'; payload: { hash?: string; files: ChangedFile[] } }
   | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus>; requested: string[] } }

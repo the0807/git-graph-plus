@@ -552,7 +552,7 @@ export class MainPanel {
    * the graph stuck; undefined once none is left. The pruned filter replaces
    * the stored one it came from.
    */
-  async resolveBranchFilter(filter: string[] | undefined): Promise<string[] | undefined> {
+  private async resolveBranchFilter(filter: string[] | undefined): Promise<string[] | undefined> {
     if (!filter || filter.length === 0) return filter;
     // If the check itself fails, keep the filter: the log reports the real error.
     const existing = await this.gitService.existingRefs(filter).catch(() => filter);

@@ -126,8 +126,8 @@ describe('buildCommitMenuGroups', () => {
   });
 
   it('leaves a multi-selection when a stash is compared to local, as a commit does', () => {
-    uiStore.enterMultiSelect('c9');
-    uiStore.toggleHash('c8');
+    uiStore.selectCommit('c9');
+    uiStore.modifierSelect('c8', { range: false, orderedHashes: ['c9', 'c8'] });
     item(commit({ refs: [{ type: 'stash', name: 'stash@{0}' }] }), ctx(), 'Compare to Local Changes').action();
     expect(uiStore.multiSelectArmed).toBe(false);
     expect(uiStore.selectedCommitHashes).toEqual([]);

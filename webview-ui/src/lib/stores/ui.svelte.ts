@@ -186,18 +186,6 @@ class UiStore {
     }
   }
 
-  // Menu entry: arm selection mode, seed with one commit. No single-detail view.
-  enterMultiSelect(hash: string) {
-    this.multiSelectArmed = true;
-    this.selectedCommitHash = null;
-    this.selectedCommitHashes = [hash];
-    this.anchorHash = hash;
-    this.comparing = false;
-    this.compareRef1 = null;
-    this.compareRef2 = null;
-    this.showBottomPanel = true;
-  }
-
   // Esc / menu cancel: leave selection mode entirely.
   exitMultiSelect() {
     this.multiSelectArmed = false;
