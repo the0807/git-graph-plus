@@ -80,11 +80,13 @@ export const remotesHandlers = {
       await ctx.gitService.pushTagToAllRemotes(message.payload.name);
     }
     ctx.postOperationComplete('pushTag');
+    void vscode.window.showInformationMessage(t('tagPushed', message.payload.name));
   },
 
   pushAllTags: async (ctx, message) => {
     await ctx.gitService.pushAllTags(message.payload.remote);
     ctx.postOperationComplete('pushAllTags');
+    void vscode.window.showInformationMessage(t('allTagsPushed'));
   },
 
   deleteRemoteTag: async (ctx, message) => {

@@ -43,11 +43,18 @@ describe('remotes handlers', () => {
     expect(V.showInformationMessage).not.toHaveBeenCalled();
   });
 
+  it('push all tags goes to the chosen remote and confirms', async () => {
+    await send({ type: 'pushAllTags', payload: { remote: 'fork' } });
+    expect(h.git.pushAllTags).toHaveBeenCalledWith('fork');
+    expect(V.showInformationMessage).toHaveBeenCalledWith('Pushed all tags');
+  });
+
   it('tag push and remote tag delete go to one remote, or to all without one', async () => {
     await send({ type: 'pushTag', payload: { name: 'v1', remote: 'origin' } });
     await send({ type: 'pushTag', payload: { name: 'v2' } });
     expect(h.git.pushTag).toHaveBeenCalledWith('v1', 'origin');
     expect(h.git.pushTagToAllRemotes).toHaveBeenCalledWith('v2');
+    expect(V.showInformationMessage).toHaveBeenCalledWith("Pushed tag 'v1'");
 
     await send({ type: 'deleteRemoteTag', payload: { name: 'v1', remote: 'origin' } });
     await send({ type: 'deleteRemoteTag', payload: { name: 'v2' } });

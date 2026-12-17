@@ -83,6 +83,8 @@
   "showError": "오류 보기",
   "reloadForNewFolder": "Git Graph+: 새로 연 폴더에서 확장을 활성화하려면 창을 다시 로드할까요?",
   "reload": "다시 로드",
+  "tagPushed": "태그 '{0}'을(를) push했습니다",
+  "allTagsPushed": "모든 태그를 push했습니다",
   "copiedToClipboard": "클립보드에 복사되었습니다",
   "worktreesPruned": "오래된 worktree를 정리했습니다",
   "commitNotFound": "커밋을 찾을 수 없습니다: {0}",

@@ -83,6 +83,8 @@
   "showError": "Show Error",
   "reloadForNewFolder": "Git Graph+: Reload window to activate the extension for the newly opened folder?",
   "reload": "Reload",
+  "tagPushed": "Pushed tag '{0}'",
+  "allTagsPushed": "Pushed all tags",
   "copiedToClipboard": "Copied to clipboard",
   "worktreesPruned": "Pruned stale worktrees",
   "commitNotFound": "Commit not found: {0}",

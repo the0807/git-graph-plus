@@ -83,6 +83,8 @@
   "showError": "显示错误",
   "reloadForNewFolder": "Git Graph+: 是否重新加载窗口以在新打开的文件夹中激活扩展？",
   "reload": "重新加载",
+  "tagPushed": "已 push 标签 '{0}'",
+  "allTagsPushed": "已 push 所有标签",
   "copiedToClipboard": "已复制到剪贴板",
   "worktreesPruned": "已清理失效的 worktree",
   "commitNotFound": "找不到 commit：{0}",
