@@ -3,7 +3,7 @@ import { existsSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { MAX_DIFF_CONTENT_BYTES } from '../../git-diff';
-import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch } from './helpers';
+import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch, head } from './helpers';
 
 describe('GitService integration — basic queries', () => {
   let repo: TempRepo;
@@ -472,6 +472,35 @@ describe('GitService integration — basic queries', () => {
       expect(renamed).toBeDefined();
       expect(renamed!.status).toBe('R');
       expect(renamed!.oldPath).toBe('old.txt');
+    });
+  });
+
+  describe('multiCommitFiles', () => {
+    it('lists, in one call, what showCommitFiles lists per commit: a root, a rename and a merge', async () => {
+      const root = commit(repo.path, 'init', { 'a.txt': 'line one\nline two\nline three\n' });
+      runGit(repo.path, ['checkout', '-b', 'side']);
+      const onSide = commit(repo.path, 'side', { 's.txt': 's\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      runGit(repo.path, ['mv', 'a.txt', 'b.txt']);
+      runGit(repo.path, ['commit', '-m', 'rename']);
+      const renamed = head(repo.path);
+      runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
+      const merge = head(repo.path);
+      const hashes = [merge, renamed, onSide, root];
+      const exec = (svc as unknown as { exec: (...a: unknown[]) => Promise<string> });
+      const realExec = exec.exec.bind(svc);
+      const ran: string[][] = [];
+      exec.exec = (args, ...rest) => { ran.push(args as string[]); return realExec(args, ...rest); };
+      const files = await svc.multiCommitFiles(hashes);
+      exec.exec = realExec;
+      // One git log lists them all: no per-commit parents or diff.
+      expect(ran.filter(a => a[0] !== 'stash')).toEqual([expect.arrayContaining(['log', '--stdin'])]);
+      for (const hash of hashes) {
+        const own = (await svc.showCommitFiles(hash)).map(f => `${f.status}:${f.oldPath ?? ''}:${f.path}`).sort();
+        const listed = files.filter(f => f.commits.some(c => c.commit === hash)).map(f => f.path).sort();
+        expect(listed).toEqual(own.map(e => e.split(':')[2]).sort());
+      }
+      expect(files.find(f => f.path === 'b.txt')!.commits).toEqual([{ commit: renamed, oldPath: 'a.txt' }]);
     });
   });
 

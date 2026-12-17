@@ -517,7 +517,10 @@ export class GitDiff {
   async multiCommitFiles(hashes: string[]): Promise<MultiCommitFile[]> {
     if (hashes.length === 0) throw new GitError('multiCommitFiles requires at least one commit', null, []);
     for (const h of hashes) this.git.assertSafeRef(h, 'diff');
-    const perCommit = await mapLimit(hashes, MULTI_COMMIT_CONCURRENCY, async commit => ({ commit, files: await this.showCommitFiles(commit) }));
+    const batch = await this.commitFilesBatch(hashes);
+    // A stash, or a commit the batch didn't list, is read on its own.
+    const perCommit = await mapLimit(hashes, MULTI_COMMIT_CONCURRENCY, async commit =>
+      ({ commit, files: batch.get(commit) ?? await this.showCommitFiles(commit) }));
     const merged = this.mergeNameStatus(perCommit.map(p => p.files));
     const commitsByPath = new Map<string, MultiCommitFile['commits']>();
     for (const { commit, files } of perCommit) {
@@ -528,6 +531,38 @@ export class GitDiff {
       }
     }
     return merged.map(f => ({ ...f, commits: commitsByPath.get(f.path) ?? [] }));
+  }
+
+  /**
+   * The changed files of each commit in `hashes`, in one `git log` instead of
+   * a git call or two per commit (a large selection ran thousands): like
+   * {@link showCommitFiles}, against the first parent and a root against the
+   * empty tree. Stashes are left out (their files need their other parents),
+   * as is every commit when the call fails (e.g. a git without
+   * `--diff-merges`): the caller reads those one by one.
+   */
+  private async commitFilesBatch(hashes: string[]): Promise<Map<string, ChangedFile[]>> {
+    const out = new Map<string, ChangedFile[]>();
+    let raw: string;
+    try {
+      const stashes = new Set((await this.git.stashList()).map(s => s.hash));
+      const plain = hashes.filter(h => !stashes.has(h));
+      if (plain.length === 0) return out;
+      raw = await this.git.exec(
+        ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', '--name-status', '-z', '--no-color', '--format=%x01%H', '--'],
+        { stdin: plain.join('\n') + '\n' },
+      );
+    } catch {
+      // Expected on an old git; the per-commit path reports any real error.
+      return out;
+    }
+    // Each record: \x01<hash>\0, then its name-status tokens.
+    for (const record of raw.split('\x01')) {
+      const nul = record.indexOf('\0');
+      const hash = (nul < 0 ? record : record.slice(0, nul)).trim();
+      if (hash) out.set(hash, nul < 0 ? [] : parseNameStatus(record.slice(nul + 1)));
+    }
+    return out;
   }
 
   /** `file`'s diff in each of `commits` (as {@link multiCommitFiles} listed

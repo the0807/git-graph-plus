@@ -532,7 +532,7 @@ describe('GitService', () => {
       expect(diffPeak).toBe(3);
     });
 
-    it('lists the files of a large selection a few commits at a time', async () => {
+    it('reads the files of a large selection a few commits at a time when the batch lists none', async () => {
       const svc = new GitService('/tmp/test-repo');
       let running = 0;
       let peak = 0;
@@ -1413,25 +1413,44 @@ describe('GitService', () => {
   });
 
   describe('multiCommitFiles / multiCommitFileSections', () => {
-    it('lists the union of files with the commits that changed each, newest first', async () => {
+    it('lists the union of files with the commits that changed each, newest first, in one git call', async () => {
       const svc = new GitService('/tmp/test-repo');
       const diffCalls: string[][] = [];
-      mockExec(svc, async (args: string[]) => {
-        if (args.includes('--format=%P')) return 'p\n';
-        if (args.includes('--no-color')) diffCalls.push(args);
-        const range = args[args.length - 1];
-        if (args[0] === 'diff' && args.includes('--name-status')) {
-          if (range === 'c2^..c2') return 'R100\0old.txt\0a.txt\0';
-          if (range === 'c1^..c1') return 'M\0old.txt\0A\0b.txt\0';
+      const calls: string[][] = [];
+      mockExec(svc, async (args: string[], options?: { stdin?: string | Buffer }) => {
+        calls.push(args);
+        if (args[0] === 'stash') return '';
+        if (args[0] === 'log' && args.includes('--stdin')) {
+          expect(options?.stdin).toBe('c2\nc1\n');
+          return '\x01c2\0\nR100\0old.txt\0a.txt\0\x01c1\0\nM\0old.txt\0A\0b.txt\0';
         }
+        if (args[0] === 'diff') diffCalls.push(args);
         return '';
       });
       const files = await svc.multiCommitFiles(['c2', 'c1']);
+      // One log for both commits, no per-commit parents or name-status call.
+      expect(calls.filter(a => a[0] === 'log')).toHaveLength(1);
+      expect(calls.some(a => a.includes('--format=%P'))).toBe(false);
       expect(files.map(f => f.path).sort()).toEqual(['a.txt', 'b.txt', 'old.txt']);
       expect(files.find(f => f.path === 'a.txt')!.commits).toEqual([{ commit: 'c2', oldPath: 'old.txt' }]);
       expect(files.find(f => f.path === 'old.txt')!.commits).toEqual([{ commit: 'c1' }]);
       // No diff is read until a file is opened.
       expect(diffCalls).toEqual([]);
+    });
+
+    it('reads a stash, or every commit when the batch call fails, one by one', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      const perCommit: string[] = [];
+      mockExec(svc, async (args: string[]) => {
+        if (args[0] === 'stash') return 's1 stash@{0}\0WIP\0';
+        if (args[0] === 'log' && args.includes('--stdin')) throw new GitError('unknown option', 129, args);
+        if (args.includes('--format=%P')) return 'p\n';
+        if (args[0] === 'diff' && args.includes('--name-status')) { perCommit.push(args[args.length - 1]); return 'M\0a.txt\0'; }
+        return '';
+      });
+      const files = await svc.multiCommitFiles(['c2', 'c1']);
+      expect(perCommit.sort()).toEqual(['c1^..c1', 'c2^..c2']);
+      expect(files[0].commits.map(c => c.commit)).toEqual(['c2', 'c1']);
     });
 
     it("reads an opened file's diff per commit, keeping a rename paired", async () => {
