@@ -58,6 +58,18 @@ export const workspaceHandlers = {
     ctx.postShowModal({ modal: 'addWorktree', defaultPath, startPoint: message.payload.startPoint });
   },
 
+  pickFolder: async (ctx, message) => {
+    const { requestId, defaultPath } = message.payload;
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFolders: true,
+      canSelectFiles: false,
+      canSelectMany: false,
+      defaultUri: defaultPath ? vscode.Uri.file(expandHome(defaultPath)) : undefined,
+      openLabel: t('selectFolder'),
+    });
+    ctx.post({ type: 'folderPicked', payload: { requestId, path: picked?.[0]?.fsPath ?? null } });
+  },
+
   worktreeAdd: async (ctx, message) => {
     const wtPath = ctx.assertSafeArgPath(expandHome(message.payload.path), 'worktreeAdd');
     await ctx.gitService.worktreeAdd(wtPath, message.payload.branch, message.payload.newBranch);

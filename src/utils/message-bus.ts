@@ -132,6 +132,8 @@ export type WebviewMessage =
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }
   | { type: 'getUserDetails'; payload: { requestId: string } }
+  /** Ask the user for a folder; answered with `folderPicked`. */
+  | { type: 'pickFolder'; payload: { requestId: string; defaultPath?: string } }
   | { type: 'setUserDetails'; payload: { scope: UserConfigScope; name: string; email: string } }
   | { type: 'removeUserDetails'; payload: { scope: UserConfigScope } }
   | { type: 'toggleReflogCommits'; payload: { enabled: boolean } }
@@ -173,6 +175,8 @@ export type ExtensionMessage =
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
   | { type: 'bisectState'; payload: { message: string | null } }
   | { type: 'statsData'; payload: { requestId: string; stats: RepoStats | null } }
+  /** `path` is null when the dialog was cancelled. */
+  | { type: 'folderPicked'; payload: { requestId: string; path: string | null } }
   | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }
   | { type: 'lfsData'; payload: LfsData }
   | { type: 'tagDetailsData'; payload: { name: string; hash: string; message?: string; isAnnotated: boolean } }

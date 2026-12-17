@@ -1,6 +1,7 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
+  import { requestFromHost, type HostRequest, type ResponsePayload } from '../../lib/utils/host-request';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -8,7 +9,7 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { isCommitHash, validateGitRefName } from '../../lib/utils/git-ref';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { worktreeFolder, folderName } from '../../lib/utils/worktree-folder';
+  import { worktreeFolder, folderName, parentFolder } from '../../lib/utils/worktree-folder';
 
   interface Props {
     defaultPath?: string;
@@ -44,6 +45,9 @@
   // svelte-ignore state_referenced_locally
   let mode = $state<WorktreeMode>(startPoint && !startOnExisting ? 'new' : 'existing');
   let branchName = $state('');
+  // The folder new worktrees go in: the default, or one picked with Browse.
+  // svelte-ignore state_referenced_locally
+  let basePath = $state(defaultPath);
   // svelte-ignore state_referenced_locally
   let location = $state(defaultPath);
   // Once the user types a location, it is theirs: picking a branch no longer rewrites it.
@@ -67,9 +71,29 @@
   });
 
   $effect(() => {
-    if (!defaultPath || locationEdited) return;
-    location = targetBranch ? worktreeFolder(defaultPath, targetBranch) : defaultPath;
+    if (!basePath || locationEdited) return;
+    location = targetBranch ? worktreeFolder(basePath, targetBranch) : basePath;
   });
+
+  // The dialog waits on the user, so the wait is long; closing the modal stops it.
+  const PICK_FOLDER_TIMEOUT_MS = 30 * 60_000;
+  let pickRequest: HostRequest<ResponsePayload<'folderPicked'>> | null = null;
+  function browse() {
+    pickRequest?.cancel();
+    // Open in the folder the worktree goes in (a typed path's parent: the
+    // worktree folder itself does not exist yet).
+    const from = locationEdited ? parentFolder(location.trim()) : basePath;
+    const req = requestFromHost('folderPicked', requestId => ({ type: 'pickFolder', payload: { requestId, defaultPath: from || undefined } }), PICK_FOLDER_TIMEOUT_MS);
+    pickRequest = req;
+    req.promise.then(({ path }) => {
+      if (!path) return;
+      // The picked folder holds the worktree, named after its branch as before.
+      basePath = path;
+      locationEdited = false;
+      if (!targetBranch) location = path;
+    }, () => { /* timed out: the dialog was left open; nothing to fill in */ });
+  }
+  $effect(() => () => pickRequest?.cancel());
 
   onMount(() => { if (mode === 'new') branchInput?.focus(); });
 
@@ -138,7 +162,10 @@
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="wt-location">{t('worktree.location')}</label>
-    <input id="wt-location" class="modal-input location-input" type="text" bind:value={location} oninput={() => { locationEdited = true; }} onkeydown={submitOnEnter} />
+    <div class="location-row">
+      <input id="wt-location" class="modal-input location-input" type="text" bind:value={location} oninput={() => { locationEdited = true; }} onkeydown={submitOnEnter} />
+      <button type="button" onclick={browse}>{t('worktree.browse')}</button>
+    </div>
   </div>
 
   {#if refError}
@@ -151,7 +178,18 @@
 </Modal>
 
 <style>
+  .location-row {
+    display: flex;
+    gap: 6px;
+  }
+
   .location-input {
+    flex: 1;
+    min-width: 0;
     font-family: var(--vscode-editor-font-family, monospace);
+  }
+
+  .location-row button {
+    flex-shrink: 0;
   }
 </style>

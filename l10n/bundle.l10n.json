@@ -85,6 +85,7 @@
   "reload": "Reload",
   "tagPushed": "Pushed tag '{0}'",
   "allTagsPushed": "Pushed all tags",
+  "selectFolder": "Select Folder",
   "copiedToClipboard": "Copied to clipboard",
   "worktreesPruned": "Pruned stale worktrees",
   "commitNotFound": "Commit not found: {0}",

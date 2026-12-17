@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { worktreeFolder, folderName } from '../worktree-folder';
+import { worktreeFolder, folderName, parentFolder } from '../worktree-folder';
 
 describe('worktreeFolder', () => {
   it('puts the branch under the base path, slashes turned into dashes', () => {
@@ -21,5 +21,13 @@ describe('folderName', () => {
     expect(folderName('/a/b/feat-x')).toBe('feat-x');
     expect(folderName('C:\\a\\feat-x\\')).toBe('feat-x');
     expect(folderName('feat')).toBe('feat');
+  });
+});
+
+describe('parentFolder', () => {
+  it('drops the last segment with either separator', () => {
+    expect(parentFolder('/a/b/feat')).toBe('/a/b');
+    expect(parentFolder('C:\\a\\feat\\')).toBe('C:\\a');
+    expect(parentFolder('feat')).toBe('');
   });
 });

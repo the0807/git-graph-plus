@@ -12,3 +12,10 @@ export function worktreeFolder(basePath: string, name: string): string {
 export function folderName(path: string): string {
   return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
 }
+
+/** A path without its last segment, either separator: '' when there is none. */
+export function parentFolder(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, '');
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  return cut > 0 ? trimmed.slice(0, cut) : '';
+}

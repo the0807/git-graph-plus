@@ -510,6 +510,7 @@ export const en = {
   'worktree.createNewBranch': 'Create a new branch',
   'worktree.branchName': 'Branch name',
   'worktree.location': 'Location',
+  'worktree.browse': 'Browse…',
   'worktree.add': 'Add Worktree',
   'worktree.removeTitle': 'Remove Worktree',
   'worktree.removeConfirm': 'Are you sure you want to remove this worktree?',

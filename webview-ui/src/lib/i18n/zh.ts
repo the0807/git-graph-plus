@@ -512,6 +512,7 @@ export const zh: Record<I18nKey, string> = {
   'worktree.createNewBranch': '创建新分支',
   'worktree.branchName': '分支名',
   'worktree.location': '位置',
+  'worktree.browse': '浏览…',
   'worktree.add': '添加 worktree',
   'worktree.removeTitle': '移除 worktree',
   'worktree.removeConfirm': '确定要移除此 worktree 吗？',

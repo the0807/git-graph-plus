@@ -85,6 +85,7 @@
   "reload": "重新加载",
   "tagPushed": "已 push 标签 '{0}'",
   "allTagsPushed": "已 push 所有标签",
+  "selectFolder": "选择文件夹",
   "copiedToClipboard": "已复制到剪贴板",
   "worktreesPruned": "已清理失效的 worktree",
   "commitNotFound": "找不到 commit：{0}",

@@ -10,6 +10,16 @@ import { GitError } from '../../../git/git-error';
 const { h, send, gitReturns } = useHandlerHarness();
 
 describe('workspace handlers', () => {
+  it('pickFolder answers with the chosen folder, or null when cancelled', async () => {
+    V.showOpenDialog.mockResolvedValueOnce([{ fsPath: '/picked' }]);
+    await send({ type: 'pickFolder', payload: { requestId: 'r1', defaultPath: '/repo.worktrees' } });
+    expect(V.showOpenDialog).toHaveBeenCalledWith(expect.objectContaining({ canSelectFolders: true, canSelectFiles: false, defaultUri: { fsPath: '/repo.worktrees' } }));
+    expect(h.posted).toContainEqual({ type: 'folderPicked', payload: { requestId: 'r1', path: '/picked' } });
+
+    await send({ type: 'pickFolder', payload: { requestId: 'r2' } });
+    expect(h.posted).toContainEqual({ type: 'folderPicked', payload: { requestId: 'r2', path: null } });
+  });
+
   it('stashSave reports "no changes" when no stash was created', async () => {
     gitReturns('stashList', [], []);
     await send({ type: 'stashSave', payload: { message: 'wip' } });

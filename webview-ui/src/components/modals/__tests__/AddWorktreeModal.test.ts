@@ -301,3 +301,32 @@ describe('AddWorktreeModal — opened on a ref', () => {
     expect(onAdd).toHaveBeenCalledWith('/elsewhere/mine', 'main', 'feat');
   });
 });
+
+describe('AddWorktreeModal — Browse', () => {
+  it('asks for a folder and puts the worktree in the picked one', async () => {
+    globalThis.__postedMessages = [];
+    const { container } = render(AddWorktreeModal, { defaultPath: '/repo.worktrees', onClose: vi.fn(), onAdd: vi.fn() });
+    await tick();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.location-row button')!);
+    const request = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string; defaultPath?: string } })
+      .find(m => m.type === 'pickFolder')!;
+    expect(request.payload.defaultPath).toBe('/repo.worktrees');
+
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'folderPicked', payload: { requestId: request.payload.requestId, path: '/elsewhere' } } }));
+    await tick();
+    // Named after the chosen branch (the first one, main), as under the default folder.
+    expect(container.querySelector<HTMLInputElement>('#wt-location')!.value).toBe('/elsewhere/main');
+  });
+
+  it('leaves the location alone when the dialog is cancelled', async () => {
+    globalThis.__postedMessages = [];
+    const { container } = render(AddWorktreeModal, { defaultPath: '/repo.worktrees', onClose: vi.fn(), onAdd: vi.fn() });
+    await tick();
+    const before = container.querySelector<HTMLInputElement>('#wt-location')!.value;
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.location-row button')!);
+    const request = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } }).find(m => m.type === 'pickFolder')!;
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'folderPicked', payload: { requestId: request.payload.requestId, path: null } } }));
+    await tick();
+    expect(container.querySelector<HTMLInputElement>('#wt-location')!.value).toBe(before);
+  });
+});

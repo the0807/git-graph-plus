@@ -512,6 +512,7 @@ export const ko: Record<I18nKey, string> = {
   'worktree.createNewBranch': '새 브랜치 만들기',
   'worktree.branchName': '브랜치 이름',
   'worktree.location': '위치',
+  'worktree.browse': '찾아보기…',
   'worktree.add': 'Worktree 추가',
   'worktree.removeTitle': 'Worktree 삭제',
   'worktree.removeConfirm': '이 worktree를 삭제하시겠습니까?',
