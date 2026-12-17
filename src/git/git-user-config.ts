@@ -1,3 +1,4 @@
+import { readConfigValue } from './config-value';
 import { GitError } from './git-error';
 import { hasControlChars } from './control-chars';
 import type { UserConfigScope, UserDetails, UserIdentity } from './types';
@@ -28,15 +29,7 @@ export class GitUserConfig {
   /** Reads `user.name` / `user.email` from the local and global scopes, plus
    *  the effective value git resolves for this repo. Unset keys are `null`. */
   async details(): Promise<UserDetails> {
-    const get = async (key: 'user.name' | 'user.email', scope?: UserConfigScope): Promise<string | null> => {
-      try {
-        const args = scope ? ['config', `--${scope}`, '--get', key] : ['config', '--get', key];
-        const v = (await this.git.exec(args)).trim();
-        return v || null;
-      } catch {
-        return null; // exit 1: key not set
-      }
-    };
+    const get = (key: 'user.name' | 'user.email', scope?: UserConfigScope) => readConfigValue(this.git, key, scope);
     const read = async (scope?: UserConfigScope): Promise<UserIdentity> => {
       const [name, email] = await Promise.all([get('user.name', scope), get('user.email', scope)]);
       return { name, email };

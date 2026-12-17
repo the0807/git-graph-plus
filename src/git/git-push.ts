@@ -1,3 +1,4 @@
+import { readConfigValue } from './config-value';
 import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { BranchInfo, ForceMode } from './types';
@@ -115,7 +116,7 @@ export class GitPush {
    * from splitting `origin/x`, since remote names may contain '/'.
    */
   private async renamedUpstreamRemote(branch: string): Promise<string | null> {
-    const pushDefault = (await this.git.exec(['config', '--get', 'push.default']).catch(() => '')).trim();
+    const pushDefault = await readConfigValue(this.git, 'push.default');
     if (pushDefault && pushDefault !== 'simple') return null;
     const up = await this.upstreamOf(branch);
     if (!up || up.remote === '.') return null;
@@ -192,15 +193,13 @@ export class GitPush {
     if (remotes.length === 0) {
       return { reason: 'no-remote' };
     }
-    const config = async (key: string) =>
-      (await this.git.exec(['config', '--get', key]).catch(() => '')).trim();
     const [branch, pushDefault] = await Promise.all([
       this.git.exec(['symbolic-ref', '--short', '-q', 'HEAD']).then(out => out.trim(), () => ''),
-      config('remote.pushDefault'),
+      readConfigValue(this.git, 'remote.pushDefault'),
     ]);
     const [branchPushRemote, branchRemote] = branch
-      ? await Promise.all([config(`branch.${branch}.pushRemote`), config(`branch.${branch}.remote`)])
-      : ['', ''];
+      ? await Promise.all([readConfigValue(this.git, `branch.${branch}.pushRemote`), readConfigValue(this.git, `branch.${branch}.remote`)])
+      : [null, null];
     // A candidate may be a URL or '.' (the local repo); only a named remote counts.
     const configured = [branchPushRemote, pushDefault, branchRemote].find(c => c && remotes.includes(c));
     if (configured) return { remote: configured };

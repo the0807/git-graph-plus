@@ -1,3 +1,4 @@
+import { readConfigValue } from './config-value';
 import { literalPaths } from './pathspec';
 import { spawn } from 'child_process';
 import { getGitBinaryPath } from './git-binary';
@@ -82,14 +83,7 @@ export class GitDifftool {
    * merge.tool, and diff.guitool then merge.guitool for `--gui`.
    */
   private async getConfiguredDiffTools(): Promise<{ tool: string | null; guiTool: string | null }> {
-    const get = async (key: string): Promise<string | null> => {
-      try {
-        const v = (await this.git.exec(['config', '--get', key])).trim();
-        return v || null;
-      } catch {
-        return null; // exit 1: key not set
-      }
-    };
+    const get = (key: string) => readConfigValue(this.git, key);
     const [diffTool, mergeTool, diffGui, mergeGui] = await Promise.all([
       get('diff.tool'), get('merge.tool'), get('diff.guitool'), get('merge.guitool'),
     ]);

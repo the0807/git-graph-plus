@@ -854,7 +854,7 @@ describe('GitService', () => {
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[0] === 'config' && args.includes('push.default')) {
-          if (pushDefault === null) throw new Error('unset');
+          if (pushDefault === null) throw new GitError('', 1, args); // unset key
           return `${pushDefault}\n`;
         }
         if (args[0] === 'for-each-ref') return `${upstreamRef}\n`;
@@ -929,7 +929,7 @@ describe('GitService', () => {
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[0] === 'config' && args.includes('push.default')) {
-          if (pushDefault === null) throw new Error('unset');
+          if (pushDefault === null) throw new GitError('', 1, args); // unset key
           return `${pushDefault}\n`;
         }
         if (args[0] === 'for-each-ref') return `${upstreamRef}\n`;
