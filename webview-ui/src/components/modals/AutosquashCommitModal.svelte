@@ -88,9 +88,9 @@
     </div>
   {/if}
 
-  <div class="preview">
-    <span class="preview-label">{t('autosquash.preview')}:</span>
-    <div class="preview-message">{previewMessage}</div>
+  <div class="modal-form-group">
+    <span class="modal-field-label">{t('autosquash.preview')}</span>
+    <div class="modal-input preview-message">{previewMessage}</div>
   </div>
 
   <div class="form-actions">
@@ -119,26 +119,15 @@
 </Modal>
 
 <style>
-  .preview {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 10px;
-  }
-  .preview-label {
-    color: var(--text-secondary);
-    font-size: inherit;
-  }
+  /* Read-only: styled like the read-only message box in AmendModal. */
   .preview-message {
     max-height: 120px;
     overflow-y: auto;
-    padding: 6px 8px;
-    border-radius: 4px;
-    background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.12));
-    border: 1px solid var(--border, rgba(127, 127, 127, 0.2));
     font-family: var(--vscode-editor-font-family, monospace);
     white-space: pre-wrap;
     word-break: break-word;
+    cursor: default;
+    opacity: 0.85;
   }
   .amend-message {
     width: 100%;
