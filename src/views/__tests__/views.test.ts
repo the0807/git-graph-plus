@@ -165,16 +165,18 @@ describe('RemotesViewProvider', () => {
         branch('origin/Bugfix/x', { remote: 'origin' }),
         branch('origin/main', { remote: 'origin' }),
         branch('origin/dev', { remote: 'origin' }),
+        branch('origin/alpha', { remote: 'origin' }),
         branch('up/stream/release/1.0', { remote: 'up/stream' }),
       ],
     });
     const p = new RemotesViewProvider(svc);
     const [origin, upstream] = await p.getChildren();
     const top = await p.getChildren(origin);
-    // Branches first (main on top), then folders sorted case-insensitively.
-    expect(top.map(i => i.label)).toEqual(['main', 'dev', 'Bugfix', 'feature']);
-    expect(top[2].contextValue).toBe('remote-branch-folder');
-    const feature = await p.getChildren(top[3]);
+    // Branches first (primary names on top, as in the Branches view), then
+    // folders, each sorted case-insensitively.
+    expect(top.map(i => i.label)).toEqual(['dev', 'main', 'alpha', 'Bugfix', 'feature']);
+    expect(top[3].contextValue).toBe('remote-branch-folder');
+    const feature = await p.getChildren(top[4]);
     expect(feature.map(i => i.label)).toEqual(['zeta', 'deep']);
     expect(feature[0].contextValue).toBe('remote-branch');
     expect(feature[0].tooltip).toBe('origin/feature/zeta');

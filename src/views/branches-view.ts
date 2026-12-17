@@ -1,3 +1,4 @@
+import { buildFolderTree } from './folder-tree';
 import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
@@ -56,84 +57,27 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
   }
 }
 
-/**
- * Builds a hierarchical folder tree from flat branch names.
- */
+/** The local branches as a folder tree, and the item of the current one. */
 function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
   // A branch checked out in a linked worktree (as the graph's branch menu
   // tells them apart): its menu removes that worktree instead of adding one.
   const linkedWorktrees = new Map(worktrees.filter(w => !w.isMain && w.branch).map(w => [w.branch, w]));
-  interface FolderNode {
-    branches: BranchInfo[];
-    subfolders: Map<string, FolderNode>;
-  }
-
-  const root: FolderNode = { branches: [], subfolders: new Map() };
-
-  for (const branch of branches) {
-    const parts = branch.name.split('/');
-    if (parts.length === 1) {
-      root.branches.push(branch);
-    } else {
-      let node = root;
-      for (let i = 0; i < parts.length - 1; i++) {
-        if (!node.subfolders.has(parts[i])) {
-          node.subfolders.set(parts[i], { branches: [], subfolders: new Map() });
-        }
-        node = node.subfolders.get(parts[i])!;
-      }
-      node.branches.push(branch);
-    }
-  }
-
   let currentItem: BranchLeafItem | null = null;
-
-  function render(node: FolderNode, parent?: BranchFolderItem): BranchTreeItem[] {
-    const sortedBranches = [...node.branches].sort((a, b) => {
-      const nameA = a.name.includes('/') ? a.name.split('/').pop()! : a.name;
-      const nameB = b.name.includes('/') ? b.name.split('/').pop()! : b.name;
-      const [orderA, lowerA] = branchSortKey(nameA);
-      const [orderB, lowerB] = branchSortKey(nameB);
-      if (orderA !== orderB) { return orderA - orderB; }
-      return lowerA.localeCompare(lowerB);
-    });
-
-    const sortedFolders = [...node.subfolders.entries()].sort((a, b) =>
-      a[0].toLowerCase().localeCompare(b[0].toLowerCase())
-    );
-
-    const items: BranchTreeItem[] = [];
-
-    for (const branch of sortedBranches) {
-      const displayName = branch.name.includes('/') ? branch.name.split('/').pop()! : branch.name;
-      const item = new BranchLeafItem(branch, displayName, parent, linkedWorktrees.get(branch.name));
-      if (branch.current) { currentItem = item; }
-      items.push(item);
-    }
-
-    for (const [name, sub] of sortedFolders) {
-      const folderItem = new BranchFolderItem(name, parent);
-      folderItem.children = render(sub, folderItem);
-      items.push(folderItem);
-    }
-
-    return items;
-  }
-
-  const items = render(root);
+  const items = buildFolderTree<BranchInfo, BranchLeafItem, BranchFolderItem>(
+    branches,
+    b => b.name,
+    (branch, name, parent) => {
+      const item = new BranchLeafItem(branch, name, parent, linkedWorktrees.get(branch.name));
+      if (branch.current) currentItem = item;
+      return item;
+    },
+    (name, parent) => new BranchFolderItem(name, parent),
+  );
   return { items, currentItem };
 }
 
-const PRIMARY_BRANCHES = ['main', 'master', 'develop', 'dev', 'trunk'];
-
-function branchSortKey(name: string): [number, string] {
-  const lower = name.toLowerCase();
-  if (PRIMARY_BRANCHES.includes(lower)) { return [0, lower]; }
-  return [1, lower];
-}
-
 class BranchFolderItem extends vscode.TreeItem {
-  public children: BranchTreeItem[] = [];
+  public children: Array<BranchLeafItem | BranchFolderItem> = [];
   constructor(
     public readonly folderName: string,
     public readonly parent?: BranchFolderItem

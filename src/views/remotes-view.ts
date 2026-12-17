@@ -1,3 +1,4 @@
+import { buildFolderTree } from './folder-tree';
 import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
@@ -50,47 +51,15 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
   }
 }
 
-const PRIMARY = ['main', 'master'];
-
-/**
- * Groups a remote's branches into folders by `/`, like the Branches view:
- * `origin/feature/a` sits in a `feature` folder under `origin`. Branches come
- * first (main/master on top), then folders, each sorted case-insensitively.
- */
+/** A remote's branches as a folder tree, like the Branches view:
+ *  `origin/feature/a` sits in a `feature` folder under `origin`. */
 function buildRemoteBranchTree(branches: BranchInfo[]): RemoteTreeItem[] {
-  interface FolderNode { branches: BranchInfo[]; subfolders: Map<string, FolderNode> }
-  const root: FolderNode = { branches: [], subfolders: new Map() };
-  for (const branch of branches) {
-    const parts = shortName(branch).split('/');
-    let node = root;
-    for (const part of parts.slice(0, -1)) {
-      if (!node.subfolders.has(part)) node.subfolders.set(part, { branches: [], subfolders: new Map() });
-      node = node.subfolders.get(part)!;
-    }
-    node.branches.push(branch);
-  }
-
-  const render = (node: FolderNode): RemoteTreeItem[] => {
-    const leaves = node.branches.map(b => ({ b, name: shortName(b).split('/').pop()! }));
-    leaves.sort((a, b) => {
-      const lowerA = a.name.toLowerCase();
-      const lowerB = b.name.toLowerCase();
-      const orderA = PRIMARY.includes(lowerA) ? 0 : 1;
-      const orderB = PRIMARY.includes(lowerB) ? 0 : 1;
-      if (orderA !== orderB) { return orderA - orderB; }
-      return lowerA.localeCompare(lowerB);
-    });
-    const folders = [...node.subfolders.entries()].sort((a, b) => a[0].toLowerCase().localeCompare(b[0].toLowerCase()));
-    return [
-      ...leaves.map(({ b, name }) => new RemoteBranchItem(b, name)),
-      ...folders.map(([name, sub]) => {
-        const folder = new RemoteFolderItem(name);
-        folder.children = render(sub);
-        return folder;
-      }),
-    ];
-  };
-  return render(root);
+  return buildFolderTree<BranchInfo, RemoteBranchItem, RemoteFolderItem>(
+    branches,
+    shortName,
+    (branch, name) => new RemoteBranchItem(branch, name),
+    name => new RemoteFolderItem(name),
+  );
 }
 
 class RemoteItem extends vscode.TreeItem {
@@ -108,7 +77,7 @@ function shortName(branch: BranchInfo): string {
 }
 
 class RemoteFolderItem extends vscode.TreeItem {
-  public children: RemoteTreeItem[] = [];
+  public children: Array<RemoteBranchItem | RemoteFolderItem> = [];
   constructor(public readonly folderName: string) {
     super(folderName, vscode.TreeItemCollapsibleState.Collapsed);
     this.contextValue = 'remote-branch-folder';
