@@ -147,9 +147,12 @@ export class GitDiff {
     for (const spec of batch) {
       const eol = raw.indexOf('\n', pos);
       if (eol < 0) break;
-      const header = raw.slice(pos, eol).split(' ');
+      // A found object is `<oid> <type> <size>`. Anything else (`<spec> missing`,
+      // `<spec> ambiguous`) has no body, and its spec may hold spaces, so it is
+      // told apart by shape rather than by counting fields.
+      const header = /^[0-9a-f]+ (\S+) (\d+)$/.exec(raw.slice(pos, eol));
       pos = eol + 1;
-      if (header.length !== 3) { blobs.set(spec, ''); continue; } // `<spec> missing` / `ambiguous`
+      if (!header) { blobs.set(spec, ''); continue; }
       const size = Number(header[2]);
       const body = raw.slice(pos, pos + size);
       pos += size + 1;

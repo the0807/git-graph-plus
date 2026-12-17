@@ -31,6 +31,19 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
+  describe('diff content', () => {
+    it('reads both sides of every file when an added file has a space in its name', async () => {
+      // The added file's old side comes back as `<spec> missing`, and its
+      // spec holds a space: that once read as a header and lost every blob after it.
+      commit(repo.path, 'base', { 'z.txt': 'old\n' });
+      const tip = commit(repo.path, 'change', { 'a b.txt': 'new\n', 'z.txt': 'changed\n' });
+
+      const diffs = await svc.showCommitDiff(tip);
+      expect(diffs.find(d => d.file === 'a b.txt')?.content).toMatchObject({ oldText: '', newText: 'new\n' });
+      expect(diffs.find(d => d.file === 'z.txt')?.content).toMatchObject({ oldText: 'old\n', newText: 'changed\n' });
+    });
+  });
+
   describe('diff content size cap', () => {
     it('sends a diff of an oversized file as hunks only, without full text', async () => {
       const big = 'x'.repeat(99) + '\n';
