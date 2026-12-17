@@ -60,13 +60,13 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
       { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(commit.hash, commit.subject); } },
       { label: t('graph.newTag'),           action: () => { modalStore.openCreateTag(commit.hash, commit.subject); } },
     ];
+    // A branch here is handed over (the modal may open it as it is); a bare
+    // commit becomes the start point of a new branch.
     const worktreeStartRef = commit.refs.find(r => r.type === 'head' || r.type === 'branch');
-    if (worktreeStartRef) {
-      createGroup.push({
-        label: t('graph.createWorktree'),
-        action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: worktreeStartRef.name } }),
-      });
-    }
+    createGroup.push({
+      label: t('graph.createWorktree'),
+      action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: worktreeStartRef?.name ?? commit.hash } }),
+    });
     groups.push(createGroup);
 
     // ── Commit operations ──

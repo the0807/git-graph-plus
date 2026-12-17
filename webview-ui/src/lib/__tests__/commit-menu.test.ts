@@ -125,3 +125,20 @@ describe('buildCommitMenuGroups', () => {
     expect(l).not.toContain('Checkout Commit');
   });
 });
+
+describe('New Worktree on a commit', () => {
+  const requested = () => globalThis.__postedMessages.map(m => m.data as { type: string; payload?: { startPoint?: string } })
+    .filter(m => m.type === 'worktreeAddModalRequest').map(m => m.payload?.startPoint);
+
+  it('is offered on a commit with no branch, starting from the commit', () => {
+    globalThis.__postedMessages = [];
+    item(commit(), ctx(), 'New Worktree').action();
+    expect(requested()).toEqual(['c1']);
+  });
+
+  it('hands over the branch on the commit when there is one', () => {
+    globalThis.__postedMessages = [];
+    item(commit({ refs: [{ type: 'branch', name: 'feat' }] }), ctx(), 'New Worktree').action();
+    expect(requested()).toEqual(['feat']);
+  });
+});
