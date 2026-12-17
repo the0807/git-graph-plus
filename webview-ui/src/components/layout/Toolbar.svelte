@@ -2,6 +2,7 @@
   import { onHostMessage } from '../../lib/utils/host-request';
   import { endsOperating } from '../../lib/operating';
   import { openPushFlow } from '../../lib/push-flow';
+  import { openPullFlow } from '../../lib/pull-flow';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
@@ -53,7 +54,7 @@
   }
 
   function doPull() {
-    modalStore.openPull();
+    openPullFlow();
   }
 
   function doPush() {

@@ -105,7 +105,9 @@ describe('Toolbar — fetch / pull / push', () => {
     expect(uiStore.operating).toBe('fetch');
   });
 
-  it('pull button calls modalStore.openPull', async () => {
+  it('pull button on a branch with an upstream calls modalStore.openPull', async () => {
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    branchStore.branches = [{ name: 'main', current: true, upstream: 'origin/main', ahead: 0, behind: 0, hash: 'a1' }];
     const openPull = vi.spyOn(modalStore, 'openPull');
     const { container } = render(Toolbar);
     await fireEvent.click(getPull(container));

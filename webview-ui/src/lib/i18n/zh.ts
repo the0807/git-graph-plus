@@ -23,6 +23,8 @@ export const zh: Record<I18nKey, string> = {
 
   // Push modal
   'push.title': 'Push',
+  'pull.needsBranch': '需要先 checkout 一个分支才能 pull，当前处于 detached HEAD 状态。',
+  'pull.needsUpstream': '分支 "{branch}" 没有可 pull 的 upstream，请先设置。',
   'push.needsBranch': '需要先 checkout 一个分支才能 push，当前处于 detached HEAD 状态。',
   'push.forceWithLease': 'Force with lease',
   'push.forceWithLeaseWarning': '如果远程有你尚未 fetch 的 commit 则失败，但若本地引用匹配则可能<span class="modal-emph modal-emph--danger">覆盖</span>远程更改。请谨慎使用。',

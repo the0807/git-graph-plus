@@ -73,6 +73,10 @@
   $effect(() => {
     if (modalStore.push.show && !branchStore.currentBranch) modalStore.closePush();
   });
+  // Pull likewise needs a branch with an upstream (openPullFlow).
+  $effect(() => {
+    if (modalStore.pull.show && !branchStore.currentBranch?.upstream) modalStore.closePull();
+  });
 </script>
 
 {#if modalStore.deleteBranch.show}
@@ -322,9 +326,9 @@
   />
 {/if}
 
-{#if modalStore.pull.show}
+{#if modalStore.pull.show && branchStore.currentBranch?.upstream}
   <PullModal
-    upstream={branchStore.currentBranch?.upstream ?? 'origin'}
+    upstream={branchStore.currentBranch.upstream}
     currentBranch={branchStore.currentBranchLabel}
     onClose={() => { modalStore.closePull(); }}
     onPull={({ rebase, stash }) => {

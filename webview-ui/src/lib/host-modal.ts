@@ -3,6 +3,7 @@ import { modalStore } from './stores/modals.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { getVsCodeApi } from './vscode-api';
 import { openPushFlow } from './push-flow';
+import { openPullFlow } from './pull-flow';
 
 /** Open the modal the extension asked for (a sidebar or command action). */
 export function openHostModal(payload: ShowModalPayload): void {
@@ -28,7 +29,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'removeWorktree': modalStore.openRemoveWorktree(payload.path, payload.branch); break;
     case 'addWorktree': modalStore.openAddWorktree(payload.defaultPath, payload.startPoint); break;
     case 'fetch': modalStore.openFetch(); break;
-    case 'pull': modalStore.openPull(); break;
+    case 'pull': openPullFlow(); break;
     case 'push': openPushFlow(); break;
     case 'manageRemotes': modalStore.openManageRemotes(); break;
     default: {

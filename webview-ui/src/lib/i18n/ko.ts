@@ -23,6 +23,8 @@ export const ko: Record<I18nKey, string> = {
 
   // Push modal
   'push.title': 'Push',
+  'pull.needsBranch': 'Pull하려면 브랜치를 checkout해야 합니다. 지금은 detached HEAD 상태입니다.',
+  'pull.needsUpstream': '브랜치 "{branch}"에 pull할 upstream이 없습니다. 먼저 upstream을 설정하세요.',
   'push.needsBranch': 'Push하려면 브랜치를 checkout해야 합니다. 지금은 detached HEAD 상태입니다.',
   'push.forceWithLease': 'Force with lease',
   'push.forceWithLeaseWarning': 'Fetch하지 않은 commit이 리모트에 있으면 실패하지만, 로컬 ref가 일치하면 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
