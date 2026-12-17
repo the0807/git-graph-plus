@@ -5,7 +5,7 @@ import { GitError } from './git-error';
 import { parseDiff } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { decodeContent } from './text-decoding';
-import type { DiffData, MultiCommitFileCommit, StashEntry } from './types';
+import type { ChangedFile, DiffData, MultiCommitFile, MultiCommitFileCommit, StashEntry } from './types';
 
 /** Largest file side whose full text rides along with a diff (for whole-file
  *  syntax highlighting). The webview stops highlighting whole files at a few
@@ -37,15 +37,6 @@ const DIFF_CONTENT_CONCURRENCY = 8;
  *  diffs); each file diff also reads file text 8 at a time. */
 const MULTI_COMMIT_CONCURRENCY = 3;
 
-/** One changed file of a multi-commit selection, with the selected commits
- *  that changed it (newest first) and the path it had in each of them. */
-export interface MultiCommitFile {
-  path: string;
-  status: string;
-  oldPath?: string;
-  commits: MultiCommitFileCommit[];
-}
-
 type FileContentSource =
   | { kind: 'empty' }
   | { kind: 'ref'; ref: string }
@@ -64,9 +55,9 @@ type CommitFileDiffResult = {
  * `"`, `\\`, a tab or a newline in it (core.quotePath only covers non-ASCII),
  * and the quoted name no longer names the file.
  */
-export function parseNameStatus(raw: string): Array<{ path: string; status: string; oldPath?: string }> {
+export function parseNameStatus(raw: string): ChangedFile[] {
   const tokens = raw.split('\0');
-  const out: Array<{ path: string; status: string; oldPath?: string }> = [];
+  const out: ChangedFile[] = [];
   for (let i = 0; i < tokens.length;) {
     const field = tokens[i].trim();
     if (!field) { i++; continue; }
@@ -229,7 +220,7 @@ export class GitDiff {
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
   }
 
-  async diffFiles(ref1: string, ref2?: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
+  async diffFiles(ref1: string, ref2?: string): Promise<ChangedFile[]> {
     this.git.assertSafeRef(ref1, 'diff');
     if (ref2) this.git.assertSafeRef(ref2, 'diff');
     const args = ['diff', '--name-status', '-z'];
@@ -241,10 +232,10 @@ export class GitDiff {
 
 
   private mergeNameStatus(
-    lists: Array<Array<{ path: string; status: string; oldPath?: string }>>,
-  ): Array<{ path: string; status: string; oldPath?: string }> {
+    lists: Array<ChangedFile[]>,
+  ): ChangedFile[] {
     const priority: Record<string, number> = { R: 5, C: 4, A: 3, D: 2, M: 1 };
-    const merged = new Map<string, { path: string; status: string; oldPath?: string }>();
+    const merged = new Map<string, ChangedFile>();
     for (const entries of lists) {
       for (const e of entries) {
         const existing = merged.get(e.path);
@@ -292,7 +283,7 @@ export class GitDiff {
     return this.git.exec(full, { decode }).then(raw => raw, () => null);
   }
 
-  async showCommitFiles(hash: string): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
+  async showCommitFiles(hash: string): Promise<ChangedFile[]> {
     this.git.assertSafeRef(hash, 'show');
 
     const firstParent = this.firstParentDiff(hash, ['diff', '--name-status', '-z'], []);
@@ -325,7 +316,7 @@ export class GitDiff {
   private async showStashFiles(
     hash: string,
     parents: string[],
-  ): Promise<Array<{ path: string; status: string; oldPath?: string }>> {
+  ): Promise<ChangedFile[]> {
     this.git.assertSafeRef(parents[0], 'diff');
     if (parents.length >= 3) this.git.assertSafeRef(parents[2], 'diff');
     const raws = await Promise.all([

@@ -1,6 +1,27 @@
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
+/** A file a commit, a comparison or the working tree changed: its git
+ *  status letter (`A`, `M`, `D`, `R`, ...) and, for a rename or copy, the
+ *  path it had before. */
+export interface ChangedFile {
+  path: string;
+  status: string;
+  oldPath?: string;
+}
+
+/** One changed file of a multi-commit selection, with the selected commits
+ *  that changed it (newest first) and the path it had in each of them. */
+export interface MultiCommitFile extends ChangedFile {
+  commits: MultiCommitFileCommit[];
+}
+
+/** A file Git LFS tracks, by its object id. */
+export interface LfsFile { oid: string; path: string }
+
+/** A Git LFS lock on the lock server. */
+export interface LfsLock { path: string; owner: string; id: string }
+
 /** One conflicted file of the conflict UI, and whether it is resolved now. */
 export interface ConflictFileStatus { path: string; resolved: boolean }
 

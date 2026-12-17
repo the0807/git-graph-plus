@@ -4,7 +4,7 @@
   import { statusColor, statusLabel } from '../../lib/file-status';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit } from '../../lib/types';
+  import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit, LfsFile, LfsLock } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -60,8 +60,8 @@
   let selectedFile = $state<string | null>(null);
   // Files Ctrl/Cmd-clicked for "Create Patch from selected" (committed view only).
   let selectedPatchFiles = $state<Set<string>>(new Set());
-  let lfsFiles = $state<Array<{ oid: string; path: string }>>([]);
-  let lfsLocks = $state<Array<{ path: string; owner: string; id: string }>>([]);
+  let lfsFiles = $state<LfsFile[]>([]);
+  let lfsLocks = $state<LfsLock[]>([]);
   // On-demand signature for the selected commit, fetched independently of the
   // graph-wide setting so the panel always shows verification status.
   let signature = $state<CommitSignature | null>(null);

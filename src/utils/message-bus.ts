@@ -1,11 +1,11 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
 /** LFS files at HEAD and the lock server's locks. */
 export interface LfsData {
-  files: Array<{ oid: string; path: string }>;
-  locks: Array<{ path: string; owner: string; id: string }>;
+  files: LfsFile[];
+  locks: LfsLock[];
 }
 
 export interface LinkRule {
@@ -196,7 +196,7 @@ export type ExtensionMessage =
   /** `revealHead`: the refresh follows an operation that moved HEAD (a rebase,
    *  a reset, a rebase stopped at a conflict), so the graph scrolls to it. */
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; revealHead?: boolean } }
-  | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: Array<{ path: string; status: string; oldPath?: string }> } }
+  | { type: 'commitDiffData'; payload: { hash?: string; diffs?: DiffData[]; files: ChangedFile[] } }
   | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus>; requested: string[] } }
@@ -239,8 +239,8 @@ export type ExtensionMessage =
   | { type: 'setGraphColors'; payload: { colors: string[] } }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }
   | { type: 'repoList'; payload: { repos: Array<{ path: string; name: string; type: 'root' | 'submodule' | 'nested' }>; active: string } }
-  | { type: 'uncommittedDiffData'; payload: { staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> } }
-  | { type: 'multiCommitFilesData'; payload: { files: Array<{ path: string; status: string; oldPath?: string; commits: MultiCommitFileCommit[] }> } }
+  | { type: 'uncommittedDiffData'; payload: { staged: ChangedFile[]; unstaged: ChangedFile[] } }
+  | { type: 'multiCommitFilesData'; payload: { files: MultiCommitFile[] } }
   | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
   | { type: 'avatarData'; payload: { email: string; mode: 'online' | 'local' | 'off'; dataUri: string | null } }

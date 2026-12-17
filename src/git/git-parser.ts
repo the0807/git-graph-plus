@@ -1,5 +1,5 @@
 import { splitUpstreamRef } from './upstream-ref';
-import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo } from './types';
+import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 
 /** Map git's `%G?` signature verification code to our 3-state enum.
@@ -467,7 +467,7 @@ export function parseWorktreeList(raw: string, separator: '\n' | '\0' = '\n'): W
  * Parse `git lfs ls-files`: `<oid> <*|-> <path>`. Split at the first marker
  * only, since the path may itself hold ` - ` or ` * `.
  */
-export function parseLfsFiles(raw: string): Array<{ oid: string; path: string }> {
+export function parseLfsFiles(raw: string): LfsFile[] {
   if (!raw.trim()) { return []; }
   return raw.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim()).map(line => {
     const m = /^(\S+) [-*] (.*)$/.exec(line);
@@ -480,7 +480,7 @@ export function parseLfsFiles(raw: string): Array<{ oid: string; path: string }>
  * text form pads columns and can't hold a tab in a path; JSON is the format
  * git-lfs keeps stable for scripts. Anything unexpected reads as no locks.
  */
-export function parseLfsLocks(raw: string): Array<{ path: string; owner: string; id: string }> {
+export function parseLfsLocks(raw: string): LfsLock[] {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return []; }
   if (!Array.isArray(data)) return [];

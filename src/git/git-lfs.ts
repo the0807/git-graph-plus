@@ -1,5 +1,6 @@
 import { GitError } from './git-error';
 import { parseLfsFiles, parseLfsLocks } from './git-parser';
+import type { LfsFile, LfsLock } from './types';
 import { logWarning } from '../utils/log';
 
 /** How long {@link GitLfs.locks} stays quiet after the lock server failed
@@ -38,7 +39,7 @@ export class GitLfs {
     );
   }
 
-  async lsFiles(): Promise<Array<{ oid: string; path: string }>> {
+  async lsFiles(): Promise<LfsFile[]> {
     try {
       const raw = await this.git.exec(['lfs', 'ls-files']);
       return parseLfsFiles(raw);
@@ -89,7 +90,7 @@ export class GitLfs {
    * failure the call is skipped for {@link LFS_LOCKS_RETRY_MS} instead of
    * hitting the server on every commit selection.
    */
-  async locks(): Promise<Array<{ path: string; owner: string; id: string }>> {
+  async locks(): Promise<LfsLock[]> {
     if (Date.now() < this.locksRetryAt) { return []; }
     try {
       const raw = await this.git.exec(['lfs', 'locks', '--json']);

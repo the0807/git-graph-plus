@@ -25,7 +25,7 @@ import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry, OperationType } from './types';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry, OperationType, ChangedFile, LfsFile, LfsLock } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
@@ -465,10 +465,10 @@ export class GitService {
     return raw.trim().length > 0;
   }
 
-  async getUncommittedDiff(): Promise<{ staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> }> {
+  async getUncommittedDiff(): Promise<{ staged: ChangedFile[]; unstaged: ChangedFile[] }> {
     const raw = await this.exec(['status', '--porcelain', '-z', '-uall']);
-    const staged: Array<{ path: string; status: string }> = [];
-    const unstaged: Array<{ path: string; status: string }> = [];
+    const staged: ChangedFile[] = [];
+    const unstaged: ChangedFile[] = [];
     for (const { x, y, path: entryPath } of parseStatusPorcelainZ(raw)) {
       let path = entryPath;
       // Untracked entries with a trailing slash are nested git repositories that
@@ -646,11 +646,11 @@ export class GitService {
 
 
   // --- Git LFS (see GitLfs) ---
-  lfsLsFiles(): Promise<Array<{ oid: string; path: string }>> { return this.lfs.lsFiles(); }
+  lfsLsFiles(): Promise<LfsFile[]> { return this.lfs.lsFiles(); }
   lfsLock(file: string): Promise<string> { return this.lfs.lock(file); }
   lfsUnlock(file: string, force?: boolean): Promise<string> { return this.lfs.unlock(file, force); }
   resetLfsLocksBackoff(): void { this.lfs.resetLocksBackoff(); }
-  lfsLocks(): Promise<Array<{ path: string; owner: string; id: string }>> { return this.lfs.locks(); }
+  lfsLocks(): Promise<LfsLock[]> { return this.lfs.locks(); }
 
   // --- Git Flow (see GitFlow) ---
   flowInit(options: FlowConfig): Promise<string> { return this.flow.init(options); }
