@@ -248,7 +248,7 @@ export const zh: Record<I18nKey, string> = {
   'signature.unverified': '未验证',
   'details.changes': '更改',
   'details.copyFullSha': '复制完整 SHA',
-  'details.copyShortSha': '复制短 SHA (7 位)',
+  'details.copyShortSha': '复制短 SHA',
   'details.inline': '内联',
   'details.sideBySide': '并排',
   'details.viewMarkdown': 'Markdown',

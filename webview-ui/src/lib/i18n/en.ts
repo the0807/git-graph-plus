@@ -246,7 +246,7 @@ export const en = {
   'signature.unverified': 'Unverified',
   'details.changes': 'Changes',
   'details.copyFullSha': 'Copy Full SHA',
-  'details.copyShortSha': 'Copy Short SHA (7 chars)',
+  'details.copyShortSha': 'Copy Short SHA',
   'details.inline': 'Inline',
   'details.sideBySide': 'Side by Side',
   'details.viewMarkdown': 'Markdown',

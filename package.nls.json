@@ -55,7 +55,7 @@
   "config.diffEncoding": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting.",
   "config.doubleClickCheckout.commitRow": "Check out a commit by double-clicking its row in the graph (its branch if it has one, otherwise a detached HEAD). Checkout stays available from the context menu when this is off.",
   "config.doubleClickCheckout.refBadge": "Check out a branch by double-clicking its badge in the graph (a remote badge whose branch is tracked locally offers a fast-forward instead). Checkout stays available from the context menu when this is off.",
-  "config.initialCommitCount": "Number of commits loaded when the graph first renders (and on refresh). Lower this to speed up loading in very large repositories; raise it to see more history without clicking **Load more**.",
+  "config.initialCommitCount": "Number of commits loaded when the graph first renders (and on refresh). Lower this to speed up loading in very large repositories; raise it to see more history without clicking **Load more commits**.",
   "config.loadMoreCommitCount": "Number of additional commits fetched each time the **Load more commits** button is clicked.",
   "config.autoLoadHistory": "Automatically load the next chunk of history when you scroll near the bottom of the graph, instead of clicking **Load more commits** each time. Turn off to load only on button click. The button remains available.",
   "config.graphSortOrder": "Commit sort order in the graph",

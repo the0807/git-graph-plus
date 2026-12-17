@@ -248,7 +248,7 @@ export const ko: Record<I18nKey, string> = {
   'signature.unverified': '검증 안 됨',
   'details.changes': '변경 사항',
   'details.copyFullSha': '전체 SHA 복사',
-  'details.copyShortSha': 'Short SHA 복사 (7자)',
+  'details.copyShortSha': 'Short SHA 복사',
   'details.inline': '인라인',
   'details.sideBySide': '나란히 보기',
   'details.viewMarkdown': 'Markdown',

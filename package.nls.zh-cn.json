@@ -55,7 +55,7 @@
   "config.diffEncoding": "当文件内容不是有效的 UTF-8 时，diff 中显示文件内容所用的编码（例如旧的韩文源码用 `euc-kr`）。有效的 UTF-8 始终按 UTF-8 显示。`auto` 跟随 `#files.encoding#` 设置。",
   "config.doubleClickCheckout.commitRow": "在图表中双击 commit 行即可 checkout（有分支时 checkout 该分支，否则为 detached HEAD）。关闭后仍可在上下文菜单中 checkout。",
   "config.doubleClickCheckout.refBadge": "在图表中双击分支徽标即可 checkout（若远程徽标对应的分支已在本地跟踪，则改为提供 fast-forward）。关闭后仍可在上下文菜单中 checkout。",
-  "config.initialCommitCount": "图表首次渲染（以及刷新）时加载的 commit 数量。在非常大的仓库中调小可加快加载；调大则无需点击 **加载更多** 即可看到更多历史。",
+  "config.initialCommitCount": "图表首次渲染（以及刷新）时加载的 commit 数量。在非常大的仓库中调小可加快加载；调大则无需点击 **加载更多 commit** 即可看到更多历史。",
   "config.loadMoreCommitCount": "每次点击 **加载更多 commit** 按钮时额外获取的 commit 数量。",
   "config.autoLoadHistory": "滚动到图表底部附近时自动加载下一段历史，无需每次点击 **加载更多 commit**。关闭后仅在点击按钮时加载。按钮始终可用。",
   "config.graphSortOrder": "图表中 commit 的排序方式",
