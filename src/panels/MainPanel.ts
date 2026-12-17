@@ -14,7 +14,7 @@ import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
-import type { BranchData, BranchInfo, Commit, CommitGraphData, BisectState, ConflictPrediction, RepoChange, SavedUiPrefs } from '../git/types';
+import type { BranchData, BranchInfo, Commit, CommitGraphData, BisectState, ConflictPrediction, OperationType, RepoChange, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi } from '../services/vscode-git-bridge';
 import { createGitService } from '../services/git-service-factory';
@@ -653,6 +653,10 @@ export class MainPanel {
       MainPanel.pendingModal = null;
       this.post({ type: 'showModal', payload });
     }
+    if (MainPanel.pendingConflicts) {
+      MainPanel.pendingConflicts = false;
+      runInBackground(this.postConflicts(), 'conflict check');
+    }
   }
 
   /** The settings the webview mirrors that are read from VS Code's config alone. */
@@ -725,16 +729,8 @@ export class MainPanel {
     }
 
     // Check if this is a merge/rebase conflict
-    const conflictFiles = await this.gitService.getConflictFiles();
-    if (conflictFiles.length > 0) {
-      this.allConflictFiles = conflictFiles;
-      const opState = await this.gitService.getOperationState();
-      this.post({
-        type: 'conflictData',
-        // A conflicted `stash apply`/`pop` leaves unmerged files but no
-        // operation state: it is resolved and continued like a merge.
-        payload: { operation: opState.type ?? 'merge', files: conflictFileStatuses(conflictFiles, conflictFiles) },
-      });
+    const opState = await this.postConflicts();
+    if (opState) {
       // Only a command that stopped at a conflict it just hit is explained by
       // the conflict UI. Any other failure while one is unresolved (a checkout
       // git refuses, a diff that can't be read, a failed abort) still shows
@@ -753,6 +749,36 @@ export class MainPanel {
         type: 'error',
         payload: { message: errorMessage, source: message.type },
       });
+    }
+  }
+
+  /** Open the conflict UI for the files that conflict now, if any, and
+   *  say which operation stopped at them (null when nothing conflicts). */
+  private async postConflicts(): Promise<{ type: OperationType | null } | null> {
+    const conflictFiles = await this.gitService.getConflictFiles();
+    if (conflictFiles.length === 0) return null;
+    this.allConflictFiles = conflictFiles;
+    const opState = await this.gitService.getOperationState();
+    this.post({
+      type: 'conflictData',
+      // A conflicted `stash apply`/`pop` leaves unmerged files but no
+      // operation state: it is resolved and continued like a merge.
+      payload: { operation: opState.type ?? 'merge', files: conflictFileStatuses(conflictFiles, conflictFiles) },
+    });
+    return opState;
+  }
+
+  private static pendingConflicts = false;
+
+  /** Show the conflict UI for an operation run outside the panel (a sidebar
+   *  stash apply): the file watcher can't see a stash conflict, which leaves
+   *  no operation state behind. Opens the panel if needed. */
+  public static showConflictsWithPanel(extensionUri: vscode.Uri): void {
+    if (MainPanel.currentPanel) {
+      runInBackground(MainPanel.currentPanel.postConflicts(), 'conflict check');
+    } else {
+      MainPanel.pendingConflicts = true;
+      MainPanel.createOrShow(extensionUri);
     }
   }
 
@@ -1075,6 +1101,7 @@ export class MainPanel {
     // (panel closed before the webview was ready). A fresh panel opened later
     // for an unrelated reason should not surface a stale modal.
     MainPanel.pendingModal = null;
+    MainPanel.pendingConflicts = false;
     MainPanel.currentPanel = undefined;
     for (const abort of this.predictionAborts.values()) abort.abort();
     this.panel.dispose();

@@ -6,6 +6,7 @@ import * as path from 'path';
 const H = vi.hoisted(() => ({
   commands: new Map<string, (...args: unknown[]) => unknown>(),
   showModalWithPanel: vi.fn(),
+  showConflictsWithPanel: vi.fn(),
   revealInGraph: vi.fn(),
   showErrorMessage: vi.fn(),
   showInformationMessage: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock('vscode', () => ({
 vi.mock('../../panels/MainPanel', () => ({
   MainPanel: {
     showModalWithPanel: H.showModalWithPanel,
+    showConflictsWithPanel: H.showConflictsWithPanel,
     revealInGraph: H.revealInGraph,
     get currentPanel() { return H.currentPanel; },
   },
@@ -56,6 +58,7 @@ initL10n(path.resolve(__dirname, '../../..'));
 const git = {
   checkout: vi.fn(async () => {}),
   stashApply: vi.fn(async () => {}),
+  getConflictFiles: vi.fn(async (): Promise<string[]> => []),
   removeRemote: vi.fn(async () => {}),
   searchByHash: vi.fn(async (): Promise<{ hash: string } | null> => null),
   worktreePrune: vi.fn(async () => {}),
@@ -98,11 +101,19 @@ describe('sidebar commands', () => {
     expect(git.stashApply).toHaveBeenCalledWith(2);
   });
 
+  it('opens the conflict UI when a stash apply stops at conflicts', async () => {
+    git.stashApply.mockRejectedValueOnce(new GitError('CONFLICT (content): Merge conflict in a.ts\n', 1, ['stash']));
+    git.getConflictFiles.mockResolvedValueOnce(['a.ts']);
+    await run('gitGraphPlus.stashApply', { stash: { index: 0 } });
+    expect(H.showConflictsWithPanel).toHaveBeenCalledWith(extensionUri);
+  });
+
   it('reports a failed operation with the cleaned-up git error and skips the refresh', async () => {
     git.checkout.mockRejectedValueOnce(new GitError('error: pathspec did not match\n', 1, ['checkout']));
     await run('gitGraphPlus.checkoutBranch', { branch: { name: 'nope' } });
     expect(H.showErrorMessage).toHaveBeenCalledWith(expect.not.stringContaining('git checkout failed'));
     expect(refreshSidebar).not.toHaveBeenCalled();
+    expect(H.showConflictsWithPanel).not.toHaveBeenCalled();
   });
 
   it('removes a remote only after the user confirms', async () => {

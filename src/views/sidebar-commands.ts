@@ -60,13 +60,19 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
   const git = deps.gitService;
 
   /** Run a git operation started from the sidebar: refresh the sidebar and
-   *  the graph after it, show `success` if given, and report a failure. */
+   *  the graph after it, show `success` if given, and report a failure. A
+   *  failure that left conflicts (a stash apply) opens the conflict UI. */
   function runSidebarOp(op: () => Promise<unknown>, success?: string): Promise<void> {
     return op().then(() => {
       deps.refreshSidebar();
       runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
       if (success) void vscode.window.showInformationMessage(success);
-    }, showOpError);
+    }, async (err: unknown) => {
+      showOpError(err);
+      // A failed check only leaves the error above as the whole report.
+      const conflicts = await git().getConflictFiles().catch(() => []);
+      if (conflicts.length > 0) MainPanel.showConflictsWithPanel(deps.extensionUri);
+    });
   }
 
   return [
@@ -89,7 +95,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: BranchArg) => {
       const ref = item?.branch?.name;
       if (ref) {
-        void runSidebarOp(() => git().checkout(ref));
+        return runSidebarOp(() => git().checkout(ref));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutTag', (item: TagArg) => {
@@ -97,7 +103,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       // branch from winning the lookup.
       const name = item?.tag?.name;
       if (name) {
-        void runSidebarOp(() => git().checkout(tagRef(name)));
+        return runSidebarOp(() => git().checkout(tagRef(name)));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {
@@ -126,7 +132,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       // back to stash@{0} and apply a stash the user never picked.
       const index = stashItem?.stash?.index;
       if (typeof index !== 'number') return;
-      void runSidebarOp(() => git().stashApply(index));
+      return runSidebarOp(() => git().stashApply(index));
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
@@ -239,7 +245,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       await runSidebarOp(() => git().removeRemote(name), t('remoteRemoved', name));
     }),
     vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
-      void runSidebarOp(() => git().worktreePrune(), t('worktreesPruned'));
+      return runSidebarOp(() => git().worktreePrune(), t('worktreesPruned'));
     }),
     // Sidebar branch/remote branch/tag click: show its commit in the graph.
     // Tree data carries abbreviated hashes; resolve the full one so a commit

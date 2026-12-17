@@ -838,6 +838,14 @@ describe('MainPanel error handling', () => {
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('workbench.view.scm');
   });
 
+  it('showConflictsWithPanel opens the conflict UI for a conflict hit outside the panel', async () => {
+    H.git.getConflictFiles.mockResolvedValue(['a.ts']);
+    H.git.getOperationState.mockResolvedValue({ type: null });
+    MainPanel.showConflictsWithPanel(extUri);
+    await vi.waitFor(() => expect(postedOfType('conflictData')).toHaveLength(1));
+    expect(postedOfType('conflictData')[0].payload!.operation).toBe('merge');
+  });
+
   it('names a squash merge conflict as a squash, and a stash conflict (no operation) as a merge', async () => {
     const stopped = new GitError('', 1, ['merge'], 'CONFLICT (content): Merge conflict in a.ts\n');
     H.git.merge.mockRejectedValue(stopped);
