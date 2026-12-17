@@ -121,7 +121,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.remoteOnly': '원격에만 존재',
   'graph.amendRef': "'{ref}'을(를) Amend",
   'graph.stash': '변경 사항 Stash',
-  'graph.amendCommit': 'Amend Last Commit',
+  'graph.amendCommit': '마지막 Commit Amend',
   'amend.title': '마지막 커밋 수정 (Amend)',
   'amend.commit': 'Amend될 commit',
   'amend.stagedIncluded': '{count}개 스테이징됨',
@@ -154,9 +154,9 @@ export const ko: Record<I18nKey, string> = {
   'graph.checkoutCommit': 'Checkout Commit',
   'graph.cherryPickCommit': 'Cherry-Pick Commit',
   'graph.revertCommit': 'Revert Commit',
-  'graph.commitFixup': 'Create Fixup Commit',
-  'graph.commitSquash': 'Create Squash Commit',
-  'graph.commitAmendFixup': 'Create Amend Commit',
+  'graph.commitFixup': 'Fixup Commit 생성',
+  'graph.commitSquash': 'Squash Commit 생성',
+  'graph.commitAmendFixup': 'Amend Commit 생성',
   'graph.savePatch': '패치로 저장',
   'graph.compareToLocal': '로컬 변경사항과 비교',
   'graph.viewChanges': '변경사항 보기',
@@ -284,11 +284,11 @@ export const ko: Record<I18nKey, string> = {
   'search.reflogFiltered': '필터 사용 중에는 표시되지 않음',
   'search.sourceFilter': '소스',
   'search.sourceFilterTooltip': '소스로 필터 (로컬 / 원격)',
-  'search.branchFilter': 'Branch',
+  'search.branchFilter': '브랜치',
   'search.branchFilterTooltip': '특정 브랜치로 필터',
-  'search.allBranches': 'All',
+  'search.allBranches': '전체',
   'search.local': '로컬',
-  'search.filterBranches': 'Search',
+  'search.filterBranches': '검색',
 
   // Activity log
   'activityLog.title': '활동 로그',
@@ -343,13 +343,13 @@ export const ko: Record<I18nKey, string> = {
   'checkoutCommit.detachedWarning': 'Detached HEAD 상태가 됩니다.',
 
   // Checkout and Fast-Forward modal
-  'fastForward.title': 'Checkout and Fast-Forward',
+  'fastForward.title': 'Checkout 후 Fast-Forward',
   'fastForward.titleNoCheckout': 'Fast-Forward',
   'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward 합니다.',
   'fastForward.descNoCheckout': '체크아웃하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward 합니다.',
-  'fastForward.switchTo': 'Switch to:',
-  'fastForward.update': 'Update:',
-  'fastForward.fastForwardTo': 'Fast-Forward to:',
+  'fastForward.switchTo': '전환:',
+  'fastForward.update': '업데이트:',
+  'fastForward.fastForwardTo': 'Fast-Forward 대상:',
   'fastForward.noCheckout': '체크아웃 없이 fast-forward',
 
   // Checkout branch modal (pull after checkout)
@@ -387,18 +387,18 @@ export const ko: Record<I18nKey, string> = {
   'cherryPick.cherryPick': 'Cherry-Pick',
 
   // Fixup / squash (autosquash) modal
-  'fixup.title': 'Create Fixup Commit',
+  'fixup.title': 'Fixup Commit 생성',
   'fixup.target': '대상 commit',
   'fixup.desc': '스테이징된 변경을 선택한 커밋의 fixup 커밋으로 만듭니다.',
   'fixup.checkingStaged': '스테이징 변경 확인 중',
   'fixup.stagedNone': '스테이징된 변경 없음',
   'fixup.stagedIncluded': '{count}개 스테이징됨',
-  'amendFixup.title': 'Create Amend Commit',
+  'amendFixup.title': 'Amend Commit 생성',
   'amendFixup.desc': '선택한 커밋의 새 메시지(와 스테이징된 변경)를 기록합니다. autosquash로 rebase할 때 적용됩니다.',
   'amendFixup.messageOnly': '메시지만 변경 (스테이징된 변경 없음)',
-  'autosquash.title': 'Create Squash Commit',
+  'autosquash.title': 'Squash Commit 생성',
   'autosquash.desc': '스테이징된 변경을 선택한 커밋의 squash 커밋으로 만듭니다.',
-  'autosquash.button': 'Create',
+  'autosquash.button': '생성',
   'autosquash.preview': '생성될 커밋 메시지',
 
   // Revert modal
@@ -413,7 +413,7 @@ export const ko: Record<I18nKey, string> = {
   'revert.revert': 'Revert',
 
   // Merge modal
-  'merge.title': 'Merge Branch',
+  'merge.title': '브랜치 Merge',
   'merge.desc': '선택한 브랜치를 현재 브랜치에 merge합니다.',
   'merge.mergeType': 'Merge 유형',
   'merge.default': '기본 - 가능하면 fast-forward',
@@ -436,7 +436,7 @@ export const ko: Record<I18nKey, string> = {
   'rebase.noConflict': 'Rebase 시 충돌 없음',
 
   // Rebase modal
-  'rebaseBranch.title': 'Rebase Branch',
+  'rebaseBranch.title': '브랜치 Rebase',
   'rebaseBranch.desc': '현재 브랜치를 선택한 브랜치 위에 rebase합니다. Commit 히스토리가 재작성됩니다.',
   'rebaseBranch.rebase': 'Rebase',
   'rebaseBranch.commits': 'Rebase될 commit',

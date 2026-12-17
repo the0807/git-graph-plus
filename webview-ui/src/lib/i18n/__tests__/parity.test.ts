@@ -43,6 +43,51 @@ describe('i18n key parity', () => {
     }
   });
 
+  // A translation identical to en is usually an English string pasted in and
+  // never translated. The ones listed here are meant to stay English: git
+  // terms, flags and product names (see .claude/rules/i18n.md), plus a few
+  // labels that read better untranslated.
+  const sameAsEnAllowed: Record<'ko' | 'zh', readonly I18nKey[]> = {
+    ko: [
+      'toolbar.history', 'toolbar.log', 'toolbar.pullDesc', 'toolbar.detachedHead',
+      'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'push.new', 'push.upstreamTag',
+      'sidebar.checkout', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
+      'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit',
+      'rebase.title', 'rebase.rootBase', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',
+      'squash.squash', 'details.commit', 'details.committer', 'details.sha', 'details.viewMarkdown',
+      'reflog.filterRef', 'reflog.amend', 'checkoutRemote.checkout', 'checkoutCommit.title', 'checkoutCommit.checkout',
+      'fastForward.titleNoCheckout', 'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull',
+      'cherryPick.cherryPick', 'revert.revert', 'merge.merge', 'rebaseBranch.rebase', 'reset.resetBtn',
+      'stashApply.apply', 'stashPop.pop',
+      'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick',
+      'flow.group', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
+      'userDetails.sourceLocal', 'userDetails.sourceGlobal',
+    ],
+    zh: [
+      'toolbar.history', 'toolbar.log',
+      'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'push.upstreamTag', 'pushTag.push',
+      'sidebar.checkout', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
+      'rebase.title', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',
+      'squash.squash', 'details.commit', 'details.sha', 'details.viewMarkdown', 'reflog.amend',
+      'checkoutRemote.checkout', 'checkoutCommit.title', 'checkoutCommit.checkout', 'checkoutCommit.checkoutRemote',
+      'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull', 'revert.revert', 'merge.merge',
+      'rebaseBranch.rebase', 'reset.resetBtn',
+      'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick',
+      'flow.group', 'flow.finish.feature.step3', 'bisect.banner.reset',
+      'userDetails.sourceLocal', 'userDetails.sourceGlobal',
+    ],
+  };
+
+  it('no translation is left identical to en unless it is meant to stay English', () => {
+    for (const [lang, dict] of [['ko', ko], ['zh', zh]] as const) {
+      const allowed = new Set(sameAsEnAllowed[lang]);
+      const same = [...enKeys].filter(k => dict[k] === en[k]);
+      expect(same.filter(k => !allowed.has(k)), `${lang}: untranslated`).toEqual([]);
+      // A stale entry would let that key regress to English unnoticed.
+      expect([...allowed].filter(k => dict[k] !== en[k]), `${lang}: stale allowlist entries`).toEqual([]);
+    }
+  });
+
   it('translations never introduce placeholders the caller does not provide', () => {
     // Translations are allowed to OMIT tokens that don't make grammatical
     // sense in the target language (e.g. zh has no plural so `{plural}` can
