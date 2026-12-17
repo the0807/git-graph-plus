@@ -157,10 +157,19 @@ describe('Toolbar — refresh', () => {
     });
   });
 
-  it('operationComplete clears any operating state', async () => {
+  it('the fetch\'s own operationComplete clears its operating state', async () => {
     uiStore.operating = 'fetch';
     render(Toolbar);
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'operationComplete' } }));
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'operationComplete', payload: { operation: 'fetch' } } }));
+    await waitFor(() => {
+      expect(uiStore.operating).toBeNull();
+    });
+  });
+
+  it('a refresh superseded by a watcher refresh ends with its fullRefresh', async () => {
+    uiStore.operating = 'refresh';
+    render(Toolbar);
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'fullRefresh', payload: {} } }));
     await waitFor(() => {
       expect(uiStore.operating).toBeNull();
     });

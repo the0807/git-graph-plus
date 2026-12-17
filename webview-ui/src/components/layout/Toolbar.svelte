@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { endsOperating } from '../../lib/operating';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -125,12 +126,7 @@
     // change introduces cross-dependency between them, route everything through a
     // single dispatcher instead.
     function handler(msg: ExtensionMessage) {
-      if ((msg.type === 'operationComplete' || msg.type === 'error') && uiStore.operating) {
-        uiStore.operating = null;
-      }
-      if (msg.type === 'logData' && uiStore.operating === 'refresh') {
-        uiStore.operating = null;
-      }
+      if (uiStore.operating && endsOperating(uiStore.operating, msg)) uiStore.operating = null;
       if (msg.type === 'flowStatus') flowStatus = msg.payload;
       if (msg.type === 'flowBranches') flowBranches = msg.payload;
       if (msg.type === 'defaultBranch') defaultBranch = msg.payload.name;

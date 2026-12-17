@@ -1,4 +1,5 @@
 import type { InteractiveRebaseMode, GraphStyle } from '../types';
+import type { Operating } from '../operating';
 
 export const BOTTOM_PANEL_DEFAULT_RATIO = 0.5;
 export const BOTTOM_PANEL_MIN_RATIO = 0.2;
@@ -56,7 +57,7 @@ class UiStore {
   repos = $state<Array<{ path: string; name: string; type: 'root' | 'submodule' | 'nested' }>>([]);
   activeRepo = $state('');
   homeDir = $state('');
-  operating = $state<string | null>(null);
+  operating = $state<Operating | null>(null);
   badgeBarWidth = $state(4);
   loadMoreCount = $state(50);
   graphStyle = $state<GraphStyle>('rounded');
