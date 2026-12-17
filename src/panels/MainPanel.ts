@@ -22,8 +22,9 @@ import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { resolveGitDirs } from '../git/git-dirs';
+import { LfsCache } from './lfs-cache';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
-import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData, CompletedOperation } from '../utils/message-bus';
+import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
 import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
@@ -113,43 +114,16 @@ export class MainPanel {
     }
   }
 
-  /**
-   * Posts LFS file status (local) and lock status (lock server). Locks are only
-   * requested when the repo actually tracks LFS files, so repos without LFS
-   * never touch the lock server (issue #70).
-   */
+  /** Posts LFS file status (local) and lock status (lock server). */
   async postLfsData(fresh = false): Promise<void> {
-    // The answer doesn't depend on the selected commit, and the locks come from
-    // the network, so every commit click reuses it until something changes:
-    // a watcher event, a repo switch, a lock/unlock or a manual refresh.
-    const service = this.gitService;
     const repoGeneration = this.repoGeneration;
-    const cached = this.lfsData?.service === service ? this.lfsData : null;
-    if (fresh || !cached || cached.filesStale) {
-      // A working-tree or index edit can change the LFS file list (ls-files
-      // also reads the index) but not the lock server's answer, so a save
-      // re-reads the files and keeps the locks instead of asking the server.
-      const data = MainPanel.readLfsData(service, !fresh && cached ? cached.data : null);
-      this.lfsData = { service, data, filesStale: false };
-      // A failure isn't cached; the next click tries again.
-      data.catch(() => { if (this.lfsData?.data === data) this.lfsData = null; });
-    }
-    const data = await this.lfsData!.data;
+    const data = await this.lfsCache.get(this.gitService, fresh);
     // A repo switch during the read: the old repo's answer must not show.
     if (this.repoGeneration !== repoGeneration) return;
     this.post({ type: 'lfsData', payload: data });
   }
 
-  private lfsData: { service: GitService; data: Promise<LfsData>; filesStale: boolean } | null = null;
-
-  /** `previous`: an earlier answer whose locks are still current. */
-  private static async readLfsData(service: GitService, previous: Promise<LfsData> | null): Promise<LfsData> {
-    const files = await service.lfsLsFiles();
-    if (files.length === 0) return { files, locks: [] };
-    // Locks were only asked for when there were LFS files.
-    const reusable = previous ? await previous.then(p => (p.files.length > 0 ? p : null), () => null) : null;
-    return { files, locks: reusable ? reusable.locks : await service.lfsLocks() };
-  }
+  private readonly lfsCache = new LfsCache();
 
   /** Hands the built-in git's environment to the open panel's GitService
    *  (later ones get it from createGitService). */
@@ -1019,8 +993,7 @@ export class MainPanel {
   }
 
   private async onRepoChanged(what: RepoChange): Promise<void> {
-    if (what === 'status' && this.lfsData) this.lfsData.filesStale = true;
-    else this.lfsData = null;
+    this.lfsCache.onRepoChanged(what);
     this.post({
       type: 'repoChanged',
       payload: { what },
