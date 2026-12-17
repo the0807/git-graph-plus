@@ -49,12 +49,23 @@ function deliverSignature(hash: string, signature: { status: 'good' | 'none' | '
   }));
 }
 
+function findTab(container: HTMLElement, name: RegExp): HTMLButtonElement {
+  const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
+    .find(t => name.test(t.textContent ?? ''));
+  if (!tab) throw new Error(`no ${name} tab`);
+  return tab;
+}
+
 async function openCommitTab(container: HTMLElement): Promise<HTMLButtonElement> {
-  const commitTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-    .find(tab => /commit/i.test(tab.textContent ?? ''));
-  expect(commitTab).toBeTruthy();
-  await fireEvent.click(commitTab!);
-  return commitTab!;
+  const tab = findTab(container, /commit/i);
+  await fireEvent.click(tab);
+  return tab;
+}
+
+async function openChangesTab(container: HTMLElement): Promise<HTMLButtonElement> {
+  const tab = findTab(container, /change/i);
+  await fireEvent.click(tab);
+  return tab;
 }
 
 beforeEach(() => {
@@ -214,8 +225,7 @@ describe('CommitDetails — message view', () => {
     const { container, rerender } = render(CommitDetails, { commit: markdownCommit() });
     const commitTab = await openCommitTab(container);
     await fireEvent.click(toggle(container, /plain/i));
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab')).find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await fireEvent.click(commitTab);
     expect(container.querySelector('.message-markdown')).toBeNull();
     await rerender({ commit: { ...markdownCommit(), hash: 'other' } });
@@ -266,9 +276,7 @@ describe('CommitDetails — tabs', () => {
 
   it('returns to the default tab when another commit is selected (#72)', async () => {
     const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     expect(activeTabText(container)).toContain('changes');
     await rerender({ commit: commit({ hash: 'h2' }) });
     expect(activeTabText(container)).toContain('commit');
@@ -295,18 +303,14 @@ describe('CommitDetails — tabs', () => {
   it('clicking Changes tab activates it', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
-    const tabs = container.querySelectorAll<HTMLButtonElement>('.top-tab');
-    const changesTab = Array.from(tabs).find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    const changesTab = await openChangesTab(container);
     expect(changesTab.classList.contains('active')).toBe(true);
   });
 
   it('clicking back to the Commit tab re-activates it', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    const tabs = () => Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'));
-    await fireEvent.click(tabs().find(t => /change/i.test(t.textContent ?? ''))!);
-    const commitTab = tabs().find(t => /commit/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(commitTab);
+    await openChangesTab(container);
+    const commitTab = await openCommitTab(container);
     expect(commitTab.classList.contains('active')).toBe(true);
   });
 
@@ -589,9 +593,7 @@ describe('CommitDetails — file tree & diff', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
     // switch to changes tab
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
     // After clicking, a fileDiff request is posted
@@ -613,9 +615,7 @@ describe('CommitDetails — file tree & diff', () => {
   it('clicking a file twice deselects it', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(fileBtn);
@@ -628,9 +628,7 @@ describe('CommitDetails — file tree & diff', () => {
   it('double-clicking a file leaves its inline diff open, whether it was open or closed', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await realDblClick(fileBtn);
@@ -644,9 +642,7 @@ describe('CommitDetails — file tree & diff', () => {
   it('double-clicking a file posts openDiff', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     await fireEvent.dblClick(container.querySelector<HTMLButtonElement>('.file-item')!);
@@ -660,9 +656,7 @@ describe('CommitDetails — file tree & diff', () => {
   it('sends a renamed file\'s old path with its diff and editor requests', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'new.ts', status: 'R', oldPath: 'old.ts' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
@@ -678,9 +672,7 @@ describe('CommitDetails — file tree & diff', () => {
   it('right-clicking a file outlines it (context-active) until the menu closes', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
 
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
@@ -701,9 +693,7 @@ describe('CommitDetails — file tree & diff', () => {
       { path: 'mod.ts', status: 'M' },
       { path: 'del.ts', status: 'D' },
     ]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelectorAll('.file-status').length === 3);
     const statuses = Array.from(container.querySelectorAll('.file-status')).map(el => el.textContent?.trim());
     expect(statuses).toEqual(expect.arrayContaining(['A', 'M', 'D']));
@@ -715,9 +705,7 @@ describe('CommitDetails — LFS badges', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'assets/big.bin', status: 'M' }]);
     deliverLfs([{ oid: 'o', path: 'assets/big.bin' }], []);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.lfs-badge'));
   });
 
@@ -728,9 +716,7 @@ describe('CommitDetails — LFS badges', () => {
       [{ oid: 'o', path: 'a.bin' }],
       [{ path: 'a.bin', owner: 'alice', id: 'L1' }],
     );
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.lfs-badge.locked'));
   });
 });
@@ -739,9 +725,7 @@ describe('CommitDetails — file context menu', () => {
   it('right-click on a file opens the context menu with file actions', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.contextMenu(container.querySelector('.file-item')!);
     await waitFor(() => {
@@ -906,9 +890,7 @@ describe('CommitDetails — resize handle', () => {
   it('mousedown on resize handle starts a drag, mousemove updates width, mouseup stops', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.resize-handle'));
     const handle = container.querySelector<HTMLDivElement>('.resize-handle')!;
     const filesPanel = container.querySelector<HTMLDivElement>('.files-panel')!;
@@ -929,9 +911,7 @@ describe('CommitDetails — directory toggle', () => {
   it('compacts a chain of single-child folders into one visible row', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/main/java/App.java', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.file-item')).toBeTruthy());
 
     const labels = Array.from(container.querySelectorAll('.dir-name'))
@@ -946,9 +926,7 @@ describe('CommitDetails — directory toggle', () => {
       { path: 'src/main/java/App.java', status: 'M' },
       { path: 'src/test/App.test.ts', status: 'A' },
     ]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
     const dir = (label: string) => Array.from(container.querySelectorAll<HTMLElement>('.dir-name'))
       .find(el => el.textContent === label)!;
@@ -972,9 +950,7 @@ describe('CommitDetails — directory toggle', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     const deepPath = `${Array.from({ length: 3000 }, (_, i) => `d${i}`).join('/')}/leaf.ts`;
     deliverCommitDiff('h1', [{ path: deepPath, status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.file-item')).toBeTruthy());
 
     expect(container.querySelectorAll('.dir-item')).toHaveLength(1);
@@ -987,9 +963,7 @@ describe('CommitDetails — directory toggle', () => {
       { path: 'src/main/java/App.java', status: 'M' },
       { path: 'src/test/java/AppTest.java', status: 'A' },
     ]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
 
     const labels = Array.from(container.querySelectorAll('.dir-name'))
@@ -1003,9 +977,7 @@ describe('CommitDetails — directory toggle', () => {
       { path: 'src/index.ts', status: 'M' },
       { path: 'src/lib/a.ts', status: 'M' },
     ]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelectorAll('.file-item')).toHaveLength(2));
 
     const labels = Array.from(container.querySelectorAll('.dir-name'))
@@ -1019,9 +991,7 @@ describe('CommitDetails — directory toggle', () => {
       { path: 'src/sub/a.ts', status: 'M' },
       { path: 'src/sub/b.ts', status: 'M' },
     ]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.dir-item'));
     const dirs = container.querySelectorAll<HTMLButtonElement>('.dir-item');
     // Auto-expand effect makes all dirs expanded initially.
@@ -1041,9 +1011,7 @@ describe('CommitDetails — directory toggle', () => {
 
 describe('CommitDetails — folder selection highlight', () => {
   async function openChanges(container: HTMLElement) {
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
   }
 
@@ -1078,9 +1046,7 @@ describe('CommitDetails — folder selection highlight', () => {
 
 describe('CommitDetails — Esc-driven file deselection', () => {
   async function openAndSelect(container: HTMLElement) {
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
   }
@@ -1128,9 +1094,7 @@ describe('CommitDetails — keyboard file navigation', () => {
   async function setup() {
     const r = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', tree);
-    const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(r.container);
     await waitUntil(() => r.container.querySelector('[data-file-key="src/a.ts"]'));
     return r.container;
   }
@@ -1184,9 +1148,7 @@ describe('CommitDetails — keyboard file navigation', () => {
 
 describe('CommitDetails — file context menu actions', () => {
   async function openMenu(container: HTMLElement) {
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.contextMenu(container.querySelector('.file-item')!);
     await waitFor(() => {
@@ -1371,9 +1333,7 @@ describe('CommitDetails — file context menu actions', () => {
   it('folder "Create Patch from folder" posts saveCommitPatch for the folder', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/main/java/App.java', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.dir-item'));
     await fireEvent.contextMenu(container.querySelector('.dir-item')!, { clientX: 10, clientY: 10 });
     await waitUntil(() => container.querySelector('.context-menu'));
@@ -1407,9 +1367,7 @@ describe('CommitDetails — file context menu actions', () => {
     const spy = vi.spyOn(modalStore, 'openStashRestore');
     const { container } = render(CommitDetails, { commit: stashCommit() });
     deliverCommitDiff('s1', [{ path: 'src/a.ts', status: 'M' }]);
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.dir-item'));
     await fireEvent.contextMenu(container.querySelector('.dir-item')!, { clientX: 10, clientY: 10 });
     await waitUntil(() => container.querySelector('.context-menu'));
@@ -1504,9 +1462,7 @@ describe('CommitDetails — reverse changes (committed view)', () => {
   async function setupReversible() {
     const r = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
+    await openChangesTab(r.container);
     await waitUntil(() => r.container.querySelector('.file-item'));
     await fireEvent.click(r.container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', 'src/a.ts', reversibleDiff());
@@ -1583,12 +1539,6 @@ describe('CommitDetails — reverse changes (committed view)', () => {
 });
 
 describe('CommitDetails — file list/tree toggle', () => {
-  async function openChanges(container: HTMLElement) {
-    const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(changesTab);
-  }
-
   const twoFiles = [
     { path: 'src/b.ts', status: 'A' },
     { path: 'src/a.ts', status: 'M' },
@@ -1597,7 +1547,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   it('shows the tree view by default', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.dir-item')).not.toBeNull());
     expect(container.querySelector('.file-dir')).toBeNull();
     expect(container.querySelector('.files-header-btn .codicon-list-flat')).not.toBeNull();
@@ -1606,7 +1556,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   it('switches to a sorted flat list and persists the choice', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.dir-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.files-header-btn')!);
 
@@ -1627,7 +1577,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelectorAll('.file-item').length).toBe(2));
     expect(container.querySelector('.dir-item')).toBeNull();
   });
@@ -1636,7 +1586,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'README.md', status: 'M' }]);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     expect(container.querySelector('.file-dir')).toBeNull();
   });
@@ -1645,7 +1595,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     const first = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(first);
@@ -1655,7 +1605,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   it('hides the sort button in tree view', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitUntil(() => container.querySelector('.dir-item'));
     expect(container.querySelector('.files-sort-btn')).toBeNull();
   });
@@ -1668,7 +1618,7 @@ describe('CommitDetails — file list/tree toggle', () => {
       { path: 'lib/b.ts', status: 'M' },
       { path: 'src/a.ts', status: 'A' },
     ]);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelectorAll('.file-item').length).toBe(3));
     const names = () => Array.from(container.querySelectorAll('.file-item .file-name')).map(e => e.textContent);
     expect(names()).toEqual(['b.ts', 'a.ts', 'z.ts']);
@@ -1710,17 +1660,11 @@ describe('CommitDetails — file icons', () => {
 
   afterEach(() => fileIconStore.set(null, 'dark'));
 
-  async function openChanges(container: HTMLElement) {
-    const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(tab);
-  }
-
   it('renders theme icons for files and expanded folders', async () => {
     fileIconStore.set(iconTheme, 'dark');
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.file-item img.file-icon')).not.toBeNull());
     expect(container.querySelector('.file-item img.file-icon')!.getAttribute('src')).toBe('u/ts.svg');
     expect(container.querySelector('.dir-item img.file-icon')!.getAttribute('src')).toBe('u/folder-open.svg');
@@ -1730,7 +1674,7 @@ describe('CommitDetails — file icons', () => {
   it('keeps the codicon when no icon theme is loaded', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openChanges(container);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.file-item .codicon-file')).not.toBeNull());
     expect(container.querySelector('img.file-icon')).toBeNull();
   });
@@ -1742,9 +1686,7 @@ describe('CommitDetails — tree indentation and guides', () => {
 
   async function openTree(container: HTMLElement, files: Array<{ path: string; status: string }>) {
     deliverCommitDiff('h1', files);
-    const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
-      .find(t => /change/i.test(t.textContent ?? ''))!;
-    await fireEvent.click(tab);
+    await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.file-item')).not.toBeNull());
   }
 
