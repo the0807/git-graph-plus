@@ -90,4 +90,12 @@ describe('CachedTreeProvider', () => {
     await p.refresh();
     expect(await labels(p)).toEqual(['v1']);
   });
+
+  it('drops the nested caches when it shows the graph panel\'s data, as a refresh does', () => {
+    const cleared = vi.fn();
+    class Nested extends NamesProvider { protected clearDetails(): void { cleared(); } }
+    const p = new Nested(deferredService().git);
+    p.show(panelData('v1'));
+    expect(cleared).toHaveBeenCalledTimes(1);
+  });
 });

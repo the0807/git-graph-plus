@@ -54,6 +54,8 @@ implements vscode.TreeDataProvider<Item>, vscode.Disposable {
   /** Show what the graph panel just read, without asking git again. */
   show(data: BranchData): void {
     ++this.fetchId; // a fetch still running is older
+    // The nested lists (a remote's branches) are as stale as the roots.
+    this.clearDetails();
     this.apply(this.pick(data));
     this.pending = null;
     this.changeEmitter.fire();
