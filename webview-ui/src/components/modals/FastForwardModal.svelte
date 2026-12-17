@@ -23,20 +23,10 @@
 
 <Modal title={noCheckout ? t('fastForward.titleNoCheckout') : t('fastForward.title')} {onClose}>
   <p class="modal-desc">{noCheckout ? t('fastForward.descNoCheckout') : t('fastForward.desc')}</p>
-  {#if !noCheckout}
-    <div class="modal-context-card">
-      <span class="modal-label">{t('fastForward.switchTo')}</span>
-      <span use:tooltip={localBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{localBranch}</span></span>
-    </div>
-  {:else}
-    <div class="modal-context-card">
-      <span class="modal-label">{t('fastForward.update')}</span>
-      <span use:tooltip={localBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{localBranch}</span></span>
-    </div>
-  {/if}
   <div class="modal-context-card">
-    <span class="modal-label">{t('fastForward.fastForwardTo')}</span>
-    <span use:tooltip={remote} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remote}</span></span>
+    <span use:tooltip={remote} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remote}</span></span>
+    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <span use:tooltip={localBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{localBranch}</span></span>
   </div>
   {#if !isCurrentBranch}
     <div class="modal-form-group">

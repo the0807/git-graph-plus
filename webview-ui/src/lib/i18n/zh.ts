@@ -346,9 +346,6 @@ export const zh: Record<I18nKey, string> = {
   'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': 'Checkout 本地分支并将其 fast-forward 到远程分支。',
   'fastForward.descNoCheckout': '不 checkout 本地分支，直接将其 fast-forward 到与远程一致。',
-  'fastForward.switchTo': '切换到：',
-  'fastForward.update': '更新：',
-  'fastForward.fastForwardTo': 'Fast-forward 到：',
   'fastForward.noCheckout': '不 checkout，直接 fast-forward',
 
   // Checkout branch modal (pull after checkout)
