@@ -78,7 +78,9 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={() => { onConfirm(resetMode); onClose(); }}>
+    <!-- --hard discards uncommitted changes for good: red like the other
+         destructive buttons, and (not being .primary) Enter can't run it. -->
+    <button class={resetMode === 'hard' ? 'danger-btn' : 'primary'} onclick={() => { onConfirm(resetMode); onClose(); }}>
       {t('reset.resetBtn')}
     </button>
   </div>

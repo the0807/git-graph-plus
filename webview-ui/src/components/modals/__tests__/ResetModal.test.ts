@@ -38,7 +38,7 @@ describe('ResetModal', () => {
   it('respects defaultMode prop (hard)', async () => {
     const onConfirm = vi.fn();
     const { container } = render(ResetModal, { ...baseProps, onConfirm, defaultMode: 'hard' });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onConfirm).toHaveBeenCalledWith('hard');
   });
 
@@ -49,8 +49,18 @@ describe('ResetModal', () => {
     const opts = container.querySelectorAll<HTMLButtonElement>('.color-select-option');
     const hardOpt = Array.from(opts).find(o => o.querySelector('.flag-badge')?.textContent === '--hard')!;
     await fireEvent.click(hardOpt);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onConfirm).toHaveBeenCalledWith('hard');
+  });
+
+  it('hard mode turns the reset button red; soft keeps it primary', async () => {
+    const hard = render(ResetModal, { ...baseProps, defaultMode: 'hard' });
+    expect(hard.container.querySelector('.form-actions button.danger-btn')).not.toBeNull();
+    expect(hard.container.querySelector('.form-actions button.primary')).toBeNull();
+    hard.unmount();
+    const soft = render(ResetModal, { ...baseProps, defaultMode: 'soft' });
+    expect(soft.container.querySelector('.form-actions button.primary')).not.toBeNull();
+    expect(soft.container.querySelector('.form-actions button.danger-btn')).toBeNull();
   });
 
   it('hard mode displays a warning message', async () => {
@@ -91,7 +101,7 @@ describe('ResetModal', () => {
     defaultsStore.current.reset = { mode: 'hard' };
     const onConfirm = vi.fn();
     const { container } = render(ResetModal, { ...baseProps, onConfirm });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onConfirm).toHaveBeenCalledWith('hard');
   });
 
