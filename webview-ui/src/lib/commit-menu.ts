@@ -41,8 +41,9 @@ export interface CommitMenuContext {
 
 /**
  * The commit part of a graph row's context menu, as groups the caller joins
- * with separators: create, branch operations, push/reset, amend/fixup, commit
- * operations, compare/bisect, merge folding, then export/copy.
+ * with separators: create, commit operations (checkout, cherry-pick, revert:
+ * the most used, so near the top), branch operations, push/reset,
+ * amend/fixup, compare/bisect, merge folding, then export/copy.
  */
 export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): MenuItem[][] {
   const { currentBranch, isOnCurrentBranch } = ctx;
@@ -67,6 +68,23 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
       });
     }
     groups.push(createGroup);
+
+    // ── Commit operations ──
+    // Revert is offered only for ancestors of HEAD: a commit on another
+    // branch (or a reflog-only one, #64) has changes that are not in the
+    // current branch, so there is nothing to revert.
+    groups.push([
+      {
+        label: t('graph.checkoutCommit'),
+        action: () => ctx.checkoutDetached(commit.hash),
+      },
+      ...(isOnCurrentBranch ? [] : [
+        { label: t('graph.cherryPickCommit'), action: () => { ctx.openModal({ kind: 'cherryPick', commits: [commit.hash] }); } },
+      ]),
+      ...(!isOnCurrentBranch ? [] : [
+        { label: t('graph.revertCommit'),     action: () => { ctx.openModal({ kind: 'revert', hash: commit.hash }); } },
+      ]),
+    ]);
 
     // ── Branch / tag operations (merge, rebase, interactive rebase) ──
     const branchOps: MenuItem[] = [];
@@ -152,23 +170,6 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
       modifyOps.push({ label: t('graph.commitAmendFixup'), action: () => openAutosquash('amend') });
     }
     if (modifyOps.length > 0) groups.push(modifyOps);
-
-    // ── Commit operations ──
-    // Revert is offered only for ancestors of HEAD: a commit on another
-    // branch (or a reflog-only one, #64) has changes that are not in the
-    // current branch, so there is nothing to revert.
-    groups.push([
-      {
-        label: t('graph.checkoutCommit'),
-        action: () => ctx.checkoutDetached(commit.hash),
-      },
-      ...(isOnCurrentBranch ? [] : [
-        { label: t('graph.cherryPickCommit'), action: () => { ctx.openModal({ kind: 'cherryPick', commits: [commit.hash] }); } },
-      ]),
-      ...(!isOnCurrentBranch ? [] : [
-        { label: t('graph.revertCommit'),     action: () => { ctx.openModal({ kind: 'revert', hash: commit.hash }); } },
-      ]),
-    ]);
 
     // ── Compare / Multi-select ──
     const compareGroup: MenuItem[] = [{

@@ -49,6 +49,13 @@ describe('buildCommitMenuGroups', () => {
     expect(l).not.toContain('Create Fixup Commit');
   });
 
+  it('puts checkout, cherry-pick and revert right after the create group', () => {
+    const groups = buildCommitMenuGroups(commit(), ctx()).map(g => g.map(i => i.label));
+    expect(groups[0]).toContain('New Branch');
+    expect(groups[1]).toEqual(['Checkout Commit', 'Cherry-Pick Commit']);
+    expect(groups[2]).toContain("Rebase 'main' to Here");
+  });
+
   it('offers revert and fixup for an ancestor of HEAD, and no cherry-pick', () => {
     const l = labels(commit(), ctx({ isOnCurrentBranch: true }));
     expect(l).toContain('Revert Commit');
