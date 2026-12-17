@@ -14,7 +14,7 @@ import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
-import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction, SavedUiPrefs } from '../git/types';
+import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction, RepoChange, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
@@ -988,7 +988,7 @@ export class MainPanel {
     }
   }
 
-  private async onRepoChanged(what: string): Promise<void> {
+  private async onRepoChanged(what: RepoChange): Promise<void> {
     if (what === 'status' && this.lfsData) this.lfsData.filesStale = true;
     else this.lfsData = null;
     this.post({

@@ -3,14 +3,18 @@ import * as path from 'path';
 import { resolveGitDirs, classifyPath } from './file-watcher-helpers';
 import { watchBuiltinGitStatus } from './vscode-git-bridge';
 import { HEAVY_DIRS } from '../utils/heavy-dirs';
+import type { RepoChange } from '../git/types';
 
 /** Change kinds suppress() drops: what the panel's own operations cause and
  *  its refresh then reads anyway. */
-const ABSORBED: ReadonlySet<string> = new Set(['refs', 'unknown']);
+const ABSORBED: ReadonlySet<PendingChange> = new Set<PendingChange>(['refs', 'unknown']);
 
 /** Pending kind for a working-tree file event; delivered as 'status' unless
  *  every such path turns out to be gitignored. */
 const WORKTREE = 'worktree';
+
+/** A change waiting out the debounce: a classified one, or a working-tree file event. */
+type PendingChange = RepoChange | typeof WORKTREE;
 
 /** More changed files than this in one batch are not checked against
  *  .gitignore: the refresh is delivered as is. */
@@ -44,7 +48,7 @@ export class FileWatcher implements vscode.Disposable {
    */
   constructor(
     private readonly repoPath: string,
-    private onChange: (what: string) => void,
+    private onChange: (what: RepoChange) => void,
     options: { refsOnly?: boolean; ignoredPaths?: IgnoredPathsCheck } = {},
   ) {
     this.ignoredPaths = options.ignoredPaths ?? null;
@@ -117,16 +121,16 @@ export class FileWatcher implements vscode.Disposable {
     this.watchers.push(watcher);
   }
 
-  private classifyChange(uri: vscode.Uri): string {
+  private classifyChange(uri: vscode.Uri): RepoChange | 'ignore' {
     return classifyPath(uri.fsPath, this.gitDir, this.commonDir);
   }
 
-  private pendingChanges = new Set<string>();
+  private pendingChanges = new Set<PendingChange>();
   private pendingWhileRefreshing = false;
   /** Inside suppress(): ref and unknown changes are dropped. */
   private absorbing = false;
 
-  private scheduleRefresh(what: string): void {
+  private scheduleRefresh(what: PendingChange): void {
     // Guard against post-dispose calls or disabled state
     if (this.disposed || !this.enabled) {
       return;
@@ -184,7 +188,7 @@ export class FileWatcher implements vscode.Disposable {
     }, this.DEBOUNCE_MS);
   }
 
-  private deliver(changeType: string): void {
+  private deliver(changeType: RepoChange): void {
     try {
       this.onChange(changeType);
     } finally {

@@ -1,6 +1,16 @@
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
+/**
+ * What changed in a repository, as the file watcher tells it: refs (HEAD,
+ * branches, tags, config), status (the index or the working tree), operation
+ * (a merge or rebase starting or ending), or something it couldn't place.
+ */
+export type RepoChange = 'refs' | 'status' | 'operation' | 'unknown';
+
+/** What the panel tells its webview changed: a repo change, or a switch to another repo. */
+export type RepoChangeNotice = RepoChange | 'repo';
+
 /** A file a commit, a comparison or the working tree changed: its git
  *  status letter (`A`, `M`, `D`, `R`, ...) and, for a rename or copy, the
  *  path it had before. */

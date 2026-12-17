@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { access } from 'fs/promises';
 import { OPERATION_MARKERS } from '../git/git-operation';
+import type { RepoChange } from '../git/types';
 
 /**
  * Resolves the real gitdir for `repoPath`. For a regular repo this is just
@@ -60,7 +61,7 @@ export function classifyPath(
   changedPath: string,
   gitDir: string,
   commonDir: string,
-): 'refs' | 'status' | 'operation' | 'ignore' | 'unknown' {
+): RepoChange | 'ignore' {
   // git writes every ref update to `<name>.lock` and renames it into place, so
   // a real change also fires an event for the final file. The lock alone means
   // nothing moved: a no-op `git fetch` (e.g. VS Code's autofetch) still creates
@@ -95,18 +96,6 @@ export function classifyPath(
 }
 
 /**
- * Whether a classified change type warrants a full graph/UI refresh.
- *
- * 'refs'    — HEAD / branches / tags moved → graph changed.
- * 'status'  — index or working-tree edit → the "Uncommitted changes" summary
- *             row and staged/unstaged counts must be re-rendered. Without this
- *             the top-of-graph summary goes stale until the next refs change.
- * 'unknown' — anything we couldn't classify; refresh to stay safe.
- *
- * 'operation' (MERGE_HEAD / REBASE_HEAD appearing) is intentionally excluded:
- * it does not move HEAD and is handled separately by the conflict-state probe.
- */
-/**
  * Whether the repo may have a merge, rebase, cherry-pick, revert or squash in
  * progress, from the files git keeps while one runs (OPERATION_MARKERS), so a
  * caller can skip the git calls that tell which one. With the reftable
@@ -122,7 +111,19 @@ export async function mayHaveOperationInProgress(gitDir: string, commonDir: stri
   return found.some(Boolean);
 }
 
-export function shouldRefreshGraph(what: string): boolean {
+/**
+ * Whether a change warrants a graph refresh.
+ *
+ * 'refs'    — HEAD / branches / tags moved → graph changed.
+ * 'status'  — index or working-tree edit → the "Uncommitted changes" summary
+ *             row and staged/unstaged counts must be re-rendered. Without this
+ *             the top-of-graph summary goes stale until the next refs change.
+ * 'unknown' — anything we couldn't classify; refresh to stay safe.
+ *
+ * 'operation' (MERGE_HEAD / REBASE_HEAD appearing) is intentionally excluded:
+ * it does not move HEAD and is handled separately by the conflict-state probe.
+ */
+export function shouldRefreshGraph(what: RepoChange): boolean {
   return what === 'refs' || what === 'status' || what === 'unknown';
 }
 
