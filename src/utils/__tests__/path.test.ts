@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { pathBelow, samePath, tildePath } from '../path';
 
 describe('samePath', () => {
@@ -20,6 +20,25 @@ describe('samePath', () => {
 
   it('does not match different repositories', () => {
     expect(samePath('/Users/me/projA', '/Users/me/projB')).toBe(false);
+  });
+
+  describe('case, by platform', () => {
+    const realPlatform = process.platform;
+    const onPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: platform });
+    afterEach(() => onPlatform(realPlatform));
+
+    it('tells paths differing in case apart on Linux, where they are two directories', () => {
+      onPlatform('linux');
+      expect(samePath('/home/me/Repo', '/home/me/repo')).toBe(false);
+      expect(samePath('/home/me/repo', '/home/me/repo/')).toBe(true);
+    });
+
+    it('takes them as one on Windows and macOS', () => {
+      onPlatform('darwin');
+      expect(samePath('/Users/me/Repo', '/Users/me/repo')).toBe(true);
+      onPlatform('win32');
+      expect(samePath('C:\\Work\\Repo', 'c:/work/repo')).toBe(true);
+    });
   });
 
   it('returns false when either path is empty', () => {

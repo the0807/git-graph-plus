@@ -4,6 +4,7 @@ import * as path from 'path';
 import { getGitBinaryPath } from '../git/git-binary';
 import { createLimiter } from '../utils/map-limit';
 import { pathBatches } from '../utils/path-batches';
+import { pathKey } from '../utils/path';
 
 export type RepoType = 'root' | 'submodule' | 'nested';
 
@@ -61,10 +62,7 @@ export class RepoDiscoveryService {
   private static async scan(folderPaths: string[]): Promise<RepoInfo[]> {
     const repos: RepoInfo[] = [];
     const seen = new Set<string>();
-    // Case-folded only where the filesystem usually is case-insensitive; on
-    // Linux `Repo` and `repo` are two different repositories.
-    const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
-    const normalize = (p: string) => caseInsensitive ? path.resolve(p).toLowerCase() : path.resolve(p);
+    const normalize = (p: string) => pathKey(path.resolve(p));
 
     // Each folder's toplevel is read at once; results are taken in folder order.
     // A folder that is not a git repo yields null and is still scanned for nested repos.

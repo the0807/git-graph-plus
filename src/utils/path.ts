@@ -1,21 +1,30 @@
 /**
- * Compare two filesystem paths for equality, tolerating the format differences
- * that arise between VS Code's `Uri.fsPath` (backslashes on Windows, and a
+ * Whether paths here compare without regard to case: on Windows and macOS
+ * (their usual filesystems ignore it), not on Linux, where `Repo` and `repo`
+ * are two directories. The webview has no `process`; it only displays paths,
+ * so it ignores case.
+ */
+function ignoresCase(): boolean {
+  return typeof process === 'undefined' || process.platform === 'win32' || process.platform === 'darwin';
+}
+
+/**
+ * A path in the form two spellings of one path share, tolerating the format
+ * differences between VS Code's `Uri.fsPath` (backslashes on Windows, and a
  * possibly different drive-letter case) and git's `rev-parse --show-toplevel`
  * output (forward slashes, lowercase drive). Without this, comparing the two by
- * exact string — or by `path.resolve`, which normalizes separators but not case
- * — silently fails on Windows and points the UI at the wrong repository.
- *
- * Mirrors the case-insensitive normalization already used for repo de-duplication
- * in RepoDiscoveryService. See issue #30.
+ * exact string silently fails on Windows and points the UI at the wrong
+ * repository (#30). A drive letter's case never matters; the rest's case
+ * only where the platform ignores it.
  */
-function canonical(p: string): string {
-  return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+export function pathKey(p: string): string {
+  const slashed = p.replace(/\\/g, '/').replace(/\/+$/, '').replace(/^[A-Za-z]:/, d => d.toLowerCase());
+  return ignoresCase() ? slashed.toLowerCase() : slashed;
 }
 
 export function samePath(a: string, b: string): boolean {
   if (!a || !b) { return false; }
-  return canonical(a) === canonical(b);
+  return pathKey(a) === pathKey(b);
 }
 
 /**
@@ -26,7 +35,7 @@ export function samePath(a: string, b: string): boolean {
  */
 export function pathBelow(p: string, base: string): string | null {
   const root = base.replace(/[\\/]+$/, '');
-  if (!root || p.length < root.length || canonical(p.slice(0, root.length)) !== canonical(root)) return null;
+  if (!root || p.length < root.length || pathKey(p.slice(0, root.length)) !== pathKey(root)) return null;
   const rest = p.slice(root.length);
   return rest === '' || rest[0] === '/' || rest[0] === '\\' ? rest : null;
 }
