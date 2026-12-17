@@ -163,6 +163,23 @@ export function parseStatusPorcelainZ(raw: string): StatusEntry[] {
   return entries;
 }
 
+/**
+ * A branch's display name from its full ref: `refs/heads/x` -> `x`,
+ * `refs/remotes/origin/x` -> `origin/x`. The symbolic `refs/remotes/<remote>/HEAD`
+ * is named just `<remote>`, as git's own short name has it. Anything else
+ * (a ref outside these namespaces) is returned unchanged.
+ */
+export function shortBranchName(fullRef: string): string {
+  if (fullRef.startsWith('refs/heads/')) return fullRef.slice('refs/heads/'.length);
+  if (fullRef.startsWith('refs/remotes/')) {
+    const rest = fullRef.slice('refs/remotes/'.length);
+    return rest.endsWith('/HEAD') ? rest.slice(0, -'/HEAD'.length) : rest;
+  }
+  return fullRef;
+}
+
+/** Parse `for-each-ref` lines in the format GitService.branches() asks for:
+ *  `%(HEAD)%(refname)\0%(objectname:short)\0%(upstream)\0%(upstream:track,nobracket)`. */
 export function parseBranches(raw: string, remoteNames?: readonly string[]): BranchInfo[] {
   if (!raw.trim()) {
     return [];
@@ -173,9 +190,13 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     const rest = current ? line.substring(1) : line;
     const fields = rest.split(FIELD_SEP);
 
-    const rawName = fields[0]?.trim() ?? '';
+    // Full ref names, not `%(refname:short)`: git makes a short name
+    // unambiguous by prefixing it (`remotes/origin/x` when a local `origin/x`
+    // exists), so it could neither be shown nor be told from a branch that is
+    // really called `heads/x`.
+    const fullRefname = fields[0]?.trim() ?? '';
     const hash = fields[1]?.trim() ?? '';
-    const upstream = fields[2]?.trim() || undefined;
+    const upstream = shortBranchName(fields[2]?.trim() ?? '') || undefined;
     const trackStr = fields[3]?.trim() ?? '';
 
     let ahead = 0;
@@ -188,14 +209,9 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     // branch that no longer exists (e.g. after deleting the remote branch).
     const upstreamGone = trackStr === 'gone';
 
-    // Use full refname to distinguish local from remote branches
-    const fullRefname = fields[4]?.trim() ?? '';
     const isRemote = fullRefname.startsWith('refs/remotes/');
-    // From the full refname: the short name of refs/remotes/origin/HEAD is
-    // just `origin`, and an ambiguous one gets a `remotes/` prefix.
     const remote = isRemote ? splitUpstreamRef(fullRefname.slice('refs/remotes/'.length), remoteNames).remote : undefined;
-    // Strip heads/ prefix added by git when tag and branch names collide
-    const name = !isRemote && rawName.startsWith('heads/') ? rawName.substring(6) : rawName;
+    const name = shortBranchName(fullRefname);
 
     return { name, current, remote, upstream, upstreamGone, ahead, behind, hash };
   }).filter(b => b.name.length > 0);

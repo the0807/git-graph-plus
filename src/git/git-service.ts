@@ -359,7 +359,7 @@ export class GitService {
       const [raw, remoteNames] = await Promise.all([
         this.exec([
           'for-each-ref',
-          '--format=%(HEAD)%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(refname)',
+          '--format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)',
           'refs/heads', 'refs/remotes',
         ]),
         this.getRemoteNames(),
@@ -412,7 +412,9 @@ export class GitService {
   async tags(): Promise<TagInfo[]> {
     return this.dedupe('tags', async () => {
       const raw = await this.exec([
-        'tag', '-l', '--sort=-creatordate', '--format=%(refname:short)%00%(if)%(*objectname:short)%(then)%(*objectname:short)%(else)%(objectname:short)%(end)%00%(objecttype)%00%(contents:subject)%00%(contents:body)%01%02%03',
+        'tag', '-l', '--sort=-creatordate',
+        // lstrip, not :short: a tag sharing its name with a branch would read `tags/v1`.
+        '--format=%(refname:lstrip=2)%00%(if)%(*objectname:short)%(then)%(*objectname:short)%(else)%(objectname:short)%(end)%00%(objecttype)%00%(contents:subject)%00%(contents:body)%01%02%03',
       ]);
       return parseTags(raw);
     });

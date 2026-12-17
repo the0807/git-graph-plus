@@ -149,7 +149,9 @@ export class GitRemotes {
     if (options?.createRemote) {
       await this.git.execWithAuthRetry(['push', '-u', remote, `${localBranch}:${remoteBranch}`], remote);
     } else {
-      await this.git.exec(['branch', '--set-upstream-to', `${remote}/${remoteBranch}`, localBranch]);
+      // The full ref: a local branch named `<remote>/<branch>` would make the
+      // short name ambiguous, and git refuses it.
+      await this.git.exec(['branch', '--set-upstream-to', `refs/remotes/${remote}/${remoteBranch}`, localBranch]);
     }
   }
 }

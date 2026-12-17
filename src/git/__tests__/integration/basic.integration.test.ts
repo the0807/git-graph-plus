@@ -278,9 +278,33 @@ describe('GitService integration — basic queries', () => {
       expect(names).toContain('feature-a');
       expect(names).toContain('feature-b');
     });
+
+    // git's short names turn into `remotes/origin/foo` / `heads/...` when ambiguous.
+    it('keeps real branch names where git would shorten them ambiguously', async () => {
+      const base = commit(repo.path, 'init');
+      runGit(repo.path, ['remote', 'add', 'origin', 'https://example.com/r.git']);
+      runGit(repo.path, ['update-ref', 'refs/remotes/origin/foo', base]);
+      runGit(repo.path, ['branch', 'origin/foo']);
+      runGit(repo.path, ['branch', 'heads/x']);
+      await svc.setUpstream('heads/x', 'origin', 'foo');
+      const branches = await svc.branches();
+      expect(branches.map(b => [b.name, b.remote ?? null, b.upstream ?? null]).sort()).toEqual([
+        ['heads/x', null, 'origin/foo'],
+        ['main', null, null],
+        ['origin/foo', 'origin', null],
+        ['origin/foo', null, null],
+      ].sort());
+    });
   });
 
   describe('tags', () => {
+    it('keeps the name of a tag that shares it with a branch', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['tag', 'v1']);
+      runGit(repo.path, ['branch', 'v1']);
+      expect((await svc.tags()).map(t => t.name)).toEqual(['v1']);
+    });
+
     it('lists lightweight and annotated tags', async () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['tag', 'v1.0.0']);

@@ -273,7 +273,7 @@ describe('parseBranches', () => {
   });
 
   it('should parse current branch', () => {
-    const raw = '*main\x00abc1234\x00origin/main\x00ahead 2, behind 1\x00refs/heads/main';
+    const raw = '*refs/heads/main\x00abc1234\x00refs/remotes/origin/main\x00ahead 2, behind 1';
     const result = parseBranches(raw);
 
     expect(result).toHaveLength(1);
@@ -285,24 +285,31 @@ describe('parseBranches', () => {
     expect(result[0].behind).toBe(1);
   });
 
-  it('should strip heads/ prefix from local branch names', () => {
-    const raw = ' heads/test\x00abc1234\x00\x00\x00refs/heads/heads/test';
-    const result = parseBranches(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('test');
+  // git's short names grow a prefix when they would be ambiguous; the full
+  // ref keeps the real name either way.
+  it('keeps a local branch really named heads/x', () => {
+    const result = parseBranches(' refs/heads/heads/test\x00abc1234\x00\x00');
+    expect(result[0].name).toBe('heads/test');
   });
 
-  it('should not strip heads/ from remote branch names', () => {
-    const raw = ' origin/heads/test\x00abc1234\x00\x00\x00refs/remotes/origin/heads/test';
-    const result = parseBranches(raw);
+  it('names a remote branch without remotes/ when a local branch shares its name', () => {
+    const raw = ' refs/heads/origin/foo\x00h\x00\x00\n refs/remotes/origin/foo\x00h\x00\x00';
+    const result = parseBranches(raw, ['origin']);
+    expect(result.map(b => [b.name, b.remote])).toEqual([['origin/foo', undefined], ['origin/foo', 'origin']]);
+  });
 
-    expect(result).toHaveLength(1);
+  it('keeps heads/ in a remote branch name', () => {
+    const result = parseBranches(' refs/remotes/origin/heads/test\x00abc1234\x00\x00');
     expect(result[0].name).toBe('origin/heads/test');
   });
 
+  it('names a local upstream by its branch name', () => {
+    const result = parseBranches(' refs/heads/feat\x00h\x00refs/heads/main\x00');
+    expect(result[0].upstream).toBe('main');
+  });
+
   it('should parse non-current branch', () => {
-    const raw = ' feature\x00def5678\x00\x00\x00refs/heads/feature';
+    const raw = ' refs/heads/feature\x00def5678\x00\x00';
     const result = parseBranches(raw);
 
     expect(result).toHaveLength(1);
@@ -315,7 +322,7 @@ describe('parseBranches', () => {
   it('flags upstreamGone when the tracked remote branch was deleted', () => {
     // git keeps the upstream config after the remote branch is deleted and
     // reports the track field as "gone".
-    const raw = '*feature\x00abc1234\x00origin/feature\x00gone\x00refs/heads/feature';
+    const raw = '*refs/heads/feature\x00abc1234\x00refs/remotes/origin/feature\x00gone';
     const result = parseBranches(raw);
 
     expect(result).toHaveLength(1);
@@ -324,7 +331,7 @@ describe('parseBranches', () => {
   });
 
   it('does not flag upstreamGone for a normally tracked branch', () => {
-    const raw = '*main\x00abc1234\x00origin/main\x00ahead 1\x00refs/heads/main';
+    const raw = '*refs/heads/main\x00abc1234\x00refs/remotes/origin/main\x00ahead 1';
     const result = parseBranches(raw);
 
     expect(result[0].upstreamGone).toBeFalsy();
@@ -332,42 +339,37 @@ describe('parseBranches', () => {
 
   describe('edge cases', () => {
     it('parses only-ahead and only-behind correctly', () => {
-      const onlyAhead = parseBranches('*main\x00h\x00origin/main\x00ahead 3');
+      const onlyAhead = parseBranches('*refs/heads/main\x00h\x00refs/remotes/origin/main\x00ahead 3');
       expect(onlyAhead[0].ahead).toBe(3);
       expect(onlyAhead[0].behind).toBe(0);
 
-      const onlyBehind = parseBranches(' feat\x00h\x00origin/feat\x00behind 5');
+      const onlyBehind = parseBranches(' refs/heads/feat\x00h\x00refs/remotes/origin/feat\x00behind 5');
       expect(onlyBehind[0].ahead).toBe(0);
       expect(onlyBehind[0].behind).toBe(5);
     });
 
     it('drops entries whose name is empty', () => {
-      const raw = ' \x00\x00\x00\n main\x00h\x00\x00\x00refs/heads/main';
+      const raw = ' \x00\x00\x00\n refs/heads/main\x00h\x00\x00';
       const result = parseBranches(raw);
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('main');
     });
 
     it('treats empty upstream field as undefined', () => {
-      const raw = ' feat\x00h\x00\x00';
+      const raw = ' refs/heads/feat\x00h\x00\x00';
       expect(parseBranches(raw)[0].upstream).toBeUndefined();
     });
   });
 
   describe('defensive fallbacks', () => {
     it('handles a line with only a name (other fields undefined)', () => {
-      const raw = ' lonely';
+      const raw = ' refs/heads/lonely';
       const result = parseBranches(raw);
       expect(result[0].name).toBe('lonely');
       expect(result[0].hash).toBe('');
       expect(result[0].upstream).toBeUndefined();
       expect(result[0].ahead).toBe(0);
       expect(result[0].behind).toBe(0);
-    });
-
-    it('drops the trailing "heads/" prefix only when not a remote branch', () => {
-      const raw = ' heads/foo\x00h\x00\x00\x00refs/heads/heads/foo';
-      expect(parseBranches(raw)[0].name).toBe('foo');
     });
   });
 });
@@ -1034,13 +1036,13 @@ describe('splitUpstreamRef', () => {
 
 describe('parseBranches remote resolution', () => {
   it('resolves a remote whose name contains a slash from the full refname', () => {
-    const raw = ' team/fork/feat/x\x00abc1234\x00\x00\x00refs/remotes/team/fork/feat/x';
+    const raw = ' refs/remotes/team/fork/feat/x\x00abc1234\x00\x00';
     expect(parseBranches(raw, ['origin', 'team/fork'])[0].remote).toBe('team/fork');
   });
 
-  it("attributes the symbolic <remote>/HEAD (short name just '<remote>') to its remote", () => {
-    const raw = ' origin\x00abc1234\x00\x00\x00refs/remotes/origin/HEAD';
-    expect(parseBranches(raw, ['origin'])[0].remote).toBe('origin');
+  it("names the symbolic <remote>/HEAD just '<remote>', as git does, and attributes it to its remote", () => {
+    const raw = ' refs/remotes/origin/HEAD\x00abc1234\x00\x00';
+    expect(parseBranches(raw, ['origin'])[0]).toMatchObject({ name: 'origin', remote: 'origin' });
   });
 });
 
