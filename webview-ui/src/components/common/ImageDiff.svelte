@@ -15,8 +15,9 @@
 
   const vscode = getVsCodeApi();
 
-  let oldImage = $state<string | null>(null);
-  let newImage = $state<string | null>(null);
+  // undefined while loading, null when that side has no image (added/deleted).
+  let oldImage = $state<string | null | undefined>(undefined);
+  let newImage = $state<string | null | undefined>(undefined);
   let oldImageInfo = $state<{ width: number; height: number; bytes: number } | null>(null);
   let newImageInfo = $state<{ width: number; height: number; bytes: number } | null>(null);
   let mode = $state<'side-by-side' | 'swipe' | 'onion'>('side-by-side');
@@ -24,12 +25,16 @@
   let onionOpacity = $state(0.5);
   let dragging = $state(false);
   let swipeContainerEl = $state<HTMLElement | null>(null);
+  // Swipe and onion skin lay one image over the other: with one side missing
+  // there is nothing to compare, so only side by side is offered.
+  const comparable = $derived(!!oldImage && !!newImage);
+  const shownMode = $derived(comparable ? mode : 'side-by-side');
 
   const isSide = (side: ImageSide, ref: string, path: string) => side.ref === ref && side.path === path;
 
   $effect(() => {
-    oldImage = null;
-    newImage = null;
+    oldImage = undefined;
+    newImage = undefined;
     oldImageInfo = null;
     newImageInfo = null;
     vscode.postMessage({ type: 'getImageAtRef', payload: { ref: before.ref, path: before.path } });
@@ -101,12 +106,12 @@
 
 <div class="image-diff">
   <div class="image-diff-toolbar">
-    <button class:active={mode === 'side-by-side'} onclick={() => { mode = 'side-by-side'; }}>{t('imageDiff.sideBySide')}</button>
-    <button class:active={mode === 'swipe'} onclick={() => { mode = 'swipe'; }}>{t('imageDiff.swipe')}</button>
-    <button class:active={mode === 'onion'} onclick={() => { mode = 'onion'; }}>{t('imageDiff.onionSkin')}</button>
+    <button class:active={shownMode === 'side-by-side'} onclick={() => { mode = 'side-by-side'; }}>{t('imageDiff.sideBySide')}</button>
+    <button class:active={shownMode === 'swipe'} disabled={!comparable} onclick={() => { mode = 'swipe'; }}>{t('imageDiff.swipe')}</button>
+    <button class:active={shownMode === 'onion'} disabled={!comparable} onclick={() => { mode = 'onion'; }}>{t('imageDiff.onionSkin')}</button>
   </div>
 
-  {#if mode === 'side-by-side'}
+  {#if shownMode === 'side-by-side'}
     <div class="sbs-container">
       <div class="sbs-panel">
         <div class="sbs-label">{t('imageDiff.before')}</div>
@@ -114,11 +119,11 @@
           <div class="sbs-image-wrapper">
             <img src={oldImage} alt={t('imageDiff.before')} class="diff-image" />
             {#if oldImageInfo}
-              <div class="image-info">W: {oldImageInfo.width}px | H: {oldImageInfo.height}px ({formatBytes(oldImageInfo.bytes)})</div>
+              <div class="image-info">{t('imageDiff.dimensions', { width: oldImageInfo.width, height: oldImageInfo.height, size: formatBytes(oldImageInfo.bytes) })}</div>
             {/if}
           </div>
         {:else}
-          <div class="no-image">{t('imageDiff.noImage')}</div>
+          <div class="no-image">{oldImage === undefined ? t('common.loading') : t('imageDiff.noImage')}</div>
         {/if}
       </div>
       <div class="sbs-panel">
@@ -127,15 +132,15 @@
           <div class="sbs-image-wrapper">
             <img src={newImage} alt={t('imageDiff.after')} class="diff-image" />
             {#if newImageInfo}
-              <div class="image-info">W: {newImageInfo.width}px | H: {newImageInfo.height}px ({formatBytes(newImageInfo.bytes)})</div>
+              <div class="image-info">{t('imageDiff.dimensions', { width: newImageInfo.width, height: newImageInfo.height, size: formatBytes(newImageInfo.bytes) })}</div>
             {/if}
           </div>
         {:else}
-          <div class="no-image">{t('imageDiff.noImage')}</div>
+          <div class="no-image">{newImage === undefined ? t('common.loading') : t('imageDiff.noImage')}</div>
         {/if}
       </div>
     </div>
-  {:else if mode === 'swipe'}
+  {:else if shownMode === 'swipe'}
     <div class="swipe-wrapper">
       <div class="swipe-inner">
         <div class="swipe-labels">
@@ -203,6 +208,11 @@
     border-radius: 3px;
     background: transparent;
     color: var(--text-secondary);
+  }
+
+  .image-diff-toolbar button:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
 
   .image-diff-toolbar button.active {

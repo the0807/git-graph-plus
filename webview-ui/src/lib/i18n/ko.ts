@@ -554,6 +554,7 @@ export const ko: Record<I18nKey, string> = {
   'details.dblClickToOpen': '더블클릭하여 에디터에서 열기',
   'details.clickToOpen': '클릭하여 에디터에서 열기',
   'imageDiff.noImage': '이미지 없음',
+  'imageDiff.dimensions': '너비: {width}px | 높이: {height}px ({size})',
   'imageDiff.before': '이전',
   'imageDiff.after': '이후',
   'imageDiff.sideBySide': '나란히 보기',

@@ -552,6 +552,7 @@ export const en = {
   'details.dblClickToOpen': 'Double-click to open in editor',
   'details.clickToOpen': 'Click to open in editor',
   'imageDiff.noImage': 'No image',
+  'imageDiff.dimensions': 'W: {width}px | H: {height}px ({size})',
   'imageDiff.before': 'Before',
   'imageDiff.after': 'After',
   'imageDiff.sideBySide': 'Side by Side',

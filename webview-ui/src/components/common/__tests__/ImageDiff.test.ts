@@ -16,6 +16,15 @@ beforeEach(() => {
 
 const sides = (path = 'x.png') => ({ before: { ref: 'r1', path }, after: { ref: 'r2', path } });
 
+/** Render with both sides loaded: swipe and onion skin need two images. */
+async function renderLoaded() {
+  const result = render(ImageDiff, sides());
+  deliverImage({ ref: 'r1', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
+  deliverImage({ ref: 'r2', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
+  await waitFor(() => expect(result.container.querySelectorAll('.diff-image').length).toBe(2));
+  return result;
+}
+
 describe('ImageDiff — requests', () => {
   it('requests the before and after sides it is given', async () => {
     render(ImageDiff, { before: { ref: 'abc~1', path: 'old.png' }, after: { ref: 'abc', path: 'new.png' } });
@@ -39,7 +48,7 @@ describe('ImageDiff — mode switching', () => {
   });
 
   it('clicking Swipe activates swipe mode and renders the swipe divider', async () => {
-    const { container } = render(ImageDiff, sides());
+    const { container } = await renderLoaded();
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
     expect(buttons[1].classList.contains('active')).toBe(true);
@@ -47,7 +56,7 @@ describe('ImageDiff — mode switching', () => {
   });
 
   it('clicking Onion Skin activates onion mode and renders the slider', async () => {
-    const { container } = render(ImageDiff, sides());
+    const { container } = await renderLoaded();
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[2]);
     expect(buttons[2].classList.contains('active')).toBe(true);
@@ -56,9 +65,21 @@ describe('ImageDiff — mode switching', () => {
 });
 
 describe('ImageDiff — image rendering', () => {
-  it('side-by-side renders "No image" placeholders before data arrives', () => {
+  it('shows Loading, not "No image", while both sides are still on their way', () => {
     const { container } = render(ImageDiff, sides());
-    expect(container.querySelectorAll('.no-image').length).toBe(2);
+    const placeholders = Array.from(container.querySelectorAll('.no-image')).map(e => e.textContent);
+    expect(placeholders).toEqual(['Loading…', 'Loading…']);
+  });
+
+  it('with one side missing (an added image), only side by side is offered', async () => {
+    const { container } = render(ImageDiff, sides());
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'imageData', payload: { ref: 'r1', path: 'x.png', base64: null, mimeType: 'image/png' } } }));
+    deliverImage({ ref: 'r2', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
+    await waitFor(() => expect(container.querySelector('.no-image')?.textContent).toBe('No image'));
+    const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
+    expect(buttons[1].disabled).toBe(true);
+    expect(buttons[2].disabled).toBe(true);
+    expect(container.querySelector('.diff-image')).not.toBeNull();
   });
 
   it('renders Before image when an imageData message matching the before side arrives', async () => {
@@ -84,7 +105,7 @@ describe('ImageDiff — image rendering', () => {
 
 describe('ImageDiff — swipe interaction', () => {
   it('mousedown on divider then mousemove updates clip position', async () => {
-    const { container } = render(ImageDiff, sides());
+    const { container } = await renderLoaded();
     // switch to swipe mode
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
@@ -108,7 +129,7 @@ describe('ImageDiff — swipe interaction', () => {
   });
 
   it('mouse drag clamps the position to [0, 100]', async () => {
-    const { container } = render(ImageDiff, sides());
+    const { container } = await renderLoaded();
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
     const divider = container.querySelector<HTMLDivElement>('.swipe-divider')!;
@@ -125,7 +146,7 @@ describe('ImageDiff — swipe interaction', () => {
   });
 
   it('mousemove without prior mousedown does not change position', async () => {
-    const { container } = render(ImageDiff, sides());
+    const { container } = await renderLoaded();
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[1]);
     const divider = container.querySelector<HTMLDivElement>('.swipe-divider')!;
@@ -184,13 +205,11 @@ describe('ImageDiff — image info & onion slider', () => {
   });
 
   it('onion slider updates the overlay opacity', async () => {
-    const { container } = render(ImageDiff, sides());
+    const { container } = await renderLoaded();
     // switch to onion mode
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');
     await fireEvent.click(buttons[2]);
-    deliverImage({ ref: 'r1', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
-    deliverImage({ ref: 'r2', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
-    await waitFor(() => container.querySelector('.onion-overlay'));
+    await waitFor(() => expect(container.querySelector('.onion-overlay')).not.toBeNull());
     const range = container.querySelector<HTMLInputElement>('input[type="range"]')!;
     await fireEvent.input(range, { target: { value: '0.9' } });
     await waitFor(() => {

@@ -554,6 +554,7 @@ export const zh: Record<I18nKey, string> = {
   'details.dblClickToOpen': '双击在编辑器中打开',
   'details.clickToOpen': '单击在编辑器中打开',
   'imageDiff.noImage': '无图像',
+  'imageDiff.dimensions': '宽：{width}px | 高：{height}px（{size}）',
   'imageDiff.before': '之前',
   'imageDiff.after': '之后',
   'imageDiff.sideBySide': '并排',
