@@ -5,6 +5,7 @@ import { tick } from 'svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit } from '../../../lib/types';
+import { waitUntil } from '../../../__tests__/wait-until';
 
 function commit(over: Partial<Commit>): Commit {
   return {
@@ -104,11 +105,11 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     // Open the second badge dropdown (squash/fixup are disabled on the first row)
     await fireEvent.click(badges[1]);
-    await waitFor(() => container.querySelector('.action-dropdown'));
+    await waitUntil(() => container.querySelector('.action-dropdown'));
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
     const dropOpt = Array.from(opts).find(o => o.textContent?.toLowerCase().includes('drop'))!;
     await fireEvent.click(dropOpt);
@@ -123,11 +124,11 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     badges[1].focus();
     await fireEvent.click(badges[1]);
-    const menu = await waitFor(() => container.querySelector<HTMLElement>('.action-dropdown')!);
+    const menu = await waitUntil(() => container.querySelector<HTMLElement>('.action-dropdown')!);
     await waitFor(() => expect(document.activeElement?.textContent).toContain('Pick'));
     await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
     expect(document.activeElement?.textContent).toContain('Reword');
@@ -147,7 +148,7 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     expect(container.querySelector('.rebase-warning')).toBeNull();
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
@@ -164,7 +165,7 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[0]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
@@ -180,7 +181,7 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
@@ -197,7 +198,7 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c1', subject: 'one', body: 'line two\nline three' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[0]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
@@ -218,7 +219,7 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'b', subject: 'squash msg', body: 'squash body' }),
       commit({ hash: 'c', subject: 'fixup msg', body: 'fixup body' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     // Squash commit b, fixup commit c
     await fireEvent.click(badges[1]);
@@ -248,7 +249,7 @@ describe('InteractiveRebase — submit', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const start = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(start.disabled).toBe(true);
   });
@@ -260,7 +261,7 @@ describe('InteractiveRebase — submit', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
@@ -287,7 +288,7 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     // Row 0 is selected on load.
     await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     await waitFor(() => {
@@ -302,7 +303,7 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     await waitFor(() => {
       const start = container.querySelector<HTMLButtonElement>('button.primary')!;
@@ -316,7 +317,7 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     await fireEvent.keyDown(window, { key: 'ArrowDown' }); // select row 1
     await fireEvent.keyDown(window, { key: 'ArrowUp', shiftKey: true });
     await waitFor(() => {
@@ -331,7 +332,7 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     const items = container.querySelectorAll<HTMLDivElement>('.todo-item');
     await fireEvent.dragStart(items[1]);
     await fireEvent.dragOver(items[0]);
@@ -351,7 +352,7 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c2', subject: 'two' }),
       commit({ hash: 'c3', subject: 'three' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 3);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 3);
     await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     const order = [...container.querySelectorAll('.todo-hash')].map(n => n.textContent?.trim());
@@ -365,7 +366,7 @@ describe('InteractiveRebase — reordering', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     // First set row 1 to squash
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
@@ -385,9 +386,9 @@ describe('InteractiveRebase — reordering', () => {
   it('clicking outside closes the open action dropdown', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     await deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.action-badge')!);
-    await waitFor(() => container.querySelector('.action-dropdown'));
+    await waitUntil(() => container.querySelector('.action-dropdown'));
     // Window click closes the dropdown (registered in onMount)
     await fireEvent.click(window);
     await waitFor(() => {
@@ -400,7 +401,7 @@ describe('InteractiveRebase — layout', () => {
   it('renders in a wider modal than the default 480px', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     await deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     // The wide size is a class on the dialog (Modal's `wide`).
     expect(container.querySelector('.modal')!.classList.contains('modal--wide')).toBe(true);
   });
@@ -413,7 +414,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const items = container.querySelectorAll('.todo-item');
     expect(items[0].classList.contains('selected')).toBe(true);
     expect(items[1].classList.contains('selected')).toBe(false);
@@ -426,7 +427,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c2', subject: 'two' }),
       commit({ hash: 'c3', subject: 'three' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
 
     await fireEvent.keyDown(window, { key: 'ArrowDown' });
     await waitFor(() => {
@@ -445,7 +446,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const badge = () => container.querySelectorAll<HTMLButtonElement>('.action-badge')[0].textContent?.toLowerCase();
 
     await fireEvent.keyDown(window, { key: 'r', metaKey: true });
@@ -463,7 +464,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     await fireEvent.keyDown(window, { key: 'j' });
     await fireEvent.keyDown(window, { key: 'k' });
     expect(container.querySelectorAll('.todo-item')[0].classList.contains('selected')).toBe(true);
@@ -475,7 +476,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
 
     // Up at the top stays on row 0.
     await fireEvent.keyDown(window, { key: 'ArrowUp' });
@@ -495,7 +496,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     // Select row 1, then press 'd' for drop.
     await fireEvent.keyDown(window, { key: 'ArrowDown' });
     await fireEvent.keyDown(window, { key: 'd' });
@@ -511,7 +512,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     // Row 0 is selected by default; 's' must not turn it into squash.
     await fireEvent.keyDown(window, { key: 's' });
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
@@ -524,7 +525,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.todo-item').length === 2);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     await fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
     await waitFor(() => {
       const hashes = Array.from(container.querySelectorAll('.todo-hash')).map(h => h.textContent?.trim());
@@ -541,7 +542,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     // Make a change so the rebase is allowed to start.
     await fireEvent.keyDown(window, { key: 'ArrowDown' });
     await fireEvent.keyDown(window, { key: 'd' });
@@ -563,7 +564,7 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     globalThis.__postedMessages = [];
     await fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     const req = globalThis.__postedMessages.find(
@@ -578,13 +579,13 @@ describe('InteractiveRebase — keyboard navigation', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     // Turn row 1 into reword to get a textarea.
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
     await fireEvent.click(Array.from(opts).find(o => o.textContent?.toLowerCase().includes('reword'))!);
-    const textarea = await waitFor(() => container.querySelector<HTMLTextAreaElement>('.todo-message-input')!);
+    const textarea = await waitUntil(() => container.querySelector<HTMLTextAreaElement>('.todo-message-input')!);
     // Pressing 'd' inside the textarea must not drop row 0.
     await fireEvent.keyDown(textarea, { key: 'd' });
     const firstBadge = container.querySelectorAll<HTMLButtonElement>('.action-badge')[0];
@@ -617,7 +618,7 @@ describe('InteractiveRebase — autosquash', () => {
       commit({ hash: 'c2', subject: 'Unrelated work' }),
       commit({ hash: 'c3', subject: 'fixup! Add feature' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
 
     await fireEvent.click(container.querySelector<HTMLInputElement>('.autosquash-switch input')!);
 
@@ -641,7 +642,7 @@ describe('InteractiveRebase — autosquash', () => {
       commit({ hash: 'c2', subject: 'Unrelated work' }),
       commit({ hash: 'c3', subject: 'fixup! Add feature' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     const sw = () => container.querySelector<HTMLInputElement>('.autosquash-switch input')!;
     const order = () => [...container.querySelectorAll('.todo-hash')].map(n => n.textContent);
 
@@ -694,7 +695,7 @@ describe('InteractiveRebase — autosquash', () => {
       commit({ hash: 'c2', subject: 'amend! Add feature', body: 'Add better feature' }),
       commit({ hash: 'c3', subject: 'squash! Add feature', body: 'Extra notes' }),
     ]);
-    await waitFor(() => container.querySelector('textarea'));
+    await waitUntil(() => container.querySelector('textarea'));
     expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value)
       .toBe('Add better feature\n\nsquash! Add feature\n\nExtra notes');
   });
@@ -705,7 +706,7 @@ describe('InteractiveRebase — autosquash', () => {
       commit({ hash: 'c1', subject: 'Add feature' }),
       commit({ hash: 'c2', subject: 'Add tests' }),
     ]);
-    await waitFor(() => container.querySelector('.todo-item'));
+    await waitUntil(() => container.querySelector('.todo-item'));
     expect(container.querySelector('.autosquash-row')).toBeNull();
     const order = [...container.querySelectorAll('.todo-hash')].map(n => n.textContent);
     expect(order).toEqual(['c1', 'c2']);
@@ -721,7 +722,7 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
       commit({ hash: 'c1', subject: 'one' }),
       commit({ hash: 'c2', subject: 'two' }),
     ]);
-    await waitFor(() => r.container.querySelector('.todo-item'));
+    await waitUntil(() => r.container.querySelector('.todo-item'));
     await answerDirty(dirtyOnMount);
     await fireEvent.keyDown(window, { key: 'ArrowDown' });
     await fireEvent.keyDown(window, { key: 'd' });

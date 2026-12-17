@@ -41,6 +41,7 @@ beforeEach(() => {
 
 import { afterEach as _afterEach } from 'vitest';
 import { cleanup as _cleanup } from '@testing-library/svelte';
+import { waitUntil } from '../../../__tests__/wait-until';
 _afterEach(() => { _cleanup(); });
 
 describe('Reflog — action colours', () => {
@@ -209,7 +210,7 @@ describe('Reflog — search and filter', () => {
       entry({ selector: 'HEAD@{0}', message: 'commit: alpha', shortHash: 'aaa' }),
       entry({ selector: 'HEAD@{1}', message: 'commit: beta', shortHash: 'bbb' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.reflog-row').length === 2);
+    await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
     const search = container.querySelector<HTMLInputElement>('.search-input')!;
     await fireEvent.input(search, { target: { value: 'alpha' } });
     await waitFor(() => {
@@ -220,7 +221,7 @@ describe('Reflog — search and filter', () => {
   it('Escape clears a non-empty query', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const search = container.querySelector<HTMLInputElement>('.search-input')!;
     await fireEvent.input(search, { target: { value: 'zzz' } });
     expect(search.value).toBe('zzz');
@@ -235,7 +236,7 @@ describe('Reflog — search and filter', () => {
       entry({ selector: 'HEAD@{0}', message: 'commit: x' }),
       entry({ selector: 'HEAD@{1}', message: 'checkout: y' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.reflog-row').length === 2);
+    await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     // action dropdown is the second filter-btn
     await fireEvent.click(filterBtns[1]);
@@ -253,7 +254,7 @@ describe('Reflog — search and filter', () => {
       entry({ selector: 'HEAD@{0}', message: 'commit: a' }),
       entry({ selector: 'HEAD@{1}', message: 'commit: b', dangling: true }),
     ]);
-    await waitFor(() => container.querySelectorAll('.reflog-row').length === 2);
+    await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.toggle-btn')!);
     await waitFor(() => {
       expect(container.querySelectorAll('.reflog-row').length).toBe(1);
@@ -267,7 +268,7 @@ describe('Reflog — search and filter', () => {
     ];
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     await fireEvent.click(filterBtns[0]);
     const items = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item'));
@@ -296,56 +297,56 @@ describe('Reflog — relativeTime branches', () => {
   it('formats minutes-old entries with the minute key', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverAt(new Date(Date.now() - 5 * 60 * 1000));
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/5m/i);
   });
 
   it('formats hours-old entries with "hour" key', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverAt(new Date(Date.now() - 3 * 60 * 60 * 1000));
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/hour|h/i);
   });
 
   it('formats days-old entries with "day" key', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverAt(new Date(Date.now() - 5 * 24 * 60 * 60 * 1000));
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/day|d/i);
   });
 
   it('formats months-old entries with "month" key', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverAt(new Date(Date.now() - 100 * 24 * 60 * 60 * 1000));
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/month|mo/i);
   });
 
   it('formats years-old entries with "year" key', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverAt(new Date(Date.now() - 400 * 24 * 60 * 60 * 1000));
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/year|y/i);
   });
 
   it('returns the raw date string when the date is invalid', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ date: 'not a real date' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent).toContain('not a real date');
   });
 
   it('returns empty string when date is empty', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ date: '' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.reflog-row .col-date')?.textContent?.trim()).toBe('');
   });
 
   it('Escape with nothing open and empty query blurs the input', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const input = container.querySelector<HTMLInputElement>('.search-input')!;
     input.focus();
     expect(document.activeElement).toBe(input);
@@ -358,7 +359,7 @@ describe('Reflog — action parsing and display', () => {
   it('renders action type tag and sub-action for "commit (amend)"', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ message: 'commit (amend): tweak' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     expect(container.querySelector('.action-type')?.textContent?.trim()).toBe('commit');
     expect(container.querySelector('.sub-action-tag')?.textContent?.trim().toLowerCase()).toContain('amend');
   });
@@ -366,7 +367,7 @@ describe('Reflog — action parsing and display', () => {
   it('shows dangling indicator and warning icon for dangling rows', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ dangling: true })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const row = container.querySelector('.reflog-row')!;
     expect(row.classList.contains('dangling')).toBe(true);
     expect(row.querySelector('.dangling-icon')).not.toBeNull();
@@ -375,7 +376,7 @@ describe('Reflog — action parsing and display', () => {
   it('uses the selector index as the # column label', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ selector: 'HEAD@{7}' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const idxCells = container.querySelectorAll('.col-idx');
     // First .col-idx is the header ('#'); the next one is the row label.
     expect(idxCells[idxCells.length - 1].textContent?.trim()).toBe('7');
@@ -395,14 +396,14 @@ describe('Reflog — context menu', () => {
   it('right-click opens a context menu with copy/checkout/reset actions', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenu(container);
   });
 
   it('"Reset to..." action opens the ResetModal', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenu(container);
     const resetItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /reset/i.test(b.textContent ?? ''))!;
@@ -418,7 +419,7 @@ describe('Reflog — context menu', () => {
   it('"Checkout commit" action opens the CheckoutCommitModal', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenu(container);
     const checkoutItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /checkout/i.test(b.textContent ?? ''))!;
@@ -433,7 +434,7 @@ describe('Reflog — context menu', () => {
   it('"Copy SHA" action posts copyToClipboard with the commit hash', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ hash: 'fullSha12345' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenu(container);
     const copyItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /sha|copy/i.test(b.textContent ?? ''))!;
@@ -461,9 +462,9 @@ describe('Reflog — modal action callbacks', () => {
   it('ResetModal confirm (Reset) posts reset with the entry hash', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ hash: 'targetHash9' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenuAndClick(container, /reset/i);
-    await waitFor(() => document.querySelector('.modal button.danger-btn'));
+    await waitUntil(() => document.querySelector('.modal button.danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.danger-btn')!);
     const req = globalThis.__postedMessages.find(
@@ -478,9 +479,9 @@ describe('Reflog — modal action callbacks', () => {
   it('ResetModal cancel (X) closes without posting reset', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenuAndClick(container, /reset/i);
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .modal-close')!);
     expect(globalThis.__postedMessages.some(
@@ -491,9 +492,9 @@ describe('Reflog — modal action callbacks', () => {
   it('CheckoutCommitModal confirm posts checkout', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ hash: 'fullHash7' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenuAndClick(container, /checkout/i);
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     // CheckoutCommitModal fires checkDirty on mount; respond to it.
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
     const dirtyReq = posted.find(p => p.type === 'checkDirty');
@@ -502,7 +503,7 @@ describe('Reflog — modal action callbacks', () => {
         data: { type: 'dirtyState', payload: { requestId: dirtyReq.payload!.requestId, dirty: false } },
       }));
     }
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(
@@ -519,7 +520,7 @@ describe('Reflog — dropdown outside click and clear', () => {
     ];
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     await fireEvent.click(filterBtns[0]);
     expect(container.querySelector('.dropdown')).not.toBeNull();
@@ -532,7 +533,7 @@ describe('Reflog — dropdown outside click and clear', () => {
   it('action dropdown outside click closes the dropdown', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     await fireEvent.click(filterBtns[1]);
     expect(container.querySelector('.dropdown')).not.toBeNull();
@@ -548,7 +549,7 @@ describe('Reflog — dropdown outside click and clear', () => {
       entry({ selector: 'HEAD@{0}', message: 'commit: a' }),
       entry({ selector: 'HEAD@{1}', message: 'checkout: b' }),
     ]);
-    await waitFor(() => container.querySelectorAll('.reflog-row').length === 2);
+    await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
     const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
     await fireEvent.click(filterBtns[1]);
     const items = container.querySelectorAll<HTMLButtonElement>('.dd-item');
@@ -572,7 +573,7 @@ describe('Reflog — New Branch', () => {
     modalStore.closeAll();
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ hash: 'cafebabe1234', shortHash: 'cafebabe' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
 
     await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
 
@@ -592,7 +593,7 @@ describe('Reflog — Show in Graph', () => {
     const onShowInGraph = vi.fn();
     const { container } = render(Reflog, { active: true, onShowInGraph });
     await deliverReflog([entry({ hash: 'cafebabe1234', shortHash: 'cafebabe' })]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
 
     await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
 
@@ -607,7 +608,7 @@ describe('Reflog — Show in Graph', () => {
   it('keeps the existing reset/checkout/copy actions in the menu', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitFor(() => container.querySelector('.reflog-row'));
+    await waitUntil(() => container.querySelector('.reflog-row'));
     await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
     await waitFor(() => {
       const text = document.body.textContent ?? '';

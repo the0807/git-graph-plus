@@ -3,6 +3,7 @@ import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, waitFor } from '@testing-library/svelte';
 import StatsView from '../StatsView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { waitUntil } from '../../../__tests__/wait-until';
 
 async function deliverStats(byAuthor: Array<{ author: string; email: string; count: number }>, byWeekdayHour: Array<{ weekday: number; hour: number; count: number }> = []) {
   replyToLatest('getStats', 'statsData', { stats: { byAuthor, byWeekdayHour } });
@@ -59,7 +60,7 @@ describe('StatsView', () => {
   it('renders the 5-step legend', async () => {
     const { container } = render(StatsView);
     await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }]);
-    await waitFor(() => container.querySelector('.heatmap-legend'));
+    await waitUntil(() => container.querySelector('.heatmap-legend'));
     expect(container.querySelectorAll('.heatmap-legend-cell').length).toBe(5);
   });
 
@@ -129,7 +130,7 @@ describe('StatsView localization and layout', () => {
     i18n.setLocale('ko');
     const { container } = render(StatsView);
     await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
-    await waitFor(() => container.querySelector('.heatmap-row'));
+    await waitUntil(() => container.querySelector('.heatmap-row'));
     const labels = [...container.querySelectorAll('.heatmap-row .heatmap-label')].map(e => e.textContent);
     expect(labels).toEqual(['일', '월', '화', '수', '목', '금', '토']);
   });
@@ -138,7 +139,7 @@ describe('StatsView localization and layout', () => {
     i18n.setLocale('ko');
     const { container } = render(StatsView);
     await deliverStats([{ author: 'A', email: 'a@x.com', count: 1234 }]);
-    await waitFor(() => container.querySelector('.stats-subtitle'));
+    await waitUntil(() => container.querySelector('.stats-subtitle'));
     const subtitles = [...container.querySelectorAll('.stats-subtitle')].map(e => e.textContent);
     expect(subtitles[0]).toBe('Commit 1,234개');
     expect(subtitles[1]).toContain('merge 제외');
@@ -148,7 +149,7 @@ describe('StatsView localization and layout', () => {
   it('keeps every third hour label for narrow panels', async () => {
     const { container } = render(StatsView);
     await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 1, hour: 9, count: 1 }]);
-    await waitFor(() => container.querySelector('.heatmap-cell'));
+    await waitUntil(() => container.querySelector('.heatmap-cell'));
     // Every third hour label stays; the rest can hide in narrow panels.
     const hours = [...container.querySelectorAll('.heatmap-header .heatmap-hour')];
     expect(hours).toHaveLength(24);

@@ -11,6 +11,7 @@ import { defaultsStore } from '../lib/stores/defaults.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
+import { waitUntil } from './wait-until';
 
 function postMsg(type: string, payload?: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
@@ -453,7 +454,7 @@ describe('App — conflict banner', () => {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!);
     await waitFor(() => {
       expect(document.body.textContent ?? '').toMatch(/abort/i);
@@ -472,7 +473,7 @@ describe('App — conflict banner', () => {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }, { path: 'b.ts', resolved: true }],
     });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     const resolveBtn = container.querySelector<HTMLButtonElement>('.conflict-actions .success')!;
     expect(resolveBtn.disabled).toBe(true);
   });
@@ -483,7 +484,7 @@ describe('App — conflict banner', () => {
       operation: 'rebase',
       files: [{ path: 'a.ts', resolved: true }],
     });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     const resolveBtn = container.querySelector<HTMLButtonElement>('.conflict-actions .success')!;
     expect(resolveBtn.disabled).toBe(false);
     globalThis.__postedMessages = [];
@@ -495,7 +496,7 @@ describe('App — conflict banner', () => {
   it('keeps the banner until the extension reports the outcome', async () => {
     const { container } = render(App);
     postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
     const types = () => globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
@@ -516,7 +517,7 @@ describe('App — conflict banner', () => {
   it('re-enables the banner when continuing fails', async () => {
     const { container } = render(App);
     postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
     globalThis.__postedMessages = [];
     postMsg('error', { message: 'hook failed', source: 'continueOperation' });
@@ -528,7 +529,7 @@ describe('App — conflict banner', () => {
   it('keeps the banner after confirming abort until the extension reports the outcome', async () => {
     const { container } = render(App);
     postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!);
     const confirm = await waitFor(() => {
       const btn = document.querySelector<HTMLButtonElement>('.form-actions .danger-btn');
@@ -553,7 +554,7 @@ describe('App — conflict banner', () => {
       operation: 'merge',
       files: [{ path: 'src/a.ts', resolved: false }],
     });
-    await waitFor(() => container.querySelector('.conflict-file'));
+    await waitUntil(() => container.querySelector('.conflict-file'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-file')!);
     const req = globalThis.__postedMessages.find(
@@ -568,7 +569,7 @@ describe('App — conflict banner', () => {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
-    await waitFor(() => container.querySelector('.conflict-stage-hint'));
+    await waitUntil(() => container.querySelector('.conflict-stage-hint'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector('.conflict-stage-hint')!);
     const req = globalThis.__postedMessages.find(
@@ -580,7 +581,7 @@ describe('App — conflict banner', () => {
   it('the resolved hint is its own button, not nested in the open-file button', async () => {
     const { container } = render(App);
     postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
-    await waitFor(() => container.querySelector('.conflict-stage-hint'));
+    await waitUntil(() => container.querySelector('.conflict-stage-hint'));
     const hint = container.querySelector<HTMLElement>('.conflict-stage-hint')!;
     expect(hint.tagName).toBe('BUTTON');
     expect(hint.closest('.conflict-file')).toBeNull();
@@ -615,7 +616,7 @@ describe('App — rebase pause banner', () => {
   it('continue button posts continueOperation', async () => {
     const { container } = render(App);
     postMsg('operationPaused', { operation: 'rebase' });
-    await waitFor(() => container.querySelector('.rebase-pause-banner'));
+    await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
     await fireEvent.click(btns[0]); // continue
@@ -627,7 +628,7 @@ describe('App — rebase pause banner', () => {
   it('abort keeps the pause banner busy until the extension reports the outcome', async () => {
     const { container } = render(App);
     postMsg('operationPaused', { operation: 'rebase' });
-    await waitFor(() => container.querySelector('.rebase-pause-banner'));
+    await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
     await fireEvent.click(btns[1]); // abort
     expect(container.querySelector('.rebase-pause-banner')).not.toBeNull();
@@ -638,7 +639,7 @@ describe('App — rebase pause banner', () => {
   it('abort button posts abortOperation and hides the banner', async () => {
     const { container } = render(App);
     postMsg('operationPaused', { operation: 'rebase' });
-    await waitFor(() => container.querySelector('.rebase-pause-banner'));
+    await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
     await fireEvent.click(btns[1]); // abort
@@ -652,7 +653,7 @@ describe('App — error bar', () => {
   it('dismiss button clears uiStore.errorMessage', async () => {
     const { container } = render(App);
     postMsg('error', { message: 'boom' });
-    await waitFor(() => container.querySelector('.error-bar'));
+    await waitUntil(() => container.querySelector('.error-bar'));
     expect(uiStore.errorMessage).toBe('boom');
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.error-dismiss')!);
     expect(uiStore.errorMessage).toBeNull();
@@ -1147,7 +1148,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('DeleteBranchModal — onClose closes the modal without posting', async () => {
     render(App);
     modalStore.openDeleteBranch('feat');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     // First button inside the modal body is the Cancel button (header X is outside form-actions)
     const cancel = document.querySelector<HTMLButtonElement>('.modal .form-actions button')!;
@@ -1161,7 +1162,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('StashApplyModal — onApply posts stashApply', async () => {
     render(App);
     modalStore.openStashApply(2, 'wip', false);
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(
@@ -1174,7 +1175,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('RenameBranchModal — onRename posts renameBranch', async () => {
     render(App);
     modalStore.openRenameBranch('old');
-    await waitFor(() => document.querySelector('.modal input.modal-input'));
+    await waitUntil(() => document.querySelector('.modal input.modal-input'));
     const input = document.querySelector<HTMLInputElement>('.modal input.modal-input')!;
     await fireEvent.input(input, { target: { value: 'new-name' } });
     globalThis.__postedMessages = [];
@@ -1190,7 +1191,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('MergeBranchModal — onMerge posts merge with branch', async () => {
     render(App);
     modalStore.openMerge('feat', 'main');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(
@@ -1202,7 +1203,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('CreateBranchModal — onCreate posts createBranch', async () => {
     render(App);
     modalStore.openCreateBranch('HEAD');
-    await waitFor(() => document.querySelector('.modal input.modal-input'));
+    await waitUntil(() => document.querySelector('.modal input.modal-input'));
     const inputs = document.querySelectorAll<HTMLInputElement>('.modal input.modal-input');
     await fireEvent.input(inputs[0], { target: { value: 'new-feat' } });
     globalThis.__postedMessages = [];
@@ -1219,7 +1220,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     defaultsStore.current.createTag = { push: true };
     render(App);
     modalStore.openCreateTag('HEAD');
-    await waitFor(() => document.querySelector('.modal input.modal-input'));
+    await waitUntil(() => document.querySelector('.modal input.modal-input'));
     const input = document.querySelector<HTMLInputElement>('.modal input.modal-input')!;
     await fireEvent.input(input, { target: { value: 'v9' } });
     globalThis.__postedMessages = [];
@@ -1233,7 +1234,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('StashSaveModal — onSave posts stashSave', async () => {
     render(App);
     modalStore.openStashSave();
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     expect(globalThis.__postedMessages.some(
@@ -1245,7 +1246,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     commonBranchState();
     render(App);
     modalStore.openCheckoutRemote('origin/feat', 'feat');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(
@@ -1259,7 +1260,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     commonBranchState();
     render(App);
     modalStore.openSetUpstream('main', 'origin/main');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(
@@ -1272,7 +1273,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     commonBranchState();
     render(App);
     modalStore.openPushTag('v1.0');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     expect(globalThis.__postedMessages.some(
@@ -1284,7 +1285,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     commonBranchState();
     render(App);
     modalStore.openPushTag(null, 'origin');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     expect(document.querySelector('.modal')!.textContent).toContain('All tags');
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
@@ -1296,7 +1297,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('FlowInitModal — onInit posts flowInit', async () => {
     render(App);
     modalStore.openFlowInit();
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     expect(globalThis.__postedMessages.some(
@@ -1316,7 +1317,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
       },
     });
     modalStore.openFlowStart('feature');
-    await waitFor(() => document.querySelector('.modal input'));
+    await waitUntil(() => document.querySelector('.modal input'));
     const input = document.querySelector<HTMLInputElement>('.modal input.flow-name')!;
     await fireEvent.input(input, { target: { value: 'login' } });
     globalThis.__postedMessages = [];
@@ -1340,7 +1341,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
       },
     });
     modalStore.openFlowFinish('feature', 'feature/login');
-    await waitFor(() => document.querySelector('.modal button.danger-btn'));
+    await waitUntil(() => document.querySelector('.modal button.danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.danger-btn')!);
     const req = globalThis.__postedMessages.find(
@@ -1355,7 +1356,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     commonBranchState();
     render(App);
     modalStore.openPush('origin');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     expect(globalThis.__postedMessages.some(
@@ -1370,10 +1371,10 @@ describe('App — modal action callbacks (exhaustive)', () => {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     // Click the danger banner button to open AbortConfirmModal
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .banner-btn.danger')!);
-    await waitFor(() => document.querySelector('.modal .danger-btn'));
+    await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
     expect(globalThis.__postedMessages.some(
@@ -1384,7 +1385,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('TagDetailsModal — onClose closes the modal (clears tagDetails)', async () => {
     const { container } = render(App);
     postMsg('tagDetailsData', { name: 'v1.0', hash: 'h', message: 'notes', isAnnotated: true });
-    await waitFor(() => container.textContent?.includes('v1.0'));
+    await waitUntil(() => container.textContent?.includes('v1.0'));
     // Modal close button (X in header) or the Close text button inside form-actions
     const closeBtn = document.querySelector<HTMLButtonElement>('.modal .form-actions button')!;
     await fireEvent.click(closeBtn);
@@ -1396,7 +1397,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('DeleteRemoteTagModal — onDelete posts deleteRemoteTag', async () => {
     render(App);
     postMsg('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
-    await waitFor(() => document.querySelector('.modal .danger-btn'));
+    await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
     const req = globalThis.__postedMessages.find(
@@ -1411,7 +1412,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     ];
     render(App);
     postMsg('showModal', { modal: 'addWorktree', defaultPath: '/wt' });
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     // Fill branch input (may need typing for canSubmit to enable)
     const branchInput = document.querySelector<HTMLInputElement>('.modal #wt-branch');
     if (branchInput) await fireEvent.input(branchInput, { target: { value: 'feat-x' } });
@@ -1431,7 +1432,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('DeleteRemoteBranchModal — onDelete posts deleteRemoteBranch', async () => {
     render(App);
     modalStore.openDeleteRemoteBranch('origin', 'feat');
-    await waitFor(() => document.querySelector('.modal .danger-btn'));
+    await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
     expect(globalThis.__postedMessages.some(
@@ -1442,7 +1443,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('RemoveWorktreeModal — onRemove posts worktreeRemove', async () => {
     render(App);
     modalStore.openRemoveWorktree('/wt', 'feat');
-    await waitFor(() => document.querySelector('.modal .danger-btn'));
+    await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
     expect(globalThis.__postedMessages.some(
@@ -1453,7 +1454,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('StashDropModal — onDrop posts stashDrop', async () => {
     render(App);
     postMsg('showModal', { modal: 'stashDrop', index: 1, message: 'wip' });
-    await waitFor(() => document.querySelector('.modal .danger-btn'));
+    await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
     expect(globalThis.__postedMessages.some(
@@ -1498,7 +1499,7 @@ describe('App — bottom panel resize handle', () => {
       subject: 'fix', body: '', parents: [], refs: [],
     }];
     const { container } = render(App);
-    await waitFor(() => container.querySelector('.resize-handle-h'));
+    await waitUntil(() => container.querySelector('.resize-handle-h'));
     const handle = container.querySelector<HTMLDivElement>('.resize-handle-h')!;
     const startRatio = uiStore.bottomPanelRatio;
     await fireEvent.mouseDown(handle, { clientY: 500 });
@@ -1531,7 +1532,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openFetch('origin');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.fetch.show).toBe(false);
@@ -1544,7 +1545,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openPull();
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.pull.show).toBe(false);
@@ -1557,7 +1558,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openPush('origin');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.push.show).toBe(false);
@@ -1569,7 +1570,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('Merge modal X button closes without posting merge', async () => {
     render(App);
     modalStore.openMerge('feat', 'main');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.merge.show).toBe(false);
@@ -1581,7 +1582,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('CreateBranch modal X button closes without posting createBranch', async () => {
     render(App);
     modalStore.openCreateBranch('HEAD');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.createBranch.show).toBe(false);
@@ -1594,7 +1595,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openCreateTag('HEAD');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.createTag.show).toBe(false);
@@ -1606,7 +1607,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('StashSave modal X button closes without posting stashSave', async () => {
     render(App);
     modalStore.openStashSave();
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.stashSave.show).toBe(false);
@@ -1618,7 +1619,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('StashApply modal X button closes without posting stashApply', async () => {
     render(App);
     modalStore.openStashApply(0, 'wip', false);
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.stashApply.show).toBe(false);
@@ -1630,7 +1631,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('RenameBranch modal X button closes without posting renameBranch', async () => {
     render(App);
     modalStore.openRenameBranch('old');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.renameBranch.show).toBe(false);
@@ -1643,7 +1644,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openCheckoutRemote('origin/feat', 'feat');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.checkoutRemote.show).toBe(false);
@@ -1653,7 +1654,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openSetUpstream('main', 'origin/main');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.setUpstream.show).toBe(false);
@@ -1666,7 +1667,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     modalStore.openPushTag('v1.0');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.pushTag.show).toBe(false);
@@ -1678,7 +1679,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('DeleteRemoteBranch modal X closes without posting', async () => {
     render(App);
     modalStore.openDeleteRemoteBranch('origin', 'feat');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.deleteRemoteBranch.show).toBe(false);
@@ -1687,7 +1688,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('RemoveWorktree modal X closes without posting', async () => {
     render(App);
     modalStore.openRemoveWorktree('/wt', 'feat');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.removeWorktree.show).toBe(false);
@@ -1696,7 +1697,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('FlowInit modal X closes without posting', async () => {
     render(App);
     modalStore.openFlowInit();
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.flowInit.show).toBe(false);
@@ -1713,7 +1714,7 @@ describe('App — modal cancel/close callbacks', () => {
       },
     });
     modalStore.openFlowStart('feature');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.flowStart.show).toBe(false);
@@ -1730,7 +1731,7 @@ describe('App — modal cancel/close callbacks', () => {
       },
     });
     modalStore.openFlowFinish('feature', 'feature/login');
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.flowFinish.show).toBe(false);
@@ -1739,9 +1740,9 @@ describe('App — modal cancel/close callbacks', () => {
   it('AbortConfirm modal X closes the modal without posting abortOperation', async () => {
     const { container } = render(App);
     postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
-    await waitFor(() => container.querySelector('.conflict-banner'));
+    await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .banner-btn.danger')!);
-    await waitFor(() => document.querySelector('.modal'));
+    await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(document.querySelector('.modal')).toBeNull();
@@ -1769,13 +1770,13 @@ describe('App — filter change handlers', () => {
       tags: [], remotes: [], stashes: [], worktrees: [],
     });
     // Branch filter is the second .filter-btn in the SearchBar.
-    await waitFor(() => container.querySelectorAll('.filter-btn').length >= 2);
+    await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 2);
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
     const item = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item'))
       .find(el => el.textContent?.includes('feature'))!;
     await fireEvent.click(item);
-    await waitFor(() => lastGetLog() !== null);
+    await waitUntil(() => lastGetLog() !== null);
     expect((lastGetLog()!.branches as string[])).toContain('feature');
   });
 
@@ -1787,13 +1788,13 @@ describe('App — filter change handlers', () => {
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
       stashes: [], worktrees: [],
     });
-    await waitFor(() => container.querySelectorAll('.filter-btn').length >= 1);
+    await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 1);
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[0]);
     const item = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item'))
       .find(el => el.textContent?.includes('origin'))!;
     await fireEvent.click(item);
-    await waitFor(() => lastGetLog() !== null);
+    await waitUntil(() => lastGetLog() !== null);
     expect((lastGetLog()!.remoteFilter as string[])).toContain('origin');
   });
 
@@ -1805,7 +1806,7 @@ describe('App — filter change handlers', () => {
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
       stashes: [], worktrees: [],
     });
-    await waitFor(() => container.querySelectorAll('.filter-btn').length >= 2);
+    await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 2);
     // 1) Select the local branch "feature" → branchFilter = ['feature'].
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
     const branchItem = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item'))
@@ -1818,7 +1819,7 @@ describe('App — filter change handlers', () => {
     const remoteItem = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item'))
       .find(el => el.textContent?.includes('origin'))!;
     await fireEvent.click(remoteItem);
-    await waitFor(() => lastGetLog() !== null);
+    await waitUntil(() => lastGetLog() !== null);
     // branchFilter emptied → getLog carries no `branches`, only the remote filter.
     expect(lastGetLog()!.branches).toBeUndefined();
     expect((lastGetLog()!.remoteFilter as string[])).toContain('origin');
@@ -1836,7 +1837,7 @@ describe('App — checkout-remote dirty options', () => {
     render(App);
     // dirty=true so the local-changes radios render.
     modalStore.openCheckoutRemote('origin/feat', 'feat', true);
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary'));
     await fireEvent.click(document.querySelector<HTMLInputElement>(`input[type="radio"][value="${option}"]`)!);
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
@@ -1862,18 +1863,18 @@ describe('App — visibility-driven conflict refresh', () => {
     render(App);
     // A conflict is in progress.
     postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
-    await waitFor(() => document.querySelector('.conflict-banner'));
+    await waitUntil(() => document.querySelector('.conflict-banner'));
     globalThis.__postedMessages = [];
     // Regaining focus (document not hidden) should trigger a refreshConflicts.
     window.dispatchEvent(new Event('focus'));
-    await waitFor(() => globalThis.__postedMessages.some(
+    await waitUntil(() => globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'refreshConflicts'
     ));
   });
 
   it('does not refresh conflicts on focus when there is no conflict', async () => {
     render(App);
-    await waitFor(() => globalThis.__postedMessages.length > 0);
+    await waitUntil(() => globalThis.__postedMessages.length > 0);
     globalThis.__postedMessages = [];
     window.dispatchEvent(new Event('focus'));
     // Give any handler a tick to run.
@@ -1898,12 +1899,12 @@ describe('App — search result highlighting', () => {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
       paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
-    const input = await waitFor(() => container.querySelector<HTMLInputElement>('.search-input')!);
+    const input = await waitUntil(() => container.querySelector<HTMLInputElement>('.search-input')!);
     await fireEvent.input(input, { target: { value: 'findme' } });
     // Enter with no prior matches runs doSearch → onResults + onNavigate, which
     // exercises App's handleSearchResults / handleSearchNavigate.
     await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter' });
-    await waitFor(() => container.querySelector('.commit-row.search-match'));
+    await waitUntil(() => container.querySelector('.commit-row.search-match'));
     // The matching row is highlighted (handleSearchResults set searchMatchedHashes).
     expect(container.querySelector('.commit-row.search-match')).not.toBeNull();
     // The first match is the navigation target (handleSearchNavigate set searchNavigateHash).

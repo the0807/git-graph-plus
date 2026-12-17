@@ -9,6 +9,7 @@ import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
 import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import type { Commit, DiffData } from '../../../lib/types';
+import { waitUntil } from '../../../__tests__/wait-until';
 
 function commit(over: Partial<Commit> = {}): Commit {
   return {
@@ -102,7 +103,7 @@ describe('CommitDetails — signature', () => {
   it('shows the verified signer (enriched with the committer name) and key ID', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.person-name'));
+    await waitUntil(() => container.querySelector('.person-name'));
     deliverSignature('h1', { status: 'good', signer: 'Alice', keyId: 'ABCD1234' });
     await waitFor(() => expect(container.querySelector('.sig-detail')).toBeTruthy());
     const text = container.querySelector('.sig-detail')?.textContent ?? '';
@@ -115,7 +116,7 @@ describe('CommitDetails — signature', () => {
   it('labels an SSH key fingerprint as "SSH Key" instead of "GPG Key ID"', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.person-name'));
+    await waitUntil(() => container.querySelector('.person-name'));
     deliverSignature('h1', { status: 'good', signer: 'a@x.com', keyId: 'SHA256:AbCdEf' });
     await waitFor(() => expect(container.querySelector('.sig-detail')).toBeTruthy());
     const text = container.querySelector('.sig-detail')?.textContent ?? '';
@@ -126,7 +127,7 @@ describe('CommitDetails — signature', () => {
   it('does not fabricate a signer from the committer for an unverified signature', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.person-name'));
+    await waitUntil(() => container.querySelector('.person-name'));
     // git returns no %GS for an untrusted key — must not claim "Signed by <committer>".
     deliverSignature('h1', { status: 'unverified', keyId: 'SHA256:UnTrust' });
     await waitFor(() => expect(container.querySelector('.sig-detail')).toBeTruthy());
@@ -139,7 +140,7 @@ describe('CommitDetails — signature', () => {
   it('shows no signature row or glyph for an unsigned commit', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.person-name'));
+    await waitUntil(() => container.querySelector('.person-name'));
     deliverSignature('h1', { status: 'none' });
     await Promise.resolve();
     expect(container.querySelector('.sig-detail')).toBeFalsy();
@@ -149,7 +150,7 @@ describe('CommitDetails — signature', () => {
   it('ignores a stale signature response for a different commit', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.person-name'));
+    await waitUntil(() => container.querySelector('.person-name'));
     deliverSignature('other-hash', { status: 'good', signer: 'Mallory' });
     await Promise.resolve();
     expect(container.querySelector('.sig-detail')).toBeFalsy();
@@ -161,7 +162,7 @@ describe('CommitDetails — commit info rendering', () => {
   it('renders author name, email, and short hash', async () => {
     const { container } = render(CommitDetails, { commit: commit() });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.person-name'));
+    await waitUntil(() => container.querySelector('.person-name'));
     const text = container.textContent ?? '';
     expect(text).toContain('Alice');
     expect(text).toContain('a@x.com');
@@ -365,7 +366,7 @@ describe('CommitDetails — empty / compare', () => {
     uiStore.compareRef2 = ref2;
     const { container } = render(CommitDetails);
     deliverCommitDiff('', [{ path: 'new.png', status: 'R', oldPath: 'old.png' }]);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!, { detail: 1 });
     globalThis.__postedMessages = [];
     window.dispatchEvent(new MessageEvent('message', { data: {
@@ -386,7 +387,7 @@ describe('CommitDetails — SHA copy buttons', () => {
   it('full SHA copy button posts copyToClipboard with the full hash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.copy-btns'));
+    await waitUntil(() => container.querySelector('.copy-btns'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
     globalThis.__postedMessages = [];
     await fireEvent.click(btns[0]); // full SHA
@@ -399,7 +400,7 @@ describe('CommitDetails — SHA copy buttons', () => {
   it('short SHA copy button posts copyToClipboard with the abbreviated hash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1' }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.copy-btns'));
+    await waitUntil(() => container.querySelector('.copy-btns'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
     globalThis.__postedMessages = [];
     await fireEvent.click(btns[1]); // short SHA
@@ -414,7 +415,7 @@ describe('CommitDetails — parent links', () => {
   it('renders one parent-link button per parent', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: ['p1', 'p2'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelectorAll('.parent-link').length === 2);
+    await waitUntil(() => container.querySelectorAll('.parent-link').length === 2);
     expect(container.querySelectorAll('.parent-link').length).toBe(2);
   });
 
@@ -422,7 +423,7 @@ describe('CommitDetails — parent links', () => {
     commitStore.setData({ commits: [commit({ hash: 'parentHash1' })] });
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1', 'parentHash2'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     const before = uiStore.revealRequest?.nonce ?? 0;
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
     expect(uiStore.selectedCommitHash).toBe('parentHash1');
@@ -435,7 +436,7 @@ describe('CommitDetails — parent links', () => {
   it('clicking a parent outside the loaded window asks for it to be revealed', async () => {
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1', 'parentHash2'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.parent-link')[1]);
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'revealCommitInGraph', payload: { hash: 'parentHash2' } });
@@ -445,7 +446,7 @@ describe('CommitDetails — parent links', () => {
     commitStore.setData({ commits: [], hiddenHashes: ['parentHash1'] });
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     uiStore.selectedCommitHash = null;
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.parent-link')!);
@@ -543,7 +544,7 @@ describe('CommitDetails — combined layout (#135)', () => {
   it('opens a clicked file in the editor and fetches no inline diff', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'new.ts', status: 'R', oldPath: 'old.ts' }]);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(fileBtn, { detail: 1 });
@@ -556,7 +557,7 @@ describe('CommitDetails — combined layout (#135)', () => {
   it('opens the editor once on a double-click and keeps the file selected', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await realDblClick(fileBtn);
@@ -587,7 +588,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
     // After clicking, a fileDiff request is posted
     expect(globalThis.__postedMessages.some(
@@ -602,7 +603,7 @@ describe('CommitDetails — file tree & diff', () => {
         { type: 'add', content: 'x', newLineNumber: 1 },
       ] }],
     });
-    await waitFor(() => container.querySelector('.diff-toolbar'));
+    await waitUntil(() => container.querySelector('.diff-toolbar'));
   });
 
   it('clicking a file twice deselects it', async () => {
@@ -611,7 +612,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(fileBtn);
     expect(fileBtn.classList.contains('selected')).toBe(true);
@@ -626,7 +627,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await realDblClick(fileBtn);
     expect(fileBtn.classList.contains('selected')).toBe(true);
@@ -642,7 +643,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     await fireEvent.dblClick(container.querySelector<HTMLButtonElement>('.file-item')!);
     const req = globalThis.__postedMessages.find(
@@ -658,7 +659,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(fileBtn);
@@ -676,7 +677,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
 
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     expect(fileBtn.classList.contains('context-active')).toBe(false);
@@ -699,7 +700,7 @@ describe('CommitDetails — file tree & diff', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelectorAll('.file-status').length === 3);
+    await waitUntil(() => container.querySelectorAll('.file-status').length === 3);
     const statuses = Array.from(container.querySelectorAll('.file-status')).map(el => el.textContent?.trim());
     expect(statuses).toEqual(expect.arrayContaining(['A', 'M', 'D']));
   });
@@ -712,7 +713,7 @@ describe('CommitDetails — diff mode toggle', () => {
     const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => r.container.querySelector('.file-item'));
+    await waitUntil(() => r.container.querySelector('.file-item'));
     await fireEvent.click(r.container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', 'a.ts', {
       file: 'a.ts', isBinary: false, isImage: false,
@@ -722,7 +723,7 @@ describe('CommitDetails — diff mode toggle', () => {
         { type: 'add', content: 'new', newLineNumber: 2 },
       ] }],
     });
-    await waitFor(() => r.container.querySelector('.diff-toolbar'));
+    await waitUntil(() => r.container.querySelector('.diff-toolbar'));
     return r;
   }
 
@@ -747,10 +748,10 @@ describe('CommitDetails — diff mode toggle', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', 'data.bin', { file: 'data.bin', isBinary: true, isImage: false, hunks: [] });
-    await waitFor(() => container.querySelector('.diff-empty'));
+    await waitUntil(() => container.querySelector('.diff-empty'));
   });
 
   it('binary image renders the ImageDiff component (mode toolbar)', async () => {
@@ -759,7 +760,7 @@ describe('CommitDetails — diff mode toggle', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', 'logo.png', { file: 'logo.png', isBinary: true, isImage: true, hunks: [] });
     await waitFor(() => {
@@ -777,7 +778,7 @@ describe('CommitDetails — LFS badges', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.lfs-badge'));
+    await waitUntil(() => container.querySelector('.lfs-badge'));
   });
 
   it('shows the locked variant when an LFS file is locked', async () => {
@@ -790,7 +791,7 @@ describe('CommitDetails — LFS badges', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.lfs-badge.locked'));
+    await waitUntil(() => container.querySelector('.lfs-badge.locked'));
   });
 });
 
@@ -801,7 +802,7 @@ describe('CommitDetails — file context menu', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.contextMenu(container.querySelector('.file-item')!);
     await waitFor(() => {
       // ContextMenu renders into the page somewhere
@@ -815,7 +816,7 @@ describe('CommitDetails — parent hover preview', () => {
     vi.useFakeTimers();
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(400);
@@ -832,7 +833,7 @@ describe('CommitDetails — parent hover preview', () => {
     commitStore.commits = [commit({ hash: 'parent1', subject: 'parent commit' })];
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 50, clientY: 50 });
     vi.advanceTimersByTime(400);
@@ -847,7 +848,7 @@ describe('CommitDetails — parent hover preview', () => {
     vi.useFakeTimers();
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     const link = container.querySelector('.parent-link')!;
     await fireEvent.mouseEnter(link, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(200);
@@ -867,7 +868,7 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     vi.useFakeTimers();
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     // Hover to set hoveredHash + previewPos
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(400); // triggers getCommitData (no cache)
@@ -888,12 +889,12 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     commitStore.commits = [commit({ hash: 'parent1', subject: 'parent commit' })];
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
     await openCommitTab(container);
-    await waitFor(() => container.querySelector('.parent-link'));
+    await waitUntil(() => container.querySelector('.parent-link'));
     // Cached commit → preview shows directly after delay
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(400);
     vi.useRealTimers();
-    await waitFor(() => container.querySelector('.commit-hover-card'));
+    await waitUntil(() => container.querySelector('.commit-hover-card'));
     // CommitHoverCard exposes an onNavigate handler that the parent uses to
     // jump to the previewed commit; clicking the card surface triggers it.
     // Simulate the navigate path via clicking the card body — this exercises
@@ -968,7 +969,7 @@ describe('CommitDetails — resize handle', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.resize-handle'));
+    await waitUntil(() => container.querySelector('.resize-handle'));
     const handle = container.querySelector<HTMLDivElement>('.resize-handle')!;
     const filesPanel = container.querySelector<HTMLDivElement>('.files-panel')!;
     const startWidth = parseInt(filesPanel.style.width);
@@ -1081,7 +1082,7 @@ describe('CommitDetails — directory toggle', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.dir-item'));
+    await waitUntil(() => container.querySelector('.dir-item'));
     const dirs = container.querySelectorAll<HTMLButtonElement>('.dir-item');
     // Auto-expand effect makes all dirs expanded initially.
     expect(container.querySelectorAll('.file-item').length).toBeGreaterThan(0);
@@ -1103,7 +1104,7 @@ describe('CommitDetails — folder selection highlight', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
   }
 
   it('selecting the only file in an expanded folder does not mark the folder selected', async () => {
@@ -1140,7 +1141,7 @@ describe('CommitDetails — Esc-driven file deselection', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
   }
 
@@ -1190,7 +1191,7 @@ describe('CommitDetails — keyboard file navigation', () => {
     const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => r.container.querySelector('[data-file-key="src/a.ts"]'));
+    await waitUntil(() => r.container.querySelector('[data-file-key="src/a.ts"]'));
     return r.container;
   }
   const selectedKeys = (c: HTMLElement) =>
@@ -1246,7 +1247,7 @@ describe('CommitDetails — file context menu actions', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.contextMenu(container.querySelector('.file-item')!);
     await waitFor(() => {
       expect(document.body.textContent ?? '').toMatch(/open/i);
@@ -1433,9 +1434,9 @@ describe('CommitDetails — file context menu actions', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.dir-item'));
+    await waitUntil(() => container.querySelector('.dir-item'));
     await fireEvent.contextMenu(container.querySelector('.dir-item')!, { clientX: 10, clientY: 10 });
-    await waitFor(() => container.querySelector('.context-menu'));
+    await waitUntil(() => container.querySelector('.context-menu'));
     const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /create patch from folder/i.test(b.textContent ?? ''))!;
     globalThis.__postedMessages = [];
@@ -1469,9 +1470,9 @@ describe('CommitDetails — file context menu actions', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.dir-item'));
+    await waitUntil(() => container.querySelector('.dir-item'));
     await fireEvent.contextMenu(container.querySelector('.dir-item')!, { clientX: 10, clientY: 10 });
-    await waitFor(() => container.querySelector('.context-menu'));
+    await waitUntil(() => container.querySelector('.context-menu'));
     const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /restore folder from stash/i.test(b.textContent ?? ''))!;
     await fireEvent.click(item);
@@ -1489,7 +1490,7 @@ describe('CommitDetails — side-by-side scroll sync', () => {
     const changesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', 'a.ts', {
       file: 'a.ts', isBinary: false, isImage: false,
@@ -1497,10 +1498,10 @@ describe('CommitDetails — side-by-side scroll sync', () => {
         { type: 'context', content: 'ctx', oldLineNumber: 1, newLineNumber: 1 },
       ] }],
     });
-    await waitFor(() => container.querySelector('.diff-toolbar'));
+    await waitUntil(() => container.querySelector('.diff-toolbar'));
     const modeBtns = container.querySelectorAll<HTMLButtonElement>('.diff-mode-toggle button');
     await fireEvent.click(modeBtns[1]); // side-by-side
-    await waitFor(() => container.querySelector('.sbs-pane'));
+    await waitUntil(() => container.querySelector('.sbs-pane'));
     const panes = container.querySelectorAll<HTMLDivElement>('.sbs-pane');
     expect(panes.length).toBe(2);
     panes[0].scrollLeft = 75;
@@ -1528,31 +1529,31 @@ describe('CommitDetails — large diff render cap', () => {
     const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => r.container.querySelector('.file-item'));
+    await waitUntil(() => r.container.querySelector('.file-item'));
     await fireEvent.click(r.container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', diff.file, diff);
-    await waitFor(() => r.container.querySelector('.diff-toolbar'));
+    await waitUntil(() => r.container.querySelector('.diff-toolbar'));
     return r;
   }
 
   it('renders all lines and no banner when under the cap', async () => {
     const { container } = await selectFileWithDiff(bigDiff('small.ts', 100));
-    await waitFor(() => container.querySelectorAll('.diff-content .diff-line').length === 100);
+    await waitUntil(() => container.querySelectorAll('.diff-content .diff-line').length === 100);
     expect(container.querySelector('.diff-truncated-banner')).toBeNull();
   });
 
   it('caps rendered lines and shows the banner when over the cap', async () => {
     const { container } = await selectFileWithDiff(bigDiff('huge.ts', MAX_RENDER_LINES + 500));
-    await waitFor(() => container.querySelector('.diff-truncated-banner'));
+    await waitUntil(() => container.querySelector('.diff-truncated-banner'));
     expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(MAX_RENDER_LINES);
   });
 
   it('renders every line after clicking "show full diff"', async () => {
     const total = MAX_RENDER_LINES + 500;
     const { container } = await selectFileWithDiff(bigDiff('huge.ts', total));
-    await waitFor(() => container.querySelector('.diff-truncated-banner'));
+    await waitUntil(() => container.querySelector('.diff-truncated-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.diff-truncated-banner button')!);
-    await waitFor(() => container.querySelectorAll('.diff-content .diff-line').length === total);
+    await waitUntil(() => container.querySelectorAll('.diff-content .diff-line').length === total);
     expect(container.querySelector('.diff-truncated-banner')).toBeNull();
   });
 });
@@ -1643,10 +1644,10 @@ describe('CommitDetails — reverse changes (committed view)', () => {
     const changesTab = Array.from(r.container.querySelectorAll<HTMLButtonElement>('.top-tab'))
       .find(t => /change/i.test(t.textContent ?? ''))!;
     await fireEvent.click(changesTab);
-    await waitFor(() => r.container.querySelector('.file-item'));
+    await waitUntil(() => r.container.querySelector('.file-item'));
     await fireEvent.click(r.container.querySelector<HTMLButtonElement>('.file-item')!);
     deliverFileDiff('h1', 'src/a.ts', reversibleDiff());
-    await waitFor(() => r.container.querySelector('.diff-content .diff-line'));
+    await waitUntil(() => r.container.querySelector('.diff-content .diff-line'));
     globalThis.__postedMessages = [];
     return r;
   }
@@ -1676,7 +1677,7 @@ describe('CommitDetails — reverse changes (committed view)', () => {
   it('right-click → "Reverse Hunk" menu item reverses the whole hunk', async () => {
     const { container } = await setupReversible();
     rightClick(container.querySelectorAll('.diff-content .diff-line')[1]);
-    await waitFor(() => container.querySelector('.context-menu'));
+    await waitUntil(() => container.querySelector('.context-menu'));
     const item = Array.from(container.querySelectorAll<HTMLButtonElement>('.context-menu .menu-item'))
       .find(b => b.textContent?.trim() === 'Reverse Hunk')!;
     expect(item).toBeDefined();
@@ -1708,7 +1709,7 @@ describe('CommitDetails — reverse changes (committed view)', () => {
     await fireEvent.mouseEnter(g[2]);
     await fireEvent.mouseUp(window);
     rightClick(container.querySelectorAll('.diff-content .diff-line')[2]);
-    await waitFor(() => container.querySelector('.context-menu'));
+    await waitUntil(() => container.querySelector('.context-menu'));
     const item = Array.from(container.querySelectorAll<HTMLButtonElement>('.context-menu .menu-item'))
       .find(b => /Reverse Selected Lines/.test(b.textContent ?? ''))!;
     expect(item).toBeDefined();
@@ -1743,7 +1744,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
     await openChanges(container);
-    await waitFor(() => container.querySelector('.dir-item'));
+    await waitUntil(() => container.querySelector('.dir-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.files-header-btn')!);
 
     expect(container.querySelector('.dir-item')).toBeNull();
@@ -1773,7 +1774,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'README.md', status: 'M' }]);
     await openChanges(container);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     expect(container.querySelector('.file-dir')).toBeNull();
   });
 
@@ -1782,7 +1783,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
     await openChanges(container);
-    await waitFor(() => container.querySelector('.file-item'));
+    await waitUntil(() => container.querySelector('.file-item'));
     const first = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(first);
     expect(first.classList.contains('selected')).toBe(true);
@@ -1792,7 +1793,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
     await openChanges(container);
-    await waitFor(() => container.querySelector('.dir-item'));
+    await waitUntil(() => container.querySelector('.dir-item'));
     expect(container.querySelector('.files-sort-btn')).toBeNull();
   });
 

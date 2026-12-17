@@ -6,6 +6,7 @@ import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
+import { waitUntil } from '../../../__tests__/wait-until';
 
 // Toolbar buttons are located by their codicon (or wrapper) instead of by
 // position, so reordering the toolbar doesn't break these tests.
@@ -613,7 +614,7 @@ describe('Toolbar — no-remotes error modal', () => {
   it('cancel on the error modal closes it without opening AddRemote', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFetch(container));
-    await waitFor(() => document.querySelector('button.primary'));
+    await waitUntil(() => document.querySelector('button.primary'));
     // The first non-X button in the form-actions is cancel
     const actionBtns = document.querySelectorAll<HTMLButtonElement>('.form-actions button');
     await fireEvent.click(actionBtns[0]);
@@ -628,7 +629,7 @@ describe('Toolbar — AddRemote modal flow', () => {
     const { container } = render(Toolbar);
     // Trigger the no-remotes error path
     await fireEvent.click(getFetch(container));
-    await waitFor(() => document.querySelector('button.primary'));
+    await waitUntil(() => document.querySelector('button.primary'));
     // Click "Add Remote" in the error modal
     await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
     await waitFor(() => {
@@ -656,9 +657,9 @@ describe('Toolbar — AddRemote modal flow', () => {
   it('AddRemote modal X button closes the modal without posting', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFetch(container));
-    await waitFor(() => document.querySelector('button.primary'));
+    await waitUntil(() => document.querySelector('button.primary'));
     await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
-    await waitFor(() => document.querySelector('input.modal-input'));
+    await waitUntil(() => document.querySelector('input.modal-input'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .modal-close')!);
     await waitFor(() => {
