@@ -39,6 +39,21 @@ export interface CommitMenuContext {
   setMergeCollapsed(hash: string, collapsed: boolean): void;
 }
 
+/** "Compare to Local": show `hash` against the working tree, leaving any
+ *  selection or comparison that was showing. */
+function compareToLocalItem(hash: string): MenuItem {
+  return {
+    label: t('graph.compareToLocal'),
+    action: () => {
+      uiStore.exitMultiSelect();
+      uiStore.comparing = true;
+      uiStore.compareRef1 = hash;
+      uiStore.showBottomPanel = true;
+      getVsCodeApi().postMessage({ type: 'compareToWorking', payload: { hash } });
+    },
+  };
+}
+
 /**
  * The commit part of a graph row's context menu, as groups the caller joins
  * with separators: create, commit operations (checkout, cherry-pick, revert:
@@ -172,17 +187,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     if (modifyOps.length > 0) groups.push(modifyOps);
 
     // ── Compare / Multi-select ──
-    const compareGroup: MenuItem[] = [{
-      label: t('graph.compareToLocal'),
-      action: () => {
-        uiStore.multiSelectArmed = false;
-        uiStore.comparing = true; uiStore.selectedCommitHash = null;
-        uiStore.selectedCommitHashes = [];
-        uiStore.compareRef1 = commit.hash; uiStore.compareRef2 = null;
-        uiStore.showBottomPanel = true;
-        vscode.postMessage({ type: 'compareToWorking', payload: { hash: commit.hash } });
-      },
-    }];
+    const compareGroup: MenuItem[] = [compareToLocalItem(commit.hash)];
     // Multi-select is driven by Shift/Cmd-click in the graph; while armed, the
     // single-commit menu still offers adding this commit or clearing the set.
     if (uiStore.multiSelectArmed) {
@@ -210,15 +215,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     groups.push(compareGroup);
   } else {
     // ── Stash: compare to working ──
-    groups.push([{
-      label: t('graph.compareToLocal'),
-      action: () => {
-        uiStore.comparing = true; uiStore.selectedCommitHash = null;
-        uiStore.compareRef1 = commit.hash; uiStore.compareRef2 = null;
-        uiStore.showBottomPanel = true;
-        vscode.postMessage({ type: 'compareToWorking', payload: { hash: commit.hash } });
-      },
-    }]);
+    groups.push([compareToLocalItem(commit.hash)]);
   }
 
   // ── Merge folding (#95) ── this merge, then all merges. A pinned Show in Graph slice has no
