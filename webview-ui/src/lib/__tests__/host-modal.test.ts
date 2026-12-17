@@ -29,3 +29,17 @@ describe('openHostModal', () => {
     expect(modalStore.merge).toEqual({ show: true, source: 'feature', target: 'HEAD' });
   });
 });
+
+describe('openHostModal for a sidebar tag', () => {
+  it('opens push tag on the first remote', () => {
+    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [{ name: 'upstream', fetchUrl: '', pushUrl: '' }], stashes: [], worktrees: [] });
+    openHostModal({ modal: 'pushTag', tagName: 'v1' });
+    expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
+  });
+
+  it('asks the extension for the tag details, which open the modal', () => {
+    globalThis.__postedMessages = [];
+    openHostModal({ modal: 'tagDetails', tagName: 'v1' });
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'showTagDetails', payload: { name: 'v1' } });
+  });
+});

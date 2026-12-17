@@ -228,6 +228,8 @@ export type ShowModalPayload =
   | { modal: 'stashSave' }
   | { modal: 'checkoutRemote'; remoteName: string; localName: string }
   | { modal: 'deleteRemoteTag'; tagName: string }
+  | { modal: 'pushTag'; tagName: string }
+  | { modal: 'tagDetails'; tagName: string }
   | { modal: 'removeWorktree'; path: string; branch: string }
   | { modal: 'deleteRemoteBranch'; remote: string; name: string }
   | { modal: 'addWorktree'; defaultPath: string; startPoint?: string }

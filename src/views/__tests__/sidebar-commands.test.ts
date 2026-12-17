@@ -15,6 +15,7 @@ const H = vi.hoisted(() => ({
   resolveDefaultWorktreePath: vi.fn(async () => '/repo-wt'),
   openRemoteInBrowser: vi.fn(async () => {}),
   openStashInMultiDiff: vi.fn(async () => {}),
+  writeText: vi.fn(async () => {}),
 }));
 
 vi.mock('vscode', () => ({
@@ -30,6 +31,7 @@ vi.mock('vscode', () => ({
     showInformationMessage: H.showInformationMessage,
     showWarningMessage: H.showWarningMessage,
   },
+  env: { clipboard: { writeText: H.writeText } },
   Uri: { file: (fsPath: string) => ({ fsPath }) },
   l10n: { t: (id: string) => id },
 }));
@@ -56,7 +58,6 @@ const git = {
   stashApply: vi.fn(async () => {}),
   removeRemote: vi.fn(async () => {}),
   searchByHash: vi.fn(async (): Promise<{ hash: string } | null> => null),
-  pushTag: vi.fn(async () => {}),
   pushAllTags: vi.fn(async () => {}),
   worktreePrune: vi.fn(async () => {}),
 };
@@ -142,6 +143,9 @@ describe('sidebar commands that open a modal', () => {
     ['gitGraphPlus.deleteRemoteBranchExplicit', remoteBranch,
       { modal: 'deleteRemoteBranch', remote: 'origin', name: 'feat/x' }],
     ['gitGraphPlus.mergeBranch', { branch: { name: 'dev' } }, { modal: 'mergeBranch', branchName: 'dev' }],
+    ['gitGraphPlus.mergeBranch', { tag: { name: 'v1' } }, { modal: 'mergeBranch', branchName: 'v1' }],
+    ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, { modal: 'pushTag', tagName: 'v1' }],
+    ['gitGraphPlus.showTagDetails', { tag: { name: 'v1' } }, { modal: 'tagDetails', tagName: 'v1' }],
     ['gitGraphPlus.deleteBranch', { branch: { name: 'dev' } }, { modal: 'deleteBranch', branchName: 'dev' }],
     ['gitGraphPlus.renameBranch', { branch: { name: 'dev' } }, { modal: 'renameBranch', branchName: 'dev' }],
     ['gitGraphPlus.deleteTag', { tag: { name: 'v1' } }, { modal: 'deleteTag', tagName: 'v1' }],
@@ -161,7 +165,7 @@ describe('sidebar commands that open a modal', () => {
     'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
     'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
     'gitGraphPlus.removeWorktree', 'gitGraphPlus.checkoutRemoteBranchExplicit',
-    'gitGraphPlus.deleteRemoteBranchExplicit',
+    'gitGraphPlus.deleteRemoteBranchExplicit', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails',
   ])('%s does nothing without a sidebar item (command palette)', async (id) => {
     await run(id, undefined);
     expect(H.showModalWithPanel).not.toHaveBeenCalled();
@@ -191,7 +195,6 @@ describe('sidebar commands that run git directly', () => {
   });
 
   it.each([
-    ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, () => expect(git.pushTag).toHaveBeenCalledWith('v1'), "Pushed tag 'v1'"],
     ['gitGraphPlus.pushAllTags', undefined, () => expect(git.pushAllTags).toHaveBeenCalled(), 'Pushed all tags'],
     ['gitGraphPlus.pruneWorktrees', undefined, () => expect(git.worktreePrune).toHaveBeenCalled(), 'Pruned stale worktrees'],
   ])('%s runs git, refreshes the graph and confirms', async (id, arg, ran, message) => {
@@ -205,9 +208,12 @@ describe('sidebar commands that run git directly', () => {
     expect(postRefresh).toHaveBeenCalled();
   });
 
-  it('pushTag does nothing without a tag item', async () => {
-    await run('gitGraphPlus.pushTag', undefined);
-    expect(git.pushTag).not.toHaveBeenCalled();
+  it('copyTagName copies the name and confirms, and does nothing without a tag item', async () => {
+    await run('gitGraphPlus.copyTagName', undefined);
+    expect(H.writeText).not.toHaveBeenCalled();
+    await run('gitGraphPlus.copyTagName', { tag: { name: 'v1' } });
+    expect(H.writeText).toHaveBeenCalledWith('v1');
+    expect(H.showInformationMessage).toHaveBeenCalledWith('Copied to clipboard');
   });
 
   it('falls back to the short hash when resolving it fails', async () => {

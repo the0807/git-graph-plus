@@ -96,6 +96,16 @@
         "icon": "$(arrow-right)"
       },
       {
+        "command": "gitGraphPlus.showTagDetails",
+        "title": "%command.showTagDetails%",
+        "category": "Git Graph+"
+      },
+      {
+        "command": "gitGraphPlus.copyTagName",
+        "title": "%command.copyTagName%",
+        "category": "Git Graph+"
+      },
+      {
         "command": "gitGraphPlus.createBranch",
         "title": "%command.createBranch%",
         "category": "Git Graph+",
@@ -294,6 +304,14 @@
         },
         {
           "command": "gitGraphPlus.checkoutTag",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.showTagDetails",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.copyTagName",
           "when": "false"
         },
         {
@@ -507,22 +525,37 @@
         {
           "command": "gitGraphPlus.checkoutTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
-          "group": "0_checkout@1"
+          "group": "1_tag@1"
+        },
+        {
+          "command": "gitGraphPlus.showTagDetails",
+          "when": "view == gitGraphPlus.tags && viewItem == tag",
+          "group": "1_tag@2"
+        },
+        {
+          "command": "gitGraphPlus.mergeBranch",
+          "when": "view == gitGraphPlus.tags && viewItem == tag",
+          "group": "1_tag@3"
         },
         {
           "command": "gitGraphPlus.pushTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
-          "group": "1_push@1"
-        },
-        {
-          "command": "gitGraphPlus.deleteRemoteTag",
-          "when": "view == gitGraphPlus.tags && viewItem == tag",
-          "group": "2_danger@1"
+          "group": "1_tag@4"
         },
         {
           "command": "gitGraphPlus.deleteTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
+          "group": "2_danger@1"
+        },
+        {
+          "command": "gitGraphPlus.deleteRemoteTag",
+          "when": "view == gitGraphPlus.tags && viewItem == tag",
           "group": "2_danger@2"
+        },
+        {
+          "command": "gitGraphPlus.copyTagName",
+          "when": "view == gitGraphPlus.tags && viewItem == tag",
+          "group": "3_copy@1"
         },
         {
           "command": "gitGraphPlus.showStashInGraph",

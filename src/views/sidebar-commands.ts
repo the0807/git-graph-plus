@@ -24,6 +24,12 @@ function remoteBranchParts(branch: { name: string; remote?: string }): { remote:
   return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []);
 }
 
+/** Copy a name, confirming it like the graph's Copy items do. */
+async function copyToClipboard(text: string): Promise<void> {
+  await vscode.env.clipboard.writeText(text);
+  void vscode.window.showInformationMessage(t('copiedToClipboard'));
+}
+
 /** Report a failed sidebar operation the way the panel does. */
 function showOpError(err: unknown): void {
   void vscode.window.showErrorMessage(errorMessageOf(err));
@@ -107,8 +113,9 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'deleteRemoteBranch', remote, name });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.mergeBranch', (branchItem: BranchArg) => {
-      const branchName = branchItem?.branch?.name;
+    vscode.commands.registerCommand('gitGraphPlus.mergeBranch', (item: { branch?: BranchInfo; tag?: TagInfo } | undefined) => {
+      // A local or remote branch, or a tag, merged into the current branch.
+      const branchName = item?.branch?.name ?? item?.tag?.name;
       if (branchName) {
         MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'mergeBranch', branchName });
       }
@@ -136,10 +143,21 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'createTag' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.pushTag', (tagItem: TagArg) => {
+      // Through the graph's modal, which lets the user pick the remote.
       const tagName = tagItem?.tag?.name;
       if (tagName) {
-        void runSidebarOp(() => git().pushTag(tagName), t('tagPushed', tagName));
+        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'pushTag', tagName });
       }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.showTagDetails', (tagItem: TagArg) => {
+      const tagName = tagItem?.tag?.name;
+      if (tagName) {
+        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'tagDetails', tagName });
+      }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.copyTagName', async (tagItem: TagArg) => {
+      const tagName = tagItem?.tag?.name;
+      if (tagName) await copyToClipboard(tagName);
     }),
     vscode.commands.registerCommand('gitGraphPlus.pushAllTags', () => {
       void runSidebarOp(() => git().pushAllTags(), t('allTagsPushed'));

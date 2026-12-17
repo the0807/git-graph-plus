@@ -1,6 +1,7 @@
 import type { ShowModalPayload } from '../../../src/utils/message-bus';
 import { modalStore } from './stores/modals.svelte';
 import { branchStore } from './stores/branches.svelte';
+import { getVsCodeApi } from './vscode-api';
 
 /** Open the modal the extension asked for (a sidebar or command action). */
 export function openHostModal(payload: ShowModalPayload): void {
@@ -17,6 +18,9 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'stashSave': modalStore.openStashSave(); break;
     case 'checkoutRemote': modalStore.openCheckoutRemote(payload.remoteName, payload.localName); break;
     case 'deleteRemoteTag': modalStore.openDeleteRemoteTag(payload.tagName); break;
+    case 'pushTag': modalStore.openPushTag(payload.tagName, branchStore.remotes[0]?.name ?? 'origin'); break;
+    // The details come from the extension, which opens the modal when they land.
+    case 'tagDetails': getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: payload.tagName } }); break;
     case 'deleteRemoteBranch': modalStore.openDeleteRemoteBranch(payload.remote, payload.name); break;
     case 'removeWorktree': modalStore.openRemoveWorktree(payload.path, payload.branch); break;
     case 'addWorktree': modalStore.openAddWorktree(payload.defaultPath, payload.startPoint); break;
