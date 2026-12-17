@@ -14,11 +14,13 @@
 
   let { oldName, onClose, onRename }: Props = $props();
   let newName = $state(untrack(() => oldName));
-  const refError = $derived(newName.trim() !== '' ? validateGitRefName(newName.trim()) : null);
-  const canSubmit = $derived(newName.trim().length > 0 && newName !== oldName && !refError);
+  // Checked and sent trimmed, so what was validated is what git gets.
+  const trimmed = $derived(newName.trim());
+  const refError = $derived(trimmed !== '' ? validateGitRefName(trimmed) : null);
+  const canSubmit = $derived(trimmed.length > 0 && trimmed !== oldName && !refError);
 
   function submit() {
-    if (canSubmit) onRename(newName);
+    if (canSubmit) onRename(trimmed);
   }
 </script>
 

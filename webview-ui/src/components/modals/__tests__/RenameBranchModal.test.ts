@@ -29,6 +29,20 @@ describe('RenameBranchModal', () => {
     expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(false);
   });
 
+  it('sends the name trimmed, and treats the old name padded with spaces as unchanged', async () => {
+    const onRename = vi.fn();
+    const { container } = render(RenameBranchModal, { oldName: 'feature/x', onClose: vi.fn(), onRename });
+    const input = container.querySelector<HTMLInputElement>('#rename-branch-input')!;
+    const submit = () => container.querySelector<HTMLButtonElement>('button.primary')!;
+    await fireEvent.input(input, { target: { value: ' feature/x ' } });
+    await tick();
+    expect(submit().disabled).toBe(true);
+    await fireEvent.input(input, { target: { value: '  feature/y ' } });
+    await tick();
+    await fireEvent.click(submit());
+    expect(onRename).toHaveBeenCalledWith('feature/y');
+  });
+
   it('disables submit and shows warning when the name has invalid characters', async () => {
     const { container } = render(RenameBranchModal, {
       oldName: 'feature/x',
