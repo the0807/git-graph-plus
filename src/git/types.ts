@@ -8,7 +8,7 @@ export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert'
  */
 export type BisectState =
   | { phase: 'waiting' }
-  | { phase: 'testing'; current: string; subject: string; remaining: number; steps: number }
+  | { phase: 'testing'; current: string; steps: number }
   | { phase: 'found'; culprit: string; subject: string };
 
 /**

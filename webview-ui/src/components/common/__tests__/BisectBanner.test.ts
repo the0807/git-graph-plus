@@ -3,7 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import BisectBanner from '../BisectBanner.svelte';
 import type { BisectState } from '../../../lib/types';
 
-const testing: BisectState = { phase: 'testing', current: 'abcdef1234567890', subject: 'Some commit subject', remaining: 3, steps: 2 };
+const testing: BisectState = { phase: 'testing', current: 'abcdef1234567890', steps: 2 };
 const found: BisectState = { phase: 'found', culprit: 'abc1234567890abcdef1234567890abcdef1234567', subject: 'Broke the parser by inverting the condition' };
 
 function types(): string[] {

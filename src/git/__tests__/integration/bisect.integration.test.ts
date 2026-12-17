@@ -77,9 +77,7 @@ describe('GitService integration — bisect', () => {
       const status = await svc.bisectStatus();
       expect(status).toMatchObject({ phase: 'testing', current: head(repo.path) });
       if (status?.phase !== 'testing') throw new Error('not testing');
-      expect(status.remaining).toBeGreaterThanOrEqual(0);
       expect(status.steps).toBeGreaterThanOrEqual(0);
-      expect(status.subject).toBe(runGit(repo.path, ['log', '-1', '--format=%s']).trim());
       runGit(repo.path, ['bisect', 'reset']);
     });
 

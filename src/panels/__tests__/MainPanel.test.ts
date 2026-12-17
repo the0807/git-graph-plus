@@ -576,7 +576,7 @@ it('getLog fetches log + branches and posts logData', async () => {
   // A bisect started or reset in a terminal must show/clear the banner too, so
   // every branch refresh reports the repository's own bisect state.
   it('getBranches reports the repository bisect state for the banner', async () => {
-    const testing: BisectState = { phase: 'testing', current: 'abc1234', subject: 'g1', remaining: 2, steps: 1 };
+    const testing: BisectState = { phase: 'testing', current: 'abc1234', steps: 1 };
     H.git.bisectStatus.mockResolvedValue(testing);
     await dispatch({ type: 'getBranches' });
     expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ state: testing });
@@ -587,7 +587,7 @@ it('getLog fetches log + branches and posts logData', async () => {
   });
 
   it('a full refresh (file watcher, after an operation) also reports the bisect state', async () => {
-    const testing: BisectState = { phase: 'testing', current: 'abc1234', subject: 'g1', remaining: 0, steps: 0 };
+    const testing: BisectState = { phase: 'testing', current: 'abc1234', steps: 0 };
     H.git.bisectStatus.mockResolvedValue(testing);
     await dispatch({ type: 'merge', payload: { branch: 'feature' } });
     expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
