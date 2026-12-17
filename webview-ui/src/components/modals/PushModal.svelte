@@ -135,6 +135,7 @@
         onchange={() => { forceMode = forceMode === 'with-lease' ? 'none' : 'with-lease'; }} />
       <span>{t('push.forceWithLease')}</span>
       <span class="modal-flag-badge">--force-with-lease</span>
+      <span class="modal-flag-badge">--force-if-includes</span>
     </label>
   </div>
   <div class="modal-form-group">

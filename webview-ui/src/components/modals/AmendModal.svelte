@@ -100,6 +100,7 @@
       <input type="checkbox" bind:checked={pushAfter} />
       <span>{t('amend.pushAfter')}</span>
       <span class="modal-flag-badge">--force-with-lease</span>
+      <span class="modal-flag-badge">--force-if-includes</span>
     </label>
   </div>
 
