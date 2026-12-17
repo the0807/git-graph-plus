@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { resolve as resolvePath } from 'path';
 import type { BisectState } from '../../git/types';
 
 // MainPanel hosts the webview and routes ~80 message types to GitService. We
@@ -586,7 +587,7 @@ it('getLog fetches log + branches and posts logData', async () => {
     const call = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
       .find(c => c[0] === 'revealFileInOS')!;
     expect(call).toBeDefined();
-    expect((call[1] as { fsPath: string }).fsPath).toBe('/repo/src/app.ts');
+    expect((call[1] as { fsPath: string }).fsPath).toBe(resolvePath('/repo', 'src/app.ts'));
   });
 
   it('copyFilePath copies the absolute path to the clipboard', async () => {
@@ -594,7 +595,7 @@ it('getLog fetches log + branches and posts logData', async () => {
 
     await dispatch({ type: 'copyFilePath', payload: { file: 'src/app.ts' } });
 
-    expect(vscode.env.clipboard.writeText).toHaveBeenCalledWith('/repo/src/app.ts');
+    expect(vscode.env.clipboard.writeText).toHaveBeenCalledWith(resolvePath('/repo', 'src/app.ts'));
     expect(postedOfType('operationComplete').some(m => m.payload?.operation === 'copied')).toBe(true);
   });
 

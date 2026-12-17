@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { join } from 'path';
 import { collectGrammars, loadGrammarBundle } from '../grammars';
 
 const ext = (root: string, grammars: unknown[]) => ({ extensionPath: root, packageJSON: { contributes: { grammars } } });
@@ -10,8 +11,8 @@ describe('collectGrammars', () => {
       ext('/b', [{ language: 'css', scopeName: 'source.css', path: './other.json' }]),
     ]);
     expect(out).toEqual([
-      { language: 'vue', scopeName: 'source.vue', path: '/a/vue.json' },
-      { language: undefined, scopeName: 'source.css', path: '/a/css.json' },
+      { language: 'vue', scopeName: 'source.vue', path: join('/a', 'vue.json') },
+      { language: undefined, scopeName: 'source.css', path: join('/a', 'css.json') },
     ]);
   });
 });

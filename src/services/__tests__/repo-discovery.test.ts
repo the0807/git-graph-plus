@@ -114,10 +114,7 @@ describe('RepoDiscoveryService', () => {
       initRepo(visible);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      expect(repos.find(r => r.path === visible)).toBeDefined();
-      for (const ignored of ['node_modules', 'dist', 'build', '.venv', 'vendor']) {
-        expect(repos.find(r => r.path.includes(`/${ignored}/`))).toBeUndefined();
-      }
+      expect(repos.map(r => r.path)).toEqual([visible]);
     });
 
     it('skips hidden directories (starting with .)', async () => {

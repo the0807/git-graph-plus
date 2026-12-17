@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { join } from 'path';
 import { findColorTheme, loadColorTheme, activeColorThemeId, themeMatchesKind } from '../color-theme';
 
 const ext = (root: string, themes: unknown[]) => ({ extensionPath: root, packageJSON: { contributes: { themes } } });
@@ -11,12 +12,12 @@ describe('findColorTheme', () => {
   ];
 
   it('matches workbench.colorTheme by id, then by label', () => {
-    expect(findColorTheme('Dark Modern', exts)).toEqual({ manifest: '/b/themes/dark_modern.json', type: 'dark' });
-    expect(findColorTheme('Dark Charcoal Theme', exts)).toEqual({ manifest: '/u/charcoal.json', type: 'dark' });
+    expect(findColorTheme('Dark Modern', exts)).toEqual({ manifest: join('/b', 'themes', 'dark_modern.json'), type: 'dark' });
+    expect(findColorTheme('Dark Charcoal Theme', exts)).toEqual({ manifest: join('/u', 'charcoal.json'), type: 'dark' });
   });
 
   it('accepts legacy "Default ..." setting values for built-in themes', () => {
-    expect(findColorTheme('Default Dark Modern', exts)!.manifest).toBe('/b/themes/dark_modern.json');
+    expect(findColorTheme('Default Dark Modern', exts)!.manifest).toBe(join('/b', 'themes', 'dark_modern.json'));
   });
 
   it('maps uiTheme to light/dark and returns null when not found', () => {
