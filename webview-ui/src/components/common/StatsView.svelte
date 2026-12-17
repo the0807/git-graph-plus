@@ -23,6 +23,11 @@
     return `color-mix(in srgb, var(--vscode-charts-blue, #63b0f4) ${Math.round((0.15 + intensity * 0.85) * 100)}%, transparent)`;
   }
 
+  // Avatars for the top contributors only: a large repo has thousands of
+  // authors, and asking for every one would flood Gravatar and push the
+  // graph's avatars out of the host's cache.
+  const AVATAR_AUTHORS = 50;
+
   let byAuthor = $state<AuthorStat[]>([]);
   let byWeekdayHour = $state<HourStat[]>([]);
   let loading = $state(true);
@@ -122,7 +127,11 @@
           <div class="author-row">
             <span class="author-rank">#{i + 1}</span>
             {#if avatarStore.enabled}
-              <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
+              {#if i < AVATAR_AUTHORS}
+                <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
+              {:else}
+                <span class="author-avatar"></span>
+              {/if}
             {/if}
             <div class="author-info">
               <span class="author-name truncate">{displayName(author.author, author.email)}</span>

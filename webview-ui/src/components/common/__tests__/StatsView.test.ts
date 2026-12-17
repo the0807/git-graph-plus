@@ -47,6 +47,23 @@ describe('StatsView', () => {
     expect(text).toContain('Bob');
   });
 
+  it('asks for the avatars of the top 50 contributors only', async () => {
+    const { container } = render(StatsView);
+    const authors = Array.from({ length: 80 }, (_, i) => ({ author: `A${i}`, email: `top-n-${i}@x.com`, count: 100 - i }));
+    await deliverStats(authors);
+    await waitFor(() => expect(container.querySelectorAll('.author-row')).toHaveLength(80));
+    await settle();
+    const asked = globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: { emails: string[] } })
+      .filter(m => m.type === 'getAvatars')
+      .flatMap(m => m.payload!.emails)
+      .filter(e => e.startsWith('top-n-'));
+    expect(asked).toHaveLength(50);
+    expect(asked).toContain('top-n-49@x.com');
+    expect(asked).not.toContain('top-n-50@x.com');
+    expect(container.querySelectorAll('img.author-avatar')).toHaveLength(50);
+  });
+
   it('renders the 7×24 heatmap grid (7 rows + 1 header row, 24 cells per row)', async () => {
     const { container } = render(StatsView);
     await deliverStats([{ author: 'A', email: 'a@x.com', count: 1 }], [{ weekday: 0, hour: 0, count: 1 }]);
