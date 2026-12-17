@@ -1,3 +1,4 @@
+import { devNull } from 'os';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
@@ -52,6 +53,11 @@ export default defineConfig({
           // both the test timeout and the per-hook timeout for setup/cleanup.
           testTimeout: 30_000,
           hookTimeout: 30_000,
+          // The code under test spawns git with process.env, so without this
+          // it reads the developer's own ~/.gitconfig and system config
+          // (pull.rebase, commit.gpgsign, aliases, ...). A test that needs a
+          // global config points GitService at its own file (setExtraEnv).
+          env: { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_SYSTEM: devNull },
         },
       },
       {
