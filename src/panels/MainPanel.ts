@@ -16,7 +16,8 @@ import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type R
 import { swapUncommittedRow, windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, BisectState, ConflictPrediction, RepoChange, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
-import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
+import { getBuiltinGitApi } from '../services/vscode-git-bridge';
+import { createGitService } from '../services/git-service-factory';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
@@ -49,7 +50,6 @@ export class MainPanel {
   // like the filters above and restored by the next panel's first getLog.
   private static savedSimplifyGraph = false;
   private static savedCollapsedMerges: string[] = [];
-  private static extraEnv: Record<string, string> | undefined = undefined;
   // Shared across panels in this extension host. The on-disk cache lives under
   // globalStorage so every VS Code window reuses the same avatars instead of
   // each one re-fetching from gravatar.com (issue #38).
@@ -147,11 +147,10 @@ export class MainPanel {
     return { files, locks: reusable ? reusable.locks : await service.lfsLocks() };
   }
 
+  /** Hands the built-in git's environment to the open panel's GitService
+   *  (later ones get it from createGitService). */
   public static setExtraEnv(env: Record<string, string>): void {
-    this.extraEnv = env;
-    if (this.currentPanel) {
-      this.currentPanel.gitService.setExtraEnv(env);
-    }
+    this.currentPanel?.gitService.setExtraEnv(env);
   }
 
   /** Directory for the persistent avatar cache (typically under globalStorage). */
@@ -185,20 +184,13 @@ export class MainPanel {
   }
 
   private createGitService(repoPath: string): GitService {
-    const svc = new GitService(repoPath);
-    if (MainPanel.extraEnv) svc.setExtraEnv(MainPanel.extraEnv);
+    const svc = createGitService(repoPath);
     svc.setWarningHandler(() => {
       // A non-fatal git failure (stash log, uncommitted status, remote list...)
       // may leave the graph incomplete. Say so in the user's language; the raw
       // detail is already in the Git Graph+ output channel (logWarning).
       this.post({ type: 'error', payload: { message: t('backgroundTaskFailed') } });
     });
-    // On auth failure (missing/invalid HTTPS credentials), route through the
-    // built-in `vscode.git` extension so the user sees the same credential
-    // prompt as the SCM panel. Once they sign in, the OS credential helper
-    // caches it and our retried spawn-based command succeeds.
-    svc.setAuthRetryHandler(remote => triggerVSCodeGitAuth(repoPath, remote));
-    svc.setDefaultTimeout(readTimeoutMs());
     svc.setFallbackEncoding(readDiffEncoding(repoPath));
     return svc;
   }

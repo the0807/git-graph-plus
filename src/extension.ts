@@ -3,7 +3,6 @@ import * as path from 'path';
 import { existsSync } from 'fs';
 import { setGitBinaryPath, isGitAvailable } from './git/git-binary';
 import { MainPanel } from './panels/MainPanel';
-import { GitService } from './git/git-service';
 import { FileWatcher } from './services/file-watcher';
 import { StatusBarManager } from './views/status-bar';
 import { Sidebar } from './views/sidebar';
@@ -11,6 +10,7 @@ import { registerSidebarCommands } from './views/sidebar-commands';
 import { RepoDiscoveryService } from './services/repo-discovery';
 import { followScmSelection } from './git/scm-selection';
 import { getBuiltinGitApi } from './services/vscode-git-bridge';
+import { createGitService, setBuiltinGitEnv } from './services/git-service-factory';
 import { samePath } from './utils/path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';
@@ -114,15 +114,6 @@ export function activate(context: vscode.ExtensionContext) {
   const applyGitPath = () => setGitBinaryPath(resolveConfiguredGitPath() ?? apiGitPath);
   applyGitPath();
 
-  // The built-in git extension's environment (askpass, so authentication
-  // prompts work), once its API is available.
-  let gitEnv: Record<string, string> | undefined;
-  const createGitService = (repoPath: string): GitService => {
-    const service = new GitService(repoPath);
-    service.setDefaultTimeout(readTimeoutMs());
-    if (gitEnv) service.setExtraEnv(gitEnv);
-    return service;
-  };
   let activeGitService = createGitService(activeRepoPath);
 
   // The built-in git extension's API, or null without it. Its askpass env
@@ -132,7 +123,7 @@ export function activate(context: vscode.ExtensionContext) {
   const gitPathResolved = builtinGitApi.then(api => {
     const git = api?.git;
     if (git?.env) {
-      gitEnv = git.env;
+      setBuiltinGitEnv(git.env);
       activeGitService.setExtraEnv(git.env);
       MainPanel.setExtraEnv(git.env);
     }

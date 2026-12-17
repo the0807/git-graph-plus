@@ -70,7 +70,7 @@ vi.mock('../panels/MainPanel', () => ({
     static onRepoChange: unknown = null;
   },
 }));
-vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} get rootPath() { return '/repo'; } worktreeList() { return Promise.resolve(H.worktreeList); } searchByHash(h: string) { return Promise.resolve(h === 'abc1234' ? { hash: 'abc1234' + 'f'.repeat(33) } : null); } getStashDiffEntries() { return Promise.resolve(H.stashEntries); } } }));
+vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} get rootPath() { return '/repo'; } worktreeList() { return Promise.resolve(H.worktreeList); } searchByHash(h: string) { return Promise.resolve(h === 'abc1234' ? { hash: 'abc1234' + 'f'.repeat(33) } : null); } getStashDiffEntries() { return Promise.resolve(H.stashEntries); } } }));
 vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
 const viewStub = () => ({ ViewProvider: undefined });
 vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { H.prefetches++; return Promise.resolve(); } getCurrentItem() { return null; } } }));
