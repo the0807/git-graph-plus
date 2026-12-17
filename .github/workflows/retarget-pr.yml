@@ -6,7 +6,8 @@ name: Retarget PR to develop
 # forks; this job never checks out or runs the PR's code, so that is safe.
 on:
   pull_request_target:
-    types: [opened, reopened]
+    # edited: a PR whose base is changed to main after it was opened.
+    types: [opened, reopened, edited]
     branches: [main]
 
 permissions:
@@ -14,10 +15,12 @@ permissions:
 
 jobs:
   retarget:
-    # A develop -> main PR in this repo is a release, not a mistake.
+    # A develop -> main PR in this repo is a release, not a mistake. An edit
+    # counts only when it changed the base (not the title or the body).
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.head.ref == 'develop')
+        github.event.pull_request.head.ref == 'develop') &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
     runs-on: ubuntu-latest
     steps:
       - name: Change base to develop and explain

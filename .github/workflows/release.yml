@@ -5,30 +5,29 @@ on:
     tags:
       - 'v*'
 
+# The GitHub release is created with RELEASE_TOKEN, so GITHUB_TOKEN only reads.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # A tag that is not on main fails the run, so a mis-tagged release is not
+  # mistaken for a passing one that published nothing.
   check-branch:
     runs-on: ubuntu-latest
-    outputs:
-      on-main: ${{ steps.check.outputs.on-main }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - id: check
+      - name: Tag is on main
         run: |
-          TAG_COMMIT=$(git rev-list -n 1 ${{ github.ref }})
-          if git merge-base --is-ancestor "$TAG_COMMIT" origin/main; then
-            echo "on-main=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "on-main=false" >> "$GITHUB_OUTPUT"
+          TAG_COMMIT=$(git rev-list -n 1 "$GITHUB_REF")
+          if ! git merge-base --is-ancestor "$TAG_COMMIT" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main; nothing was published."
+            exit 1
           fi
 
   publish:
     needs: check-branch
-    if: needs.check-branch.outputs.on-main == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -68,6 +67,16 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Before anything is published: a release without notes must not ship.
+      - name: Extract changelog
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk "/^## $VERSION/{p=1; next} /^## [0-9]/{if(p) exit} p" CHANGELOG.md > release_notes.txt
+          if [ ! -s release_notes.txt ]; then
+            echo "::error::CHANGELOG.md has no '## $VERSION' section."
+            exit 1
+          fi
+
       - name: Package extension
         run: npx @vscode/vsce package
 
@@ -86,15 +95,13 @@ jobs:
 
       - name: Publish to Open VSX
         # Pinned: an unpinned npx would run whatever ovsx is newest on npm.
-        run: npx ovsx@1.5.0 publish *.vsix -p ${{ secrets.OVSX_PAT }}
-
-      - name: Extract changelog
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          awk "/^## $VERSION/{p=1; next} /^## [0-9]/{if(p) exit} p" CHANGELOG.md > release_notes.txt
+        run: npx ovsx@1.5.0 publish *.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        # Pinned to a commit: it runs next to the publishing secrets.
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: '*.vsix'
           body_path: release_notes.txt

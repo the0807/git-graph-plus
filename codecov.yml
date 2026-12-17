@@ -20,7 +20,7 @@ coverage:
         informational: true       # Never fail the check
         if_no_uploads: success    # Don't fail if Codecov is down or token misconfigured
         if_not_found: success     # First PR with no base is fine
-        only_pulls: true          # Only annotate PRs, not direct main pushes
+        only_pulls: true          # Only annotate PRs, not develop pushes
 
     patch:
       default:
