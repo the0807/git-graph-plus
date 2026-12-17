@@ -38,8 +38,6 @@ class PathHelper {
   /** Last point of the most recent left slide made by pass(). */
   private slideEnd: { x: number; y: number } | null = null;
 
-  get isMerged(): boolean { return false; } // simplified
-
   constructor(next: string, color: number, start: { x: number; y: number }, to?: { x: number; y: number }) {
     this.next = next;
     this.path = { points: [], color };
