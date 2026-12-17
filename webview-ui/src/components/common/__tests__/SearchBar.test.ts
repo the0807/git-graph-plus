@@ -147,9 +147,9 @@ describe('SearchBar — keyboard navigation', () => {
     await fireEvent.input(input, { target: { value: 'match' } });
     vi.advanceTimersByTime(150);
     onNavigate.mockClear();
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Enter' });
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter' });
     expect(onNavigate).toHaveBeenCalledWith('h2');
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Enter' });
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter' });
     expect(onNavigate).toHaveBeenLastCalledWith('h1'); // wraps
   });
 
@@ -164,7 +164,7 @@ describe('SearchBar — keyboard navigation', () => {
     await fireEvent.input(input, { target: { value: 'match' } });
     vi.advanceTimersByTime(150);
     onNavigate.mockClear();
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Enter', shiftKey: true });
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter', shiftKey: true });
     expect(onNavigate).toHaveBeenCalledWith('h2');
   });
 
@@ -248,8 +248,20 @@ describe('SearchBar — filter UI', () => {
     onResults.mockClear();
     // Press Enter without typing anything — Enter with no matches and no query
     // falls through to doSearch(), which sees empty query and calls clear().
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Enter' });
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter' });
     expect(onResults).toHaveBeenLastCalledWith(null);
+  });
+
+  it('Enter inside a filter dropdown does not run the search', async () => {
+    setCommits([commit({ hash: 'h1', subject: 'match a' }), commit({ hash: 'h2', subject: 'match b' })]);
+    const onNavigate = vi.fn();
+    const { container } = render(SearchBar, { ...baseProps, remotes: ['origin'], onNavigate });
+    await fireEvent.input(container.querySelector<HTMLInputElement>('.search-input')!, { target: { value: 'match' } });
+    vi.advanceTimersByTime(150);
+    onNavigate.mockClear();
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[0]);
+    await fireEvent.keyDown(container.querySelector('.dd-item')!, { key: 'Enter' });
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it('Escape closes the open branch-filter dropdown without clearing the query', async () => {

@@ -164,7 +164,9 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter') {
+    // Enter searches only from the search box: in a filter dropdown (its own
+    // input, a branch row) it belongs to that control.
+    if (e.key === 'Enter' && e.target === inputEl) {
       if (e.shiftKey) {
         navigatePrev();
       } else if (matchedHashes.length > 0 && query.trim()) {
