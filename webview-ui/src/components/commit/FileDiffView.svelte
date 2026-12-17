@@ -299,8 +299,7 @@
 
   $effect(() => {
     if (!diff || diff.isBinary) return;
-    const totalLines = diff.hunks.reduce((s, h) => s + h.lines.length, 0);
-    if (totalLines > MAX_HIGHLIGHT_LINES) {
+    if (totalDiffLines > MAX_HIGHLIGHT_LINES) {
       highlightedLines = new Map();
       return;
     }
