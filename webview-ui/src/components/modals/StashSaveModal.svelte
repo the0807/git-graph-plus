@@ -15,7 +15,8 @@
   let keepIndex = $state(defaultsStore.current.stashSave.keepIndex);
 
   function submit() {
-    onSave(message, includeUntracked, keepIndex);
+    // A message of only spaces is no message: git then names the stash itself.
+    onSave(message.trim(), includeUntracked, keepIndex);
   }
 </script>
 

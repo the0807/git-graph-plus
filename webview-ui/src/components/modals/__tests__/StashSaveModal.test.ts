@@ -42,6 +42,17 @@ describe('StashSaveModal', () => {
     expect(onSave).toHaveBeenCalledWith('wip msg', true, false);
   });
 
+  it('trims the message, so one of only spaces counts as none', async () => {
+    const onSave = vi.fn();
+    const { container } = render(StashSaveModal, { ...baseProps, onSave });
+    const input = container.querySelector<HTMLInputElement>('input.modal-input')!;
+    await fireEvent.input(input, { target: { value: '   ' } });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.input(input, { target: { value: '  wip  ' } });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onSave.mock.calls.map(c => c[0])).toEqual(['', 'wip']);
+  });
+
   it('toggling --include-untracked flips that flag', async () => {
     const onSave = vi.fn();
     const { container } = render(StashSaveModal, { ...baseProps, onSave });
