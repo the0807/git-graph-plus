@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { newRemoteNameError } from '../../lib/utils/new-remote-name';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -24,10 +25,9 @@
   let confirmRemove = $state<string | null>(null);
 
   const trimmedName = $derived(newName.trim());
-  const nameTaken = $derived(remotes.some(r => r.name === trimmedName));
-  // git rejects whitespace in remote names; catch it here instead of surfacing a raw git error.
-  const nameInvalid = $derived(/\s/.test(trimmedName) || trimmedName.startsWith('-'));
-  const canAdd = $derived(!!trimmedName && !!newUrl.trim() && !nameTaken && !nameInvalid);
+  // Caught here instead of surfacing git's raw error.
+  const nameError = $derived(newRemoteNameError(newName, remotes));
+  const canAdd = $derived(!!trimmedName && !!newUrl.trim() && !nameError);
 
   function add() {
     if (!canAdd) return;
@@ -124,10 +124,8 @@
         onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } }}
       />
     </div>
-    {#if trimmedName && nameTaken}
-      <p class="remote-error" role="alert">{t('manageRemotes.nameTaken', { name: trimmedName })}</p>
-    {:else if trimmedName && nameInvalid}
-      <p class="remote-error" role="alert">{t('manageRemotes.nameInvalid')}</p>
+    {#if nameError}
+      <p class="remote-error" role="alert">{nameError}</p>
     {/if}
   </div>
 

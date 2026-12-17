@@ -82,7 +82,6 @@ export const zh: Record<I18nKey, string> = {
   'manageRemotes.remove': '移除远程仓库',
   'manageRemotes.confirmRemove': '确认移除？',
   'manageRemotes.nameTaken': '名为 "{name}" 的远程仓库已存在。',
-  'manageRemotes.nameInvalid': '远程仓库名称不能包含空格，也不能以 "-" 开头。',
   'push.setUpstreamTo': '设为 upstream（跟踪 {target}）',
   'push.upstreamTag': 'upstream',
   'push.remote': '远程仓库',

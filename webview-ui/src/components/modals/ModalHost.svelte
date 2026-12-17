@@ -583,6 +583,7 @@
 
 {#if modalStore.addRemote.show}
   <AddRemoteModal
+    remotes={branchStore.remotes}
     onClose={() => { modalStore.closeAddRemote(); }}
     onAdd={(name, url) => { modalStore.closeAddRemote(); vscode.postMessage({ type: 'addRemote', payload: { name, url } }); }}
   />

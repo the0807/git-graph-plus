@@ -82,7 +82,6 @@ export const ko: Record<I18nKey, string> = {
   'manageRemotes.remove': '리모트 제거',
   'manageRemotes.confirmRemove': '제거할까요?',
   'manageRemotes.nameTaken': '"{name}" 리모트가 이미 있습니다.',
-  'manageRemotes.nameInvalid': '리모트 이름에는 공백을 넣을 수 없고 "-"로 시작할 수 없습니다.',
   'push.setUpstreamTo': 'Upstream으로 설정 ({target} 추적)',
   'push.upstreamTag': 'upstream',
   'push.remote': '리모트',

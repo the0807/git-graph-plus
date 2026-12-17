@@ -80,7 +80,6 @@ export const en = {
   'manageRemotes.remove': 'Remove remote',
   'manageRemotes.confirmRemove': 'Remove?',
   'manageRemotes.nameTaken': 'A remote named "{name}" already exists.',
-  'manageRemotes.nameInvalid': 'Remote names cannot contain spaces or start with "-".',
   'push.setUpstreamTo': 'Set as upstream (track {target})',
   'push.upstreamTag': 'upstream',
   'push.remote': 'Remote',

@@ -2,23 +2,28 @@
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { newRemoteNameError } from '../../lib/utils/new-remote-name';
+  import ModalWarning from '../common/ModalWarning.svelte';
 
   interface Props {
+    /** The remotes there are, so a taken name is caught before git refuses it. */
+    remotes: readonly { name: string }[];
     onClose: () => void;
     onAdd: (name: string, url: string) => void;
   }
 
-  let { onClose, onAdd }: Props = $props();
+  let { remotes, onClose, onAdd }: Props = $props();
   let name = $state('');
   let url = $state('');
   let nameInput: HTMLInputElement | undefined = $state();
 
+  const nameError = $derived(newRemoteNameError(name, remotes));
+  const canAdd = $derived(!!name.trim() && !!url.trim() && !nameError);
+
   onMount(() => { nameInput?.focus(); });
 
   function handleSubmit() {
-    if (name.trim() && url.trim()) {
-      onAdd(name.trim(), url.trim());
-    }
+    if (canAdd) onAdd(name.trim(), url.trim());
   }
 </script>
 
@@ -45,8 +50,11 @@
       onkeydown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
     />
   </div>
+  {#if nameError}
+    <ModalWarning text={nameError} />
+  {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !url.trim()}>{t('addRemote.add')}</button>
+    <button class="primary" onclick={handleSubmit} disabled={!canAdd}>{t('addRemote.add')}</button>
   </div>
 </Modal>

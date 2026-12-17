@@ -5,7 +5,7 @@ import { i18n } from '../../../lib/i18n/index.svelte';
 
 beforeEach(() => { i18n.setLocale('en'); });
 
-const baseProps = { onClose: vi.fn(), onAdd: vi.fn() };
+const baseProps = { remotes: [{ name: 'origin' }], onClose: vi.fn(), onAdd: vi.fn() };
 
 describe('AddRemoteModal', () => {
   it('primary button is disabled until both name and url are filled', async () => {
@@ -54,6 +54,20 @@ describe('AddRemoteModal', () => {
     const { container } = render(AddRemoteModal, { ...baseProps, onClose, onAdd });
     await fireEvent.click(container.querySelectorAll('button')[0]);
     expect(onClose).toHaveBeenCalled();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('blocks a name that is taken or that git would refuse, saying why', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(AddRemoteModal, { ...baseProps, onAdd });
+    const [nameInput, urlInput] = container.querySelectorAll<HTMLInputElement>('input');
+    await fireEvent.input(urlInput, { target: { value: 'https://x' } });
+    for (const bad of ['origin', 'my fork']) {
+      await fireEvent.input(nameInput, { target: { value: bad } });
+      expect(container.querySelector('.modal-warning')).not.toBeNull();
+      expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
+    }
+    await fireEvent.keyDown(urlInput, { key: 'Enter' });
     expect(onAdd).not.toHaveBeenCalled();
   });
 });
