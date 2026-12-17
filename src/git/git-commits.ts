@@ -31,7 +31,7 @@ export class GitCommits {
 
   async commitParents(hash: string): Promise<string[]> {
     try {
-      const raw = await this.git.exec(['log', '-1', '--format=%P', hash]);
+      const raw = await this.git.exec(['log', '-1', '--format=%P', hash, '--']);
       return raw.trim().split(/\s+/).filter(Boolean);
     } catch {
       return [];
@@ -157,7 +157,7 @@ export class GitCommits {
     const newMessage = message.trim();
     if (!newMessage) throw new Error('Commit message must not be empty');
     const [subjectRaw, stagedRaw] = await Promise.all([
-      this.git.exec(['log', '-1', '--format=%s', hash]),
+      this.git.exec(['log', '-1', '--format=%s', hash, '--']),
       this.git.exec(['diff', '--cached', '--name-only']),
     ]);
     const subject = subjectRaw.trim();

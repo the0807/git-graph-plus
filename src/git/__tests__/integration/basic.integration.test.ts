@@ -410,6 +410,14 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
+  describe('revisions named like a file', () => {
+    it('reads stats while a file named HEAD sits in the working tree', async () => {
+      commit(repo.path, 'first', { 'HEAD': 'x\n' });
+      const stats = await svc.stats();
+      expect(stats.byAuthor.length).toBe(1);
+    });
+  });
+
   describe('getReflog', () => {
     it('returns reflog entries with hashes and messages', async () => {
       commit(repo.path, 'first');
@@ -431,8 +439,17 @@ describe('GitService integration — basic queries', () => {
 
     it('respects the limit parameter', async () => {
       for (let i = 0; i < 10; i++) commit(repo.path, `c${i}`);
-      const { entries } = await svc.getReflog(3);
-      expect(entries.length).toBeLessThanOrEqual(3);
+      const { entries, hasMore } = await svc.getReflog(3);
+      expect(entries.length).toBe(3);
+      expect(hasMore).toBe(true);
+    });
+
+    it('reads the reflog of a branch named like a folder in the working tree', async () => {
+      commit(repo.path, 'first', { 'docs/readme.md': 'x\n' });
+      runGit(repo.path, ['branch', 'docs']);
+
+      const { entries } = await svc.getReflog(10, 'docs');
+      expect(entries.length).toBe(1);
     });
 
     it('marks dangling only the commits no ref reaches', async () => {

@@ -25,6 +25,8 @@ export class GitReflog {
         `--format=%H${SEP}%h${SEP}%gd${SEP}%gs`,
         `--date=iso`,
         `-n`, String(limit + 1),
+        // Without it a branch named like a folder (`docs`) is ambiguous.
+        '--',
       ]);
 
       const refName = ref === 'HEAD' ? 'HEAD' : ref.replace(/^refs\/(heads|remotes)\//, '');

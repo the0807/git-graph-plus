@@ -100,7 +100,7 @@ export class GitOperation {
       // git has no `merge --squash --abort`. `reset --merge` drops what the
       // squash staged and its SQUASH_MSG, like `merge --abort` does, while
       // keeping unrelated local edits that `reset --hard` would destroy.
-      case 'squash': await this.git.exec(['reset', '--merge', 'HEAD']); break;
+      case 'squash': await this.git.exec(['reset', '--merge', 'HEAD', '--']); break;
       case 'rebase': await this.git.exec(['rebase', '--abort']); break;
       case 'am': await this.git.exec(['am', '--abort']); break;
       case 'cherry-pick': await this.git.exec(['cherry-pick', '--abort']); break;

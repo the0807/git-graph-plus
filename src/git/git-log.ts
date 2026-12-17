@@ -257,7 +257,7 @@ export class GitLog {
    */
   private async reflogTips(): Promise<string[]> {
     try {
-      const raw = await this.git.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads']);
+      const raw = await this.git.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads', '--']);
       return [...new Set(raw.split('\n').map(l => l.trim()).filter(isFullHash))];
     } catch {
       return [];

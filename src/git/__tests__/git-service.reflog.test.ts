@@ -42,7 +42,7 @@ describe('GitService.log with includeReflog (issue #64)', () => {
     mock(`${MAIN}\n${DANGLING}\n${MAIN}\n`);
     await service.log({ limit: 10, includeReflog: true });
     const reflogCall = calls.find(c => c.args.includes('-g'))!;
-    expect(reflogCall.args).toEqual(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads']);
+    expect(reflogCall.args).toEqual(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads', '--']);
   });
 
   it('feeds the deduped reflog hashes to the main log via --stdin', async () => {

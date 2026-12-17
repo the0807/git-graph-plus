@@ -75,7 +75,7 @@ export class GitBisect {
     const [log, refsRaw, currentRaw, terms] = await Promise.all([
       this.git.exec(['bisect', 'log']).catch(() => ''),
       this.git.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/']),
-      this.git.exec(['log', '-1', '--format=%H %s', 'HEAD']),
+      this.git.exec(['log', '-1', '--format=%H %s', 'HEAD', '--']),
       this.terms(),
     ]);
     const found = parseBisectCulprit(log);
@@ -86,7 +86,7 @@ export class GitBisect {
     const goods = refs.filter((r) => r.startsWith(`refs/bisect/${terms.good}-`));
     if (!refs.includes(badRef) || goods.length === 0) return { phase: 'waiting' };
 
-    const vars = await this.git.exec(['rev-list', '--bisect-vars', badRef, '--not', ...goods]);
+    const vars = await this.git.exec(['rev-list', '--bisect-vars', badRef, '--not', ...goods, '--']);
     const current = currentRaw.trim();
     const space = current.indexOf(' ');
     return {
