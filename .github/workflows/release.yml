@@ -77,13 +77,16 @@ jobs:
           name: git-graph-plus-${{ github.ref_name }}
           path: '*.vsix'
 
+      # Publish the package built above, so the Marketplace, Open VSX and the
+      # GitHub release all ship the same file.
       - name: Publish to VS Code Marketplace
-        run: npx @vscode/vsce publish
+        run: npx @vscode/vsce publish --packagePath *.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Publish to Open VSX
-        run: npx ovsx publish *.vsix -p ${{ secrets.OVSX_PAT }}
+        # Pinned: an unpinned npx would run whatever ovsx is newest on npm.
+        run: npx ovsx@1.5.0 publish *.vsix -p ${{ secrets.OVSX_PAT }}
 
       - name: Extract changelog
         run: |
