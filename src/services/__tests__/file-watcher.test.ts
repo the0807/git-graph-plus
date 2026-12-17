@@ -257,6 +257,14 @@ describe('FileWatcher gitignored working-tree changes', () => {
     expect(onChange).toHaveBeenCalledWith('status');
   });
 
+  it('refreshes without asking once more files changed than are worth checking', async () => {
+    for (let i = 0; i < 2000; i++) fireOn('**', `${REPO}/tmp/gen/${i}.o`);
+    vi.advanceTimersByTime(500);
+    await flush();
+    expect(ignoredPaths).not.toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith('status');
+  });
+
   it('does not ask about files when the index or a ref changed too', async () => {
     fireOn('**', `${REPO}/tmp/build.log`);
     fireOn('index', `${REPO}/.git/index`);

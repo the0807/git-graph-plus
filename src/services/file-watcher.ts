@@ -107,7 +107,9 @@ export class FileWatcher implements vscode.Disposable {
         if (segments.some(seg => HEAVY_DIRS.has(seg))) {
           return;
         }
-        this.pendingWorktreePaths.add(segments.join('/'));
+        // Past the cap the ignore check is skipped anyway: don't keep every
+        // path of a build that writes thousands of files while events are held.
+        if (this.pendingWorktreePaths.size <= MAX_IGNORE_CHECK_PATHS) this.pendingWorktreePaths.add(segments.join('/'));
       }
       const what = workingTree ? WORKTREE : this.classifyChange(uri);
       if (what === 'ignore') {
