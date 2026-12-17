@@ -263,7 +263,7 @@
 
   <!-- Lost commits toggle -->
   <button
-    class="toggle-btn"
+    class="square-btn toggle-btn"
     class:active={danglingOnly}
     onclick={() => { danglingOnly = !danglingOnly; }}
     aria-label={t('reflog.filterDanglingOnly')}
@@ -447,24 +447,8 @@
   /* ── Filter buttons ──────────────────────────────────────── */
 
   /* ── Lost commits toggle ────────────────────────── */
-  .toggle-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    font-size: 14px;
-    flex-shrink: 0;
-    cursor: pointer;
-    transition: color 0.1s, border-color 0.1s, background 0.1s;
-  }
-
-  .toggle-btn:hover {
+  /* Dangling commits: the warning color, not the usual focus blue. */
+  .toggle-btn:hover:not(:disabled) {
     color: var(--vscode-editorWarning-foreground, #ff9800);
     border-color: var(--vscode-editorWarning-foreground, #ff9800);
   }

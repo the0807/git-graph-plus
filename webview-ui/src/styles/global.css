@@ -456,3 +456,36 @@ body.vscode-high-contrast .ref-badge {
 .menu-search-input:focus {
   border-color: var(--vscode-focusBorder, #007fd4);
 }
+
+/* A 30px outlined icon button beside a search field (graph search, reflog). */
+.square-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: color 0.1s, border-color 0.1s, background 0.1s;
+}
+
+.square-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--vscode-focusBorder, #007fd4);
+}
+
+.square-btn.active {
+  color: var(--vscode-focusBorder, #007fd4);
+  border-color: var(--vscode-focusBorder, #007fd4);
+}
+
+.square-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

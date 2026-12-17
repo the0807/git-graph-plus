@@ -258,7 +258,7 @@
   </div>
 
   <button
-    class="head-btn"
+    class="square-btn head-btn"
     class:active={headOffscreen}
     onclick={() => onJumpToHead()}
     disabled={!hasHead}
@@ -269,7 +269,7 @@
   </button>
 
   <button
-    class="head-btn reflog-btn"
+    class="square-btn head-btn reflog-btn"
     class:active={showReflogCommits}
     aria-pressed={showReflogCommits}
     onclick={() => onToggleReflogCommits()}
@@ -280,7 +280,7 @@
   </button>
 
   <button
-    class="head-btn simplify-btn"
+    class="square-btn head-btn simplify-btn"
     class:active={simplifyGraph}
     aria-pressed={simplifyGraph}
     disabled={uiStore.pinnedHash !== null}
@@ -486,37 +486,6 @@
   }
 
   /* ── Filter ── */
-
-  .head-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-    transition: color 0.1s, border-color 0.1s;
-  }
-
-  .head-btn:hover:not(:disabled) {
-    color: var(--text-primary);
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .head-btn.active {
-    color: var(--vscode-focusBorder, #007fd4);
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .head-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
 
   .remote-name {
     display: inline-flex;
