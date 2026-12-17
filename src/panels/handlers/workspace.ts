@@ -126,7 +126,7 @@ export const workspaceHandlers = {
   },
 
   submoduleUpdate: async (ctx) => {
-    await ctx.gitService.submoduleUpdate(true);
+    await ctx.gitService.submoduleUpdate();
     ctx.postOperationComplete('submoduleUpdate');
   },
 

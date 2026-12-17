@@ -90,7 +90,7 @@ describe('GitService integration — submodule', () => {
     const { readdirSync } = await import('fs');
     expect(readdirSync(join(parent.path, 'libs', 'lib')).length).toBe(0);
 
-    await svc.submoduleUpdate(true);
+    await svc.submoduleUpdate();
 
     // After update --init, the submodule is checked out again.
     expect(readdirSync(join(parent.path, 'libs', 'lib')).length).toBeGreaterThan(0);

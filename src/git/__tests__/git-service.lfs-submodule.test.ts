@@ -52,18 +52,10 @@ describe('GitService.submoduleUpdate', () => {
   let service: GitService;
   beforeEach(() => { service = new GitService('/tmp/repo'); });
 
-  it('runs without --init by default', async () => {
+  it('initializes and updates submodules recursively', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => { calls.push(args); return 'ok'; });
-    const out = await service.submoduleUpdate();
-    expect(out).toBe('ok');
-    expect(calls[0]).toEqual(['submodule', 'update']);
-  });
-
-  it('adds --init --recursive when init=true', async () => {
-    const calls: string[][] = [];
-    mockExec(service, async (args) => { calls.push(args); return 'ok'; });
-    await service.submoduleUpdate(true);
+    await service.submoduleUpdate();
     expect(calls[0]).toEqual(['submodule', 'update', '--init', '--recursive']);
   });
 });

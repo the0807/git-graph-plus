@@ -3,7 +3,7 @@ export interface SubmodulesGitHost {
   exec(args: string[]): Promise<string>;
 }
 
-/** Submodules: their status, and updating (optionally initializing) them. */
+/** Submodules: their status, and updating (and initializing) them. */
 export class GitSubmodules {
   constructor(private readonly git: SubmodulesGitHost) {}
 
@@ -18,9 +18,9 @@ export class GitSubmodules {
     });
   }
 
-  async submoduleUpdate(init?: boolean): Promise<string> {
-    const args = ['submodule', 'update'];
-    if (init) { args.push('--init', '--recursive'); }
-    return this.git.exec(args);
+  /** Check out every submodule, nested ones included, at the commit the
+   *  superproject records, initializing any that aren't yet. */
+  async submoduleUpdate(): Promise<string> {
+    return this.git.exec(['submodule', 'update', '--init', '--recursive']);
   }
 }
