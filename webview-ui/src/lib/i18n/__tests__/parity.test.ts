@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { en, type I18nKey } from '../en';
 import { ko } from '../ko';
 import { zh } from '../zh';
@@ -106,5 +108,25 @@ describe('i18n key parity', () => {
         }
       }
     }
+  });
+});
+
+// Korean: git terms stay English, and a translated noun has one word
+// (리모트, 레포지토리), so the same thing never reads two ways. Covers the
+// extension's Korean strings too, which share the wording.
+describe('Korean wording', () => {
+  const readJson = (rel: string): Record<string, string> =>
+    JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')) as Record<string, string>;
+  const sources: Array<[string, Record<string, string>]> = [
+    ['ko.ts', ko],
+    ['package.nls.ko.json', readJson('../../../../../package.nls.ko.json')],
+    ['bundle.l10n.ko.json', readJson('../../../../../l10n/bundle.l10n.ko.json')],
+  ];
+  const avoid = /커밋|스테이징|업스트림|푸시|푸쉬|풀하|페치|머지|병합|리베이스|스태시|체크아웃|체리픽|리셋|리버트|워크트리|원격|저장소|작업 트리/;
+
+  it('spells git terms in English and uses one word per noun', () => {
+    const found = sources.flatMap(([file, strings]) =>
+      Object.entries(strings).filter(([, v]) => avoid.test(v)).map(([k, v]) => `${file} ${k}: ${v}`));
+    expect(found).toEqual([]);
   });
 });
