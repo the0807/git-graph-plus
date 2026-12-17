@@ -489,3 +489,15 @@ body.vscode-high-contrast .ref-badge {
   opacity: 0.4;
   cursor: default;
 }
+
+/* The bar holding a search field and its filters (graph, reflog). */
+.search-bar {
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}

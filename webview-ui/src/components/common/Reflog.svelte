@@ -3,6 +3,7 @@
   import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import FilterDropdown from './FilterDropdown.svelte';
+  import SearchField from './SearchField.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -205,15 +206,7 @@
 <!-- ── Search bar and filters ──────────────────────────────────── -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="search-bar" role="group" onkeydown={handleKeydown}>
-  <div class="search-row" class:no-results={query && filteredEntries.length === 0 && entries.length > 0}>
-    <i class="codicon codicon-search search-icon"></i>
-    <input
-      class="search-input"
-      type="text"
-      bind:this={inputEl}
-      bind:value={query}
-      placeholder={t('reflog.searchPlaceholder')}
-    />
+  <SearchField bind:value={query} bind:inputEl placeholder={t('reflog.searchPlaceholder')} noResults={!!query && filteredEntries.length === 0 && entries.length > 0}>
     {#if query || actionActive || danglingOnly}
       <span class="search-count" class:empty={filteredEntries.length === 0}>
         {#if filteredEntries.length === 0}
@@ -230,7 +223,7 @@
         </button>
       {/if}
     {/if}
-  </div>
+  </SearchField>
 
   <FilterDropdown bind:open={refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={t('reflog.filterRef')}>
     {#each refOptions as ref (ref)}
@@ -358,91 +351,6 @@
   }
 
   /* ── Search bar ─────────────────────────────────────────── */
-  .search-bar {
-    padding: 5px 14px;
-    border-bottom: 1px solid var(--border-color);
-    background: var(--bg-secondary);
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    position: relative;
-  }
-
-  .search-row {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: var(--input-bg);
-    border: 1px solid var(--input-border, var(--border-color));
-    border-radius: 6px;
-    padding: 0 8px;
-    height: 30px;
-    transition: border-color 0.15s;
-  }
-
-  .search-row:focus-within {
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .search-row.no-results {
-    border-color: var(--vscode-inputValidation-warningBorder, #b89500);
-  }
-
-  .search-icon {
-    font-size: 14px;
-    color: var(--text-secondary);
-    flex-shrink: 0;
-    opacity: 0.6;
-  }
-
-  .search-row:focus-within .search-icon {
-    opacity: 1;
-    color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .search-input {
-    flex: 1;
-    padding: 0 2px;
-    background: transparent;
-    color: var(--input-fg);
-    border: none;
-    font-size: inherit;
-    font-family: inherit;
-    outline: none;
-    min-width: 0;
-  }
-
-  .search-count {
-    font-size: 11px;
-    color: var(--text-secondary);
-    white-space: nowrap;
-  }
-
-  .search-count.empty {
-    color: var(--vscode-inputValidation-warningForeground, #cca700);
-  }
-
-  .nav-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    background: transparent;
-    color: var(--text-secondary);
-    border-radius: 4px;
-    font-size: 14px;
-    flex-shrink: 0;
-    transition: background 0.1s;
-  }
-
-  .close-btn:hover {
-    background: color-mix(in srgb, var(--status-danger) 15%, transparent);
-    color: var(--status-danger);
-  }
 
   /* ── Filter buttons ──────────────────────────────────────── */
 
