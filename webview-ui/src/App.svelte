@@ -23,7 +23,7 @@
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { FlowConfig, OperationType } from './lib/types';
+  import type { ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
@@ -49,7 +49,7 @@
   let remoteFilter = $state<string[]>([]);
   let branchFilter = $state<string[]>([]);
   let resizing = $state(false);
-  let conflict = $state<{ operation: OperationType; files: Array<{ path: string; resolved: boolean }> } | null>(null);
+  let conflict = $state<{ operation: OperationType; files: ConflictFileStatus[] } | null>(null);
   let rebasePaused = $state(false);
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict

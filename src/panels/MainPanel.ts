@@ -8,7 +8,7 @@ import { configReactions } from './config-reactions';
 import { graphLogOptions } from './log-options';
 import { RefreshQueue, type RefreshScope } from './refresh-queue';
 import { showAuthFailure } from './auth-failure';
-import { readConflictState } from './conflict-state';
+import { conflictFileStatuses, readConflictState } from './conflict-state';
 import { errorMessageOf } from '../utils/error-message';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
@@ -697,7 +697,9 @@ export class MainPanel {
       const opState = await this.gitService.getOperationState();
       this.post({
         type: 'conflictData',
-        payload: { operation: (opState.type === 'squash' ? 'merge' : opState.type) ?? 'merge', files: conflictFiles.map(f => ({ path: f, resolved: false })) },
+        // A conflicted `stash apply`/`pop` leaves unmerged files but no
+        // operation state: it is resolved and continued like a merge.
+        payload: { operation: opState.type ?? 'merge', files: conflictFileStatuses(conflictFiles, conflictFiles) },
       });
       // Only a command that stopped at a conflict it just hit is explained by
       // the conflict UI. Any other failure while one is unresolved (a checkout

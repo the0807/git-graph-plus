@@ -826,6 +826,19 @@ describe('MainPanel error handling', () => {
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('workbench.view.scm');
   });
 
+  it('names a squash merge conflict as a squash, and a stash conflict (no operation) as a merge', async () => {
+    const stopped = new GitError('', 1, ['merge'], 'CONFLICT (content): Merge conflict in a.ts\n');
+    H.git.merge.mockRejectedValue(stopped);
+    H.git.getConflictFiles.mockResolvedValue(['a.ts']);
+    H.git.getOperationState.mockResolvedValue({ type: 'squash' });
+    await dispatch({ type: 'merge', payload: { branch: 'x', squash: true } });
+    expect(postedOfType('conflictData').at(-1)!.payload!.operation).toBe('squash');
+
+    H.git.getOperationState.mockResolvedValue({ type: null });
+    await dispatch({ type: 'merge', payload: { branch: 'x' } });
+    expect(postedOfType('conflictData').at(-1)!.payload!.operation).toBe('merge');
+  });
+
   it('scrolls the graph to HEAD when a rebase stops at a conflict, not a merge', async () => {
     const stopped = (op: string) => new GitError('', 1, [op], 'CONFLICT (content): Merge conflict in a.ts\n');
     const revealHead = () => (postedOfType('fullRefresh').at(-1)!.payload as { revealHead?: boolean }).revealHead;

@@ -1,13 +1,23 @@
 import * as path from 'path';
 import { access } from 'fs/promises';
 import type { GitService } from '../git/git-service';
-import type { OperationType } from '../git/types';
+import type { ConflictFileStatus, OperationType } from '../git/types';
 import { mayHaveOperationInProgress, resolveGitDirs } from '../services/file-watcher-helpers';
+
+/**
+ * The conflict UI's file list: every file `known` to have conflicted, marked
+ * resolved unless it is still in `open` (the unmerged files now). Keeping the
+ * first conflict's files lets a resolved one stay listed as resolved.
+ */
+export function conflictFileStatuses(known: readonly string[], open: readonly string[]): ConflictFileStatus[] {
+  const stillOpen = new Set(open);
+  return known.map(path => ({ path, resolved: !stillOpen.has(path) }));
+}
 
 /** What the repository says about a merge/rebase/... after a change on disk. */
 export type ConflictState =
   /** Files still conflict: `files` is the set known before (or now), each marked. */
-  | { kind: 'conflict'; operation: OperationType; files: Array<{ path: string; resolved: boolean }>; known: string[] }
+  | { kind: 'conflict'; operation: OperationType; files: ConflictFileStatus[]; known: string[] }
   /** A rebase stopped at an `edit` step, with no conflict. */
   | { kind: 'rebasePaused' }
   /** The operation the panel knew of was completed or aborted elsewhere. */
@@ -31,10 +41,8 @@ export async function readConflictState(
 
   const [conflictFiles, opState] = await Promise.all([git.getConflictFiles(), git.getOperationState()]);
   if (conflictFiles.length > 0 && opState.type) {
-    // Keep the files of the first conflict, so a resolved one stays listed as resolved.
     const all = known.length > 0 ? known : conflictFiles;
-    const open = new Set(conflictFiles);
-    return { kind: 'conflict', operation: opState.type, files: all.map(f => ({ path: f, resolved: !open.has(f) })), known: all };
+    return { kind: 'conflict', operation: opState.type, files: conflictFileStatuses(all, conflictFiles), known: all };
   }
   if (conflictFiles.length === 0 && opState.type === 'rebase') {
     const editPaused = await access(path.join(gitDir, 'rebase-merge', 'stopped-sha')).then(() => true, () => false);

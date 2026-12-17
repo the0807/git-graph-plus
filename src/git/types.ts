@@ -1,6 +1,9 @@
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
+/** One conflicted file of the conflict UI, and whether it is resolved now. */
+export interface ConflictFileStatus { path: string; resolved: boolean }
+
 export interface Commit {
   hash: string;
   abbreviatedHash: string;

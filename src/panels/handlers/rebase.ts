@@ -5,6 +5,7 @@ import { logWarning } from '../../utils/log';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
+import { conflictFileStatuses } from '../conflict-state';
 
 /**
  * Re-posts which of the operation's conflicted files are resolved, while an
@@ -17,13 +18,9 @@ async function postConflictStatus(ctx: PanelContext): Promise<void> {
     ctx.gitService.getOperationState(),
   ]);
   if (!opState.type) return;
-  const conflictSet = new Set(stillConflicting);
   ctx.post({
     type: 'conflictData',
-    payload: {
-      operation: opState.type,
-      files: ctx.allConflictFiles.map(f => ({ path: f, resolved: !conflictSet.has(f) })),
-    },
+    payload: { operation: opState.type, files: conflictFileStatuses(ctx.allConflictFiles, stillConflicting) },
   });
 }
 
