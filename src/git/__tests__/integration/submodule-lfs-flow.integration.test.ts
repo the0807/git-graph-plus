@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { execSync } from 'child_process';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
@@ -11,15 +11,18 @@ import { TempRepo, commit, createTempRepo, runGit } from './helpers';
  * are optional system dependencies that ship the extension's features but
  * shouldn't gate the test suite on a developer's local install.
  */
-function isInstalled(cmd: string, args: string[]): boolean {
+function isInstalled(subcommand: string): boolean {
   try {
-    execSync(`${cmd} ${args.join(' ')}`, { stdio: ['ignore', 'ignore', 'ignore'] });
+    runGit(process.cwd(), [subcommand, 'version']);
     return true;
-  } catch { return false; }
+  } catch {
+    // git exits non-zero for an unknown subcommand: the tool isn't installed.
+    return false;
+  }
 }
 
-const hasLfs = isInstalled('git', ['lfs', 'version']);
-const hasFlow = isInstalled('git', ['flow', 'version']);
+const hasLfs = isInstalled('lfs');
+const hasFlow = isInstalled('flow');
 
 describe('GitService integration — submodule', () => {
   let parent: TempRepo;
@@ -34,7 +37,7 @@ describe('GitService integration — submodule', () => {
     // protocol.file.allow=always required since CVE-2022-39253.
     runGit(parent.path, [
       '-c', 'protocol.file.allow=always',
-      'submodule', 'add', `file://${library.path}`, 'libs/lib',
+      'submodule', 'add', pathToFileURL(library.path).href, 'libs/lib',
     ]);
     runGit(parent.path, ['commit', '-m', 'add submodule']);
   });

@@ -3,13 +3,16 @@ import { existsSync, statSync, writeFileSync, chmodSync, mkdtempSync, rmSync, ut
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { GitService } from '../../git-service';
-import { setGitBinaryPath } from '../../git-binary';
+import { getGitBinaryPath, setGitBinaryPath } from '../../git-binary';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
 describe('GitService.ensureCommitGraph', () => {
   let repo: TempRepo;
   let svc: GitService;
   const graphFile = () => join(repo.path, '.git', 'objects', 'info', 'commit-graph');
+  // helpers.ts pinned git to an absolute path; a test that swaps in a fake
+  // binary puts that back, not a bare 'git' that is slow to spawn.
+  const pinnedGit = getGitBinaryPath();
 
   beforeEach(() => {
     repo = createTempRepo();
@@ -18,7 +21,7 @@ describe('GitService.ensureCommitGraph', () => {
     commit(repo.path, 'two', { 'a.txt': '2\n' });
   });
   afterEach(() => {
-    setGitBinaryPath('git');
+    setGitBinaryPath(pinnedGit);
     repo.cleanup();
   });
 
