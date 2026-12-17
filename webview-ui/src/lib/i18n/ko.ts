@@ -24,13 +24,13 @@ export const ko: Record<I18nKey, string> = {
   // Push modal
   'push.title': 'Push',
   'push.forceWithLease': 'Force with lease',
-  'push.forceWithLeaseWarning': 'fetch하지 않은 commit이 리모트에 있으면 실패하지만, 로컬 ref가 일치하면 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
+  'push.forceWithLeaseWarning': 'Fetch하지 않은 commit이 리모트에 있으면 실패하지만, 로컬 ref가 일치하면 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
   'push.force': 'Force',
   'push.forceWarning': 'Force push는 리모트 변경 사항을 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
   'push.push': 'Push',
   'push.new': 'new ({target})',
   'push.createTracking': 'Upstream 설정',
-  'push.pushAllTags': '모든 태그 Push',
+  'push.pushAllTags': '모든 태그 push',
 
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
@@ -46,7 +46,7 @@ export const ko: Record<I18nKey, string> = {
   'createBranch.name': '브랜치 이름',
   'createBranch.namePlaceholder': '브랜치 이름 입력',
   'createBranch.startPoint': '시작 지점 (선택 사항)',
-  'createBranch.checkout': '생성 후 Checkout',
+  'createBranch.checkout': '생성 후 checkout',
   'createBranch.publish': '리모트에 publish하고 upstream 설정',
   'createBranch.create': '생성',
   'createBranch.createAndCheckout': '생성 및 Checkout',
@@ -82,7 +82,7 @@ export const ko: Record<I18nKey, string> = {
   'manageRemotes.confirmRemove': '제거할까요?',
   'manageRemotes.nameTaken': '"{name}" 리모트가 이미 있습니다.',
   'manageRemotes.nameInvalid': '리모트 이름에는 공백을 넣을 수 없고 "-"로 시작할 수 없습니다.',
-  'push.setUpstreamTo': 'upstream으로 설정 ({target} 추적)',
+  'push.setUpstreamTo': 'Upstream으로 설정 ({target} 추적)',
   'push.upstreamTag': 'upstream',
   'push.remote': '리모트',
 
@@ -100,13 +100,13 @@ export const ko: Record<I18nKey, string> = {
   'createTag.message': '메시지',
   'createTag.messagePlaceholder': '선택 사항',
   'createTag.target': '대상 (선택 사항, 기본값 HEAD)',
-  'createTag.pushToRemotes': '모든 remote에 Push',
+  'createTag.pushToRemotes': '모든 리모트에 push',
   'createTag.tagExists': '\'{name}\' 이름의 태그가 이미 존재합니다.',
   'createTag.create': '생성',
   'createTag.createAndPush': '생성 및 Push',
 
   // Graph
-  'graph.uncommitted': 'commit되지 않은 변경 (staged {staged}, unstaged {unstaged})',
+  'graph.uncommitted': 'Commit되지 않은 변경 (staged {staged}, unstaged {unstaged})',
   'graph.clickToOpenScm': '클릭하여 소스 제어 열기',
   'graph.openLink': '링크 열기',
   'graph.noCommits': 'Commit을 찾을 수 없습니다',
@@ -137,7 +137,7 @@ export const ko: Record<I18nKey, string> = {
   'amend.pushAfter': 'Amend 후 브랜치 push',
   'amend.pushAfterWarning': 'Amend는 commit을 재작성하므로 force push로 <span class="modal-emph modal-emph--danger">리모트 브랜치를 덮어씁니다</span>. --force-with-lease라 fetch하지 않은 commit이 리모트에 있으면 중단됩니다.',
   'amend.amend': 'Amend',
-  'graph.dblClickCheckout': '더블클릭으로 Checkout: {ref}',
+  'graph.dblClickCheckout': '더블클릭으로 checkout: {ref}',
 
   // Graph context menu
   'graph.createBranchHere': '새 브랜치 생성',
@@ -158,9 +158,9 @@ export const ko: Record<I18nKey, string> = {
   'graph.commitSquash': 'Squash Commit 생성',
   'graph.commitAmendFixup': 'Amend Commit 생성',
   'graph.savePatch': '패치로 저장',
-  'graph.compareToLocal': '로컬 변경사항과 비교',
-  'graph.viewChanges': '변경사항 보기',
-  'graph.hideChanges': '변경사항 닫기',
+  'graph.compareToLocal': '로컬 변경 사항과 비교',
+  'graph.viewChanges': '변경 사항 보기',
+  'graph.hideChanges': '변경 사항 닫기',
   'graph.copyShortSHA': 'Short SHA 복사',
   'graph.copySHA': 'Commit SHA 복사',
   'graph.copyCommitInfo': 'Commit 정보 복사',
@@ -205,9 +205,9 @@ export const ko: Record<I18nKey, string> = {
   'rebase.action.fixup': '이전 commit에 합치고 메시지 제거',
   'rebase.action.drop': 'Commit 제거',
   'rebase.noChanges': '변경 없음 — 모든 commit이 pick 상태입니다',
-  'rebase.dirtyAutostash': 'commit되지 않은 변경 사항이 있습니다. rebase 전에 stash하고 끝난 뒤 다시 적용합니다.',
-  'rebase.dirtyBlocked': 'commit되지 않은 변경 사항이 있습니다. commit 또는 stash하거나 위 옵션을 켜야 rebase를 시작할 수 있습니다.',
-  'rebase.dirtyBlockedTooltip': 'commit되지 않은 변경 사항 - commit 또는 stash하거나 autostash를 켜세요',
+  'rebase.dirtyAutostash': 'Commit되지 않은 변경 사항이 있습니다. rebase 전에 stash하고 끝난 뒤 다시 적용합니다.',
+  'rebase.dirtyBlocked': 'Commit되지 않은 변경 사항이 있습니다. commit 또는 stash하거나 위 옵션을 켜야 rebase를 시작할 수 있습니다.',
+  'rebase.dirtyBlockedTooltip': 'Commit되지 않은 변경 사항 - commit 또는 stash하거나 autostash를 켜세요',
   'rebase.inlineDesc.reword': '새 메시지',
   'rebase.inlineDesc.squash': '최종 commit 메시지',
   'rebase.keyboardHint': '키보드: ↑/↓ 선택 · Shift+↑/↓ 순서 변경 · p/r/e/s/f/d 액션 지정 · Ctrl/Cmd+Enter 시작',
@@ -221,12 +221,12 @@ export const ko: Record<I18nKey, string> = {
   'graph.cherryPickCommits': 'Commit {count}개 Cherry-pick',
   'graph.interactiveRebaseSelection': 'Commit {count}개 Interactive Rebase',
   'rebaseTarget.title': 'Checkout',
-  'rebaseTarget.desc': '이 commit들이 현재 branch에 없어, rebase 전에 해당 branch로 checkout해야 합니다.',
-  'rebaseTarget.selectBranch': 'Rebase할 branch 선택',
-  'rebaseTarget.sharedWarning': '이 commit들은 <span class="modal-emph modal-emph--danger">여러 branch</span>에 속합니다. Rebase하면 다른 branch와 공유된 <span class="modal-emph modal-emph--danger">history가 재작성</span>됩니다.',
+  'rebaseTarget.desc': '이 commit들이 현재 브랜치에 없어, rebase 전에 해당 브랜치로 checkout해야 합니다.',
+  'rebaseTarget.selectBranch': 'Rebase할 브랜치 선택',
+  'rebaseTarget.sharedWarning': '이 commit들은 <span class="modal-emph modal-emph--danger">여러 브랜치</span>에 속합니다. Rebase하면 다른 브랜치와 공유된 <span class="modal-emph modal-emph--danger">history가 재작성</span>됩니다.',
   'rebaseTarget.checkout': 'Checkout',
   'dirtyAction.continue': '계속',
-  'dirtyAction.title': 'commit되지 않은 변경사항',
+  'dirtyAction.title': 'Commit되지 않은 변경 사항',
   'graph.dragRebaseOnto': "'{source}'을(를) '{target}' 위로 Rebase",
   'graph.dragMergeInto': "'{source}'을(를) '{target}'에 Merge",
   'squash.title': 'Commit Squash',
@@ -234,7 +234,7 @@ export const ko: Record<I18nKey, string> = {
   'squash.description': '선택한 {count}개의 commit을 하나로 합칩니다.',
   'squash.message': 'Commit 메시지',
   'squash.squash': 'Squash',
-  'squash.pushedWarning': '이미 push된 commit이 포함되어 있습니다. Squash는 history를 재작성하므로 <span class="modal-emph modal-emph--danger">force push</span>가 필요합니다.',
+  'squash.pushedWarning': '이미 push된 commit이 포함되어 있습니다. Squash는 히스토리를 재작성하므로 <span class="modal-emph modal-emph--danger">force push</span>가 필요합니다.',
 
   // Commit details
   'details.commit': 'Commit',
@@ -280,8 +280,8 @@ export const ko: Record<I18nKey, string> = {
   'search.prev': '이전 결과 (Shift+Enter)',
   'search.next': '다음 결과 (Enter)',
   'search.jumpToHead': 'HEAD로 이동',
-  'search.showReflogCommits': 'reflog commit(dangling 기록)을 그래프에 표시',
-  'search.hideReflogCommits': 'reflog commit 숨기기',
+  'search.showReflogCommits': 'Reflog commit(dangling 기록)을 그래프에 표시',
+  'search.hideReflogCommits': 'Reflog commit 숨기기',
   'search.simplifyGraph': '그래프 단순화 (일직선 commit 숨기기)',
   'search.showFullGraph': '전체 그래프 보기',
   'search.reflogFiltered': '필터 사용 중에는 표시되지 않음',
@@ -363,8 +363,8 @@ export const ko: Record<I18nKey, string> = {
   // Pull modal
   'pull.title': 'Pull',
   'pull.desc': '리모트 레포지토리에서 변경 사항을 pull합니다.',
-  'pull.rebase': 'Merge 대신 Rebase',
-  'pull.stash': '로컬 변경 사항을 Stash 후 재적용',
+  'pull.rebase': 'Merge 대신 rebase',
+  'pull.stash': '로컬 변경 사항을 stash 후 재적용',
   'pull.pull': 'Pull',
 
   // Cherry-pick modal
@@ -430,7 +430,7 @@ export const ko: Record<I18nKey, string> = {
   'rebaseBranch.desc': '현재 브랜치를 선택한 브랜치 위에 rebase합니다. Commit 히스토리가 재작성됩니다.',
   'rebaseBranch.rebase': 'Rebase',
   'rebaseBranch.commits': 'Rebase될 commit',
-  'rebase.autostash': '로컬 변경 사항 Stash 후 다시 적용 (tracked only)',
+  'rebase.autostash': '로컬 변경 사항 stash 후 다시 적용 (tracked only)',
   'rebase.pushAfter': 'Rebase 성공 후 브랜치 push',
   'rebase.pushAfterWarning': 'force push로 <span class="modal-emph modal-emph--danger">리모트 브랜치를 덮어씁니다</span>. --force-with-lease라 fetch하지 않은 commit이 리모트에 있으면 중단되지만, 이 브랜치를 함께 쓰는 사람이 있다면 먼저 확인하세요.',
 
@@ -442,7 +442,7 @@ export const ko: Record<I18nKey, string> = {
   'reset.softOption': 'Soft - 모든 변경 사항을 staged 상태로 유지',
   'reset.mixedOption': 'Mixed - 모든 변경 사항을 unstaged 상태로 유지',
   'reset.hardOption': 'Hard - 모든 변경 사항 삭제',
-  'reset.hardWarning': 'commit되지 않은 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 손실</span>됩니다.',
+  'reset.hardWarning': 'Commit되지 않은 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 손실</span>됩니다.',
   'reset.lostCommitsWarning': "'{branch}'에는 이 commit의 히스토리에 없는 commit이 {count}개 있습니다. 이 commit들은 브랜치에서 빠지며 reflog로만 되찾을 수 있습니다.",
   'reset.resetBtn': 'Reset',
   'reset.commits': '브랜치에서 빠지는 commit',
@@ -487,7 +487,7 @@ export const ko: Record<I18nKey, string> = {
   'stashRestore.files': '복원할 파일',
 
   // Stash save modal
-  'stashSave.title': '변경사항 Stash',
+  'stashSave.title': '변경 사항 Stash',
   'stashSave.message': '메시지 (선택)',
   'stashSave.placeholder': 'Stash 메시지',
 
@@ -513,7 +513,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Conflict resolution
   'conflict.abortTitle': '작업 중단',
-  'conflict.abortConfirm': '현재 {operation} 작업을 중단하시겠습니까? 작업이 <span class="modal-emph modal-emph--danger">중단</span>되고 변경사항이 <span class="modal-emph modal-emph--danger">되돌려집니다</span>.',
+  'conflict.abortConfirm': '현재 {operation} 작업을 중단하시겠습니까? 작업이 <span class="modal-emph modal-emph--danger">중단</span>되고 변경 사항이 <span class="modal-emph modal-emph--danger">되돌려집니다</span>.',
   'conflict.abort': '중단',
   'conflict.resolveSuccess': '{operation} 작업이 완료되었습니다.',
   'conflict.banner.resolved': '{resolved}/{total} 해결됨',
@@ -533,14 +533,14 @@ export const ko: Record<I18nKey, string> = {
   'rebase.pause.abort': '중단',
 
   // Defaults
-  'deleteBranch.forceWarning': 'merge되지 않은 commit이 있어도 <span class="modal-emph modal-emph--danger">강제로 삭제</span>합니다.',
+  'deleteBranch.forceWarning': 'Merge되지 않은 commit이 있어도 <span class="modal-emph modal-emph--danger">강제로 삭제</span>합니다.',
   'deleteBranch.deleteRemoteWarning': '리모트에서도 브랜치가 삭제됩니다. <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
   'deleteTag.deleteRemoteWarning': '모든 리모트에서 태그가 삭제됩니다. <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
   'removeWorktree.deleteBranchWarning': 'Worktree의 브랜치도 <span class="modal-emph modal-emph--danger">함께 삭제</span>됩니다.',
 
   // Common
-  'common.commitCount': 'commit {count}개',
-  'common.commitCountOne': 'commit 1개',
+  'common.commitCount': 'Commit {count}개',
+  'common.commitCountOne': 'Commit 1개',
   'common.conflictCheckUnavailable': '충돌 여부를 확인하지 못함',
   'common.cancel': '취소',
   'common.currentBranch': '현재 브랜치',
@@ -650,8 +650,8 @@ export const ko: Record<I18nKey, string> = {
   'lfs.unlock': 'LFS 잠금 해제',
   'lfs.unlockForce': 'LFS 강제 잠금 해제',
   'checkout.localChanges': '로컬 변경 사항',
-  'checkout.keepChanges': '변경 사항 유지하고 Checkout',
-  'checkout.stash': 'Stash 후 Checkout',
+  'checkout.keepChanges': '변경 사항 유지하고 checkout',
+  'checkout.stash': 'Stash 후 checkout',
   'checkout.discardAll': '변경 사항 버리기',
   'checkout.discardWarning': '기존 파일의 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 삭제</span>됩니다. 새 파일은 남지만, 대상에 같은 경로의 파일이 있으면 덮어씁니다.',
   'checkout.worktreeBlockedTitle': '브랜치 사용 중',

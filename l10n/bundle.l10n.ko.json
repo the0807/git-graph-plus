@@ -28,15 +28,15 @@
   "pushed": "Push 완료",
   "rebased": "'{0}'으(로) rebase 되었습니다",
   "rebasedAndPushed": "'{0}'으(로) rebase 후 push 했습니다",
-  "squashed": "commit {0}개를 squash 했습니다",
+  "squashed": "Commit {0}개를 squash 했습니다",
   "interactiveRebaseComplete": "Interactive rebase가 완료되었습니다",
   "pushAfterSkipped": "{0}. Push를 건너뛰었습니다: {1}",
-  "noPushRemote": "Remote가 설정되어 있지 않습니다.",
-  "ambiguousPushRemote": "Remote가 여러 개이고 push에 쓸 remote(remote.pushDefault)가 정해져 있지 않습니다. Push에서 remote를 선택하세요.",
+  "noPushRemote": "리모트가 설정되어 있지 않습니다.",
+  "ambiguousPushRemote": "리모트가 여러 개이고 push에 쓸 리모트(remote.pushDefault)가 정해져 있지 않습니다. Push에서 리모트를 선택하세요.",
   "pushAfterRebaseFailed": "Rebase는 성공했지만 이후 push에 실패했습니다: {0}",
   "cherryPicked": "{0}이(가) cherry-pick 되었습니다",
   "cherryPickedAndPushed": "{0}이(가) cherry-pick 후 push 되었습니다",
-  "nCommits": "commit {0}개",
+  "nCommits": "Commit {0}개",
   "pushAfterCherryPickFailed": "Cherry-pick은 성공했지만 이후 push에 실패했습니다: {0}",
   "reverted": "{0}이(가) revert 되었습니다",
   "committedFixup": "{0}에 대한 fixup commit이 생성되었습니다",
@@ -99,5 +99,5 @@
   "worktreePath": "경로: {0}",
   "worktreeBranch": "브랜치: {0}",
   "worktreeLocked": "잠김",
-  "worktreePrunable": "prune 가능"
+  "worktreePrunable": "Prune 가능"
 }
