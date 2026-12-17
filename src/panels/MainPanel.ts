@@ -712,7 +712,7 @@ export class MainPanel {
 
     // Authentication failures get a hint for the remote's transport.
     if (err instanceof GitError && isAuthFailure(err.stderr)) {
-      await showAuthFailure(this.gitService, msg => this.post(msg), err, message);
+      await showAuthFailure(this.gitService, this.repoPath, msg => this.post(msg), err, message);
       return;
     }
 

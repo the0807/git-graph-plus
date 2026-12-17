@@ -34,9 +34,11 @@ export function authFailureText(remoteUrl: string): { message: string; hint: str
 }
 
 /** Explain an authentication failure with a fix for the remote's transport
- *  (SSH key or HTTPS credential helper) and offer a terminal. */
+ *  (SSH key or HTTPS credential helper) and offer a terminal in the
+ *  repository at `repoPath`, where the fix (e.g. `gh auth login`) is run. */
 export async function showAuthFailure(
   git: Pick<GitService, 'branches' | 'remotes' | 'getRemoteUrl'>,
+  repoPath: string,
   post: (msg: ExtensionMessage) => void,
   err: GitError,
   message: WebviewMessage,
@@ -57,7 +59,7 @@ export async function showAuthFailure(
     t('showError'),
   );
   if (action === t('openTerminal')) {
-    await vscode.commands.executeCommand('workbench.action.terminal.new');
+    vscode.window.createTerminal({ cwd: repoPath }).show();
   } else if (action === t('showError')) {
     void vscode.window.showErrorMessage(err.stderr.trim());
   }

@@ -6,6 +6,7 @@ import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { switchToBranch } from '../local-changes';
 import { conflictFileStatuses } from '../conflict-state';
+import { repoTerminal } from '../repo-terminal';
 
 /**
  * Re-posts which of the operation's conflicted files are resolved, while an
@@ -77,9 +78,7 @@ export const rebaseHandlers = {
     const command = buildClassicRebaseCommand(message.payload.base);
     if (!command) { return; }
     const name = 'Git Graph+ Rebase';
-    const terminal =
-      vscode.window.terminals.find(t => t.name === name && t.exitStatus === undefined)
-      ?? vscode.window.createTerminal({ name, cwd: ctx.repoPath });
+    const terminal = repoTerminal(name, ctx.repoPath);
     terminal.show();
     terminal.sendText(command, true);
   },
