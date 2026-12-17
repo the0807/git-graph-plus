@@ -148,7 +148,7 @@
     margin: 0 0 14px;
     padding: 0;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-box);
     max-height: 240px;
     overflow-y: auto;
   }
@@ -198,7 +198,7 @@
     padding: 0 4px;
     background: transparent;
     border: none;
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     color: var(--text-secondary);
     cursor: pointer;
     flex-shrink: 0;

@@ -173,7 +173,7 @@
     font-size: 14px;
     line-height: 1;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
   }
 
   .modal-close:hover {
@@ -213,7 +213,7 @@
 
   :global(.modal-context-card) {
     background: var(--bg-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-box);
     padding: 8px 12px;
     display: flex;
     align-items: center;
@@ -234,7 +234,7 @@
     vertical-align: middle;
     gap: 3px;
     padding: 1px 7px 1px calc(var(--badge-bar-width, 4px) + 6px);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     font-size: 12px;
     font-weight: normal;
     flex-shrink: 1;
@@ -329,7 +329,7 @@
     box-sizing: border-box;
     background: var(--input-bg);
     border: 1px solid var(--input-border, var(--border-color));
-    border-radius: 5px;
+    border-radius: var(--radius-box);
     padding: 6px 10px;
     color: var(--input-fg);
     font-size: inherit;
@@ -346,7 +346,7 @@
     margin: 0 0 14px;
     padding: 0;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-box);
     max-height: calc(6 * 27px + 2px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -384,7 +384,7 @@
     width: 14px;
     height: 14px;
     border: 1px solid var(--text-secondary);
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     background: transparent;
     cursor: pointer;
     position: relative;
@@ -465,7 +465,7 @@
     padding: 6px 10px;
     background: color-mix(in srgb, var(--status-warning) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--status-warning) 25%, transparent);
-    border-radius: 5px;
+    border-radius: var(--radius-box);
     color: var(--status-warning);
     font-size: 11px;
     margin: 0 0 6px;
@@ -517,7 +517,7 @@
     padding: 1px 6px;
     background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
     border: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.25));
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     color: var(--text-secondary);
     flex-shrink: 0;
     margin-left: 4px;

@@ -85,7 +85,7 @@
   .flow-steps {
     background: rgba(128, 128, 128, 0.06);
     border: 1px solid var(--border-color);
-    border-radius: 5px;
+    border-radius: var(--radius-box);
     padding: 4px 0;
     margin: 12px 0;
   }

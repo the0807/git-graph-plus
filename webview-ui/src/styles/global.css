@@ -15,6 +15,13 @@
   /* Borders */
   --border-color: var(--vscode-panel-border, rgba(128, 128, 128, 0.5));
 
+  /* Corner radius, by role: boxes and fields (cards, lists, inputs,
+     dropdowns, warnings), small controls (buttons, pills, badges), and tiny
+     parts (checkboxes, inline code, icon buttons inside a row). */
+  --radius-box: 6px;
+  --radius-control: 4px;
+  --radius-small: 3px;
+
   /* Inputs */
   --input-bg: var(--vscode-input-background);
   --input-fg: var(--vscode-input-foreground);
@@ -144,7 +151,7 @@ button {
   cursor: pointer;
   font-size: inherit;
   font-family: inherit;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   transition: background 0.1s, opacity 0.1s;
 }
 
@@ -188,7 +195,7 @@ input[type="checkbox"] {
   width: 14px;
   height: 14px;
   border: 1px solid var(--text-secondary, #888);
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   background: transparent;
   cursor: pointer;
   position: relative;
@@ -335,7 +342,7 @@ input[type="checkbox"]:focus {
   display: inline-flex;
   align-items: center;
   padding: 1px 6px 1px calc(var(--badge-bar-width, 4px) + 6px);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   font-weight: normal;
   white-space: nowrap;
   overflow: hidden;

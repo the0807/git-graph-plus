@@ -508,7 +508,7 @@
     padding: 8px 10px;
     margin-bottom: 10px;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-box);
     background: var(--bg-secondary);
     cursor: pointer;
     user-select: none;
@@ -594,7 +594,7 @@
     min-height: 120px;
     overflow-y: auto;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-box);
   }
 
   /* Same row rhythm as CommitList (Cherry-pick / Squash / Revert): 4px 10px
@@ -633,7 +633,7 @@
     opacity: 0.7;
     background: rgba(0, 127, 212, 0.08);
     box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, #007fd4);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
   }
 
   .drag-handle {
@@ -667,7 +667,7 @@
     gap: 4px;
     padding: 1px 8px;
     line-height: 16px;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     font-size: 10px;
     font-weight: 600;
     /* The theme background on a chart colour: dark text on dark themes'
@@ -701,7 +701,7 @@
     z-index: 3000;
     background: var(--vscode-menu-background, var(--bg-secondary));
     border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: 6px;
+    border-radius: var(--radius-box);
     padding: 4px;
     min-width: 200px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -715,7 +715,7 @@
     width: 100%;
     padding: 5px 8px;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--text-primary);
     font-size: 11px;
@@ -756,7 +756,7 @@
     padding: 6px 10px;
     background: color-mix(in srgb, var(--status-danger) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--status-danger) 25%, transparent);
-    border-radius: 5px;
+    border-radius: var(--radius-box);
     color: var(--status-danger);
     font-size: 11px;
     margin-top: 10px;
@@ -800,7 +800,7 @@
     padding: 4px 6px;
     background: var(--vscode-input-background, var(--bg-secondary));
     border: 1px solid var(--vscode-input-border, var(--border-color));
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     color: var(--vscode-input-foreground, var(--text-primary));
     font-size: inherit;
     font-family: inherit;

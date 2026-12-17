@@ -253,7 +253,7 @@
     padding: 10px 12px;
     margin-bottom: 16px;
     background: var(--bg-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-box);
     min-width: 0;
   }
 
@@ -341,7 +341,7 @@
     color: var(--text-primary);
     background: transparent;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-box);
     cursor: pointer;
   }
 

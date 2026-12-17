@@ -170,7 +170,7 @@
     background: var(--input-bg);
     color: var(--input-fg);
     border: 1px solid var(--input-border, var(--border-color));
-    border-radius: 4px;
+    border-radius: var(--radius-box);
     font-size: inherit;
     font-family: inherit;
     cursor: pointer;
@@ -215,7 +215,7 @@
   .color-select-dropdown {
     background: var(--vscode-editorWidget-background, var(--bg-secondary));
     border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
-    border-radius: 4px;
+    border-radius: var(--radius-box);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     z-index: 2100;
     max-height: 240px;
@@ -264,7 +264,7 @@
     padding: 5px 8px;
     background: color-mix(in srgb, var(--status-warning) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--status-warning) 30%, transparent);
-    border-radius: 4px;
+    border-radius: var(--radius-box);
     color: var(--status-warning);
     font-size: 11px;
     line-height: 1.3;
@@ -276,7 +276,7 @@
     padding: 1px 6px;
     background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
     border: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.25));
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     color: var(--text-secondary);
     flex-shrink: 0;
   }

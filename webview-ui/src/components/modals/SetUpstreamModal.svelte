@@ -168,7 +168,7 @@
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: 11px;
     background: var(--vscode-textCodeBlock-background, rgba(128,128,128,0.15));
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     padding: 1px 4px;
   }
 </style>

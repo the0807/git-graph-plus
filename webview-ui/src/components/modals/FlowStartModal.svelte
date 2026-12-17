@@ -67,7 +67,7 @@
     align-items: center;
     background: var(--input-bg);
     border: 1px solid var(--input-border, var(--border-color));
-    border-radius: 5px;
+    border-radius: var(--radius-box);
   }
 
   .flow-name-input:focus-within {
