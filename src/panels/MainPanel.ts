@@ -34,6 +34,7 @@ import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
 import { runInBackground } from '../utils/background';
 import { logWarning } from '../utils/log';
+import { isFullHash } from '../git/commit-hash';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -600,7 +601,7 @@ export class MainPanel {
   /** A full commit hash shortened like git's `%h`; branch and tag names (and
    *  already-short hashes) are returned as they are. */
   async abbrev(ref: string): Promise<string> {
-    return /^[0-9a-f]{40}$/i.test(ref) ? this.gitService.shortHash(ref) : ref;
+    return isFullHash(ref) ? this.gitService.shortHash(ref) : ref;
   }
 
   private postRevealCommit(hash: string): void {

@@ -29,6 +29,7 @@
   import { showInGraph } from './lib/show-in-graph';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
   import { trackDrag } from './lib/utils/drag';
+  import { bisectCulpritHash } from './lib/bisect-message';
 
   // Banners slide in and out, unless the OS asks for reduced motion.
   const bannerSlideMs = $derived(prefersReducedMotion.current ? 0 : 150);
@@ -555,7 +556,7 @@
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage?.includes('is the first bad commit') ? bisectMessage.match(/^([a-f0-9]{7,40})/)?.[1] ?? null : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage ? bisectCulpritHash(bisectMessage) : null} {remoteFilter} />
         </div>
       {/if}
       {#if detailPanelOpen}

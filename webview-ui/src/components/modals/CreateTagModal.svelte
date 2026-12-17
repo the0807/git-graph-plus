@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isCommitHash } from '../../lib/utils/git-ref';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
@@ -26,7 +27,7 @@
   let startPoint = $state(initialStartPoint);
   let push = $state(defaultsStore.current.createTag.push);
   let nameInput: HTMLInputElement | undefined = $state();
-  const isStartPointHash = $derived(/^[0-9a-f]{7,40}$/i.test(startPoint));
+  const isStartPointHash = $derived(isCommitHash(startPoint));
   const commitItem = $derived(commitListItem(startPoint));
   const tagExists = $derived(name.trim() !== '' && branchStore.tags.some(tag => tag.name === name.trim()));
   const refError = $derived(name.trim() !== '' ? validateGitRefName(name.trim()) : null);

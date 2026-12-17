@@ -1,6 +1,8 @@
 import { commitStore } from '../stores/commits.svelte';
 import type { CommitListItem } from '../../components/common/CommitList.svelte';
 import type { Commit } from '../types';
+import { isCommitHash } from './git-ref';
+import { isFullHash } from '../../../../src/git/commit-hash';
 
 /** The CommitList row for a commit. */
 export function toCommitListItem(commit: Commit): CommitListItem {
@@ -20,9 +22,9 @@ export function toCommitListItem(commit: Commit): CommitListItem {
  * start point, a commit outside the loaded range): callers then show no row.
  */
 export function commitListItem(ref: string): CommitListItem | null {
-  if (!/^[0-9a-f]{7,40}$/i.test(ref)) return null;
+  if (!isCommitHash(ref)) return null;
   const lower = ref.toLowerCase();
   const commit = commitStore.getCommit(lower)
-    ?? (lower.length < 40 ? commitStore.commits.find(c => c.hash.startsWith(lower)) : undefined);
+    ?? (!isFullHash(lower) ? commitStore.commits.find(c => c.hash.startsWith(lower)) : undefined);
   return commit ? toCommitListItem(commit) : null;
 }

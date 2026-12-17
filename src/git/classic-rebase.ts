@@ -1,4 +1,5 @@
 import type { InteractiveRebaseMode } from './types';
+import { isHashLike } from './commit-hash';
 
 /** Which interactive-rebase experience the user gets. */
 export type { InteractiveRebaseMode };
@@ -24,6 +25,6 @@ export function normalizeInteractiveRebaseMode(raw: unknown): InteractiveRebaseM
 export function buildClassicRebaseCommand(base: string | null): string | null {
   // null = rebase from the root commit (#129).
   if (base === null) { return 'git rebase -i --root'; }
-  if (!/^[0-9a-fA-F]{4,40}$/.test(base)) { return null; }
+  if (!isHashLike(base, 4)) { return null; }
   return `git rebase -i ${base}`;
 }

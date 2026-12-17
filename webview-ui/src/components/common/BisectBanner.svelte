@@ -2,6 +2,7 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { bisectCulpritHash, bisectCurrentHash, isBisectFinished } from '../../lib/bisect-message';
 
   interface Props {
     message: string;
@@ -12,12 +13,7 @@
 
   const vscode = getVsCodeApi();
 
-  // Parse bisect result message. Git output is forced to English via LC_ALL=C
-  // in GitService.exec, so a single English match is sufficient regardless of UI locale.
-  // git < 2.56 prints "is the first bad commit"; 2.56+ quotes the term
-  // ("is the first 'bad' commit"), as it does for custom terms.
-  const FIRST_BAD = /is the first (?:'[^'\n]+'|\S+) commit/;
-  const isFinished = $derived(FIRST_BAD.test(message));
+  const isFinished = $derived(isBisectFinished(message));
 
   // Extract remaining steps from message like "Bisecting: 3 revisions left to test after this (roughly 2 steps)"
   const remainingSteps = $derived.by(() => {
@@ -25,18 +21,8 @@
     return match ? match[1] : null;
   });
 
-  // Extract current commit hash from message
-  const currentHash = $derived.by(() => {
-    const match = message.match(/\[([a-f0-9]{7,40})\]/);
-    return match ? match[1] : null;
-  });
-
-  // Extract culprit commit hash when finished
-  const culpritHash = $derived.by(() => {
-    if (!isFinished) return null;
-    const match = message.match(/^([a-f0-9]{7,40})/m);
-    return match ? match[1] : null;
-  });
+  const currentHash = $derived(bisectCurrentHash(message));
+  const culpritHash = $derived(bisectCulpritHash(message));
 
   // Extract commit message summary of culprit
   const culpritSummary = $derived.by(() => {
@@ -51,7 +37,7 @@
         continue;
       }
       if (trimmed === '' && pastHeaders) continue;
-      if (pastHeaders && trimmed.length > 0 && !FIRST_BAD.test(trimmed)) {
+      if (pastHeaders && trimmed.length > 0 && !isBisectFinished(trimmed)) {
         return trimmed;
       }
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isCommitHash } from '../../lib/utils/git-ref';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
@@ -25,7 +26,7 @@
   let checkout = $state(defaultsStore.current.createBranch.checkout);
   let publish = $state(defaultsStore.current.createBranch.publish);
   let nameInput: HTMLInputElement | undefined = $state();
-  const isStartPointHash = $derived(/^[0-9a-f]{7,40}$/i.test(startPoint));
+  const isStartPointHash = $derived(isCommitHash(startPoint));
   const commitItem = $derived(commitListItem(startPoint));
   const nameError = $derived(newBranchNameError(name));
 
