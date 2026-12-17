@@ -24,13 +24,13 @@ describe('requestGrammar', () => {
     await expect(p).resolves.toEqual([{ name: 'lua', scopeName: 'source.lua' }]);
   });
 
-  it('resolves null when the extension has no grammar or never answers', async () => {
+  it('resolves null when the extension has no grammar, and rejects when it never answers', async () => {
     const a = requestGrammar('nope');
     reply(lastRequest().requestId, 'nope', null);
     await expect(a).resolves.toBeNull();
 
     const b = requestGrammar('slow');
     vi.advanceTimersByTime(15_000);
-    await expect(b).resolves.toBeNull();
+    await expect(b).rejects.toThrow('timed out');
   });
 });

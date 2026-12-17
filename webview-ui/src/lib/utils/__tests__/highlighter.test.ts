@@ -57,6 +57,17 @@ describe('ensureFileLanguage', () => {
     expect(await ensureFileLanguage(h, 'x.py', null, request)).toBe('python');
   });
 
+  it('asks again after a request that got no answer, rather than keeping the miss', async () => {
+    const h = await getHighlighter();
+    const slowMaps = { languageByFileName: {}, languageByExtension: { zg2: 'zig2' } };
+    const request = vi.fn()
+      .mockRejectedValueOnce(new Error('timed out'))
+      .mockResolvedValueOnce([{ ...zigGrammar, name: 'zig2' }, zigDoc]);
+    expect(await ensureFileLanguage(h, 'a.zg2', slowMaps, request)).toBeNull();
+    expect(await ensureFileLanguage(h, 'b.zg2', slowMaps, request)).toBe('vsc-zig2');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('returns null when nothing can highlight the file', async () => {
     const h = await getHighlighter();
     expect(await ensureFileLanguage(h, 'notes.unknownext', maps, async () => null)).toBeNull();

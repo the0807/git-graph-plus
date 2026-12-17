@@ -199,6 +199,7 @@ const BUILTIN_ALIASES: Record<string, string> = {
 };
 
 // languageId -> Shiki name of the loaded extension grammar (null: none usable).
+// A request that failed (no answer in time) is dropped, to be asked again.
 const userLangPromises = new Map<string, Promise<string | null>>();
 
 async function loadUserGrammar(
@@ -235,10 +236,17 @@ export async function ensureFileLanguage(
   if (languageId) {
     let p = userLangPromises.get(languageId);
     if (!p) {
-      p = loadUserGrammar(h, languageId, request).catch(() => null);
+      p = loadUserGrammar(h, languageId, request);
       userLangPromises.set(languageId, p);
     }
-    const name = await p;
+    let name: string | null;
+    try {
+      name = await p;
+    } catch {
+      // No answer this time: highlight with a bundled grammar now, ask again next time.
+      if (userLangPromises.get(languageId) === p) userLangPromises.delete(languageId);
+      name = null;
+    }
     if (name) return name;
     const builtin = BUILTIN_ALIASES[languageId] ?? languageId;
     if (LANG_LOADERS[builtin] && await ensureLanguage(h, builtin)) return builtin;
