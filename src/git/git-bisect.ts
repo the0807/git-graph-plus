@@ -1,4 +1,5 @@
 import { existsSync } from 'fs';
+import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { parseBisectCulprit } from './git-parser';
 
@@ -21,9 +22,21 @@ export class GitBisect {
     return this.git.exec(args);
   }
 
-  /** Marks `ref` (HEAD when omitted) good or bad. */
+  /**
+   * The words this bisect marks commits with: `good`/`bad`, or the terms it
+   * was started with (`--term-old`/`--term-new`, e.g. old/new), in which case
+   * git refuses `bisect good` and names its refs `refs/bisect/<term>`. git
+   * keeps them in BISECT_TERMS, the bad (new) term first.
+   */
+  private async terms(): Promise<{ good: string; bad: string }> {
+    const raw = await readFile(join(this.git.gitDir(), 'BISECT_TERMS'), 'utf-8').catch(() => '');
+    const [bad = '', good = ''] = raw.split('\n').map(l => l.trim());
+    return bad && good ? { good, bad } : { good: 'good', bad: 'bad' };
+  }
+
+  /** Marks `ref` (HEAD when omitted) good or bad, in the bisect's own terms. */
   async mark(verdict: 'good' | 'bad', ref?: string): Promise<string> {
-    const args = ['bisect', verdict];
+    const args = ['bisect', (await this.terms())[verdict]];
     if (ref) { this.git.assertSafeRef(ref, `bisect ${verdict}`); args.push(ref); }
     return this.git.exec(args);
   }
@@ -41,20 +54,22 @@ export class GitBisect {
     if (!existsSync(join(this.git.gitDir(), 'BISECT_START'))) return null;
 
     // The log, the bisect refs and HEAD don't depend on each other.
-    const [log, refsRaw, currentRaw] = await Promise.all([
+    const [log, refsRaw, currentRaw, terms] = await Promise.all([
       this.git.exec(['bisect', 'log']).catch(() => ''),
       this.git.exec(['for-each-ref', '--format=%(refname)', 'refs/bisect/']),
       this.git.exec(['log', '-1', '--format=%H %s', 'HEAD']),
+      this.terms(),
     ]);
     const found = parseBisectCulprit(log);
     if (found) return `${found.sha} is the first bad commit\ncommit ${found.sha}\n\n    ${found.subject}`;
 
     const refs = refsRaw.split('\n').filter(Boolean);
-    const goods = refs.filter((r) => r.startsWith('refs/bisect/good-'));
-    if (!refs.includes('refs/bisect/bad') || goods.length === 0) {
+    const badRef = `refs/bisect/${terms.bad}`;
+    const goods = refs.filter((r) => r.startsWith(`refs/bisect/${terms.good}-`));
+    if (!refs.includes(badRef) || goods.length === 0) {
       return 'Bisecting: waiting for both good and bad commits';
     }
-    const vars = await this.git.exec(['rev-list', '--bisect-vars', 'refs/bisect/bad', '--not', ...goods]);
+    const vars = await this.git.exec(['rev-list', '--bisect-vars', badRef, '--not', ...goods]);
     const nr = Number(vars.match(/^bisect_nr=(\d+)/m)?.[1] ?? 0);
     const steps = Number(vars.match(/^bisect_steps=(\d+)/m)?.[1] ?? 0);
     const current = currentRaw.trim();

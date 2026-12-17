@@ -106,6 +106,18 @@ describe('GitService integration — bisect', () => {
       runGit(repo.path, ['bisect', 'reset']);
     });
 
+    // `--term-old/--term-new` names the refs after the terms, and git
+    // refuses `bisect good`/`bad` in such a bisect.
+    it('follows a bisect started with custom terms', async () => {
+      runGit(repo.path, ['bisect', 'start', '--term-old=old', '--term-new=new', badSha, goodSha]);
+      expect(await svc.bisectStatus()).toMatch(/^Bisecting: \d+ revisions? left to test/);
+      const before = head(repo.path);
+      await svc.bisectGood();
+      expect(runGit(repo.path, ['for-each-ref', '--format=%(refname)', `refs/bisect/old-${before}`]).trim())
+        .toBe(`refs/bisect/old-${before}`);
+      runGit(repo.path, ['bisect', 'reset']);
+    });
+
     it('is null again after the bisect is reset', async () => {
       runGit(repo.path, ['bisect', 'start', badSha, goodSha]);
       runGit(repo.path, ['bisect', 'reset']);
