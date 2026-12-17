@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { fullMessage } from '../../../../src/git/commit-message';
   /** Plain text instead of Markdown (or back) for one commit's message. */
   export interface MessageOverride { hash: string; mode: 'markdown' | 'plain' }
 </script>
@@ -41,7 +42,7 @@
   // has no Markdown we show plain text with no toggle. When it does, we default
   // to Markdown and let the user switch to plain — that choice applies only
   // while viewing this commit (keyed by hash), so navigating re-detects.
-  const messageText = $derived(commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject);
+  const messageText = $derived(fullMessage(commit));
   const messageHasMarkdown = $derived(hasMarkdown(messageText));
   const messageMode = $derived<'markdown' | 'plain'>(
     messageOverride && messageOverride.hash === commit.hash ? messageOverride.mode : 'markdown',

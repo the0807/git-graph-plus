@@ -7,6 +7,7 @@
  * existing interactiveRebase path — this only rearranges the todo list.
  */
 
+import { fullMessage } from '../../../src/git/commit-message';
 import type { RebaseAction } from './types';
 import { isHashLike } from '../../../src/git/commit-hash';
 
@@ -145,5 +146,5 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
  */
 export function amendPrefillMessage(subject: string, body: string): string {
   if (subject.startsWith('amend! ')) return body;
-  return body ? `${subject}\n\n${body}` : subject;
+  return fullMessage({ subject, body });
 }

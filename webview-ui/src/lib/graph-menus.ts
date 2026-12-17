@@ -9,7 +9,7 @@ import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import { getSquashChain } from './utils/squash';
 import { chainBranches } from './utils/branchChain';
-import { getVsCodeApi } from './vscode-api';
+import { openAmendFor } from './amend-flow';
 
 /** What the multi-selection menu needs from the graph around it. */
 export interface MultiSelectMenuContext {
@@ -101,17 +101,12 @@ export function buildUncommittedMenu(closeMenu: () => void): MenuItem[] {
 
   const headCommit = commitStore.commits.find(c => c.refs.some(r => r.type === 'head'));
   if (headCommit) { // amend needs a HEAD commit (skip on empty repo / no HEAD loaded)
-    const cur = branchStore.currentBranch;
-    // HEAD is "pushed" when the branch tracks an existing upstream and is not ahead of it.
-    const isPushed = !!cur?.upstream && !cur?.upstreamGone && (cur?.ahead ?? 0) === 0;
-    const fullMessage = headCommit.body ? `${headCommit.subject}\n\n${headCommit.body}` : headCommit.subject;
-    const ref = cur?.name ?? headCommit.abbreviatedHash;
+    const ref = branchStore.currentBranch?.name ?? headCommit.abbreviatedHash;
     items.push({
       label: t('graph.amendRef', { ref }),
       action: () => {
         closeMenu();
-        modalStore.openAmend({ hash: headCommit.hash, subject: headCommit.subject, message: fullMessage, isPushed });
-        getVsCodeApi().postMessage({ type: 'openScmView', payload: { returnFocus: true } });
+        openAmendFor(headCommit);
       },
     });
   }

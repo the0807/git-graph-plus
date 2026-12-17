@@ -1,3 +1,4 @@
+import { fullMessage } from './commit-message';
 import { splitUpstreamRef } from './upstream-ref';
 import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
@@ -232,10 +233,7 @@ export function parseTags(raw: string): TagInfo[] {
     const subject = fields[3]?.trim() ?? '';
     const body = fields[4]?.trim() ?? '';
 
-    let message: string | undefined;
-    if (subject) {
-      message = body ? `${subject}\n\n${body}` : subject;
-    }
+    const message = subject ? fullMessage({ subject, body }) : undefined;
 
     return {
       name,

@@ -1,3 +1,4 @@
+import { fullMessage } from '../../../../src/git/commit-message';
 import type { Commit } from '../types';
 
 export interface SquashTodo {
@@ -61,9 +62,6 @@ export function getSquashChain(
   return orderedNewestFirst.reverse(); // oldest→newest
 }
 
-function fullMessage(commit: Commit): string {
-  return commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject;
-}
 
 /**
  * Default combined message for a squash: each commit's full message joined

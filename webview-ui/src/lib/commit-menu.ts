@@ -6,6 +6,7 @@ import { branchStore } from './stores/branches.svelte';
 import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
+import { openAmendFor } from './amend-flow';
 
 /** The graph modals a commit's menu opens. */
 export type CommitMenuModal =
@@ -158,16 +159,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     // live together. Amend only applies to HEAD.
     const modifyOps: MenuItem[] = [];
     if (isHead) {
-      const fullMessage = commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject;
-      const cur = branchStore.currentBranch;
-      const isPushed = !!cur?.upstream && !cur?.upstreamGone && (cur?.ahead ?? 0) === 0;
-      modifyOps.push({
-        label: t('graph.amendCommit'),
-        action: () => {
-          modalStore.openAmend({ hash: commit.hash, subject: commit.subject, message: fullMessage, isPushed });
-          vscode.postMessage({ type: 'openScmView', payload: { returnFocus: true } });
-        },
-      });
+      modifyOps.push({ label: t('graph.amendCommit'), action: () => { openAmendFor(commit); } });
     }
     // Open the SCM view so the user can stage changes before committing the
     // marker; the modal tracks the staged count live.
