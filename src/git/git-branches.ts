@@ -1,3 +1,5 @@
+import { headRef } from './ref-names';
+
 /** The git access GitBranches needs, provided by GitService. */
 export interface BranchesGitHost {
   exec(args: string[]): Promise<string>;
@@ -112,11 +114,13 @@ export class GitBranches {
    *  local refspec fetch (`git fetch . <src>:<local>`). Because no `+` is used,
    *  git rejects the update when it is not a fast-forward, so diverged local
    *  commits are never clobbered. Works offline against an already-fetched
-   *  remote-tracking ref and leaves the working tree / current branch untouched. */
+   *  remote-tracking ref and leaves the working tree / current branch untouched.
+   *  The destination is the branch's full ref: git expands a short one, so a
+   *  branch named `tags/v1` would otherwise create the tag `v1`. */
   async fastForwardRef(localBranch: string, sourceRef: string): Promise<void> {
     this.git.assertSafeRef(localBranch, 'fast-forward');
     this.git.assertSafeRef(sourceRef, 'fast-forward');
-    await this.git.exec(['fetch', '.', `${sourceRef}:${localBranch}`]);
+    await this.git.exec(['fetch', '.', `${sourceRef}:${headRef(localBranch)}`]);
   }
 
   async rebase(onto: string, options?: { autostash?: boolean }): Promise<void> {

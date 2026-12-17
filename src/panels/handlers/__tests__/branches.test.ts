@@ -134,6 +134,13 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
     expect(h.git.checkout).toHaveBeenCalledWith('main', { force: true });
   });
+
+  it('fast-forwards to the full remote-tracking ref, never a same-named local branch', async () => {
+    await send({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'discard' } });
+    expect(h.git.merge).toHaveBeenCalledWith('refs/remotes/origin/main', { ffOnly: true });
+    await send({ type: 'fastForward', payload: { local: 'topic', remote: 'origin/topic', noCheckout: true } });
+    expect(h.git.fastForwardRef).toHaveBeenCalledWith('topic', 'refs/remotes/origin/topic');
+  });
 });
 
 describe('reset', () => {

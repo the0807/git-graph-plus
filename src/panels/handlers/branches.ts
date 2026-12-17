@@ -7,6 +7,7 @@ import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, setAsideLocalChanges, stashIfDirty } from '../local-changes';
 import { assertPushed } from '../../git/git-push';
+import { REMOTES_PREFIX } from '../../git/ref-names';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -154,11 +155,14 @@ export const branchesHandlers = {
   },
 
   fastForward: async (ctx, message) => {
+    // The full ref: a local branch named like the upstream (`origin/main`)
+    // would otherwise be read in its place.
+    const upstream = REMOTES_PREFIX + message.payload.remote;
     if (message.payload.noCheckout) {
       // Update the (non-current) branch in place without switching to it.
       // Pure ref fast-forward — the working tree and current branch are
       // untouched, so the local changes need no handling.
-      await ctx.gitService.fastForwardRef(message.payload.local, message.payload.remote);
+      await ctx.gitService.fastForwardRef(message.payload.local, upstream);
     } else {
       // Fast-forward is a sync (like pull, and git's `merge --autostash`):
       // stash so the working tree is clean for the ff-merge, then pop to
@@ -168,7 +172,7 @@ export const branchesHandlers = {
       if (message.payload.localChanges !== 'stash') await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
       try {
         await ctx.gitService.checkout(message.payload.local, checkoutOptionsFor(message.payload.localChanges === 'stash' ? undefined : message.payload.localChanges));
-        await ctx.gitService.merge(message.payload.remote, { ffOnly: true });
+        await ctx.gitService.merge(upstream, { ffOnly: true });
       } finally {
         if (stashed) {
           try {

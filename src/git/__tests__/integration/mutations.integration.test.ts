@@ -602,5 +602,16 @@ describe('GitService integration — state mutations', () => {
       // topic is unchanged — its own commit survived.
       expect(runGit(repo.path, ['rev-parse', 'topic']).trim()).toBe(topicTip);
     });
+
+    it('updates a branch whose name starts with tags/ instead of creating a tag', async () => {
+      const init = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['branch', 'tags/v1', init]);
+      const mainTip = commit(repo.path, 'main second', { 'b.txt': 'b\n' });
+
+      await svc.fastForwardRef('tags/v1', 'refs/heads/main');
+
+      expect(runGit(repo.path, ['rev-parse', 'refs/heads/tags/v1']).trim()).toBe(mainTip);
+      expect(runGit(repo.path, ['tag', '--list']).trim()).toBe('');
+    });
   });
 });
