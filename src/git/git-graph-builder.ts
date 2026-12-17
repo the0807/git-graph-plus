@@ -10,18 +10,14 @@ const PALETTE_SIZE = DEFAULT_GRAPH_COLORS.length;
 
 // ── SourceGit-faithful data structures ──
 
-export type GraphPath = GraphPathData;
-export type GraphLink = GraphLinkData;
-export type GraphDot = GraphDotData;
-
 export interface BuildGraphOptions {
   foldState?: ReadonlyMap<string, FoldState>;
 }
 
 export interface FullGraphData {
-  paths: GraphPath[];
-  links: GraphLink[];
-  dots: GraphDot[];
+  paths: GraphPathData[];
+  links: GraphLinkData[];
+  dots: GraphDotData[];
   /** Per-commit left margin (X of content start) */
   commitLeftMargin: number[];
 }
@@ -33,7 +29,7 @@ export function emptyGraph(): FullGraphData {
 
 // ── PathHelper (exact SourceGit port) ──
 class PathHelper {
-  path: GraphPath;
+  path: GraphPathData;
   next: string;
   lastX: number;
   private lastY: number;
@@ -126,7 +122,7 @@ class PathHelper {
    * reflog-only rail (#64) reaches its first reachable commit: the part above
    * is drawn gray, the rest like any other rail.
    */
-  restart(): GraphPath {
+  restart(): GraphPathData {
     // A straight run leaves no point behind, so close the old path here first.
     this.add(this.lastX, this.lastY);
     const { color, colorOverride } = this.path;
@@ -315,10 +311,10 @@ export function buildFullGraph(
     const dotColor = major?.path.color ?? 0;
     // For parentless (root) commits major is null and carries no path; fall back to tipColorMap.
     const dotColorOverride = major?.path.colorOverride ?? tipColorMap.get(commit.hash);
-    let dotType: GraphDot['type'] = 'default';
+    let dotType: GraphDotData['type'] = 'default';
     if (commit.refs.some(r => r.type === 'head')) dotType = 'head';
     else if (commit.parents.length > 1) dotType = 'merge';
-    const dot: GraphDot = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType };
+    const dot: GraphDotData = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType };
     const fold = options.foldState?.get(commit.hash);
     if (fold) dot.fold = fold;
     if (commit.unreachable) dot.unreachable = true;
@@ -332,7 +328,7 @@ export function buildFullGraph(
 
       if (parent) {
         // Existing path → create link
-        const link: GraphLink = {
+        const link: GraphLinkData = {
           start: position,
           end: { x: parent.lastX, y: offsetY + HALF_H },
           control: { x: parent.lastX, y: position.y },
