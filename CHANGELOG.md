@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.9.3 (2026-12-18)
+
+### New Features
+- **New Worktree from Any Commit** - "New Worktree" is in every commit's graph menu. On a commit with no branch it starts the worktree from that commit.
+- **Reworked Add Worktree** - Add Worktree looks like the other modals and keeps the ref it was opened on. Existing and new branches are picked with cards, and the folder with a Browse button.
+- **Upstream Picked from a List** - Set Upstream lists the remote branches to choose from, and offers the branch's own name as a new one.
+- **Fuller Sidebar Menus** - Branches in the sidebar get the graph's menu (new worktree, set upstream, remove worktree, copy). Tags get details, merge, push to a chosen remote and copy.
+- **Tag Menu in the Graph** - The graph's tag menu adds Checkout and Delete Tag from Remote, as in the sidebar.
+- **Safer Tag Pushes** - Pushing a tag asks for confirmation from the graph as from the sidebar, and Push All Tags asks for the remote first.
+- **Commit Menu Order** - Checkout, Cherry-pick and Revert sit higher in the commit menu, and Rename stays with the branch actions, apart from Delete.
+- **Follow HEAD** - After a rebase or reset, the graph scrolls to the new HEAD.
+
+### Improvements
+- **Consistent Modals** - Tag details, fast-forward, Git Flow finish, autosquash preview and other modals share the same layout, button order, corner radii, spacing and message boxes.
+- **Safer Destructive Actions** - Enter no longer deletes a branch or tag straight away, a `reset --hard` is marked destructive, and dropping a stash from its badge menu asks first.
+- **Translations** - Menu and modal strings left in English are translated. Git terms stay in English in Korean and Chinese and are capitalized consistently in Korean.
+- **Sidebar and Editor Icons** - One Open Git Graph+ icon, on the Source Control view and the status bar, and Create Tag / Push All Tags use the same icons as the other views.
+- **Accessibility** - The Git Flow flyouts open on keyboard focus, the rebase action menu stays on screen and works by keyboard, filter entries are real toggle buttons, and pressed toggle buttons are announced.
+
+### Performance
+- **Faster Graph Navigation** - Arrow keys look up rows in maps built once per graph change, and only the focused row's ref badges are in the tab order.
+- **Faster Diffs** - A multi-commit selection lists its files with one `git log`, and a blob too big for the batched read no longer costs a `git show` per side.
+- **Lighter Reflog and Details** - The Reflog view skips rows off screen, and a commit's files and diffs are kept unproxied.
+- **Fewer Git Calls** - One `git --version` run checks git, git-flow is checked only until found, themes and link rules load once per open, and Stats reloads in the background on a ref change.
+
+### Bug Fixes
+- **Graph Stuck on Loading Commits** - Opening the panel could leave the graph on "Loading commits": loading the file icon theme reloaded the webview and dropped the first log.
+- **Jump to HEAD** - Jump to HEAD and keyboard navigation now scroll to a row hidden under the bottom edge.
+- **Missing Avatars** - A stalled avatar download now times out and falls back to the generated avatar, instead of blocking every other download.
+- **Unusual Names and Paths** - Refs are passed as full refs and paths as literal pathspecs, so branches named like tags or files, paths with spaces, glob characters, newlines or a leading `..`, and SHA-256 repositories work. Path comparisons follow case on Linux.
+- **Git Edge Cases** - The log is read under `log.showSignature`, remotes with spaces in their URL or a partial clone filter are listed, a rebase stopped at a merge is recognized, a bisect with custom terms is followed, hashes are abbreviated as far as git needs, and an unreadable stash is left out.
+- **Push** - A force push with lease adds `--force-if-includes`, a detached HEAD asks for a branch instead of pushing a placeholder, a new tag is pushed only after it was made, and long ref names are shortened cleanly.
+- **Rebase and Merge** - Reword applies only to commits the pick made, `--no-autostash` is passed when autostash is off, conflicts are predicted against HEAD, and a squash merge conflict is named as a squash.
+- **Git Flow** - Branch and init names are checked before git-flow refuses them, a finish strips only the leading prefix, an empty prefix lists no branches, and the Flow menu shows as loading on every open.
+- **Banners and Shortcuts** - Conflict and rebase-pause banners stay up when an unrelated operation completes, Esc no longer resets a bisect after closing something else, view and search shortcuts are ignored while a modal is open, the Enter that ends an IME composition no longer submits, and Ctrl+R refreshes everything Refresh does.
+- **Reflog and Search** - Load more stays reachable when a filter hides every entry, a dangling entry is marked, and Enter inside a filter dropdown no longer runs a search.
+- **Image Diff and Highlighting** - Swipe and onion skin appear only when both sides have an image, word diffs never split an emoji, and an extension grammar is requested again after a missed answer.
+- **Sidebar and Remotes** - A sidebar stash apply that stops at conflicts opens the conflict UI, the add-remote form keeps its values until the remote is added, and the auth-failure terminal opens in the repository.
+- **Stale Answers** - Answers that a repository switch or a newer request overtook (LFS, refs, icon theme, Show in Graph) are dropped.
+- **Smaller Fixes** - A stash message of only spaces lets git name the stash, Apply and Pop name a stash by its message, a renamed branch is trimmed, Pull says why a branch can't be pulled, the refresh spinner always ends, color dropdowns stay one at a time and on screen, the predicted-conflict popover opens on focus, Stats loads only the top contributors' avatars, the built-in git status watcher is re-attached when a repository reopens, and the auth hint treats any scp-like URL as SSH.
+
 ## 0.9.2 (2026-12-17)
 
 ### Improvements
