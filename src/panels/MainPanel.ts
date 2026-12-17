@@ -19,7 +19,8 @@ import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-
 import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
-import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
+import { shouldRefreshGraph } from '../services/file-watcher-helpers';
+import { resolveGitDirs } from '../git/git-dirs';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData, CompletedOperation } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';

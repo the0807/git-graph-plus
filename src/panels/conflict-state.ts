@@ -2,7 +2,8 @@ import * as path from 'path';
 import { access } from 'fs/promises';
 import type { GitService } from '../git/git-service';
 import type { ConflictFileStatus, OperationType } from '../git/types';
-import { mayHaveOperationInProgress, resolveGitDirs } from '../services/file-watcher-helpers';
+import { mayHaveOperationInProgress } from '../services/file-watcher-helpers';
+import { resolveGitDirs } from '../git/git-dirs';
 
 /**
  * The conflict UI's file list: every file `known` to have conflicted, marked

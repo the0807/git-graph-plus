@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { stat } from 'fs/promises';
 import { join } from 'path';
 import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
-import { resolveGitDirs } from '../services/file-watcher-helpers';
+import { resolveGitDirs } from './git-dirs';
 import { logWarning } from '../utils/log';
 
 /** Oldest git trusted to write commit-graph files. 2.36 fixed how generation

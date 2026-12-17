@@ -1,7 +1,7 @@
 import { assertPlainArg } from './arg-safety';
 import { isHashLike } from './commit-hash';
 import { resolveFallbackEncoding } from './text-decoding';
-import { resolveGitDirs } from '../services/file-watcher-helpers';
+import { resolveGitDirs } from './git-dirs';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';

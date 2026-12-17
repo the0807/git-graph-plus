@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { resolveGitDirs, classifyPath } from './file-watcher-helpers';
+import { classifyPath } from './file-watcher-helpers';
+import { resolveGitDirs } from '../git/git-dirs';
 import { watchBuiltinGitStatus } from './vscode-git-bridge';
 import { HEAVY_DIRS } from '../utils/heavy-dirs';
 import type { RepoChange } from '../git/types';
