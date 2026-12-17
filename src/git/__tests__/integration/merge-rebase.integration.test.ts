@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, currentBranch, head, runGit, seedBranches, writeFile } from './helpers';
@@ -410,7 +410,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(conflicts).toContain('a.txt');
 
       // resolve and continue
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'a.txt'), 'merged\n');
       await svc.stageFile('a.txt');
       await svc.continueOperation();
@@ -431,7 +430,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       await expect(svc.cherryPick(target)).rejects.toThrow();
       expect((await svc.getOperationState()).type).toBe('cherry-pick');
 
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'a.txt'), 'resolved\n');
       await svc.continueOperation();
 
@@ -447,7 +445,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       await expect(svc.revert(target)).rejects.toThrow();
       expect((await svc.getOperationState()).type).toBe('revert');
 
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'a.txt'), 'reverted\n');
       await svc.continueOperation();
 
@@ -466,7 +463,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       await expect(svc.rebase('main')).rejects.toThrow();
       expect((await svc.getOperationState()).type).toBe('rebase');
 
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'a.txt'), 'resolved\n');
       await svc.continueOperation();
 
@@ -502,7 +498,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       commit(repo.path, 'right', { 'a.txt': 'right\n' });
 
       await expect(svc.merge('left')).rejects.toThrow();
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'a.txt'), 'merged\n');
       writeFileSync(join(repo.path, 'scratch.log'), 'not part of the merge\n');
       await svc.continueOperation();
@@ -523,7 +518,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
 
       await expect(svc.merge('left')).rejects.toThrow();
       expect(await svc.getConflictFiles()).toEqual([name]);
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, name), 'merged\n');
       await svc.continueOperation();
 
@@ -535,7 +529,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       runGit(repo.path, ['checkout', '-b', 'feature']);
       commit(repo.path, 'feature work', { 'f.txt': 'f\n' });
       runGit(repo.path, ['checkout', 'main']);
-      const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'u.txt'), 'local edit\n');
 
       runGit(repo.path, ['merge', '--squash', 'feature']);
@@ -553,7 +546,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       commit(repo.path, 'init', { 'a.txt': 'one\n' });
       const beforeStash = head(repo.path);
       // Dirty the tree and stash
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'two\n');
       await svc.stashSave('wip-stash-1');
 
@@ -573,7 +565,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const featureTip = commit(repo.path, 'feature work', { 'f.txt': 'f\n' });
       // Stash on top of feature, then abandon feature so the stash base is no
       // longer reachable from any branch/tag — only the stash ref points at it.
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/f.txt`, 'dirty\n');
       await svc.stashSave('wip-on-feature');
       runGit(repo.path, ['checkout', 'main']);

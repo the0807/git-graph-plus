@@ -512,7 +512,6 @@ describe('GitService integration — worktrees', () => {
       await svc.worktreeAdd(wtPath, undefined, 'dirty-branch');
 
       // Dirty the worktree so non-force remove would be rejected by git.
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${wtPath}/junk.txt`, 'uncommitted\n');
 
       await svc.worktreeRemove(wtPath, true);

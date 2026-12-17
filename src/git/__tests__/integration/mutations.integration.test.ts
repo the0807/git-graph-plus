@@ -60,7 +60,6 @@ describe('GitService integration — state mutations', () => {
     it('createAndCheckoutBranch with merge=true passes --merge', async () => {
       commit(repo.path, 'init', { 'a.txt': 'one\n' });
       // Dirty the tree so --merge would matter (forces 3-way merge during checkout).
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'two\n');
 
       // Without --merge, plain checkout -b would refuse with conflicting changes.
@@ -449,7 +448,6 @@ describe('GitService integration — state mutations', () => {
 
       await svc.reset(c2, 'hard');
       expect(head(repo.path)).toBe(c2);
-      const { readFileSync } = await import('fs');
       expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('2\n');
     });
 
@@ -460,7 +458,6 @@ describe('GitService integration — state mutations', () => {
 
       await svc.reset(c1, 'mixed');
       expect(head(repo.path)).toBe(c1);
-      const { readFileSync } = await import('fs');
       // Working tree keeps the "second" content…
       expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('2\n');
       // …but the index was reset, so it shows up as an unstaged change.

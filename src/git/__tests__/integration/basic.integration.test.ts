@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, writeFileSync } from 'fs';
+import { existsSync, writeFileSync, statSync, utimesSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { MAX_DIFF_CONTENT_BYTES } from '../../git-diff';
@@ -18,8 +18,6 @@ describe('GitService integration — basic queries', () => {
   describe('optional locks', () => {
     it('reading status does not rewrite the index (no self-triggered refresh)', async () => {
       commit(repo.path, 'one', { 'a.txt': '1\n' });
-      const { statSync, utimesSync } = await import('fs');
-      const { join } = await import('path');
       const index = join(repo.path, '.git', 'index');
       // Make the index's cached stat info stale, as an editor save does.
       const later = new Date(Date.now() + 5000);
@@ -174,7 +172,7 @@ describe('GitService integration — basic queries', () => {
     it('respects limit option', async () => {
       for (let i = 0; i < 5; i++) commit(repo.path, `c${i}`);
       const commits = await svc.log({ limit: 2 });
-      expect(commits.length).toBeLessThanOrEqual(2);
+      expect(commits).toHaveLength(2);
     });
 
     it('captures parent relationships across merges', async () => {
@@ -191,7 +189,6 @@ describe('GitService integration — basic queries', () => {
 
     it('prepends an UNCOMMITTED row carrying the staged/unstaged counts', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n', 'b.txt': 'b\n' });
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'staged\n');
       runGit(repo.path, ['add', 'a.txt']);     // 1 staged
       writeFileSync(`${repo.path}/b.txt`, 'unstaged\n'); // 1 unstaged
@@ -344,14 +341,12 @@ describe('GitService integration — basic queries', () => {
     it('true when unstaged changes exist', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       // mutate working tree
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'mutated\n');
       expect(await svc.isDirty()).toBe(true);
     });
 
     it('ignores untracked files (matches git status -uno semantics)', async () => {
       commit(repo.path, 'init');
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/new.txt`, 'new\n');
       // isDirty is used to block checkout, which git itself permits when only
       // untracked files exist (they don't conflict with switching refs).
@@ -362,7 +357,6 @@ describe('GitService integration — basic queries', () => {
   describe('getUncommittedDiff', () => {
     it('separates staged from unstaged changes', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n', 'b.txt': 'b\n' });
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'staged change\n');
       runGit(repo.path, ['add', 'a.txt']);
       writeFileSync(`${repo.path}/b.txt`, 'unstaged change\n');
@@ -377,7 +371,6 @@ describe('GitService integration — basic queries', () => {
       // dquote-escaped ("\355\225\234...") and never match the literal name
       // the diff view resolves, so the file would be unclickable.
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/한글.txt`, 'korean\n');
 
       const result = await svc.getUncommittedDiff();
@@ -391,7 +384,6 @@ describe('GitService integration — basic queries', () => {
       // with a trailing slash in porcelain output.
       const nested = `${repo.path}/sub`;
       runGit(repo.path, ['init', nested]);
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${nested}/x.txt`, 'x\n');
 
       const result = await svc.getUncommittedDiff();
@@ -574,7 +566,6 @@ describe('GitService integration — basic queries', () => {
       // The first-parent diff of an octopus merge already contains every side
       // branch's changes. Work done on main after the fork must not appear:
       // the merge did not introduce it (#98).
-      const { runGit, head } = await import('./helpers');
       commit(repo.path, 'init', { 'shared.txt': 'one\n' });
       runGit(repo.path, ['checkout', '-b', 'side1']);
       commit(repo.path, 'side1 change', { 'from-side1.txt': 's1\n' });
@@ -640,7 +631,6 @@ describe('GitService integration — basic queries', () => {
       // already on main (the first parent), so the merge did not change it,
       // even though it differs from the second parent.
       commit(repo.path, 'init', { 'shared.txt': 'one\n' });
-      const { runGit, head } = await import('./helpers');
       runGit(repo.path, ['checkout', '-b', 'side']);
       commit(repo.path, 'side-only', { 'from-side.txt': 'side\n' });
       runGit(repo.path, ['checkout', 'main']);
@@ -662,8 +652,6 @@ describe('GitService integration — basic queries', () => {
 
     it('flags a binary file with isBinary and no hunks', async () => {
       commit(repo.path, 'init', { 'readme.txt': 'text\n' });
-      const { writeFileSync } = await import('fs');
-      const { head } = await import('./helpers');
       // NUL bytes make git treat the blob as binary ("Binary files differ").
       // Written + committed by hand because the helper only writes text.
       writeFileSync(`${repo.path}/blob.bin`, Buffer.from([0, 1, 2, 0, 255, 0, 10]));
@@ -692,7 +680,6 @@ describe('GitService integration — basic queries', () => {
     it('returns diff between a past commit and current working tree', async () => {
       const c1 = commit(repo.path, 'first', { 'a.txt': 'one\n' });
       commit(repo.path, 'second', { 'a.txt': 'two\n' });
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'three\n');
 
       const diffs = await svc.diffCommitToWorking(c1);
@@ -785,7 +772,6 @@ describe('GitService integration — basic queries', () => {
       // A small PNG-shaped byte buffer is enough; we only care about
       // base64 round-trip integrity, not image validity.
       const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00]);
-      const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/icon.png`, bytes);
       runGit(repo.path, ['add', 'icon.png']);
       runGit(repo.path, ['commit', '-m', 'add icon']);
@@ -834,22 +820,25 @@ describe('GitService integration — basic queries', () => {
   });
 
   describe('defaultBranch', () => {
+    // Removed even when an assertion fails.
+    let remote: TempRepo | undefined;
+    afterEach(() => { remote?.cleanup(); remote = undefined; });
+
     it('resolves origin/HEAD to its local branch name', async () => {
       commit(repo.path, 'init', { 'a.txt': '1\n' });
       // 별도 bare 원격을 만들고 origin/HEAD를 설정
-      const remote = createTempRepo({ bare: true });
+      remote = createTempRepo({ bare: true });
       runGit(repo.path, ['remote', 'add', 'origin', remote.path]);
       runGit(repo.path, ['push', '-u', 'origin', currentBranch(repo.path)]);
       runGit(repo.path, ['remote', 'set-head', 'origin', '-a']);
 
       const result = await svc.defaultBranch();
       expect(result).toBe(currentBranch(repo.path));
-      remote.cleanup();
     });
 
     it('ignores a local branch named like origin/HEAD\'s target', async () => {
       commit(repo.path, 'init', { 'a.txt': '1\n' });
-      const remote = createTempRepo({ bare: true });
+      remote = createTempRepo({ bare: true });
       const branch = currentBranch(repo.path);
       runGit(repo.path, ['remote', 'add', 'origin', remote.path]);
       runGit(repo.path, ['push', '-u', 'origin', branch]);
@@ -861,7 +850,6 @@ describe('GitService integration — basic queries', () => {
 
       const result = await svc.defaultBranch();
       expect(result).toBe(branch);
-      remote.cleanup();
     });
 
     it('falls back to local main/master/develop when no origin/HEAD', async () => {
