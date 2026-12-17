@@ -104,6 +104,16 @@ describe('diffBlock (VS Code inner changes)', () => {
   });
 });
 
+describe('diffBlock with characters outside the BMP', () => {
+  it('marks a whole emoji, never one half of its surrogate pair', () => {
+    const result = diffBlock(['x = "😀"'], ['x = "😃"'])!;
+    for (const [line, marks] of [['x = "😀"', result.old[0]], ['x = "😃"', result.new[0]]] as const) {
+      expect(marks.ranges.length).toBeGreaterThan(0);
+      for (const r of marks.ranges) expect(line.slice(r.start, r.end)).toBe(line.slice(5, 7));
+    }
+  });
+});
+
 describe('hunkWordRanges', () => {
   it('refines each run of changed lines between context lines as one block', () => {
     const lines = [

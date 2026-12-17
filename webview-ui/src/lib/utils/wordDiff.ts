@@ -706,9 +706,33 @@ export function diffBlock(
   const diffs = refineBlock(a, b, budget);
   if (!diffs) return null;
   return {
-    old: toLineMarks(a, diffs.map((d) => d.seq1Range)),
-    new: toLineMarks(b, diffs.map((d) => d.seq2Range)),
+    old: snapToCodePoints(oldLines, toLineMarks(a, diffs.map((d) => d.seq1Range))),
+    new: snapToCodePoints(newLines, toLineMarks(b, diffs.map((d) => d.seq2Range))),
   };
+}
+
+const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+
+/**
+ * Widens each range to whole code points. The diff compares UTF-16 units, so
+ * two emoji that share a high surrogate (😀, 😃) differ only in the low one;
+ * a mark around just that half splits the pair into two lone surrogates,
+ * which render as replacement glyphs.
+ */
+function snapToCodePoints(lines: readonly string[], marks: LineMarks[]): LineMarks[] {
+  marks.forEach((m, k) => {
+    const line = lines[k];
+    // Inside a pair: between its high and low surrogate.
+    const splits = (at: number) => at > 0 && isLow(line.charCodeAt(at)) && isHigh(line.charCodeAt(at - 1));
+    for (const r of m.ranges) {
+      const empty = r.start === r.end;
+      if (splits(r.start)) r.start--;
+      if (empty) r.end = r.start;
+      else if (splits(r.end)) r.end++;
+    }
+  });
+  return marks;
 }
 
 /**
