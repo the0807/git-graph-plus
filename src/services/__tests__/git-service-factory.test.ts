@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 const h = vi.hoisted(() => ({ timeoutSeconds: 30 }));
 
@@ -11,6 +11,8 @@ import { GitService } from '../../git/git-service';
 import { createGitService, setBuiltinGitEnv } from '../git-service-factory';
 
 describe('createGitService', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('sets up the timeout and the credential prompt, and the built-in env once known', () => {
     const env = vi.spyOn(GitService.prototype, 'setExtraEnv');
     const timeout = vi.spyOn(GitService.prototype, 'setDefaultTimeout');

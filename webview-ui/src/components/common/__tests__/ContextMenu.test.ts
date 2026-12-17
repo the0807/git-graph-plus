@@ -1,6 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import ContextMenu from '../ContextMenu.svelte';
+
+// Some tests shrink the window to check the menu stays inside it.
+const { innerWidth, innerHeight } = window;
+afterEach(() => {
+  Object.defineProperty(window, 'innerWidth', { value: innerWidth, writable: true, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: innerHeight, writable: true, configurable: true });
+});
 
 describe('ContextMenu', () => {
   it('renders one button per non-separator item', () => {

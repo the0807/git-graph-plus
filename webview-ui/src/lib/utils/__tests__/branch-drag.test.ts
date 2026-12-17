@@ -29,7 +29,7 @@ describe('BranchDrag', () => {
     source = badge('feature');
     target = badge('main');
     underCursor = null;
-    document.elementFromPoint = vi.fn(() => underCursor);
+    vi.spyOn(document, 'elementFromPoint').mockImplementation(() => underCursor);
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
     onDrop = vi.fn();

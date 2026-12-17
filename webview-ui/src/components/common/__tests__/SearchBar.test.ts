@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
@@ -34,6 +34,7 @@ beforeEach(() => {
   setCommits([]);
   vi.useFakeTimers();
 });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('SearchBar — basic search', () => {
   it('typing then waiting 150ms triggers a search (debounce)', async () => {
@@ -471,10 +472,13 @@ describe('SearchBar — simplify toggle in a pinned view (#95)', () => {
   it('is disabled while a Show in Graph slice is pinned', async () => {
     const { uiStore } = await import('../../../lib/stores/ui.svelte');
     uiStore.pinnedHash = 'abc';
-    const onToggleSimplifyGraph = vi.fn();
-    const btn = render(SearchBar, { ...baseProps, onToggleSimplifyGraph }).container
-      .querySelector<HTMLButtonElement>('.simplify-btn')!;
-    expect(btn.disabled).toBe(true);
-    uiStore.pinnedHash = null;
+    try {
+      const onToggleSimplifyGraph = vi.fn();
+      const btn = render(SearchBar, { ...baseProps, onToggleSimplifyGraph }).container
+        .querySelector<HTMLButtonElement>('.simplify-btn')!;
+      expect(btn.disabled).toBe(true);
+    } finally {
+      uiStore.pinnedHash = null;
+    }
   });
 });
