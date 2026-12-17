@@ -1,7 +1,7 @@
 import { GitError } from './git-error';
 import { hasControlChars } from './control-chars';
 import { parseRemoteHost } from './commit-link-rules';
-import { remoteBranchRef } from './ref-names';
+import { headRef, remoteBranchRef } from './ref-names';
 
 /** The git access GitRemotes needs, provided by GitService. */
 export interface RemotesGitHost {
@@ -148,7 +148,9 @@ export class GitRemotes {
     this.git.assertSafeRef(remote, 'setUpstream');
     this.git.assertSafeRef(remoteBranch, 'setUpstream');
     if (options?.createRemote) {
-      await this.git.execWithAuthRetry(['push', '-u', remote, `${localBranch}:${remoteBranch}`], remote);
+      // Full refs on both sides: a tag sharing the branch's name makes the
+      // short refspec ambiguous ("src refspec matches more than one").
+      await this.git.execWithAuthRetry(['push', '-u', remote, `${headRef(localBranch)}:${headRef(remoteBranch)}`], remote);
     } else {
       // The full ref: a local branch named `<remote>/<branch>` would make the
       // short name ambiguous, and git refuses it.

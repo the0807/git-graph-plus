@@ -31,6 +31,16 @@ describe('GitService integration — remote operations (local bare)', () => {
       expect(bareHead).toBe(head(workRepo.path));
     });
 
+    it('setUpstream with createRemote publishes a branch that shares its name with a tag', async () => {
+      runGit(workRepo.path, ['branch', 'feat']);
+      runGit(workRepo.path, ['tag', 'feat']);
+
+      await svc.setUpstream('feat', 'origin', 'feat', { createRemote: true });
+
+      expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feat']).trim()).toBe(head(workRepo.path));
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', 'feat@{upstream}']).trim()).toBe('origin/feat');
+    });
+
     it('fetch downloads new commits from another clone', async () => {
       // First push from work → bare
       await svc.push('origin', 'main', { setUpstream: true });
