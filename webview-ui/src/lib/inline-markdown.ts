@@ -1,5 +1,6 @@
 import { marked, type Token, type Tokens } from 'marked';
 import { decodeMarkedText } from './utils/html';
+import { isHttpUrl, markedLinkHref } from './utils/link-href';
 
 /**
  * Inline Markdown for single-line commit subjects in the graph (issue #133).
@@ -15,10 +16,6 @@ export type InlineNode =
   | { type: 'code'; text: string }
   | { type: 'link'; href: string; children: InlineNode[] }
   | { type: 'strong' | 'em' | 'del'; children: InlineNode[] };
-
-function isHttpUrl(href: string): boolean {
-  return /^https?:\/\//i.test(href);
-}
 
 function pushAll(out: InlineNode[], nodes: InlineNode[]): void {
   for (const node of nodes) {
@@ -60,8 +57,7 @@ function convert(tokens: Token[]): InlineNode[] {
       }
       case 'link': {
         const l = tok as Tokens.Link;
-        // `<https://...>` autolinks are the one form whose href marked escapes.
-        const href = l.raw.startsWith('<') ? decodeMarkedText(l.href) : l.href;
+        const href = markedLinkHref(l);
         const children = convert(l.tokens);
         if (isHttpUrl(href)) out.push({ type: 'link', href, children: children.length > 0 ? children : [{ type: 'text', text: href }] });
         else pushAll(out, children);

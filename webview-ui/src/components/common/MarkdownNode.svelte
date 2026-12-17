@@ -1,37 +1,12 @@
 <script lang="ts">
   import type { Token, Tokens } from 'marked';
   import LinkifiedText from './LinkifiedText.svelte';
-  import { getVsCodeApi } from '../../lib/vscode-api';
-  import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import ExternalLink from './ExternalLink.svelte';
+  import { markedLinkHref } from '../../lib/utils/link-href';
   import Self from './MarkdownNode.svelte';
   import { decodeMarkedText } from '../../lib/utils/html';
 
   const { tokens }: { tokens: Token[] } = $props();
-  const vscode = getVsCodeApi();
-
-  function open(e: MouseEvent, url: string) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!/^https?:\/\//i.test(url)) return;
-    vscode.postMessage({ type: 'openExternalUrl', payload: { url } });
-  }
-
-  // marked hands us whatever href the commit message contained, including
-  // `javascript:` and other non-http(s) schemes. open() blocks left-clicks,
-  // but the raw href still sat on the DOM where a middle-click / keyboard
-  // "open in new tab" could reach it. Blank those out so only http(s) links
-  // ever carry a real href.
-  function safeHref(href: string): string | undefined {
-    return /^https?:\/\//i.test(href) ? href : undefined;
-  }
-
-  // `<https://...>` autolinks are the one link form whose href marked also
-  // escapes (`&` -> `&amp;`), so the click would open the wrong URL. Regular
-  // `[text](url)` hrefs arrive unescaped and must be left as written.
-  function linkHref(l: Tokens.Link): string {
-    return l.raw.startsWith('<') ? decodeMarkedText(l.href) : l.href;
-  }
 </script>
 
 {#each tokens as tok}
@@ -102,11 +77,10 @@
     <br />
   {:else if tok.type === 'link'}
     {@const l = tok as Tokens.Link}
-    {@const href = linkHref(l)}
-    <a class="commit-link" href={safeHref(href)} use:tooltip={t('graph.openLink')} onclick={(e) => open(e, href)}><Self tokens={l.tokens} /></a>
+    <ExternalLink href={markedLinkHref(l)}><Self tokens={l.tokens} /></ExternalLink>
   {:else if tok.type === 'image'}
     {@const img = tok as Tokens.Image}
-    <a class="commit-link" href={safeHref(img.href)} use:tooltip={t('graph.openLink')} onclick={(e) => open(e, img.href)}>{img.text ? decodeMarkedText(img.text) : img.href}</a>
+    <ExternalLink href={img.href}>{img.text ? decodeMarkedText(img.text) : img.href}</ExternalLink>
   {:else if tok.type === 'text'}
     {@const txt = tok as Tokens.Text}
     {#if txt.tokens && txt.tokens.length > 0}

@@ -1,4 +1,5 @@
 import type { LinkRule } from './types';
+import { isHttpUrl } from '../../../src/utils/http-url';
 
 export type { LinkRule };
 
@@ -41,7 +42,7 @@ export function linkify(text: string, rules: LinkRule[]): Segment[] {
         continue;
       }
       const url = substitute(rule.url, m);
-      if (/^https?:\/\//i.test(url)) {
+      if (isHttpUrl(url)) {
         candidates.push({ start: m.index, end: m.index + m[0].length, url, ruleIndex });
       }
       if (candidates.length >= MAX_MATCHES * rules.length) break;
