@@ -153,7 +153,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 <p>
   <img src="resources/bisect.png" width="49%" />
-  <img src="resources/gitflow.png" width="49%" />
+  <img src="resources/gitflow.gif" width="49%" />
 </p>
 
 ![Reflog](resources/reflog.png)
