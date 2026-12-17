@@ -1,18 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { uiStore } from '../ui.svelte';
 
+// setup.ts resets the store; these tests start with the bottom panel closed.
 beforeEach(() => {
-  // Reset to defaults — singleton leaks between tests otherwise.
-  uiStore.selectedCommitHash = null;
-  uiStore.comparing = false;
-  uiStore.compareRef1 = null;
-  uiStore.compareRef2 = null;
   uiStore.showBottomPanel = false;
-  uiStore.errorMessage = null;
-  uiStore.viewMode = 'graph';
-  uiStore.selectedCommitHashes = [];
-  uiStore.anchorHash = null;
-  uiStore.multiSelectArmed = false;
 });
 
 describe('uiStore jump origin', () => {

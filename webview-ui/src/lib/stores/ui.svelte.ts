@@ -1,5 +1,6 @@
 import type { InteractiveRebaseMode, GraphStyle, RepoInfo, TreeIndentGuides } from '../types';
 import type { Operating } from '../operating';
+import { resetToFresh } from './reset-store';
 
 export const BOTTOM_PANEL_DEFAULT_RATIO = 0.5;
 export const BOTTOM_PANEL_MIN_RATIO = 0.2;
@@ -215,6 +216,12 @@ class UiStore {
         this.errorTimer = null;
       }, 8000);
     }
+  }
+
+  /** Back to a new store's state, for test isolation only. */
+  reset(): void {
+    this.setError(null);
+    resetToFresh(this, new UiStore());
   }
 }
 

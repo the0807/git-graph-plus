@@ -1,14 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { openHostModal } from '../host-modal';
 import { modalStore } from '../stores/modals.svelte';
 import { branchStore } from '../stores/branches.svelte';
-
-beforeEach(() => {
-  modalStore.deleteBranch = { show: false, name: '' };
-  modalStore.merge = { show: false, source: '', target: '' };
-  modalStore.stashApply = { show: false, index: 0, message: '', drop: false };
-  modalStore.deleteRemoteBranch = { show: false, remote: '', name: '' };
-});
 
 describe('openHostModal', () => {
   it('opens the named modal with its fields', () => {

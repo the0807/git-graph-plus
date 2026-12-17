@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { buildCommitFileMenu, type CommitFileMenuContext } from '../file-menu';
 import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
@@ -26,13 +26,6 @@ function ctx(over: Partial<CommitFileMenuContext> = {}): CommitFileMenuContext {
 const labels = menuLabels;
 const click = (items: MenuItem[], label: string) => menuAction(items, label).action();
 const posted = () => globalThis.__postedMessages.map(m => m.data);
-
-beforeEach(() => {
-  uiStore.comparing = false;
-  uiStore.compareRef1 = '';
-  uiStore.compareRef2 = '';
-  modalStore.closeStashRestore();
-});
 
 describe('buildCommitFileMenu', () => {
   it('offers open, diff, patch and path items for a committed file', () => {

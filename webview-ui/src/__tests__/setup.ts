@@ -54,11 +54,27 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'func
 // Each test gets a fresh outbox so assertions don't see leftovers from a
 // previous file's setup. Use `globalThis` rather than module-scope so the
 // helper survives the cross-file boundary vitest puts between tests.
+// The stores are module singletons shared by every test in a file, so each
+// test starts from their defaults instead of resetting fields by hand.
 import { beforeEach } from 'vitest';
 import { uiPrefs } from '../lib/stores/uiPrefs.svelte';
+import { uiStore } from '../lib/stores/ui.svelte';
+import { branchStore } from '../lib/stores/branches.svelte';
+import { commitStore } from '../lib/stores/commits.svelte';
+import { modalStore } from '../lib/stores/modals.svelte';
+import { defaultsStore } from '../lib/stores/defaults.svelte';
+import { fileIconStore } from '../lib/stores/fileIcons.svelte';
+import { dateFormatStore } from '../lib/stores/date-format.svelte';
 beforeEach(() => {
   globalThis.__postedMessages = [];
   uiPrefs.reset();
+  uiStore.reset();
+  branchStore.reset();
+  commitStore.reset();
+  modalStore.closeAll();
+  defaultsStore.set(undefined);
+  fileIconStore.set(null, 'dark');
+  dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });
 });
 
 export {};

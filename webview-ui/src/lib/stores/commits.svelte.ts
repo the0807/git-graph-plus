@@ -2,6 +2,7 @@ import type { Commit, CommitGraphData, GraphPathData, GraphLinkData, GraphDotDat
 import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { getVsCodeApi } from '../vscode-api';
 import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
+import { resetToFresh } from './reset-store';
 
 class CommitStore {
   // $state.raw: these arrays hold the whole loaded log (often tens of thousands
@@ -136,6 +137,11 @@ class CommitStore {
   /** Hash of the loaded commit currently at HEAD. */
   get headHash(): string | null {
     return this._headHash;
+  }
+
+  /** Back to a new store's state, for test isolation only. */
+  reset(): void {
+    resetToFresh(this, new CommitStore());
   }
 }
 

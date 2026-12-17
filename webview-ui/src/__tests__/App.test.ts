@@ -6,8 +6,7 @@ import { tick } from 'svelte';
 import { i18n } from '../lib/i18n/index.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
-import { uiStore, BOTTOM_PANEL_DEFAULT_RATIO } from '../lib/stores/ui.svelte';
-import { defaultsStore } from '../lib/stores/defaults.svelte';
+import { uiStore } from '../lib/stores/ui.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
@@ -17,35 +16,10 @@ function postMsg(type: string, payload?: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
 }
 
+// setup.ts resets every store to its defaults; App's tests start with
+// auto-loading off so a render doesn't ask for more history by itself.
 function resetStores() {
-  commitStore.commits = [];
-  commitStore.loading = false;
-  commitStore.notGitRepo = false;
-  branchStore.branches = [];
-  branchStore.tags = [];
-  branchStore.remotes = [];
-  branchStore.stashes = [];
-  branchStore.worktrees = [];
-  branchStore.head = { detached: false, hash: '' };
-  uiStore.viewMode = 'graph';
-  uiStore.selectedCommitHash = null;
-  uiStore.pinnedHash = null;
-  uiStore.detailsTabRequest = null;
-  uiStore.comparing = false;
-  uiStore.commitDetailFullscreen = false;
-  uiStore.showBottomPanel = true;
-  uiStore.bottomPanelRatio = BOTTOM_PANEL_DEFAULT_RATIO;
-  uiStore.commitFileSelected = false;
-  uiStore.repos = [];
-  uiStore.activeRepo = '';
-  uiStore.operating = null;
-  uiStore.badgeBarWidth = 4;
-  uiStore.graphStyle = 'rounded';
   uiStore.autoLoadHistory = false;
-  uiStore.setError(null);
-  // modalStore is a singleton across tests; one stuck open modal will render
-  // through every subsequent App mount and break unrelated assertions.
-  modalStore.closeAll();
 }
 
 beforeEach(() => {
@@ -180,7 +154,6 @@ describe('App — message handling', () => {
       expect(dateFormatStore.pattern).toBe('YYYY/MM/DD');
       expect(dateFormatStore.locale).toBe('en-CA');
     });
-    dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });
   });
 
   it('setGraphStyle updates uiStore.graphStyle', async () => {
@@ -1217,7 +1190,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('CreateTagModal — onCreate posts one createTag carrying the push, so the host pushes after creating', async () => {
     commonBranchState();
-    defaultsStore.current.createTag = { push: true };
     render(App);
     modalStore.openCreateTag('HEAD');
     await waitUntil(() => document.querySelector('.modal input.modal-input'));
@@ -1228,7 +1200,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload?: { push?: boolean } });
     expect(sent.find(m => m.type === 'createTag')?.payload?.push).toBe(true);
     expect(sent.some(m => m.type === 'pushTag')).toBe(false);
-    defaultsStore.current.createTag = { push: true };
   });
 
   it('StashSaveModal — onSave posts stashSave', async () => {
@@ -1982,7 +1953,6 @@ describe('App — setFileIconTheme', () => {
     postMsg('setFileIconTheme', { theme, kind: 'light' });
     await waitFor(() => expect(fileIconStore.theme).toEqual(theme));
     expect(fileIconStore.kind).toBe('light');
-    fileIconStore.set(null, 'dark');
   });
 });
 
@@ -1992,8 +1962,6 @@ describe('App — setTreeSettings', () => {
     postMsg('setTreeSettings', { indent: 14, renderIndentGuides: 'always' });
     await waitFor(() => expect(uiStore.treeIndent).toBe(14));
     expect(uiStore.treeIndentGuides).toBe('always');
-    uiStore.treeIndent = 8;
-    uiStore.treeIndentGuides = 'onHover';
   });
 });
 

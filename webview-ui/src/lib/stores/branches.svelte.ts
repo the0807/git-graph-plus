@@ -1,5 +1,6 @@
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
 import { t } from '../i18n/index.svelte';
+import { resetToFresh } from './reset-store';
 
 const UNKNOWN_HEAD: HeadInfo = { detached: false, hash: '' };
 
@@ -55,6 +56,11 @@ class BranchStore {
     this.remotes = data.remotes;
     this.stashes = data.stashes;
     this.worktrees = data.worktrees;
+  }
+
+  /** Back to a new store's state, for test isolation only. */
+  reset(): void {
+    resetToFresh(this, new BranchStore());
   }
 }
 

@@ -38,11 +38,6 @@ const click = (items: MenuItem[], label: string) => menuAction(items, label).act
 
 beforeEach(() => {
   commitStore.commits = [C3, C2, C1, C0];
-  branchStore.branches = [];
-  uiStore.selectedCommitHashes = [];
-  uiStore.showBottomPanel = true;
-  modalStore.closeStashSave();
-  modalStore.closeAmend();
 });
 
 describe('buildMultiSelectMenu', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { buildCommitMenuGroups, type CommitMenuContext } from '../commit-menu';
 import { branchStore } from '../stores/branches.svelte';
 import { uiStore } from '../stores/ui.svelte';
@@ -35,12 +35,6 @@ const item = (c: Commit, x: CommitMenuContext, label: string) => {
 };
 
 describe('buildCommitMenuGroups', () => {
-  beforeEach(() => {
-    branchStore.remotes = [];
-    uiStore.multiSelectArmed = false;
-    uiStore.pinnedHash = null;
-  });
-
   it('offers cherry-pick and rebase for a commit off the current branch, but not revert or reset-only items', () => {
     const l = labels(commit(), ctx());
     expect(l).toContain('Cherry-pick');

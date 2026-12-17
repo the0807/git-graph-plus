@@ -1,11 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-
-const postMessage = vi.fn();
-vi.mock('../../vscode-api', () => ({
-  getVsCodeApi: () => ({ postMessage }),
-}));
+import { describe, it, expect, beforeEach } from 'vitest';
 
 import { modalStore } from '../modals.svelte';
+
+const posted = () => globalThis.__postedMessages.map(m => m.data);
 
 // modalStore is a singleton, so each test must close everything before it
 // touches state — otherwise leakage between tests masks bugs.
@@ -219,13 +216,12 @@ describe('modalStore.closeForSource', () => {
 
 describe('modalStore.runDrag', () => {
   beforeEach(() => {
-    postMessage.mockClear();
     modalStore.closeDragAction();
   });
 
   it('posts a dragRebase message immediately when tree is clean', () => {
     modalStore.runDrag('rebase', 'feat', 'main', false);
-    expect(postMessage).toHaveBeenCalledWith(
+    expect(posted()).toContainEqual(
       expect.objectContaining({ type: 'dragRebase', payload: expect.objectContaining({ source: 'feat', target: 'main' }) }),
     );
     expect(modalStore.dragAction).toBeNull();
@@ -233,14 +229,14 @@ describe('modalStore.runDrag', () => {
 
   it('posts a dragMerge message immediately when tree is clean', () => {
     modalStore.runDrag('merge', 'feat', 'main', false);
-    expect(postMessage).toHaveBeenCalledWith(
+    expect(posted()).toContainEqual(
       expect.objectContaining({ type: 'dragMerge', payload: expect.objectContaining({ source: 'feat', target: 'main' }) }),
     );
   });
 
   it('defers to dragAction (DirtyActionModal) when tree is dirty', () => {
     modalStore.runDrag('rebase', 'feat', 'main', true);
-    expect(postMessage).not.toHaveBeenCalled();
+    expect(posted()).toEqual([]);
     expect(modalStore.dragAction).toEqual({ op: 'rebase', source: 'feat', target: 'main' });
     expect(modalStore.anyOpen).toBe(true);
   });
