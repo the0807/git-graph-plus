@@ -36,9 +36,9 @@ describe('ManageRemotesModal', () => {
     expect(container.querySelector('.remote-empty')).not.toBeNull();
   });
 
-  it('adds a remote with trimmed values and clears the form', async () => {
+  it('adds a remote with trimmed values, and clears the form once the remote is there', async () => {
     const onAdd = vi.fn();
-    const { container } = render(ManageRemotesModal, props({ onAdd }));
+    const { container, rerender } = render(ManageRemotesModal, props({ onAdd }));
     const { name, url } = addInputs(container);
     const primary = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(primary.disabled).toBe(true);
@@ -47,6 +47,9 @@ describe('ManageRemotesModal', () => {
     expect(primary.disabled).toBe(false);
     await fireEvent.click(primary);
     expect(onAdd).toHaveBeenCalledWith('bitbucket', 'https://bitbucket.org/a/b.git');
+    // Until git has added it, a failure must not lose what was typed.
+    expect(name.value).toBe(' bitbucket ');
+    await rerender(props({ onAdd, remotes: [...remotes, { name: 'bitbucket', fetchUrl: 'x', pushUrl: 'x' }] }));
     expect(name.value).toBe('');
     expect(url.value).toBe('');
   });

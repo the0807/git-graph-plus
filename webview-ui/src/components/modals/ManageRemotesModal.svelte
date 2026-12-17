@@ -30,12 +30,23 @@
   const nameError = $derived(newRemoteNameError(newName, remotes));
   const canAdd = $derived(!!trimmedName && !!newUrl.trim() && !nameError);
 
+  // The remote being added: the form clears once it shows up in `remotes`,
+  // so a failed add (a bad URL, git refusing the name) keeps what was typed.
+  let pendingAdd = $state<string | null>(null);
+
   function add() {
     if (!canAdd) return;
+    pendingAdd = trimmedName;
     onAdd(trimmedName, newUrl.trim());
-    newName = '';
-    newUrl = '';
   }
+
+  $effect(() => {
+    if (pendingAdd && remotes.some(r => r.name === pendingAdd)) {
+      pendingAdd = null;
+      newName = '';
+      newUrl = '';
+    }
+  });
 
   function startEdit(remote: RemoteInfo) {
     confirmRemove = null;
