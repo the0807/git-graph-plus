@@ -22,6 +22,7 @@ import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { resolveGitDirs } from '../git/git-dirs';
+import { withRepo } from '../utils/repo-list';
 import { LfsCache } from './lfs-cache';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
@@ -436,9 +437,7 @@ export class MainPanel {
     // (e.g. it sits deeper than discovery scans). Add the active repo so the
     // webview can resolve its header/dropdown entry instead of falling back to
     // the first repo while the graph already shows the new one. See issue #96.
-    if (!this.cachedRepos.some(r => samePath(r.path, this.repoPath))) {
-      this.cachedRepos = [...this.cachedRepos, { path: this.repoPath, name: path.basename(this.repoPath), type: 'root' }];
-    }
+    this.cachedRepos = withRepo(this.cachedRepos, this.repoPath);
 
     this.post({
       type: 'repoList',

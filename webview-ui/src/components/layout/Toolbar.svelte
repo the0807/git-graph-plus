@@ -16,7 +16,8 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
-  import { samePath, lastSegment } from '../../../../src/utils/path';
+  import { samePath } from '../../../../src/utils/path';
+  import { repoEntry } from '../../../../src/utils/repo-list';
   import type { FlowStatus, FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
@@ -144,12 +145,7 @@
   // active path directly in that case: falling back to `repos[0]` would keep
   // showing the previously active (main) repo while the graph already switched.
   // See issue #96.
-  let activeRepoInfo = $derived(
-    uiStore.repos.find(r => samePath(r.path, uiStore.activeRepo))
-      ?? (uiStore.activeRepo
-        ? { path: uiStore.activeRepo, name: lastSegment(uiStore.activeRepo), type: 'root' as const }
-        : uiStore.repos[0]),
-  );
+  let activeRepoInfo = $derived(uiStore.activeRepo ? repoEntry(uiStore.repos, uiStore.activeRepo) : uiStore.repos[0]);
 
   const currentBranchName = $derived(branchStore.currentBranch?.name ?? null);
   // Detached HEAD (also while rebasing or bisecting): there is no branch name
