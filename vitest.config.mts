@@ -34,7 +34,6 @@ export default defineConfig({
         // are exercised manually in the running extension; not worth shimming
         // for unit tests.
         'webview-ui/src/main.ts',
-        'webview-ui/src/vite-env.d.ts',
         'webview-ui/src/components/graph/**',
         'webview-ui/src/lib/utils/highlighter.ts',
       ],

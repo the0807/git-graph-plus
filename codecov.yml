@@ -35,16 +35,16 @@ comment:
   require_changes: true           # No comment when coverage hasn't moved
 
 # Mirror vitest.config.mts's coverage.exclude so Codecov's numbers
-# match what `vitest run --coverage` prints locally.
+# match what `vitest run --coverage` prints locally. Keep the two in step.
 ignore:
-  - "src/**/__tests__/**"
+  - "**/__tests__/**"
+  - "**/*.test.ts"
   - "src/**/types.ts"
   - "src/extension.ts"
   - "src/panels/**"
-  - "src/views/**"
-  - "src/services/file-watcher.ts"
-  - "src/services/git-content-provider.ts"
-  - "src/utils/**"
-  - "src/git/vscode-git-bridge.ts"
-  - "webview-ui/**"
+  - "src/utils/message-bus.ts"
+  - "src/services/vscode-git-bridge.ts"
+  - "webview-ui/src/main.ts"
+  - "webview-ui/src/components/graph/**"
+  - "webview-ui/src/lib/utils/highlighter.ts"
   - "test-repo/**"
