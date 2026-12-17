@@ -456,6 +456,10 @@
     cursor: default;
     user-select: none;
     transition: background 0.08s;
+    /* Load more keeps every entry in the DOM: rows off screen skip layout and
+       paint, sized by their fixed height meanwhile. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 28px;
   }
 
   .reflog-row:hover { background: var(--bg-hover); }
