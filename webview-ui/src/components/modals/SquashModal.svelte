@@ -72,7 +72,7 @@
     <label class="modal-field-label" for="squash-message">{t('squash.message')}</label>
     <textarea
       id="squash-message"
-      class="modal-input squash-textarea"
+      class="modal-input modal-message"
       rows="8"
       bind:value={editedMessage}
     ></textarea>
@@ -97,13 +97,6 @@
 </Modal>
 
 <style>
-  .squash-textarea {
-    width: 100%;
-    min-height: 9em;
-    resize: vertical;
-    font-family: var(--vscode-editor-font-family, monospace);
-    overflow-y: auto;
-  }
 
   .squash-status {
     display: flex;

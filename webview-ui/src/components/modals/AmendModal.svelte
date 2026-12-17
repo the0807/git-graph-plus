@@ -68,7 +68,7 @@
     <label class="modal-field-label" for="amend-message">{t('amend.message')}</label>
     <textarea
       id="amend-message"
-      class="modal-input amend-textarea"
+      class="modal-input modal-message amend-textarea"
       rows="8"
       bind:value={editedMessage}
       readonly={keepMessage}
@@ -136,17 +136,10 @@
 </Modal>
 
 <style>
-  .amend-textarea {
-    width: 100%;
-    min-height: 9em;
-    resize: vertical;
-    font-family: var(--vscode-editor-font-family, monospace);
-    /* Keep the message scrollable so a long kept message can be read; a
-       disabled textarea would block wheel/scrollbar interaction. */
-    overflow-y: auto;
-  }
 
-  /* "Keep message" mode: not editable, but still readable and scrollable. */
+  /* "Keep message" mode: not editable, but still readable and scrollable
+     (readonly, not disabled: a disabled textarea would block the wheel and
+     scrollbar, so a long kept message couldn't be read). */
   .amend-textarea:read-only {
     cursor: default;
     opacity: 0.85;

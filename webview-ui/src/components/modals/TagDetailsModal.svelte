@@ -19,7 +19,7 @@
   {#if message}
     <div class="modal-form-group">
       <label class="modal-field-label" for="tag-details-message">{t('createTag.message')}</label>
-      <textarea id="tag-details-message" class="modal-input tag-details-message" readonly rows="6">{message}</textarea>
+      <textarea id="tag-details-message" class="modal-input modal-message tag-details-message" readonly rows="6">{message}</textarea>
     </div>
   {/if}
   <div class="form-actions">
@@ -30,8 +30,6 @@
 <style>
   /* Read-only: styled like the read-only message box in AmendModal. */
   .tag-details-message {
-    resize: vertical;
-    font-family: var(--vscode-editor-font-family, monospace);
     cursor: default;
     opacity: 0.85;
   }

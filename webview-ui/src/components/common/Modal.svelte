@@ -339,6 +339,13 @@
   :global(.modal-input:focus) {
     border-color: var(--vscode-focusBorder, #007fd4);
   }
+  /* A commit/tag message box: monospace like git's own editor. */
+  :global(.modal-message) {
+    min-height: 9em;
+    resize: vertical;
+    font-family: var(--vscode-editor-font-family, monospace);
+    overflow-y: auto;
+  }
   :global(.modal-textarea) {
     width: 100%;
     box-sizing: border-box;

@@ -87,7 +87,7 @@
   {#if showSquashMessage}
     <div class="modal-form-group">
       <label class="modal-field-label" for="merge-squash-message">{t('squash.message')}</label>
-      <textarea id="merge-squash-message" class="modal-input merge-squash-textarea" rows="8" bind:value={() => squashMessage ?? '', v => { squashMessage = v; }}></textarea>
+      <textarea id="merge-squash-message" class="modal-input modal-message" rows="8" bind:value={() => squashMessage ?? '', v => { squashMessage = v; }}></textarea>
     </div>
   {/if}
   <div class="modal-form-group">
@@ -115,13 +115,4 @@
   </div>
 </Modal>
 
-<style>
-  .merge-squash-textarea {
-    width: 100%;
-    min-height: 9em;
-    resize: vertical;
-    font-family: var(--vscode-editor-font-family, monospace);
-    overflow-y: auto;
-  }
-</style>
 

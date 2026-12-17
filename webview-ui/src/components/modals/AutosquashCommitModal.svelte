@@ -80,7 +80,7 @@
       <label class="modal-field-label" for="amend-fixup-message">{t('amend.message')}</label>
       <textarea
         id="amend-fixup-message"
-        class="modal-input amend-message"
+        class="modal-input modal-message"
         rows="8"
         bind:this={messageInput}
         bind:value={newMessage}
@@ -128,13 +128,6 @@
     word-break: break-word;
     cursor: default;
     opacity: 0.85;
-  }
-  .amend-message {
-    width: 100%;
-    min-height: 9em;
-    resize: vertical;
-    font-family: var(--vscode-editor-font-family, monospace);
-    overflow-y: auto;
   }
   .staged-status {
     display: flex;
