@@ -257,8 +257,8 @@ describe('GitService', () => {
         .rejects.toThrow('Invalid rebase action');
     });
 
-    it('log rejects options.branch starting with -', async () => {
-      await expect(service.log({ branch: '-foo' })).rejects.toThrow("must not start with '-'");
+    it('log rejects options.branches starting with -', async () => {
+      await expect(service.log({ branches: ['-foo'] })).rejects.toThrow("must not start with '-'");
     });
 
     it('diffCommits rejects ref1 starting with -', async () => {

@@ -146,31 +146,19 @@ export class GitLog {
       args.push(`--max-count=${options.limit}`);
     }
 
-    if (options?.skip) {
-      args.push(`--skip=${options.skip}`);
-    }
-
-    if (options?.branch) {
-      this.git.assertSafeRef(options.branch, 'log');
-      args.push(options.branch);
-    }
-
     // The uncommitted summary is independent of the walk, so start `git status`
     // now and let it run alongside the stash list and the log rather than after
-    // them. It never rejects (failures become a warning). Pages past the first
-    // don't show it.
-    const uncommittedRow = options?.skip ? Promise.resolve(null) : this.uncommittedRow();
+    // them. It never rejects (failures become a warning).
+    const uncommittedRow = this.uncommittedRow();
 
     // Include each stash's base commit as an extra rev-list start point so git
     // walks the stash's ancestry down to where it rejoins the main history.
     // Without this, a stash whose original branch was rebased or deleted has a
     // base commit that's unreachable from any branch/tag, so it floats orphaned
     // instead of attaching to the tree (#52). Restrict this to the unfiltered
-    // first page: with branch/remote filters or pagination the extra ancestry
-    // would leak commits outside the requested scope.
+    // log: with branch/remote filters the extra ancestry would leak commits
+    // outside the requested scope.
     const unfiltered =
-      !options?.skip &&
-      !options?.branch &&
       (!options?.branches || options.branches.length === 0) &&
       (!options?.remoteFilter || options.remoteFilter.length === 0);
 
@@ -210,10 +198,8 @@ export class GitLog {
 
     if (reflogTips.length > 0) markUnreachable(commits);
 
-    // The UNCOMMITTED summary row belongs only at the very top of the graph.
-    // Skip it on paginated (skip>0) pages, otherwise every page would prepend
-    // a duplicate row.
-    if (commits.length > 0 && !options?.skip) {
+    // The UNCOMMITTED summary row goes at the very top of the graph.
+    if (commits.length > 0) {
       const row = await uncommittedRow;
       if (row) commits.unshift(row);
     }

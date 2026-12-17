@@ -237,12 +237,9 @@ export interface WorktreeInfo {
 }
 
 export interface LogOptions {
-  branch?: string;
   /** Graph branch filter: these branch names are passed instead of the glob arguments. */
   branches?: string[];
   limit?: number;
-  all?: boolean;
-  skip?: number;
   sortOrder?: 'author-date' | 'date' | 'topological';
   remoteFilter?: string[]; // undefined = all; ['local'] = local only; ['origin'] = origin only; etc.
   /** When true (and the log is unfiltered), also walk from every commit in

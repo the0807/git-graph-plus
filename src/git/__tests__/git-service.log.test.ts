@@ -382,26 +382,6 @@ describe('GitService.log() arg construction', () => {
     expect(captured).toContain('--max-count=100');
   });
 
-  it('passes --skip when skip option is provided', async () => {
-    let captured: string[] = [];
-    mockExec(service, async (args) => {
-      if (args[0] === 'log' && !args.includes('--no-walk')) { captured = args; return ''; }
-      return '';
-    });
-    await service.log({ skip: 50 });
-    expect(captured).toContain('--skip=50');
-  });
-
-  it('passes branch positional arg when options.branch is set', async () => {
-    let captured: string[] = [];
-    mockExec(service, async (args) => {
-      if (args[0] === 'log' && !args.includes('--no-walk')) { captured = args; return ''; }
-      return '';
-    });
-    await service.log({ branch: 'feature/x' });
-    expect(captured).toContain('feature/x');
-  });
-
   it('rejects an unsafe branch in options.branches', async () => {
     mockExec(service, async () => '');
     await expect(service.log({ branches: ['--injected'] })).rejects.toThrow();

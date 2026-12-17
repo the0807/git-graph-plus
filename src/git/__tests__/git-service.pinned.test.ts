@@ -76,7 +76,7 @@ describe('GitService.logPinnedCommit', () => {
   it('uses the same --format string as log()', async () => {
     mockExec(service, async (args) => { calls.push(args); return ''; });
 
-    await service.log({ branch: 'main' });
+    await service.log({ branches: ['main'] });
     const normalFormat = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'))!
       .find(a => a.startsWith('--format='));
 
@@ -128,7 +128,7 @@ describe('GitService.logPinnedCommit', () => {
   it('log() and logPinnedCommit() never include %G? in --format', async () => {
     mockExec(service, async (args) => { calls.push(args); return ''; });
 
-    await service.log({ branch: 'main' });
+    await service.log({ branches: ['main'] });
     const normalFormat = lastLog()!.find(a => a.startsWith('--format='));
 
     await service.logPinnedCommit(HASH, 5);
