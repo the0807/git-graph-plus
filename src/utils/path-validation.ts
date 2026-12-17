@@ -2,8 +2,9 @@ import * as path from 'path';
 import { assertPlainArg } from '../git/arg-safety';
 
 /** Resolve a webview-supplied repo-relative path and assert it stays inside
- *  the repository root. Throws on traversal attempts (`../etc/passwd`) or
- *  absolute paths.
+ *  the repository root. Throws when it leaves the root, by traversal
+ *  (`../etc/passwd`) or as an absolute path elsewhere; an absolute path
+ *  inside the repository is accepted as is.
  *  Returns the absolute resolved path. */
 export function resolveRepoRelativePath(repoPath: string, rel: unknown, op: string): string {
   if (typeof rel !== 'string' || rel.length === 0) {

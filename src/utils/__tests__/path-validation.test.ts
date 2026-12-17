@@ -20,6 +20,11 @@ describe('resolveRepoRelativePath', () => {
     expect(resolveRepoRelativePath(repo, '..cache/a.txt', 'op')).toBe(path.join(repo, '..cache/a.txt'));
   });
 
+  it('accepts an absolute path inside the repo, which resolves to itself', () => {
+    const inside = path.join(repo, 'src', 'a.ts');
+    expect(resolveRepoRelativePath(repo, inside, 'op')).toBe(inside);
+  });
+
   it('rejects the repo\'s parent itself', () => {
     expect(() => resolveRepoRelativePath(repo, '..', 'op')).toThrow(/escapes repository/);
   });
