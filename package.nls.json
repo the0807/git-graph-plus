@@ -41,6 +41,8 @@
   "command.checkoutTag": "Checkout Tag",
   "command.showTagDetails": "Show Tag Details",
   "command.copyTagName": "Copy Tag Name",
+  "command.setUpstream": "Set Upstream",
+  "command.copyBranchName": "Copy Branch Name",
   "command.deleteRemoteBranch": "Delete Remote Branch",
   "view.branches": "Branches",
   "view.remotes": "Remotes",

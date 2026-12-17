@@ -18,6 +18,11 @@ describe('openHostModal', () => {
     expect(modalStore.deleteRemoteBranch).toEqual({ show: true, remote: 'origin', name: 'old' });
   });
 
+  it('opens set upstream with the branch\'s current upstream', () => {
+    openHostModal({ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' });
+    expect(modalStore.setUpstream).toEqual({ show: true, branchName: 'dev', currentUpstream: 'origin/dev' });
+  });
+
   it('opens stash pop as an apply that drops the stash', () => {
     openHostModal({ modal: 'stashPop', index: 2, message: 'wip' });
     expect(modalStore.stashApply).toEqual({ show: true, index: 2, message: 'wip', drop: true });

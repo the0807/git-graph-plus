@@ -41,6 +41,8 @@
   "command.checkoutTag": "태그 Checkout",
   "command.showTagDetails": "태그 상세 보기",
   "command.copyTagName": "태그 이름 복사",
+  "command.setUpstream": "Upstream 설정",
+  "command.copyBranchName": "브랜치 이름 복사",
   "command.deleteRemoteBranch": "리모트 브랜치 삭제",
   "view.branches": "브랜치",
   "view.remotes": "리모트",

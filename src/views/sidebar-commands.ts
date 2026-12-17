@@ -155,6 +155,17 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'tagDetails', tagName });
       }
     }),
+    vscode.commands.registerCommand('gitGraphPlus.setUpstream', (branchItem: BranchArg) => {
+      const branch = branchItem?.branch;
+      if (branch?.name) {
+        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'setUpstream', branchName: branch.name, upstream: branch.upstream });
+      }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.copyBranchName', async (branchItem: BranchArg) => {
+      // A remote branch's name includes its remote (origin/feat), as in the graph.
+      const name = branchItem?.branch?.name;
+      if (name) await copyToClipboard(name);
+    }),
     vscode.commands.registerCommand('gitGraphPlus.copyTagName', async (tagItem: TagArg) => {
       const tagName = tagItem?.tag?.name;
       if (tagName) await copyToClipboard(tagName);
@@ -198,9 +209,11 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       const { index } = stash;
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashBranch', index, message: stash.message || `stash@{${index}}` });
     }),
-    vscode.commands.registerCommand('gitGraphPlus.addWorktree', async () => {
+    vscode.commands.registerCommand('gitGraphPlus.addWorktree', async (branchItem: BranchArg) => {
+      // From a branch's menu the new worktree starts on that branch.
+      const startPoint = branchItem?.branch?.name;
       const defaultPath = await resolveDefaultWorktreePath(git(), deps.repoPath());
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'addWorktree', defaultPath });
+      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'addWorktree', defaultPath, ...(startPoint ? { startPoint } : {}) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'manageRemotes' });

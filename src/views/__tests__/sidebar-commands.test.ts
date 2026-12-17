@@ -146,6 +146,11 @@ describe('sidebar commands that open a modal', () => {
     ['gitGraphPlus.mergeBranch', { tag: { name: 'v1' } }, { modal: 'mergeBranch', branchName: 'v1' }],
     ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, { modal: 'pushTag', tagName: 'v1' }],
     ['gitGraphPlus.showTagDetails', { tag: { name: 'v1' } }, { modal: 'tagDetails', tagName: 'v1' }],
+    ['gitGraphPlus.mergeBranch', { branch: remoteBranch }, { modal: 'mergeBranch', branchName: 'origin/feat/x' }],
+    ['gitGraphPlus.setUpstream', { branch: { name: 'dev', upstream: 'origin/dev' } },
+      { modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }],
+    ['gitGraphPlus.removeWorktree', { branch: { name: 'dev' }, worktree: { path: '/wt', branch: 'dev' } },
+      { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
     ['gitGraphPlus.deleteBranch', { branch: { name: 'dev' } }, { modal: 'deleteBranch', branchName: 'dev' }],
     ['gitGraphPlus.renameBranch', { branch: { name: 'dev' } }, { modal: 'renameBranch', branchName: 'dev' }],
     ['gitGraphPlus.deleteTag', { tag: { name: 'v1' } }, { modal: 'deleteTag', tagName: 'v1' }],
@@ -165,7 +170,7 @@ describe('sidebar commands that open a modal', () => {
     'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
     'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
     'gitGraphPlus.removeWorktree', 'gitGraphPlus.checkoutRemoteBranchExplicit',
-    'gitGraphPlus.deleteRemoteBranchExplicit', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails',
+    'gitGraphPlus.deleteRemoteBranchExplicit', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
   ])('%s does nothing without a sidebar item (command palette)', async (id) => {
     await run(id, undefined);
     expect(H.showModalWithPanel).not.toHaveBeenCalled();
@@ -182,6 +187,11 @@ describe('sidebar commands that open a modal', () => {
     await run('gitGraphPlus.addWorktree');
     expect(H.resolveDefaultWorktreePath).toHaveBeenCalledWith(git, '/repo');
     expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'addWorktree', defaultPath: '/repo-wt' });
+  });
+
+  it('starts the new worktree on the branch it was opened from', async () => {
+    await run('gitGraphPlus.addWorktree', { branch: { name: 'dev' } });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'addWorktree', defaultPath: '/repo-wt', startPoint: 'dev' });
   });
 });
 
@@ -206,6 +216,14 @@ describe('sidebar commands that run git directly', () => {
     ran();
     expect(refreshSidebar).toHaveBeenCalled();
     expect(postRefresh).toHaveBeenCalled();
+  });
+
+  it('copyBranchName copies a branch name, a remote one with its remote', async () => {
+    await run('gitGraphPlus.copyBranchName', undefined);
+    expect(H.writeText).not.toHaveBeenCalled();
+    await run('gitGraphPlus.copyBranchName', { branch: { name: 'origin/feat', remote: 'origin' } });
+    expect(H.writeText).toHaveBeenCalledWith('origin/feat');
+    expect(H.showInformationMessage).toHaveBeenCalledWith('Copied to clipboard');
   });
 
   it('copyTagName copies the name and confirms, and does nothing without a tag item', async () => {

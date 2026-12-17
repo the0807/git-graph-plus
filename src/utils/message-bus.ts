@@ -222,6 +222,7 @@ export type ShowModalPayload =
   | { modal: 'stashBranch'; index: number; message: string }
   | { modal: 'stashPop'; index: number; message: string }
   | { modal: 'renameBranch'; branchName: string }
+  | { modal: 'setUpstream'; branchName: string; upstream?: string }
   | { modal: 'mergeBranch'; branchName: string }
   | { modal: 'createBranch' }
   | { modal: 'createTag' }

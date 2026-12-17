@@ -82,6 +82,22 @@ describe('BranchesViewProvider', () => {
     expect(themeId(folder)).toBe('folder');
   });
 
+  it('tells a branch checked out in a linked worktree apart, for its Remove Worktree item', async () => {
+    const wt = (b: string, isMain: boolean) => ({ path: `/${b}`, hash: 'h', branch: b, detached: false, locked: false, prunable: false, isMain });
+    const svc = mockSvc({
+      branches: [branch('main', { current: true }), branch('feat'), branch('dev')],
+      worktreeList: [wt('main', true), wt('feat', false)],
+    });
+    const p = new BranchesViewProvider(svc);
+    p.refresh();
+    await (p as unknown as { pending: Promise<void> }).pending;
+    const items = await p.getChildren();
+    const byName = (n: string) => items.find(i => i.label === n) as { contextValue?: string; worktree?: { path: string } };
+    expect(byName('main').contextValue).toBe('branch-current');
+    expect(byName('feat')).toMatchObject({ contextValue: 'branch-worktree', worktree: { path: '/feat' } });
+    expect(byName('dev').contextValue).toBe('branch');
+  });
+
   it('marks the current branch and renders ahead/behind badges', async () => {
     const svc = mockSvc({ branches: [branch('main', { current: true, ahead: 2, behind: 1, upstream: 'origin/main' })] });
     const p = new BranchesViewProvider(svc);
