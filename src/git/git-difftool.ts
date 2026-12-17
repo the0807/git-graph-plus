@@ -4,6 +4,7 @@ import { spawn } from 'child_process';
 import { getGitBinaryPath } from './git-binary';
 import { GitError } from './git-error';
 import { gitArgs } from './git-process';
+import { logWarning } from '../utils/log';
 
 /** The git access GitDifftool needs, provided by GitService. */
 export interface DifftoolGitHost {
@@ -11,7 +12,6 @@ export interface DifftoolGitHost {
   exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
-  warn(what: string, err?: unknown): void;
   /** A commit's first parent, or the empty tree for a root commit. */
   resolveDiffBaseRef(hash: string): Promise<string>;
   /** The environment a git process runs with. */
@@ -69,10 +69,11 @@ export class GitDifftool {
     });
 
     // Nothing awaits the tool after launch, but a non-zero exit (e.g. the
-    // configured tool isn't installed) is worth a log line. The listener does
-    // not keep the event loop alive once the child is unref'd.
+    // configured tool isn't installed) is worth a log line. Only a log line:
+    // the panel's warning says the graph may be incomplete, which this isn't.
+    // The listener does not keep the event loop alive once the child is unref'd.
     proc.once('exit', (code: number | null) => {
-      if (code) this.git.warn(`external difftool exited with code ${code}`);
+      if (code) logWarning(`external difftool exited with code ${code}`);
     });
     proc.unref();
     return true;

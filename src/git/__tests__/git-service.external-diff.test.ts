@@ -10,6 +10,8 @@ import { GitService, GitError } from '../git-service';
 // first-parent / empty-tree base resolution, and the non-blocking contract.
 import * as childProcess from 'child_process';
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
+const logged = vi.hoisted(() => [] as string[]);
+vi.mock('../../utils/log', () => ({ logWarning: (m: string) => { logged.push(m); } }));
 
 function fakeProc() {
   const proc = new EventEmitter() as EventEmitter & {
@@ -125,14 +127,16 @@ describe('GitService.openExternalDiff', () => {
     ]);
   });
 
-  it('warns when the difftool exits non-zero after launch', async () => {
+  it('logs a difftool that exits non-zero after launch, without the panel warning', async () => {
     mockExec({ 'diff.tool': 'bc' });
     const warnings: string[] = [];
     service.setWarningHandler((m) => warnings.push(m));
+    logged.length = 0;
 
     await service.openExternalDiff('abc123', 'file.bin');
     proc.emit('exit', 1);
-    expect(warnings).toEqual(['external difftool exited with code 1']);
+    expect(logged).toEqual(['external difftool exited with code 1']);
+    expect(warnings).toEqual([]);
   });
 
   it('stays quiet when the difftool exits cleanly', async () => {
