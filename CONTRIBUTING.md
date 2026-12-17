@@ -63,7 +63,7 @@ Backend tests run against the real `git` CLI. The Git Flow integration tests are
   - `l10n/bundle.l10n*.json` for extension-host strings (`vscode.l10n.t()`)
   - `webview-ui/src/lib/i18n/{en,ko,zh}.ts` for webview strings
 
-  Git terms (commit, branch, merge, rebase, push, pull, fetch, ...) stay untranslated. If you can't write one of the languages, add the English text there and mention it in the pull request.
+  Git terms (commit, merge, rebase, push, pull, fetch, stash, ...) stay untranslated; plain nouns such as branch, tag and remote are translated. If you can't write one of the languages, add the English text there and mention it in the pull request.
 
 ## Commit messages
 
