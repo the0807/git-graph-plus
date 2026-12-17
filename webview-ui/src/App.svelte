@@ -306,7 +306,9 @@
   });
 
   function handleGlobalKeydown(e: KeyboardEvent) {
-    const ctrl = e.ctrlKey || e.metaKey;
+    // An open modal owns the keyboard: Ctrl+F would move focus behind it,
+    // Ctrl+1/2/3 would switch the view under it.
+    const ctrl = (e.ctrlKey || e.metaKey) && !e.defaultPrevented && !modalStore.anyOpen;
 
     if (ctrl && isShortcutKey(e, '1')) { e.preventDefault(); uiStore.viewMode = 'graph'; }
     if (ctrl && isShortcutKey(e, '2')) { e.preventDefault(); uiStore.viewMode = 'log'; }

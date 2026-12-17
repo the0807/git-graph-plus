@@ -385,6 +385,22 @@ describe('App — keyboard shortcuts', () => {
     expect(types).toContain('getBranches');
   });
 
+  it('Ctrl shortcuts do nothing while a modal is open', async () => {
+    render(App);
+    uiStore.viewMode = 'graph';
+    modalStore.openDeleteBranch('feat');
+    try {
+      globalThis.__postedMessages = [];
+      await fireEvent.keyDown(window, { key: '2', ctrlKey: true });
+      await fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
+      expect(uiStore.viewMode).toBe('graph');
+      const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
+      expect(types).not.toContain('getLog');
+    } finally {
+      modalStore.closeAll();
+    }
+  });
+
   it('Escape clears commit selection when no modal is open and panel is visible', async () => {
     uiStore.selectedCommitHash = 'h1';
     uiStore.showBottomPanel = true;
