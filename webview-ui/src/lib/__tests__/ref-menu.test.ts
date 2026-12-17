@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildRefMenuItems, type RefMenuContext } from '../ref-menu';
 import { branchStore } from '../stores/branches.svelte';
 import { modalStore } from '../stores/modals.svelte';
+import { getVsCodeApi } from '../vscode-api';
 import type { Commit, Ref, WorktreeInfo } from '../types';
 
 const commit = { hash: 'c1' } as Commit;
@@ -84,6 +85,20 @@ describe('buildRefMenuItems', () => {
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     stash.children!.find(i => i.label === 'Pop (Apply & Drop)')!.action();
     expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
+  });
+
+  it('asks before dropping a stash instead of dropping it at once', () => {
+    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    const post = vi.spyOn(getVsCodeApi(), 'postMessage');
+    const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
+    stash.children!.find(i => i.label === 'Drop')!.action();
+    expect(modalStore.stashDrop).toEqual({ show: true, index: 2, message: 'wip' });
+    expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'stashDrop' }));
+    post.mockRestore();
+  });
+
+  it('offers no stash menu for a name without an index', () => {
+    expect(buildRefMenuItems(commit, [{ type: 'stash', name: 'stash' }], ctx())).toEqual([]);
   });
 
   it('opens Create Branch from Stash with the stash\'s message', () => {

@@ -132,8 +132,12 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
   };
 }
 
-function stashMenu(commit: Commit, name: string): MenuItem {
-  const index = parseInt(name.match(/\{(\d+)\}/)?.[1] ?? '0', 10);
+/** The stash's submenu, or null for a name that isn't `stash@{N}`: guessing
+ *  an index there could act on another stash. */
+function stashMenu(commit: Commit, name: string): MenuItem | null {
+  const match = name.match(/\{(\d+)\}/);
+  if (!match) return null;
+  const index = parseInt(match[1], 10);
   const entry = branchStore.stashes.find(s => s.index === index);
   const vscode = getVsCodeApi();
   return {
@@ -152,7 +156,8 @@ function stashMenu(commit: Commit, name: string): MenuItem {
       MENU_SEPARATOR,
       {
         label: t('sidebar.drop'),
-        action: () => vscode.postMessage({ type: 'stashDrop', payload: { index } }),
+        // Confirmed in a modal, as from the sidebar: a dropped stash is gone.
+        action: () => modalStore.openStashDrop(index, entry?.message || name),
         danger: true,
       },
     ],
@@ -172,7 +177,8 @@ export function buildRefMenuItems(commit: Commit, refs: readonly Ref[], ctx: Ref
     } else if (ref.type === 'tag') {
       items.push(tagMenu(ref.name, ctx));
     } else if (ref.type === 'stash') {
-      items.push(stashMenu(commit, ref.name));
+      const menu = stashMenu(commit, ref.name);
+      if (menu) items.push(menu);
     }
   }
   return items;
