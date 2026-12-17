@@ -92,3 +92,29 @@ describe('buildRefMenuItems', () => {
     expect(modalStore.stashBranch).toEqual({ show: true, index: 2, message: 'wip' });
   });
 });
+
+describe('branch submenu groups', () => {
+  beforeEach(() => { branchStore.worktrees = []; });
+  const groups = (ref: Ref) => {
+    const out: string[][] = [[]];
+    for (const ch of buildRefMenuItems(commit, [ref], ctx())[0].children ?? []) {
+      if (ch.separator) out.push([]); else out[out.length - 1].push(ch.label);
+    }
+    return out;
+  };
+
+  it('keeps rename with the other branch actions, apart from delete', () => {
+    expect(groups({ type: 'branch', name: 'feat' })).toEqual([
+      ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch'],
+      ['Delete Branch'],
+      ['Copy Branch Name'],
+    ]);
+  });
+
+  it('leaves no empty group (two separators) on the checked-out branch', () => {
+    expect(groups({ type: 'head', name: 'main' })).toEqual([
+      ['New Worktree', 'Set Upstream', 'Rename Branch'],
+      ['Copy Branch Name'],
+    ]);
+  });
+});

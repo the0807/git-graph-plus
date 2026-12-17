@@ -1,6 +1,6 @@
 import type { MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Commit, Ref } from './types';
-import { MENU_SEPARATOR } from './menu';
+import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { modalStore } from './stores/modals.svelte';
@@ -42,7 +42,9 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
     label: branch,
     icon: worktree ? 'worktree' : 'git-branch',
     action: noop,
-    children: [
+    // Groups, joined with separators; an empty one (no delete group on the
+    // checked-out branch) is skipped rather than leaving two separators.
+    children: joinMenuGroups([[
       // Checking out or deleting the checked-out branch is a no-op / refused.
       ...(isCurrentRef ? [] : [{ label: t('sidebar.checkout'), action: () => ctx.checkout(branch) }]),
       ...(worktree ? [] : [{
@@ -57,8 +59,9 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
           modalStore.openSetUpstream(branch, info?.upstream);
         },
       }]),
-      MENU_SEPARATOR,
+      // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
+    ], [
       ...(worktree ? [{
         label: t('graph.removeWorktree'),
         action: () => { modalStore.openRemoveWorktree(worktree.path, branch); },
@@ -69,9 +72,9 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
         action: () => { modalStore.openDeleteBranch(branch); },
         danger: true,
       }]),
-      MENU_SEPARATOR,
+    ], [
       copyItem(t('graph.copyBranchName'), branch),
-    ],
+    ]]),
   };
 }
 
