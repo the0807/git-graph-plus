@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { resolveGitDirs, classifyPath } from './file-watcher-helpers';
 import { watchBuiltinGitStatus } from './vscode-git-bridge';
+import { HEAVY_DIRS } from '../utils/heavy-dirs';
 
 /** Change kinds suppress() drops: what the panel's own operations cause and
  *  its refresh then reads anyway. */
@@ -89,13 +90,6 @@ export class FileWatcher implements vscode.Disposable {
     this.scmWatch = watchBuiltinGitStatus(repoPath, () => this.scheduleRefresh('status'));
   }
 
-  // Directories to ignore for working tree changes (Set for O(1) lookup)
-  private static readonly IGNORE_DIRS = new Set([
-    'node_modules', '.git', 'dist', 'build', 'out', '.next',
-    '.nuxt', '__pycache__', '.venv', 'vendor', 'target',
-    '.gradle', '.idea', '.vs', 'coverage', '.nyc_output',
-  ]);
-
   private addWatcher(pattern: vscode.RelativePattern, workingTree = false): void {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
 
@@ -105,7 +99,7 @@ export class FileWatcher implements vscode.Disposable {
         // repo counts: matching the absolute path ignored every event of a
         // repo that itself sits under e.g. `~/build/` or `~/vendor/`.
         const segments = path.relative(this.repoPath, uri.fsPath).split(path.sep);
-        if (segments.some(seg => FileWatcher.IGNORE_DIRS.has(seg))) {
+        if (segments.some(seg => HEAVY_DIRS.has(seg))) {
           return;
         }
         this.pendingWorktreePaths.add(segments.join('/'));

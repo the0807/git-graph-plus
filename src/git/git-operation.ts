@@ -4,6 +4,17 @@ import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
 import type { OperationType } from './types';
 
+/** Refs git keeps while a merge, cherry-pick or revert waits to be finished. */
+const OPERATION_HEADS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'] as const;
+
+/**
+ * What git leaves in the gitdir while an operation is in progress: the heads
+ * above (files, outside the reftable backend), a squash merge's message and
+ * the rebase/am state directories. REBASE_HEAD is no marker: git leaves it
+ * behind after a rebase finishes.
+ */
+export const OPERATION_MARKERS: readonly string[] = [...OPERATION_HEADS, 'SQUASH_MSG', 'rebase-merge', 'rebase-apply'];
+
 /** The git access GitOperation needs, provided by GitService. */
 export interface OperationGitHost {
   exec(args: string[], options?: { stdin?: string; silent?: boolean }): Promise<string>;
@@ -35,10 +46,10 @@ export class GitOperation {
     // for each that doesn't exist. Reading refs through git (not as files) also
     // finds them where the reftable backend stores them.
     const out = await this.git.exec(['cat-file', '--batch-check'], {
-      stdin: 'MERGE_HEAD\nCHERRY_PICK_HEAD\nREVERT_HEAD\n',
+      stdin: OPERATION_HEADS.join('\n') + '\n',
       silent: true,
     }).catch(() => '');
-    const [merge, cherryPick, revert] = [0, 1, 2].map(i => {
+    const [merge, cherryPick, revert] = OPERATION_HEADS.map((_, i) => {
       const line = out.split('\n')[i] ?? '';
       return line !== '' && !line.endsWith(' missing');
     });

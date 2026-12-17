@@ -1,17 +1,52 @@
+// Relative dates ("3 days ago"), for the sidebar and the webview alike: one
+// rule, so a stash reads the same in both. Free of vscode and Node imports.
+
+/** A date string as a Date, or null when it isn't one. */
+export function parseDate(dateStr: string): Date | null {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
+const MONTH = 30.4375 * DAY;
+const YEAR = 365.25 * DAY;
+
+/** Relative phrase such as `5 minutes ago`, `yesterday`, `2 weeks ago`
+ *  (`narrow` style gives compact forms like `5m ago` where the locale has them). */
+export function formatRelativeDate(
+  dateStr: string,
+  locale?: string,
+  now: number = Date.now(),
+  style: Intl.RelativeTimeFormatStyle = 'long',
+): string {
+  const d = parseDate(dateStr);
+  if (!d) return dateStr;
+  const diff = d.getTime() - now; // negative for the past
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
+  const value = (unit: number) => Math.trunc(diff / unit);
+  if (abs < MINUTE) return rtf.format(value(SECOND), 'second');
+  if (abs < HOUR) return rtf.format(value(MINUTE), 'minute');
+  if (abs < DAY) return rtf.format(value(HOUR), 'hour');
+  if (abs < WEEK) return rtf.format(value(DAY), 'day');
+  if (abs < MONTH) return rtf.format(value(WEEK), 'week');
+  if (abs < YEAR) return rtf.format(value(MONTH), 'month');
+  return rtf.format(value(YEAR), 'year');
+}
+
 /**
  * Sidebar date text: "3 days ago · Jan 5, 2024, 10:00" in the given locale.
- * Pure (no vscode import) so it can be unit-tested; callers pass
- * `vscode.env.language`. Returns the input unchanged if it isn't a date.
+ * Callers pass `vscode.env.language`. Returns the input unchanged if it isn't
+ * a date.
  */
 export function formatRelativeAndAbsolute(iso: string, locale: string, now: number = Date.now()): string {
-  const time = Date.parse(iso);
-  if (Number.isNaN(time)) return iso;
-  const absolute = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(time);
-  const seconds = Math.round((time - now) / 1000);
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60],
-  ];
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const [unit, size] = units.find(([, s]) => Math.abs(seconds) >= s) ?? ['second', 1];
-  return `${rtf.format(Math.round(seconds / size), unit)} · ${absolute}`;
+  const d = parseDate(iso);
+  if (!d) return iso;
+  const absolute = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+  return `${formatRelativeDate(iso, locale, now)} · ${absolute}`;
 }

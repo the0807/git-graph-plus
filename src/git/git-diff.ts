@@ -49,6 +49,19 @@ type CommitFileDiffResult = {
   newSource: FileContentSource;
 };
 
+/** The paths a diff of `file` is narrowed to: a renamed file's old path too,
+ *  so git still pairs the two sides as a rename instead of an add. */
+export function renamePaths(file: string, oldPath: string | undefined): string[] {
+  return oldPath && oldPath !== file ? [oldPath, file] : [file];
+}
+
+/** The diff of `file` among `diffs` (by either side's path, else the only
+ *  one), keyed by `file`: the webview looks diffs up by the path it asked for. */
+export function diffForFile(diffs: DiffData[], file: string): DiffData | null {
+  const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
+  return found ? { ...found, file } : null;
+}
+
 /**
  * Parse `git diff --name-status -z`: renames and copies expose the new path
  * and `oldPath`. NUL-separated, because without -z git C-quotes a path with
@@ -375,7 +388,7 @@ export class GitDiff {
    *  file's `oldPath` too, so git still pairs the two sides as a rename. */
   async showCommitDiff(hash: string, file?: string, oldPath?: string): Promise<DiffData[]> {
     this.git.assertSafeRef(hash, 'show');
-    const paths = file ? (oldPath && oldPath !== file ? [oldPath, file] : [file]) : [];
+    const paths = file ? renamePaths(file, oldPath) : [];
     for (const p of paths) this.git.assertSafePath(p, 'show');
 
     const firstParent = this.firstParentDiff(hash, ['diff', ...DIFF_OUTPUT_FLAGS], paths);
@@ -440,7 +453,7 @@ export class GitDiff {
     this.git.assertSafePath(file, 'apply');
     // A renamed file needs both paths, or git reads it as wholly added and
     // the reverse deletes it (see showCommitDiff).
-    const paths = oldPath && oldPath !== file ? [oldPath, file] : [file];
+    const paths = renamePaths(file, oldPath);
 
     // Read the diff as latin1 (one char per byte) and send it back the same way,
     // so the patch git applies is byte-identical to the file's real content
@@ -526,9 +539,8 @@ export class GitDiff {
     this.git.assertSafePath(file, 'diff');
     const sections = await mapLimit(commits, MULTI_COMMIT_CONCURRENCY, async ({ commit, oldPath }) => {
       const diffs = await this.showCommitDiff(commit, file, oldPath);
-      const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
-      // Keyed by the requested path, which the webview looks sections up by.
-      return found ? { commit, diff: { ...found, file } } : null;
+      const diff = diffForFile(diffs, file);
+      return diff ? { commit, diff } : null;
     });
     return sections.filter((s): s is { commit: string; diff: DiffData } => s !== null);
   }

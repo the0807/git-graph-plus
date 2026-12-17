@@ -1,6 +1,7 @@
 import { splitUpstreamRef } from './upstream-ref';
 import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
+import { isImagePath } from './image-types';
 
 /** Map git's `%G?` signature verification code to our 3-state enum.
  *  `G` = valid signature → good; `N` = no signature → none; everything else
@@ -321,7 +322,7 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
     const firstHunk = lines.findIndex(l => l.startsWith('@@'));
     const headerLines = firstHunk < 0 ? lines : lines.slice(0, firstHunk);
     const isBinary = headerLines.some(l => /^Binary files .* differ$/.test(l) || l === 'GIT binary patch');
-    const isImage = /\.(png|jpg|jpeg|gif|bmp|svg|webp|ico)$/i.test(filePath);
+    const isImage = isImagePath(filePath);
 
     if (isBinary) {
       const diff: DiffData = { file: filePath, hunks: [], isBinary: true, isImage };

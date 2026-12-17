@@ -4,6 +4,7 @@ import { gitEnv, runGit } from '../git/git-process';
 import { createLimiter } from '../utils/map-limit';
 import { pathBatches } from '../utils/path-batches';
 import { pathKey } from '../utils/path';
+import { HEAVY_DIRS } from '../utils/heavy-dirs';
 
 export type RepoType = 'root' | 'submodule' | 'nested';
 
@@ -12,11 +13,6 @@ export interface RepoInfo {
   name: string;
   type: RepoType;
 }
-
-const IGNORED_DIRS = new Set([
-  'node_modules', '.git', '.hg', '.svn', 'vendor', 'dist', 'build',
-  '.next', '.nuxt', '__pycache__', '.venv', 'venv', '.tox',
-]);
 
 const MAX_DEPTH = 3;
 
@@ -162,7 +158,7 @@ export class RepoDiscoveryService {
       return;
     }
 
-    const dirs = entries.filter(e => e.isDirectory() && !IGNORED_DIRS.has(e.name) && !e.name.startsWith('.'));
+    const dirs = entries.filter(e => e.isDirectory() && !HEAVY_DIRS.has(e.name) && !e.name.startsWith('.'));
 
     // Check all children in parallel - detect repos by .git presence, then verify with git rev-parse
     const results = await Promise.all(dirs.map(async (entry) => {

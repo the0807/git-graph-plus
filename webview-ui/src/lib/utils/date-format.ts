@@ -4,6 +4,8 @@
  * locale; `locale` may be undefined to use the webview's default.
  */
 
+import { formatRelativeDate, parseDate } from '../../../../src/utils/relative-date';
+
 /** Absolute date/time, or relative ("5 minutes ago"). */
 export type DateType = 'absolute' | 'relative';
 /** For absolute dates: the locale's own format, or a custom pattern. */
@@ -22,56 +24,22 @@ export function resolveLocale(locale: string | undefined): string | undefined {
   }
 }
 
-function parse(dateStr: string): Date | null {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? null : d;
-}
 
 /** Short locale date + time, e.g. `2026-10-31, 7:02 p.m.` for en-CA. */
 export function formatLocaleDate(dateStr: string, locale?: string): string {
-  const d = parse(dateStr);
+  const d = parseDate(dateStr);
   if (!d) return dateStr;
   return d.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
 }
 
 /** Long locale date + time with time zone, e.g. `October 30, 2026 at 7:02:22 p.m. PDT`. */
 export function formatLongDate(dateStr: string, locale?: string): string {
-  const d = parse(dateStr);
+  const d = parseDate(dateStr);
   if (!d) return dateStr;
   return d.toLocaleString(locale, { dateStyle: 'long', timeStyle: 'long' });
 }
 
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const WEEK = 7 * DAY;
-const MONTH = 30.4375 * DAY;
-const YEAR = 365.25 * DAY;
-
-/** Relative phrase such as `5 minutes ago`, `yesterday`, `2 weeks ago`
- *  (`narrow` style gives compact forms like `5m ago` where the locale has them). */
-export function formatRelativeDate(
-  dateStr: string,
-  locale?: string,
-  now: number = Date.now(),
-  style: Intl.RelativeTimeFormatStyle = 'long',
-): string {
-  const d = parse(dateStr);
-  if (!d) return dateStr;
-  const diff = d.getTime() - now; // negative for the past
-  const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
-  const value = (unit: number) => Math.trunc(diff / unit);
-  if (abs < MINUTE) return rtf.format(value(SECOND), 'second');
-  if (abs < HOUR) return rtf.format(value(MINUTE), 'minute');
-  if (abs < DAY) return rtf.format(value(HOUR), 'hour');
-  if (abs < WEEK) return rtf.format(value(DAY), 'day');
-  if (abs < MONTH) return rtf.format(value(WEEK), 'week');
-  if (abs < YEAR) return rtf.format(value(MONTH), 'month');
-  return rtf.format(value(YEAR), 'year');
-}
+export { formatRelativeDate };
 
 // Longest tokens first so `MMMM` wins over `MM`; `[...]` is literal text.
 const TOKEN_RE = /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|dddd|ddd|HH|H|hh|h|mm|m|ss|s|A|a|ZZ|Z/g;
@@ -93,7 +61,7 @@ function zone(d: Date, colon: boolean): string {
  * Month/weekday names and AM/PM come from the locale.
  */
 export function formatPatternDate(dateStr: string, pattern: string, locale?: string): string {
-  const d = parse(dateStr);
+  const d = parseDate(dateStr);
   if (!d) return dateStr;
   const name = (opts: Intl.DateTimeFormatOptions) => d.toLocaleString(locale, opts);
   const dayPeriod = () =>

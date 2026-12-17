@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { access } from 'fs/promises';
+import { OPERATION_MARKERS } from '../git/git-operation';
 
 /**
  * Resolves the real gitdir for `repoPath`. For a regular repo this is just
@@ -107,15 +108,14 @@ export function classifyPath(
  */
 /**
  * Whether the repo may have a merge, rebase, cherry-pick, revert or squash in
- * progress, from the files git keeps while one runs, so a caller can skip the
- * git calls that tell which one. REBASE_HEAD is no marker: git leaves it
- * behind after a rebase finishes; the rebase state directories are. With the
- * reftable backend CHERRY_PICK_HEAD and REVERT_HEAD are refs, not files, so the
- * answer there is always yes.
+ * progress, from the files git keeps while one runs (OPERATION_MARKERS), so a
+ * caller can skip the git calls that tell which one. With the reftable
+ * backend the operation heads are refs, not files, so the answer there is
+ * always yes.
  */
 export async function mayHaveOperationInProgress(gitDir: string, commonDir: string): Promise<boolean> {
   const markers = [
-    ...['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'SQUASH_MSG', 'rebase-merge', 'rebase-apply'].map(m => path.join(gitDir, m)),
+    ...OPERATION_MARKERS.map(m => path.join(gitDir, m)),
     path.join(commonDir, 'reftable'),
   ];
   const found = await Promise.all(markers.map(m => access(m).then(() => true, () => false)));

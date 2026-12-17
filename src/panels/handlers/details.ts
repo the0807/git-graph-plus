@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { readFile, stat } from 'fs/promises';
 import { MAX_IMAGE_BYTES } from '../../git/git-objects';
+import { imageMimeType } from '../../git/image-types';
+import { diffForFile, renamePaths } from '../../git/git-diff';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
@@ -193,29 +195,20 @@ export const detailsHandlers = {
 
   getCompareFileDiff: async (ctx, message) => {
     const { ref1, ref2, file, oldPath } = message.payload;
-    const paths = oldPath && oldPath !== file ? [oldPath, file] : [file];
+    const paths = renamePaths(file, oldPath);
     const ticket = ctx.sequences.fileDiff.issue();
     const diffs = ref2
       ? await ctx.gitService.diffCommits(ref1, ref2, paths)
       : await ctx.gitService.diffCommitToWorking(ref1, paths);
     if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
-    const found = diffs.find(d => d.file === file || d.newFile === file) ?? diffs[0];
-    // Keyed by the requested path: the webview caches diffs by `file`, and a
-    // mismatch would make it ask for the same file again.
-    const diff = found ? { ...found, file } : null;
+    const diff = diffForFile(diffs, file);
     ctx.post({ type: 'fileDiffData', payload: { hash: '', file, diff, compare: { ref1, ref2 } } });
   },
 
   // --- Image Diff ---
   getImageAtRef: async (ctx, message) => {
     const { ref, path: filePath } = message.payload;
-    const mimeMap: Record<string, string> = {
-      '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-      '.gif': 'image/gif', '.bmp': 'image/bmp', '.svg': 'image/svg+xml',
-      '.webp': 'image/webp', '.ico': 'image/x-icon',
-    };
-    const ext = '.' + filePath.split('.').pop()?.toLowerCase();
-    const mimeType = mimeMap[ext] || 'image/png';
+    const mimeType = imageMimeType(filePath);
 
     try {
       let base64: string;
