@@ -56,9 +56,15 @@ export function gitEnv(extraEnv: Record<string, string>, extra?: Record<string, 
  * (status/name-status/ls-tree) showing escaped paths while the diff view
  * unescaped them, so clicking a non-ASCII (Korean, etc.) file opened no diff.
  * Kept out of the activity-log command string to avoid clutter.
+ *
+ * Also turns off `log.showSignature`: with it set, every `git log`/`show`
+ * prints each commit's verification text to stdout ahead of our --format
+ * record, which broke parsing (a phantom graph row, "Good" read as a parent
+ * hash) and verified every commit in the graph (#73). Signatures are read
+ * explicitly through `%G?` instead.
  */
 export function gitArgs(args: string[]): string[] {
-  return ['-c', 'core.quotePath=false', ...args];
+  return ['-c', 'core.quotePath=false', '-c', 'log.showSignature=false', ...args];
 }
 
 /**
