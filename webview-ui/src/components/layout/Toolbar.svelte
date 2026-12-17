@@ -16,7 +16,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
-  import { samePath, repoNameFromPath } from '../../lib/utils/path';
+  import { samePath, lastSegment } from '../../../../src/utils/path';
   import type { FlowStatus, FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
@@ -150,7 +150,7 @@
   let activeRepoInfo = $derived(
     uiStore.repos.find(r => samePath(r.path, uiStore.activeRepo))
       ?? (uiStore.activeRepo
-        ? { path: uiStore.activeRepo, name: repoNameFromPath(uiStore.activeRepo), type: 'root' as const }
+        ? { path: uiStore.activeRepo, name: lastSegment(uiStore.activeRepo), type: 'root' as const }
         : uiStore.repos[0]),
   );
 

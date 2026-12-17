@@ -11,7 +11,8 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { isCommitHash, validateGitRefName } from '../../lib/utils/git-ref';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { worktreeFolder, folderName, parentFolder } from '../../lib/utils/worktree-folder';
+  import { worktreeFolder, parentFolder } from '../../lib/utils/worktree-folder';
+  import { lastSegment } from '../../../../src/utils/path';
 
   interface Props {
     defaultPath?: string;
@@ -134,7 +135,7 @@
   <div class="modal-context-card">
     <span use:tooltip={targetBranch || '...'} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{targetBranch || '...'}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={location.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{folderName(location.trim()) || '...'}</span></span>
+    <span use:tooltip={location.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{lastSegment(location.trim()) || '...'}</span></span>
   </div>
 
   <div class="modal-form-group">

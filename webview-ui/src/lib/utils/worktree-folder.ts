@@ -8,11 +8,6 @@ export function worktreeFolder(basePath: string, name: string): string {
   return basePath.replace(/[\\/]+$/, '') + sep + folder;
 }
 
-/** The last segment of a path, either separator: what names a worktree. */
-export function folderName(path: string): string {
-  return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
-}
-
 /** A path without its last segment, either separator: '' when there is none. */
 export function parentFolder(path: string): string {
   const trimmed = path.replace(/[\\/]+$/, '');

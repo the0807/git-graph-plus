@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { pathBelow, samePath, tildePath } from '../path';
+import { lastSegment, pathBelow, samePath, tildePath } from '../path';
 
 describe('samePath', () => {
   it('matches identical paths', () => {
@@ -77,5 +77,18 @@ describe('tildePath', () => {
 
   it('matches a Windows home given with backslashes against a forward-slash path', () => {
     expect(tildePath('C:/Users/me/wt', 'C:\\Users\\me')).toBe('~/wt');
+  });
+});
+
+describe('lastSegment', () => {
+  it('takes the last segment with either separator, ignoring trailing ones', () => {
+    expect(lastSegment('/Users/me/projB')).toBe('projB');
+    expect(lastSegment('C:\\Users\\me\\projB\\')).toBe('projB');
+    expect(lastSegment('/Users/me/projB/')).toBe('projB');
+  });
+
+  it('is the input without a separator, and empty for an empty path', () => {
+    expect(lastSegment('projB')).toBe('projB');
+    expect(lastSegment('')).toBe('');
   });
 });

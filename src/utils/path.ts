@@ -45,3 +45,9 @@ export function tildePath(p: string, home: string): string {
   const rest = home ? pathBelow(p, home) : null;
   return rest === null ? p : '~' + rest;
 }
+
+/** The last segment of a path, with either separator and ignoring trailing
+ *  ones: what names a repository or a worktree folder. */
+export function lastSegment(p: string): string {
+  return p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
+}
