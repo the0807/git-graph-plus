@@ -25,7 +25,7 @@ import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
+import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
@@ -643,7 +643,7 @@ export class GitService {
   flowStart(type: FlowType, name: string): Promise<string> { return this.flow.start(type, name); }
   flowFinish(type: FlowType, name: string): Promise<string> { return this.flow.finish(type, name); }
   getFlowBranches(): Promise<FlowBranches> { return this.flow.branches(); }
-  flowStatus(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> { return this.flow.status(); }
+  flowStatus(): Promise<FlowStatus> { return this.flow.status(); }
 
   // --- User identity (see GitUserConfig) ---
   getUserDetails(): Promise<UserDetails> { return this.userConfig.details(); }

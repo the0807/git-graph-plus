@@ -1,5 +1,5 @@
 import { GitError } from './git-error';
-import type { BranchInfo, FlowBranches, FlowConfig, FlowType } from './types';
+import type { BranchInfo, FlowBranches, FlowConfig, FlowStatus, FlowType } from './types';
 import { logWarning } from '../utils/log';
 import { headRef } from './ref-names';
 import { flowPrefix } from './flow-name';
@@ -53,8 +53,8 @@ export class GitFlow {
     }
   }
 
-  /** Whether git-flow is installed and initialized here, and its config: what the toolbar shows. */
-  async status(): Promise<{ installed: boolean; initialized: boolean; config: FlowConfig | null }> {
+  /** Whether git-flow is installed and initialized here, and its config. */
+  async status(): Promise<FlowStatus> {
     const [installed, config] = await Promise.all([this.isInstalled(), this.config()]);
     if (!installed) return { installed, initialized: false, config: null };
     const initialized = await this.isInitialized(config);

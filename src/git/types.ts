@@ -329,6 +329,7 @@ export interface FlowConfig {
   versionTagPrefix: string;
 }
 
+/** Whether git-flow can be used here, and its config once initialized. */
 export interface FlowStatus {
   installed: boolean;
   initialized: boolean;
