@@ -49,12 +49,12 @@ class BranchStore {
   }
 
   setData(data: BranchData) {
-    this.head = data.head ?? UNKNOWN_HEAD;
+    this.head = data.head;
     this.branches = data.branches;
     this.tags = data.tags;
     this.remotes = data.remotes;
     this.stashes = data.stashes;
-    this.worktrees = data.worktrees ?? [];
+    this.worktrees = data.worktrees;
   }
 }
 

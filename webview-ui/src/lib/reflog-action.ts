@@ -23,7 +23,7 @@ export function reflogActionType(message: string): string {
   for (const key of Object.keys(ACTION_COLORS)) {
     if (message.startsWith(key)) return key;
   }
-  return message.split(':')[0] ?? 'other';
+  return message.split(':')[0];
 }
 
 /** The action, its badge colour, and a parenthesised sub-action ("amend" in "commit (amend)"). */

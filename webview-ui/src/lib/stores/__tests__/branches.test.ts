@@ -47,11 +47,6 @@ describe('branchStore.setData', () => {
     branchStore.setData(emptyData);
     expect(branchStore.head).toEqual({ detached: false, hash: '' });
   });
-
-  it('defaults worktrees to [] when payload omits it', () => {
-    branchStore.setData({ ...emptyData, worktrees: undefined as unknown as [] });
-    expect(branchStore.worktrees).toEqual([]);
-  });
 });
 
 describe('branchStore derived getters', () => {
