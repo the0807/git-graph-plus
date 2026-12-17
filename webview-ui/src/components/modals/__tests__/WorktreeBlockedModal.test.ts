@@ -24,8 +24,8 @@ describe('WorktreeBlockedModal', () => {
     const onClose = vi.fn();
     const onOpenInNewWindow = vi.fn();
     const { container } = render(WorktreeBlockedModal, { ...baseProps, onClose, onOpenInNewWindow });
-    // Modal adds an X header button; in-body order is: [primary, close text button].
-    const closeBtn = container.querySelectorAll<HTMLButtonElement>('.form-actions button')[1];
+    // Modal adds an X header button; in-body order is: [close text button, primary].
+    const closeBtn = container.querySelectorAll<HTMLButtonElement>('.form-actions button')[0];
     await fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalled();
     expect(onOpenInNewWindow).not.toHaveBeenCalled();

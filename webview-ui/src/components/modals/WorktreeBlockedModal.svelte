@@ -19,11 +19,23 @@
     <span use:tooltip={branchRef} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchRef}</span></span>
   </div>
   <div class="modal-context-card">
-    <i class="codicon codicon-worktree" style="color: var(--text-secondary);"></i>
-    <span style="font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; color: var(--text-secondary); word-break: break-all;">{displayPath}</span>
+    <i class="codicon codicon-worktree worktree-icon"></i>
+    <span class="worktree-path">{displayPath}</span>
   </div>
   <div class="form-actions">
-    <button class="primary" onclick={onOpenInNewWindow}>{t('checkout.openInNewWindow')}</button>
     <button onclick={onClose}>{t('common.close')}</button>
+    <button class="primary" onclick={onOpenInNewWindow}>{t('checkout.openInNewWindow')}</button>
   </div>
 </Modal>
+
+<style>
+  .worktree-icon {
+    color: var(--text-secondary);
+  }
+  .worktree-path {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 12px;
+    color: var(--text-secondary);
+    word-break: break-all;
+  }
+</style>
