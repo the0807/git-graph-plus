@@ -37,7 +37,8 @@
   import { dragRebaseMessage, dragMergeMessage } from '../../lib/utils/dragDrop';
   import { dirtyPayload } from '../../lib/utils/dirty-payload';
   import { getVsCodeApi } from '../../lib/vscode-api';
-  import type { FlowConfig } from '../../lib/types';
+  import type { FlowConfig, OperationType, RemoteBranchRef } from '../../lib/types';
+  import { isRemoteHead } from '../../lib/ref-badge';
   import InteractiveRebase from '../rebase/InteractiveRebase.svelte';
   import RebaseTargetModal from './RebaseTargetModal.svelte';
   import ResetModal from './ResetModal.svelte';
@@ -60,7 +61,7 @@
     /** git-flow's branch names and prefixes; the flow start/finish modals need it. */
     flowConfig: FlowConfig | null;
     /** Abort the paused operation once confirmed (App tracks it as pending). */
-    onAbortOperation?: (operation: string) => void;
+    onAbortOperation?: (operation: OperationType) => void;
   }
   let { flowConfig, onAbortOperation = () => {} }: Props = $props();
 
@@ -517,7 +518,7 @@
   {@const m = modalStore.checkoutCommit}
   {@const commitForHash = commitStore.getCommit(m.hash)}
   {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
-  {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'remote-branch' && r.name !== 'HEAD').map(r => ({ remote: r.remote!, name: r.name })) : []}
+  {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter((r): r is RemoteBranchRef => r.type === 'remote-branch' && !isRemoteHead(r)).map(r => ({ remote: r.remote, name: r.name })) : []}
   <CheckoutCommitModal
     hash={m.hash}
     {linkedBranches}
@@ -565,10 +566,11 @@
 {/if}
 
 {#if modalStore.abortConfirm.show}
+  {@const { operation } = modalStore.abortConfirm}
   <AbortConfirmModal
-    operation={modalStore.abortConfirm.operation}
+    {operation}
     onClose={() => { modalStore.closeAbortConfirm(); }}
-    onConfirm={() => { const { operation } = modalStore.abortConfirm; modalStore.closeAbortConfirm(); onAbortOperation(operation); }}
+    onConfirm={() => { modalStore.closeAbortConfirm(); onAbortOperation(operation); }}
   />
 {/if}
 

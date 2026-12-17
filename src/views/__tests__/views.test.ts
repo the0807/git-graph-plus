@@ -244,6 +244,14 @@ describe('WorktreesViewProvider', () => {
     expect(items[1].description).toBe('./wt-feature');
   });
 
+  it('shows a repo-relative path on Windows, where git writes / and the repo path has \\', async () => {
+    const worktreeList: WorktreeInfo[] = [
+      { path: 'C:/repo/wt', branch: 'x', isMain: false, detached: false, locked: false, prunable: false, hash: 'h' },
+    ];
+    const items = await new WorktreesViewProvider(mockSvc({ worktreeList, rootPath: 'c:\\repo' })).getChildren();
+    expect(items[0].description).toBe('./wt');
+  });
+
   it('shows a lock icon for a locked worktree', async () => {
     const worktreeList: WorktreeInfo[] = [
       { path: '/repo/wt', branch: 'x', isMain: false, detached: false, locked: true, prunable: false, hash: 'h' },

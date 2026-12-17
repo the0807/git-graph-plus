@@ -1,6 +1,7 @@
 import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { BranchInfo } from './types';
+import { tagRef } from './tag-ref';
 
 /** First git with `--force-if-includes`. */
 const FORCE_IF_INCLUDES_GIT: GitVersion = [2, 30, 0];
@@ -218,12 +219,12 @@ export class GitPush {
   async pushTag(name: string, remote?: string): Promise<string> {
     this.git.assertSafeRef(name, 'push refs/tags');
     const r = await this.remoteOr(remote, 'push refs/tags');
-    return this.git.execWithAuthRetry(['push', r, `refs/tags/${name}`], r);
+    return this.git.execWithAuthRetry(['push', r, tagRef(name)], r);
   }
 
   async pushTagToAllRemotes(name: string): Promise<void> {
     this.git.assertSafeRef(name, 'push refs/tags');
-    await this.onEveryRemote(r => this.git.execWithAuthRetry(['push', r, `refs/tags/${name}`], r), 'push tag to');
+    await this.onEveryRemote(r => this.git.execWithAuthRetry(['push', r, tagRef(name)], r), 'push tag to');
   }
 
   /**
@@ -266,7 +267,7 @@ export class GitPush {
   async deleteRemoteTag(name: string, remote?: string): Promise<string> {
     this.git.assertSafeRef(name, 'push :refs/tags');
     const r = await this.remoteOr(remote, 'push :refs/tags');
-    return this.git.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r);
+    return this.git.execWithAuthRetry(['push', r, `:${tagRef(name)}`], r);
   }
 
   async deleteTagFromAllRemotes(name: string): Promise<void> {
@@ -274,7 +275,7 @@ export class GitPush {
     // A remote the tag was never pushed to answers "remote ref does not
     // exist": that is already the wanted end state.
     await this.onEveryRemote(
-      r => this.git.execWithAuthRetry(['push', r, `:refs/tags/${name}`], r),
+      r => this.git.execWithAuthRetry(['push', r, `:${tagRef(name)}`], r),
       'delete tag from',
       err => /remote ref does not exist/i.test(err.stderr),
     );

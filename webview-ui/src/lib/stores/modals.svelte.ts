@@ -5,7 +5,7 @@
  */
 
 import { getVsCodeApi } from '../vscode-api';
-import type { FlowType } from '../types';
+import type { FlowType, OperationType } from '../types';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
@@ -218,9 +218,9 @@ class ModalStore {
   closeWorktreeBlocked() { this.worktreeBlocked = { show: false, ref: '', path: '', displayPath: '' }; }
 
   // ── Abort a paused merge/rebase/cherry-pick/revert ──
-  abortConfirm = $state({ show: false, operation: '' });
-  openAbortConfirm(operation: string) { this.abortConfirm = { show: true, operation }; }
-  closeAbortConfirm() { this.abortConfirm = { show: false, operation: '' }; }
+  abortConfirm = $state<{ show: false } | { show: true; operation: OperationType }>({ show: false });
+  openAbortConfirm(operation: OperationType) { this.abortConfirm = { show: true, operation }; }
+  closeAbortConfirm() { this.abortConfirm = { show: false }; }
 
   // ── Add Remote / no remote to push or fetch ──
   addRemote = $state({ show: false });

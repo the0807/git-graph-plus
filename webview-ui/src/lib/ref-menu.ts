@@ -1,5 +1,5 @@
 import type { MenuItem } from '../components/common/ContextMenu.svelte';
-import type { Commit, Ref } from './types';
+import type { Commit, Ref, RemoteBranchRef } from './types';
 import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
@@ -80,7 +80,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
   };
 }
 
-function remoteBranchMenu(ref: Ref, ctx: RefMenuContext): MenuItem {
+function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuItem {
   const fullName = `${ref.remote}/${ref.name}`;
   return {
     label: fullName,
@@ -92,7 +92,7 @@ function remoteBranchMenu(ref: Ref, ctx: RefMenuContext): MenuItem {
       MENU_SEPARATOR,
       {
         label: t('graph.deleteRemoteBranch'),
-        action: () => { modalStore.openDeleteRemoteBranch(ref.remote!, ref.name); },
+        action: () => { modalStore.openDeleteRemoteBranch(ref.remote, ref.name); },
         danger: true,
       },
       MENU_SEPARATOR,

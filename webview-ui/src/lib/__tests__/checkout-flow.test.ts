@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const dirty = vi.hoisted(() => ({ request: vi.fn<() => Promise<boolean>>() }));
 vi.mock('../utils/dirty-check', () => ({ requestDirtyState: dirty.request }));
 
-import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../checkout-flow';
+import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutTag, checkoutRefBadge } from '../checkout-flow';
 import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { modalStore } from '../stores/modals.svelte';
@@ -93,11 +93,47 @@ describe('checkoutRemoteBranch', () => {
   });
 });
 
-describe('checkoutRemoteBadge', () => {
-  it('offers a fast-forward of the tracking branch', () => {
+describe('checkoutRefBadge', () => {
+  it('offers a fast-forward of the branch tracking a remote badge', () => {
     setBranches([branch('main', { upstream: 'origin/main' })]);
-    checkoutRemoteBadge('origin', 'main');
+    expect(checkoutRefBadge({ type: 'remote-branch', name: 'main', remote: 'origin' })).toBe(true);
     expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'main', remote: 'origin/main' });
+  });
+
+  it('checks a local branch badge out without the behind check', async () => {
+    setBranches([branch('feature', { behind: 2, upstream: 'origin/feature' })]);
+    dirty.request.mockResolvedValue(false);
+    expect(checkoutRefBadge({ type: 'branch', name: 'feature' })).toBe(true);
+    await flush();
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'feature', pullAfter: false } }]);
+  });
+
+  it('checks a tag badge out by its full ref', async () => {
+    dirty.request.mockResolvedValue(false);
+    expect(checkoutRefBadge({ type: 'tag', name: 'v1' })).toBe(true);
+    await flush();
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'refs/tags/v1', pullAfter: false } }]);
+  });
+
+  it('checks nothing out for HEAD or a stash', async () => {
+    expect(checkoutRefBadge({ type: 'head', name: 'main' })).toBe(false);
+    expect(checkoutRefBadge({ type: 'stash', name: 'stash' })).toBe(false);
+    await flush();
+    expect(posted()).toEqual([]);
+    expect(dirty.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkoutTag', () => {
+  // `git checkout v1` picks a branch named v1 over the tag.
+  it('names the tag by its full ref, so a same-named branch cannot win', async () => {
+    dirty.request.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    checkoutTag('v1');
+    await flush();
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'refs/tags/v1', pullAfter: false } }]);
+    checkoutTag('v2');
+    await flush();
+    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'refs/tags/v2', detached: true });
   });
 });
 

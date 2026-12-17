@@ -119,10 +119,15 @@ export const workspaceHandlers = {
   flowAction: async (ctx, message) => {
     const { flowType, action, name } = message.payload;
     if (!isFlowType(flowType)) throw new Error(`Unknown flow type: ${flowType}`);
-    if (action === 'start') await ctx.gitService.flowStart(flowType, name);
-    else if (action === 'finish') await ctx.gitService.flowFinish(flowType, name);
-    else throw new Error(`Unknown flow action: ${action}`);
-    ctx.postOperationComplete(`flow-${action}`);
+    if (action === 'start') {
+      await ctx.gitService.flowStart(flowType, name);
+      ctx.postOperationComplete('flow-start');
+    } else if (action === 'finish') {
+      await ctx.gitService.flowFinish(flowType, name);
+      ctx.postOperationComplete('flow-finish');
+    } else {
+      throw new Error(`Unknown flow action: ${action}`);
+    }
     await ctx.refreshAll();
   },
 

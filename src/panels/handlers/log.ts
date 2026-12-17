@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { readInitialCommitCount, readShowReflogCommits, readAvatarMode, readGraphSortOrder } from '../../utils/config';
+import { readInitialCommitCount, readAvatarMode, readGraphSortOrder } from '../../utils/config';
+import { graphLogOptions } from '../log-options';
 import { buildFullGraph } from '../../git/git-graph-builder';
 import { expandableMerges } from '../../git/commit-filter';
 import { windowLog } from '../../git/log-window';
@@ -17,25 +18,17 @@ export const logHandlers = {
   },
 
   getLog: async (ctx, message) => {
-    const sortOrder = readGraphSortOrder();
     const requestedLimit = message.payload.limit ?? readInitialCommitCount();
     ctx.currentLimit = requestedLimit;
-    // On first load, apply saved filter if the webview didn't specify one.
-    const effectiveFilter = ctx.isFirstGetLog && message.payload.remoteFilter === undefined
-      ? ctx.savedFilters().remote
-      : message.payload.remoteFilter;
-    const effectiveBranchFilter = ctx.isFirstGetLog && message.payload.branches === undefined
-      ? ctx.savedFilters().branches
-      : message.payload.branches;
+    const { remote: effectiveFilter, branches: effectiveBranchFilter } = ctx.logFilters(message.payload.remoteFilter, message.payload.branches);
     ctx.isFirstGetLog = false;
     ctx.restoreGraphState();
     ctx.currentRemoteFilter = effectiveFilter;
     ctx.currentBranchFilter = effectiveBranchFilter;
     const seq = ctx.sequences.log.issue();
     const branchFilter = await ctx.resolveBranchFilter(effectiveBranchFilter);
-    const logPayload = { ...message.payload, remoteFilter: effectiveFilter, branches: branchFilter, limit: requestedLimit + 1, sortOrder, includeReflog: readShowReflogCommits() };
     const [allFetched, logBranches] = await Promise.all([
-      ctx.gitService.log(logPayload),
+      ctx.gitService.log(graphLogOptions(requestedLimit, effectiveFilter, branchFilter)),
       ctx.gitService.branches(),
     ]);
     if (!ctx.sequences.log.isCurrent(seq)) return;

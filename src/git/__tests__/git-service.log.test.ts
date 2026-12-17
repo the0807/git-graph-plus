@@ -293,7 +293,7 @@ describe('GitService.log() uncommitted porcelain branches', () => {
     const commits = await service.log();
     expect(commits[0].hash).toBe('UNCOMMITTED');
     expect(commits[0].subject).toContain('3');
-    const body = JSON.parse(commits[0].body);
+    const body = commits[0].uncommitted!;
     expect(body.staged).toBe(1);
     expect(body.unstaged).toBe(2); // 1 unstaged + 1 untracked
   });

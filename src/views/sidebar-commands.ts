@@ -3,6 +3,7 @@ import { MainPanel } from '../panels/MainPanel';
 import type { GitService } from '../git/git-service';
 import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
+import { tagRef } from '../git/tag-ref';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { openRemoteInBrowser } from '../utils/open-remote';
 import { openStashInMultiDiff } from '../utils/stash-multi-diff';
@@ -33,6 +34,11 @@ async function copyToClipboard(text: string): Promise<void> {
 /** Report a failed sidebar operation the way the panel does. */
 function showOpError(err: unknown): void {
   void vscode.window.showErrorMessage(errorMessageOf(err));
+}
+
+/** How a stash is named in a modal: its message, else `stash@{n}`. */
+function stashLabel(stash: StashEntry): string {
+  return stash.message || `stash@{${stash.index}}`;
 }
 
 function getWorktreeUri(wtItem: WorktreeArg): vscode.Uri | undefined {
@@ -85,18 +91,18 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'push' });
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: { branch?: BranchInfo } | undefined) => {
+    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: BranchArg) => {
       const ref = item?.branch?.name;
       if (ref) {
         void runSidebarOp(() => git().checkout(ref));
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutTag', (item: { tag?: TagInfo } | undefined) => {
+    vscode.commands.registerCommand('gitGraphPlus.checkoutTag', (item: TagArg) => {
       // A tag checks out as a detached HEAD. The full ref keeps a same-named
       // branch from winning the lookup.
       const name = item?.tag?.name;
       if (name) {
-        void runSidebarOp(() => git().checkout(`refs/tags/${name}`));
+        void runSidebarOp(() => git().checkout(tagRef(name)));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {
@@ -130,8 +136,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
       if (typeof stash?.index !== 'number') return;
-      const { index } = stash;
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashPop', index, message: stash.message || `stash@{${index}}` });
+      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashPop', index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.createBranch', () => {
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'createBranch' });
@@ -201,14 +206,12 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.stashDrop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
       if (typeof stash?.index !== 'number') return;
-      const { index } = stash;
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashDrop', index, message: stash.message || `stash@{${index}}` });
+      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashDrop', index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashBranch', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
       if (typeof stash?.index !== 'number') return;
-      const { index } = stash;
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashBranch', index, message: stash.message || `stash@{${index}}` });
+      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashBranch', index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.addWorktree', async (branchItem: BranchArg) => {
       // From a branch's menu the new worktree starts on that branch.

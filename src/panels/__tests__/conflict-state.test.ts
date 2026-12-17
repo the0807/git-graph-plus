@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import { readConflictState } from '../conflict-state';
-import type { OperationType } from '../../git/git-operation';
+import type { OperationType } from '../../git/types';
 
 let repo: string;
 beforeEach(() => {

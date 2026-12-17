@@ -1,3 +1,6 @@
+/** A multi-step git command that stopped part way, usually at a conflict. */
+export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
+
 export interface Commit {
   hash: string;
   abbreviatedHash: string;
@@ -10,6 +13,9 @@ export interface Commit {
   /** Set only when the log pulled in reflog commits (`includeReflog`): no
    *  branch, remote branch, tag, HEAD or stash reaches this commit. */
   unreachable?: boolean;
+  /** Set only on the Uncommitted changes row (`UNCOMMITTED_HASH`): how many
+   *  files have staged and unstaged (untracked included) changes. */
+  uncommitted?: { staged: number; unstaged: number };
 }
 
 /** Simplified 3-state mapping of git's `%G?` verification codes. */
@@ -28,11 +34,13 @@ export interface PersonInfo {
   date: string;
 }
 
-export interface Ref {
-  type: 'branch' | 'remote-branch' | 'tag' | 'head' | 'stash' | 'working-dir';
-  name: string;
-  remote?: string;
-}
+/** A ref on a commit. Only a remote branch has a remote: `remote` is always
+ *  set there and never elsewhere, so `remote-branch` narrows it to a string. */
+export type Ref =
+  | { type: 'branch' | 'tag' | 'head' | 'stash'; name: string; remote?: undefined }
+  | { type: 'remote-branch'; name: string; remote: string };
+
+export type RemoteBranchRef = Extract<Ref, { type: 'remote-branch' }>;
 
 /** One identity scope's `user.name` / `user.email` (either may be unset). */
 export interface UserIdentity {

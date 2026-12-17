@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { access } from 'fs/promises';
 import type { GitService } from '../git/git-service';
-import type { OperationType } from '../git/git-operation';
+import type { OperationType } from '../git/types';
 import { mayHaveOperationInProgress, resolveGitDirs } from '../services/file-watcher-helpers';
 
 /** What the repository says about a merge/rebase/... after a change on disk. */

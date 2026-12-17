@@ -531,6 +531,7 @@ export const ko: Record<I18nKey, string> = {
   'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-pick',
+  'conflict.op.squash': 'Squash',
   'conflict.markResolved': '해결됨으로 표시 (git add)',
   'conflict.openFile': '파일 열기',
   'conflict.predictedFilesTitle': '충돌 예상 파일',

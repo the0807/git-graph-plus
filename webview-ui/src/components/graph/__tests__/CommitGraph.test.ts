@@ -141,6 +141,17 @@ describe('CommitGraph smoke', () => {
     expect(rows[0]).toBeTruthy();
   });
 
+  it('labels the UNCOMMITTED row with its staged and unstaged counts', async () => {
+    commitStore.setData(makeGraphData([
+      { ...makeCommit('UNCOMMITTED', 'Uncommitted changes'), uncommitted: { staged: 2, unstaged: 3 } },
+      makeCommit('h1', 'first'),
+    ]));
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const row = container.querySelectorAll<HTMLElement>('.commit-row')[0];
+    expect(row.textContent).toContain('Uncommitted (2 staged, 3 unstaged)');
+  });
+
   it('clicking the UNCOMMITTED row opens the SCM view instead of selecting it', async () => {
     commitStore.setData(makeGraphData([
       makeCommit('UNCOMMITTED', 'Uncommitted changes'),
@@ -1204,7 +1215,8 @@ describe('Checkout Commit context menu (#75)', () => {
     await fireEvent.dblClick(badge);
     await tick();
     await answerDirty(false);
-    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: 'v1.0', pullAfter: false } }]);
+    // By its full ref: `git checkout v1.0` would pick a branch named v1.0.
+    expect(checkoutMessages()).toEqual([{ type: 'checkout', payload: { ref: 'refs/tags/v1.0', pullAfter: false } }]);
     expect(document.querySelector('.modal')).toBeNull();
   });
 
@@ -1644,6 +1656,14 @@ describe('CommitGraph row clicks and double-click checkout (#134)', () => {
     // Rows are their own setting.
     await doubleClick(rows[1]);
     expect(checkedOut()).toBe(true);
+  });
+
+  it('with ref-badge double-click checkout off, Enter on a badge checks nothing out either', async () => {
+    uiStore.dblClickCheckoutRefBadge = false;
+    const { badge } = await renderGraph();
+    await fireEvent.keyDown(badge, { key: 'Enter' });
+    expect(checkedOut()).toBe(false);
+    expect(uiStore.selectedCommitHash).toBe('h2');
   });
 
   it('a double-click in selection mode never checks out', async () => {

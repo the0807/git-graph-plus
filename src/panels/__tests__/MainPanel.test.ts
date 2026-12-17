@@ -372,7 +372,7 @@ describe('MainPanel LFS data (issue #70)', () => {
     H.git.lfsLocks.mockResolvedValue([]);
     await dispatch({ type, payload: { file: 'a.bin' } });
 
-    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: type, success: true });
+    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: type });
     // Fresh from the lock server, not the cached answer.
     expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [] });
   });
@@ -858,7 +858,7 @@ describe('MainPanel continueOperation', () => {
     H.git.getOperationState.mockResolvedValue({ type: null });
     await dispatch({ type: 'continueOperation' });
     expect(H.git.continueOperation).toHaveBeenCalled();
-    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'continue', success: true });
+    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'continue' });
     expect(postedOfType('operationPaused')).toHaveLength(0);
   });
 
@@ -883,7 +883,7 @@ describe('MainPanel abortOperation', () => {
   it('reports completion after a successful abort', async () => {
     await dispatch({ type: 'abortOperation' });
     expect(H.git.abortOperation).toHaveBeenCalled();
-    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'abort', success: true });
+    expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'abort' });
   });
 
   it('surfaces the error, not just the unchanged conflict, when the abort fails', async () => {
@@ -1082,6 +1082,28 @@ describe('MainPanel orchestration logic', () => {
       const logData = (refresh.payload as { logData: { remoteFilter?: unknown; branches?: unknown } }).logData;
       expect(logData.remoteFilter).toEqual(['origin']);
       expect(logData.branches).toEqual(['main']);
+    } finally {
+      M.savedRemoteFilter = prevRemote;
+      M.savedBranchFilter = prevBranch;
+    }
+  });
+
+  it('the first getLog applies the saved filter only where it names none, and later ones never', async () => {
+    const M = MainPanel as unknown as { savedRemoteFilter?: string[]; savedBranchFilter?: string[] };
+    const prevRemote = M.savedRemoteFilter;
+    const prevBranch = M.savedBranchFilter;
+    M.savedRemoteFilter = ['origin'];
+    M.savedBranchFilter = ['main'];
+    try {
+      H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
+      const lastLogArgs = () => H.git.log.mock.calls.at(-1)![0] as { remoteFilter?: unknown; branches?: unknown };
+
+      await dispatch({ type: 'getLog', payload: { remoteFilter: ['fork'] } });
+      expect(lastLogArgs()).toMatchObject({ remoteFilter: ['fork'], branches: ['main'] });
+
+      await dispatch({ type: 'getLog', payload: {} });
+      expect(lastLogArgs().remoteFilter).toBeUndefined();
+      expect(lastLogArgs().branches).toBeUndefined();
     } finally {
       M.savedRemoteFilter = prevRemote;
       M.savedBranchFilter = prevBranch;

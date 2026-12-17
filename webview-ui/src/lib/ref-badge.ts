@@ -13,6 +13,16 @@ export function refLabel(ref: Ref): string {
   return ref.type === 'remote-branch' ? `${ref.remote}/${ref.name}` : ref.name;
 }
 
+/** Whether `ref` is a remote's symbolic HEAD (`origin/HEAD`): an alias of
+ *  another remote branch, so no list or menu shows it as a ref of its own. */
+export function isRemoteHead(ref: Ref): boolean {
+  return ref.type === 'remote-branch' && ref.name === 'HEAD';
+}
+
+/** The order ref kinds are listed in, everywhere: HEAD, local branches,
+ *  remote branches, tags, stashes. */
+export const REF_TYPE_ORDER: Record<Ref['type'], number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4 };
+
 /** Whether `ref` is a local branch checked out in a linked worktree. */
 export function isWorktreeRef(ref: Ref, worktreeBranches: ReadonlySet<string>): boolean {
   return (ref.type === 'branch' || ref.type === 'head') && worktreeBranches.has(ref.name);
@@ -29,19 +39,15 @@ export function refBadgeColor(ref: Ref, worktree: boolean, laneColor: string = R
   return laneColor;
 }
 
-const DETAIL_ORDER: Partial<Record<Ref['type'], number>> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3 };
-
 /**
- * The refs the details panel and the hover card list: no stash, working-dir
- * or `<remote>/HEAD`, ordered HEAD, branches, remote branches, tags, then by name.
+ * The refs the details panel and the hover card list: no stash or
+ * `<remote>/HEAD`, ordered HEAD, branches, remote branches, tags, then by name.
  */
 export function detailRefs(refs: readonly Ref[]): Ref[] {
   return refs
-    .filter(r => r.type !== 'stash' && r.type !== 'working-dir' && !(r.type === 'remote-branch' && r.name === 'HEAD'))
-    .sort((a, b) => ((DETAIL_ORDER[a.type] ?? 4) - (DETAIL_ORDER[b.type] ?? 4)) || refLabel(a).localeCompare(refLabel(b)));
+    .filter(r => r.type !== 'stash' && !isRemoteHead(r))
+    .sort((a, b) => (REF_TYPE_ORDER[a.type] - REF_TYPE_ORDER[b.type]) || refLabel(a).localeCompare(refLabel(b)));
 }
-
-const GRAPH_ORDER: Record<Ref['type'], number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4, 'working-dir': 5 };
 
 /** One badge on a graph row. `cloudUpstream` is set when the local branch's
  *  upstream sits on the same commit and is shown as a cloud mark beside it,
@@ -66,7 +72,7 @@ export function graphRefBadges(
   const showAll = remoteFilter.length === 0;
   const showLocal = showAll || remoteFilter.includes('local');
   const isLocal = (r: Ref) => r.type === 'branch' || r.type === 'head';
-  const remoteRefOn = (upstream: string) => refs.find(r => r.type === 'remote-branch' && refLabel(r) === upstream);
+  const remoteRefOn = (upstream: string) => refs.find((r): r is Extract<Ref, { type: 'remote-branch' }> => r.type === 'remote-branch' && refLabel(r) === upstream);
   const trackedHere = new Set<string>();
   for (const r of refs) {
     const upstream = isLocal(r) ? upstreamOf(r.name) : undefined;
@@ -75,19 +81,18 @@ export function graphRefBadges(
 
   return refs
     .filter(r => {
-      if (r.type === 'working-dir') return false;
       if (r.type === 'remote-branch') {
-        if (r.name === 'HEAD') return false;
-        if (!showAll && !remoteFilter.includes(r.remote ?? '')) return false;
+        if (isRemoteHead(r)) return false;
+        if (!showAll && !remoteFilter.includes(r.remote)) return false;
         if (showLocal && trackedHere.has(refLabel(r))) return false;
       }
       return !isLocal(r) || showLocal;
     })
-    .sort((a, b) => (GRAPH_ORDER[a.type] ?? 4) - (GRAPH_ORDER[b.type] ?? 4))
+    .sort((a, b) => REF_TYPE_ORDER[a.type] - REF_TYPE_ORDER[b.type])
     .map(ref => {
       const upstream = isLocal(ref) ? upstreamOf(ref.name) : undefined;
       const remoteRef = upstream ? remoteRefOn(upstream) : undefined;
-      const cloud = !!remoteRef && (showAll || (showLocal && remoteFilter.includes(remoteRef.remote ?? '')));
+      const cloud = !!remoteRef && (showAll || (showLocal && remoteFilter.includes(remoteRef.remote)));
       return { ref, cloudUpstream: cloud && upstream ? upstream : null };
     });
 }

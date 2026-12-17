@@ -203,7 +203,7 @@ describe('GitService integration — basic queries', () => {
       const commits = await svc.log();
       expect(commits[0].hash).toBe('UNCOMMITTED');
       expect(commits[0].subject).toBe('Uncommitted changes (2)');
-      expect(JSON.parse(commits[0].body)).toEqual({ staged: 1, unstaged: 1 });
+      expect(commits[0].uncommitted).toEqual({ staged: 1, unstaged: 1 });
     });
 
     it('filters by branch when a directory has the same name', async () => {

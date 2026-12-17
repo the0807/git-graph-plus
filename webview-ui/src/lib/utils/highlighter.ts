@@ -378,15 +378,3 @@ export async function highlightFileLines(
   }
   return isCancelled() ? null : out;
 }
-
-export async function highlightLine(content: string, lang: string): Promise<string> {
-  if (!lang) return escapeHtml(content);
-  try {
-    const h = await getHighlighter();
-    await ensureLanguage(h, lang);
-    return highlightLineSync(h, content, lang);
-  } catch {
-    return escapeHtml(content);
-  }
-}
-

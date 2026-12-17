@@ -246,7 +246,8 @@ export class GitLog {
         parents: [],
         refs: [],
         subject: `Uncommitted changes (${entries.length})`,
-        body: JSON.stringify({ staged, unstaged }),
+        body: '',
+        uncommitted: { staged, unstaged },
         author: { name: '', email: '', date: '' },
         committer: { name: '', email: '', date: '' },
       };

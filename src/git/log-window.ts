@@ -37,7 +37,9 @@ export function swapUncommittedRow(
   if (!old && !row) return { change: 'none' };
   const real = old ? commits.slice(1) : commits;
   if (old && row) {
-    return old.subject === row.subject && old.body === row.body
+    return old.subject === row.subject
+      && old.uncommitted?.staged === row.uncommitted?.staged
+      && old.uncommitted?.unstaged === row.uncommitted?.unstaged
       ? { change: 'none' }
       : { change: 'row', commits: [row, ...real], row };
   }

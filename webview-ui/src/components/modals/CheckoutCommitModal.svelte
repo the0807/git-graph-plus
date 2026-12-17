@@ -1,6 +1,7 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+  import { tagNameOf } from '../../../../src/git/tag-ref';
   import { onMount, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
@@ -92,10 +93,11 @@
     </div>
   {:else}
     {@const isHash = isCommitHash(hash)}
+    {@const tag = tagNameOf(hash)}
     <div class="modal-context-card">
-      <span use:tooltip={hash} class="modal-pill modal-pill--target">
-        <i class="codicon {isHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i>
-        <span class="modal-pill-text">{isHash ? shortHash(hash) : hash}</span>
+      <span use:tooltip={tag ?? hash} class="modal-pill modal-pill--target">
+        <i class="codicon {isHash ? 'codicon-git-commit' : tag !== null ? 'codicon-tag' : 'codicon-git-branch'}"></i>
+        <span class="modal-pill-text">{isHash ? shortHash(hash) : tag ?? hash}</span>
       </span>
     </div>
     {#if commitItem}<CommitList commits={[commitItem]} label={t('checkoutCommit.commit')} />{/if}

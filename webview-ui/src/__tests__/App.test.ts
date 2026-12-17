@@ -491,7 +491,7 @@ describe('App — conflict banner', () => {
     await fireEvent.click(btn);
     expect(types().filter(x => x === 'continueOperation')).toHaveLength(1);
 
-    postMsg('operationComplete', { operation: 'continue', success: true });
+    postMsg('operationComplete', { operation: 'continue' });
     await waitFor(() => expect(types()).toContain('showNotification'));
   });
 

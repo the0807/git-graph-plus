@@ -529,6 +529,7 @@ export const en = {
   'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-pick',
+  'conflict.op.squash': 'Squash',
   'conflict.markResolved': 'Mark as resolved (git add)',
   'conflict.openFile': 'Open file',
   'conflict.predictedFilesTitle': 'Conflicting files',

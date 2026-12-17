@@ -51,6 +51,13 @@ describe('swapUncommittedRow', () => {
     expect(swap.change === 'row' && hashes(swap.commits)).toEqual(['UNCOMMITTED', 'c1', 'c0']);
   });
 
+  it('sends the row when a file is staged, which keeps the total the same', () => {
+    const counts = (staged: number, unstaged: number): Commit => ({ ...row('2 files'), uncommitted: { staged, unstaged } });
+    const next = counts(1, 1);
+    expect(swapUncommittedRow([counts(0, 2), ...log()], next)).toMatchObject({ change: 'row', row: next });
+    expect(swapUncommittedRow([counts(1, 1), ...log()], counts(1, 1))).toEqual({ change: 'none' });
+  });
+
   it('needs the whole log when the row appears or goes away', () => {
     const added = swapUncommittedRow(log(), row('1 file'));
     expect(added.change === 'log' && hashes(added.commits)).toEqual(['UNCOMMITTED', 'c1', 'c0']);

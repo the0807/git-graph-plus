@@ -23,7 +23,7 @@
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { FlowConfig } from './lib/types';
+  import type { FlowConfig, OperationType } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
@@ -49,28 +49,28 @@
   let remoteFilter = $state<string[]>([]);
   let branchFilter = $state<string[]>([]);
   let resizing = $state(false);
-  let conflict = $state<{ operation: string; files: Array<{ path: string; resolved: boolean }> } | null>(null);
+  let conflict = $state<{ operation: OperationType; files: Array<{ path: string; resolved: boolean }> } | null>(null);
   let rebasePaused = $state(false);
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict
   // or an error) instead of assuming success on click.
-  const CONFLICT_OP_KEYS: Record<string, I18nKey> = {
+  const CONFLICT_OP_KEYS: Record<OperationType, I18nKey> = {
     merge: 'conflict.op.merge',
     rebase: 'conflict.op.rebase',
     am: 'conflict.op.am',
     revert: 'conflict.op.revert',
     'cherry-pick': 'conflict.op.cherryPick',
+    squash: 'conflict.op.squash',
   };
 
-  /** The localized name of a paused operation; an unknown one shows as-is. */
-  function conflictOpLabel(operation: string): string {
-    const key = CONFLICT_OP_KEYS[operation];
-    return key ? t(key) : operation;
+  /** The localized name of a paused operation. */
+  function conflictOpLabel(operation: OperationType): string {
+    return t(CONFLICT_OP_KEYS[operation]);
   }
 
-  let pendingOp = $state<{ kind: 'continue' | 'abort'; operation: string } | null>(null);
+  let pendingOp = $state<{ kind: 'continue' | 'abort'; operation: OperationType } | null>(null);
 
-  function runOperation(kind: 'continue' | 'abort', operation: string) {
+  function runOperation(kind: 'continue' | 'abort', operation: OperationType) {
     if (pendingOp) return;
     pendingOp = { kind, operation };
     vscode.postMessage({ type: kind === 'continue' ? 'continueOperation' : 'abortOperation' });
@@ -246,7 +246,7 @@
           if (msg.payload.operation === 'copied') {
             vscode.postMessage({ type: 'showNotification', payload: { message: t('copiedToClipboard') } });
           }
-          if (msg.payload.operation === 'continue' && pendingOp?.kind === 'continue' && msg.payload.success) {
+          if (msg.payload.operation === 'continue' && pendingOp?.kind === 'continue') {
             vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: conflictOpLabel(pendingOp.operation) }) } });
           }
           pendingOp = null;
@@ -316,12 +316,7 @@
 
     if (ctrl && isShortcutKey(e, 'r')) {
       e.preventDefault();
-      commitStore.setLoading(true);
-      vscode.postMessage({ type: 'getLog', payload: {
-        limit: commitStore.currentLimit || undefined,
-        branches: branchFilter.length > 0 ? [...branchFilter] : undefined,
-        remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
-      }});
+      reloadLog();
       vscode.postMessage({ type: 'getBranches' });
     }
 
@@ -360,11 +355,16 @@
   // Banner Clear: drop the pin and reload the normal (unpinned) graph.
   function clearPinnedGraph() {
     uiStore.pinnedHash = null;
+    reloadLog();
+  }
+
+  /** Reload the graph under the current filters, keeping the loaded window size. */
+  function reloadLog() {
     commitStore.setLoading(true);
     vscode.postMessage({ type: 'getLog', payload: {
       limit: commitStore.currentLimit || undefined,
-      branches: branchFilter.length > 0 ? [...branchFilter] : undefined,
-      remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
+      branches: branchFilter.length > 0 ? branchFilter : undefined,
+      remoteFilter: remoteFilter.length > 0 ? remoteFilter : undefined,
     }});
   }
 
@@ -396,28 +396,12 @@
         return b.remote ? filter.includes(b.remote) : filter.includes('local');
       });
     }
-    commitStore.setLoading(true);
-    vscode.postMessage({
-      type: 'getLog',
-      payload: {
-        limit: commitStore.currentLimit || undefined,
-        branches: branchFilter.length > 0 ? [...branchFilter] : undefined,
-        remoteFilter: filter.length > 0 ? [...filter] : undefined,
-      },
-    });
+    reloadLog();
   }
 
   function handleBranchFilterChange(branches: string[]) {
     branchFilter = branches;
-    commitStore.setLoading(true);
-    vscode.postMessage({
-      type: 'getLog',
-      payload: {
-        limit: commitStore.currentLimit || undefined,
-        branches: branches.length > 0 ? [...branches] : undefined,
-        remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
-      },
-    });
+    reloadLog();
   }
 
   // Draggable resize handle - track active listeners for cleanup
@@ -445,12 +429,7 @@
 
 <div class="app-container" class:resizing>
   <Toolbar onRefresh={() => {
-    commitStore.setLoading(true);
-    vscode.postMessage({ type: 'getLog', payload: {
-      limit: commitStore.currentLimit || undefined,
-      branches: branchFilter.length > 0 ? [...branchFilter] : undefined,
-      remoteFilter: remoteFilter.length > 0 ? [...remoteFilter] : undefined,
-    }});
+    reloadLog();
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList', payload: { rescan: true } });
     // A manual refresh also re-asks the LFS lock server, in case it failed earlier

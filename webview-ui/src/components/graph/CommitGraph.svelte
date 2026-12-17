@@ -40,8 +40,8 @@
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
-  import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../../lib/checkout-flow';
-  import { isWorktreeRef, refBadgeColor, refLabel, graphRefBadges } from '../../lib/ref-badge';
+  import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutTag, checkoutRefBadge } from '../../lib/checkout-flow';
+  import { isRemoteHead, isWorktreeRef, refBadgeColor, refLabel, graphRefBadges } from '../../lib/ref-badge';
 
   interface Props {
     searchMatchedHashes?: Set<string> | null;
@@ -530,6 +530,21 @@
     e.stopPropagation();
   }
 
+  // A badge double-click checks out its ref. A stash badge acts as its row
+  // (the row's double-click selects it), and so does every badge with badge
+  // checkout off (#134) or the checked-out branch's, where we already are.
+  function handleRefBadgeDblClick(e: MouseEvent, commit: Commit, ref: Ref) {
+    if (ref.type === 'stash') return;
+    e.stopPropagation();
+    if (!uiStore.dblClickCheckoutRefBadge || !checkoutRefBadge(ref)) handleRowDblClick(commit, false);
+  }
+
+  // Enter on a badge is its double-click: with badge checkout off it checks
+  // nothing out and the key reaches the row, which selects the commit.
+  function handleRefBadgeKeydown(e: KeyboardEvent, ref: Ref) {
+    if (e.key === 'Enter' && uiStore.dblClickCheckoutRefBadge) checkoutRefBadge(ref);
+  }
+
   // Derive the hovered row from the pointer's Y position over the whole scroll
   // surface. One coordinate-based handler covers the rows and the pinned meta
   // overlay alike, so they always resolve to the same row with no cross-element
@@ -592,13 +607,13 @@
     // HEAD's own row is where we already are: nothing to check out (switch to
     // another branch on it with its badge or the context menu instead).
     if (commit.refs.some(r => r.type === 'head')) return;
-    const localRefs = commit.refs.filter(r => r.type === 'head' || r.type === 'branch');
+    const localRefs = commit.refs.filter(r => r.type === 'branch');
     if (localRefs.length === 1) {
       checkoutBranch(localRefs[0].name, false, {}, true);
     } else if (localRefs.length > 1) {
       modalStore.openCheckoutCommit(commit.hash);
     } else {
-      const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && r.name !== 'HEAD');
+      const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && !isRemoteHead(r));
       if (remoteRef) {
         checkoutRemoteBranch(`${remoteRef.remote}/${remoteRef.name}`, remoteRef.name);
       } else {
@@ -740,7 +755,7 @@
         isOnCurrentBranch,
         checkout: (branch) => checkoutBranch(branch),
         checkoutRemote: (fullName, branch) => checkoutRemoteBranch(fullName, branch),
-        checkoutTag: (tag) => checkoutDetached(tag),
+        checkoutTag,
       }),
       ...joinMenuGroups(buildCommitMenuGroups(commit, {
         currentBranch,
@@ -991,19 +1006,10 @@
                       class:badge-fixed={isWtBranch}
                       use:tooltip={cloudUpstream ?? ''}
                       onclick={(e) => handleRefBadgeClick(e, ref)}
-                      ondblclick={(e) => {
-                        e.stopPropagation();
-                        // The checked-out branch: already there, just select the row.
-                        if (!uiStore.dblClickCheckoutRefBadge || ref.type === 'head') { handleRowDblClick(commit, false); return; }
-                        checkoutBranch(ref.name, false, {}, true);
-                      }}
+                      ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
                       role="button"
                       tabindex={0}
-                      onkeydown={(e) => {
-                        if (e.key === 'Enter' && ref.type !== 'head') {
-                          checkoutBranch(ref.name, false, {}, true);
-                        }
-                      }}
+                      onkeydown={(e) => handleRefBadgeKeydown(e, ref)}
                     >
                       <i class="codicon codicon-cloud ref-icon"></i>
                     </span>
@@ -1019,33 +1025,10 @@
                     onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') branchDrag.pointerDown(e, ref.name); }}
                     use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash' ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : ''}
                     onclick={(e) => handleRefBadgeClick(e, ref)}
-                    ondblclick={(e) => {
-                      // A stash badge acts as its row: the row's double-click selects it.
-                      if (ref.type === 'stash') return;
-                      e.stopPropagation();
-                      // The checked-out branch (or detached HEAD): already there, just select the row.
-                      if (!uiStore.dblClickCheckoutRefBadge || ref.type === 'head') { handleRowDblClick(commit, false); return; }
-                      if (ref.type === 'remote-branch') {
-                        checkoutRemoteBadge(ref.remote!, ref.name);
-                      } else if (ref.type === 'tag') {
-                        checkoutDetached(ref.name);
-                      } else {
-                        checkoutBranch(ref.name, false, {}, true);
-                      }
-                    }}
+                    ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
                     role="button"
                     tabindex={0}
-                    onkeydown={(e) => {
-                      if (e.key === 'Enter') {
-                        if (ref.type === 'remote-branch') {
-                          checkoutRemoteBadge(ref.remote!, ref.name);
-                        } else if (ref.type === 'tag') {
-                          checkoutDetached(ref.name);
-                        } else if (ref.type !== 'head' && ref.type !== 'stash') {
-                          checkoutBranch(ref.name, false, {}, true);
-                        }
-                      }
-                    }}
+                    onkeydown={(e) => handleRefBadgeKeydown(e, ref)}
                   >
                     {#if ref.type === 'head'}
                       <i class="codicon codicon-check ref-icon"></i>
@@ -1067,8 +1050,7 @@
                   </span>
                 {/each}
                 {#if commit.hash === UNCOMMITTED_HASH}
-                  {@const counts = JSON.parse(commit.body || '{}')}
-                  {@const label = t('graph.uncommitted', { staged: counts.staged ?? 0, unstaged: counts.unstaged ?? 0 })}
+                  {@const label = t('graph.uncommitted', { staged: commit.uncommitted?.staged ?? 0, unstaged: commit.uncommitted?.unstaged ?? 0 })}
                   <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
                 {:else}
                   <span class="commit-subject truncate" use:tooltip={commit.subject}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>

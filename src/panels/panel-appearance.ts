@@ -7,6 +7,7 @@ import type { ColorThemeKind, FileIconTheme } from '../utils/theme-types';
 import { findColorTheme, activeColorThemeId, themeMatchesKind, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { SequenceGuard } from '../utils/sequence-guard';
+import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
 
 /** The active color theme's kind, as the webview names it. */
@@ -111,7 +112,12 @@ export class PanelAppearance {
 
   async postGrammar(requestId: string, languageId: string): Promise<void> {
     this.grammars ??= collectGrammars(vscode.extensions?.all ?? []);
-    const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch(() => null);
+    // A grammar that fails to load leaves the file as plain text: answer
+    // null so the webview stops waiting, and log why.
+    const registrations = await loadGrammarBundle(languageId, this.grammars, p => readFile(p, 'utf8')).catch((err: unknown) => {
+      logWarning(`grammar load failed for ${languageId}`, err);
+      return null;
+    });
     this.host.post({ type: 'grammarData', payload: { requestId, languageId, registrations } });
   }
 }

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refLabel } from '../ref-badge';
 import type { Ref } from '../types';
 
-const ref = (type: Ref['type'], name: string, remote?: string): Ref => ({ type, name, remote });
+const ref = (type: Ref['type'], name: string, remote = ''): Ref =>
+  (type === 'remote-branch' ? { type, name, remote } : { type, name });
 
 describe('refLabel', () => {
   it('prefixes a remote branch with its remote', () => {
@@ -36,10 +37,10 @@ describe('refBadgeColor', () => {
 });
 
 describe('detailRefs', () => {
-  it('drops stashes, the working dir and <remote>/HEAD, then orders by kind and name', () => {
+  it('drops stashes and <remote>/HEAD, then orders by kind and name', () => {
     const refs = [
       ref('tag', 'v1'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'HEAD', 'origin'),
-      ref('stash', 'stash@{0}'), ref('branch', 'b'), ref('branch', 'a'), ref('head', 'c'), ref('working-dir', ''),
+      ref('stash', 'stash@{0}'), ref('branch', 'b'), ref('branch', 'a'), ref('head', 'c'),
     ];
     expect(detailRefs(refs).map(refLabel)).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
   });
@@ -56,9 +57,9 @@ describe('graphRefBadges', () => {
   const badges = (refs: Ref[], filter: string[]) =>
     graphRefBadges(refs, filter, upstreamOf).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
 
-  it('orders HEAD, branches, remote branches, tags and drops the working dir and <remote>/HEAD', () => {
+  it('orders HEAD, branches, remote branches, tags and drops <remote>/HEAD', () => {
     const refs: Ref[] = [
-      tag, other, { type: 'working-dir', name: 'wd' }, { type: 'remote-branch', name: 'HEAD', remote: 'origin' }, local, head,
+      tag, other, { type: 'remote-branch', name: 'HEAD', remote: 'origin' }, local, head,
     ];
     expect(badges(refs, [])).toEqual(['dev', 'main', 'fork/main', 'v1']);
   });

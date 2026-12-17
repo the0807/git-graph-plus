@@ -41,7 +41,7 @@ export type PanelContext = Pick<MainPanel,
   | 'resolveRepoRelativePath'
   | 'restoreGraphState'
   | 'saveUiPrefs'
-  | 'savedFilters'
+  | 'logFilters'
   | 'sequences'
   | 'sendRepoList'
   | 'simplifyGraph'

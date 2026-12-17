@@ -5,6 +5,9 @@ import { uiStore } from './stores/ui.svelte';
 import { requestDirtyState } from './utils/dirty-check';
 import type { DirtyPayload } from './utils/dirty-payload';
 import { getVsCodeApi } from './vscode-api';
+import type { Ref } from './types';
+import { tagRef } from '../../../src/git/tag-ref';
+import { tildePath } from '../../../src/utils/path';
 
 /**
  * Checkout flows started from the graph (row/badge double-click, menus) and
@@ -31,9 +34,7 @@ export function checkoutDetached(hash: string): void {
 export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: DirtyPayload = {}, skipBehindCheck = false): void {
   const wt = branchStore.worktrees.find(w => !w.isMain && w.branch === ref);
   if (wt) {
-    const home = uiStore.homeDir;
-    const displayPath = home && wt.path.startsWith(home) ? '~' + wt.path.substring(home.length) : wt.path;
-    modalStore.openWorktreeBlocked(ref, wt.path, displayPath);
+    modalStore.openWorktreeBlocked(ref, wt.path, tildePath(wt.path, uiStore.homeDir));
     return;
   }
   if (!skipBehindCheck) {
@@ -75,11 +76,32 @@ export function checkoutRemoteBranch(remoteName: string, branchName: string, dir
   }
 }
 
+/** Check out tag `name` (detached HEAD) by its full ref, so a branch of the
+ *  same name doesn't win the lookup. */
+export function checkoutTag(name: string): void {
+  checkoutDetached(tagRef(name));
+}
+
 /** A remote branch badge double-clicked (or Enter): fast-forward the local
  *  branch tracking it, else check the remote branch out. */
-export function checkoutRemoteBadge(remote: string, name: string): void {
+function checkoutRemoteBadge(remote: string, name: string): void {
   const full = `${remote}/${name}`;
   const tracking = branchStore.localBranches.find(b => b.upstream === full);
   if (tracking) modalStore.openFastForward(tracking.name, full);
   else checkoutRemoteBranch(full, name);
+}
+
+/**
+ * A ref badge double-clicked (or Enter): check out what it names. Returns
+ * false for a badge with nothing to check out (HEAD, where we already are,
+ * and a stash), which then acts as its row.
+ */
+export function checkoutRefBadge(ref: Ref): boolean {
+  switch (ref.type) {
+    case 'branch': checkoutBranch(ref.name, false, {}, true); return true;
+    case 'remote-branch': checkoutRemoteBadge(ref.remote, ref.name); return true;
+    case 'tag': checkoutTag(ref.name); return true;
+    case 'head':
+    case 'stash': return false;
+  }
 }

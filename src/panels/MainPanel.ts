@@ -5,11 +5,13 @@ import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict } from '../git/git-error-formatter';
 import { configReactions } from './config-reactions';
+import { graphLogOptions } from './log-options';
+import { RefreshQueue, type RefreshScope } from './refresh-queue';
 import { showAuthFailure } from './auth-failure';
 import { readConflictState } from './conflict-state';
 import { errorMessageOf } from '../utils/error-message';
 import { samePath } from '../utils/path';
-import { readTimeoutMs, readInitialCommitCount, readShowReflogCommits, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readGraphSortOrder, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
+import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
@@ -19,7 +21,7 @@ import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { resolveGitDirs, shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
-import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData } from '../utils/message-bus';
+import type { WebviewMessage, ExtensionMessage, ShowModalPayload, LfsData, CompletedOperation } from '../utils/message-bus';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
 import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
@@ -35,6 +37,7 @@ import { webviewCsp } from '../utils/webview-csp';
 import { runInBackground } from '../utils/background';
 import { logWarning } from '../utils/log';
 import { isFullHash } from '../git/commit-hash';
+import { tagNameOf } from '../git/tag-ref';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
@@ -555,8 +558,8 @@ export class MainPanel {
   }
 
   /** Tell the webview an operation succeeded (closes its modal / progress). */
-  postOperationComplete(operation: string): void {
-    this.post({ type: 'operationComplete', payload: { operation, success: true } });
+  postOperationComplete(operation: CompletedOperation): void {
+    this.post({ type: 'operationComplete', payload: { operation } });
   }
 
   /** The ref data a branchData message carries, fetched in parallel. */
@@ -598,10 +601,10 @@ export class MainPanel {
     });
   }
 
-  /** A full commit hash shortened like git's `%h`; branch and tag names (and
-   *  already-short hashes) are returned as they are. */
+  /** A full commit hash shortened like git's `%h`, a full tag ref as its tag
+   *  name; branch and tag names (and already-short hashes) as they are. */
   async abbrev(ref: string): Promise<string> {
-    return isFullHash(ref) ? this.gitService.shortHash(ref) : ref;
+    return isFullHash(ref) ? this.gitService.shortHash(ref) : tagNameOf(ref) ?? ref;
   }
 
   private postRevealCommit(hash: string): void {
@@ -637,9 +640,16 @@ export class MainPanel {
     runInBackground(this.postCommitLinkRules(), 'commit link rules');
   }
 
-  /** The graph filters a previous panel saved; the first getLog applies them. */
-  savedFilters(): { remote: string[] | undefined; branches: string[] | undefined } {
-    return { remote: MainPanel.savedRemoteFilter, branches: MainPanel.savedBranchFilter };
+  /**
+   * The filters a log loads with. Until the first getLog establishes this
+   * session's filters, the ones a previous panel saved stand in for any the
+   * request leaves unset: the first getLog applies them, and a refresh before
+   * it (file watcher, repo auto-switch, config change) must too, or it shows
+   * the whole unfiltered graph for a moment before the filtered one.
+   */
+  logFilters(remote: string[] | undefined, branches: string[] | undefined): { remote: string[] | undefined; branches: string[] | undefined } {
+    if (!this.isFirstGetLog) return { remote, branches };
+    return { remote: remote ?? MainPanel.savedRemoteFilter, branches: branches ?? MainPanel.savedBranchFilter };
   }
 
   /** A Gravatar (or the cached miss) for `email`, as a data URI. */
@@ -710,13 +720,7 @@ export class MainPanel {
     }
   }
 
-  private refreshing = false;
-  private refreshQueued = false;
-  // Scope of a refresh coalesced while another was in flight. 'full' wins over
-  // 'status' so a branch/ref change never gets downgraded to a log-only update.
-  private queuedScope: 'full' | 'status' = 'status';
-  // A coalesced refresh still owes the graph a scroll to HEAD.
-  private queuedRevealHead = false;
+  private readonly refreshQueue = new RefreshQueue();
 
   restoreGraphState(): void {
     if (this.graphStateRestored) return;
@@ -775,15 +779,8 @@ export class MainPanel {
    *   (for the uncommitted summary row) — skipping four git spawns and the
    *   sidebar refresh — and sends a logData message that leaves branchData as-is.
    */
-  async refreshAll(scope: 'full' | 'status' = 'full', options: { fromWatcher?: boolean; revealHead?: boolean } = {}): Promise<void> {
-    if (this.refreshing) {
-      this.refreshQueued = true;
-      if (scope === 'full') this.queuedScope = 'full';
-      if (options.revealHead) this.queuedRevealHead = true;
-      return;
-    }
-    this.refreshing = true;
-    this.refreshQueued = false;
+  async refreshAll(scope: RefreshScope = 'full', options: { fromWatcher?: boolean; revealHead?: boolean } = {}): Promise<void> {
+    if (!this.refreshQueue.tryStart(scope, options.revealHead === true)) return;
     const repoGeneration = this.repoGeneration;
     // Watcher events caused by the same git operation that triggered this refresh
     // would arrive ~immediately after; absorb them so they don't fire a second pass.
@@ -795,18 +792,8 @@ export class MainPanel {
     // running (the sidebar's, mid-rebase): read afresh instead of joining it.
     this.gitService.invalidateReads();
     try {
-      const sortOrder = readGraphSortOrder();
       const refreshLimit = this.currentLimit || readInitialCommitCount();
-      // Until the webview's first getLog establishes this session's filter,
-      // mirror the saved filter that getLog will apply (same logic as the
-      // getLog handler). Otherwise an early refresh — triggered by the file
-      // watcher, a repo auto-switch, or a config change before that first
-      // getLog — renders the full *unfiltered* graph (all branches/remotes),
-      // which the filtered getLog then corrects: a visible flash of a tangled,
-      // repo-unrelated "demo"-looking graph.
-      const remoteFilter = this.isFirstGetLog ? MainPanel.savedRemoteFilter : this.currentRemoteFilter;
-      const branchFilter = this.isFirstGetLog ? MainPanel.savedBranchFilter : this.currentBranchFilter;
-      const logArgs = (branches: string[] | undefined) => ({ limit: refreshLimit + 1, sortOrder, remoteFilter, branches, includeReflog: readShowReflogCommits() });
+      const { remote: remoteFilter, branches: branchFilter } = this.logFilters(this.currentRemoteFilter, this.currentBranchFilter);
 
       const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>, filter: string[] | undefined) => {
         const { commits: allCommits, hasMore } = windowLog(allFetched, refreshLimit);
@@ -849,7 +836,7 @@ export class MainPanel {
         const logSeq = this.sequences.log.issue();
         const filter = await this.resolveBranchFilter(branchFilter);
         const [allFetched, branches] = await Promise.all([
-          this.gitService.log(logArgs(filter)),
+          this.gitService.log(graphLogOptions(refreshLimit, remoteFilter, filter)),
           this.gitService.branches(),
         ]);
         if (repoGeneration !== this.repoGeneration || !this.sequences.log.isCurrent(logSeq)) return;
@@ -861,7 +848,7 @@ export class MainPanel {
         const logSeq = this.sequences.log.issue();
         const filter = await this.resolveBranchFilter(branchFilter);
         const [allFetched, branchData, bisect] = await Promise.all([
-          this.gitService.log(logArgs(filter)),
+          this.gitService.log(graphLogOptions(refreshLimit, remoteFilter, filter)),
           this.fetchBranchData(),
           this.readBisectState(),
         ]);
@@ -891,16 +878,11 @@ export class MainPanel {
         try { this.post({ type: 'notGitRepo' }); } catch { /* panel disposed */ }
       }
     } finally {
-      this.refreshing = false;
-      if (this.refreshQueued) {
-        this.refreshQueued = false;
-        const next = this.queuedScope;
-        const revealHead = this.queuedRevealHead;
-        this.queuedScope = 'status';
-        this.queuedRevealHead = false;
+      const next = this.refreshQueue.finish();
+      if (next) {
         // Whatever asked for it, a queued pass absorbs nothing: an operation's
         // refresh already ran, and dropping changes here could lose a real one.
-        runInBackground(this.refreshAll(next, { fromWatcher: true, revealHead }), 'refresh');
+        runInBackground(this.refreshAll(next.scope, { fromWatcher: true, revealHead: next.revealHead }), 'refresh');
       }
     }
   }

@@ -2,9 +2,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
-
-/** A multi-step git command that stopped part way, usually at a conflict. */
-export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
+import type { OperationType } from './types';
 
 /** The git access GitOperation needs, provided by GitService. */
 export interface OperationGitHost {

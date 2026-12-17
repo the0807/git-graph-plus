@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { homeDir as getHomeDir } from '../utils/home';
+import { pathBelow, tildePath } from '../utils/path';
 import type { WorktreeInfo, BranchData } from '../git/types';
 
 export class WorktreesViewProvider extends CachedTreeProvider<WorktreeInfo[], WorktreeItem> {
@@ -29,16 +30,9 @@ class WorktreeItem extends vscode.TreeItem {
     this.iconPath = new vscode.ThemeIcon(
       worktree.locked ? 'lock' : worktree.isMain ? 'home' : 'worktree'
     );
-    const homeDir = getHomeDir();
-    const repoPathWithSlash = repoPath.endsWith('/') ? repoPath : repoPath + '/';
-    let displayPath: string;
-    if (worktree.path.startsWith(repoPathWithSlash)) {
-      displayPath = './' + worktree.path.substring(repoPathWithSlash.length);
-    } else if (homeDir) {
-      displayPath = worktree.path.replace(homeDir, '~');
-    } else {
-      displayPath = worktree.path;
-    }
+    // git writes forward slashes on Windows too, so compare with pathBelow.
+    const inRepo = pathBelow(worktree.path, repoPath);
+    const displayPath = inRepo ? '.' + inRepo : tildePath(worktree.path, getHomeDir());
     this.description = worktree.isMain ? '' : displayPath;
     this.command = {
       command: 'gitGraphPlus.openWorktree',

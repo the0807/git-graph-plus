@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry, OperationType } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
@@ -13,12 +13,69 @@ export interface LinkRule {
   url: string;
 }
 
+/** An operation the host reports done with `operationComplete`, which the
+ *  webview matches by name (e.g. to close its modal or progress). */
+export type CompletedOperation =
+  | 'abort'
+  | 'abortMerge'
+  | 'abortRebase'
+  | 'addRemote'
+  | 'amendCommit'
+  | 'bisectReset'
+  | 'bisectStart'
+  | 'checkout'
+  | 'cherryPick'
+  | 'commitAmendFixup'
+  | 'commitFixup'
+  | 'commitSquash'
+  | 'continue'
+  | 'continueRebase'
+  | 'copied'
+  | 'createBranch'
+  | 'createTag'
+  | 'deleteBranch'
+  | 'deleteRemoteBranch'
+  | 'deleteRemoteTag'
+  | 'deleteTag'
+  | 'fetch'
+  | 'flowInit'
+  | 'flow-start'
+  | 'flow-finish'
+  | 'interactiveRebase'
+  | 'lfsLock'
+  | 'lfsUnlock'
+  | 'merge'
+  | 'pruneWorktrees'
+  | 'pull'
+  | 'push'
+  | 'pushAllTags'
+  | 'pushTag'
+  | 'rebase'
+  | 'removeRemote'
+  | 'removeUserDetails'
+  | 'renameBranch'
+  | 'reset'
+  | 'restoreStashFiles'
+  | 'reverseCommitChanges'
+  | 'revert'
+  | 'setRemoteUrl'
+  | 'setUpstream'
+  | 'setUserDetails'
+  | 'skipRebase'
+  | 'stashApply'
+  | 'stashBranch'
+  | 'stashDrop'
+  | 'stashSave'
+  | 'submoduleUpdate'
+  | 'worktreeAdd'
+  | 'worktreeRemove';
+
 export type { ModalDefaults };
 
 // Messages from Webview → Extension
 export type WebviewMessage =
   | { type: 'webviewReady' }
-  | { type: 'getLog'; payload: { branch?: string; branches?: string[]; limit?: number; skip?: number; remoteFilter?: string[] } }
+  | { type: 'getLog'; payload: { branches?: string[]; limit?: number; remoteFilter?: string[] } }
   | { type: 'getBranches' }
   | { type: 'getRepoList'; payload?: { rescan?: boolean } }
   | { type: 'checkDirty'; payload?: { requestId?: string } }
@@ -163,7 +220,7 @@ export type ExtensionMessage =
   | { type: 'repoChanged'; payload: { what: string } }
   | { type: 'error'; payload: { message: string; command?: string; source?: string } }
   | { type: 'notGitRepo' }
-  | { type: 'operationComplete'; payload: { operation: string; success: boolean } }
+  | { type: 'operationComplete'; payload: { operation: CompletedOperation } }
   | { type: 'operationPaused'; payload: { operation: 'rebase' } }
   | { type: 'checkoutBlocked'; payload: { ref: string; pullAfter?: boolean } }
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
@@ -204,7 +261,7 @@ export type ExtensionMessage =
   | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
   | { type: 'avatarData'; payload: { email: string; mode: 'online' | 'local' | 'off'; dataUri: string | null } }
-  | { type: 'conflictData'; payload: { operation: string; files: Array<{ path: string; resolved: boolean }> } }
+  | { type: 'conflictData'; payload: { operation: OperationType; files: Array<{ path: string; resolved: boolean }> } }
   | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: 'none' | 'onHover' | 'always' } }
   | { type: 'setFileIconTheme'; payload: { theme: import('./theme-types').FileIconTheme | null; kind: import('./theme-types').ColorThemeKind } }
   | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }
