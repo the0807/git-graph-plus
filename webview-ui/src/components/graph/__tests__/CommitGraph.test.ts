@@ -1033,6 +1033,24 @@ describe('CommitGraph revealRequest', () => {
     expect(graph.scrollTop).toBe(50 * 30 - 400 / 2 + 30 / 2);
   });
 
+  it('scrolls to a row hidden under the bottom edge by the sticky column header', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = render(CommitGraph, { revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    Object.defineProperty(container.querySelector('.graph-header')!, 'offsetHeight', { configurable: true, get: () => 33 });
+    setHeight(graph, 300);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+
+    // Row 9 spans 270-300 of the rows: within clientHeight (300), but the
+    // 33px header leaves only 267 for rows, so it is out of sight.
+    await rerender({ revealRequest: { hash: 'h9', nonce: 1 } });
+    await tick();
+    expect(graph.scrollTop).toBe(9 * 30 - (300 - 33) / 2 + 30 / 2);
+  });
+
   it('centers against the current height, not a stale one (bottom panel just opened)', async () => {
     const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
     commitStore.setData(makeGraphData(commits));

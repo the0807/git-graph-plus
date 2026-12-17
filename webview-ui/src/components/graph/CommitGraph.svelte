@@ -133,6 +133,12 @@
   // Hovered row hash, so the row and its pinned meta overlay highlight as one row.
   let hoveredHash = $state<string | null>(null);
   let viewportHeight = $state(600);
+  // The column header sticks to the top of the scrolling container, so rows
+  // only show in the height below it: a row in the bottom band of that size
+  // is out of sight though it lies within clientHeight.
+  let headerEl: HTMLDivElement | undefined = $state();
+  let headerHeight = $state(0);
+  const rowsHeight = $derived(Math.max(0, viewportHeight - headerHeight));
   // Trail of commits visited during the current run of Ctrl/Cmd jumps, so reversing
   // a jump returns to where we came from. Cleared by any non-jump navigation.
   let navPath = $state<string[]>([]);
@@ -176,7 +182,7 @@
     if (idx === undefined) return;
     // Keep a few rows of breathing room around the selection when stepping.
     const marginRows = align === 'edge' ? KEYBOARD_NAV_SCROLL_MARGIN_ROWS : 0;
-    const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, viewportHeight, align, marginRows);
+    const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, rowsHeight, align, marginRows);
     if (next !== null) container.scrollTop = next;
   }
 
@@ -207,6 +213,7 @@
     // The reveal also opens the bottom panel, shrinking the graph before the
     // ResizeObserver reports it; center against the real height, not a stale one.
     viewportHeight = height;
+    headerHeight = headerEl?.offsetHeight ?? 0;
     scrollHashIntoView(req.hash, 'center');
   });
 
@@ -224,7 +231,7 @@
   // Guarded so we only notify the parent when the boolean actually flips.
   let lastHeadOffscreen: boolean | null = null;
   $effect(() => {
-    const offscreen = isRowOffscreen(headRowIndex, ROW_HEIGHT, scrollTop, viewportHeight);
+    const offscreen = isRowOffscreen(headRowIndex, ROW_HEIGHT, scrollTop, rowsHeight);
     if (offscreen !== lastHeadOffscreen) {
       lastHeadOffscreen = offscreen;
       onHeadOffscreenChange(offscreen);
@@ -450,7 +457,7 @@
   // Margins are interpolated between adjacent rows so the pan follows smoothly.
   function autoPanHorizontal() {
     if (!container) return;
-    const centerY = scrollTop + viewportHeight / 2;
+    const centerY = scrollTop + rowsHeight / 2;
     const f = centerY / ROW_HEIGHT - 0.5; // fractional row index (row i centred at i+0.5)
     const last = displayCommits.length - 1;
     if (last < 0) return;
@@ -468,6 +475,7 @@
   function handleResize() {
     if (container) {
       viewportHeight = container.clientHeight;
+      headerHeight = headerEl?.offsetHeight ?? 0;
       viewportWidth = container.clientWidth;
     }
   }
@@ -796,6 +804,7 @@
     const el = container;
     const sync = () => {
       viewportHeight = el.clientHeight;
+      headerHeight = headerEl?.offsetHeight ?? 0;
       viewportWidth = el.clientWidth;
     };
     sync();
@@ -928,7 +937,7 @@
     {/snippet}
 
     <!-- Column headers -->
-    <div class="graph-header" style={contentWidth ? `width: ${contentWidth}px;` : ''}>
+    <div class="graph-header" bind:this={headerEl} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
         <div class="col-author">{t('graph.author')}</div>
