@@ -1,19 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../commit-filter';
 import type { Commit, Ref } from '../types';
+import { commit as c } from './commit-fixture';
 
-function c(hash: string, parents: string[] = [], refs: Ref[] = []): Commit {
-  return {
-    hash,
-    abbreviatedHash: hash.substring(0, 7),
-    author: { name: 'T', email: 't@t', date: '2024-01-01' },
-    committer: { name: 'T', email: 't@t', date: '2024-01-01' },
-    subject: hash,
-    body: '',
-    parents,
-    refs,
-  };
-}
 const branch = (name: string): Ref => ({ type: 'branch', name });
 const tag = (name: string): Ref => ({ type: 'tag', name });
 

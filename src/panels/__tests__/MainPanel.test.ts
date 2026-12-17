@@ -183,6 +183,7 @@ vi.mock('../../services/file-icon-theme', () => ({
 }));
 
 import { MainPanel } from '../MainPanel';
+import { commit } from '../../git/__tests__/commit-fixture';
 import { GitError } from '../../git/git-service';
 import { RepoDiscoveryService } from '../../services/repo-discovery';
 import { AvatarCache } from '../../services/avatar-cache';
@@ -254,11 +255,6 @@ beforeEach(() => {
 afterEach(() => {
   (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
   (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
-});
-
-const commit = (hash: string) => ({
-  hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [], refs: [],
-  author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
 });
 
 describe('MainPanel construction', () => {
@@ -1058,7 +1054,7 @@ describe('MainPanel orchestration logic', () => {
     let resolveOld!: (v: unknown) => void;
     H.git.log
       .mockImplementationOnce(() => new Promise(r => { resolveOld = r as (v: unknown) => void; }))
-      .mockResolvedValue([commit('bbbbbbb2')] as never);
+      .mockResolvedValue([commit('bbbbbbb2')]);
 
     const pOld = dispatch({ type: 'getLog', payload: {} }); // old repo, in-flight
 
@@ -1121,7 +1117,7 @@ describe('MainPanel orchestration logic', () => {
     let resolveRefresh!: (v: unknown) => void;
     H.git.log
       .mockImplementationOnce(() => new Promise(r => { resolveRefresh = r as (v: unknown) => void; }))
-      .mockResolvedValueOnce([commit('aaaaaaa1'), commit('bbbbbbb2'), commit('ccccccc3')] as never);
+      .mockResolvedValueOnce([commit('aaaaaaa1'), commit('bbbbbbb2'), commit('ccccccc3')]);
     const panel = MainPanel.currentPanel as unknown as { refreshAll(): Promise<void> };
     const pRefresh = panel.refreshAll();
     await dispatch({ type: 'getLog', payload: { limit: 2 } }); // Load more
@@ -1141,7 +1137,7 @@ describe('MainPanel orchestration logic', () => {
     let resolveFirst!: (v: unknown) => void;
     H.git.log
       .mockImplementationOnce(() => new Promise(r => { resolveFirst = r as (v: unknown) => void; }))
-      .mockResolvedValue([commit('aaaaaaa1')] as never);
+      .mockResolvedValue([commit('aaaaaaa1')]);
     const panel = MainPanel.currentPanel as unknown as { refreshAll(scope?: string, options?: { revealHead?: boolean }): Promise<void> };
     const first = panel.refreshAll();
     await panel.refreshAll('full', { revealHead: true }); // queued behind the first
@@ -1155,7 +1151,7 @@ describe('MainPanel orchestration logic', () => {
 
   it('refreshAll applies the saved filter before the first getLog so it does not flash the full unfiltered graph', async () => {
     Object.assign(MainPanel as unknown as Record<string, unknown>, { savedRemoteFilter: ['origin'], savedBranchFilter: ['main'] });
-    H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
+    H.git.log.mockResolvedValue([commit('aaaaaaa1')]);
 
     // An early refresh (file watcher / repo auto-switch / config change) can
     // fire before the webview's first getLog establishes the session filter.
@@ -1174,7 +1170,7 @@ describe('MainPanel orchestration logic', () => {
 
   it('the first getLog applies the saved filter only where it names none, and later ones never', async () => {
     Object.assign(MainPanel as unknown as Record<string, unknown>, { savedRemoteFilter: ['origin'], savedBranchFilter: ['main'] });
-    H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
+    H.git.log.mockResolvedValue([commit('aaaaaaa1')]);
     const lastLogArgs = () => H.git.log.mock.calls.at(-1)![0] as { remoteFilter?: unknown; branches?: unknown };
 
     await dispatch({ type: 'getLog', payload: { remoteFilter: ['fork'] } });
@@ -1265,7 +1261,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     const BASE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
     H.git.searchByHash.mockResolvedValue(commit(STASH) as never);
     H.git.stashList.mockResolvedValue([{ index: 0, message: 'WIP', date: '', hash: STASH, parentHash: BASE }] as never);
-    H.git.logPinnedCommit.mockResolvedValue([commit(STASH), commit(BASE)] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit(STASH), commit(BASE)]);
 
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: STASH } });
 
@@ -1275,7 +1271,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
 
   it('fetches a pinned slice and posts logData with pinnedHash and those commits', async () => {
     H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
-    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')]);
 
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
 
@@ -1294,7 +1290,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
 
   it('resolves short reflog hashes to the full hash via searchByHash', async () => {
     H.git.searchByHash.mockResolvedValue(commit('abcdef1234567890abcdef1234567890abcdef12') as never);
-    H.git.logPinnedCommit.mockResolvedValue([commit('abcdef1234567890abcdef1234567890abcdef12')] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('abcdef1234567890abcdef1234567890abcdef12')]);
 
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'abcdef1' } });
 
@@ -1319,7 +1315,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
   it('keeps the normal graph\'s loaded window as currentLimit so Clear restores it', async () => {
     await dispatch({ type: 'getLog', payload: { limit: 350 } });
     H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
-    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1')] as never);
+    H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1')]);
 
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1' } });
 
@@ -1327,7 +1323,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
   });
 
   it('a normal getLog posts no pinnedHash so the webview clears the pin', async () => {
-    H.git.log.mockResolvedValue([commit('aaaaaaa1')] as never);
+    H.git.log.mockResolvedValue([commit('aaaaaaa1')]);
 
     await dispatch({ type: 'getLog', payload: {} });
 

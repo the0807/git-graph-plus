@@ -1,13 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { swapUncommittedRow, windowLog } from '../log-window';
 import type { Commit } from '../types';
+import { commit as c } from './commit-fixture';
 
-function c(hash: string, parents: string[] = [], refs: Commit['refs'] = []): Commit {
-  return {
-    hash, abbreviatedHash: hash, parents, refs, subject: hash, body: '',
-    author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
-  };
-}
 const uncommitted = c('UNCOMMITTED');
 const stash = (hash: string, base: string) => c(hash, [base], [{ type: 'stash', name: 'stash@{0}' }]);
 const hashes = (list: Commit[]) => list.map(x => x.hash);

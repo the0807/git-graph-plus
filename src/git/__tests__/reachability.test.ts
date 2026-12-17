@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { markUnreachable } from '../reachability';
-import type { Commit, Ref } from '../types';
-
-function c(hash: string, parents: string[] = [], refs: Ref[] = []): Commit {
-  const person = { name: '', email: '', date: '' };
-  return { hash, abbreviatedHash: hash, author: person, committer: person, subject: hash, body: '', parents, refs };
-}
+import type { Commit } from '../types';
+import { commit as c } from './commit-fixture';
 
 const flagged = (commits: Commit[]) => commits.filter(x => x.unreachable).map(x => x.hash);
 

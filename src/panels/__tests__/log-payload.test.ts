@@ -1,19 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildLogPayload, canSwapUncommittedRow, unhideCommit, type GraphView, type RawLog } from '../log-payload';
 import type { Commit } from '../../git/types';
-
-function c(hash: string, parents: string[] = []): Commit {
-  return {
-    hash,
-    abbreviatedHash: hash.substring(0, 7),
-    author: { name: 'T', email: 't@t', date: '2024-01-01' },
-    committer: { name: 'T', email: 't@t', date: '2024-01-01' },
-    subject: hash,
-    body: '',
-    parents,
-    refs: [],
-  };
-}
+import { commit as c } from '../../git/__tests__/commit-fixture';
 
 // main: M merges feature (f2 <- f1) that forked at m1.
 const merged = () => [c('M', ['m1', 'f2']), c('f2', ['f1']), c('f1', ['m1']), c('m1')];

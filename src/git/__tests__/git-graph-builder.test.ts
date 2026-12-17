@@ -1,20 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildFullGraph } from '../git-graph-builder';
-import type { Commit, Ref } from '../types';
-
-
-function makeCommit(hash: string, parents: string[] = [], refs: Ref[] = []): Commit {
-  return {
-    hash,
-    abbreviatedHash: hash.substring(0, 7),
-    author: { name: 'Test', email: 'test@test.com', date: '2024-01-01' },
-    committer: { name: 'Test', email: 'test@test.com', date: '2024-01-01' },
-    subject: `Commit ${hash}`,
-    body: '',
-    parents,
-    refs,
-  };
-}
+import type { Commit } from '../types';
+import { commit as makeCommit } from './commit-fixture';
 
 describe('buildFullGraph layout', () => {
   it('returns no dots for no commits', () => {
