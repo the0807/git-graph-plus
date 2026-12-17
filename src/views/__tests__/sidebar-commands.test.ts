@@ -86,7 +86,7 @@ describe('sidebar commands', () => {
   });
 
   it('checks out a tag by its full ref so a same-named branch cannot win', async () => {
-    await run('gitGraphPlus.checkoutBranch', { tag: { name: 'v1' } });
+    await run('gitGraphPlus.checkoutTag', { tag: { name: 'v1' } });
     expect(git.checkout).toHaveBeenCalledWith('refs/tags/v1');
     expect(refreshSidebar).toHaveBeenCalled();
   });

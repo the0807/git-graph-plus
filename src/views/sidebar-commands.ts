@@ -79,13 +79,18 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
       MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'push' });
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: { branch?: BranchInfo; tag?: TagInfo } | undefined) => {
-      // Also bound to the Tags view: a tag checks out as a detached HEAD.
-      // The full ref keeps a same-named branch from winning the lookup.
-      const ref = item?.branch?.name
-        ?? (item?.tag?.name ? `refs/tags/${item.tag.name}` : undefined);
+    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: { branch?: BranchInfo } | undefined) => {
+      const ref = item?.branch?.name;
       if (ref) {
         void runSidebarOp(() => git().checkout(ref));
+      }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.checkoutTag', (item: { tag?: TagInfo } | undefined) => {
+      // A tag checks out as a detached HEAD. The full ref keeps a same-named
+      // branch from winning the lookup.
+      const name = item?.tag?.name;
+      if (name) {
+        void runSidebarOp(() => git().checkout(`refs/tags/${name}`));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {

@@ -90,6 +90,12 @@
         "icon": "$(arrow-right)"
       },
       {
+        "command": "gitGraphPlus.checkoutTag",
+        "title": "%command.checkoutTag%",
+        "category": "Git Graph+",
+        "icon": "$(arrow-right)"
+      },
+      {
         "command": "gitGraphPlus.createBranch",
         "title": "%command.createBranch%",
         "category": "Git Graph+",
@@ -284,6 +290,10 @@
       "commandPalette": [
         {
           "command": "gitGraphPlus.checkoutBranch",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.checkoutTag",
           "when": "false"
         },
         {
@@ -495,7 +505,7 @@
           "group": "2_danger@1"
         },
         {
-          "command": "gitGraphPlus.checkoutBranch",
+          "command": "gitGraphPlus.checkoutTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
           "group": "0_checkout@1"
         },
