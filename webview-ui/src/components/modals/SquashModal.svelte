@@ -84,9 +84,9 @@
 
   <div class="form-actions">
     {#if loadFailed}
-      <div class="squash-status">{t('common.commitsUnavailable')}</div>
+      <div class="modal-status">{t('common.commitsUnavailable')}</div>
     {:else if rebaseCommits === null}
-      <div class="squash-status">
+      <div class="modal-status">
         <span class="spinner"></span>
         <span>{t('common.loadingCommits')}</span>
       </div>
@@ -95,14 +95,3 @@
     <button class="primary" onclick={submit} disabled={!canSquash}>{t('squash.squash')}</button>
   </div>
 </Modal>
-
-<style>
-
-  .squash-status {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--text-secondary);
-    margin-right: auto;
-  }
-</style>
