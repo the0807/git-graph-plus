@@ -3,7 +3,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const V = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
   themeKind: 2 as number | undefined,
+  /** When set, each loadFileIconTheme call waits for the test to answer it. */
+  iconLoads: null as Array<(theme: string) => void> | null,
 }));
+
+vi.mock('../../services/file-icon-theme', async (orig) => {
+  const real = await orig<typeof import('../../services/file-icon-theme')>();
+  return {
+    ...real,
+    loadFileIconTheme: (...args: Parameters<typeof real.loadFileIconTheme>) => {
+      const loads = V.iconLoads;
+      if (!loads) return real.loadFileIconTheme(...args);
+      return new Promise(resolve => {
+        loads.push(id => resolve({ theme: { id } as never, resourceRoot: `/themes/${id}` }));
+      });
+    },
+  };
+});
 
 vi.mock('vscode', () => ({
   workspace: {
@@ -38,6 +54,7 @@ function makeAppearance() {
 beforeEach(() => {
   V.config = {};
   V.themeKind = 2;
+  V.iconLoads = null;
 });
 
 describe('colorThemeKind', () => {
@@ -77,6 +94,21 @@ describe('PanelAppearance.postFileIconKind', () => {
     V.themeKind = 1;
     appearance.postFileIconKind();
     expect(posted[0]).toEqual({ type: 'setFileIconTheme', payload: { theme: null, kind: 'light' } });
+  });
+});
+
+describe('PanelAppearance.postFileIconTheme', () => {
+  it('applies only the newest of two overlapping loads', async () => {
+    V.iconLoads = [];
+    const { appearance, posted } = makeAppearance();
+    const first = appearance.postFileIconTheme();
+    const second = appearance.postFileIconTheme();
+    V.iconLoads[1]('new');
+    await second;
+    V.iconLoads[0]('old');
+    await first;
+    const themes = posted.filter(m => m.type === 'setFileIconTheme').map(m => (m.payload as unknown as { theme: { id: string } }).theme.id);
+    expect(themes).toEqual(['new']);
   });
 });
 

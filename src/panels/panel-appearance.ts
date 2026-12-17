@@ -38,6 +38,8 @@ export class PanelAppearance {
   private grammars: GrammarContribution[] | null = null;
   /** Syntax theme loads: a theme switched back and forth starts overlapping loads. */
   private readonly syntaxThemeSequence = new SequenceGuard();
+  /** Icon theme loads overlap the same way when the theme is switched quickly. */
+  private readonly fileIconThemeSequence = new SequenceGuard();
 
   constructor(private readonly host: AppearanceHost) {}
 
@@ -61,6 +63,9 @@ export class PanelAppearance {
    * added to localResourceRoots so the webview can load the SVGs.
    */
   async postFileIconTheme(): Promise<void> {
+    // Only the newest load applies: an older, slower one finishing last
+    // would put back the old theme's resource root and icons.
+    const ticket = this.fileIconThemeSequence.issue();
     const { webview, extensionUri } = this.host;
     const bundledRoot = path.join(extensionUri.fsPath, 'node_modules', 'material-icon-theme');
     const loaded = await loadFileIconTheme({
@@ -71,6 +76,7 @@ export class PanelAppearance {
       readFile: p => readFile(p, 'utf8'),
       toUri: p => webview.asWebviewUri(vscode.Uri.file(p)).toString(),
     });
+    if (!this.fileIconThemeSequence.isCurrent(ticket)) return;
     if (loaded) {
       webview.options = {
         ...webview.options,
