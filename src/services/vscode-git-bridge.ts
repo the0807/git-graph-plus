@@ -78,34 +78,48 @@ export async function triggerVSCodeGitAuth(repoPath: string, remote?: string): P
  * list for `repoPath` changes (a file added, removed, staged, ...). Waits for
  * the repository to open if the extension hasn't opened it yet. Without the
  * built-in extension (or with `git.enabled` off) this is a no-op, and the
- * caller's filesystem watchers stay the only source.
+ * caller's filesystem watchers stay the only source. When the extension
+ * closes the repository and opens it again, it attaches to the new one.
  */
 export function watchBuiltinGitStatus(repoPath: string, onChange: () => void): vscode.Disposable {
   let disposed = false;
-  let attached = false;
+  // The watched repository's state listener, while one is attached.
+  let stateSub: vscode.Disposable | undefined;
+  let reopened = false;
   const subs: vscode.Disposable[] = [];
+  const isOurs = (repo: GitRepository) => samePath(repo.rootUri.fsPath, repoPath);
   const attach = (repo: GitRepository) => {
     const state = repo.state;
-    if (disposed || attached || !state || !samePath(repo.rootUri.fsPath, repoPath)) return;
-    attached = true;
+    if (disposed || stateSub || !state || !isOurs(repo)) return;
     // The current list is the baseline: the panel's own initial load already
-    // reflects it, so only a later difference is news.
+    // reflects it, so only a later difference is news. A reopened repository
+    // may have changed while it was closed, so that counts as a change.
     let last = scmStateSignature(state);
-    subs.push(state.onDidChange(() => {
+    stateSub = state.onDidChange(() => {
       const next = scmStateSignature(state);
       if (next === last) return;
       last = next;
       onChange();
-    }));
+    });
+    if (reopened) onChange();
+  };
+  const detach = (repo: GitRepository) => {
+    if (!isOurs(repo) || !stateSub) return;
+    stateSub.dispose();
+    stateSub = undefined;
+    reopened = true;
   };
   getBuiltinGitApi().then(api => {
     if (!api || disposed) return;
     api.repositories.forEach(attach);
-    if (!attached) subs.push(api.onDidOpenRepository(attach));
+    subs.push(api.onDidOpenRepository(attach));
+    if (api.onDidCloseRepository) subs.push(api.onDidCloseRepository(detach));
   }).catch((err: unknown) => logWarning('watching the built-in git status failed', err));
   return {
     dispose() {
       disposed = true;
+      stateSub?.dispose();
+      stateSub = undefined;
       subs.forEach(s => s.dispose());
       subs.length = 0;
     },

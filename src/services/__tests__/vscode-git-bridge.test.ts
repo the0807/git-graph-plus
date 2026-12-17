@@ -5,8 +5,10 @@ const h = vi.hoisted(() => ({
   api: null as null | {
     repositories: unknown[];
     onDidOpenRepository: (cb: (repo: unknown) => void) => { dispose(): void };
+    onDidCloseRepository?: (cb: (repo: unknown) => void) => { dispose(): void };
   },
   openListeners: [] as Array<(repo: unknown) => void>,
+  closeListeners: [] as Array<(repo: unknown) => void>,
   /** Overrides the extension lookup when set. */
   extension: undefined as undefined | (() => unknown),
 }));
@@ -63,10 +65,15 @@ describe('watchBuiltinGitStatus', () => {
   beforeEach(() => {
     h.extension = undefined;
     h.openListeners.length = 0;
+    h.closeListeners.length = 0;
     h.api = {
       repositories: [],
       onDidOpenRepository: (cb) => {
         h.openListeners.push(cb);
+        return { dispose() {} };
+      },
+      onDidCloseRepository: (cb) => {
+        h.closeListeners.push(cb);
         return { dispose() {} };
       },
     };
@@ -99,6 +106,34 @@ describe('watchBuiltinGitStatus', () => {
     repo.state.workingTreeChanges.push({ uri: { fsPath: '/r/a.ts' }, status: 5 });
     repo.fire();
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves to the new repository when the extension closes and reopens it', async () => {
+    const old = fakeRepo('/r');
+    h.api!.repositories.push(old);
+    const onChange = vi.fn();
+    watchBuiltinGitStatus('/r', onChange);
+    await flush();
+
+    h.closeListeners.forEach(cb => cb(old));
+    expect(old.listeners).toHaveLength(0);
+    const reopened = fakeRepo('/r');
+    h.openListeners.forEach(cb => cb(reopened));
+    // It may have changed while closed.
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    reopened.state.workingTreeChanges.push({ uri: { fsPath: '/r/a.ts' }, status: 5 });
+    reopened.fire();
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores another repository closing', async () => {
+    const repo = fakeRepo('/r');
+    h.api!.repositories.push(repo);
+    watchBuiltinGitStatus('/r', vi.fn());
+    await flush();
+    h.closeListeners.forEach(cb => cb(fakeRepo('/other')));
+    expect(repo.listeners).toHaveLength(1);
   });
 
   it('stops listening after dispose, including before the API resolves', async () => {
