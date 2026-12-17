@@ -252,7 +252,9 @@ export function parseRemotes(raw: string): RemoteInfo[] {
   const remoteMap = new Map<string, RemoteInfo>();
 
   raw.trim().split('\n').filter(Boolean).forEach((line) => {
-    const match = line.match(/^(\S+)\s+(\S+)\s+\((fetch|push)\)$/);
+    // `<name>\t<url> (fetch|push)`, and a partial clone's fetch line ends in
+    // its filter (` [blob:none]`). The URL may hold spaces (a local path).
+    const match = line.match(/^([^\t]+)\t(.+) \((fetch|push)\)(?: \[[^\]]*\])?$/);
     if (!match) { return; }
 
     const [, name, url, type] = match;

@@ -471,6 +471,16 @@ describe('parseRemotes', () => {
       expect(result).toHaveLength(1);
       expect(result[0].fetchUrl).toBe('https://x.git');
     });
+
+    it('keeps a remote whose URL is a path with spaces', () => {
+      const raw = 'local\tC:\\My Repos\\x (fetch)\nlocal\tC:\\My Repos\\x (push)';
+      expect(parseRemotes(raw)).toEqual([{ name: 'local', fetchUrl: 'C:\\My Repos\\x', pushUrl: 'C:\\My Repos\\x' }]);
+    });
+
+    it("reads a partial clone's fetch URL past its filter", () => {
+      const raw = 'origin\thttps://x.git (fetch) [blob:none]\norigin\thttps://x.git (push)';
+      expect(parseRemotes(raw)).toEqual([{ name: 'origin', fetchUrl: 'https://x.git', pushUrl: 'https://x.git' }]);
+    });
   });
 });
 
