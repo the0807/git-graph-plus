@@ -15,12 +15,15 @@ declare global {
 
 globalThis.__postedMessages = [];
 
+// Like the real host, the stub structured-clones what it is given, so a
+// Svelte $state proxy that slips through throws DataCloneError here too
+// instead of passing in tests and failing silently in VS Code.
 (globalThis as unknown as { acquireVsCodeApi: () => unknown }).acquireVsCodeApi = () => ({
   postMessage(msg: unknown) {
-    globalThis.__postedMessages.push({ data: msg });
+    globalThis.__postedMessages.push({ data: structuredClone(msg) });
   },
   getState() { return undefined; },
-  setState(_s: unknown) { /* noop */ },
+  setState(s: unknown) { structuredClone(s); },
 });
 
 // happy-dom does not implement the Web Animations API. Svelte 5's compiled
