@@ -1,8 +1,9 @@
 // Fits a ref path such as `origin/release/v1.5` into `node` by dropping its
 // leading segments behind "…/" (`…/release/v1.5`, then `…/v1.5`) instead of
 // letting CSS cut the end off. The tail is the part that tells refs apart, so
-// it is the part to keep. If even the last segment overflows, it is left for
-// the node's own `text-overflow: ellipsis` to clip.
+// it is the part to keep. If even the last segment overflows, it is shown
+// alone for the node's own `text-overflow: ellipsis` to clip: "…/qwe…" with
+// an ellipsis at both ends reads as noise.
 //
 // The node must have a bounded width (e.g. `min-width: 0; overflow: hidden`
 // inside a flex row). It refits whenever its container is resized.
@@ -17,6 +18,7 @@ export function fitPath(node: HTMLElement, path: string) {
       node.textContent = `…/${segments.slice(i).join('/')}`;
       if (node.scrollWidth <= node.clientWidth) return;
     }
+    node.textContent = segments[segments.length - 1];
   }
 
   fit();

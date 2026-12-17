@@ -32,10 +32,11 @@ describe('fitPath action', () => {
     expect(node.textContent).toBe('…/v1.5');
   });
 
-  it('leaves the last segment for CSS to clip when even it does not fit', () => {
+  it('leaves the last segment alone for CSS to clip when even it does not fit', () => {
     const node = makeNode(30);
     fitPath(node, 'origin/release/v1.5');
-    expect(node.textContent).toBe('…/v1.5');
+    // Not '…/v1.5', which CSS would clip to '…/v…' with an ellipsis at both ends.
+    expect(node.textContent).toBe('v1.5');
   });
 
   it('refits when the path changes', () => {
