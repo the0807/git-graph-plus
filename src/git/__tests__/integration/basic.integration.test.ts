@@ -439,6 +439,17 @@ describe('GitService integration — basic queries', () => {
       expect(entries.length).toBeLessThanOrEqual(3);
     });
 
+    it('marks dangling only the commits no ref reaches', async () => {
+      const kept = commit(repo.path, 'kept');
+      const dropped = commit(repo.path, 'dropped');
+      runGit(repo.path, ['reset', '--hard', kept]);
+
+      const { entries } = await svc.getReflog(10);
+      const flags = new Map(entries.map(e => [e.hash, e.dangling]));
+      expect(flags.get(dropped)).toBe(true);
+      expect(flags.get(kept)).toBe(false);
+    });
+
     it('rejects a ref git would read as an option', async () => {
       commit(repo.path, 'first');
       const out = join(repo.path, 'written-by-reflog.txt');

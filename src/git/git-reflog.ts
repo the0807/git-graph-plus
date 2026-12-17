@@ -9,7 +9,7 @@ export interface ReflogGitHost {
   warn(what: string, err?: unknown): void;
 }
 
-/** A ref's reflog for the Reflog view, with entries whose commit is gone marked dangling. */
+/** A ref's reflog for the Reflog view, with entries no ref reaches marked dangling. */
 export class GitReflog {
   constructor(private readonly git: ReflogGitHost) {}
 
@@ -48,30 +48,11 @@ export class GitReflog {
       });
 
       if (entries.length > 0) {
-        // Probe the exact reflog hashes with `cat-file --batch-check` instead
-        // of walking the 5000 newest reachable commits. The old cap caused
-        // false-positive dangling flags on any repo larger than 5000 commits.
-        // cat-file emits "<hash> missing" for objects that no longer exist
-        // and "<hash> <type> <size>" for ones that do, so we treat the
-        // entry as dangling only when explicitly reported missing.
-        const uniqueHashes = Array.from(new Set(entries.map(e => e.hash).filter(Boolean)));
-        if (uniqueHashes.length > 0) {
-          try {
-            const out = await this.git.exec(['cat-file', '--batch-check'], {
-              silent: true,
-              stdin: uniqueHashes.join('\n') + '\n',
-            });
-            const missing = new Set<string>();
-            for (const line of out.split('\n')) {
-              const m = line.match(/^([0-9a-f]+)\s+missing\b/);
-              if (m) missing.add(m[1]);
-            }
-            for (const entry of entries) {
-              entry.dangling = missing.has(entry.hash);
-            }
-          } catch (err) {
-            this.git.warn('reflog dangling detection failed', err);
-          }
+        try {
+          const dangling = await this.danglingOf(entries.map(e => e.hash).filter(Boolean));
+          for (const entry of entries) entry.dangling = dangling.has(entry.hash);
+        } catch (err) {
+          this.git.warn('reflog dangling detection failed', err);
         }
       }
 
@@ -82,5 +63,23 @@ export class GitReflog {
       this.git.warn('failed to get reflog', err);
       return { entries: [], hasMore: false };
     }
+  }
+
+  /**
+   * Which of `hashes` no ref reaches (git's "dangling", reflogs aside): the
+   * commits a reset, rebase or amend left behind. One `rev-list` from the
+   * reflog commits that stops at everything the refs reach, so it walks only
+   * the unreachable part. A commit gone from the repo is skipped.
+   */
+  private async danglingOf(hashes: string[]): Promise<Set<string>> {
+    const unique = [...new Set(hashes)];
+    if (unique.length === 0) return new Set();
+    // Through --stdin: a long reflog would overflow Windows' command line.
+    const out = await this.git.exec(['rev-list', '--ignore-missing', '--stdin', '--not', '--all'], {
+      silent: true,
+      stdin: unique.join('\n') + '\n',
+    });
+    const wanted = new Set(unique);
+    return new Set(out.split('\n').filter(h => wanted.has(h)));
   }
 }
