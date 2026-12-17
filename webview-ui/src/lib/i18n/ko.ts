@@ -643,7 +643,7 @@ export const ko: Record<I18nKey, string> = {
   'file.reverseFile': '파일 변경 되돌리기',
   'file.reverseHunk': 'Hunk 변경 되돌리기',
   'file.reverseLines': '선택한 줄 되돌리기',
-  'file.lines': '줄',
+  'file.hunkLabel': 'Hunk {n}: {range}줄',
   'file.copySelection': '복사',
   'file.copyLines': '줄 복사',
   'lfs.lock': 'LFS 잠금',

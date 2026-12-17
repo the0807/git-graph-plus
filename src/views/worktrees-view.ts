@@ -4,6 +4,7 @@ import { CachedTreeProvider } from './cached-tree-provider';
 import { homeDir as getHomeDir } from '../utils/home';
 import { pathBelow, tildePath } from '../utils/path';
 import type { WorktreeInfo, BranchData } from '../git/types';
+import { t } from '../utils/l10n';
 
 export class WorktreesViewProvider extends CachedTreeProvider<WorktreeInfo[], WorktreeItem> {
   constructor(gitService: GitService) { super(gitService, 'worktrees'); }
@@ -21,9 +22,9 @@ export class WorktreesViewProvider extends CachedTreeProvider<WorktreeInfo[], Wo
 
 class WorktreeItem extends vscode.TreeItem {
   constructor(public readonly worktree: WorktreeInfo, repoPath: string) {
-    const label = worktree.isMain
-      ? `${worktree.branch} (main)`
-      : worktree.branch || '(detached)';
+    // `(detached)` is a git state, left untranslated like the toolbar's.
+    const branch = worktree.branch || '(detached)';
+    const label = worktree.isMain ? t('worktreeMainLabel', branch) : branch;
     super(label, vscode.TreeItemCollapsibleState.None);
 
     this.contextValue = worktree.isMain ? 'worktree-main' : 'worktree';
@@ -36,14 +37,14 @@ class WorktreeItem extends vscode.TreeItem {
     this.description = worktree.isMain ? '' : displayPath;
     this.command = {
       command: 'gitGraphPlus.openWorktree',
-      title: 'Open Worktree',
+      title: t('worktreeOpen'),
       arguments: [this],
     };
     this.tooltip = [
-      `Path: ${worktree.path}`,
-      `Branch: ${worktree.branch || '(detached)'}`,
-      worktree.locked ? 'Locked' : '',
-      worktree.prunable ? 'Prunable' : '',
+      t('worktreePath', worktree.path),
+      t('worktreeBranch', branch),
+      worktree.locked ? t('worktreeLocked') : '',
+      worktree.prunable ? t('worktreePrunable') : '',
     ].filter(Boolean).join('\n');
   }
 }

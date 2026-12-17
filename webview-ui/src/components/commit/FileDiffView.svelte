@@ -175,7 +175,7 @@
 
   // Friendly hunk header label, e.g. "Hunk 1: Lines 1-5" (see hunkLineRange).
   function hunkLabel(hunk: DiffData['hunks'][number], hunkIdx: number, bothSides = false): string {
-    return `Hunk ${hunkIdx + 1}: ${t('file.lines')} ${hunkLineRange(hunk, bothSides)}`;
+    return t('file.hunkLabel', { n: hunkIdx + 1, range: hunkLineRange(hunk, bothSides) });
   }
 
   function getFileName(path: string): string {

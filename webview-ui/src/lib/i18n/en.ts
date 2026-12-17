@@ -640,7 +640,7 @@ export const en = {
   'file.reverseFile': 'Reverse File',
   'file.reverseHunk': 'Reverse Hunk',
   'file.reverseLines': 'Reverse Selected Lines',
-  'file.lines': 'Lines',
+  'file.hunkLabel': 'Hunk {n}: Lines {range}',
   'file.copySelection': 'Copy',
   'file.copyLines': 'Copy Lines',
 

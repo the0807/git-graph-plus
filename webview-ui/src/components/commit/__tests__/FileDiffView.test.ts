@@ -324,6 +324,12 @@ describe('FileDiffView gutter line-selection', () => {
     expect(range.textContent).toContain('Lines 1-5');
   });
 
+  it('words the hunk label in the UI language, in its own order', () => {
+    i18n.setLocale('ko');
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse: vi.fn() });
+    expect(container.querySelector('.diff-hunk-range')!.textContent).toContain('Hunk 1: 1-5줄');
+  });
+
   it('renders a Reverse Lines button that reverses the selection on click', async () => {
     const onReverse = vi.fn();
     const onReverseLines = vi.fn();

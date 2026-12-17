@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 
 // The sidebar TreeDataProviders are vscode-bound but their real work — mapping
 // git data into a sorted/grouped tree of TreeItems — is plain logic. A small
@@ -42,6 +42,8 @@ import { RemotesViewProvider } from '../remotes-view';
 import { TagsViewProvider } from '../tags-view';
 import { StashesViewProvider } from '../stashes-view';
 import { WorktreesViewProvider } from '../worktrees-view';
+import { initL10n } from '../../utils/l10n';
+import { resolve } from 'path';
 import { StatusBarManager } from '../status-bar';
 import type { GitService } from '../../git/git-service';
 import type { BranchInfo, RemoteInfo, TagInfo, StashEntry, WorktreeInfo } from '../../git/types';
@@ -232,6 +234,11 @@ describe('StashesViewProvider', () => {
 });
 
 describe('WorktreesViewProvider', () => {
+  // The English bundle fills in the ids the vscode mock hands back.
+  beforeAll(() => initL10n(resolve(__dirname, '../../..')));
+  // A folder without a bundle: the other suites keep seeing bare ids.
+  afterAll(() => initL10n(resolve(__dirname, 'no-such-dir')));
+
   it('labels the main worktree and shows a repo-relative path for linked ones', async () => {
     const worktreeList: WorktreeInfo[] = [
       { path: '/repo', branch: 'main', isMain: true, detached: false, locked: false, prunable: false, hash: 'h' },
@@ -258,6 +265,14 @@ describe('WorktreesViewProvider', () => {
     ];
     const items = await new WorktreesViewProvider(mockSvc({ worktreeList })).getChildren();
     expect(themeId(items[0])).toBe('lock');
+  });
+
+  it('says in its tooltip where a worktree is, its branch and its state', async () => {
+    const worktreeList: WorktreeInfo[] = [
+      { path: '/repo/wt', branch: '', isMain: false, detached: true, locked: true, prunable: true, hash: 'h' },
+    ];
+    const items = await new WorktreesViewProvider(mockSvc({ worktreeList })).getChildren();
+    expect(items[0].tooltip).toBe('Path: /repo/wt\nBranch: (detached)\nLocked\nCan be pruned');
   });
 });
 

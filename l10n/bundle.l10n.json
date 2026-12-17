@@ -93,5 +93,11 @@
   "backgroundTaskFailed": "Some information could not be loaded, so the view may be incomplete. Details are in the Git Graph+ output.",
   "noWorkspaceFolder": "Git Graph+: No workspace folder open.",
   "worktreeBranchNotMerged": "Worktree removed. Branch '{0}' is not fully merged, so it was kept; choose Force delete to delete it anyway.",
-  "worktreeBranchDeleteFailed": "Worktree removed, but deleting branch '{0}' failed: {1}"
+  "worktreeBranchDeleteFailed": "Worktree removed, but deleting branch '{0}' failed: {1}",
+  "worktreeMainLabel": "{0} (main)",
+  "worktreeOpen": "Open Worktree",
+  "worktreePath": "Path: {0}",
+  "worktreeBranch": "Branch: {0}",
+  "worktreeLocked": "Locked",
+  "worktreePrunable": "Can be pruned"
 }

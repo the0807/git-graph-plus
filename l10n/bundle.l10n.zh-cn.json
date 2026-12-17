@@ -93,5 +93,11 @@
   "backgroundTaskFailed": "部分信息加载失败，视图可能不完整。详情请查看 Git Graph+ 输出。",
   "noWorkspaceFolder": "Git Graph+: 未打开工作区文件夹。",
   "worktreeBranchNotMerged": "已移除 worktree。分支 '{0}' 尚未完全 merge，已保留；如需删除请选择强制删除。",
-  "worktreeBranchDeleteFailed": "已移除 worktree，但删除分支 '{0}' 失败：{1}"
+  "worktreeBranchDeleteFailed": "已移除 worktree，但删除分支 '{0}' 失败：{1}",
+  "worktreeMainLabel": "{0}（主）",
+  "worktreeOpen": "打开 Worktree",
+  "worktreePath": "路径：{0}",
+  "worktreeBranch": "分支：{0}",
+  "worktreeLocked": "已锁定",
+  "worktreePrunable": "可 prune"
 }
