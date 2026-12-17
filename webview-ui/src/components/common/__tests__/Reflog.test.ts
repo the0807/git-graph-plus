@@ -134,6 +134,26 @@ describe('Reflog — loading & data flow', () => {
     expect((req.data as { payload: { limit: number } }).payload.limit).toBe(400);
   });
 
+  it('a failed Load more keeps the entries shown', async () => {
+    const { container } = render(Reflog, { active: true });
+    await deliverReflog([entry()], /* hasMore */ true);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.load-more-btn')!);
+    replyToLatest('getReflog', 'reflogData', { entries: [], hasMore: false, failed: true });
+    await settle();
+    expect(container.querySelectorAll('.reflog-row').length).toBe(1);
+    expect(container.querySelector('.reflog-more-failed')).not.toBeNull();
+    expect(container.querySelector('.load-more-btn')).not.toBeNull();
+  });
+
+  it('keeps Load more when the search matches none of the loaded entries', async () => {
+    const { container } = render(Reflog, { active: true });
+    await deliverReflog([entry({ message: 'commit: one' })], /* hasMore */ true);
+    const search = container.querySelector<HTMLInputElement>('.reflog-toolbar input, input[type="text"], input[type="search"]')!;
+    await fireEvent.input(search, { target: { value: 'no-such-text' } });
+    await waitFor(() => expect(container.querySelector('.reflog-empty')).not.toBeNull());
+    expect(container.querySelector('.load-more-btn')).not.toBeNull();
+  });
+
   it('repoChanged event re-requests when active', async () => {
     render(Reflog, { active: true });
     await deliverReflog([entry()]);

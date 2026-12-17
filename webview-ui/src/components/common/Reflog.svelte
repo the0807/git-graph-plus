@@ -30,6 +30,7 @@
   let loadingMore   = $state(false);
   // The reflog couldn't be read (git failed or the host didn't answer).
   let loadFailed    = $state(false);
+  let moreFailed    = $state(false);
   let currentLimit  = $state(200);
 
   // ── Search ────────────────────────────────────────────────
@@ -82,19 +83,27 @@
   function requestReflog(ref: string, limit: number) {
     request?.cancel();
     loadFailed = false;
+    moreFailed = false;
     const req = requestFromHost('reflogData', requestId => ({ type: 'getReflog', payload: { ref, limit, requestId } }), REFLOG_TIMEOUT_MS);
     request = req;
-    req.promise.then(result => {
+    // A failed "load more" keeps the entries already shown.
+    const fail = () => {
+      if (loadingMore) {
+        moreFailed = true;
+        currentLimit = entries.length; // back to the pages shown
+      } else {
+        loadFailed = true;
+      }
       loading = false;
       loadingMore = false;
-      if (result.failed) { loadFailed = true; return; }
+    };
+    req.promise.then(result => {
+      if (result.failed) { fail(); return; }
+      loading = false;
+      loadingMore = false;
       entries = result.entries;
       hasMore = result.hasMore;
-    }, () => {
-      loading = false;
-      loadingMore = false;
-      loadFailed = true;
-    });
+    }, fail);
   }
 
   function load() {
@@ -201,6 +210,15 @@
   }
 </script>
 
+{#snippet moreRow()}
+  {#if moreFailed}
+    <div class="reflog-more-failed">{t('common.loadFailed')}</div>
+  {/if}
+  {#if hasMore}
+    <LoadMoreButton label={t('reflog.loadMore')} loading={loadingMore} onclick={loadMore} />
+  {/if}
+{/snippet}
+
 <!-- ── Wrapper ───────────────────────────────────────────── -->
 <div class="reflog-wrapper">
 
@@ -277,6 +295,8 @@
     <div class="reflog-empty">
       {entries.length === 0 ? t('reflog.empty') : t('reflog.noMatches')}
     </div>
+    <!-- Older entries may match the filter: they must stay reachable. -->
+    {@render moreRow()}
   {:else}
     <div class="reflog-list" role="list">
       <div class="reflog-header">
@@ -323,9 +343,7 @@
         </div>
       {/each}
 
-      {#if hasMore}
-        <LoadMoreButton label={t('reflog.loadMore')} loading={loadingMore} onclick={loadMore} />
-      {/if}
+      {@render moreRow()}
     </div>
   {/if}
 </div>
@@ -343,6 +361,12 @@
 </div><!-- /reflog-wrapper -->
 
 <style>
+  .reflog-more-failed {
+    padding: 8px 0 0;
+    text-align: center;
+    color: var(--vscode-errorForeground);
+  }
+
   /* ── Wrapper ──────────────────────────────────────────── */
   .reflog-wrapper {
     display: flex;
