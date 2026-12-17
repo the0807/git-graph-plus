@@ -1,9 +1,9 @@
-import { vi, beforeEach, type Mock } from 'vitest';
+import { vi, beforeEach, afterAll, type Mock } from 'vitest';
 import * as path from 'path';
-import { mkdtempSync } from 'fs';
+import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { MESSAGE_HANDLERS, type PanelContext } from '..';
-import { SequenceGuard } from '../../../utils/sequence-guard';
+import { createPanelSequences } from '../../panel-sequences';
 import { resolveRepoRelativePath, assertSafeArgPath } from '../../../utils/path-validation';
 import { initL10n } from '../../../utils/l10n';
 import type { ExtensionMessage, WebviewMessage } from '../../../utils/message-bus';
@@ -16,6 +16,8 @@ import type { ExtensionMessage, WebviewMessage } from '../../../utils/message-bu
 initL10n(path.resolve(__dirname, '../../../..'));
 
 export const REPO = mkdtempSync(path.join(tmpdir(), 'ggp-handlers-'));
+// Each test file loads this module afresh, so each removes its own folder.
+afterAll(() => { rmSync(REPO, { recursive: true, force: true }); });
 
 function makeCtx() {
   const calls: Record<string, Mock> = {};
@@ -36,11 +38,7 @@ function makeCtx() {
     abbrev: vi.fn(async (ref: string) => ref.slice(0, 7)),
     resolveRepoRelativePath: (rel: unknown, op: string) => resolveRepoRelativePath(REPO, rel, op),
     assertSafeArgPath: (p: unknown, op: string) => assertSafeArgPath(p, op),
-    sequences: {
-      commitFiles: new SequenceGuard(),
-      fileDiff: new SequenceGuard(),
-      uncommitted: new SequenceGuard(),
-    },
+    sequences: createPanelSequences(),
   };
   return { ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };
 }

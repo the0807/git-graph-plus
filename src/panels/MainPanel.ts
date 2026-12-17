@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { createPanelSequences } from './panel-sequences';
 import * as path from 'path';
 import { stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
@@ -32,7 +33,6 @@ import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
   assertSafeArgPath as assertSafeArgPathUtil,
 } from '../utils/path-validation';
-import { SequenceGuard } from '../utils/sequence-guard';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
 import { PanelAppearance } from './panel-appearance';
@@ -83,18 +83,8 @@ export class MainPanel {
   /** One stale-response guard per kind of request (see SequenceGuard).
    *  Selecting a commit (its file list) and selecting a file (that file's
    *  diff) are separate axes, so a file request must not invalidate a pending
-   *  commit-files request and vice versa. `commitFiles` covers
-   *  every request that fills the details file list: a commit's files, a
-   *  compare and a multi-commit selection. */
-  readonly sequences = {
-    log: new SequenceGuard(),
-    reflog: new SequenceGuard(),
-    stats: new SequenceGuard(),
-    commitFiles: new SequenceGuard(),
-    fileDiff: new SequenceGuard(),
-    /** The staged/unstaged lists, asked for again after every repo change. */
-    uncommitted: new SequenceGuard(),
-  };
+   *  commit-files request and vice versa. */
+  readonly sequences = createPanelSequences();
   cachedRepos: RepoInfo[] = [];
   private disposed = false;
   /** Running conflict predictions by request id, so the webview can cancel one. */
