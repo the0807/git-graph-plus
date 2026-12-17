@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen } from '../graph-navigation';
+import { MAX_JUMP_PATH, computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen } from '../graph-navigation';
 
 // Newest-first list. Linear chain a <- b <- c with a merge:
 //   a (top/newest)  parents: [b]
@@ -252,3 +252,30 @@ describe('isRowOffscreen', () => {
     expect(isRowOffscreen(-1, 30, 0, 600)).toBe(false);
   });
 });
+
+// The graph passes a hash -> position map so a keypress doesn't scan the list.
+describe('navigation with a position map', () => {
+  const list = [
+    { hash: 'a', parents: ['b'] },
+    { hash: 'b', parents: ['c'] },
+    { hash: 'c', parents: [] },
+  ];
+  const positions = new Map(list.map((c, i) => [c.hash, i]));
+  // Any scan for a hash fails the test.
+  const noScan = Object.assign([...list], {
+    findIndex: () => { throw new Error('scanned'); },
+    some: () => { throw new Error('scanned'); },
+  });
+
+  it('steps and jumps by the map without scanning the commits', () => {
+    expect(computeNavigationTarget(noScan, 'b', 'down', false, positions)).toBe('c');
+    expect(computeNavigationTarget(noScan, 'a', 'down', true, positions)).toBe('b');
+    expect(computeJumpTarget(noScan, 'a', 'down', [], MAX_JUMP_PATH, positions)).toEqual({ target: 'b', path: ['a', 'b'] });
+    expect(computeJumpTarget(noScan, 'b', 'up', ['a', 'b'], MAX_JUMP_PATH, positions)).toEqual({ target: 'a', path: ['a'] });
+  });
+
+  it('treats a hash missing from the map as not loaded', () => {
+    expect(computeNavigationTarget(noScan, 'zzz', 'down', false, positions)).toBe('a');
+  });
+});
+

@@ -34,7 +34,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { resolveDrop } from '../../lib/utils/dragDrop';
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
-  import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, type ScrollAlign } from '../../lib/graph-navigation';
+  import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, MAX_JUMP_PATH, type ScrollAlign } from '../../lib/graph-navigation';
   import { isNearBottom } from '../../lib/utils/auto-load';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import InlineMarkdown from '../common/InlineMarkdown.svelte';
@@ -172,8 +172,8 @@
   // time; 'center' (search) centers a distant result.
   function scrollHashIntoView(hash: string, align: ScrollAlign) {
     if (!container) return;
-    const idx = displayCommits.findIndex(c => c.hash === hash);
-    if (idx === -1) return;
+    const idx = displayPositions.get(hash);
+    if (idx === undefined) return;
     // Keep a few rows of breathing room around the selection when stepping.
     const marginRows = align === 'edge' ? KEYBOARD_NAV_SCROLL_MARGIN_ROWS : 0;
     const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, viewportHeight, align, marginRows);
@@ -287,7 +287,8 @@
   // ---- Keyboard focus ----
   // One tab stop for the whole list (roving tabindex): the selected row when it
   // is rendered, else the first rendered row. Tab enters/leaves the graph in one
-  // step instead of walking every row; ↑/↓ move within it.
+  // step instead of walking every row; ↑/↓ move within it. Only that row's ref
+  // badges follow it in the tab order, not every rendered row's.
   let tabStopHash = $derived.by(() => {
     const sel = uiStore.selectedCommitHash;
     if (sel && visibleCommits.some(v => v.commit.hash === sel)) return sel;
@@ -835,6 +836,12 @@
     else if (e.key === 'ArrowRight' && fold === 'collapsed') { e.preventDefault(); setMergeCollapsed(hash, false); }
   }
 
+  // Built once per graph change, not on every arrow keypress: a key repeat
+  // over 100k commits would otherwise filter and scan the list each time.
+  const navCommits = $derived(commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH));
+  const navPositions = $derived(new Map(navCommits.map((c, i) => [c.hash, i])));
+  const displayPositions = $derived(new Map(displayCommits.map((c, i) => [c.hash, i])));
+
   function handleGraphNavKey(e: KeyboardEvent) {
     handleFoldKey(e);
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -845,12 +852,11 @@
     if (uiStore.commitFileSelected && !(e.ctrlKey || e.metaKey)) return;
     if (isTypingInField()) return;
 
-    const navCommits = commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH);
     const dir = e.key === 'ArrowDown' ? 'down' : 'up';
     e.preventDefault();
 
     if (e.ctrlKey || e.metaKey) {
-      const result = computeJumpTarget(navCommits, uiStore.selectedCommitHash, dir, navPath);
+      const result = computeJumpTarget(navCommits, uiStore.selectedCommitHash, dir, navPath, MAX_JUMP_PATH, navPositions);
       navPath = result.path;
       if (result.target) {
         uiStore.selectSingle(result.target);
@@ -862,7 +868,7 @@
 
     // Plain step abandons the jump exploration path.
     navPath = [];
-    const target = computeNavigationTarget(navCommits, uiStore.selectedCommitHash, dir, false);
+    const target = computeNavigationTarget(navCommits, uiStore.selectedCommitHash, dir, false, navPositions);
     if (target) {
       uiStore.selectSingle(target);
       scrollHashIntoView(target, 'edge');
@@ -1012,7 +1018,7 @@
                       onclick={(e) => handleRefBadgeClick(e, ref)}
                       ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
                       role="button"
-                      tabindex={0}
+                      tabindex={tabStopHash === commit.hash ? 0 : -1}
                       onkeydown={(e) => handleRefBadgeKeydown(e, ref)}
                     >
                       <i class="codicon codicon-cloud ref-icon"></i>
@@ -1031,7 +1037,7 @@
                     onclick={(e) => handleRefBadgeClick(e, ref)}
                     ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
                     role="button"
-                    tabindex={0}
+                    tabindex={tabStopHash === commit.hash ? 0 : -1}
                     onkeydown={(e) => handleRefBadgeKeydown(e, ref)}
                   >
                     {#if ref.type === 'head'}

@@ -1,5 +1,13 @@
 export type NavDir = 'up' | 'down';
 
+type NavCommit = { hash: string; parents: string[] };
+
+/** Position of `hash` in `commits`, or -1: read from `index` (hash -> position)
+ *  when the caller keeps one, so a keypress doesn't scan 100k commits. */
+function positionOf(commits: ReadonlyArray<NavCommit>, hash: string, index?: ReadonlyMap<string, number>): number {
+  return index ? (index.get(hash) ?? -1) : commits.findIndex((c) => c.hash === hash);
+}
+
 /**
  * Decide which commit hash to select next for keyboard navigation.
  *
@@ -9,14 +17,15 @@ export type NavDir = 'up' | 'down';
  * the current selection).
  */
 export function computeNavigationTarget(
-  commits: ReadonlyArray<{ hash: string; parents: string[] }>,
+  commits: ReadonlyArray<NavCommit>,
   currentHash: string | null,
   dir: NavDir,
   jump: boolean,
+  positions?: ReadonlyMap<string, number>,
 ): string | null {
   if (commits.length === 0) return null;
 
-  const index = currentHash ? commits.findIndex((c) => c.hash === currentHash) : -1;
+  const index = currentHash ? positionOf(commits, currentHash, positions) : -1;
 
   // Nothing selected (or selection no longer in the list): start at the top.
   if (index < 0) return commits[0].hash;
@@ -30,7 +39,7 @@ export function computeNavigationTarget(
     // Jump to the first parent, if it is loaded.
     const firstParent = commits[index].parents[0];
     if (!firstParent) return null;
-    return commits.some((c) => c.hash === firstParent) ? firstParent : null;
+    return positionOf(commits, firstParent, positions) >= 0 ? firstParent : null;
   }
 
   // dir === 'up': jump to the newest child (lowest index whose parents include current).
@@ -94,16 +103,20 @@ export interface JumpResult {
  * stateless default, so a parent's remembered child and a merge's origin parent are
  * preserved. Returns the next selection and the updated path.
  */
+/** How many jumps the exploration path remembers. */
+export const MAX_JUMP_PATH = 100;
+
 export function computeJumpTarget(
-  commits: ReadonlyArray<{ hash: string; parents: string[] }>,
+  commits: ReadonlyArray<NavCommit>,
   currentHash: string | null,
   dir: NavDir,
   path: ReadonlyArray<string>,
-  maxPath = 100,
+  maxPath = MAX_JUMP_PATH,
+  positions?: ReadonlyMap<string, number>,
 ): JumpResult {
   if (commits.length === 0) return { target: null, path: [] };
 
-  const index = currentHash ? commits.findIndex((c) => c.hash === currentHash) : -1;
+  const index = currentHash ? positionOf(commits, currentHash, positions) : -1;
   if (index < 0) {
     const top = commits[0].hash;
     return { target: top, path: [top] };
@@ -118,10 +131,11 @@ export function computeJumpTarget(
   const prev = working.length >= 2 ? working[working.length - 2] : undefined;
 
   // Retrace: the previous path entry is a loaded neighbor in this direction.
-  if (prev !== undefined && commits.some((c) => c.hash === prev)) {
+  const prevAt = prev !== undefined ? positionOf(commits, prev, positions) : -1;
+  if (prev !== undefined && prevAt >= 0) {
     const prevIsNeighbor = dir === 'down'
       ? current.parents.includes(prev)
-      : commits.some((c) => c.hash === prev && c.parents.includes(current.hash));
+      : commits[prevAt].parents.includes(current.hash);
     if (prevIsNeighbor) {
       return { target: prev, path: working.slice(0, -1) };
     }
@@ -131,7 +145,7 @@ export function computeJumpTarget(
   let target: string | null;
   if (dir === 'down') {
     const firstParent = current.parents[0];
-    target = firstParent && commits.some((c) => c.hash === firstParent) ? firstParent : null;
+    target = firstParent && positionOf(commits, firstParent, positions) >= 0 ? firstParent : null;
   } else {
     const child = commits.find((c) => c.parents.includes(current.hash));
     target = child ? child.hash : null;

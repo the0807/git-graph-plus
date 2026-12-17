@@ -1671,6 +1671,16 @@ describe('CommitGraph keyboard focus', () => {
     uiStore.selectedCommitHash = null;
   });
 
+  it("puts only the tab-stop row's ref badges in the tab order", async () => {
+    const withBranch = (hash: string): Commit => ({ ...makeCommit(hash, hash), refs: [{ type: 'branch', name: `b-${hash}` }] });
+    commitStore.setData(makeGraphData([withBranch('h1'), withBranch('h2'), withBranch('h3')]));
+    uiStore.selectedCommitHash = 'h2';
+    const { container } = render(CommitGraph, {});
+    await tick();
+    const tabbableBadges = [...container.querySelectorAll<HTMLElement>('.ref-badge[tabindex="0"]')].map(b => b.textContent?.trim());
+    expect(tabbableBadges).toEqual(['b-h2']);
+  });
+
   it('arrow navigation moves DOM focus to the newly selected row', async () => {
     commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two'), makeCommit('h3', 'three')]));
     uiStore.selectedCommitHash = 'h1';
