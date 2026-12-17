@@ -364,6 +364,9 @@
 
   /* A commit/tag message box: monospace like git's own editor. */
   :global(.modal-message) {
+    /* A textarea is inline-block and sits on the text baseline, which leaves a
+       descender's worth of space under it: block drops that extra gap. */
+    display: block;
     min-height: 9em;
     resize: vertical;
     font-family: var(--vscode-editor-font-family, monospace);
