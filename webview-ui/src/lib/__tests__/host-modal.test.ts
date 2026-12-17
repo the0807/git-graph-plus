@@ -28,10 +28,11 @@ describe('openHostModal', () => {
     expect(modalStore.stashApply).toEqual({ show: true, index: 2, message: 'wip', drop: true });
   });
 
-  it('merges into the current branch, or HEAD when detached', () => {
+  it('labels the merge target as the graph menus do: the branch, or "current branch" when detached', () => {
     branchStore.setData({ head: { detached: true, hash: 'abc' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] });
     openHostModal({ modal: 'mergeBranch', branchName: 'feature' });
-    expect(modalStore.merge).toEqual({ show: true, source: 'feature', target: 'HEAD' });
+    expect(modalStore.merge).toEqual({ show: true, source: 'feature', target: branchStore.currentBranchLabel });
+    expect(branchStore.currentBranchLabel).not.toBe('HEAD');
   });
 });
 

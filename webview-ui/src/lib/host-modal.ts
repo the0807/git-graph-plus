@@ -14,7 +14,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'stashPop': modalStore.openStashApply(payload.index, payload.message, true); break;
     case 'renameBranch': modalStore.openRenameBranch(payload.branchName); break;
     case 'setUpstream': modalStore.openSetUpstream(payload.branchName, payload.upstream); break;
-    case 'mergeBranch': modalStore.openMerge(payload.branchName, branchStore.currentBranch?.name ?? 'HEAD'); break;
+    case 'mergeBranch': modalStore.openMerge(payload.branchName, branchStore.currentBranchLabel); break;
     case 'createBranch': modalStore.openCreateBranch('HEAD'); break;
     case 'createTag': modalStore.openCreateTag('HEAD'); break;
     case 'stashSave': modalStore.openStashSave(); break;

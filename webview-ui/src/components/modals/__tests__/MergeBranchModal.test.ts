@@ -10,16 +10,15 @@ beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
 
 describe('MergeBranchModal', () => {
-  it('on mount, posts predictConflicts with ours=target, theirs=source', () => {
+  it('on mount, posts predictConflicts with ours=HEAD, theirs=source, whatever the target label', () => {
     render(MergeBranchModal, {
-      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
+      props: { source: 'feature/x', target: 'current branch', onClose: vi.fn(), onMerge: vi.fn() },
     });
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
     const predict = posted.find(p => p.type === 'predictConflicts');
     expect(predict).toBeDefined();
-    // For a merge, we apply `source` into `target`, so the prediction uses
-    // ours=target, theirs=source.
-    expect(predict!.payload!.ours).toBe('main');
+    // A merge applies `source` onto HEAD; the target is only a label.
+    expect(predict!.payload!.ours).toBe('HEAD');
     expect(predict!.payload!.theirs).toBe('feature/x');
   });
 

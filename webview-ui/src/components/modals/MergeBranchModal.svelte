@@ -45,7 +45,9 @@
     req.promise.then(({ message }) => { if (message) squashMessage = message; }, () => {
       // Timed out: a squash commits with git's own message.
     });
-    const stopPrediction = predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: target, theirs: source, requestId } }), p => { conflictPrediction = p; });
+    // A merge always lands on HEAD; `target` is only its label, which reads
+    // "current branch" on a detached HEAD and isn't a ref.
+    const stopPrediction = predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: source, requestId } }), p => { conflictPrediction = p; });
     return () => { req.cancel(); stopPrediction(); };
   });
 
