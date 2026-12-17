@@ -175,8 +175,10 @@ describe('SearchBar — keyboard navigation', () => {
     const input = container.querySelector<HTMLInputElement>('.search-input')!;
     await fireEvent.input(input, { target: { value: 'x' } });
     vi.advanceTimersByTime(150);
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Escape' });
+    const handled = !(await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Escape' }));
     expect(input.value).toBe('');
+    // Marked handled, so the graph's own Esc (bisect, multi-select) skips it.
+    expect(handled).toBe(true);
   });
 
   it('prev/next buttons are disabled when no matches', async () => {

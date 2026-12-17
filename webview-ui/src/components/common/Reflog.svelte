@@ -161,6 +161,7 @@
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
+      e.preventDefault();
       if (refOpen)    { refOpen = false; }
       else if (actionOpen) { actionOpen = false; }
       else if (query) { clearSearch(); }

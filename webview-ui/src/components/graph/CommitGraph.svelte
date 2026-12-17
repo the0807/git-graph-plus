@@ -874,6 +874,10 @@
 
 <svelte:window onresize={handleResize} onkeydown={(e) => {
   if (e.key === 'Escape') {
+    // An Esc that closed something else (a modal, a menu, the search field or
+    // its dropdowns) is spent: it must not also reset a bisect or leave the
+    // multi-selection.
+    if (e.defaultPrevented || modalStore.anyOpen || contextMenu) return;
     if (bisectBadCommit) { bisectBadCommit = null; }
     else if (bisectCulpritHash) { vscode.postMessage({ type: 'bisectReset' }); }
     // 1st Esc closes the open bottom panel; 2nd Esc clears the selection.

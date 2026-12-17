@@ -174,6 +174,8 @@
       }
     }
     if (e.key === 'Escape') {
+      // Handled here: the graph's own Esc (bisect, multi-select) must not run too.
+      e.preventDefault();
       if (branchFilterOpen) {
         branchFilterOpen = false;
       } else if (filterOpen) {

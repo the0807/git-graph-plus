@@ -204,8 +204,9 @@ describe('Reflog — search and filter', () => {
     const search = container.querySelector<HTMLInputElement>('.search-input')!;
     await fireEvent.input(search, { target: { value: 'zzz' } });
     expect(search.value).toBe('zzz');
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Escape' });
+    const handled = !(await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Escape' }));
     expect(search.value).toBe('');
+    expect(handled).toBe(true);
   });
 
   it('action filter dropdown toggles open and filters by selected action', async () => {

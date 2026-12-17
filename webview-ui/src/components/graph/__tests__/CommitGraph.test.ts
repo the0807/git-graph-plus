@@ -1704,6 +1704,38 @@ describe('CommitGraph keyboard focus', () => {
     uiStore.selectedCommitHash = null;
   });
 
+  describe('Esc spent elsewhere', () => {
+    async function armed() {
+      commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two')]));
+      uiStore.multiSelectArmed = true;
+      uiStore.selectedCommitHashes = ['h1', 'h2'];
+      uiStore.showBottomPanel = true;
+      render(CommitGraph, {});
+      await tick();
+    }
+
+    it('leaves the multi-selection alone while a modal takes the Esc', async () => {
+      await armed();
+      modalStore.openStashSave();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(uiStore.showBottomPanel).toBe(true);
+      modalStore.closeStashSave();
+      uiStore.exitMultiSelect();
+    });
+
+    it('leaves the multi-selection alone when another control handled the Esc', async () => {
+      await armed();
+      const consume = (e: Event) => e.preventDefault();
+      document.body.addEventListener('keydown', consume);
+      await fireEvent.keyDown(document.body, { key: 'Escape' });
+      document.body.removeEventListener('keydown', consume);
+      expect(uiStore.showBottomPanel).toBe(true);
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(uiStore.showBottomPanel).toBe(false);
+      uiStore.exitMultiSelect();
+    });
+  });
+
   it('a mouse-focused row shows no focus ring, even after a later key press', async () => {
     commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two')]));
     uiStore.selectedCommitHash = null;
