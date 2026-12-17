@@ -8,7 +8,6 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { fitPath } from '../../lib/actions/fit-path';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   type ForceMode = 'none' | 'with-lease' | 'force';
@@ -59,8 +58,8 @@
   // new name and retargets the upstream, so show that target, not the old one.
   const upstreamRenamed = $derived(hasUpstream && !!upstreamRemote && upstream !== `${upstreamRemote}/${branchName}`);
 
-  // The target pill as text around a ref path, so a long path is shortened
-  // from the front ("new (…se/v1.5)") while "new (" / " (upstream)" stay whole.
+  // The target pill as text around a ref path, so a long path is cut while
+  // "new (" / " (upstream)" stay whole.
   function targetParts(remote: string): { pre: string; path: string; post: string } {
     // The tag tells the tracked branch apart from the other remotes' ones,
     // so with a single remote there is nothing to tell apart.
@@ -97,10 +96,10 @@
     {#if commit}
       <span use:tooltip={`${commit.abbreviatedHash} ${commit.subject}`} class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commit.abbreviatedHash}</span></span>
     {:else}
-      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text" use:fitPath={branchName}></span></span>
+      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     {/if}
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text" use:fitPath={target.path}></span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
+    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text">{target.path}</span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
   <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} />
   {#if remotes.length > 1}
@@ -163,7 +162,7 @@
 </Modal>
 
 <style>
-  /* "new (" + path + ")": only the path shrinks (fitPath shortens it from the front). */
+  /* "new (" + path + ")": only the path shrinks, cut at the end like every pill. */
   .pill-path {
     display: inline-flex;
     min-width: 0;
