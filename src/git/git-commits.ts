@@ -3,7 +3,7 @@ import type { ResetMode } from './types';
 
 /** The git access GitCommits needs, provided by GitService. */
 export interface CommitsGitHost {
-  exec(args: string[], options?: { stdin?: string; silent?: boolean; decode?: 'binary' }): Promise<string>;
+  exec(args: string[], options?: { stdin?: string; decode?: 'binary' }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
 }
@@ -21,7 +21,7 @@ export class GitCommits {
    *  follows reports that itself. */
   private async anyMergeCommit(hashes: string[]): Promise<boolean> {
     try {
-      const raw = await this.git.exec(['rev-list', '--no-walk', '--min-parents=2', ...hashes, '--'], { silent: true });
+      const raw = await this.git.exec(['rev-list', '--no-walk', '--min-parents=2', ...hashes, '--']);
       return raw.trim().length > 0;
     } catch {
       return false;
@@ -30,7 +30,7 @@ export class GitCommits {
 
   async commitParents(hash: string): Promise<string[]> {
     try {
-      const raw = await this.git.exec(['log', '-1', '--format=%P', hash], { silent: true });
+      const raw = await this.git.exec(['log', '-1', '--format=%P', hash]);
       return raw.trim().split(/\s+/).filter(Boolean);
     } catch {
       return [];

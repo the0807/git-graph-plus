@@ -6,7 +6,7 @@ import { gitArgs } from './git-process';
 /** The git access GitDifftool needs, provided by GitService. */
 export interface DifftoolGitHost {
   readonly repoPath: string;
-  exec(args: string[], options?: { silent?: boolean }): Promise<string>;
+  exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
   warn(what: string, err?: unknown): void;
@@ -83,7 +83,7 @@ export class GitDifftool {
   private async getConfiguredDiffTools(): Promise<{ tool: string | null; guiTool: string | null }> {
     const get = async (key: string): Promise<string | null> => {
       try {
-        const v = (await this.git.exec(['config', '--get', key], { silent: true })).trim();
+        const v = (await this.git.exec(['config', '--get', key])).trim();
         return v || null;
       } catch {
         return null; // exit 1: key not set

@@ -96,7 +96,6 @@ export interface DiffGitHost {
   fallbackEncoding(): string | null;
   exec(args: string[], options?: {
     stdin?: string | Buffer;
-    silent?: boolean;
     maxBufferBytes?: number;
     decode?: 'utf8' | 'content' | 'binary';
   }): Promise<string>;
@@ -141,7 +140,6 @@ export class GitDiff {
     const read = (list: string[]) => this.git.exec(['cat-file', '--batch'], {
       stdin: list.join('\n') + '\n',
       decode: 'binary',
-      silent: true,
       maxBufferBytes: list.reduce((n, spec) => n + MAX_DIFF_CONTENT_BYTES + spec.length + BLOB_HEADER_SLACK, 0),
     });
     let list = batch;
@@ -184,7 +182,7 @@ export class GitDiff {
    *  `cat-file --batch-check`; the others get their result in `blobs` (null
    *  for an oversized blob, '' for a missing object or a non-blob). */
   private async blobsWithinCap(batch: string[], blobs: Map<string, string | null>): Promise<string[]> {
-    const raw = await this.git.exec(['cat-file', '--batch-check'], { stdin: batch.join('\n') + '\n', silent: true });
+    const raw = await this.git.exec(['cat-file', '--batch-check'], { stdin: batch.join('\n') + '\n' });
     const lines = raw.split('\n');
     const small: string[] = [];
     batch.forEach((spec, i) => {
@@ -209,7 +207,7 @@ export class GitDiff {
       const spec = this.blobSpec(source, file)!;
       const batched = blobs.get(spec);
       if (batched !== undefined) return batched;
-      return await this.git.exec(['show', spec], { silent: true, decode: 'content', maxBufferBytes: MAX_DIFF_CONTENT_BYTES });
+      return await this.git.exec(['show', spec], { decode: 'content', maxBufferBytes: MAX_DIFF_CONTENT_BYTES });
     } catch (err) {
       if (err instanceof GitError && err.exitCode === null && / exceeded \d+ bytes$/.test(err.stderr)) return null;
       // Added/deleted/renamed files may be absent on one side. Treat that side as

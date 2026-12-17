@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
@@ -129,7 +129,6 @@ export type WebviewMessage =
   | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string; forceDeleteBranch?: boolean } }
   | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag to every remote. */ push?: boolean } }
   | { type: 'deleteTag'; payload: { name: string } }
-  | { type: 'getActivityLog' }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
   | { type: 'revealCommitInGraph'; payload: { hash: string } }
   | { type: 'bisectStart'; payload: { bad?: string; good?: string } }
@@ -201,7 +200,6 @@ export type ExtensionMessage =
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus>; requested: string[] } }
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
-  | { type: 'activityLogData'; payload: ActivityLogEntry[] }
   | { type: 'reflogData'; payload: { requestId: string; entries: ReflogEntry[]; hasMore: boolean; failed?: boolean } }
   | { type: 'repoChanged'; payload: { what: RepoChangeNotice } }
   | { type: 'error'; payload: { message: string; command?: string; source?: string } }

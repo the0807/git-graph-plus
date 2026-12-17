@@ -3,7 +3,7 @@ import { stashRef } from './ref-names';
 
 /** The git access GitStash needs, provided by GitService. */
 export interface StashGitHost {
-  exec(args: string[], options?: { silent?: boolean }): Promise<string>;
+  exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(file: string, context: string): void;
 }
@@ -34,7 +34,7 @@ export class GitStash {
    *  deduped with a list already in flight) so it can tell whether a
    *  `stash push` just made one. */
   async top(): Promise<string | null> {
-    const out = await this.git.exec(['rev-parse', '-q', '--verify', 'refs/stash'], { silent: true }).catch(() => '');
+    const out = await this.git.exec(['rev-parse', '-q', '--verify', 'refs/stash']).catch(() => '');
     return out.trim() || null;
   }
 
@@ -78,9 +78,9 @@ export class GitStash {
     // from whichever of the two holds it (a folder may need both).
     const untrackedRef = `${ref}^3`;
     const filesIn = async (treeish: string): Promise<string[]> =>
-      (await this.git.exec(['ls-tree', '-r', '-z', '--name-only', treeish, '--', ...paths], { silent: true }))
+      (await this.git.exec(['ls-tree', '-r', '-z', '--name-only', treeish, '--', ...paths]))
         .split('\0').filter(Boolean);
-    const hasUntracked = await this.git.exec(['rev-parse', '-q', '--verify', untrackedRef], { silent: true })
+    const hasUntracked = await this.git.exec(['rev-parse', '-q', '--verify', untrackedRef])
       .then(() => true, () => false);
     const [tracked, untracked] = await Promise.all([filesIn(ref), hasUntracked ? filesIn(untrackedRef) : Promise.resolve([])]);
     const holds = (files: string[], p: string) => {

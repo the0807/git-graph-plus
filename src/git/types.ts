@@ -210,14 +210,6 @@ export interface ReflogEntry {
   dangling: boolean;
 }
 
-/** One git command the extension ran, for the Activity Log. */
-export interface ActivityLogEntry {
-  command: string;
-  timestamp: string;
-  success: boolean;
-  duration: number;
-}
-
 export interface DiffData {
   file: string;
   oldFile?: string;

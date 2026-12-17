@@ -19,7 +19,7 @@ export interface PredictOptions {
 
 /** The git access ConflictPredictor needs, provided by GitService. */
 export interface PredictorGitHost {
-  exec(args: string[], options?: { silent?: boolean; timeout?: number }): Promise<string>;
+  exec(args: string[], options?: { timeout?: number }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
 }
 
@@ -66,7 +66,7 @@ export class ConflictPredictor {
 
     // Unrelated histories have no merge base: probe the two tips as a whole.
     try {
-      await this.git.exec(['merge-base', onto, branch], { silent: true });
+      await this.git.exec(['merge-base', onto, branch]);
     } catch {
       const r = await this.mergeTreeCheck(onto, branch);
       return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
@@ -79,7 +79,7 @@ export class ConflictPredictor {
       commitList = (await this.git.exec([
         'log', '--format=%H', '--reverse', '--topo-order', '--no-merges', '--cherry-pick', '--right-only',
         `${onto}...${branch}`,
-      ], { silent: true }))
+      ]))
         .split('\n').filter(Boolean);
     } catch {
       const r = await this.mergeTreeCheck(onto, branch);
@@ -194,7 +194,7 @@ export class ConflictPredictor {
     let stderr = '';
     let code: number | null = 0;
     try {
-      stdout = await this.git.exec(args, { silent: true, timeout });
+      stdout = await this.git.exec(args, { timeout });
     } catch (err) {
       if (!(err instanceof GitError)) return { kind: 'error' };
       stdout = err.stdout;

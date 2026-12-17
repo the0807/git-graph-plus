@@ -1231,12 +1231,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('getActivityLog', () => {
-    it('starts empty', () => {
-      expect(service.getActivityLog()).toEqual([]);
-    });
-  });
-
   describe('warning handler', () => {
     it('routes warnings through registered handler', () => {
       const received: string[] = [];

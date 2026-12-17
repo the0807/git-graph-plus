@@ -25,7 +25,7 @@ import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
@@ -38,7 +38,6 @@ export type { NoPushRemoteReason };
 export type { PushOutcome } from './git-push';
 
 export class GitService {
-  private activityLog: ActivityLogEntry[] = [];
   // `git remote` output per repo path, shared by every instance (the sidebar
   // and the panel each own one): a remote added or removed through either
   // drops the list for both. `reads` holds the call in flight.
@@ -269,32 +268,16 @@ export class GitService {
     return resolveGitDirs(this.repoPath).gitDir;
   }
 
-  getActivityLog(): ActivityLogEntry[] {
-    return this.activityLog;
-  }
-
   // --- Running git ---
 
   /** Run one git command in the repo; see {@link ExecOptions}. */
   private exec(args: string[], options?: ExecOptions): Promise<string> {
-    const startTime = Date.now();
     return runGit(args, {
       ...options,
       cwd: this.repoPath,
       env: gitEnv(this.extraEnv, options?.env),
       timeoutMs: options?.timeout ?? this.defaultTimeoutMs,
       fallbackEncoding: this.fallbackEncoding,
-      onSettled: success => {
-        if (options?.silent) return;
-        const command = `git ${args.join(' ')}`;
-        this.activityLog.unshift({
-          command: command.length > 500 ? command.substring(0, 500) + '…' : command,
-          timestamp: new Date().toISOString(),
-          success,
-          duration: Date.now() - startTime,
-        });
-        if (this.activityLog.length > 200) this.activityLog.length = 200;
-      },
     });
   }
 
@@ -309,7 +292,7 @@ export class GitService {
   async existingRefs(refs: string[]): Promise<string[]> {
     const names = refs.filter(r => typeof r === 'string' && r.length > 0 && !/[\r\n]/.test(r));
     if (names.length === 0) return [];
-    const out = await this.exec(['cat-file', '--batch-check'], { stdin: names.join('\n') + '\n', silent: true });
+    const out = await this.exec(['cat-file', '--batch-check'], { stdin: names.join('\n') + '\n' });
     const lines = out.split('\n');
     return names.filter((_, i) => {
       const line = lines[i] ?? '';
@@ -378,7 +361,7 @@ export class GitService {
   async head(): Promise<HeadInfo> {
     return this.dedupe('head', async () => {
       try {
-        const out = await this.exec(['rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD'], { silent: true });
+        const out = await this.exec(['rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD']);
         const [hash = '', ref = ''] = out.trim().split('\n');
         return { detached: ref.trim() === 'HEAD', hash: hash.trim() };
       } catch {
@@ -454,7 +437,7 @@ export class GitService {
     const names = paths.filter(p => p.length > 0 && !p.includes('\0'));
     if (names.length === 0) return new Set();
     try {
-      const out = await this.exec(['check-ignore', '-z', '--stdin'], { stdin: names.join('\0') + '\0', silent: true });
+      const out = await this.exec(['check-ignore', '-z', '--stdin'], { stdin: names.join('\0') + '\0' });
       return new Set(out.split('\0').filter(Boolean));
     } catch (err) {
       // Exit 1 just means none of them is ignored.
@@ -505,7 +488,7 @@ export class GitService {
   async shortHash(hash: string): Promise<string> {
     if (isHashLike(hash, 4)) {
       try {
-        const out = (await this.exec(['rev-parse', '--short', hash], { silent: true })).trim();
+        const out = (await this.exec(['rev-parse', '--short', hash])).trim();
         if (out && hash.toLowerCase().startsWith(out.toLowerCase())) return out;
       } catch {
         // Not an object in this repo: the plain prefix is the best we have.

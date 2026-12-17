@@ -291,13 +291,6 @@ export const en = {
   'search.local': 'Local',
   'search.filterBranches': 'Search',
 
-  // Activity log
-  'activityLog.title': 'Activity Log',
-  'activityLog.auto': 'Auto',
-  'activityLog.showAll': 'All',
-  'activityLog.refresh': 'Refresh',
-  'activityLog.empty': 'No commands executed yet',
-
   // Reflog
   'reflog.loading': 'Loading reflog',
   'reflog.empty': 'No reflog entries found',

@@ -4,8 +4,6 @@ import type { BranchInfo, StashEntry, WorktreeInfo } from './types';
 export interface ExecOptions {
   stdin?: string | Buffer;
   timeout?: number;
-  /** Left out of the activity log (reads the user didn't ask for). */
-  silent?: boolean;
   maxBufferBytes?: number;
   /**
    * How stdout is turned into a string:

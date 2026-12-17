@@ -29,7 +29,7 @@ const commitGraphWrites = new Map<string, Promise<CommitGraphResult>>();
 /** The git access GitCommitGraph needs, provided by GitService. */
 export interface CommitGraphGitHost {
   readonly repoPath: string;
-  exec(args: string[], options?: { silent?: boolean; timeout?: number }): Promise<string>;
+  exec(args: string[], options?: { timeout?: number }): Promise<string>;
   longTimeoutMs(): number;
 }
 
@@ -49,7 +49,7 @@ export class GitCommitGraph {
    * - `core.commitGraph` or `gc.writeCommitGraph` is false (the user opted out);
    * - a split chain exists (`git maintenance` or the user manages it);
    * - the single file is younger than `maxAgeMs`.
-   * Never throws; a failed write is only recorded in the activity log.
+   * Never throws; a failed write is only logged to the output channel.
    */
   async ensureCommitGraph(maxAgeMs = COMMIT_GRAPH_MAX_AGE_MS): Promise<CommitGraphResult> {
     const key = this.git.repoPath;
@@ -71,7 +71,6 @@ export class GitCommitGraph {
       // `--type=bool` normalizes yes/on/1 and friends; exit 1 = neither is set.
       const cfg = await this.git.exec(
         ['config', '--type=bool', '--get-regexp', '^(core\\.commitgraph|gc\\.writecommitgraph)$'],
-        { silent: true },
       ).catch(() => '');
       if (/ false$/m.test(cfg)) return 'disabled-by-config';
 

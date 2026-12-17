@@ -9,7 +9,7 @@ import { headRef } from './ref-names';
 
 /** The git access GitInteractiveRebase needs, provided by GitService. */
 export interface InteractiveRebaseGitHost {
-  exec(args: string[], options?: { silent?: boolean; timeout?: number; env?: Record<string, string> }): Promise<string>;
+  exec(args: string[], options?: { timeout?: number; env?: Record<string, string> }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   gitDir(): string;
   warn(what: string, err?: unknown): void;
@@ -97,11 +97,11 @@ export class GitInteractiveRebase {
    * leaves alone too. Undefined when the setting is off.
    */
   private async updateRefs(): Promise<Map<string, string[]> | undefined> {
-    const enabled = (await this.git.exec(['config', '--type=bool', '--get', 'rebase.updateRefs'], { silent: true })
+    const enabled = (await this.git.exec(['config', '--type=bool', '--get', 'rebase.updateRefs'])
       .catch(() => '')).trim() === 'true';
     if (!enabled) return undefined;
     const [raw, worktrees] = await Promise.all([
-      this.git.exec(['for-each-ref', '--format=%(objectname)%00%(refname)', 'refs/heads'], { silent: true }),
+      this.git.exec(['for-each-ref', '--format=%(objectname)%00%(refname)', 'refs/heads']),
       this.git.worktreeList(),
     ]);
     const checkedOut = new Set(worktrees.map(w => headRef(w.branch)));

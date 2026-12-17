@@ -59,7 +59,7 @@ describe('GitService.exec safety guards', () => {
 
   it('rejects with a GitError when stdout exceeds maxBufferBytes', async () => {
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { maxBufferBytes: 4, silent: true });
+      .exec(['version'], { maxBufferBytes: 4 });
     // 11 bytes against a 4-byte cap → overflow.
     proc.stdout.emit('data', Buffer.from('hello world'));
     await expect(p).rejects.toThrow(/exceeded 4 bytes/);
@@ -70,7 +70,7 @@ describe('GitService.exec safety guards', () => {
 
   it('rejects with a GitError when the command exceeds its timeout', async () => {
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { timeout: 20, silent: true });
+      .exec(['version'], { timeout: 20 });
     // Attach the rejection handler before advancing time, so the timeout
     // reject never momentarily looks "unhandled" between fire and assert.
     const assertion = expect(p).rejects.toThrow(/timed out after 20ms/);
@@ -82,7 +82,7 @@ describe('GitService.exec safety guards', () => {
 
   it('uses a 60s default timeout when none is given', async () => {
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { silent: true });
+      .exec(['version']);
     const assertion = expect(p).rejects.toThrow(/timed out after 60000ms/);
     // Never emit 'close'; let the default timeout timer fire.
     await vi.advanceTimersByTimeAsync(60000);
@@ -93,7 +93,7 @@ describe('GitService.exec safety guards', () => {
   it('honors a default timeout overridden via setDefaultTimeout', async () => {
     service.setDefaultTimeout(120000);
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { silent: true });
+      .exec(['version']);
     const assertion = expect(p).rejects.toThrow(/timed out after 120000ms/);
     await vi.advanceTimersByTimeAsync(120000);
     await assertion;
@@ -103,7 +103,7 @@ describe('GitService.exec safety guards', () => {
   it('ignores a non-positive default timeout and keeps the 60s fallback', async () => {
     service.setDefaultTimeout(0);
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { silent: true });
+      .exec(['version']);
     const assertion = expect(p).rejects.toThrow(/timed out after 60000ms/);
     await vi.advanceTimersByTimeAsync(60000);
     await assertion;
@@ -112,7 +112,7 @@ describe('GitService.exec safety guards', () => {
   it('rejects instead of hanging when decoding the output throws', async () => {
     vi.mocked(textDecoding.decodeContent).mockImplementationOnce(() => { throw new Error('bad encoding'); });
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['show', 'HEAD:a.txt'], { decode: 'content', silent: true });
+      .exec(['show', 'HEAD:a.txt'], { decode: 'content' });
     proc.stdout.emit('data', Buffer.from('x'));
     proc.stdout.emit('end');
     proc.stderr.emit('end');
@@ -122,7 +122,7 @@ describe('GitService.exec safety guards', () => {
 
   it('resolves with stdout on a clean exit (control case)', async () => {
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { silent: true });
+      .exec(['version']);
     proc.stdout.emit('data', Buffer.from('git version 2.40.0'));
     proc.stdout.emit('end');
     proc.stderr.emit('end');
@@ -132,7 +132,7 @@ describe('GitService.exec safety guards', () => {
 
   it('spawns git without a console window (Windows)', () => {
     void (service as never as { exec: (a: string[], o?: object) => Promise<string> })
-      .exec(['version'], { silent: true }).catch(() => { /* never settled here */ });
+      .exec(['version']).catch(() => { /* never settled here */ });
     expect(spawnMock.mock.calls[0][2]).toMatchObject({ windowsHide: true });
   });
 });

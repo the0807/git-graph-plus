@@ -32,7 +32,7 @@ export function assertPushed(outcome: PushOutcome): void {
 
 /** The git access GitPush needs, provided by GitService. */
 export interface PushGitHost {
-  exec(args: string[], options?: { silent?: boolean }): Promise<string>;
+  exec(args: string[]): Promise<string>;
   /** A network command: retried once after the user signs in. */
   execWithAuthRetry(args: string[], remote?: string): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
@@ -115,7 +115,7 @@ export class GitPush {
    * from splitting `origin/x`, since remote names may contain '/'.
    */
   private async renamedUpstreamRemote(branch: string): Promise<string | null> {
-    const pushDefault = (await this.git.exec(['config', '--get', 'push.default'], { silent: true }).catch(() => '')).trim();
+    const pushDefault = (await this.git.exec(['config', '--get', 'push.default']).catch(() => '')).trim();
     if (pushDefault && pushDefault !== 'simple') return null;
     const up = await this.upstreamOf(branch);
     if (!up || up.remote === '.') return null;
@@ -126,7 +126,6 @@ export class GitPush {
   private async upstreamOf(branch: string): Promise<{ remote: string; remoteRef: string } | null> {
     const out = (await this.git.exec(
       ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', headRef(branch)],
-      { silent: true },
     ).catch(() => '')).trim();
     const [remote, remoteRef] = out.split('\0');
     return remote && remoteRef ? { remote, remoteRef } : null;
@@ -194,9 +193,9 @@ export class GitPush {
       return { reason: 'no-remote' };
     }
     const config = async (key: string) =>
-      (await this.git.exec(['config', '--get', key], { silent: true }).catch(() => '')).trim();
+      (await this.git.exec(['config', '--get', key]).catch(() => '')).trim();
     const [branch, pushDefault] = await Promise.all([
-      this.git.exec(['symbolic-ref', '--short', '-q', 'HEAD'], { silent: true }).then(out => out.trim(), () => ''),
+      this.git.exec(['symbolic-ref', '--short', '-q', 'HEAD']).then(out => out.trim(), () => ''),
       config('remote.pushDefault'),
     ]);
     const [branchPushRemote, branchRemote] = branch

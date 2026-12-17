@@ -10,7 +10,7 @@ const SIGNATURE_CONCURRENCY = 3;
 
 /** The git access GitSignatures needs, provided by GitService. */
 export interface SignatureGitHost {
-  exec(args: string[], options?: { silent?: boolean }): Promise<string>;
+  exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   /** A non-fatal failure the user should hear about (GitService.warn). */
   warn(what: string, err?: unknown): void;
@@ -31,7 +31,6 @@ export class GitSignatures {
     try {
       const out = await this.git.exec(
         ['show', '--no-patch', '--format=%G?%x00%GS%x00%GK', hash],
-        { silent: true },
       );
       const [code = '', signer = '', keyId = ''] = out.split('\x00');
       const sig: CommitSignature = { status: mapSignatureStatus(code) ?? 'none' };
@@ -68,7 +67,6 @@ export class GitSignatures {
           // a stale request right after a repo switch) is skipped instead of
           // failing the whole batch with "bad object".
           ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%H%x00%G?', ...batch],
-          { silent: true },
         );
         for (const line of out.split('\n')) {
           const [hash, code = ''] = line.trim().split('\x00');

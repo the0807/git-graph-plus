@@ -135,10 +135,6 @@ export const logHandlers = {
     await reflogCfg.update('showReflogCommits', message.payload.enabled === true, target);
   },
 
-  getActivityLog: (ctx) => {
-    ctx.post({ type: 'activityLogData', payload: ctx.gitService.getActivityLog() });
-  },
-
   getReflog: async (ctx, message) => {
     const { limit = 200, ref = 'HEAD', requestId } = message.payload;
     const seq = ctx.sequences.reflog.issue();

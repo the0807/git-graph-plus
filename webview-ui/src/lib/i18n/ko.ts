@@ -293,13 +293,6 @@ export const ko: Record<I18nKey, string> = {
   'search.local': '로컬',
   'search.filterBranches': '검색',
 
-  // Activity log
-  'activityLog.title': '활동 로그',
-  'activityLog.auto': '자동',
-  'activityLog.showAll': '전체',
-  'activityLog.refresh': '새로고침',
-  'activityLog.empty': '실행된 명령이 없습니다',
-
   // Reflog
   'reflog.loading': 'Reflog 불러오는 중',
   'reflog.empty': 'Reflog 항목이 없습니다',

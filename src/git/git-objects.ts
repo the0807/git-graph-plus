@@ -11,7 +11,7 @@ const EMPTY_TREE: Record<string, string> = {
 
 /** The git access GitObjects needs, provided by GitService. */
 export interface ObjectsGitHost {
-  exec(args: string[], options?: { silent?: boolean; decode?: 'base64'; maxBufferBytes?: number; timeout?: number }): Promise<string>;
+  exec(args: string[], options?: { decode?: 'base64'; maxBufferBytes?: number; timeout?: number }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
 }
@@ -33,7 +33,7 @@ export class GitObjects {
   async resolveDiffBaseRef(commitHash: string): Promise<string> {
     this.git.assertSafeRef(commitHash, 'resolveDiffBaseRef');
     try {
-      const parent = (await this.git.exec(['rev-parse', '--verify', '--quiet', `${commitHash}~1`], { silent: true })).trim();
+      const parent = (await this.git.exec(['rev-parse', '--verify', '--quiet', `${commitHash}~1`])).trim();
       if (parent) return parent;
     } catch {
       // `--quiet` exits non-zero with no output when the parent doesn't exist
@@ -53,7 +53,7 @@ export class GitObjects {
    * Read once per repo; a failed read is retried next time.
    */
   getEmptyTreeRef(): Promise<string> {
-    this.emptyTreeRef ??= this.git.exec(['rev-parse', '--show-object-format'], { silent: true })
+    this.emptyTreeRef ??= this.git.exec(['rev-parse', '--show-object-format'])
       .then(out => EMPTY_TREE[out.trim()] ?? EMPTY_TREE.sha1)
       .catch((err: unknown) => { this.emptyTreeRef = null; throw err; });
     return this.emptyTreeRef;
@@ -71,7 +71,7 @@ export class GitObjects {
     if (ref !== '') this.git.assertSafeRef(ref, 'fileExistsAtRef');
     this.git.assertSafePath(file, 'fileExistsAtRef');
     try {
-      await this.git.exec(['cat-file', '-e', `${ref}:${file}`], { silent: true });
+      await this.git.exec(['cat-file', '-e', `${ref}:${file}`]);
       return true;
     } catch {
       return false;
@@ -86,7 +86,6 @@ export class GitObjects {
       decode: 'base64',
       maxBufferBytes: MAX_IMAGE_BYTES,
       timeout: IMAGE_TIMEOUT_MS,
-      silent: true,
     });
   }
 }

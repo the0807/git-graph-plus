@@ -17,7 +17,7 @@ export const OPERATION_MARKERS: readonly string[] = [...OPERATION_HEADS, 'SQUASH
 
 /** The git access GitOperation needs, provided by GitService. */
 export interface OperationGitHost {
-  exec(args: string[], options?: { stdin?: string; silent?: boolean }): Promise<string>;
+  exec(args: string[], options?: { stdin?: string }): Promise<string>;
   gitDir(): string;
 }
 
@@ -47,7 +47,6 @@ export class GitOperation {
     // finds them where the reftable backend stores them.
     const out = await this.git.exec(['cat-file', '--batch-check'], {
       stdin: OPERATION_HEADS.join('\n') + '\n',
-      silent: true,
     }).catch(() => '');
     const [merge, cherryPick, revert] = OPERATION_HEADS.map((_, i) => {
       const line = out.split('\n')[i] ?? '';

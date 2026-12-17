@@ -3,7 +3,7 @@ import type { ReflogEntry } from './types';
 
 /** The git access GitReflog needs, provided by GitService. */
 export interface ReflogGitHost {
-  exec(args: string[], options?: { silent?: boolean; stdin?: string }): Promise<string>;
+  exec(args: string[], options?: { stdin?: string }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   /** A non-fatal failure the user should hear about (GitService.warn). */
   warn(what: string, err?: unknown): void;
@@ -25,7 +25,7 @@ export class GitReflog {
         `--format=%H${SEP}%h${SEP}%gd${SEP}%gs`,
         `--date=iso`,
         `-n`, String(limit + 1),
-      ], { silent: true });
+      ]);
 
       const refName = ref === 'HEAD' ? 'HEAD' : ref.replace(/^refs\/(heads|remotes)\//, '');
       const allLines = out.trim().split('\n').filter(Boolean);
@@ -75,9 +75,7 @@ export class GitReflog {
     const unique = [...new Set(hashes)];
     if (unique.length === 0) return new Set();
     // Through --stdin: a long reflog would overflow Windows' command line.
-    const out = await this.git.exec(['rev-list', '--ignore-missing', '--stdin', '--not', '--all'], {
-      silent: true,
-      stdin: unique.join('\n') + '\n',
+    const out = await this.git.exec(['rev-list', '--ignore-missing', '--stdin', '--not', '--all'], { stdin: unique.join('\n') + '\n',
     });
     const wanted = new Set(unique);
     return new Set(out.split('\n').filter(h => wanted.has(h)));

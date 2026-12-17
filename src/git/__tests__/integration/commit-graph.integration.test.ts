@@ -42,11 +42,16 @@ describe('GitService.ensureCommitGraph', () => {
 
   it('collapses concurrent calls into one write', async () => {
     const other = new GitService(repo.path);
+    const ran: string[][] = [];
+    for (const s of [svc, other]) {
+      const host = s as unknown as { exec: (args: string[], ...rest: unknown[]) => Promise<string> };
+      const exec = host.exec.bind(s);
+      host.exec = (args, ...rest) => { ran.push(args); return exec(args, ...rest); };
+    }
     const [a, b] = await Promise.all([svc.ensureCommitGraph(), other.ensureCommitGraph()]);
     expect(a).toBe('written');
     expect(b).toBe('written');
-    const writes = [...svc.getActivityLog(), ...other.getActivityLog()]
-      .filter(e => e.command.startsWith('git commit-graph write'));
+    const writes = ran.filter(args => args[0] === 'commit-graph' && args[1] === 'write');
     expect(writes).toHaveLength(1);
   });
 

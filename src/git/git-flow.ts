@@ -6,7 +6,7 @@ import { flowPrefix } from './flow-name';
 
 /** The git access GitFlow needs, provided by GitService. */
 export interface FlowGitHost {
-  exec(args: string[], options?: { silent?: boolean }): Promise<string>;
+  exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   branches(): Promise<BranchInfo[]>;
 }
@@ -173,7 +173,7 @@ export class GitFlow {
   private async localBranchExists(name: string): Promise<boolean> {
     this.git.assertSafeRef(name, 'branch exists');
     try {
-      await this.git.exec(['show-ref', '--verify', '--quiet', headRef(name)], { silent: true });
+      await this.git.exec(['show-ref', '--verify', '--quiet', headRef(name)]);
       return true;
     } catch {
       return false;
@@ -195,8 +195,8 @@ export class GitFlow {
 
   private async clearBranchConfig(): Promise<void> {
     await Promise.all([
-      this.git.exec(['config', '--local', '--unset-all', 'gitflow.branch.master'], { silent: true }).catch(() => undefined),
-      this.git.exec(['config', '--local', '--unset-all', 'gitflow.branch.develop'], { silent: true }).catch(() => undefined),
+      this.git.exec(['config', '--local', '--unset-all', 'gitflow.branch.master']).catch(() => undefined),
+      this.git.exec(['config', '--local', '--unset-all', 'gitflow.branch.develop']).catch(() => undefined),
     ]);
   }
 

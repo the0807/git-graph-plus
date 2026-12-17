@@ -4,7 +4,7 @@ import type { UserConfigScope, UserDetails, UserIdentity } from './types';
 
 /** The git access GitUserConfig needs, provided by GitService. */
 export interface UserConfigGitHost {
-  exec(args: string[], options?: { silent?: boolean }): Promise<string>;
+  exec(args: string[]): Promise<string>;
 }
 
 /** Rejects config values git would misread (a leading `-` is parsed as an
@@ -31,7 +31,7 @@ export class GitUserConfig {
     const get = async (key: 'user.name' | 'user.email', scope?: UserConfigScope): Promise<string | null> => {
       try {
         const args = scope ? ['config', `--${scope}`, '--get', key] : ['config', '--get', key];
-        const v = (await this.git.exec(args, { silent: true })).trim();
+        const v = (await this.git.exec(args)).trim();
         return v || null;
       } catch {
         return null; // exit 1: key not set
@@ -62,7 +62,7 @@ export class GitUserConfig {
   async unsetIdentity(scope: UserConfigScope): Promise<void> {
     for (const key of ['user.name', 'user.email']) {
       try {
-        await this.git.exec(['config', `--${scope}`, '--unset-all', key], { silent: true });
+        await this.git.exec(['config', `--${scope}`, '--unset-all', key]);
       } catch (err) {
         if (!(err instanceof GitError && err.exitCode === 5)) throw err;
       }

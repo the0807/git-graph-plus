@@ -40,7 +40,6 @@ export type {
   ConflictPrediction,
   CommitRange,
   ReflogEntry,
-  ActivityLogEntry,
   ChangedFile,
   MultiCommitFile,
   LfsFile,

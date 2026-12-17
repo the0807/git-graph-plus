@@ -6,7 +6,7 @@ import type { ExecOptions } from './git-host';
 import { decodeContent } from './text-decoding';
 
 // Spawning git: the process, its environment, and turning its output into a
-// string or a GitError. GitService.exec adds the defaults and activity log.
+// string or a GitError. GitService.exec adds the defaults.
 
 /** Default max bytes per stdout/stderr stream for a single git invocation.
  *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
@@ -22,8 +22,6 @@ export interface RunOptions extends Omit<ExecOptions, 'timeout' | 'env'> {
   timeoutMs: number;
   /** Decoder label for `decode: 'content'` text that isn't UTF-8; null = UTF-8 only. */
   fallbackEncoding: string | null;
-  /** Called once when the run settles, with whether it succeeded. */
-  onSettled?: (success: boolean) => void;
 }
 
 /**
@@ -55,7 +53,6 @@ export function gitEnv(extraEnv: Record<string, string>, extra?: Record<string, 
  * non-ASCII paths (e.g. "\355\225\234.txt"), which left the file list
  * (status/name-status/ls-tree) showing escaped paths while the diff view
  * unescaped them, so clicking a non-ASCII (Korean, etc.) file opened no diff.
- * Kept out of the activity-log command string to avoid clutter.
  *
  * Also turns off `log.showSignature`: with it set, every `git log`/`show`
  * prints each commit's verification text to stdout ahead of our --format
@@ -70,7 +67,7 @@ export function gitArgs(args: string[]): string[] {
 /**
  * Run one git command and resolve with its decoded stdout, or reject with a
  * GitError (non-zero exit, timeout, output past the buffer limit, or a
- * failed spawn). `onSettled` hears once whether it succeeded.
+ * failed spawn).
  */
 export function runGit(args: string[], run: RunOptions): Promise<string> {
   const timeoutMs = run.timeoutMs;
@@ -86,24 +83,19 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       windowsHide: true,
     });
 
-    const recordActivity = (success: boolean) => run.onSettled?.(success);
-
     const killHard = () => {
       try { proc.kill('SIGTERM'); } catch { /* already dead */ }
       setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* already dead */ } }, 5000);
     };
 
     // Several exit paths can race (timeout, buffer overflow, close, spawn
-    // error). Guard so only the first settles the promise and writes one
-    // activity-log entry — previously a timeout logged once, then the
-    // subsequent process 'close' logged the same command a second time.
+    // error). Guard so only the first settles the promise.
     let settled = false;
 
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
       killHard();
-      recordActivity(false);
       reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, args));
     }, timeoutMs);
 
@@ -129,7 +121,6 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       settled = true;
       clearTimeout(timer);
       killHard();
-      recordActivity(false);
       reject(new GitError(
         `git ${args[0] ?? ''}: ${label} exceeded ${err.limitBytes} bytes`,
         null,
@@ -148,10 +139,9 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
         stderrP.catch(() => Buffer.alloc(0)),
       ]).then(([stdoutBuf, stderrBuf]) => {
         // A timeout or overflow may have already settled while we awaited the
-        // buffers; if so, don't log or resolve a second time.
+        // buffers; if so, don't resolve a second time.
         if (settled) return;
         settled = true;
-        recordActivity(code === 0);
         // `settled` is already set, so a throw while decoding must still
         // reject here or the caller would wait forever.
         try {
@@ -173,7 +163,6 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      recordActivity(false);
       reject(new GitError(err.message, null, args));
     });
   });

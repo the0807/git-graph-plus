@@ -21,6 +21,10 @@ describe('GitService integration — interactive rebase', () => {
       const c1 = commit(repo.path, 'commit A', { 'a.txt': 'A\n' });
       const c2 = commit(repo.path, 'commit B', { 'b.txt': 'B\n' });
 
+      const ran: string[][] = [];
+      const host = svc as unknown as { exec: (args: string[], ...rest: unknown[]) => Promise<string> };
+      const exec = host.exec.bind(svc);
+      host.exec = (args, ...rest) => { ran.push(args); return exec(args, ...rest); };
       // Reorder: pick B before A
       await svc.interactiveRebase(base, [
         { action: 'pick', hash: c2, subject: 'commit B' },
@@ -32,8 +36,8 @@ describe('GitService integration — interactive rebase', () => {
       // git log is reverse-chrono, so newest first
       expect(subjects[0]).toBe('commit A');
       expect(subjects[1]).toBe('commit B');
-      // It runs through exec() like every other command, so it is logged.
-      expect(svc.getActivityLog()[0]).toMatchObject({ command: `git rebase -i ${base}`, success: true });
+      // It runs through exec() like every other command (env, timeout).
+      expect(ran).toContainEqual(['rebase', '-i', base]);
     });
 
     it('drops commits marked drop', async () => {

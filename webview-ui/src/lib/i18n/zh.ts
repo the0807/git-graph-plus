@@ -293,13 +293,6 @@ export const zh: Record<I18nKey, string> = {
   'search.local': '本地',
   'search.filterBranches': '搜索',
 
-  // Activity log
-  'activityLog.title': '活动日志',
-  'activityLog.auto': '自动',
-  'activityLog.showAll': '全部',
-  'activityLog.refresh': '刷新',
-  'activityLog.empty': '尚未执行任何命令',
-
   // Reflog
   'reflog.loading': '正在加载 reflog',
   'reflog.empty': '未找到 reflog 条目',
