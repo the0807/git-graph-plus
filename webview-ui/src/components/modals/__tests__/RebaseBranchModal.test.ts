@@ -45,7 +45,7 @@ describe('RebaseBranchModal', () => {
     }));
     await tick();
 
-    expect(container.querySelector('.conflict-status.is-success')).not.toBeNull();
+    expect(container.querySelector('.modal-status.is-success')).not.toBeNull();
   });
 
   it('forwards autostash flag to onRebase', async () => {

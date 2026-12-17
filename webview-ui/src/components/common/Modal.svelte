@@ -465,6 +465,20 @@
     color: var(--text-secondary);
   }
 
+  /* A status line next to the buttons: a check still running (spinner),
+     a warning or an all-clear (conflict prediction, staged changes). */
+  :global(.modal-status) {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: inherit;
+    margin-right: auto;
+    color: var(--text-secondary);
+  }
+
+  :global(.modal-status.is-warning) { color: var(--status-warning); }
+  :global(.modal-status.is-success) { color: var(--status-success); }
+
   /* Slightly bolder success checkmark for status rows (no-conflict prediction,
      amend staged-included). */
   :global(.modal-status-check) {

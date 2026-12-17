@@ -118,8 +118,8 @@ describe('MergeBranchModal', () => {
     }));
     await tick();
 
-    expect(container.querySelector('.conflict-status.is-warning')).not.toBeNull();
-    expect(container.querySelector('.conflict-status .spinner')).toBeNull();
+    expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
+    expect(container.querySelector('.modal-status .spinner')).toBeNull();
   });
 
   it('initializes pushAfter checkbox from defaultsStore', async () => {

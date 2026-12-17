@@ -53,7 +53,7 @@ describe('CherryPickModal', () => {
     await tick();
 
     expect(container.querySelector('.spinner')).toBeNull();
-    expect(container.querySelector('.conflict-status.is-warning')).not.toBeNull();
+    expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
   });
 
   it('ignores responses with a non-matching requestId (stale from prior mount)', async () => {
@@ -83,8 +83,8 @@ describe('CherryPickModal', () => {
       vi.advanceTimersByTime(CONFLICT_PREDICTION_TIMEOUT_MS);
       await tick();
       expect(container.querySelector('.spinner')).toBeNull();
-      expect(container.querySelector('.conflict-status.is-success')).toBeNull();
-      expect(container.querySelector('.conflict-status .codicon-question')).not.toBeNull();
+      expect(container.querySelector('.modal-status.is-success')).toBeNull();
+      expect(container.querySelector('.modal-status .codicon-question')).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -102,7 +102,7 @@ describe('CherryPickModal', () => {
     }));
     await tick();
     await tick();
-    expect(container.querySelector('.conflict-status.is-success')).toBeNull();
+    expect(container.querySelector('.modal-status.is-success')).toBeNull();
     expect(container.textContent).toContain("Couldn't check for conflicts");
   });
 

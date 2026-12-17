@@ -95,22 +95,22 @@
 
   <div class="form-actions">
     <div
-      class="staged-status"
+      class="modal-status"
       class:is-warning={stagedCount === 0 && !isAmend}
       class:is-success={(stagedCount ?? 0) > 0}
     >
       {#if stagedCount === null}
         <span class="spinner"></span>
-        <span>{t('fixup.checkingStaged')}</span>
+        <span>{t('staged.checking')}</span>
       {:else if stagedCount === 0 && isAmend}
         <i class="codicon codicon-edit"></i>
         <span>{t('amendFixup.messageOnly')}</span>
       {:else if stagedCount === 0}
         <i class="codicon codicon-warning"></i>
-        <span>{t('fixup.stagedNone')}</span>
+        <span>{t('staged.none')}</span>
       {:else}
         <i class="codicon codicon-check modal-status-check"></i>
-        <span>{t('fixup.stagedIncluded', { count: String(stagedCount) })}</span>
+        <span>{t('staged.count', { count: String(stagedCount) })}</span>
       {/if}
     </div>
     <button onclick={onClose}>{t('common.cancel')}</button>
@@ -129,14 +129,4 @@
     cursor: default;
     opacity: 0.85;
   }
-  .staged-status {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: inherit;
-    color: var(--text-secondary);
-    margin-right: auto;
-  }
-  .staged-status.is-warning { color: var(--status-warning); }
-  .staged-status.is-success { color: var(--status-success); }
 </style>

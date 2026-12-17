@@ -43,7 +43,7 @@ describe('AutosquashCommitModal', () => {
     emitStaged(0);
     await tick();
     expect(container.querySelector('.spinner')).toBeNull();
-    expect(container.querySelector('.staged-status.is-warning')).not.toBeNull();
+    expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
     expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
   });
 
@@ -52,7 +52,7 @@ describe('AutosquashCommitModal', () => {
     const { container } = render(AutosquashCommitModal, { ...base, mode: 'squash', onClose: vi.fn(), onConfirm });
     emitStaged(2);
     await tick();
-    expect(container.querySelector('.staged-status.is-success')).not.toBeNull();
+    expect(container.querySelector('.modal-status.is-success')).not.toBeNull();
     const btn = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(btn.disabled).toBe(false);
     await fireEvent.click(btn);

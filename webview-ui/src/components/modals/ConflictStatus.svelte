@@ -23,7 +23,7 @@
 </script>
 
 <div
-  class="conflict-status"
+  class="modal-status"
   class:is-warning={prediction?.hasConflict}
   class:is-success={prediction !== null && !prediction.hasConflict && !prediction.unknown}
 >
@@ -44,16 +44,3 @@
   {/if}
 </div>
 
-<style>
-  .conflict-status {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: inherit;
-    margin-right: auto;
-    color: var(--text-secondary);
-  }
-
-  .conflict-status.is-warning { color: var(--status-warning); }
-  .conflict-status.is-success { color: var(--status-success); }
-</style>

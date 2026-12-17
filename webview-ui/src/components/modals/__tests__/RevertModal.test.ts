@@ -92,7 +92,7 @@ describe('RevertModal — conflict prediction', () => {
       data: { type: 'conflictPrediction', payload: { hasConflict: false, files: [], requestId } },
     }));
     await waitFor(() => {
-      expect(container.querySelector('.conflict-status.is-success')).not.toBeNull();
+      expect(container.querySelector('.modal-status.is-success')).not.toBeNull();
     });
   });
 
@@ -103,7 +103,7 @@ describe('RevertModal — conflict prediction', () => {
       data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['a.ts', 'b.ts'], requestId } },
     }));
     await waitFor(() => {
-      expect(container.querySelector('.conflict-status.is-warning')).not.toBeNull();
+      expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
     });
   });
 
