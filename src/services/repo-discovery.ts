@@ -1,7 +1,6 @@
-import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getGitBinaryPath } from '../git/git-binary';
+import { gitEnv, runGit } from '../git/git-process';
 import { createLimiter } from '../utils/map-limit';
 import { pathBatches } from '../utils/path-batches';
 import { pathKey } from '../utils/path';
@@ -255,47 +254,10 @@ export class RepoDiscoveryService {
     return declared.filter(p => gitlinks.has(p)).map(p => path.resolve(repoPath, p));
   }
 
-  private static execGit(args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
-    return gitSlot(() => this.spawnGit(args, cwd, timeoutMs));
-  }
-
-  private static spawnGit(args: string[], cwd: string, timeoutMs: number): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const proc = spawn(getGitBinaryPath(), args, {
-        cwd,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
-        // No console window flashing up per call on Windows.
-        windowsHide: true,
-      });
-
-      const timer = setTimeout(() => {
-        proc.kill('SIGTERM');
-        setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* already dead */ } }, 2000);
-        reject(new Error(`git ${args[0]} timed out after ${timeoutMs}ms`));
-      }, timeoutMs);
-
-      // Decode once at the end: a chunk boundary can split a multi-byte
-      // UTF-8 character (a non-ASCII path), which per-chunk toString() mangles.
-      const out: Buffer[] = [];
-      const err: Buffer[] = [];
-      proc.stdout.on('data', (data: Buffer) => { out.push(data); });
-      proc.stderr.on('data', (data: Buffer) => { err.push(data); });
-      proc.on('close', (code) => {
-        clearTimeout(timer);
-        const stdout = Buffer.concat(out).toString('utf8');
-        const stderr = Buffer.concat(err).toString('utf8');
-        if (code === 0) {
-          resolve(stdout.trim());
-        } else {
-          // Include git's stderr so a discovery failure is diagnosable rather
-          // than a bare "git X failed".
-          reject(new Error(`git ${args[0]} failed (exit ${code}): ${stderr.trim()}`));
-        }
-      });
-      proc.on('error', (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-    });
+  /** Discovery's own reads go through the shared runner, outside any one repo's
+   *  GitService: trimmed stdout, or a GitError. */
+  private static async execGit(args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
+    const out = await gitSlot(() => runGit(args, { cwd, env: gitEnv({}), timeoutMs, fallbackEncoding: null }));
+    return out.trim();
   }
 }
