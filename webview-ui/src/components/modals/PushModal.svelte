@@ -95,7 +95,7 @@
     {:else}
       <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text" use:fitPath={branchName}></span></span>
     {/if}
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text" use:fitPath={target.path}></span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
   <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} />

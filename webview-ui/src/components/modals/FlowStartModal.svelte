@@ -34,7 +34,7 @@
 
   <div class="modal-context-card">
     <span use:tooltip={baseBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{baseBranch}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={prefix + (name || '...')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{prefix}{name || '...'}</span></span>
   </div>
 

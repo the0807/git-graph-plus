@@ -53,7 +53,7 @@
   <div class="modal-context-card">
     {#if branchName}
       <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
-      <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+      <i class="codicon codicon-arrow-right modal-arrow"></i>
     {/if}
     <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(hash)}</span></span>
   </div>

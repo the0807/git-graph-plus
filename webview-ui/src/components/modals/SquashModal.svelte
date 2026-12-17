@@ -62,7 +62,7 @@
   <!-- N commits (source) → 1 commit (target). -->
   <div class="modal-context-card">
     <span class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCount', { count: String(chain.length) })}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCountOne')}</span></span>
   </div>
 

@@ -20,7 +20,7 @@
   <p class="modal-desc">{@html drop ? tHtml('stashPop.desc') : tHtml('stashApply.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={label} class="modal-pill modal-pill--stash"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{label}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={targetBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{targetBranch}</span></span>
   </div>
   <div class="form-actions">

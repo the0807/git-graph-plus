@@ -31,7 +31,7 @@
   <p class="modal-desc">{t('stashBranch.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={message} class="modal-pill modal-pill--stash"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{message}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   <div class="modal-form-group">

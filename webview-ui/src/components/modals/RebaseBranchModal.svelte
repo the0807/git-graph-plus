@@ -34,7 +34,7 @@
   <p class="modal-desc">{t('rebaseBranch.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={shortenRef(branch)} class="modal-pill modal-pill--source"><i class="codicon {isCommitHash(branch) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(branch)}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={shortenRef(onto)} class="modal-pill modal-pill--target"><i class="codicon {isCommitHash(onto) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(onto)}</span></span>
   </div>
   <CommitRangeList range={{ kind: 'rebase', onto, branch: 'HEAD' }} label={t('rebaseBranch.commits')} emptyText={t('rebase.noCommits')} />

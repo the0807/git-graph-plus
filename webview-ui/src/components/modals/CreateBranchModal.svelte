@@ -43,7 +43,7 @@
   <p class="modal-desc">{t('createBranch.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={isStartPointHash ? shortHash(startPoint) : startPoint} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createBranch.commit')} />{/if}

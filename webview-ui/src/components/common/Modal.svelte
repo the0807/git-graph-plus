@@ -297,7 +297,6 @@
 
   :global(.modal-arrow) {
     color: var(--text-secondary);
-    font-size: 13px;
     flex-shrink: 0;
   }
 

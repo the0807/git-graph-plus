@@ -21,7 +21,7 @@
   <p class="modal-desc">{t('pushTag.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={tagName} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     {#if remotes.length > 1}
       <i class="codicon codicon-cloud" style="color: var(--text-secondary);"></i>
       <ColorSelect

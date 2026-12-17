@@ -58,7 +58,7 @@
     <div class="modal-context-card">
       {#if currentBranch}
         <span use:tooltip={currentBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
-        <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+        <i class="codicon codicon-arrow-right modal-arrow"></i>
       {/if}
       <span use:tooltip={selectedBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectedBranch}</span></span>
     </div>
@@ -80,7 +80,7 @@
     <div class="modal-context-card">
       {#if currentBranch}
         <span use:tooltip={currentBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
-        <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+        <i class="codicon codicon-arrow-right modal-arrow"></i>
       {/if}
       <span use:tooltip={selectableBranches[0]} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectableBranches[0]}</span></span>
     </div>

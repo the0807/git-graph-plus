@@ -25,7 +25,7 @@
   <p class="modal-desc">{noCheckout ? t('fastForward.descNoCheckout') : t('fastForward.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={remote} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remote}</span></span>
-    <i class="codicon codicon-arrow-right" style="color: var(--text-secondary);"></i>
+    <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={localBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{localBranch}</span></span>
   </div>
   {#if !isCurrentBranch}
