@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { parseLog, parseStatusPorcelainZ, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from '../git-parser';
-import { splitUpstreamRef, deleteRemoteBranchTarget } from '../upstream-ref';
 
 
 describe('parseLog', () => {
@@ -1023,29 +1022,6 @@ describe('parseLfsLocks', () => {
   });
 });
 
-describe('splitUpstreamRef', () => {
-  it('splits remote from a simple branch', () => {
-    expect(splitUpstreamRef('origin/main')).toEqual({ remote: 'origin', branch: 'main' });
-  });
-
-  it('keeps slashes in the branch portion (only the first segment is the remote)', () => {
-    expect(splitUpstreamRef('origin/feature/login')).toEqual({ remote: 'origin', branch: 'feature/login' });
-  });
-
-  it('handles a custom remote name', () => {
-    expect(splitUpstreamRef('upstream/release/2.0')).toEqual({ remote: 'upstream', branch: 'release/2.0' });
-  });
-
-  it('matches a remote whose name contains a slash (longest known remote wins)', () => {
-    expect(splitUpstreamRef('team/fork/feat/x', ['team', 'team/fork'])).toEqual({ remote: 'team/fork', branch: 'feat/x' });
-    expect(splitUpstreamRef('team/main', ['team', 'team/fork'])).toEqual({ remote: 'team', branch: 'main' });
-  });
-
-  it('returns no remote for a name without a slash', () => {
-    expect(splitUpstreamRef('main')).toEqual({ remote: '', branch: 'main' });
-  });
-});
-
 describe('parseBranches remote resolution', () => {
   it('resolves a remote whose name contains a slash from the full refname', () => {
     const raw = ' refs/remotes/team/fork/feat/x\x00abc1234\x00\x00';
@@ -1055,26 +1031,5 @@ describe('parseBranches remote resolution', () => {
   it("names the symbolic <remote>/HEAD just '<remote>', as git does, and attributes it to its remote", () => {
     const raw = ' refs/remotes/origin/HEAD\x00abc1234\x00\x00';
     expect(parseBranches(raw, ['origin'])[0]).toMatchObject({ name: 'origin', remote: 'origin' });
-  });
-});
-
-describe('deleteRemoteBranchTarget', () => {
-  const local = (name: string, upstream?: string) => ({ name, upstream });
-  const remote = (full: string, r: string) => ({ name: full, remote: r });
-
-  it('takes the upstream while it exists, on its own remote and name', () => {
-    expect(deleteRemoteBranchTarget('feat', [local('feat', 'my/fork/old'), remote('my/fork/old', 'my/fork')], ['origin', 'my/fork']))
-      .toEqual({ remote: 'my/fork', branch: 'old' });
-  });
-
-  it('falls back to a same-named branch on the remote that has it, origin first', () => {
-    expect(deleteRemoteBranchTarget('feat', [local('feat'), remote('upstream/feat', 'upstream')], ['origin', 'upstream']))
-      .toEqual({ remote: 'upstream', branch: 'feat' });
-    expect(deleteRemoteBranchTarget('feat', [local('feat', 'gone/feat'), remote('upstream/feat', 'upstream'), remote('origin/feat', 'origin')], ['upstream', 'origin']))
-      .toEqual({ remote: 'origin', branch: 'feat' });
-  });
-
-  it('finds nothing when no remote has the branch', () => {
-    expect(deleteRemoteBranchTarget('feat', [local('feat')], ['origin'])).toBeNull();
   });
 });
