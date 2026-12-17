@@ -175,7 +175,6 @@ export const ko: Record<I18nKey, string> = {
   'graph.openStashInMultiDiff': 'Multi-Diff 에디터에서 변경 사항 열기',
   'graph.deleteTag': '태그 삭제',
   'graph.showTagDetails': "'{tag}' 상세 보기",
-  'graph.tagLabel': '태그',
   'graph.pushTag': "'{tag}'을(를) '{remote}'에 푸시",
   'pushTag.title': '태그 푸시',
   'pushTag.desc': '태그를 리모트 저장소에 푸시',

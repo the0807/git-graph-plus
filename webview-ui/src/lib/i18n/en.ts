@@ -173,7 +173,6 @@ export const en = {
   'graph.openStashInMultiDiff': 'Open Changes in Multi-Diff Editor',
   'graph.deleteTag': 'Delete Tag',
   'graph.showTagDetails': "Show '{tag}' Details",
-  'graph.tagLabel': 'Tag',
   'graph.pushTag': "Push '{tag}' to '{remote}'",
   'pushTag.title': 'Push Tag',
   'pushTag.desc': 'Push tag to remote repository',

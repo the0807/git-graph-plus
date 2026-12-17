@@ -175,7 +175,6 @@ export const zh: Record<I18nKey, string> = {
   'graph.openStashInMultiDiff': '在多文件差异编辑器中打开更改',
   'graph.deleteTag': '删除标签',
   'graph.showTagDetails': "显示 '{tag}' 详情",
-  'graph.tagLabel': '标签',
   'graph.pushTag': "将 '{tag}' push 到 '{remote}'",
   'pushTag.title': 'Push 标签',
   'pushTag.desc': '将标签 push 到远程仓库',
