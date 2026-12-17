@@ -88,6 +88,13 @@ describe('buildRefMenuItems', () => {
     expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
   });
 
+  it('names the stash by its message in Apply and Pop, as in Drop and Create Branch', () => {
+    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
+    menuAction(stash.children, 'Apply').action();
+    expect(modalStore.stashApply).toEqual({ show: true, index: 2, message: 'wip', drop: false });
+  });
+
   it('asks before dropping a stash instead of dropping it at once', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
     const post = vi.spyOn(getVsCodeApi(), 'postMessage');
