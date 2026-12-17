@@ -92,6 +92,21 @@ describe('ensureSyntaxTheme', () => {
     const lang = await ensureFileLanguage(h, 'main.zig', maps, async () => [zigGrammar, zigDoc]);
     expect(highlightLineSync(h, 'const', lang!, name).toLowerCase()).toContain('color:#ff0000');
   });
+
+  it('replaces the previous user theme instead of adding one per theme change', async () => {
+    const h = await getHighlighter();
+    const lang = await ensureFileLanguage(h, 'main.zig', maps, async () => [zigGrammar, zigDoc]);
+    const userTheme = (keyword: string) => ({
+      name: 'T', type: 'dark' as const, colors: {}, tokenColors: [{ scope: 'keyword', settings: { foreground: keyword } }],
+    });
+    const first = await ensureSyntaxTheme(h, userTheme('#ff0000'));
+    expect(highlightLineSync(h, 'const', lang!, first).toLowerCase()).toContain('color:#ff0000');
+    const themesBefore = h.getLoadedThemes().length;
+
+    const second = await ensureSyntaxTheme(h, userTheme('#00ff00'));
+    expect(h.getLoadedThemes()).toHaveLength(themesBefore);
+    expect(highlightLineSync(h, 'const', lang!, second).toLowerCase()).toContain('color:#00ff00');
+  });
 });
 
 describe('highlightFileLines', () => {

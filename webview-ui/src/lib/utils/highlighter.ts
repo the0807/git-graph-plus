@@ -239,8 +239,11 @@ export async function ensureFileLanguage(
   return fallback && await ensureLanguage(h, fallback) ? fallback : null;
 }
 
-const loadedUserThemes = new WeakMap<SyntaxTheme, Promise<string | null>>();
-let userThemeCounter = 0;
+// Shiki cannot unload a theme, so every user theme is loaded under this one
+// name, replacing the last: a new name per theme change would keep each old
+// theme in memory for the life of the webview.
+const USER_THEME = 'vsc-user-theme';
+let loadedUserTheme: { theme: SyntaxTheme; name: Promise<string | null> } | null = null;
 
 /**
  * Load the user's color theme into Shiki and return its name; Dark+/Light+
@@ -248,15 +251,19 @@ let userThemeCounter = 0;
  */
 export async function ensureSyntaxTheme(h: HighlighterCore, theme: SyntaxTheme | null): Promise<string> {
   if (!theme) return activeShikiTheme();
-  let p = loadedUserThemes.get(theme);
-  if (!p) {
-    const name = `vsc-theme-${++userThemeCounter}`;
-    p = h.loadTheme({ name, type: theme.type, colors: theme.colors, tokenColors: theme.tokenColors } as never)
-      .then(() => name)
+  if (loadedUserTheme?.theme !== theme) {
+    const name = h.loadTheme({ name: USER_THEME, type: theme.type, colors: theme.colors, tokenColors: theme.tokenColors } as never)
+      .then(() => {
+        // Shiki skips re-applying a theme whose name it applied last, which
+        // would keep the replaced theme's colors: switch away so the next
+        // highlight applies the new one.
+        h.setTheme(activeShikiTheme());
+        return USER_THEME;
+      })
       .catch(() => null);
-    loadedUserThemes.set(theme, p);
+    loadedUserTheme = { theme, name };
   }
-  return (await p) ?? activeShikiTheme();
+  return (await loadedUserTheme.name) ?? activeShikiTheme();
 }
 
 export function warmHighlighterLanguages(langs: string[] = ['vue', 'svelte', 'astro']): void {
