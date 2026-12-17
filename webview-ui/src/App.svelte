@@ -322,8 +322,7 @@
 
     if (ctrl && isShortcutKey(e, 'r')) {
       e.preventDefault();
-      reloadLog();
-      vscode.postMessage({ type: 'getBranches' });
+      manualRefresh();
     }
 
     // A file selected in the commit-details panel takes the first Esc: deselect
@@ -431,17 +430,21 @@
   }
 
   onDestroy(() => { resizeCleanup?.(); });
-</script>
 
-<div class="app-container" class:resizing>
-  <Toolbar onRefresh={() => {
+  /** What the toolbar's Refresh and Ctrl+R both do: reload the graph and the
+   *  refs, rescan the workspace's repositories, and re-ask the LFS lock
+   *  server, in case it failed earlier and has since gained lock support (#70). */
+  function manualRefresh() {
+    uiStore.operating = 'refresh';
     reloadLog();
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList', payload: { rescan: true } });
-    // A manual refresh also re-asks the LFS lock server, in case it failed earlier
-    // and has since gained lock support (issue #70).
     vscode.postMessage({ type: 'getLfsFiles', payload: { recheckLocks: true } });
-  }} />
+  }
+</script>
+
+<div class="app-container" class:resizing>
+  <Toolbar onRefresh={manualRefresh} />
 
   {#if conflict}
     <div class="conflict-banner banner-card" transition:slide={{ duration: bannerSlideMs }}>

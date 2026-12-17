@@ -33,10 +33,6 @@
   let flowStatus = $state<FlowStatus | null>(null);
   let flowBranches = $state<FlowBranches>({ features: [], releases: [], hotfixes: [] });
 
-  function refresh() {
-    uiStore.operating = 'refresh';
-    onRefresh();
-  }
 
   function switchToGraph() {
     uiStore.viewMode = 'graph';
@@ -468,7 +464,7 @@
     <span class="separator"></span>
     <button
       class="toolbar-btn"
-      onclick={refresh}
+      onclick={onRefresh}
       disabled={uiStore.operating !== null}
       aria-label={t('toolbar.refresh')}
       aria-busy={uiStore.operating === 'refresh'}

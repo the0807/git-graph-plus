@@ -376,13 +376,13 @@ describe('App — keyboard shortcuts', () => {
     expect(uiStore.viewMode).toBe('stats');
   });
 
-  it('Ctrl+R re-requests log and branches', async () => {
+  it('Ctrl+R refreshes as the toolbar button does: log, refs, repos, LFS, with the spinner', async () => {
     render(App);
     globalThis.__postedMessages = [];
     await fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
     const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
-    expect(types).toContain('getLog');
-    expect(types).toContain('getBranches');
+    expect(types).toEqual(expect.arrayContaining(['getLog', 'getBranches', 'getRepoList', 'getLfsFiles']));
+    expect(uiStore.operating).toBe('refresh');
   });
 
   it('Ctrl shortcuts do nothing while a modal is open', async () => {
@@ -1097,6 +1097,7 @@ describe('App — Toolbar refresh action', () => {
     expect(types).toContain('getLog');
     expect(types).toContain('getBranches');
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getRepoList', payload: { rescan: true } });
+    expect(uiStore.operating).toBe('refresh');
   });
 });
 

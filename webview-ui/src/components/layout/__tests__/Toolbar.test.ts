@@ -133,12 +133,11 @@ describe('Toolbar — fetch / pull / push', () => {
 });
 
 describe('Toolbar — refresh', () => {
-  it('refresh button calls onRefresh and flips operating to "refresh"', async () => {
+  it('refresh button calls onRefresh', async () => {
     const onRefresh = vi.fn();
     const { container } = render(Toolbar, { onRefresh });
     await fireEvent.click(getRefresh(container));
     expect(onRefresh).toHaveBeenCalled();
-    expect(uiStore.operating).toBe('refresh');
   });
 
   it('disables toolbar buttons while operating', async () => {
