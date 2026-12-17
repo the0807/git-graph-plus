@@ -905,6 +905,13 @@ describe('parseWorktreeList', () => {
     expect(result[1].branch).toBe('feat/login');
   });
 
+  it('reads the NUL-separated form of -z', () => {
+    const raw = 'worktree /p\0HEAD abc123\0branch refs/heads/main\0\0' +
+      'worktree /tmp/line\nbreak\0HEAD def456\0detached\0\0';
+    const result = parseWorktreeList(raw, '\0');
+    expect(result.map(w => [w.path, w.isMain, w.detached])).toEqual([['/p', true, false], ['/tmp/line\nbreak', false, true]]);
+  });
+
   it('should parse detached worktree', () => {
     const raw = 'worktree /home/user/project\nHEAD abc123\nbranch refs/heads/main\n\n' +
       'worktree /tmp/wt\nHEAD 789abc\ndetached\n';

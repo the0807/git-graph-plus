@@ -1,4 +1,8 @@
+import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { parseWorktreeList } from './git-parser';
+
+/** First git with `worktree list -z`, which keeps a path with a newline whole. */
+const WORKTREE_LIST_Z_GIT: GitVersion = [2, 36, 0];
 import type { WorktreeInfo } from './types';
 
 /** The git access GitWorktrees needs, provided by GitService. */
@@ -16,8 +20,11 @@ export class GitWorktrees {
 
   async worktreeList(): Promise<WorktreeInfo[]> {
     return this.git.dedupe('worktreeList', async () => {
-      const raw = await this.git.exec(['worktree', 'list', '--porcelain']);
-      return parseWorktreeList(raw);
+      const version = await getGitVersion();
+      if (version && gitVersionAtLeast(version, WORKTREE_LIST_Z_GIT)) {
+        return parseWorktreeList(await this.git.exec(['worktree', 'list', '--porcelain', '-z']), '\0');
+      }
+      return parseWorktreeList(await this.git.exec(['worktree', 'list', '--porcelain']));
     });
   }
 

@@ -427,56 +427,38 @@ export function parseStashList(raw: string): StashEntry[] {
 }
 
 
-export function parseWorktreeList(raw: string): WorktreeInfo[] {
-  if (!raw.trim()) {
-    return [];
-  }
-
+/**
+ * Parse `git worktree list --porcelain`: one attribute per line, a blank line
+ * after each worktree. With `-z` (git 2.36+) every line ends in NUL instead,
+ * so a path holding a newline stays whole: pass `'\0'` as `separator` then.
+ */
+export function parseWorktreeList(raw: string, separator: '\n' | '\0' = '\n'): WorktreeInfo[] {
   const worktrees: WorktreeInfo[] = [];
-  const blocks = raw.trim().split('\n\n');
+  let current: Omit<WorktreeInfo, 'isMain'> | null = null;
+  const finish = () => {
+    if (current?.path) worktrees.push({ ...current, isMain: worktrees.length === 0 });
+    current = null;
+  };
 
-  for (let i = 0; i < blocks.length; i++) {
-    const block = blocks[i];
-    if (!block.trim()) continue;
-
-    const lines = block.split('\n');
-    let wtPath = '';
-    let hash = '';
-    let branch = '';
-    let detached = false;
-    let locked = false;
-    let prunable = false;
-
-    for (const line of lines) {
-      if (line.startsWith('worktree ')) {
-        wtPath = line.substring(9);
-      } else if (line.startsWith('HEAD ')) {
-        hash = line.substring(5);
-      } else if (line.startsWith('branch ')) {
-        // refs/heads/main -> main
-        branch = line.substring(7).replace(/^refs\/heads\//, '');
-      } else if (line === 'detached') {
-        detached = true;
-      } else if (line === 'locked' || line.startsWith('locked ')) {
-        locked = true;
-      } else if (line === 'prunable' || line.startsWith('prunable ')) {
-        prunable = true;
-      }
-    }
-
-    if (wtPath) {
-      worktrees.push({
-        path: wtPath,
-        hash,
-        branch,
-        detached,
-        locked,
-        prunable,
-        isMain: i === 0,
-      });
+  for (const line of raw.split(separator)) {
+    if (line.trim() === '') { finish(); continue; }
+    current ??= { path: '', hash: '', branch: '', detached: false, locked: false, prunable: false };
+    if (line.startsWith('worktree ')) {
+      current.path = line.substring(9);
+    } else if (line.startsWith('HEAD ')) {
+      current.hash = line.substring(5);
+    } else if (line.startsWith('branch ')) {
+      // refs/heads/main -> main
+      current.branch = line.substring(7).replace(/^refs\/heads\//, '');
+    } else if (line === 'detached') {
+      current.detached = true;
+    } else if (line === 'locked' || line.startsWith('locked ')) {
+      current.locked = true;
+    } else if (line === 'prunable' || line.startsWith('prunable ')) {
+      current.prunable = true;
     }
   }
-
+  finish();
   return worktrees;
 }
 

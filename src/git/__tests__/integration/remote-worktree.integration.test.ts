@@ -447,6 +447,16 @@ describe('GitService integration — worktrees', () => {
       expect(list.length).toBe(1);
       expect(list[0].isMain).toBe(true);
     });
+
+    // Windows doesn't allow a newline in a file name.
+    it.skipIf(process.platform === 'win32')('keeps a worktree path that holds a newline whole', async () => {
+      const wtPath = siblingPath('line\nbreak');
+      runGit(mainRepo.path, ['worktree', 'add', '-b', 'nl', wtPath]);
+      const list = await svc.worktreeList();
+      expect(list.map(w => w.branch)).toEqual(['main', 'nl']);
+      // git prints the real path (macOS: /private/var/... for /var/...).
+      expect(list[1].path.endsWith(`-line\nbreak`)).toBe(true);
+    });
   });
 
   describe('worktreeAdd / worktreeRemove', () => {
