@@ -44,10 +44,11 @@ export class GitOperation {
       const line = out.split('\n')[i] ?? '';
       return line !== '' && !line.endsWith(' missing');
     });
-    if (merge) return { type: 'merge' };
     // Don't rely on REBASE_HEAD: git leaves it behind after `rebase --continue`
     // succeeds, which would falsely report a rebase as still in progress. The
-    // canonical marker is the rebase state directory.
+    // canonical marker is the rebase state directory. Checked before
+    // MERGE_HEAD: a `rebase -r` stopped at a conflicting merge has both, and
+    // only `rebase --continue`/`--abort` finish it.
     const gitDir = this.git.gitDir();
     // `git am` keeps its state in rebase-apply too, marked by an `applying`
     // file; continuing or aborting it with `rebase` would fail.
@@ -55,6 +56,7 @@ export class GitOperation {
     if (existsSync(join(gitDir, 'rebase-merge')) || existsSync(join(gitDir, 'rebase-apply'))) {
       return { type: 'rebase' };
     }
+    if (merge) return { type: 'merge' };
     if (cherryPick) return { type: 'cherry-pick' };
     if (revert) return { type: 'revert' };
     if (existsSync(join(gitDir, 'SQUASH_MSG'))) return { type: 'squash' };

@@ -93,6 +93,32 @@ describe('GitService.getOperationState — operation detection', () => {
       expect((await svc.getOperationState()).type).toBe('merge');
     });
 
+    // `rebase -r` stopped at a conflicting merge leaves MERGE_HEAD as well;
+    // continuing it with a plain commit would leave the rebase hanging.
+    it('reports a rebase that stopped at a merge as a rebase, and continues it', async () => {
+      // topic and side both edit a.txt, so replaying their merge conflicts
+      // while each side's own commit still applies cleanly onto main.
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'side']);
+      commit(repo.path, 'side', { 'a.txt': 'side\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic', 'main']);
+      commit(repo.path, 'topic', { 'a.txt': 'topic\n' });
+      expect(() => runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side'])).toThrow();
+      commit(repo.path, 'merge side', { 'a.txt': 'merged\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main', { 'c.txt': 'c\n' });
+      runGit(repo.path, ['checkout', 'topic']);
+
+      expect(() => runGit(repo.path, ['rebase', '-r', 'main'])).toThrow();
+      expect(existsSync(join(repo.path, '.git', 'MERGE_HEAD'))).toBe(true);
+      expect((await svc.getOperationState()).type).toBe('rebase');
+
+      writeFileSync(join(repo.path, 'a.txt'), 'resolved\n');
+      await svc.continueOperation();
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(runGit(repo.path, ['log', '-1', '--format=%s']).trim()).toBe('merge side');
+    });
+
     it('detects cherry-pick via CHERRY_PICK_HEAD', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
       runGit(repo.path, ['checkout', '-b', 'feature']);
