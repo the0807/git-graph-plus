@@ -1,3 +1,4 @@
+import { literalPaths } from './pathspec';
 import { readFile, stat } from 'fs/promises';
 import { join } from 'path';
 import { mapLimit } from '../utils/map-limit';
@@ -254,7 +255,7 @@ export class GitDiff {
     const args = ['diff', ...DIFF_OUTPUT_FLAGS, ref1, ref2];
     if (paths?.length) {
       for (const p of paths) this.git.assertSafePath(p, 'diff');
-      args.push('--', ...paths);
+      args.push('--', ...literalPaths(paths));
     }
     const raw = await this.git.exec(args, { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
@@ -319,7 +320,7 @@ export class GitDiff {
    */
   private firstParentDiff(hash: string, args: string[], paths: string[], decode: 'content' | 'binary' = 'content'): Promise<string | null> {
     const full = [...args, `${hash}^..${hash}`];
-    if (paths.length > 0) full.push('--', ...paths);
+    if (paths.length > 0) full.push('--', ...literalPaths(paths));
     return this.git.exec(full, { decode }).then(raw => raw, () => null);
   }
 
@@ -443,7 +444,7 @@ export class GitDiff {
   ): Promise<CommitFileDiffResult> {
     this.git.assertSafeRef(hash, 'diff');
     for (const p of paths) this.git.assertSafePath(p, 'diff');
-    const pathspec = paths.length > 0 ? ['--', ...paths] : [];
+    const pathspec = paths.length > 0 ? ['--', ...literalPaths(paths)] : [];
     const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', ...DIFF_OUTPUT_FLAGS], paths, decode);
     const parents = known?.parents ?? await this.git.commitParents(hash);
 
@@ -508,7 +509,7 @@ export class GitDiff {
   private async showStashDiff(hash: string, parents: string[], paths: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(parents[0], 'diff');
     const trackedArgs = ['diff', ...DIFF_OUTPUT_FLAGS, `${parents[0]}..${hash}`];
-    if (paths.length > 0) trackedArgs.push('--', ...paths);
+    if (paths.length > 0) trackedArgs.push('--', ...literalPaths(paths));
     const tracked = await this.attachDiffContent(
       parseDiff(await this.git.exec(trackedArgs, { decode: 'content' })),
       { kind: 'ref', ref: parents[0] },
@@ -522,7 +523,7 @@ export class GitDiff {
     if (parents.length >= 3) {
       this.git.assertSafeRef(parents[2], 'diff');
       const untrackedArgs = ['show', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2]];
-      if (paths.length > 0) untrackedArgs.push('--', ...paths);
+      if (paths.length > 0) untrackedArgs.push('--', ...literalPaths(paths));
       untracked = await this.attachDiffContent(
         parseDiff(await this.git.exec(untrackedArgs, { decode: 'content' })),
         { kind: 'empty' },
@@ -613,7 +614,7 @@ export class GitDiff {
     const args = ['diff', ...DIFF_OUTPUT_FLAGS, hash];
     if (paths?.length) {
       for (const p of paths) this.git.assertSafePath(p, 'diff');
-      args.push('--', ...paths);
+      args.push('--', ...literalPaths(paths));
     }
     const raw = await this.git.exec(args, { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });

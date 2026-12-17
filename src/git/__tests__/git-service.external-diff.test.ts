@@ -79,7 +79,7 @@ describe('GitService.openExternalDiff', () => {
 
     expect(spawnArgs).toEqual([
       '-c', 'core.quotePath=false', '-c', 'log.showSignature=false',
-      'difftool', '--no-prompt', 'parentsha', 'abc123', '--', 'assets/logo.bin',
+      'difftool', '--no-prompt', 'parentsha', 'abc123', '--', ':(literal)assets/logo.bin',
     ]);
     const opts = spawnMock.mock.calls[0][2] as { detached?: boolean; cwd?: string; stdio?: string };
     expect(opts.detached).toBe(true);
@@ -121,7 +121,7 @@ describe('GitService.openExternalDiff', () => {
 
     expect(spawnArgs).toEqual([
       '-c', 'core.quotePath=false', '-c', 'log.showSignature=false',
-      'difftool', '--no-prompt', '--gui', 'parentsha', 'abc123', '--', 'file.bin',
+      'difftool', '--no-prompt', '--gui', 'parentsha', 'abc123', '--', ':(literal)file.bin',
     ]);
   });
 

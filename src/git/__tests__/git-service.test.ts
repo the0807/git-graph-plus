@@ -1264,7 +1264,7 @@ describe('GitService', () => {
       mockExec(service, async (args) => { calls.push(args); return ''; });
 
       await service.stageFile('src/foo.ts');
-      expect(calls[0]).toEqual(['add', '--', 'src/foo.ts']);
+      expect(calls[0]).toEqual(['add', '--', ':(literal)src/foo.ts']);
     });
 
     it('rejects path starting with -', async () => {
@@ -1460,7 +1460,7 @@ describe('GitService', () => {
         return '';
       });
       const sections = await svc.multiCommitFileSections('a.txt', [{ commit: 'c2', oldPath: 'old.txt' }, { commit: 'c1' }]);
-      expect(diffArgs.find(a => a.includes('c2^..c2'))!.slice(-3)).toEqual(['--', 'old.txt', 'a.txt']);
+      expect(diffArgs.find(a => a.includes('c2^..c2'))!.slice(-3)).toEqual(['--', ':(literal)old.txt', ':(literal)a.txt']);
       expect(sections.map(s => s.commit)).toEqual(['c2']);
       expect(sections[0].diff.file).toBe('a.txt');
     });

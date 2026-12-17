@@ -349,3 +349,24 @@ describe('GitService integration — a renamed file', () => {
     expect(result).toContain('\nxi2\n');
   });
 });
+
+describe('GitService integration — paths with glob characters', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    svc = new GitService(repo.path);
+  });
+  afterEach(() => repo.cleanup());
+
+  it('reverses only the file named `[ab].txt`, not `a.txt` that the glob would match', async () => {
+    commit(repo.path, 'base', { 'a.txt': 'a\n', '[ab].txt': 'x\n' });
+    const hash = commit(repo.path, 'change', { 'a.txt': 'a2\n', '[ab].txt': 'x2\n' });
+
+    await svc.reverseCommitChanges(hash, '[ab].txt');
+
+    expect(read(repo, '[ab].txt')).toBe('x\n');
+    expect(read(repo, 'a.txt')).toBe('a2\n');
+  });
+});

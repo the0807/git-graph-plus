@@ -1,3 +1,4 @@
+import { literalPaths } from './pathspec';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { pathBatches } from '../utils/path-batches';
@@ -75,11 +76,10 @@ export class GitOperation {
     // Mark the conflicted (unmerged) files as resolved before continuing, and
     // only those: `add -A` would also sweep unrelated edits and untracked
     // files into the merge/rebase/cherry-pick commit. -A within the pathspec
-    // records a "deleted by us/them" resolution where the file is gone;
-    // :(literal) stops a name like `a*.txt` from matching as a glob.
+    // records a "deleted by us/them" resolution where the file is gone.
     const conflicted = await this.conflictFiles();
     // In batches: hundreds of conflicted paths overflow Windows' command line.
-    for (const batch of pathBatches(conflicted.map(f => `:(literal)${f}`))) {
+    for (const batch of pathBatches(literalPaths(conflicted))) {
       await this.git.exec(['add', '-A', '--', ...batch]);
     }
     const state = await this.state();

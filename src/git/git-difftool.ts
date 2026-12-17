@@ -1,3 +1,4 @@
+import { literalPaths } from './pathspec';
 import { spawn } from 'child_process';
 import { getGitBinaryPath } from './git-binary';
 import { GitError } from './git-error';
@@ -48,7 +49,7 @@ export class GitDifftool {
 
     // `--no-prompt` keeps git from stopping to ask before launching. Prefer the
     // GUI tool (`--gui`) when one is configured, since the process has no TTY.
-    const args = ['difftool', '--no-prompt', ...(tools.guiTool ? ['--gui'] : []), base, hash, '--', file];
+    const args = ['difftool', '--no-prompt', ...(tools.guiTool ? ['--gui'] : []), base, hash, '--', ...literalPaths([file])];
 
     const proc = spawn(getGitBinaryPath(), gitArgs(args), {
       cwd: this.git.repoPath,

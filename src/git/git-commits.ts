@@ -1,3 +1,4 @@
+import { literalPaths } from './pathspec';
 import { GitError } from './git-error';
 import type { ResetMode } from './types';
 
@@ -92,7 +93,7 @@ export class GitCommits {
 
   async stageFile(filePath: string): Promise<void> {
     this.git.assertSafePath(filePath, 'add');
-    await this.git.exec(['add', '--', filePath]);
+    await this.git.exec(['add', '--', ...literalPaths([filePath])]);
   }
 
   async cherryPick(hashes: string | string[], options?: { noCommit?: boolean }): Promise<void> {
@@ -186,7 +187,7 @@ export class GitCommits {
       for (const p of paths) {
         this.git.assertSafePath(p, 'format-patch');
       }
-      args.push('--', ...paths);
+      args.push('--', ...literalPaths(paths));
     }
     return this.git.exec(args, { decode: 'binary' });
   }

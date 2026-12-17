@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { gitEnv, runGit } from '../git/git-process';
+import { literalPaths } from '../git/pathspec';
 import { createLimiter } from '../utils/map-limit';
 import { pathBatches } from '../utils/path-batches';
 import { pathKey } from '../utils/path';
@@ -237,8 +238,8 @@ export class RepoDiscoveryService {
     // submodule was removed must not show up.
     const gitlinks = new Set<string>();
     try {
-      for (const batch of pathBatches(declared)) {
-        const staged = await this.execGit(['--literal-pathspecs', 'ls-files', '--stage', '-z', '--', ...batch], repoPath);
+      for (const batch of pathBatches(literalPaths(declared))) {
+        const staged = await this.execGit(['ls-files', '--stage', '-z', '--', ...batch], repoPath);
         for (const entry of staged.split('\0')) {
           if (entry.startsWith('160000 ')) gitlinks.add(entry.slice(entry.indexOf('\t') + 1));
         }
