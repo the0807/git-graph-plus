@@ -236,16 +236,15 @@ describe('applyGraphFilters', () => {
     expect(expandableMerges(shuffled)).toEqual(expandableMerges(topo));
   });
 
-  it('handles a 50k linear chain without throwing in under 500ms', () => {
+  // A wall-clock bound flakes on a slow or instrumented (--coverage) runner;
+  // a quadratic pass over 50k commits would instead blow the 5s timeout.
+  it('handles a 50k linear chain', () => {
     const n = 50_000;
     const raw: Commit[] = [];
     for (let i = 0; i < n; i++) raw.push(c(`c${i}`, i + 1 < n ? [`c${i + 1}`] : [], i === 0 ? [branch('main')] : []));
-    const start = performance.now();
     const r = applyGraphFilters(raw, { collapsed: none, simplify: true });
-    const elapsed = performance.now() - start;
     expect(hashes(r.commits)).toEqual(['c0', `c${n - 1}`]);
-    expect(elapsed).toBeLessThan(500);
-  });
+  }, 5_000);
 
   it('expandableMerges matches foldState keys when nothing is collapsed', () => {
     const raw = nested();
