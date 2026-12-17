@@ -23,7 +23,7 @@
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
+  import type { CommitGraphData, ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
@@ -148,6 +148,16 @@
     });
   }
 
+  /** Show a new log: drop a selection it no longer holds, and let a failed
+   *  signature batch retry for rows still on screen. True when the selection
+   *  was dropped. */
+  function applyLog(data: CommitGraphData): boolean {
+    commitStore.setData(data);
+    const selectionDropped = pruneInvalidSelection();
+    signatureStore.retryFailed();
+    return selectionDropped;
+  }
+
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
       if (applyStoreMessage(msg)) return;
@@ -155,10 +165,7 @@
         case 'logData':
           if (msg.payload.remoteFilter !== undefined) remoteFilter = msg.payload.remoteFilter;
           if (msg.payload.branches !== undefined) branchFilter = msg.payload.branches;
-          commitStore.setData(msg.payload);
-          pruneInvalidSelection();
-          // Let a failed signature batch retry for rows still on screen.
-          signatureStore.retryFailed();
+          applyLog(msg.payload);
           if (msg.payload.pinnedHash) {
             // "Show in Graph" landed a pinned slice: select and scroll to the commit.
             uiStore.pinnedHash = msg.payload.pinnedHash;
@@ -183,10 +190,8 @@
           remoteFilter = msg.payload.logData.remoteFilter ?? [];
           branchFilter = msg.payload.logData.branches ?? [];
           branchStore.setData(msg.payload.branchData);
-          commitStore.setData(msg.payload.logData);
           {
-            const selectionDropped = pruneInvalidSelection();
-            signatureStore.retryFailed();
+            const selectionDropped = applyLog(msg.payload.logData);
             // A full refresh carries a normal (unpinned) graph, so end any
             // pinned view — otherwise the banner would outlive the pin.
             uiStore.pinnedHash = null;

@@ -28,8 +28,8 @@ describe('workspace handlers', () => {
     expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();
   });
 
-  it('stashSave completes when the stash list grew', async () => {
-    gitReturns('stashList', [], [{ index: 0 }]);
+  it('stashSave completes when a new stash appeared', async () => {
+    gitReturns('stashTop', null, 's1');
     await send({ type: 'stashSave', payload: { message: 'wip', includeUntracked: true } });
     expect(h.git.stashSave).toHaveBeenCalledWith('wip', true, undefined);
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('stashSave');

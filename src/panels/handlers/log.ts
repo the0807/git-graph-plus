@@ -1,9 +1,7 @@
 import * as vscode from 'vscode';
 import { readInitialCommitCount, readAvatarMode, readGraphSortOrder } from '../../utils/config';
-import { graphLogOptions } from '../log-options';
 import { buildFullGraph, emptyGraph } from '../../git/git-graph-builder';
 import { expandableMerges } from '../../git/commit-filter';
-import { windowLog } from '../../git/log-window';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
 import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
@@ -25,17 +23,11 @@ export const logHandlers = {
     ctx.restoreGraphState();
     ctx.currentRemoteFilter = effectiveFilter;
     ctx.currentBranchFilter = effectiveBranchFilter;
-    const seq = ctx.sequences.log.issue();
-    const branchFilter = await ctx.resolveBranchFilter(effectiveBranchFilter);
-    const [allFetched, logBranches] = await Promise.all([
-      ctx.gitService.log(graphLogOptions(requestedLimit, effectiveFilter, branchFilter)),
-      ctx.gitService.branches(),
-    ]);
-    if (!ctx.sequences.log.isCurrent(seq)) return;
-    const { commits, hasMore } = windowLog(allFetched, requestedLimit);
+    const read = await ctx.readLog(requestedLimit, effectiveFilter, effectiveBranchFilter, () => ctx.gitService.branches());
+    if (!read.current) return;
     ctx.post({
       type: 'logData',
-      payload: ctx.buildLogPayload(commits, logBranches, hasMore, effectiveFilter, branchFilter, requestedLimit),
+      payload: ctx.windowedLogPayload(read.fetched, read.alongside, effectiveFilter, read.filter, requestedLimit),
     });
   },
 

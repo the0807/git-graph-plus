@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git/git-service';
-import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
+import { checkoutOptionsFor, setAsideLocalChanges, stashIfDirty, switchToBranch } from '../local-changes';
 import { type TempRepo, commit, createTempRepo, runGit } from '../../git/__tests__/integration/helpers';
 
 describe('discarding local changes before a checkout', () => {
@@ -42,5 +42,34 @@ describe('discarding local changes before a checkout', () => {
 
     expect(readFileSync(join(repo.path, 'a.txt'), 'utf8')).toBe('a\n');
     expect(existsSync(join(repo.path, 'keep.txt'))).toBe(true);
+  });
+});
+
+describe('stashIfDirty and switchToBranch', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    svc = new GitService(repo.path);
+    commit(repo.path, 'init', { 'a.txt': 'a\n' });
+  });
+  afterEach(() => repo.cleanup());
+
+  it('says whether a stash was made, so a clean tree never pops an older stash', async () => {
+    writeFileSync(join(repo.path, 'a.txt'), 'edited\n');
+    expect(await stashIfDirty(svc, 'first')).toBe(true);
+    expect(await stashIfDirty(svc, 'nothing to stash')).toBe(false);
+    expect(runGit(repo.path, ['stash', 'list']).trim().split('\n')).toHaveLength(1);
+  });
+
+  it('checks a branch out only when it is not already current', async () => {
+    runGit(repo.path, ['branch', 'other']);
+    await switchToBranch(svc, 'other', undefined);
+    expect(runGit(repo.path, ['branch', '--show-current']).trim()).toBe('other');
+
+    writeFileSync(join(repo.path, 'a.txt'), 'edited\n');
+    await switchToBranch(svc, 'other', 'keep');
+    expect(readFileSync(join(repo.path, 'a.txt'), 'utf8')).toBe('edited\n');
   });
 });

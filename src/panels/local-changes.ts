@@ -29,18 +29,33 @@ export async function setAsideLocalChanges(
 }
 
 /**
- * Stashes local changes for an operation that restores them afterwards (pull,
- * fast-forward). True only when a new stash was actually created: if there was
- * nothing to stash, popping stash@{0} afterwards would apply one of the user's
- * own stashes instead.
+ * Stashes local changes, true only when a new stash was actually created
+ * (`git stash push` with nothing to stash succeeds without one). An operation
+ * that restores the changes afterwards (fast-forward) must not pop stash@{0}
+ * then, which would apply one of the user's own stashes instead.
  */
-export async function stashForRestore(
+export async function stashIfDirty(
   git: Pick<GitService, 'stashSave' | 'stashTop'>,
-  message: string,
-  includeUntracked: boolean,
+  message: string | undefined,
+  options: { includeUntracked?: boolean; keepIndex?: boolean } = {},
 ): Promise<boolean> {
   const before = await git.stashTop();
-  await git.stashSave(message, includeUntracked);
+  await git.stashSave(message, options.includeUntracked, options.keepIndex);
   const after = await git.stashTop();
   return after !== null && after !== before;
+}
+
+/**
+ * Makes `branch` current for a drag-and-drop rebase or merge, applying the
+ * local-changes choice first. Already current: no checkout, so no "Checked
+ * out" either; only the operation's own result is announced.
+ */
+export async function switchToBranch(
+  git: Pick<GitService, 'stashSave' | 'reset' | 'branches' | 'checkout'>,
+  branch: string,
+  choice: LocalChangesChoice | undefined,
+): Promise<void> {
+  await setAsideLocalChanges(git, choice);
+  const current = (await git.branches()).find(b => b.current)?.name;
+  if (current !== branch) await git.checkout(branch, checkoutOptionsFor(choice));
 }

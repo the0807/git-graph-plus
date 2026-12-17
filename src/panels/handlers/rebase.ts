@@ -4,7 +4,7 @@ import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
-import { checkoutOptionsFor, setAsideLocalChanges } from '../local-changes';
+import { switchToBranch } from '../local-changes';
 import { conflictFileStatuses } from '../conflict-state';
 
 /**
@@ -38,14 +38,8 @@ export const rebaseHandlers = {
   },
 
   dragRebase: async (ctx, message) => {
-    // Drag A onto B = rebase A onto B, leaving A current. Check out the
-    // source directly (not via the checkout message) so no "Checked out"
-    // notification fires — only the rebase result is announced.
-    await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
-    const dragCurrent = (await ctx.gitService.branches()).find(b => b.current)?.name;
-    if (dragCurrent !== message.payload.source) {
-      await ctx.gitService.checkout(message.payload.source, checkoutOptionsFor(message.payload.localChanges));
-    }
+    // Drag A onto B = rebase A onto B, leaving A current.
+    await switchToBranch(ctx.gitService, message.payload.source, message.payload.localChanges);
     await ctx.gitService.rebase(message.payload.target);
     ctx.postOperationComplete('rebase');
     void vscode.window.showInformationMessage(
@@ -56,12 +50,7 @@ export const rebaseHandlers = {
 
   dragMerge: async (ctx, message) => {
     // Drag A onto B = merge A into B (always --no-ff), leaving B current.
-    // Check out the target directly so no "Checked out" notification fires.
-    await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
-    const mergeCurrent = (await ctx.gitService.branches()).find(b => b.current)?.name;
-    if (mergeCurrent !== message.payload.target) {
-      await ctx.gitService.checkout(message.payload.target, checkoutOptionsFor(message.payload.localChanges));
-    }
+    await switchToBranch(ctx.gitService, message.payload.target, message.payload.localChanges);
     await ctx.gitService.merge(message.payload.source, { noFf: true });
     ctx.postOperationComplete('merge');
     void vscode.window.showInformationMessage(

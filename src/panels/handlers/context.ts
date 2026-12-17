@@ -9,7 +9,6 @@ export type PanelContext = Pick<MainPanel,
   | 'abbrev'
   | 'allConflictFiles'
   | 'assertSafeArgPath'
-  | 'buildLogPayload'
   | 'cachedRepos'
   | 'cancelConflictPrediction'
   | 'collapsedMerges'
@@ -35,6 +34,7 @@ export type PanelContext = Pick<MainPanel,
   | 'processPendingReveal'
   | 'rawLog'
   | 'readBisectState'
+  | 'readLog'
   | 'refreshAll'
   | 'repoPath'
   | 'resolveBranchFilter'
@@ -47,6 +47,7 @@ export type PanelContext = Pick<MainPanel,
   | 'simplifyGraph'
   | 'swapRepo'
   | 'unhide'
+  | 'windowedLogPayload'
 >;
 
 export type MessageOf<T extends WebviewMessage['type']> = Extract<WebviewMessage, { type: T }>;

@@ -592,6 +592,40 @@ export class MainPanel {
     return resolved;
   }
 
+  /**
+   * Run the graph's `git log` for a window of `limit` commits under the given
+   * filters (branches that no longer exist dropped), with `alongside` read in
+   * parallel. `current` is false when a newer log request was issued
+   * meanwhile: getLog, refresh and Load more share one guard, so whichever
+   * was asked last wins.
+   */
+  async readLog<T>(
+    limit: number,
+    remoteFilter: string[] | undefined,
+    branchFilter: string[] | undefined,
+    alongside: () => Promise<T>,
+  ): Promise<{ fetched: Commit[]; filter: string[] | undefined; alongside: T; current: boolean }> {
+    const seq = this.sequences.log.issue();
+    const filter = await this.resolveBranchFilter(branchFilter);
+    const [fetched, extra] = await Promise.all([
+      this.gitService.log(graphLogOptions(limit, remoteFilter, filter)),
+      alongside(),
+    ]);
+    return { fetched, filter, alongside: extra, current: this.sequences.log.isCurrent(seq) };
+  }
+
+  /** The logData payload for a fetched log cut to the `limit` window. */
+  windowedLogPayload(
+    fetched: Commit[],
+    branches: BranchInfo[],
+    remoteFilter: string[] | undefined,
+    branchFilter: string[] | undefined,
+    limit: number,
+  ): CommitGraphData {
+    const { commits, hasMore } = windowLog(fetched, limit);
+    return this.buildLogPayload(commits, branches, hasMore, remoteFilter, branchFilter, limit);
+  }
+
   /** The bisect banner's message, null outside a bisect. On failure the
    *  banner just isn't shown, so the error is only logged. */
   readBisectState(): Promise<string | null> {
@@ -797,11 +831,10 @@ export class MainPanel {
       const refreshLimit = this.currentLimit || readInitialCommitCount();
       const { remote: remoteFilter, branches: branchFilter } = this.logFilters(this.currentRemoteFilter, this.currentBranchFilter);
 
-      const buildLogData = (allFetched: Awaited<ReturnType<typeof this.gitService.log>>, branches: Awaited<ReturnType<typeof this.gitService.branches>>, filter: string[] | undefined) => {
-        const { commits: allCommits, hasMore } = windowLog(allFetched, refreshLimit);
+      const buildLogData = (fetched: Commit[], branches: BranchInfo[], filter: string[] | undefined) => {
         // Until the first getLog, mirror the graph view state it will restore.
         if (this.isFirstGetLog) this.restoreGraphState();
-        return this.buildLogPayload(allCommits, branches, hasMore, remoteFilter, filter, refreshLimit);
+        return this.windowedLogPayload(fetched, branches, remoteFilter, filter, refreshLimit);
       };
 
       const raw = this.rawLog;
@@ -835,32 +868,23 @@ export class MainPanel {
       } else if (scope === 'status') {
         // branches is still needed to colour the graph, but the rest of the ref
         // data and the sidebar can't have changed from a working-tree edit.
-        const logSeq = this.sequences.log.issue();
-        const filter = await this.resolveBranchFilter(branchFilter);
-        const [allFetched, branches] = await Promise.all([
-          this.gitService.log(graphLogOptions(refreshLimit, remoteFilter, filter)),
-          this.gitService.branches(),
-        ]);
-        if (repoGeneration !== this.repoGeneration || !this.sequences.log.isCurrent(logSeq)) return;
-        this.post({ type: 'logData', payload: buildLogData(allFetched, branches, filter) });
+        const read = await this.readLog(refreshLimit, remoteFilter, branchFilter, () => this.gitService.branches());
+        if (repoGeneration !== this.repoGeneration || !read.current) return;
+        this.post({ type: 'logData', payload: buildLogData(read.fetched, read.alongside, read.filter) });
       } else {
         // Shares getLog's guard both ways: a Load more issued while this git log
         // runs supersedes it (otherwise the older, shorter window lands last and
         // shrinks the graph back), and this refresh supersedes an older getLog.
-        const logSeq = this.sequences.log.issue();
-        const filter = await this.resolveBranchFilter(branchFilter);
-        const [allFetched, branchData, bisect] = await Promise.all([
-          this.gitService.log(graphLogOptions(refreshLimit, remoteFilter, filter)),
-          this.fetchBranchData(),
-          this.readBisectState(),
-        ]);
+        const read = await this.readLog(refreshLimit, remoteFilter, branchFilter,
+          () => Promise.all([this.fetchBranchData(), this.readBisectState()]));
+        const [branchData, bisect] = read.alongside;
         if (repoGeneration !== this.repoGeneration) return;
-        if (this.sequences.log.isCurrent(logSeq)) {
+        if (read.current) {
           // Send as single combined message to ensure atomic update
           this.post({
             type: 'fullRefresh',
             payload: {
-              logData: buildLogData(allFetched, branchData.branches, filter),
+              logData: buildLogData(read.fetched, branchData.branches, read.filter),
               branchData,
               ...(options.revealHead ? { revealHead: true } : {}),
             },

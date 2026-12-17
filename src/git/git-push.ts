@@ -24,6 +24,12 @@ async function forceFlags(force: ForceMode | undefined): Promise<string[]> {
 /** A push that needs the default remote: done, or skipped and why. */
 export type PushOutcome = { pushed: true } | { pushed: false; reason: NoPushRemoteReason };
 
+/** For a push the user asked for: a push that had nowhere to go becomes the
+ *  error that says why. */
+export function assertPushed(outcome: PushOutcome): void {
+  if (!outcome.pushed) throw new NoPushRemoteError(outcome.reason);
+}
+
 /** The git access GitPush needs, provided by GitService. */
 export interface PushGitHost {
   exec(args: string[], options?: { silent?: boolean }): Promise<string>;

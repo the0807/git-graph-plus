@@ -7,14 +7,13 @@ import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
 import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
 import { isFlowType } from '../../git/git-flow';
+import { stashIfDirty } from '../local-changes';
 
 /** Stashes, worktrees, Git LFS and Git Flow. */
 export const workspaceHandlers = {
   stashSave: async (ctx, message) => {
-    const beforeCount = (await ctx.gitService.stashList()).length;
-    await ctx.gitService.stashSave(message.payload.message, message.payload.includeUntracked, message.payload.keepIndex);
-    const afterCount = (await ctx.gitService.stashList()).length;
-    if (afterCount > beforeCount) {
+    const { message: stashMessage, includeUntracked, keepIndex } = message.payload;
+    if (await stashIfDirty(ctx.gitService, stashMessage, { includeUntracked, keepIndex })) {
       ctx.postOperationComplete('stashSave');
       void vscode.window.showInformationMessage(t('changesStashed'));
     } else {

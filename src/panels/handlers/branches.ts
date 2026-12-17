@@ -5,8 +5,8 @@ import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
-import { checkoutOptionsFor, setAsideLocalChanges, stashForRestore } from '../local-changes';
-import { NoPushRemoteError } from '../../git/git-service';
+import { checkoutOptionsFor, setAsideLocalChanges, stashIfDirty } from '../local-changes';
+import { assertPushed } from '../../git/git-push';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -89,8 +89,7 @@ export const branchesHandlers = {
     // with -u. Non-fatal — the branch already exists locally.
     if (message.payload.publish) {
       try {
-        const result = await ctx.gitService.publishBranch(message.payload.name);
-        if (!result.pushed) throw new NoPushRemoteError(result.reason);
+        assertPushed(await ctx.gitService.publishBranch(message.payload.name));
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, errorMessageOf(err)) } });
       }
@@ -165,7 +164,7 @@ export const branchesHandlers = {
       // stash so the working tree is clean for the ff-merge, then pop to
       // restore the changes — unlike a plain checkout, which sets them aside.
       const stashed = message.payload.localChanges === 'stash'
-        && await stashForRestore(ctx.gitService, 'Auto-stash before fast-forward', true);
+        && await stashIfDirty(ctx.gitService, 'Auto-stash before fast-forward', { includeUntracked: true });
       if (message.payload.localChanges !== 'stash') await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
       try {
         await ctx.gitService.checkout(message.payload.local, checkoutOptionsFor(message.payload.localChanges === 'stash' ? undefined : message.payload.localChanges));

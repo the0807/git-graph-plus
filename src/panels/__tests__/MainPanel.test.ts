@@ -933,18 +933,16 @@ describe('MainPanel orchestration logic', () => {
     expect(err.payload!.message).toBe('stashPopAfterFastForwardFailed');
   });
 
-  it('stashSave reports "no changes" when the stash count does not grow', async () => {
-    H.git.stashList.mockResolvedValueOnce([]).mockResolvedValueOnce([]); // before == after
+  it('stashSave reports "no changes" when no new stash appears', async () => {
+    H.git.stashTop.mockResolvedValueOnce('s0').mockResolvedValueOnce('s0'); // before == after
     await dispatch({ type: 'stashSave', payload: {} });
     expect(postedOfType('error').at(-1)!.payload!.message).toBe('noChangesToStash');
   });
 
   it('stashSave confirms success when a new stash entry appears', async () => {
-    H.git.stashList
-      .mockResolvedValueOnce([])                    // before
-      .mockResolvedValueOnce([{ index: 0 }] as never); // after
-    await dispatch({ type: 'stashSave', payload: { message: 'wip' } });
-    expect(H.git.stashSave).toHaveBeenCalled();
+    H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
+    await dispatch({ type: 'stashSave', payload: { message: 'wip', keepIndex: true } });
+    expect(H.git.stashSave).toHaveBeenCalledWith('wip', undefined, true);
     expect(postedOfType('operationComplete').some(m => m.payload!.operation === 'stashSave')).toBe(true);
   });
 
