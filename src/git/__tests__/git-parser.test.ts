@@ -983,6 +983,10 @@ describe('parseLfsFiles', () => {
     expect(result[0].path).toBe('assets/images/logo.png');
   });
 
+  it('keeps a path that holds the marker itself', () => {
+    expect(parseLfsFiles('abc123 - a - b * c.png\n')).toEqual([{ oid: 'abc123', path: 'a - b * c.png' }]);
+  });
+
   it('should handle file names with spaces', () => {
     const raw = 'abc123 * my file.png\n';
     const result = parseLfsFiles(raw);
@@ -1000,38 +1004,26 @@ describe('parseLfsFiles', () => {
 });
 
 describe('parseLfsLocks', () => {
-  it('should return empty array for empty input', () => {
+  it('reads no locks from empty or malformed output', () => {
     expect(parseLfsLocks('')).toEqual([]);
-    expect(parseLfsLocks('   ')).toEqual([]);
+    expect(parseLfsLocks('[]')).toEqual([]);
+    expect(parseLfsLocks('not json')).toEqual([]);
+    expect(parseLfsLocks('{"locks":[]}')).toEqual([]);
   });
 
-  it('should parse a single lock', () => {
-    const raw = 'assets/logo.png\tuser1\tID:12345\n';
-    const result = parseLfsLocks(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0]).toEqual({ path: 'assets/logo.png', owner: 'user1', id: 'ID:12345' });
+  it('reads path, owner name and id from git lfs locks --json', () => {
+    const raw = JSON.stringify([
+      { id: '12345', path: 'assets/logo.png', owner: { name: 'user1' }, locked_at: '2026-01-01T00:00:00Z' },
+      { id: 2, path: 'a\tb.bin', owner: { name: 'bob' } },
+    ]);
+    expect(parseLfsLocks(raw)).toEqual([
+      { path: 'assets/logo.png', owner: 'user1', id: '12345' },
+      { path: 'a\tb.bin', owner: 'bob', id: '2' },
+    ]);
   });
 
-  it('should parse multiple locks', () => {
-    const raw = 'logo.png\talice\tID:1\nbanner.png\tbob\tID:2\n';
-    const result = parseLfsLocks(raw);
-    expect(result).toHaveLength(2);
-    expect(result[0].owner).toBe('alice');
-    expect(result[1].owner).toBe('bob');
-  });
-
-  describe('defensive fallbacks', () => {
-    it('handles lines missing some tab-separated fields', () => {
-      const raw = 'path-only';
-      const result = parseLfsLocks(raw);
-      expect(result[0]).toEqual({ path: 'path-only', owner: '', id: '' });
-    });
-
-    it('handles lines with just path and owner (no id)', () => {
-      const raw = 'logo.png\talice';
-      const result = parseLfsLocks(raw);
-      expect(result[0]).toEqual({ path: 'logo.png', owner: 'alice', id: '' });
-    });
+  it('keeps a lock without an owner, and skips one without a path', () => {
+    expect(parseLfsLocks('[{"id":"1","path":"x.bin"},{"id":"2"}]')).toEqual([{ path: 'x.bin', owner: '', id: '1' }]);
   });
 });
 

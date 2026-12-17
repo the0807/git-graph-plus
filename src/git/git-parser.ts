@@ -462,19 +462,33 @@ export function parseWorktreeList(raw: string, separator: '\n' | '\0' = '\n'): W
   return worktrees;
 }
 
+/**
+ * Parse `git lfs ls-files`: `<oid> <*|-> <path>`. Split at the first marker
+ * only, since the path may itself hold ` - ` or ` * `.
+ */
 export function parseLfsFiles(raw: string): Array<{ oid: string; path: string }> {
   if (!raw.trim()) { return []; }
-  return raw.trim().split('\n').filter(Boolean).map(line => {
-    const parts = line.split(/\s+[-*]\s+/);
-    return { oid: parts[0]?.trim() ?? '', path: parts[1]?.trim() ?? '' };
+  return raw.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim()).map(line => {
+    const m = /^(\S+) [-*] (.*)$/.exec(line);
+    return m ? { oid: m[1], path: m[2] } : { oid: line.trim(), path: '' };
   });
 }
 
+/**
+ * Parse `git lfs locks --json`: `[{ id, path, owner: { name }, ... }]`. The
+ * text form pads columns and can't hold a tab in a path; JSON is the format
+ * git-lfs keeps stable for scripts. Anything unexpected reads as no locks.
+ */
 export function parseLfsLocks(raw: string): Array<{ path: string; owner: string; id: string }> {
-  if (!raw.trim()) { return []; }
-  return raw.trim().split('\n').filter(Boolean).map(line => {
-    const parts = line.split('\t');
-    return { path: parts[0]?.trim() ?? '', owner: parts[1]?.trim() ?? '', id: parts[2]?.trim() ?? '' };
+  let data: unknown;
+  try { data = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(data)) return [];
+  const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+  return data.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { id, path, owner } = entry as { id?: unknown; path?: unknown; owner?: unknown };
+    const name = typeof owner === 'object' && owner !== null ? (owner as { name?: unknown }).name : undefined;
+    return str(path) ? [{ path: str(path), owner: str(name), id: str(id) }] : [];
   });
 }
 

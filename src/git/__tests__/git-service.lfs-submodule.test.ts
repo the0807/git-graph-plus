@@ -3,6 +3,8 @@ import { GitService, GitError } from '../git-service';
 import { LFS_LOCKS_RETRY_MS } from '../git-lfs';
 import { mockExec } from './git-service.helpers';
 
+const LOCKS_JSON = JSON.stringify([{ id: '1', path: 'logo.png', owner: { name: 'alice' } }]);
+
 describe('GitService.submoduleStatus', () => {
   let service: GitService;
   beforeEach(() => { service = new GitService('/tmp/repo'); });
@@ -129,10 +131,12 @@ describe('GitService.LFS', () => {
     await expect(service.lfsUnlock('-evil')).rejects.toThrow();
   });
 
-  it('lfsLocks returns parsed locks on success', async () => {
-    mockExec(service, async () => 'logo.png\talice\tID:1\n');
+  it('lfsLocks asks for the JSON form and parses it', async () => {
+    const calls: string[][] = [];
+    mockExec(service, async (args) => { calls.push(args); return LOCKS_JSON; });
     const result = await service.lfsLocks();
-    expect(result).toEqual([{ path: 'logo.png', owner: 'alice', id: 'ID:1' }]);
+    expect(calls).toEqual([['lfs', 'locks', '--json']]);
+    expect(result).toEqual([{ path: 'logo.png', owner: 'alice', id: '1' }]);
   });
 
   it('lfsLocks returns [] when git-lfs not installed', async () => {
@@ -166,7 +170,7 @@ describe('GitService.LFS', () => {
       mockExec(service, async (args) => {
         calls.push(args);
         if (args[1] === 'locks' && fail) { throw new GitError('Not Implemented', 2, args); }
-        return args[1] === 'locks' ? 'logo.png\talice\tID:1\n' : '';
+        return args[1] === 'locks' ? LOCKS_JSON : '';
       });
       return { calls, succeedFromNowOn: () => { fail = false; } };
     }
@@ -192,7 +196,7 @@ describe('GitService.LFS', () => {
       expect(lockCalls(calls)).toBe(1);
 
       vi.advanceTimersByTime(2000);
-      expect(await service.lfsLocks()).toEqual([{ path: 'logo.png', owner: 'alice', id: 'ID:1' }]);
+      expect(await service.lfsLocks()).toEqual([{ path: 'logo.png', owner: 'alice', id: '1' }]);
       expect(lockCalls(calls)).toBe(2);
     });
 

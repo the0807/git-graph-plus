@@ -92,7 +92,7 @@ export class GitLfs {
   async locks(): Promise<Array<{ path: string; owner: string; id: string }>> {
     if (Date.now() < this.locksRetryAt) { return []; }
     try {
-      const raw = await this.git.exec(['lfs', 'locks']);
+      const raw = await this.git.exec(['lfs', 'locks', '--json']);
       return parseLfsLocks(raw);
     } catch (err) {
       this.locksRetryAt = Date.now() + LFS_LOCKS_RETRY_MS;
