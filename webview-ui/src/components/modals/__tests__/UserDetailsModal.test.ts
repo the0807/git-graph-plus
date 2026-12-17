@@ -24,7 +24,7 @@ function setup() {
     ...r, onClose, onSave, onRemove,
     nameInput: () => c.querySelector<HTMLInputElement>('#user-details-name')!,
     emailInput: () => c.querySelector<HTMLInputElement>('#user-details-email')!,
-    scopeBtn: (v: 'local' | 'global') => c.querySelector<HTMLButtonElement>(`.ud-scope[data-scope="${v}"]`)!,
+    scopeBtn: (v: 'local' | 'global') => c.querySelector<HTMLButtonElement>(`.choice-card[data-value="${v}"]`)!,
     saveBtn: () => c.querySelector<HTMLButtonElement>('button.primary')!,
     removeBtn: () => c.querySelector<HTMLButtonElement>('button.ud-remove'),
     identity: () => c.querySelector<HTMLElement>('.ud-identity')!,

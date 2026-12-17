@@ -3,6 +3,7 @@
   import { requestFromHost } from '../../lib/utils/host-request';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import ChoiceCards, { type ChoiceCard } from '../common/ChoiceCards.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
@@ -79,10 +80,17 @@
     return [...sources].map(s => (s === 'local' ? t('userDetails.sourceLocal') : t('userDetails.sourceGlobal'))).join(' + ');
   });
 
-  const scopes: Array<{ value: UserConfigScope; icon: string; title: string; flag: string }> = $derived([
-    { value: 'local', icon: 'codicon-repo', title: t('userDetails.scopeLocal'), flag: '--local' },
-    { value: 'global', icon: 'codicon-globe', title: t('userDetails.scopeGlobal'), flag: '--global' },
-  ]);
+  // Each scope's card previews what it holds.
+  const scopeCards = $derived.by((): ChoiceCard<UserConfigScope>[] => {
+    const card = (value: UserConfigScope, icon: string, title: string, flag: string): ChoiceCard<UserConfigScope> => {
+      const held = details ? summary(details[value]) : null;
+      return { value, icon, title, flag, detail: held ?? t('userDetails.notSet'), detailMuted: !held };
+    };
+    return [
+      card('local', 'codicon-repo', t('userDetails.scopeLocal'), '--local'),
+      card('global', 'codicon-globe', t('userDetails.scopeGlobal'), '--global'),
+    ];
+  });
 
   function summary(id: UserIdentity): string | null {
     if (!hasAny(id)) return null;
@@ -105,13 +113,6 @@
     if (e.key === 'Enter') { e.preventDefault(); save(); }
   }
 
-  function onScopeKeydown(e: KeyboardEvent) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const next: UserConfigScope = scope === 'local' ? 'global' : 'local';
-    selectScope(next);
-    (e.currentTarget as HTMLElement).querySelector<HTMLButtonElement>(`[data-scope="${next}"]`)?.focus();
-  }
 </script>
 
 <Modal title={t('userDetails.title')} {onClose}>
@@ -145,29 +146,7 @@
 
     <div class="modal-form-group">
       <div class="modal-field-label" id="ud-scope-label">{t('userDetails.scope')}</div>
-      <!-- svelte-ignore a11y_interactive_supports_focus -->
-      <div class="ud-scopes" role="radiogroup" aria-labelledby="ud-scope-label" onkeydown={onScopeKeydown}>
-        {#each scopes as s (s.value)}
-          {@const value = summary(details[s.value])}
-          <button
-            type="button"
-            class="ud-scope"
-            class:selected={scope === s.value}
-            role="radio"
-            aria-checked={scope === s.value}
-            tabindex={scope === s.value ? 0 : -1}
-            data-scope={s.value}
-            onclick={() => selectScope(s.value)}
-          >
-            <span class="ud-scope-head">
-              <i class="codicon {s.icon}"></i>
-              <span class="ud-scope-title">{s.title}</span>
-              <span class="modal-flag-badge ud-scope-flag">{s.flag}</span>
-            </span>
-            <span class="ud-scope-value" class:unset={!value}>{value ?? t('userDetails.notSet')}</span>
-          </button>
-        {/each}
-      </div>
+      <ChoiceCards options={scopeCards} value={scope} onChange={selectScope} labelledby="ud-scope-label" />
     </div>
 
     <div class="modal-form-group">
@@ -319,77 +298,6 @@
     border-radius: 10px;
     background: rgba(128, 128, 128, 0.15);
     color: var(--text-secondary);
-  }
-
-  /* Scope picker: two cards, each previewing what that scope holds. */
-  .ud-scopes {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .ud-scope {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    min-width: 0;
-    padding: 8px 10px;
-    text-align: left;
-    font-size: inherit;
-    font-weight: normal;
-    color: var(--text-primary);
-    background: transparent;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-box);
-    cursor: pointer;
-  }
-
-  .ud-scope:hover:not(.selected) {
-    background: var(--bg-hover);
-  }
-
-  .ud-scope.selected {
-    border-color: var(--vscode-focusBorder, #007fd4);
-    background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 10%, transparent);
-  }
-
-  .ud-scope-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .ud-scope-head .codicon {
-    font-size: 14px;
-    flex-shrink: 0;
-  }
-
-  .ud-scope-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ud-scope-flag {
-    flex-shrink: 0;
-  }
-
-  .ud-scope-value {
-    padding-left: 20px;
-    font-size: 11px;
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ud-scope-value.unset {
-    font-style: italic;
-    opacity: 0.8;
   }
 
   /* Destructive but secondary: quiet until confirming. */
