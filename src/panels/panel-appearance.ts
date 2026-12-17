@@ -65,7 +65,7 @@ export class PanelAppearance {
     const bundledRoot = path.join(extensionUri.fsPath, 'node_modules', 'material-icon-theme');
     const loaded = await loadFileIconTheme({
       iconThemeId: vscode.workspace.getConfiguration('workbench').get<string | null>('iconTheme'),
-      extensions: (vscode.extensions?.all ?? []) as never,
+      extensions: vscode.extensions?.all ?? [],
       bundledRoot,
       bundledManifest: path.join(bundledRoot, 'dist', 'material-icons.json'),
       readFile: p => readFile(p, 'utf8'),
