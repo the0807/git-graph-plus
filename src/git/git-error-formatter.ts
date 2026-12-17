@@ -31,8 +31,13 @@ export function stoppedAtConflict(stderr: string, stdout = ''): boolean {
 /** Classify a remote URL's transport so the UI can show the right hint
  *  (SSH key vs HTTPS credential helper). */
 export function transportFromRemoteUrl(url: string): 'ssh' | 'https' | 'unknown' {
-  if (url.startsWith('git@') || url.startsWith('ssh://')) return 'ssh';
-  if (url.startsWith('https://') || url.startsWith('http://')) return 'https';
+  if (/^(ssh|git\+ssh|ssh\+git):\/\//i.test(url)) return 'ssh';
+  if (/^https?:\/\//i.test(url)) return 'https';
+  // git's scp-like form `[user@]host:path`: a colon before any slash, and no
+  // `://`. A one-letter host is a Windows drive (`C:\repo`), a local path.
+  const colon = url.indexOf(':');
+  const slash = url.search(/[\\/]/);
+  if (colon > 1 && !url.includes('://') && (slash === -1 || colon < slash)) return 'ssh';
   return 'unknown';
 }
 

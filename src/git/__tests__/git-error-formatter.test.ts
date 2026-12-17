@@ -241,6 +241,19 @@ describe('transportFromRemoteUrl', () => {
     expect(transportFromRemoteUrl('ssh://git@host/repo.git')).toBe('ssh');
   });
 
+  it('classifies scp-like urls with any user, or none, as SSH', () => {
+    expect(transportFromRemoteUrl('deploy@host.example:repo.git')).toBe('ssh');
+    expect(transportFromRemoteUrl('host.example:org/repo.git')).toBe('ssh');
+    expect(transportFromRemoteUrl('git+ssh://host/repo.git')).toBe('ssh');
+  });
+
+  it('keeps local paths, Windows drives included, as unknown', () => {
+    expect(transportFromRemoteUrl('C:\\repos\\x.git')).toBe('unknown');
+    expect(transportFromRemoteUrl('/srv/git/x.git')).toBe('unknown');
+    expect(transportFromRemoteUrl('../x.git')).toBe('unknown');
+    expect(transportFromRemoteUrl('file:///srv/x.git')).toBe('unknown');
+  });
+
   it('classifies HTTP(S) urls', () => {
     expect(transportFromRemoteUrl('https://github.com/org/repo.git')).toBe('https');
     expect(transportFromRemoteUrl('http://host/repo.git')).toBe('https');
