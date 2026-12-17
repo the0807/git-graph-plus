@@ -17,6 +17,11 @@ import { initL10n, t } from './utils/l10n';
 import { runInBackground } from './utils/background';
 import { logWarning, setLogSink } from './utils/log';
 
+/** The open-graph command. `git-graph-plus.open` was registered from v0.3.10
+ *  without being declared in package.json; it stays so a keybinding someone
+ *  made with it keeps working. */
+const OPEN_COMMANDS = ['gitGraphPlus.open', 'git-graph-plus.open'] as const;
+
 /**
  * Resolve the `git.path` setting to an existing executable. The setting may be
  * a single path or an array of candidates (VS Code uses the first that exists).
@@ -75,8 +80,7 @@ export function activate(context: vscode.ExtensionContext) {
   if (!workspaceFolder) {
     const warnNoWorkspace = () => vscode.window.showWarningMessage(t('noWorkspaceFolder'));
     context.subscriptions.push(
-      vscode.commands.registerCommand('git-graph-plus.open', warnNoWorkspace),
-      vscode.commands.registerCommand('gitGraphPlus.open', warnNoWorkspace),
+      ...OPEN_COMMANDS.map(id => vscode.commands.registerCommand(id, warnNoWorkspace)),
     );
     // A graph tab restored from a previous session has nothing to show.
     context.subscriptions.push(
@@ -267,8 +271,7 @@ export function activate(context: vscode.ExtensionContext) {
   }), 'following the Source Control selection');
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('git-graph-plus.open', openGraph),
-    vscode.commands.registerCommand('gitGraphPlus.open', openGraph),
+    ...OPEN_COMMANDS.map(id => vscode.commands.registerCommand(id, openGraph)),
     ...registerSidebarCommands({
       extensionUri: context.extensionUri,
       gitService: () => activeGitService,
