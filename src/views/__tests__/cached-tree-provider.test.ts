@@ -1,20 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('vscode', () => {
-  class EventEmitter {
-    private listeners: Array<(arg: unknown) => void> = [];
-    event = (cb: (arg: unknown) => void) => { this.listeners.push(cb); return { dispose: () => {} }; };
-    fire = (arg?: unknown) => { this.listeners.forEach(l => l(arg)); };
-    dispose = () => { this.listeners = []; };
-  }
-  class TreeItem { constructor(public label: string) {} }
-  return { EventEmitter, TreeItem };
-});
+vi.mock('vscode', async () => (await import('./view-fixtures')).vscodeTreeMock());
 
 import * as vscode from 'vscode';
 import { CachedTreeProvider } from '../cached-tree-provider';
 import type { GitService } from '../../git/git-service';
-import type { BranchData } from '../../git/types';
+import type { BranchData, StashEntry } from '../../git/types';
+import { BranchesViewProvider } from '../branches-view';
+import { RemotesViewProvider } from '../remotes-view';
+import { TagsViewProvider } from '../tags-view';
+import { StashesViewProvider } from '../stashes-view';
+import { WorktreesViewProvider } from '../worktrees-view';
+import { branch, mockSvc } from './view-fixtures';
 
 /** A view over git's tag names: the smallest real subclass. */
 class NamesProvider extends CachedTreeProvider<string[], vscode.TreeItem> {
@@ -97,5 +94,94 @@ describe('CachedTreeProvider', () => {
     const p = new Nested(deferredService().git);
     p.show(panelData('v1'));
     expect(cleared).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The five tree providers share CachedTreeProvider's lifecycle (refresh → fetchId-
+// guarded doFetch → fire event; prefetch reuse; setGitService reset; dispose;
+// getChildren error fallback). One parametrised suite exercises all of them.
+const DATA_METHODS = ['branches', 'remotes', 'tags', 'stashList', 'worktreeList'] as const;
+const lifecycleCases = [
+  { name: 'branches', make: (s: GitService) => new BranchesViewProvider(s), data: { branches: [branch('main')] } },
+  { name: 'remotes', make: (s: GitService) => new RemotesViewProvider(s), data: { remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }] } },
+  { name: 'tags', make: (s: GitService) => new TagsViewProvider(s), data: { tags: [{ name: 'v1', hash: 'a'.repeat(40), isAnnotated: false }] } },
+  { name: 'stashes', make: (s: GitService) => new StashesViewProvider(s), data: { stashList: [{ index: 0, message: 'm', date: 'd' }] } },
+  { name: 'worktrees', make: (s: GitService) => new WorktreesViewProvider(s), data: { worktreeList: [{ path: '/repo', branch: 'main', isMain: true, detached: false, locked: false, prunable: false, hash: 'h' }] } },
+];
+
+describe.each(lifecycleCases)('$name provider lifecycle', ({ make, data }) => {
+  type Provider = ReturnType<typeof make> & {
+    refresh(): void;
+    prefetch(): Promise<void>;
+    setGitService(s: GitService): void;
+    dispose(): void;
+    onDidChangeTreeData(cb: () => void): unknown;
+    getChildren(): Promise<unknown[]>;
+  };
+
+  it('refresh runs doFetch and fires the change event', async () => {
+    const p = make(mockSvc(data)) as Provider;
+    const spy = vi.fn();
+    p.onDidChangeTreeData(spy);
+    p.refresh();
+    await p.prefetch(); // returns the in-flight refresh
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('prefetch starts a fetch when none is pending', async () => {
+    const p = make(mockSvc(data)) as Provider;
+    await p.prefetch();
+    expect((await p.getChildren()).length).toBeGreaterThan(0);
+  });
+
+  it('setGitService swaps the service and drops the old repo\'s data, leaving the refresh to the caller', async () => {
+    const p = make(mockSvc(data)) as Provider;
+    await p.getChildren();
+    const next = mockSvc(data);
+    p.setGitService(next);
+    const method = DATA_METHODS.find(m => m in data)!;
+    expect(next[method]).not.toHaveBeenCalled();
+    expect((await p.getChildren()).length).toBeGreaterThan(0);
+    expect(next[method]).toHaveBeenCalled();
+  });
+
+  it('dispose does not throw', () => {
+    expect(() => (make(mockSvc(data)) as Provider).dispose()).not.toThrow();
+  });
+
+  it('getChildren returns [] when the service throws', async () => {
+    const svc = mockSvc();
+    for (const m of DATA_METHODS) (svc[m] as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
+    expect(await (make(svc) as Provider).getChildren()).toEqual([]);
+  });
+});
+
+describe('show (data the graph panel just read)', () => {
+  const data = {
+    head: { detached: false, hash: 'h' },
+    branches: [branch('main', { current: true }), branch('origin/main', { remote: 'origin' })],
+    tags: [{ name: 'v1', hash: 'h', isAnnotated: false }],
+    remotes: [{ name: 'origin', fetchUrl: 'u', pushUrl: 'u' }],
+    stashes: [{ index: 0, message: 'wip', hash: 's' } as StashEntry],
+    worktrees: [{ path: '/repo', hash: 'h', branch: 'main', detached: false, locked: false, prunable: false, isMain: true }],
+  };
+
+  it.each([
+    ['branches', (svc: GitService) => new BranchesViewProvider(svc), 'branches', ['main']],
+    ['remotes', (svc: GitService) => new RemotesViewProvider(svc), 'remotes', ['origin']],
+    ['tags', (svc: GitService) => new TagsViewProvider(svc), 'tags', ['v1']],
+    ['stashes', (svc: GitService) => new StashesViewProvider(svc), 'stashList', 1],
+    ['worktrees', (svc: GitService) => new WorktreesViewProvider(svc), 'worktreeList', 1],
+  ] as const)('the %s view lists it without asking git', async (_name, make, method, expected) => {
+    const svc = mockSvc();
+    const p = make(svc);
+    const changed = vi.fn();
+    p.onDidChangeTreeData(changed);
+    p.show(data);
+    const items = await (p.getChildren as () => Promise<Array<{ label: string }>>)();
+    if (typeof expected === 'number') expect(items).toHaveLength(expected);
+    else expect(items.map(i => i.label)).toEqual(expected);
+    expect((svc as unknown as Record<string, ReturnType<typeof vi.fn>>)[method]).not.toHaveBeenCalled();
+    expect(changed).toHaveBeenCalled();
   });
 });
