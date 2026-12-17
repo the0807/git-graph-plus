@@ -670,7 +670,6 @@ export const en = {
   'setUpstream.set': 'Set Upstream',
   'setUpstream.willCreate.pre': 'Remote branch does not exist yet. ',
   'setUpstream.willCreate.post': ' will create it.',
-  'setUpstream.newBranch': '{target} (new)',
 
   // User details modal (git user.name / user.email)
   'userDetails.title': 'User Details',

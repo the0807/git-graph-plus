@@ -670,7 +670,6 @@ export const zh: Record<I18nKey, string> = {
   'setUpstream.set': '设置 upstream',
   'setUpstream.willCreate.pre': '远程分支尚不存在，将执行 ',
   'setUpstream.willCreate.post': ' 进行创建。',
-  'setUpstream.newBranch': '{target}（新建）',
 
   // User details modal (git user.name / user.email)
   'userDetails.title': '用户信息',

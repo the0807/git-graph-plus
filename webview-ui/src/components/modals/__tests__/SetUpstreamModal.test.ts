@@ -151,7 +151,7 @@ describe('SetUpstreamModal', () => {
     expect(container.querySelector('input.modal-input')).toBeNull();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
     const labels = Array.from(container.querySelectorAll('.color-select-option')).map(o => o.textContent?.trim());
-    expect(labels).toEqual(['origin/wip (new)', 'origin/main']);
+    expect(labels).toEqual(['new (origin/wip)', 'origin/main']);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onSet).toHaveBeenCalledWith('origin', 'wip', true);
   });
