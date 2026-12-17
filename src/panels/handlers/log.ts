@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { readInitialCommitCount, readAvatarMode, readGraphSortOrder } from '../../utils/config';
 import { graphLogOptions } from '../log-options';
-import { buildFullGraph } from '../../git/git-graph-builder';
+import { buildFullGraph, emptyGraph } from '../../git/git-graph-builder';
 import { expandableMerges } from '../../git/commit-filter';
 import { windowLog } from '../../git/log-window';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
@@ -90,7 +90,7 @@ export const logHandlers = {
     const pinnedColorResolver = ctx.makeBranchColorResolver();
     const pinnedGraph = pinnedCommits.length > 0
       ? buildFullGraph(pinnedCommits, pinnedColorResolver)
-      : { paths: [], links: [], dots: [], commitLeftMargin: [] };
+      : emptyGraph();
     ctx.post({
       type: 'logData',
       payload: {

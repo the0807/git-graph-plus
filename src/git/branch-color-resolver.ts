@@ -1,3 +1,5 @@
+import { HEX_COLOR } from './graph-colors';
+
 export interface BranchColorRule {
   pattern: string;
   color: string;
@@ -8,7 +10,6 @@ export interface CompiledBranchColorRule {
   color: string;
 }
 
-const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /**
  * Compile user-configured branch color rules. Entries that are not

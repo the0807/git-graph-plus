@@ -2,6 +2,7 @@ import { GitError } from './git-error';
 import { parseLog, parseStatusPorcelainZ } from './git-parser';
 import { markUnreachable } from './reachability';
 import { UNCOMMITTED_HASH } from './uncommitted';
+import { isFullHash, isHashLike } from './commit-hash';
 import type { Commit, CommitRange, LogOptions, StashEntry } from './types';
 import { logWarning } from '../utils/log';
 import { REMOTES_PREFIX, stashRef } from './ref-names';
@@ -174,7 +175,7 @@ export class GitLog {
     if (unfiltered) {
       for (const s of stashes) {
         const base = s.parentHash;
-        if (base && /^[0-9a-f]{7,64}$/i.test(base)) extraTips.add(base);
+        if (base && isHashLike(base)) extraTips.add(base);
       }
     }
 
@@ -257,7 +258,7 @@ export class GitLog {
   private async reflogTips(): Promise<string[]> {
     try {
       const raw = await this.git.exec(['log', '-g', '--format=%H', 'HEAD', '--glob=refs/heads'], { silent: true });
-      return [...new Set(raw.split('\n').map(l => l.trim()).filter(l => /^[0-9a-f]{40,64}$/i.test(l)))];
+      return [...new Set(raw.split('\n').map(l => l.trim()).filter(isFullHash))];
     } catch {
       return [];
     }
@@ -276,7 +277,7 @@ export class GitLog {
     options?: Pick<LogOptions, 'sortOrder'>,
   ): Promise<Commit[]> {
     this.git.assertSafeRef(hash, 'logPinnedCommit');
-    if (!/^[0-9a-f]{4,64}$/i.test(hash)) {
+    if (!isHashLike(hash, 4)) {
       throw new GitError(`Invalid commit hash: ${hash}`, null, []);
     }
     // Same format and ordering as log(), so the pinned slice lays out and

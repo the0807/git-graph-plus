@@ -1,4 +1,5 @@
 import { GitError } from './git-error';
+import { isHashLike } from './commit-hash';
 import { REBASE_ACTIONS, type RebaseAction, type RebaseTodoInput } from './types';
 
 export type { RebaseTodoInput };
@@ -60,7 +61,7 @@ export function buildRebaseTodo(
     if (!(REBASE_ACTIONS as readonly string[]).includes(todo.action)) {
       throw new GitError(`Invalid rebase action: ${todo.action}`, null, ['rebase', '-i']);
     }
-    if (!/^[0-9a-f]+$/i.test(todo.hash)) {
+    if (!isHashLike(todo.hash, 1)) {
       throw new GitError(`Invalid commit hash: ${todo.hash}`, null, ['rebase', '-i']);
     }
   }

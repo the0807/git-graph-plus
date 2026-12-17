@@ -1,4 +1,4 @@
-import { buildFullGraph, type FullGraphData } from '../git/git-graph-builder';
+import { buildFullGraph, emptyGraph, type FullGraphData } from '../git/git-graph-builder';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
 
@@ -41,7 +41,7 @@ export function buildLogPayload(
   const filtered = applyGraphFilters(commits, view);
   let layout: FullGraphData;
   if (filtered.commits.length === 0) {
-    layout = { paths: [], links: [], dots: [], commitLeftMargin: [] };
+    layout = emptyGraph();
   } else if (filtered.commits === commits && cache?.raw === commits) {
     layout = cache.data;
   } else {

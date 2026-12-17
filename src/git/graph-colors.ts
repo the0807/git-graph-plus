@@ -1,8 +1,12 @@
-const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+// Imported by the webview too, so this module must stay free of vscode and
+// Node imports.
+
+/** A `#rgb` or `#rrggbb` color, the forms the color settings accept. */
+export const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /**
- * Built-in graph rail palette. Kept in sync with the `gitGraphPlus.graphColors`
- * default in package.json and the webview's DEFAULT_GRAPH_COLORS.
+ * Built-in graph rail palette, used by both sides. Kept in sync with the
+ * `gitGraphPlus.graphColors` default in package.json.
  */
 export const DEFAULT_GRAPH_COLORS: string[] = [
   '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',

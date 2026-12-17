@@ -1,4 +1,5 @@
 import { GitError } from './git-error';
+import { isHashLike } from './commit-hash';
 import type { ConflictPrediction } from './types';
 import { logWarning } from '../utils/log';
 
@@ -212,7 +213,7 @@ export class ConflictPredictor {
     // The first line is the merged tree OID (present on both clean and
     // conflicted merges). Callers chain it as the `ours` of the next probe
     // to simulate a sequential rebase.
-    const tree = firstLine && /^[0-9a-f]{7,64}$/.test(firstLine) ? firstLine : undefined;
+    const tree = firstLine && isHashLike(firstLine) ? firstLine : undefined;
     if (code === 0) {
       return { kind: 'ok', value: { hasConflict: false, files: [], tree } };
     }

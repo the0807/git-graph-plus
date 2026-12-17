@@ -2,12 +2,11 @@
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
 import type { Commit, FoldState, GraphDotData, GraphLinkData, GraphPathData } from './types';
+import { DEFAULT_GRAPH_COLORS } from './graph-colors';
 
-const COLOR_PALETTE = [
-  '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
-  '#f759ab', '#36cfc9', '#ffc53d', '#ff4d4f',
-  '#597ef7', '#9254de', '#43e8d8', '#faad14',
-];
+/** Lanes take color indexes from the built-in palette's size; the webview
+ *  maps each index onto the user's palette. */
+const PALETTE_SIZE = DEFAULT_GRAPH_COLORS.length;
 
 // ── SourceGit-faithful data structures ──
 
@@ -25,6 +24,11 @@ export interface FullGraphData {
   dots: GraphDot[];
   /** Per-commit left margin (X of content start) */
   commitLeftMargin: number[];
+}
+
+/** The layout of a graph with no commits. */
+export function emptyGraph(): FullGraphData {
+  return { paths: [], links: [], dots: [], commitLeftMargin: [] };
 }
 
 
@@ -164,13 +168,13 @@ function pickColor(unsolved: PathHelper[], overflow: { n: number }): number {
     const c = unsolved[j].path.color;
     if (c >= 0 && c < 32) mask |= 1 << c;
   }
-  for (let i = 0; i < COLOR_PALETTE.length; i++) {
+  for (let i = 0; i < PALETTE_SIZE; i++) {
     if ((mask & (1 << i)) === 0) return i;
   }
   // All palette colors are in use by simultaneously-active lanes (more lanes
   // than colors). Keep cycling through the palette instead of always returning
   // 0, so overflow lanes stay visually distinct rather than all turning blue.
-  return overflow.n++ % COLOR_PALETTE.length;
+  return overflow.n++ % PALETTE_SIZE;
 }
 
 // ── Main parse function (SourceGit CommitGraph.Parse port) ──

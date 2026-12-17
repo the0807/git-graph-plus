@@ -8,6 +8,7 @@
  */
 
 import type { RebaseAction } from './types';
+import { isHashLike } from '../../../src/git/commit-hash';
 
 export interface AutosquashTodo {
   action: RebaseAction;
@@ -86,7 +87,7 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
   const findTarget = (target: string): string | undefined => {
     const owner = subjectOwner.get(target);
     if (owner) return owner;
-    if (/^[0-9a-f]{4,}$/i.test(target)) {
+    if (isHashLike(target, 4)) {
       const lower = target.toLowerCase();
       const byHash = earlier.find(t => t.hash.toLowerCase().startsWith(lower));
       if (byHash) return byHash.hash;
