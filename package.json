@@ -423,11 +423,6 @@
       ],
       "view/title": [
         {
-          "command": "gitGraphPlus.open",
-          "when": "view =~ /^gitGraphPlus/",
-          "group": "navigation@1"
-        },
-        {
           "command": "gitGraphPlus.refresh",
           "when": "view =~ /^gitGraphPlus/",
           "group": "navigation@2"
