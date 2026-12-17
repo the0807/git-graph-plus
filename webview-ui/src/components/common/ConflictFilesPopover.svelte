@@ -53,23 +53,37 @@
 
   onMount(() => {
     const onBlur = () => { open = false; };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { open = false; } };
+    // Esc closes just the popover. Capture phase, before the enclosing
+    // Modal's listener; preventDefault tells the Modal the key was handled.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !open) return;
+      e.preventDefault();
+      e.stopPropagation();
+      open = false;
+    };
     window.addEventListener('blur', onBlur);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('blur', onBlur);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       clearCloseTimer();
     };
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- Focus opens it too, so the file list is reachable from the keyboard. -->
+<!-- The role is conditional (no files, no button), which the check can't see. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <span
   class="conflict-files-trigger"
   bind:this={triggerEl}
+  tabindex={files.length > 0 ? 0 : undefined}
+  role={files.length > 0 ? 'button' : undefined}
+  aria-expanded={files.length > 0 ? open : undefined}
   onmouseenter={show}
   onmouseleave={scheduleClose}
+  onfocus={show}
+  onblur={scheduleClose}
 >
   {@render children()}
 </span>

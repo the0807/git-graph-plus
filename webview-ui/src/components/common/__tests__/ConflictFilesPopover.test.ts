@@ -98,4 +98,22 @@ describe('ConflictFilesPopover', () => {
       vi.useRealTimers();
     }
   });
+
+  it('opens on keyboard focus too', async () => {
+    const { container } = renderPopover({ files: ['a.ts'] });
+    const trigger = container.querySelector<HTMLElement>('.conflict-files-trigger')!;
+    expect(trigger.tabIndex).toBe(0);
+    await fireEvent.focus(trigger);
+    expect(document.querySelector('.conflict-files-popover')).not.toBeNull();
+  });
+
+  it('Esc closes just the popover and marks the key handled, so the modal stays open', async () => {
+    const { container } = renderPopover({ files: ['a.ts'] });
+    await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    window.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    await Promise.resolve();
+    expect(document.querySelector('.conflict-files-popover')).toBeNull();
+  });
 });
