@@ -17,6 +17,8 @@ export interface RefMenuContext {
   checkout(branch: string): void;
   /** Check out a remote branch, e.g. `origin/feat` with local name `feat`. */
   checkoutRemote(fullName: string, branch: string): void;
+  /** Check out a tag (detached HEAD), asking about local changes first. */
+  checkoutTag(tag: string): void;
 }
 
 const noop = () => {};
@@ -106,6 +108,7 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
     icon: 'tag',
     action: noop,
     children: [
+      { label: t('sidebar.checkout'), action: () => ctx.checkoutTag(tag) },
       {
         label: t('graph.showTagDetails', { tag }),
         action: () => getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: tag } }),
@@ -117,6 +120,12 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
       },
       MENU_SEPARATOR,
       { label: t('graph.deleteTag'), action: () => { modalStore.openDeleteTag(tag); }, danger: true },
+      // Remote only, keeping the local tag (the sidebar offers the same).
+      ...(branchStore.remotes.length > 0 ? [{
+        label: t('graph.deleteRemoteTag'),
+        action: () => { modalStore.openDeleteRemoteTag(tag); },
+        danger: true,
+      }] : []),
       MENU_SEPARATOR,
       copyItem(t('graph.copyTagName'), tag),
     ],

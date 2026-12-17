@@ -172,6 +172,7 @@ export const en = {
   'graph.copyTagName': 'Copy Tag Name',
   'graph.openStashInMultiDiff': 'Open Changes in Multi-Diff Editor',
   'graph.deleteTag': 'Delete Tag',
+  'graph.deleteRemoteTag': 'Delete Tag from Remote',
   'graph.showTagDetails': "Show '{tag}' Details",
   'graph.pushTag': "Push '{tag}' to '{remote}'",
   'pushTag.title': 'Push Tag',

@@ -13,6 +13,7 @@ function ctx(over: Partial<RefMenuContext> = {}): RefMenuContext {
     isOnCurrentBranch: false,
     checkout: vi.fn(),
     checkoutRemote: vi.fn(),
+    checkoutTag: vi.fn(),
     ...over,
   };
 }
@@ -116,5 +117,25 @@ describe('branch submenu groups', () => {
       ['New Worktree', 'Set Upstream', 'Rename Branch'],
       ['Copy Branch Name'],
     ]);
+  });
+});
+
+describe('tag submenu', () => {
+  beforeEach(() => { branchStore.remotes = []; modalStore.closeAll(); });
+  const children = (c = ctx()) => buildRefMenuItems(commit, [{ type: 'tag', name: 'v1' }], c)[0].children ?? [];
+
+  it('checks out the tag, and offers deleting it from the remote only when there is one', () => {
+    const c = ctx();
+    expect(children(c).filter(ch => !ch.separator).map(ch => ch.label)).toEqual([
+      'Checkout', "Show 'v1' Details", "Merge into 'main'", "Push 'v1' to 'origin'", 'Delete Tag', 'Copy Tag Name',
+    ]);
+    children(c).find(ch => ch.label === 'Checkout')!.action();
+    expect(c.checkoutTag).toHaveBeenCalledWith('v1');
+
+    branchStore.remotes = [{ name: 'origin' } as never];
+    const remoteDelete = children().find(ch => ch.label === 'Delete Tag from Remote')!;
+    expect(remoteDelete.danger).toBe(true);
+    remoteDelete.action();
+    expect(modalStore.deleteRemoteTag).toMatchObject({ show: true, tagName: 'v1' });
   });
 });

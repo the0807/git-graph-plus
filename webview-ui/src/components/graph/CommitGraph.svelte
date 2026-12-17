@@ -741,6 +741,7 @@
         isOnCurrentBranch,
         checkout: (branch) => checkoutBranch(branch),
         checkoutRemote: (fullName, branch) => checkoutRemoteBranch(fullName, branch),
+        checkoutTag: (tag) => checkoutDetached(tag),
       }),
       ...joinMenuGroups(buildCommitMenuGroups(commit, {
         currentBranch,
