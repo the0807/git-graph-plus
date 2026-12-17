@@ -1,6 +1,7 @@
 <script lang="ts">
   import { isTypingInField } from '../../lib/utils/typing-target';
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
   import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView, graphColumns, visibleRowRange, X_SCALE } from '../../lib/graph-viewport';
@@ -693,13 +694,12 @@
     function handleCheckoutForRebase(msg: ExtensionMessage) {
       const resumeBase = modalStore.rebaseAfterCheckout;
       if (!resumeBase) { return; }
-      if (msg?.type === 'operationComplete' && msg.payload?.operation === 'checkout') {
+      const step = rebaseAfterCheckoutStep(msg);
+      if (step === 'open') {
         modalStore.rebaseAfterCheckout = null;
         openInteractiveRebase(resumeBase);
         contextMenuHash = null;
-      } else if (msg?.type === 'error') {
-        // Checkout failed — drop the pending rebase so a later unrelated checkout
-        // does not wrongly reopen the editor.
+      } else if (step === 'cancel') {
         modalStore.rebaseAfterCheckout = null;
         uiStore.exitMultiSelect();
         contextMenuHash = null;
