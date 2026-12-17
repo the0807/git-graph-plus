@@ -5,7 +5,6 @@
   "pushAfterAmendFailed": "Amend succeeded, but the follow-up push failed: {0}",
   "changesStashed": "Changes stashed",
   "openGitGraphPlus": "Open Git Graph+",
-  "no": "No",
   "worktreeAdded": "Worktree added at '{0}'",
   "noChangesToStash": "No local changes to stash",
   "stashPopAfterFastForwardFailed": "Fast-forward succeeded, but failed to restore stashed changes. Use 'git stash pop' manually.",

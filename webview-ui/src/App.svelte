@@ -662,8 +662,6 @@
     margin-left: auto;
   }
 
-  /* ---- Light theme overrides (rebase pause) ---- */
-
   /* ---- Pinned-commit banner (reflog "Show in Graph") ---- */
   .pinned-banner {
     display: flex;
@@ -901,12 +899,6 @@
     background: var(--vscode-focusBorder, #007fd4);
     width: 120px;
   }
-
-  /* ---- Light theme overrides ---- */
-
-
-
-
 
   .bottom-area {
     overflow: hidden;

@@ -82,11 +82,6 @@ export function readCommitDetailsLayout(): CommitDetailsLayout {
   return raw === 'combined' ? 'combined' : 'tabs';
 }
 
-/**
- * Reads `gitGraphPlus.showReflogCommits` — whether the graph also shows
- * commits only the HEAD/local-branch reflogs remember (issue #64). Off by
- * default; anything but a boolean `true` counts as off.
- */
 /** gitGraphPlus.doubleClickCheckout.*: which graph double-clicks check out (both default on, #134). */
 export function readDoubleClickCheckout(): { commitRow: boolean; refBadge: boolean } {
   const c = cfg();
@@ -106,6 +101,11 @@ export function readShowSignatureStatus(): boolean {
   return cfg().get<boolean>('showSignatureStatus', true) !== false;
 }
 
+/**
+ * Reads `gitGraphPlus.showReflogCommits` - whether the graph also shows
+ * commits only the HEAD/local-branch reflogs remember (issue #64). Off by
+ * default; anything but a boolean `true` counts as off.
+ */
 export function readShowReflogCommits(): boolean {
   return cfg().get<boolean>('showReflogCommits', false) === true;
 }

@@ -1136,8 +1136,6 @@
     position: relative;
   }
 
-  /* ---- Load More ---- */
-
   /* ---- Header ---- */
   .graph-header {
     display: flex;
