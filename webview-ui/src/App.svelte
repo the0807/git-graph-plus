@@ -20,6 +20,7 @@
   import StatsView from './components/common/StatsView.svelte';
   import { modalStore } from './lib/stores/modals.svelte';
   import { openHostModal } from './lib/host-modal';
+  import { endsConflict } from './lib/ends-conflict';
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
@@ -251,8 +252,10 @@
             vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: conflictOpLabel(pendingOp.operation) }) } });
           }
           pendingOp = null;
-          rebasePaused = false;
-          conflict = null;
+          if (endsConflict(msg.payload.operation)) {
+            rebasePaused = false;
+            conflict = null;
+          }
           break;
         case 'showModal':
           openHostModal(msg.payload);

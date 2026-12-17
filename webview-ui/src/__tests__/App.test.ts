@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { replyToLatest } from './host-reply';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import App from '../App.svelte';
+import { tick } from 'svelte';
 import { i18n } from '../lib/i18n/index.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
@@ -574,34 +575,23 @@ describe('App — conflict banner', () => {
     expect(types).toEqual(['stageFile']);
   });
 
-  it('operationComplete clears the conflict state', async () => {
-    // Send conflict, then operationComplete, then a duplicate conflictData
-    // with empty files. The banner shouldn't re-appear with the old payload
-    // (which would mean state wasn't cleared). happy-dom doesn't always
-    // settle slide-out transitions, so we sidestep by re-sending an empty
-    // conflict and verifying the banner is gone OR has no files listed.
+  it('an operationComplete that ends the conflict clears the banner', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
-      operation: 'merge',
-      files: [{ path: 'a.ts', resolved: false }],
-    });
-    await waitFor(() => container.querySelector('.conflict-banner'));
-    postMsg('operationComplete', { operation: 'merge' });
-    // After completion, clicking the resolve button must not post
-    // continueOperation again (because conflict has been cleared to null,
-    // the click handler reads conflict?.operation as undefined and falls
-    // through).
-    globalThis.__postedMessages = [];
-    // The resolve button may or may not still be in the DOM during the
-    // transition. If it is, clicking it must not produce a new
-    // continueOperation message after the first one (state already cleared).
-    const resolveBtn = container.querySelector<HTMLButtonElement>('.banner-btn.success');
-    if (resolveBtn && !resolveBtn.disabled) {
-      await fireEvent.click(resolveBtn);
-    }
-    // operationComplete already triggers the cleanup; no new continueOperation
-    // should be posted by subsequent stray clicks on the stale banner.
-    expect(globalThis.__postedMessages.length).toBeLessThanOrEqual(2);
+    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    await waitFor(() => expect(container.querySelector('.conflict-banner')).not.toBeNull());
+    postMsg('operationComplete', { operation: 'abort' });
+    await tick();
+    expect(container.querySelector('.conflict-banner:not([inert])')).toBeNull();
+  });
+
+  it('an unrelated operationComplete (a copied hash) keeps the conflict banner', async () => {
+    const { container } = render(App);
+    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    await waitFor(() => expect(container.querySelector('.conflict-banner')).not.toBeNull());
+    postMsg('operationComplete', { operation: 'copied' });
+    await tick();
+    // An outroing banner stays in the DOM, marked inert, until its slide ends.
+    expect(container.querySelector('.conflict-banner:not([inert])')).not.toBeNull();
   });
 });
 
