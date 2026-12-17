@@ -248,9 +248,11 @@ export class AvatarCache {
 const defaultFetcher: AvatarFetcher = (url) =>
   new Promise((resolve) => {
     let settled = false;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     const done = (value: { data: Buffer; contentType: string } | 'missing' | null) => {
       if (settled) return;
       settled = true;
+      clearTimeout(deadline);
       resolve(value);
     };
 
@@ -280,9 +282,16 @@ const defaultFetcher: AvatarFetcher = (url) =>
       res.on('error', () => done(null));
     });
 
-    req.setTimeout(FETCH_TIMEOUT_MS, () => {
-      req.destroy();
-      done(null);
-    });
+    // A deadline for the whole fetch, not req.setTimeout: that one starts only
+    // once a socket is assigned, and a request VS Code's proxy resolution never
+    // hands a socket hung forever. It held a download slot each, so a few of
+    // them blocked every avatar, the generated fallbacks too.
+    // Nothing to time once the response callback has already settled it.
+    if (!settled) {
+      deadline = setTimeout(() => {
+        req.destroy();
+        done(null);
+      }, FETCH_TIMEOUT_MS);
+    }
     req.on('error', () => done(null));
   });

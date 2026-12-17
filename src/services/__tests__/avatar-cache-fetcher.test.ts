@@ -133,22 +133,22 @@ describe('AvatarCache default https fetcher', () => {
     expect(req.destroy).toHaveBeenCalled();
   });
 
-  it('falls back to the generated avatar and destroys the request on timeout', async () => {
-    const req = fakeReq();
-    // Fire the timeout callback instead of ever delivering a body.
-    req.setTimeout = (_ms: number, cb: () => void) => {
-      queueMicrotask(cb);
-    };
-    h.getImpl = (_url, cb) => {
-      const res = fakeRes(200, { 'content-type': 'image/png' });
-      cb(res);
-      return req;
-    };
+  it('falls back to the generated avatar and destroys the request once the deadline passes', async () => {
+    vi.useFakeTimers();
+    try {
+      const req = fakeReq();
+      // A request that never gets a socket, as when VS Code's proxy resolution
+      // hangs: no response, no error, and req.setTimeout would never start.
+      h.getImpl = () => req;
 
-    const uri = await new AvatarCache(null).get('a@b.com');
+      const pending = new AvatarCache(null).get('a@b.com');
+      await vi.advanceTimersByTimeAsync(10_000);
 
-    expect(uri).toBe(GENERATED);
-    expect(req.destroy).toHaveBeenCalled();
+      expect(await pending).toBe(GENERATED);
+      expect(req.destroy).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to the generated avatar when the request emits an error', async () => {
