@@ -25,16 +25,6 @@
     ><Self nodes={node.children} plain /></a>{:else if node.type === 'strong'}<strong><Self nodes={node.children} {plain} /></strong>{:else if node.type === 'em'}<em><Self nodes={node.children} {plain} /></em>{:else}<del><Self nodes={node.children} {plain} /></del>{/if}{/each}
 
 <style>
-  .md-codespan {
-    padding: 0 0.3em;
-    background: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
-    border-radius: 3px;
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 0.92em;
-  }
-  /* same as LinkifiedText.svelte - Svelte scoped CSS prevents sharing */
-  .commit-link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
-  .commit-link:hover { text-decoration: underline; color: var(--vscode-textLink-activeForeground); }
-  .commit-link:focus { outline: none; }
-  .commit-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; border-radius: 2px; }
+  /* Inline in a graph row: no vertical padding, which would grow the row. */
+  .md-codespan { padding: 0 0.3em; }
 </style>

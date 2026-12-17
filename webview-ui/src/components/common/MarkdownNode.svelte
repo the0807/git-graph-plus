@@ -143,13 +143,6 @@
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: 0.92em;
   }
-  .md-codespan {
-    padding: 0.1em 0.3em;
-    background: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
-    border-radius: 3px;
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 0.92em;
-  }
   .md-hr { border: none; border-top: 1px solid var(--vscode-panel-border); margin: 0.6em 0; }
   .md-table { border-collapse: collapse; margin: 0.3em 0; }
   .md-table th, .md-table td {
@@ -157,9 +150,4 @@
     padding: 0.2em 0.5em;
     text-align: left;
   }
-  /* same as LinkifiedText.svelte — Svelte scoped CSS prevents sharing */
-  .commit-link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
-  .commit-link:hover { text-decoration: underline; color: var(--vscode-textLink-activeForeground); }
-  .commit-link:focus { outline: none; }
-  .commit-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; border-radius: 2px; }
 </style>

@@ -24,23 +24,3 @@
       onclick={(e) => open(e, seg.url)}
     >{seg.text}</a>{:else}{seg.text}{/if}{/each}
 
-<style>
-  .commit-link {
-    color: var(--vscode-textLink-foreground);
-    text-decoration: none;
-    cursor: pointer;
-  }
-  .commit-link:hover {
-    text-decoration: underline;
-    color: var(--vscode-textLink-activeForeground);
-  }
-  /* Suppress the focus outline left after a mouse click; keep it for keyboard navigation. */
-  .commit-link:focus {
-    outline: none;
-  }
-  .commit-link:focus-visible {
-    outline: 1px solid var(--vscode-focusBorder);
-    outline-offset: 1px;
-    border-radius: 2px;
-  }
-</style>
