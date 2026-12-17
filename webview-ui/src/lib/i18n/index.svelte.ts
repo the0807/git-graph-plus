@@ -22,7 +22,9 @@ class I18n {
   /** The string for `key` with `{param}`s filled in. `html` escapes the
    *  values, for a string rendered with `{@html}`. */
   t(key: I18nKey, params?: Record<string, string | number>, html = false): string {
-    let str = this.dict[key] ?? en[key] ?? key;
+    // Every dictionary has every key (typed, and checked by the parity tests);
+    // only a key that exists nowhere comes back as itself.
+    let str = this.dict[key] ?? key;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
         const replacement = html ? escapeHtml(String(v)) : String(v);

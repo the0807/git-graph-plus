@@ -10,15 +10,6 @@ describe('I18n', () => {
     expect(t('does.not.exist.anywhere' as I18nKey)).toBe('does.not.exist.anywhere');
   });
 
-  it('falls back to en when key missing in selected locale', () => {
-    // 'toolbar.history' exists in en; switch to a locale where (hypothetically)
-    // the key were absent — fallback should surface the english string instead
-    // of returning the raw key. We pick a real key and rely on parity tests
-    // to ensure ko/zh have it.
-    i18n.setLocale('ko');
-    expect(t('toolbar.history')).not.toBe('toolbar.history');
-  });
-
   it('normalises locale strings (ko-KR → ko)', () => {
     i18n.setLocale('ko-KR');
     expect(i18n.locale).toBe('ko');
