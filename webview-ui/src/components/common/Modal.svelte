@@ -288,13 +288,6 @@
   :global(body.vscode-light .modal-pill--tag)    { background: color-mix(in srgb, #f0c040 20%, #fff); }
   :global(body.vscode-light .modal-pill--stash)  { background: color-mix(in srgb, #888 28%, #fff); }
 
-  :global(.modal-label) {
-    font-size: 11px;
-    color: var(--text-secondary);
-    white-space: nowrap;
-    min-width: 90px;
-  }
-
   :global(.modal-arrow) {
     color: var(--text-secondary);
     flex-shrink: 0;
@@ -459,11 +452,6 @@
     margin: 0 0 6px;
   }
 
-
-  :global(.modal-hash) {
-    font-family: var(--vscode-editor-font-family, monospace);
-    color: var(--text-secondary);
-  }
 
   /* A status line next to the buttons: a check still running (spinner),
      a warning or an all-clear (conflict prediction, staged changes). */

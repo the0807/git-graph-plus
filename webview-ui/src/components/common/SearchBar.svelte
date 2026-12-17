@@ -88,14 +88,10 @@
     return groups;
   });
 
-  function branchFullName(b: BranchInfo): string {
-    return b.name;
-  }
-
   function filteredByQuery(list: BranchInfo[]): BranchInfo[] {
     if (!branchQuery.trim()) return list;
     const q = branchQuery.trim().toLowerCase();
-    return list.filter(b => branchFullName(b).toLowerCase().includes(q));
+    return list.filter(b => b.name.toLowerCase().includes(q));
   }
 
   function toggleBranch(fullName: string) {
@@ -326,7 +322,7 @@
     </button>
     {#if filteredByQuery(localBranches).length > 0}
       <div class="dd-sep"></div>
-      <div class="dd-section-header dd-section-header--caps">{t('search.local')}</div>
+      <div class="dd-section-header">{t('search.local')}</div>
       {#each filteredByQuery(localBranches) as b}
         <button
           class="dd-item"
@@ -411,9 +407,6 @@
     color: var(--text-secondary);
     text-transform: uppercase;
     pointer-events: none;
-  }
-  .dd-section-header--caps {
-    text-transform: uppercase;
   }
 
 </style>

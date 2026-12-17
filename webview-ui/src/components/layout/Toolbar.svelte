@@ -645,10 +645,6 @@
     color: var(--vscode-menu-selectionForeground, var(--text-primary));
   }
 
-  .repo-dropdown-item.active {
-    font-weight: normal;
-  }
-
   .repo-dropdown-item .codicon {
     font-size: 14px;
     width: 14px;

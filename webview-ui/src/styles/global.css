@@ -2,8 +2,6 @@
   /* Text */
   --text-primary: var(--vscode-foreground);
   --text-secondary: var(--vscode-descriptionForeground);
-  --text-link: var(--vscode-textLink-foreground);
-  --text-disabled: var(--vscode-disabledForeground);
 
   /* Backgrounds */
   --bg-primary: var(--vscode-editor-background);
@@ -61,13 +59,6 @@
   --action-magenta: var(--vscode-terminal-ansiMagenta, #e91e63);
   --action-lime: var(--vscode-terminal-ansiBrightGreen, #8bc34a);
   --action-neutral: var(--vscode-descriptionForeground, #9e9e9e);
-
-  /* Extension-specific */
-  --row-height: 30px;
-  --lane-width: 14px;
-  --bottom-panel-height: 250px;
-  --graph-node-radius: 4px;
-  --toolbar-height: 44px;
 }
 
 /* Dark themes keep the original Material hexes for status and action colours:
@@ -253,16 +244,6 @@ input[type="checkbox"]:focus {
   height: 100%;
   color: var(--text-secondary);
   font-size: 13px;
-}
-
-/* Pulse animation for loading states */
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.loading-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
 }
 
 /* ---- Banner card (error, conflict, rebase, bisect) ---- */

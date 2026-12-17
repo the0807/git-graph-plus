@@ -486,7 +486,7 @@
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
-                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height, 20px));"></div>
+                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height));"></div>
                   {/if}
                 {/each}
               </div>
@@ -520,7 +520,7 @@
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
-                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height, 20px));"></div>
+                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height));"></div>
                   {/if}
                 {/each}
               </div>
@@ -535,6 +535,9 @@
 <style>
   /* ── Diff panel ── */
   .diff-wrapper {
+    /* One diff row's height: the rows and the side-by-side spacer rows that
+       stand in for the other side's lines both use it. */
+    --diff-line-height: 20px;
     flex: 1;
     min-width: 0;
     display: flex;
@@ -743,8 +746,8 @@
   .diff-line {
     --line-tint: transparent;
     display: flex;
-    min-height: 20px;
-    line-height: 20px;
+    min-height: var(--diff-line-height);
+    line-height: var(--diff-line-height);
   }
 
   .diff-add { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); background: var(--line-tint); }

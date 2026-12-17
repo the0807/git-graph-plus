@@ -1259,10 +1259,6 @@
     outline-offset: -1px;
   }
 
-  .commit-row:not(.other-branch) .commit-subject {
-    font-weight: normal;
-  }
-
   .commit-row.other-branch .commit-subject,
   .commit-row.other-branch .col-author,
   .commit-row.other-branch .col-hash,
@@ -1283,10 +1279,6 @@
   .meta-row.unreachable {
     opacity: 0.45;
     font-style: italic;
-  }
-
-  .commit-row.search-match {
-    opacity: 1;
   }
 
   .commit-row.search-current {

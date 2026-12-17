@@ -56,6 +56,3 @@
     <button class="danger-btn" onclick={() => onDelete(force, linkedWorktree?.path, hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
   </div>
 </Modal>
-
-<style>
-</style>
