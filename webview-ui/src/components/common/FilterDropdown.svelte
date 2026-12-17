@@ -1,7 +1,7 @@
 <script lang="ts">
   // A filter button over a menu, as in the search bar and the reflog. The
   // owner keeps `open` (to close it on Escape or a repo switch) and fills the
-  // menu with `.dd-item` buttons, `.dd-sep` lines and checkboxes, styled here.
+  // menu with FilterOption entries, other `.dd-item` buttons and `.dd-sep` lines.
   import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -24,7 +24,7 @@
 </script>
 
 <div class="filter-wrap" use:dismissOutside={open ? () => { open = false; } : null}>
-  <button class="filter-btn" class:active onclick={() => { open = !open; }} use:tooltip={tip}>
+  <button class="filter-btn" class:active aria-haspopup="true" aria-expanded={open} onclick={() => { open = !open; }} use:tooltip={tip}>
     <i class="codicon {icon} filter-btn-icon"></i>
     <span class="filter-label">
       {label}
@@ -152,35 +152,5 @@
     height: 1px;
     background: var(--border-color);
     margin: 3px 0;
-  }
-
-  .dropdown :global(input[type="checkbox"]) {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--text-secondary);
-    border-radius: 3px;
-    background: transparent;
-    cursor: pointer;
-    position: relative;
-    flex-shrink: 0;
-    pointer-events: none;
-  }
-
-  .dropdown :global(input[type="checkbox"]:checked) {
-    background: var(--vscode-button-background, #0078d4);
-    border-color: var(--vscode-button-background, #0078d4);
-  }
-
-  .dropdown :global(input[type="checkbox"]:checked::after) {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 1px;
-    width: 4px;
-    height: 8px;
-    border: solid #fff;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
   }
 </style>

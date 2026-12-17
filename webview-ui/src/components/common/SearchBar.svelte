@@ -1,5 +1,6 @@
 <script lang="ts">
   import FilterDropdown from './FilterDropdown.svelte';
+  import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { buildSearchHaystacks, matchSearch, carryCurrentResult } from '../../lib/commit-search';
@@ -286,22 +287,19 @@
   </button>
 
   <FilterDropdown bind:open={filterOpen} icon="codicon-list-filter" label={t('search.sourceFilter')} active={filterActive} count={remoteFilter.length} tooltip={t('search.sourceFilterTooltip')}>
-    <button class="dd-item" class:active={!filterActive} onclick={clearFilter}>
-      <input type="checkbox" checked={!filterActive} readonly />
+    <FilterOption checked={!filterActive} onclick={clearFilter}>
       {t('search.allBranches')}
-    </button>
+    </FilterOption>
     <div class="dd-sep"></div>
-    <button class="dd-item" class:active={remoteFilter.includes('local')} onclick={() => toggleFilter('local')}>
-      <input type="checkbox" checked={remoteFilter.includes('local')} readonly />
+    <FilterOption checked={remoteFilter.includes('local')} onclick={() => toggleFilter('local')}>
       {t('search.local')}
-    </button>
+    </FilterOption>
     {#if remotes.length > 0}
       <div class="dd-sep"></div>
       {#each remotes as remote}
-        <button class="dd-item" class:active={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)}>
-          <input type="checkbox" checked={remoteFilter.includes(remote)} readonly />
+        <FilterOption checked={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)}>
           <span class="remote-name"><i class="codicon codicon-cloud remote-icon"></i>{remote}</span>
-        </button>
+        </FilterOption>
       {/each}
     {/if}
   </FilterDropdown>
@@ -316,22 +314,16 @@
         autocomplete="off"
       />
     </div>
-    <button class="dd-item" class:active={!branchFilterActive} onclick={clearBranchFilter}>
-      <input type="checkbox" checked={!branchFilterActive} readonly />
+    <FilterOption checked={!branchFilterActive} onclick={clearBranchFilter}>
       {t('search.allBranches')}
-    </button>
+    </FilterOption>
     {#if filteredByQuery(localBranches).length > 0}
       <div class="dd-sep"></div>
       <div class="dd-section-header">{t('search.local')}</div>
       {#each filteredByQuery(localBranches) as b}
-        <button
-          class="dd-item"
-          class:active={branchFilter.includes(b.name)}
-          onclick={() => toggleBranch(b.name)}
-        >
-          <input type="checkbox" checked={branchFilter.includes(b.name)} readonly />
+        <FilterOption checked={branchFilter.includes(b.name)} onclick={() => toggleBranch(b.name)}>
           {b.name}
-        </button>
+        </FilterOption>
       {/each}
     {/if}
     {#each remoteBranchGroups as [remote, rBranches]}
@@ -341,14 +333,9 @@
           <i class="codicon codicon-cloud remote-icon"></i>{remote}
         </div>
         {#each filteredByQuery(rBranches) as b}
-          <button
-            class="dd-item"
-            class:active={branchFilter.includes(b.name)}
-            onclick={() => toggleBranch(b.name)}
-          >
-            <input type="checkbox" checked={branchFilter.includes(b.name)} readonly />
+          <FilterOption checked={branchFilter.includes(b.name)} onclick={() => toggleBranch(b.name)}>
             {b.name}
-          </button>
+          </FilterOption>
         {/each}
       {/if}
     {/each}

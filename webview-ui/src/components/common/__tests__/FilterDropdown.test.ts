@@ -16,6 +16,15 @@ describe('FilterDropdown', () => {
     expect(container.querySelector('.dropdown .dd-item')!.textContent).toBe('One');
   });
 
+  it('tells assistive tech that the button opens a menu, and whether it is open', async () => {
+    const { container } = render(FilterDropdown, props());
+    const btn = container.querySelector('.filter-btn')!;
+    expect(btn.getAttribute('aria-haspopup')).toBe('true');
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(btn);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('shows the picked count only while the filter is set', () => {
     const idle = render(FilterDropdown, props({ count: 2 }));
     expect(idle.container.querySelector('.filter-count')).toBeNull();

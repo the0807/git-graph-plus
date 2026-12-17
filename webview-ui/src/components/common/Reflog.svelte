@@ -3,6 +3,7 @@
   import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import FilterDropdown from './FilterDropdown.svelte';
+  import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
@@ -258,18 +259,16 @@
   </FilterDropdown>
 
   <FilterDropdown bind:open={actionOpen} icon="codicon-list-filter" label={t('reflog.filterAction')} active={actionActive} count={activeActions.size} tooltip={t('reflog.filterAction')}>
-    <button class="dd-item" class:active={activeActions.size === 0} onclick={() => { activeActions = new Set(); }}>
-      <input type="checkbox" checked={activeActions.size === 0} readonly />
+    <FilterOption checked={activeActions.size === 0} onclick={() => { activeActions = new Set(); }}>
       {t('reflog.filterAll')}
-    </button>
+    </FilterOption>
     <div class="dd-sep"></div>
     {#each ACTION_TYPES as action}
       {@const color = reflogActionColor(action)}
-      <button class="dd-item" class:active={activeActions.has(action)} onclick={() => toggleAction(action)}>
-        <input type="checkbox" checked={activeActions.has(action)} readonly />
+      <FilterOption checked={activeActions.has(action)} onclick={() => toggleAction(action)}>
         <span class="action-dot-sm" style="background: {color}"></span>
         {action}
-      </button>
+      </FilterOption>
     {/each}
   </FilterDropdown>
 
