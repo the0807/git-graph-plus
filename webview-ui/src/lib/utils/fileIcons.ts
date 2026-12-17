@@ -3,6 +3,7 @@
 // longest to shortest, then language id, then the default icon. Names are
 // matched lowercased; light/high-contrast overrides win for those themes.
 
+import { extensionCandidates, languageForName } from './file-language';
 import type { ColorThemeKind, FileIconTheme, IconAssociations } from '../../../../src/utils/theme-types';
 
 export type { ColorThemeKind, FileIconTheme };
@@ -32,25 +33,6 @@ function first(all: IconAssociations[], key: 'file' | 'folder' | 'folderExpanded
   return undefined;
 }
 
-/** Dotted suffixes of a name, longest first: "a.test.ts" -> ["test.ts", "ts"]. */
-function extensionCandidates(name: string): string[] {
-  const out: string[] = [];
-  for (let i = name.indexOf('.'); i !== -1; i = name.indexOf('.', i + 1)) {
-    const ext = name.slice(i + 1);
-    if (ext) out.push(ext);
-  }
-  return out;
-}
-
-function languageOf(theme: FileIconTheme, name: string, exts: string[]): string | undefined {
-  const byName = theme.languageByFileName[name];
-  if (byName) return byName;
-  for (const ext of exts) {
-    const lang = theme.languageByExtension[ext];
-    if (lang) return lang;
-  }
-  return undefined;
-}
 
 export function resolveFileIcon(theme: FileIconTheme, path: string, kind: ColorThemeKind): string | null {
   const all = layers(theme, kind);
@@ -65,7 +47,7 @@ export function resolveFileIcon(theme: FileIconTheme, path: string, kind: ColorT
     id = lookup(all, 'fileExtensions', ext);
   }
   if (!id) {
-    const lang = languageOf(theme, name, exts);
+    const lang = languageForName(theme, name);
     if (lang) id = lookup(all, 'languageIds', lang);
   }
   id ??= first(all, 'file');

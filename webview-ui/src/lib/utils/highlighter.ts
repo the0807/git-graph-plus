@@ -1,5 +1,6 @@
 import type { GrammarState, HighlighterCore, RegexEngine, ThemedToken, TokensResult, LanguageRegistration } from 'shiki';
 import { escapeHtml } from './html';
+import { languageForName } from './file-language';
 import type { LanguageMaps, SyntaxTheme } from '../../../../src/utils/theme-types';
 
 export type { LanguageMaps, SyntaxTheme };
@@ -167,27 +168,10 @@ export async function ensureLanguage(h: HighlighterCore, lang: string): Promise<
   }
 }
 
-/** Dotted suffixes of a name, longest first: "a.d.ts" -> ["d.ts", "ts"]. */
-function extensionCandidates(name: string): string[] {
-  const out: string[] = [];
-  for (let i = name.indexOf('.'); i !== -1; i = name.indexOf('.', i + 1)) {
-    const ext = name.slice(i + 1);
-    if (ext) out.push(ext);
-  }
-  return out;
-}
-
 /** The VS Code language id the editor would assign to `path`. */
 export function vscodeLanguageId(path: string, maps: LanguageMaps | null): string | undefined {
   if (!maps) return undefined;
-  const name = path.toLowerCase().split('/').pop() ?? '';
-  const byName = maps.languageByFileName[name];
-  if (byName) return byName;
-  for (const ext of extensionCandidates(name)) {
-    const id = maps.languageByExtension[ext];
-    if (id) return id;
-  }
-  return undefined;
+  return languageForName(maps, path.toLowerCase().split('/').pop() ?? '');
 }
 
 // VS Code language ids whose bundled Shiki grammar has a different name.
