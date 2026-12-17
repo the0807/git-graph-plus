@@ -69,8 +69,10 @@ describe('GitService.logPinnedCommit', () => {
     expect(logCall.some(a => a.startsWith('--glob='))).toBe(false);
     // Apart from the format/max-count options, the hash is the only revision.
     const revs = logCall.filter(a =>
-      a !== 'log' && !a.startsWith('--format=') && a !== '--decorate=full' && !a.startsWith('--max-count=') && !a.endsWith('-order'));
+      a !== 'log' && a !== '--' && !a.startsWith('--format=') && a !== '--decorate=full' && !a.startsWith('--max-count=') && !a.endsWith('-order'));
     expect(revs).toEqual([HASH]);
+    // A file named like the hash can't make git read it as a path.
+    expect(logCall.at(-1)).toBe('--');
   });
 
   it('uses the same --format string as log()', async () => {

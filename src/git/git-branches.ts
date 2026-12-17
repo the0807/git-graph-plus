@@ -26,7 +26,8 @@ export class GitBranches {
 
   async checkout(ref: string, options?: CheckoutOptions): Promise<void> {
     this.git.assertSafeRef(ref, 'checkout');
-    await this.git.exec([...checkoutArgs(options), ref]);
+    // `--`: a file named like the ref must not turn this into a path checkout.
+    await this.git.exec([...checkoutArgs(options), ref, '--']);
   }
 
   /**

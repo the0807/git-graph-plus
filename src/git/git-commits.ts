@@ -52,7 +52,8 @@ export class GitCommits {
 
   async reset(ref: string, mode: ResetMode): Promise<void> {
     this.git.assertSafeRef(ref, 'reset');
-    await this.git.exec(['reset', `--${mode}`, ref]);
+    // `--`: a file named like the ref would make git refuse it as ambiguous.
+    await this.git.exec(['reset', `--${mode}`, ref, '--']);
   }
 
   /**

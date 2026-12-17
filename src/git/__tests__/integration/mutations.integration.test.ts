@@ -470,6 +470,25 @@ describe('GitService integration — state mutations', () => {
     });
   });
 
+  describe('a file named like the ref', () => {
+    // Without `--` git refuses such a ref as "ambiguous argument".
+    it('reset, checkout, the rebase list and the pinned log still read it as a ref', async () => {
+      const base = commit(repo.path, 'base');
+      runGit(repo.path, ['branch', 'side']);
+      const tip = commit(repo.path, 'adds a file named side', { side: 'x' });
+      await svc.reset('side', 'mixed');
+      expect(head(repo.path)).toBe(base);
+      runGit(repo.path, ['reset', '--hard', tip]);
+      await svc.checkout('side');
+      expect(currentBranch(repo.path)).toBe('side');
+      await svc.checkout('main');
+      expect((await svc.getRebaseCommits('side')).map(c => c.hash)).toEqual([tip]);
+      runGit(repo.path, ['tag', 'v1']);
+      writeFileSync(join(repo.path, 'v1'), '');
+      expect((await svc.logPinnedCommit(tip.slice(0, 7), 5)).map(c => c.hash)).toContain(tip);
+    });
+  });
+
   describe('resetImpact', () => {
     it('an ancestor of HEAD: counts the commits above it, isAncestor true', async () => {
       const c1 = commit(repo.path, 'first');

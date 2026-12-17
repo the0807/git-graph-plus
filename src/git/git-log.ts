@@ -291,6 +291,7 @@ export class GitLog {
       GitLog.sortOrderFlag(options?.sortOrder),
       `--max-count=${limit ?? 200}`,
       hash,
+      '--',
     ];
     const [raw, remoteNames, stash] = await Promise.all([
       this.git.exec(args),
@@ -350,6 +351,7 @@ export class GitLog {
       // branch's commits stay), and a `pick` of a merge is an invalid todo line.
       '--no-merges',
       base === null ? 'HEAD' : `${base}..HEAD`,
+      '--',
     ];
     const [raw, remoteNames] = await Promise.all([this.git.exec(args), this.git.getRemoteNames()]);
     return parseLog(raw, remoteNames);
@@ -364,6 +366,7 @@ export class GitLog {
         '--decorate=full',
         '-1',
         hash,
+        '--',
       ];
       const [raw, remoteNames] = await Promise.all([this.git.exec(args), this.git.getRemoteNames()]);
       const commits = parseLog(raw, remoteNames);
