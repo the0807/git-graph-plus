@@ -11,9 +11,16 @@ import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
 import { waitUntil } from './wait-until';
+import type { ExtensionMessage } from '../lib/vscode-api';
+import type { Commit } from '../lib/types';
 
-function postMsg(type: string, payload?: unknown) {
-  window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
+type PayloadOf<T extends ExtensionMessage['type']> =
+  Extract<ExtensionMessage, { type: T }> extends { payload: infer P } ? P : undefined;
+
+/** Posts a message as the host would, typed against the protocol so a test
+ *  payload can't miss a field the webview relies on. */
+function postMsg<T extends ExtensionMessage['type']>(type: T, ...payload: PayloadOf<T> extends undefined ? [] : [PayloadOf<T>]) {
+  window.dispatchEvent(new MessageEvent('message', { data: { type, payload: payload[0] } }));
 }
 
 // setup.ts resets every store to its defaults; App's tests start with
@@ -110,7 +117,7 @@ describe('App — message handling', () => {
       tags: [],
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
       stashes: [],
-      worktrees: [],
+      worktrees: [], head: { detached: false, hash: '' },
     });
     await waitFor(() => {
       expect(branchStore.currentBranch?.name).toBe('main');
@@ -765,7 +772,7 @@ describe('App — reflog Show in Graph', () => {
 
   it('jump to a visible HEAD does not ask to unhide anything', async () => {
     const { container } = render(App);
-    const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head', name: 'main' }] };
+    const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head' as const, name: 'main' }] };
     branchStore.head = { detached: false, hash: 'aaaaaaa1' };
     postMsg('logData', { commits: [head], hasMore: false, currentLimit: 100 });
     const btn = await waitFor(() => {
@@ -806,7 +813,7 @@ describe('App — reflog Show in Graph', () => {
     await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
     postMsg('fullRefresh', {
       logData: { commits: [], hasMore: false, currentLimit: 50 },
-      branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [] },
+      branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } },
     });
     await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
   });
@@ -837,7 +844,7 @@ describe('App — fullRefresh and tagDetails', () => {
       logData: { commits: [], hasMore: false, currentLimit: 50, remoteFilter: ['origin'], branches: ['main'] },
       branchData: {
         branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }],
-        tags: [], remotes: [], stashes: [], worktrees: [],
+        tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' },
       },
     });
     await waitFor(() => {
@@ -1716,7 +1723,7 @@ describe('App — filter change handlers', () => {
         { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h1' },
         { name: 'feature', current: false, ahead: 0, behind: 0, hash: 'h2' },
       ],
-      tags: [], remotes: [], stashes: [], worktrees: [],
+      tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' },
     });
     // Branch filter is the second .filter-btn in the SearchBar.
     await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 2);
@@ -1735,7 +1742,7 @@ describe('App — filter change handlers', () => {
       branches: [],
       tags: [],
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
-      stashes: [], worktrees: [],
+      stashes: [], worktrees: [], head: { detached: false, hash: '' },
     });
     await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 1);
     globalThis.__postedMessages = [];
@@ -1753,7 +1760,7 @@ describe('App — filter change handlers', () => {
       branches: [{ name: 'feature', current: false, ahead: 0, behind: 0, hash: 'h1' }],
       tags: [],
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
-      stashes: [], worktrees: [],
+      stashes: [], worktrees: [], head: { detached: false, hash: '' },
     });
     await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 2);
     // 1) Select the local branch "feature" → branchFilter = ['feature'].
@@ -1970,12 +1977,12 @@ describe('App — following HEAD after a rebase or reset', () => {
   function row(hash: string, head = false) {
     return {
       hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [],
-      refs: head ? [{ type: 'head', name: 'main' }] : [],
+      refs: head ? [{ type: 'head' as const, name: 'main' }] : [],
       author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
     };
   }
-  const branchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
-  function refresh(commits: unknown[], revealHead?: boolean) {
+  const branchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } };
+  function refresh(commits: Commit[], revealHead?: boolean) {
     postMsg('fullRefresh', {
       logData: { commits, hasMore: false, currentLimit: 50 },
       branchData,
