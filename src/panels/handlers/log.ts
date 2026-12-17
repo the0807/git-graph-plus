@@ -59,10 +59,15 @@ export const logHandlers = {
     // (older or dangling). Resolve the hash first so an unknown/stale
     // entry produces a clean error instead of a git failure, then walk
     // history from that commit alone and pin the resulting slice.
+    // Share the log sequence guard, ticketed before the first await: a normal
+    // getLog/refresh arriving while any of this is in flight supersedes the
+    // pinned response.
+    const pinnedSeq = ctx.sequences.log.issue();
     const [found, stashes] = await Promise.all([
       ctx.gitService.searchByHash(message.payload.hash),
       ctx.gitService.stashList(),
     ]);
+    if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
     if (!found) {
       ctx.post({ type: 'error', payload: { message: t('commitNotFound', message.payload.hash) } });
       return;
@@ -74,9 +79,6 @@ export const logHandlers = {
     const pinnedStart = pinnedStash?.parentHash ?? found.hash;
     const pinnedLimit = readInitialCommitCount();
     const pinnedOptions = { sortOrder: readGraphSortOrder() };
-    // Share the log sequence guard: a normal getLog/refresh arriving
-    // while this fetch is in flight supersedes the pinned response.
-    const pinnedSeq = ctx.sequences.log.issue();
     const pinnedCommits = await ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions);
     if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
     const pinnedColorResolver = ctx.makeBranchColorResolver();
