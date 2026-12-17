@@ -100,5 +100,7 @@
   "worktreePath": "경로: {0}",
   "worktreeBranch": "브랜치: {0}",
   "worktreeLocked": "잠김",
-  "worktreePrunable": "Prune 가능"
+  "worktreePrunable": "Prune 가능",
+  "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
+  "patchFiles": "Patch 파일"
 }

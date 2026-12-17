@@ -109,7 +109,7 @@ export async function openCompareDiffInEditor(host: EditorHost, file: string, re
       workingTreeDiffUri(host.gitService, fullPath),
       host.abbrev(commitRef),
     ]);
-    await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, `${file} (${label} ↔ Working Tree)`);
+    await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, t('diffAgainstWorkingTree', file, label));
   } else {
     const [leftUri, rightUri, label1, label2] = await Promise.all([
       toGitDiffUri(host.gitService, left.fullPath, left.file, ref1),

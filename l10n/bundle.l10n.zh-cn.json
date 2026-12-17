@@ -100,5 +100,7 @@
   "worktreePath": "路径：{0}",
   "worktreeBranch": "分支：{0}",
   "worktreeLocked": "已锁定",
-  "worktreePrunable": "可 prune"
+  "worktreePrunable": "可 prune",
+  "diffAgainstWorkingTree": "{0} ({1} ↔ 工作区)",
+  "patchFiles": "Patch 文件"
 }

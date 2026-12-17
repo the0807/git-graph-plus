@@ -100,5 +100,7 @@
   "worktreePath": "Path: {0}",
   "worktreeBranch": "Branch: {0}",
   "worktreeLocked": "Locked",
-  "worktreePrunable": "Can be pruned"
+  "worktreePrunable": "Can be pruned",
+  "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
+  "patchFiles": "Patch files"
 }

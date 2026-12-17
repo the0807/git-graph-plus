@@ -242,6 +242,8 @@ export const en = {
   'details.parents': 'Parents',
   'details.refs': 'Refs',
   'details.signature': 'Signature',
+  'details.sshKey': 'SSH Key',
+  'details.gpgKeyId': 'GPG Key ID',
   'signature.verified': 'Verified',
   'signature.unverified': 'Unverified',
   'details.changes': 'Changes',

@@ -135,7 +135,7 @@
           <span class="meta-label">{t('details.signature')}</span>
           <span class="meta-value sig-value">
             <span class="sig-detail">
-              {#if who}{who}{/if}{#if signature.keyId}{@const keyLabel = signature.keyId.startsWith('SHA256:') ? 'SSH Key' : 'GPG Key ID'}{#if who}{' ' /* a bare space here would be trimmed */}{/if}({keyLabel}: <span class="mono">{signature.keyId}</span>){/if}
+              {#if who}{who}{/if}{#if signature.keyId}{@const keyLabel = t(signature.keyId.startsWith('SHA256:') ? 'details.sshKey' : 'details.gpgKeyId')}{#if who}{' ' /* a bare space here would be trimmed */}{/if}({keyLabel}: <span class="mono">{signature.keyId}</span>){/if}
             </span>
           </span>
         </div>

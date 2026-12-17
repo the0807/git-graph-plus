@@ -244,6 +244,8 @@ export const ko: Record<I18nKey, string> = {
   'details.parents': '부모',
   'details.refs': '참조',
   'details.signature': '서명',
+  'details.sshKey': 'SSH 키',
+  'details.gpgKeyId': 'GPG 키 ID',
   'signature.verified': '검증됨',
   'signature.unverified': '검증 안 됨',
   'details.changes': '변경 사항',

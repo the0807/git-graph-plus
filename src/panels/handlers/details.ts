@@ -140,7 +140,7 @@ export const detailsHandlers = {
     const fileName = `${await ctx.abbrev(hash)}${isSubset ? '-partial' : ''}.patch`;
     const uri = await vscode.window.showSaveDialog({
       defaultUri: vscode.Uri.file(path.join(ctx.repoPath, fileName)),
-      filters: { 'Patch files': ['patch'] },
+      filters: { [t('patchFiles')]: ['patch'] },
     });
     if (uri) {
       await vscode.workspace.fs.writeFile(uri, Buffer.from(patch, 'latin1'));

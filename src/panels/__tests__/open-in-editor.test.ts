@@ -19,6 +19,9 @@ vi.mock('vscode', () => {
 });
 
 import { openFileInEditor, openCompareDiffInEditor, type EditorHost } from '../open-in-editor';
+import { initL10n } from '../../utils/l10n';
+
+initL10n(path.resolve(__dirname, '../../..'));
 
 const REPO = mkdtempSync(path.join(tmpdir(), 'ggp-open-'));
 afterAll(() => { rmSync(REPO, { recursive: true, force: true }); });
@@ -63,7 +66,7 @@ describe('openFileInEditor', () => {
     git.fileExistsAtRef.mockImplementation(async () => false);
     await openFileInEditor(host, 'gone.ts', 'abc1234');
     expect(lastCall('vscode.open')).toBeUndefined();
-    expect(V.showWarningMessage).toHaveBeenCalledWith('fileNotFoundToOpen');
+    expect(V.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining("Cannot open 'gone.ts'"));
   });
 
   it('warns without a ref when the working-tree copy is gone', async () => {

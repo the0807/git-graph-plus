@@ -244,6 +244,8 @@ export const zh: Record<I18nKey, string> = {
   'details.parents': '父 commit',
   'details.refs': '引用',
   'details.signature': '签名',
+  'details.sshKey': 'SSH 密钥',
+  'details.gpgKeyId': 'GPG 密钥 ID',
   'signature.verified': '已验证',
   'signature.unverified': '未验证',
   'details.changes': '更改',
