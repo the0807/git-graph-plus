@@ -635,6 +635,7 @@ describe('FileDiffView diff mode', () => {
     await fireEvent.click(btns[1]);
     expect(btns[1].classList.contains('active')).toBe(true);
     expect(container.querySelector('.diff-sbs')).not.toBeNull();
+    expect([...btns].map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
   });
 
   // Both panes share .diff-panel's vertical scroller; only horizontal scroll

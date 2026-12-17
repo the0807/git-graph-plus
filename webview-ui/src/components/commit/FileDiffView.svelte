@@ -377,10 +377,12 @@
       <div class="diff-mode-toggle">
         <button
           class:active={diffMode === 'inline'}
+          aria-pressed={diffMode === 'inline'}
           onclick={() => { uiPrefs.setDiffMode('inline'); lineSel = null; }}
         >{t('details.inline')}</button>
         <button
           class:active={diffMode === 'side-by-side'}
+          aria-pressed={diffMode === 'side-by-side'}
           onclick={() => { uiPrefs.setDiffMode('side-by-side'); lineSel = null; }}
         >{t('details.sideBySide')}</button>
       </div>

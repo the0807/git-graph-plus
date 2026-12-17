@@ -108,7 +108,7 @@
     <div class="meta-row">
       <span class="meta-label">{t('details.sha')}</span>
       <span class="meta-value mono">{commit.hash}
-        <div class="copy-btns">
+        <span class="copy-btns">
           <button
             class="copy-btn"
             onclick={() => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.hash } })}
@@ -125,7 +125,7 @@
           >
             <i class="codicon codicon-git-commit"></i>
           </button>
-        </div>
+        </span>
       </span>
     </div>
     {#if signature && signature.status !== 'none'}
@@ -173,10 +173,12 @@
     <div class="message-view-toggle">
       <button
         class:active={messageMode === 'markdown'}
+        aria-pressed={messageMode === 'markdown'}
         onclick={() => { messageOverride = { hash: commit.hash, mode: 'markdown' }; }}
       >{t('details.viewMarkdown')}</button>
       <button
         class:active={messageMode === 'plain'}
+        aria-pressed={messageMode === 'plain'}
         onclick={() => { messageOverride = { hash: commit.hash, mode: 'plain' }; }}
       >{t('details.viewPlain')}</button>
     </div>
