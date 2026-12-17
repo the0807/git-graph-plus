@@ -46,8 +46,10 @@
     oldPath?: string;
   }
 
-  let files = $state<CommitFile[]>([]);
-  let diffs = $state<DiffData[]>([]);
+  // Raw: replaced whole, never edited in place, and a large commit's diffs
+  // (every line of every hunk) are too big to proxy deeply.
+  let files = $state.raw<CommitFile[]>([]);
+  let diffs = $state.raw<DiffData[]>([]);
   // A 3+ commit selection: which selected commits changed each file (null
   // outside that mode), and the per-commit diffs of the files opened so far.
   let multiFileCommits = $state.raw<Map<string, MultiCommitFileCommit[]> | null>(null);
@@ -383,12 +385,26 @@
   // already highlighted individually, so highlighting the folder too is redundant
   // (and looked wrong for a folder holding a single, plainly-selected file).
   function isFolderSelected(node: FileTreeNode): boolean {
-    if (expandedDirs.has(node.path)) return false;
-    const filesUnder = collectFilePaths(node);
+    if (selectedPatchFiles.size === 0 || expandedDirs.has(node.path)) return false;
+    const filesUnder = filesUnderFolder.get(node.path) ?? [];
     return filesUnder.length > 0 && filesUnder.every(p => selectedPatchFiles.has(p));
   }
 
   let fileTree = $derived(buildFileTree(files));
+  // Each folder row's changed files, gathered once per tree rather than per
+  // row on every render.
+  const filesUnderFolder = $derived.by(() => {
+    const out = new Map<string, string[]>();
+    const visit = (nodes: readonly FileTreeNode[]) => {
+      for (const node of nodes) {
+        if (node.isFile) continue;
+        out.set(node.path, collectFilePaths(node));
+        visit(node.children);
+      }
+    };
+    visit(fileTree);
+    return out;
+  });
 
   // Flat list view (issue #60). Derived alongside the trees so toggling is instant.
   let isListView = $derived(uiPrefs.fileViewMode === 'list');
