@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError } from '../git-service';
 import { mockExec, seedRemoteNames } from './git-service.helpers';
+import { setGitBinaryPath } from '../git-binary';
 
 describe('GitService', () => {
   let service: GitService;
@@ -768,10 +769,22 @@ describe('GitService', () => {
       expect(calls[0]).not.toContain('--force-with-lease');
     });
 
-    it('push passes --force-with-lease when force=with-lease', async () => {
+    it('push passes --force-with-lease and --force-if-includes when force=with-lease', async () => {
+      // An autofetch keeps the lease's remote-tracking ref current, so the
+      // lease alone would overwrite commits never seen locally.
       await service.push('origin', 'main', { force: 'with-lease' });
-      expect(calls[0]).toContain('--force-with-lease');
+      expect(calls[0].slice(0, 3)).toEqual(['push', '--force-with-lease', '--force-if-includes']);
       expect(calls[0]).not.toContain('--force');
+    });
+
+    it('push leaves out --force-if-includes when git is too old to tell', async () => {
+      setGitBinaryPath('/nonexistent/git-for-version-probe');
+      try {
+        await service.push('origin', 'main', { force: 'with-lease' });
+      } finally {
+        setGitBinaryPath(null);
+      }
+      expect(calls[0].slice(0, 3)).toEqual(['push', '--force-with-lease', 'origin']);
     });
 
     it('push uses refs/heads/<branch> refspec to disambiguate tag/branch collisions', async () => {
@@ -850,7 +863,7 @@ describe('GitService', () => {
       onBranch('feature', 'origin/feature');
       upstreamRef = 'origin\0refs/heads/feature';
       await service.pushCommit('c0ffee', undefined, { force: 'with-lease' });
-      expect(pushCalls()).toEqual([['push', '--force-with-lease', 'origin', 'c0ffee:refs/heads/feature']]);
+      expect(pushCalls()).toEqual([['push', '--force-with-lease', '--force-if-includes', 'origin', 'c0ffee:refs/heads/feature']]);
     });
 
     it('follows a differently named upstream when push.default=upstream', async () => {
@@ -941,7 +954,7 @@ describe('GitService', () => {
       upstreamRef = 'origin\0refs/heads/feature';
       await service.pushCurrentBranch({ force: 'with-lease' });
       expect(pushCalls()).toHaveLength(1);
-      expect(pushCalls()[0]).toEqual(['push', '--force-with-lease', '-u', 'origin', 'refs/heads/feature-renamed']);
+      expect(pushCalls()[0]).toEqual(['push', '--force-with-lease', '--force-if-includes', '-u', 'origin', 'refs/heads/feature-renamed']);
     });
 
     it('uses the remote name from git when it contains a slash', async () => {

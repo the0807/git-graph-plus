@@ -1,5 +1,27 @@
+import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { BranchInfo } from './types';
+
+/** First git with `--force-if-includes`. */
+const FORCE_IF_INCLUDES_GIT: GitVersion = [2, 30, 0];
+
+/** A force push, with or without a lease on the remote branch. */
+export type ForceMode = 'with-lease' | 'force';
+
+/**
+ * The flags for a force push. With a lease, `--force-if-includes` too (git
+ * 2.30+), as git recommends: a lease without an expected value checks the
+ * remote-tracking ref, which a background fetch (VS Code's autofetch) keeps
+ * up to date, so on its own it would overwrite commits the user never saw.
+ */
+async function forceFlags(force: ForceMode | undefined): Promise<string[]> {
+  if (force === 'force') return ['--force'];
+  if (force !== 'with-lease') return [];
+  const version = await getGitVersion();
+  return version && gitVersionAtLeast(version, FORCE_IF_INCLUDES_GIT)
+    ? ['--force-with-lease', '--force-if-includes']
+    : ['--force-with-lease'];
+}
 
 /** A push that needs the default remote: done, or skipped and why. */
 export type PushOutcome = { pushed: true } | { pushed: false; reason: NoPushRemoteReason };
@@ -24,13 +46,8 @@ export interface PushGitHost {
 export class GitPush {
   constructor(private readonly git: PushGitHost) {}
 
-  async push(remote?: string, branch?: string, options?: { force?: 'with-lease' | 'force'; setUpstream?: boolean }): Promise<string> {
-    const args = ['push'];
-    if (options?.force === 'force') {
-      args.push('--force');
-    } else if (options?.force === 'with-lease') {
-      args.push('--force-with-lease');
-    }
+  async push(remote?: string, branch?: string, options?: { force?: ForceMode; setUpstream?: boolean }): Promise<string> {
+    const args = ['push', ...await forceFlags(options?.force)];
     if (options?.setUpstream) {
       args.push('-u');
     }
@@ -61,7 +78,7 @@ export class GitPush {
    * case publish the renamed branch under its real name and retarget the
    * upstream (-u), which also makes later bare pushes work.
    */
-  async pushCurrentBranch(options?: { force?: 'with-lease' | 'force' }): Promise<PushOutcome> {
+  async pushCurrentBranch(options?: { force?: ForceMode }): Promise<PushOutcome> {
     const current = (await this.git.branches()).find(b => b.current);
     if (!current) {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
@@ -120,7 +137,7 @@ export class GitPush {
    * default remote when there is no upstream.
    * A commit source can't set an upstream, so there is no -u here.
    */
-  async pushCommit(hash: string, remote?: string, options?: { force?: 'with-lease' | 'force' }): Promise<PushOutcome> {
+  async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode }): Promise<PushOutcome> {
     this.git.assertSafeRef(hash, 'push');
     const current = (await this.git.branches()).find(b => b.current);
     if (!current) {
@@ -141,10 +158,7 @@ export class GitPush {
       targetRemote = fallback.remote;
     }
     this.git.assertSafeRef(targetRemote, 'push');
-    const args = ['push'];
-    if (options?.force === 'force') args.push('--force');
-    else if (options?.force === 'with-lease') args.push('--force-with-lease');
-    args.push(targetRemote, `${hash}:${targetRef}`);
+    const args = ['push', ...await forceFlags(options?.force), targetRemote, `${hash}:${targetRef}`];
     await this.git.execWithAuthRetry(args, targetRemote);
     return { pushed: true };
   }
