@@ -24,12 +24,10 @@ const hasFlow = isInstalled('git', ['flow', 'version']);
 describe('GitService integration — submodule', () => {
   let parent: TempRepo;
   let library: TempRepo;
-  let svc: GitService;
 
   beforeEach(() => {
     parent = createTempRepo();
     library = createTempRepo();
-    svc = new GitService(parent.path);
 
     commit(library.path, 'lib v1', { 'lib.txt': 'v1\n' });
     commit(parent.path, 'init', { 'README.md': 'r\n' });
@@ -43,57 +41,6 @@ describe('GitService integration — submodule', () => {
   afterEach(() => {
     parent.cleanup();
     library.cleanup();
-  });
-
-  it('submoduleStatus lists registered submodules with hash and path', async () => {
-    // Debug the raw output so test failures show us what's happening on
-    // different git versions.
-    const raw = runGit(parent.path, ['submodule', 'status']);
-    const subs = await svc.submoduleStatus();
-    expect(subs.length, `raw output: ${JSON.stringify(raw)}`).toBeGreaterThanOrEqual(1);
-    const lib = subs.find(s => s.path === 'libs/lib');
-    expect(lib).toBeDefined();
-    expect(lib?.hash).toMatch(/^[0-9a-f]+$/);
-    // Fresh `submodule add` may leave the entry in `clean` state OR the
-    // gitlink may not have been refreshed yet; both are acceptable here as
-    // long as it's not 'uninitialized' (the entry exists in the working tree).
-    expect(['clean', 'modified', 'conflict']).toContain(lib?.status);
-  });
-
-  it('submoduleStatus reports modified state when submodule HEAD drifts', async () => {
-    const libDir = join(parent.path, 'libs', 'lib');
-    // Move the submodule's checked-out commit so it differs from what the
-    // parent's gitlink records → status flips to 'modified'.
-    runGit(libDir, ['commit', '--allow-empty', '-m', 'drift']);
-
-    const subs = await svc.submoduleStatus();
-    const lib = subs.find(s => s.path === 'libs/lib');
-    expect(lib?.status).toBe('modified');
-  });
-
-  it('submoduleStatus returns [] when no submodules', async () => {
-    const standalone = createTempRepo();
-    try {
-      commit(standalone.path, 'init');
-      const standaloneSvc = new GitService(standalone.path);
-      expect(await standaloneSvc.submoduleStatus()).toEqual([]);
-    } finally {
-      standalone.cleanup();
-    }
-  });
-
-  it('submoduleUpdate({ init: true }) initialises and checks out submodules', async () => {
-    // Simulate a fresh clone: deinit the submodule so its working tree is
-    // empty, then ask GitService to init+update it back.
-    runGit(parent.path, ['submodule', 'deinit', '-f', 'libs/lib']);
-    // Sanity: the working dir of the submodule is now empty.
-    const { readdirSync } = await import('fs');
-    expect(readdirSync(join(parent.path, 'libs', 'lib')).length).toBe(0);
-
-    await svc.submoduleUpdate();
-
-    // After update --init, the submodule is checked out again.
-    expect(readdirSync(join(parent.path, 'libs', 'lib')).length).toBeGreaterThan(0);
   });
 
   // Regression: in a submodule `.git` is a file pointing at the real gitdir,

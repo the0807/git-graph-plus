@@ -208,12 +208,6 @@ export const branchesHandlers = {
     await ctx.refreshAll();
   },
 
-  abortMerge: async (ctx) => {
-    await ctx.gitService.abortMerge();
-    ctx.postOperationComplete('abortMerge');
-    await ctx.refreshAll();
-  },
-
   amendCommit: async (ctx, message) => {
     await ctx.gitService.amendCommit(message.payload);
     // Optional follow-up: amend rewrites HEAD, so the push force-pushes

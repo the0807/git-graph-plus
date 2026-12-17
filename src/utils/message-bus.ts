@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, WorktreeInfo, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
@@ -17,8 +17,6 @@ export interface LinkRule {
  *  webview matches by name (e.g. to close its modal or progress). */
 export type CompletedOperation =
   | 'abort'
-  | 'abortMerge'
-  | 'abortRebase'
   | 'addRemote'
   | 'amendCommit'
   | 'bisectReset'
@@ -29,7 +27,6 @@ export type CompletedOperation =
   | 'commitFixup'
   | 'commitSquash'
   | 'continue'
-  | 'continueRebase'
   | 'copied'
   | 'createBranch'
   | 'createTag'
@@ -45,7 +42,6 @@ export type CompletedOperation =
   | 'lfsLock'
   | 'lfsUnlock'
   | 'merge'
-  | 'pruneWorktrees'
   | 'pull'
   | 'push'
   | 'pushAllTags'
@@ -61,12 +57,10 @@ export type CompletedOperation =
   | 'setRemoteUrl'
   | 'setUpstream'
   | 'setUserDetails'
-  | 'skipRebase'
   | 'stashApply'
   | 'stashBranch'
   | 'stashDrop'
   | 'stashSave'
-  | 'submoduleUpdate'
   | 'worktreeAdd'
   | 'worktreeRemove';
 
@@ -98,11 +92,7 @@ export type WebviewMessage =
   | { type: 'getCommitRange'; payload: { range: CommitRange; requestId: string } }
   | { type: 'getSquashMergeMessage'; payload: { source: string; requestId: string } }
   | { type: 'fastForward'; payload: { local: string; remote: string; localChanges?: LocalChangesChoice; noCheckout?: boolean } }
-  | { type: 'abortMerge' }
   | { type: 'rebase'; payload: { onto: string; autostash?: boolean; pushAfter?: boolean } }
-  | { type: 'abortRebase' }
-  | { type: 'continueRebase' }
-  | { type: 'skipRebase' }
   /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
   | { type: 'interactiveRebase'; payload: { base: string | null; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number; autostash?: boolean } }
   | { type: 'runClassicRebase'; payload: { base: string | null } }
@@ -153,14 +143,10 @@ export type WebviewMessage =
   | { type: 'flowAction'; payload: { flowType: string; action: string; name: string } }
   | { type: 'getFlowBranches' }
   | { type: 'getDefaultBranch' }
-  | { type: 'getSubmodules' }
-  | { type: 'submoduleUpdate' }
   | { type: 'getLfsFiles'; payload?: { recheckLocks?: boolean } }
   | { type: 'lfsLock'; payload: { file: string } }
   | { type: 'lfsUnlock'; payload: { file: string; force?: boolean } }
   | { type: 'switchRepo'; payload: { path: string } }
-  | { type: 'getWorktrees' }
-  | { type: 'pruneWorktrees' }
   | { type: 'pushTag'; payload: { name: string; remote?: string } }
   | { type: 'pushAllTags'; payload: { remote?: string } }
   | { type: 'deleteRemoteTag'; payload: { name: string; remote?: string } }
@@ -222,7 +208,6 @@ export type ExtensionMessage =
   | { type: 'notGitRepo' }
   | { type: 'operationComplete'; payload: { operation: CompletedOperation } }
   | { type: 'operationPaused'; payload: { operation: 'rebase' } }
-  | { type: 'checkoutBlocked'; payload: { ref: string; pullAfter?: boolean } }
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
@@ -234,7 +219,6 @@ export type ExtensionMessage =
   | { type: 'statsData'; payload: { requestId: string; stats: RepoStats | null } }
   /** `path` is null when the dialog was cancelled. */
   | { type: 'folderPicked'; payload: { requestId: string; path: string | null } }
-  | { type: 'submoduleData'; payload: Array<{ hash: string; path: string; status: string }> }
   | { type: 'lfsData'; payload: LfsData }
   | { type: 'tagDetailsData'; payload: { name: string; hash: string; message?: string; isAnnotated: boolean } }
   | { type: 'setLocale'; payload: { locale: string; homeDir?: string } }
@@ -255,7 +239,6 @@ export type ExtensionMessage =
   | { type: 'setGraphColors'; payload: { colors: string[] } }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }
   | { type: 'repoList'; payload: { repos: Array<{ path: string; name: string; type: 'root' | 'submodule' | 'nested' }>; active: string } }
-  | { type: 'worktreeData'; payload: WorktreeInfo[] }
   | { type: 'uncommittedDiffData'; payload: { staged: Array<{ path: string; status: string }>; unstaged: Array<{ path: string; status: string }> } }
   | { type: 'multiCommitFilesData'; payload: { files: Array<{ path: string; status: string; oldPath?: string; commits: MultiCommitFileCommit[] }> } }
   | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }

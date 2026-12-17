@@ -8,7 +8,7 @@ import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
 import { isFlowType } from '../../git/git-flow';
 
-/** Stashes, worktrees, submodules, Git LFS and Git Flow. */
+/** Stashes, worktrees, Git LFS and Git Flow. */
 export const workspaceHandlers = {
   stashSave: async (ctx, message) => {
     const beforeCount = (await ctx.gitService.stashList()).length;
@@ -136,17 +136,6 @@ export const workspaceHandlers = {
     ctx.post({ type: 'flowBranches', payload: branches });
   },
 
-  // --- Submodule ---
-  getSubmodules: async (ctx) => {
-    const submodules = await ctx.gitService.submoduleStatus();
-    ctx.post({ type: 'submoduleData', payload: submodules });
-  },
-
-  submoduleUpdate: async (ctx) => {
-    await ctx.gitService.submoduleUpdate();
-    ctx.postOperationComplete('submoduleUpdate');
-  },
-
   // --- LFS ---
   getLfsFiles: async (ctx, message) => {
     const recheck = message.payload?.recheckLocks === true;
@@ -164,17 +153,5 @@ export const workspaceHandlers = {
     await ctx.gitService.lfsUnlock(message.payload.file, message.payload.force);
     ctx.postOperationComplete('lfsUnlock');
     await ctx.postLfsData(true);
-  },
-
-  // --- Worktree ---
-  getWorktrees: async (ctx) => {
-    const worktrees = await ctx.gitService.worktreeList();
-    ctx.post({ type: 'worktreeData', payload: worktrees });
-  },
-
-  pruneWorktrees: async (ctx) => {
-    await ctx.gitService.worktreePrune();
-    ctx.postOperationComplete('pruneWorktrees');
-    await ctx.refreshAll();
   },
 } satisfies MessageHandlers;

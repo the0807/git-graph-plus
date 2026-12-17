@@ -186,7 +186,7 @@ describe('GitService integration — interactive rebase', () => {
       expect((await svc.getOperationState()).type).toBe('rebase');
 
       // The rebase can be finished from the paused state.
-      await svc.continueRebase();
+      await svc.continueOperation();
       expect((await svc.getOperationState()).type).toBeNull();
       const subjects = runGit(repo.path, ['log', '--format=%s', `${base}..HEAD`])
         .trim().split('\n').filter(Boolean);

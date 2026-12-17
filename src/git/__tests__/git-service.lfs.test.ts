@@ -5,61 +5,6 @@ import { mockExec } from './git-service.helpers';
 
 const LOCKS_JSON = JSON.stringify([{ id: '1', path: 'logo.png', owner: { name: 'alice' } }]);
 
-describe('GitService.submoduleStatus', () => {
-  let service: GitService;
-  beforeEach(() => { service = new GitService('/tmp/repo'); });
-
-  it('returns [] for empty output', async () => {
-    mockExec(service, async () => '');
-    expect(await service.submoduleStatus()).toEqual([]);
-  });
-
-  it('parses clean status (leading space)', async () => {
-    // The leading space is the status indicator for "clean"; include a second
-    // line so .trim() doesn't strip the indicator on the only entry.
-    mockExec(service, async () => '+modified1234 sub/m\n abcdef1234 sub/path (heads/main)');
-    const result = await service.submoduleStatus();
-    expect(result[1]).toEqual({ hash: 'abcdef1234', path: 'sub/path', status: 'clean' });
-  });
-
-  it('keeps the clean state of the first line and paths with spaces', async () => {
-    mockExec(service, async () => ' abcdef1234 sub dir (heads/main)\n+abcdef1234 other path\n');
-    expect(await service.submoduleStatus()).toEqual([
-      { hash: 'abcdef1234', path: 'sub dir', status: 'clean' },
-      { hash: 'abcdef1234', path: 'other path', status: 'modified' },
-    ]);
-  });
-
-  it('parses modified, uninitialized, and conflict states', async () => {
-    mockExec(service, async () => [
-      '+abcdef1234 sub/a',
-      '-abcdef1234 sub/b',
-      'Uabcdef1234 sub/c',
-    ].join('\n'));
-    const result = await service.submoduleStatus();
-    expect(result.map(r => r.status)).toEqual(['modified', 'uninitialized', 'conflict']);
-  });
-
-  it('handles malformed lines (no match) with status "?"', async () => {
-    mockExec(service, async () => 'garbage line\n abcdef1234 sub/valid');
-    const result = await service.submoduleStatus();
-    expect(result[0].status).toBe('?');
-    expect(result[1].status).toBe('clean');
-  });
-});
-
-describe('GitService.submoduleUpdate', () => {
-  let service: GitService;
-  beforeEach(() => { service = new GitService('/tmp/repo'); });
-
-  it('initializes and updates submodules recursively', async () => {
-    const calls: string[][] = [];
-    mockExec(service, async (args) => { calls.push(args); return 'ok'; });
-    await service.submoduleUpdate();
-    expect(calls[0]).toEqual(['submodule', 'update', '--init', '--recursive']);
-  });
-});
-
 describe('GitService.LFS', () => {
   let service: GitService;
   beforeEach(() => { service = new GitService('/tmp/repo'); });

@@ -103,10 +103,6 @@ export class GitBranches {
     }
   }
 
-  async abortMerge(): Promise<void> {
-    await this.git.exec(['merge', '--abort']);
-  }
-
   /** Fast-forward a local branch to a source ref WITHOUT checking it out, via a
    *  local refspec fetch (`git fetch . <src>:<local>`). Because no `+` is used,
    *  git rejects the update when it is not a fast-forward, so diverged local
@@ -126,18 +122,6 @@ export class GitBranches {
     }
     args.push(onto);
     await this.git.exec(args);
-  }
-
-  async abortRebase(): Promise<void> {
-    await this.git.exec(['rebase', '--abort']);
-  }
-
-  async continueRebase(): Promise<void> {
-    await this.git.exec(['rebase', '--continue']);
-  }
-
-  async skipRebase(): Promise<void> {
-    await this.git.exec(['rebase', '--skip']);
   }
 
   async createTag(name: string, ref?: string, message?: string): Promise<void> {

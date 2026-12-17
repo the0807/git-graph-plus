@@ -57,7 +57,7 @@ describe('GitService.getOperationState — operation detection', () => {
       expect(existsSync(join(repo.path, '.git', 'rebase-merge'))).toBe(true);
       expect((await svc.getOperationState()).type).toBe('rebase');
 
-      await svc.abortRebase();
+      await svc.abortOperation();
       expect((await svc.getOperationState()).type).toBeNull();
     });
 

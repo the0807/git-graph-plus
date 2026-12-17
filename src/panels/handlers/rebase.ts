@@ -70,24 +70,6 @@ export const rebaseHandlers = {
     await ctx.refreshAll();
   },
 
-  abortRebase: async (ctx) => {
-    await ctx.gitService.abortRebase();
-    ctx.postOperationComplete('abortRebase');
-    await ctx.refreshAll();
-  },
-
-  continueRebase: async (ctx) => {
-    await ctx.gitService.continueRebase();
-    ctx.postOperationComplete('continueRebase');
-    await ctx.refreshAll('full', { revealHead: true });
-  },
-
-  skipRebase: async (ctx) => {
-    await ctx.gitService.skipRebase();
-    ctx.postOperationComplete('skipRebase');
-    await ctx.refreshAll('full', { revealHead: true });
-  },
-
   interactiveRebase: async (ctx, message) => {
     await ctx.gitService.interactiveRebase(message.payload.base, message.payload.todos, { autostash: message.payload.autostash });
     ctx.postOperationComplete('interactiveRebase');

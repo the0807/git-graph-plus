@@ -55,7 +55,7 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const state = await svc.getOperationState();
       expect(state.type).toBe('merge');
 
-      await svc.abortMerge();
+      await svc.abortOperation();
       const cleared = await svc.getOperationState();
       expect(cleared.type).toBeNull();
     });
@@ -165,7 +165,7 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       void baseCommit;
     });
 
-    it('abortRebase restores state on conflict', async () => {
+    it('abortOperation restores a conflicted rebase', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
       runGit(repo.path, ['checkout', '-b', 'topic']);
       commit(repo.path, 'topic edit', { 'a.txt': 'topic\n' });
@@ -179,7 +179,7 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const state = await svc.getOperationState();
       expect(state.type).toBe('rebase');
 
-      await svc.abortRebase();
+      await svc.abortOperation();
       // After abort, we're back to topic's original tip
       expect(head(repo.path)).toBe(topicTip);
     });
@@ -471,7 +471,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
 
       const { writeFileSync } = await import('fs');
       writeFileSync(join(repo.path, 'a.txt'), 'resolved\n');
-      // Go through the generic dispatcher rather than continueRebase() directly.
       await svc.continueOperation();
 
       expect((await svc.getOperationState()).type).toBeNull();
@@ -594,8 +593,8 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
-  describe('rebase state machine — continueRebase / skipRebase', () => {
-    it('continueRebase resumes after resolving conflict', async () => {
+  describe('rebase state machine — continueOperation', () => {
+    it('continueOperation resumes after resolving conflict', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
       runGit(repo.path, ['checkout', '-b', 'topic']);
       commit(repo.path, 'topic edit', { 'a.txt': 'topic\n' });
@@ -609,23 +608,8 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       // Resolve and continue
       const { writeFileSync } = await import('fs');
       writeFileSync(`${repo.path}/a.txt`, 'resolved\n');
-      await svc.stageFile('a.txt');
-      await svc.continueRebase();
+      await svc.continueOperation();
 
-      expect((await svc.getOperationState()).type).toBeNull();
-    });
-
-    it('skipRebase drops the offending commit and finishes', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      commit(repo.path, 'topic edit', { 'a.txt': 'topic\n' });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main edit', { 'a.txt': 'main\n' });
-
-      runGit(repo.path, ['checkout', 'topic']);
-      await expect(svc.rebase('main')).rejects.toThrow();
-
-      await svc.skipRebase();
       expect((await svc.getOperationState()).type).toBeNull();
     });
   });

@@ -8,7 +8,6 @@ import type { ExecOptions, GitHost } from './git-host';
 import { GitDifftool } from './git-difftool';
 import { gitEnv, runGit } from './git-process';
 import { GitObjects } from './git-objects';
-import { GitSubmodules } from './git-submodules';
 import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
 import { GitBranches } from './git-branches';
@@ -91,7 +90,6 @@ export class GitService {
   private readonly host: GitHost;
   private readonly difftool: GitDifftool;
   private readonly objects: GitObjects;
-  private readonly submodules: GitSubmodules;
   private readonly worktrees: GitWorktrees;
   private readonly commitOps: GitCommits;
   private readonly branchOps: GitBranches;
@@ -151,7 +149,6 @@ export class GitService {
     this.flow = new GitFlow(this.host);
     this.difftool = new GitDifftool(this.host);
     this.objects = new GitObjects(this.host);
-    this.submodules = new GitSubmodules(this.host);
     this.worktrees = new GitWorktrees(this.host);
     this.commitOps = new GitCommits(this.host);
     this.branchOps = new GitBranches(this.host);
@@ -561,12 +558,8 @@ export class GitService {
   renameBranch(...args: Parameters<GitBranches['renameBranch']>): ReturnType<GitBranches['renameBranch']> { return this.branchOps.renameBranch(...args); }
   squashMergeMessage(...args: Parameters<GitBranches['squashMergeMessage']>): ReturnType<GitBranches['squashMergeMessage']> { return this.branchOps.squashMergeMessage(...args); }
   merge(...args: Parameters<GitBranches['merge']>): ReturnType<GitBranches['merge']> { return this.branchOps.merge(...args); }
-  abortMerge(...args: Parameters<GitBranches['abortMerge']>): ReturnType<GitBranches['abortMerge']> { return this.branchOps.abortMerge(...args); }
   fastForwardRef(...args: Parameters<GitBranches['fastForwardRef']>): ReturnType<GitBranches['fastForwardRef']> { return this.branchOps.fastForwardRef(...args); }
   rebase(...args: Parameters<GitBranches['rebase']>): ReturnType<GitBranches['rebase']> { return this.branchOps.rebase(...args); }
-  abortRebase(...args: Parameters<GitBranches['abortRebase']>): ReturnType<GitBranches['abortRebase']> { return this.branchOps.abortRebase(...args); }
-  continueRebase(...args: Parameters<GitBranches['continueRebase']>): ReturnType<GitBranches['continueRebase']> { return this.branchOps.continueRebase(...args); }
-  skipRebase(...args: Parameters<GitBranches['skipRebase']>): ReturnType<GitBranches['skipRebase']> { return this.branchOps.skipRebase(...args); }
   createTag(...args: Parameters<GitBranches['createTag']>): ReturnType<GitBranches['createTag']> { return this.branchOps.createTag(...args); }
   deleteTag(...args: Parameters<GitBranches['deleteTag']>): ReturnType<GitBranches['deleteTag']> { return this.branchOps.deleteTag(...args); }
 
@@ -651,9 +644,6 @@ export class GitService {
   worktreeRemove(...args: Parameters<GitWorktrees['worktreeRemove']>): ReturnType<GitWorktrees['worktreeRemove']> { return this.worktrees.worktreeRemove(...args); }
   worktreePrune(...args: Parameters<GitWorktrees['worktreePrune']>): ReturnType<GitWorktrees['worktreePrune']> { return this.worktrees.worktreePrune(...args); }
 
-  // --- Submodules (see GitSubmodules) ---
-  submoduleStatus(...args: Parameters<GitSubmodules['submoduleStatus']>): ReturnType<GitSubmodules['submoduleStatus']> { return this.submodules.submoduleStatus(...args); }
-  submoduleUpdate(...args: Parameters<GitSubmodules['submoduleUpdate']>): ReturnType<GitSubmodules['submoduleUpdate']> { return this.submodules.submoduleUpdate(...args); }
 
   // --- Git LFS (see GitLfs) ---
   lfsLsFiles(): Promise<Array<{ oid: string; path: string }>> { return this.lfs.lsFiles(); }
