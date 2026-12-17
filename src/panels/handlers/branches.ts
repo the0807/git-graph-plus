@@ -189,7 +189,7 @@ export const branchesHandlers = {
   },
 
   merge: async (ctx, message) => {
-    await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, ffOnly: message.payload.ffOnly, squash: message.payload.squash, message: message.payload.message });
+    await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, squash: message.payload.squash, message: message.payload.message });
     // Optional follow-ups. A merge creates a new commit (no history
     // rewrite) so the push needs no force. Both follow-ups are non-fatal:
     // the merge already succeeded, so surface failures separately.

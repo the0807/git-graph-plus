@@ -22,13 +22,13 @@ describe('MergeBranchModal', () => {
     expect(predict!.payload!.theirs).toBe('feature/x');
   });
 
-  it('default click sends noFf=false, ffOnly=false, squash=false', async () => {
+  it('default click sends noFf=false, squash=false', async () => {
     const onMerge = vi.fn();
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
     });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: false, ffOnly: false, squash: false, pushAfter: false, deleteSource: false });
+    expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: false, pushAfter: false, deleteSource: false });
   });
 
   it('selecting no-ff via the ColorSelect dropdown sets noFf=true, squash=false', async () => {
@@ -43,7 +43,7 @@ describe('MergeBranchModal', () => {
     await fireEvent.click(noFfOption!);
     await tick();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: true, ffOnly: false, squash: false, pushAfter: false, deleteSource: false });
+    expect(onMerge).toHaveBeenCalledWith({ noFf: true, squash: false, pushAfter: false, deleteSource: false });
   });
 
   it('selecting squash sets squash=true, noFf=false (mutually exclusive with no-ff)', async () => {
@@ -58,7 +58,7 @@ describe('MergeBranchModal', () => {
     await fireEvent.click(squashOption!);
     await tick();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: false, ffOnly: false, squash: true, pushAfter: false, deleteSource: false });
+    expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: true, pushAfter: false, deleteSource: false });
   });
 
   it('forwards pushAfter flag to onMerge', async () => {
@@ -68,7 +68,7 @@ describe('MergeBranchModal', () => {
     });
     await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: false, ffOnly: false, squash: false, pushAfter: true, deleteSource: false });
+    expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: false, pushAfter: true, deleteSource: false });
   });
 
   it('hides the delete-source checkbox unless canDeleteSource is true', () => {
@@ -88,7 +88,7 @@ describe('MergeBranchModal', () => {
     expect(boxes).toHaveLength(2);
     await fireEvent.click(boxes[1]!); // deleteSource is the second checkbox
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: false, ffOnly: false, squash: false, pushAfter: false, deleteSource: true });
+    expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: false, pushAfter: false, deleteSource: true });
   });
 
   it('shows a deletion warning only when deleteSource is checked', async () => {

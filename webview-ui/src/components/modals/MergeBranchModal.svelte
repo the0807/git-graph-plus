@@ -17,7 +17,7 @@
     target: string;
     canDeleteSource?: boolean;
     onClose: () => void;
-    onMerge: (options: { noFf: boolean; ffOnly: boolean; squash: boolean; message?: string; pushAfter: boolean; deleteSource: boolean }) => void;
+    onMerge: (options: { noFf: boolean; squash: boolean; message?: string; pushAfter: boolean; deleteSource: boolean }) => void;
   }
 
   let { source, target, canDeleteSource = false, onClose, onMerge }: Props = $props();
@@ -54,7 +54,7 @@
   function merge() {
     if (!canMerge) return;
     onMerge({
-      noFf: mergeMode === 'no-ff', ffOnly: false, squash,
+      noFf: mergeMode === 'no-ff', squash,
       message: showSquashMessage ? squashMessage ?? undefined : undefined,
       pushAfter, deleteSource: canDeleteSource && deleteSource,
     });

@@ -261,8 +261,6 @@ export const zh: Record<I18nKey, string> = {
   'details.statusDeleted': '已删除',
   'details.statusRenamed': '已重命名',
   'details.statusCopied': '已复制',
-  'details.selectCommit': '选择一个 commit 以查看详情',
-  'details.selectMoreCommits': '再选择一些 commit 进行比较',
   'details.fullscreen': '展开面板',
   'details.restore': '恢复面板',
   'details.files': '文件',

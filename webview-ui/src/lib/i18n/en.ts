@@ -259,8 +259,6 @@ export const en = {
   'details.statusDeleted': 'Deleted',
   'details.statusRenamed': 'Renamed',
   'details.statusCopied': 'Copied',
-  'details.selectCommit': 'Select a commit to view details',
-  'details.selectMoreCommits': 'Select more commits to compare',
   'details.fullscreen': 'Expand panel',
   'details.restore': 'Restore panel',
   'details.files': 'Files',

@@ -85,7 +85,7 @@ export type WebviewMessage =
   | { type: 'deleteBranch'; payload: { name: string; force?: boolean; worktreePath?: string; deleteRemote?: boolean } }
   | { type: 'deleteRemoteBranch'; payload: { remote: string; name: string } }
   | { type: 'renameBranch'; payload: { oldName: string; newName: string } }
-  | { type: 'merge'; payload: { branch: string; noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string; pushAfter?: boolean; deleteSource?: boolean } }
+  | { type: 'merge'; payload: { branch: string; noFf?: boolean; squash?: boolean; message?: string; pushAfter?: boolean; deleteSource?: boolean } }
   | { type: 'getCommitRange'; payload: { range: CommitRange; requestId: string } }
   | { type: 'getSquashMergeMessage'; payload: { source: string; requestId: string } }
   | { type: 'fastForward'; payload: { local: string; remote: string; localChanges?: LocalChangesChoice; noCheckout?: boolean } }

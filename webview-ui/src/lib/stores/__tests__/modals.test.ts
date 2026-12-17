@@ -35,11 +35,9 @@ describe('modalStore.open/close', () => {
     expect(modalStore.merge).toEqual({ show: true, source: 'feature/x', target: 'main' });
   });
 
-  it('openPush defaults to origin and no force', () => {
+  it('openPush defaults to origin and the whole branch', () => {
     modalStore.openPush();
-    expect(modalStore.push.remote).toBe('origin');
-    expect(modalStore.push.forceMode).toBe('none');
-    expect(modalStore.push.setUpstream).toBe(true);
+    expect(modalStore.push).toEqual({ show: true, remote: 'origin', commit: null });
   });
 
   it('openPush honours custom remote', () => {

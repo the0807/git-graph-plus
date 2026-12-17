@@ -6,7 +6,6 @@
 
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import type { FlowType, OperationType, ResetMode } from '../types';
-import type { PushForceChoice } from '../defaults-shape';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
@@ -132,9 +131,9 @@ class ModalStore {
 
   // ── Push ──
   /** `commit` set: "Push up to here", push the current branch only up to it. */
-  push = $state({ show: false, forceMode: 'none' as PushForceChoice, setUpstream: true, remote: 'origin', allTags: false, commit: null as PushUpToCommit | null });
-  openPush(remote = 'origin', commit: PushUpToCommit | null = null) { this.push = { show: true, forceMode: 'none', setUpstream: true, remote, allTags: false, commit }; }
-  closePush() { this.push = { show: false, forceMode: 'none', setUpstream: true, remote: 'origin', allTags: false, commit: null }; }
+  push = $state({ show: false, remote: 'origin', commit: null as PushUpToCommit | null });
+  openPush(remote = 'origin', commit: PushUpToCommit | null = null) { this.push = { show: true, remote, commit }; }
+  closePush() { this.push = { show: false, remote: 'origin', commit: null }; }
 
   // ── Flow Init ──
   flowInit = $state({ show: false });
