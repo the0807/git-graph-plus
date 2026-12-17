@@ -130,7 +130,7 @@
         "command": "gitGraphPlus.createTag",
         "title": "%command.createTag%",
         "category": "Git Graph+",
-        "icon": "$(tag)"
+        "icon": "$(add)"
       },
       {
         "command": "gitGraphPlus.pushTag",
@@ -142,7 +142,7 @@
         "command": "gitGraphPlus.pushAllTags",
         "title": "%command.pushAllTags%",
         "category": "Git Graph+",
-        "icon": "$(cloud-upload)"
+        "icon": "$(arrow-up)"
       },
       {
         "command": "gitGraphPlus.deleteRemoteTag",
