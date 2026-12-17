@@ -5,6 +5,7 @@ import AddWorktreeModal from '../AddWorktreeModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { BranchInfo, WorktreeInfo } from '../../../lib/types';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 function setBranches(branches: BranchInfo[], worktrees: WorktreeInfo[] = []) {
   branchStore.setData({ head: { detached: false, hash: '' }, branches, tags: [], remotes: [], stashes: [], worktrees });
@@ -312,7 +313,7 @@ describe('AddWorktreeModal — Browse', () => {
       .find(m => m.type === 'pickFolder')!;
     expect(request.payload.defaultPath).toBe('/repo.worktrees');
 
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'folderPicked', payload: { requestId: request.payload.requestId, path: '/elsewhere' } } }));
+    postFromHost('folderPicked', { requestId: request.payload.requestId, path: '/elsewhere' });
     await tick();
     // Named after the chosen branch (the first one, main), as under the default folder.
     expect(container.querySelector<HTMLInputElement>('#wt-location')!.value).toBe('/elsewhere/main');
@@ -325,7 +326,7 @@ describe('AddWorktreeModal — Browse', () => {
     const before = container.querySelector<HTMLInputElement>('#wt-location')!.value;
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.location-row button')!);
     const request = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } }).find(m => m.type === 'pickFolder')!;
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'folderPicked', payload: { requestId: request.payload.requestId, path: null } } }));
+    postFromHost('folderPicked', { requestId: request.payload.requestId, path: null });
     await tick();
     expect(container.querySelector<HTMLInputElement>('#wt-location')!.value).toBe(before);
   });

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { requestGrammar } from '../grammar-request';
+import { postFromHost, type HostPayload } from '../../../__tests__/host-reply';
 
-function reply(requestId: string, languageId: string, registrations: unknown) {
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'grammarData', payload: { requestId, languageId, registrations } } }));
+function reply(requestId: string, languageId: string, registrations: HostPayload<'grammarData'>['registrations']) {
+  postFromHost('grammarData', { requestId, languageId, registrations });
 }
 
 function lastRequest(): { requestId: string; languageId: string } {
@@ -19,7 +20,7 @@ describe('requestGrammar', () => {
     const p = requestGrammar('lua');
     const { requestId, languageId } = lastRequest();
     expect(languageId).toBe('lua');
-    reply(requestId + '-other', 'lua', [{ name: 'other' }]);
+    reply(requestId + '-other', 'lua', [{ name: 'other', scopeName: 'source.other' }]);
     reply(requestId, 'lua', [{ name: 'lua', scopeName: 'source.lua', patterns: [] }]);
     await expect(p).resolves.toEqual([{ name: 'lua', scopeName: 'source.lua', patterns: [] }]);
   });

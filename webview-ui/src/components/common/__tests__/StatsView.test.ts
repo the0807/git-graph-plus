@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { replyToLatest, settle } from '../../../__tests__/host-reply';
+import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
 import { render, waitFor } from '@testing-library/svelte';
 import StatsView from '../StatsView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
@@ -89,7 +89,7 @@ describe('StatsView', () => {
     });
     globalThis.__postedMessages = [];
 
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'repo' } } }));
+    postFromHost('repoChanged', { what: 'repo' });
 
     await waitFor(() => {
       expect(container.querySelector('.spinner')).not.toBeNull();
@@ -105,7 +105,7 @@ describe('StatsView', () => {
     await deliverStats([{ author: 'Before', email: 'b@example.com', count: 3 }]);
     await waitFor(() => expect(container.textContent).toContain('Before'));
     globalThis.__postedMessages = [];
-    const refs = () => window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'refs' } } }));
+    const refs = () => postFromHost('repoChanged', { what: 'refs' });
     const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'getStats').length;
     refs();
     refs();
@@ -125,7 +125,7 @@ describe('StatsView', () => {
     render(StatsView);
     await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'operation' } } }));
+    postFromHost('repoChanged', { what: 'operation' });
     await new Promise(r => setTimeout(r, 0));
     expect(globalThis.__postedMessages).toEqual([]);
   });
@@ -135,7 +135,7 @@ describe('StatsView', () => {
     await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
     await waitFor(() => expect(container.textContent).toContain('Kept'));
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
+    postFromHost('repoChanged', { what: 'status' });
     await new Promise(r => setTimeout(r, 0));
     expect(globalThis.__postedMessages).toEqual([]);
     expect(container.textContent).toContain('Kept');

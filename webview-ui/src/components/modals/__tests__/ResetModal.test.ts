@@ -5,6 +5,7 @@ import ResetModal from '../ResetModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 const baseProps = {
   hash: 'abcdef1234567890',
@@ -112,7 +113,7 @@ describe('ResetModal', () => {
       const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { ref: string; requestId: string } })
         .find(m => m.type === 'getResetImpact')!;
       expect(req.payload.ref).toBe('abcdef1234567890');
-      window.dispatchEvent(new MessageEvent('message', { data: { type: 'resetImpact', payload: { requestId: req.payload.requestId, ...impact } } }));
+      postFromHost('resetImpact', { requestId: req.payload.requestId, ...impact });
       await tick();
       return container;
     }
@@ -130,7 +131,7 @@ describe('ResetModal', () => {
 
     it('ignores a response for another request', async () => {
       const { container } = render(ResetModal, baseProps);
-      window.dispatchEvent(new MessageEvent('message', { data: { type: 'resetImpact', payload: { requestId: 'other', lost: 5, isAncestor: false } } }));
+      postFromHost('resetImpact', { requestId: 'other', lost: 5, isAncestor: false });
       await tick();
       expect(container.querySelector('.modal-warning')).toBeNull();
     });

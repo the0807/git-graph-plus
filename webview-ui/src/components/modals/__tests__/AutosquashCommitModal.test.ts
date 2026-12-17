@@ -3,6 +3,7 @@ import { render, fireEvent, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import AutosquashCommitModal from '../AutosquashCommitModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); globalThis.__postedMessages.length = 0; });
 afterEach(() => cleanup());
@@ -10,9 +11,7 @@ afterEach(() => cleanup());
 const base = { commit: 'abcdef1234567890', subject: 'Fix the thing' };
 
 function emitStaged(count: number) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'uncommittedDiffData', payload: { staged: Array.from({ length: count }, (_, i) => ({ path: `f${i}.ts`, status: 'M' })), unstaged: [] } },
-  }));
+  postFromHost('uncommittedDiffData', { staged: Array.from({ length: count }, (_, i) => ({ path: `f${i}.ts`, status: 'M' })), unstaged: [] });
 }
 
 describe('AutosquashCommitModal', () => {
@@ -62,7 +61,7 @@ describe('AutosquashCommitModal', () => {
   it('re-requests the diff when the repo changes', async () => {
     render(AutosquashCommitModal, { ...base, mode: 'fixup', onClose: vi.fn(), onConfirm: vi.fn() });
     globalThis.__postedMessages.length = 0;
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged' } }));
+    postFromHost('repoChanged', { what: 'repo' });
     await tick();
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string }>;
     expect(posted.some(p => p.type === 'getUncommittedDiff')).toBe(true);

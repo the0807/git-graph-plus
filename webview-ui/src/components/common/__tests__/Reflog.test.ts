@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { replyToLatest, settle } from '../../../__tests__/host-reply';
+import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import Reflog from '../Reflog.svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
@@ -159,7 +159,7 @@ describe('Reflog — loading & data flow', () => {
     render(Reflog, { active: true });
     await deliverReflog([entry()]);
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'refs' } } }));
+    postFromHost('repoChanged', { what: 'refs' });
     await waitFor(() => {
       expect(globalThis.__postedMessages.some(
         (m) => (m.data as { type?: string }).type === 'getReflog'
@@ -171,7 +171,7 @@ describe('Reflog — loading & data flow', () => {
     render(Reflog, { active: true });
     await deliverReflog([entry()]);
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'status' } } }));
+    postFromHost('repoChanged', { what: 'status' });
     await new Promise(r => setTimeout(r, 0));
     expect(globalThis.__postedMessages).toEqual([]);
   });
@@ -190,7 +190,7 @@ describe('Reflog — loading & data flow', () => {
     await fireEvent.click(Array.from(items).find(b => b.textContent?.includes('feat'))!);
     globalThis.__postedMessages = [];
 
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'repo' } } }));
+    postFromHost('repoChanged', { what: 'repo' });
 
     await waitFor(() => {
       expect(container.querySelector('.spinner')).not.toBeNull();
@@ -496,12 +496,10 @@ describe('Reflog — modal action callbacks', () => {
     await openContextMenuAndClick(container, /checkout/i);
     await waitUntil(() => document.querySelector('.modal'));
     // CheckoutCommitModal fires checkDirty on mount; respond to it.
-    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
+    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
     const dirtyReq = posted.find(p => p.type === 'checkDirty');
     if (dirtyReq) {
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'dirtyState', payload: { requestId: dirtyReq.payload!.requestId, dirty: false } },
-      }));
+      postFromHost('dirtyState', { requestId: dirtyReq.payload!.requestId, dirty: false });
     }
     await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];

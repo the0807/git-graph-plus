@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { replyToLatest } from './host-reply';
+import { replyToLatest, postFromHost } from './host-reply';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { tick } from 'svelte';
@@ -11,17 +11,8 @@ import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
 import { waitUntil } from './wait-until';
-import type { ExtensionMessage } from '../lib/vscode-api';
 import type { Commit } from '../lib/types';
 
-type PayloadOf<T extends ExtensionMessage['type']> =
-  Extract<ExtensionMessage, { type: T }> extends { payload: infer P } ? P : undefined;
-
-/** Posts a message as the host would, typed against the protocol so a test
- *  payload can't miss a field the webview relies on. */
-function postMsg<T extends ExtensionMessage['type']>(type: T, ...payload: PayloadOf<T> extends undefined ? [] : [PayloadOf<T>]) {
-  window.dispatchEvent(new MessageEvent('message', { data: { type, payload: payload[0] } }));
-}
 
 // setup.ts resets every store to its defaults; App's tests start with
 // auto-loading off so a render doesn't ask for more history by itself.
@@ -61,7 +52,7 @@ describe('App — initial requests', () => {
 describe('App — message handling', () => {
   it('logData updates commitStore via setData', async () => {
     render(App);
-    postMsg('logData', { commits: [], hasMore: false, currentLimit: 100 });
+    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
     await waitFor(() => {
       expect(commitStore.currentLimit).toBe(100);
     });
@@ -75,7 +66,7 @@ describe('App — message handling', () => {
     // A refresh that no longer contains the selected commit (e.g. after a
     // rebase/amend) must clear the selection rather than leaving the bottom
     // panel open and empty.
-    postMsg('logData', { commits: [], hasMore: false, currentLimit: 100 });
+    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
 
     await waitFor(() => expect(uiStore.selectedCommitHash).toBeNull());
   });
@@ -86,7 +77,7 @@ describe('App — message handling', () => {
     uiStore.commitDetailFullscreen = true;
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('deadbeef'));
 
-    postMsg('logData', { commits: [], hasMore: false, currentLimit: 100 });
+    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
 
     await waitFor(() => expect(uiStore.selectedCommitHash).toBeNull());
     expect(uiStore.commitDetailFullscreen).toBe(false);
@@ -112,7 +103,7 @@ describe('App — message handling', () => {
 
   it('branchData updates branchStore', async () => {
     render(App);
-    postMsg('branchData', {
+    postFromHost('branchData', {
       branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }],
       tags: [],
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
@@ -127,7 +118,7 @@ describe('App — message handling', () => {
 
   it('setLocale switches the i18n locale', async () => {
     render(App);
-    postMsg('setLocale', { locale: 'ko' });
+    postFromHost('setLocale', { locale: 'ko' });
     await waitFor(() => {
       expect(i18n.locale).toBe('ko');
     });
@@ -135,7 +126,7 @@ describe('App — message handling', () => {
 
   it('setBadgeBarThickness updates uiStore.badgeBarWidth and the CSS var', async () => {
     render(App);
-    postMsg('setBadgeBarThickness', { width: 6 });
+    postFromHost('setBadgeBarThickness', { width: 6 });
     await waitFor(() => {
       expect(uiStore.badgeBarWidth).toBe(6);
       expect(document.documentElement.style.getPropertyValue('--badge-bar-width')).toBe('6px');
@@ -144,17 +135,17 @@ describe('App — message handling', () => {
 
   it('setAvatarMode sets avatarStore.mode', async () => {
     render(App);
-    postMsg('setAvatarMode', { mode: 'off' });
+    postFromHost('setAvatarMode', { mode: 'off' });
     await waitFor(() => expect(avatarStore.enabled).toBe(false));
-    postMsg('setAvatarMode', { mode: 'local' });
+    postFromHost('setAvatarMode', { mode: 'local' });
     await waitFor(() => expect(avatarStore.mode).toBe('local'));
-    postMsg('setAvatarMode', { mode: 'online' });
+    postFromHost('setAvatarMode', { mode: 'online' });
     await waitFor(() => expect(avatarStore.mode).toBe('online'));
   });
 
   it('setDateFormat updates dateFormatStore', async () => {
     render(App);
-    postMsg('setDateFormat', { type: 'relative', format: 'custom', pattern: 'YYYY/MM/DD', locale: 'en-CA' });
+    postFromHost('setDateFormat', { type: 'relative', format: 'custom', pattern: 'YYYY/MM/DD', locale: 'en-CA' });
     await waitFor(() => {
       expect(dateFormatStore.type).toBe('relative');
       expect(dateFormatStore.format).toBe('custom');
@@ -165,7 +156,7 @@ describe('App — message handling', () => {
 
   it('setGraphStyle updates uiStore.graphStyle', async () => {
     render(App);
-    postMsg('setGraphStyle', { style: 'angular' });
+    postFromHost('setGraphStyle', { style: 'angular' });
     await waitFor(() => {
       expect(uiStore.graphStyle).toBe('angular');
     });
@@ -173,11 +164,11 @@ describe('App — message handling', () => {
 
   it('setAutoLoadHistory updates uiStore.autoLoadHistory', async () => {
     render(App);
-    postMsg('setAutoLoadHistory', { enabled: true });
+    postFromHost('setAutoLoadHistory', { enabled: true });
     await waitFor(() => {
       expect(uiStore.autoLoadHistory).toBe(true);
     });
-    postMsg('setAutoLoadHistory', { enabled: false });
+    postFromHost('setAutoLoadHistory', { enabled: false });
     await waitFor(() => {
       expect(uiStore.autoLoadHistory).toBe(false);
     });
@@ -185,7 +176,7 @@ describe('App — message handling', () => {
 
   it('repoList populates uiStore.repos and activeRepo', async () => {
     render(App);
-    postMsg('repoList', {
+    postFromHost('repoList', {
       repos: [{ path: '/r/a', name: 'a', type: 'root' }],
       active: '/r/a',
     });
@@ -199,7 +190,7 @@ describe('App — message handling', () => {
     // Reproduce the SCM repo-switch path: the extension posts repoList with the
     // new active path while the discovered list still only holds the old repo.
     const { container } = render(App);
-    postMsg('repoList', {
+    postFromHost('repoList', {
       repos: [{ path: 'C:\\repo\\alpha', name: 'alpha', type: 'root' }],
       active: 'C:\\repo\\alpha',
     });
@@ -207,7 +198,7 @@ describe('App — message handling', () => {
       expect(container.querySelector('.repo-name')?.textContent?.trim()).toBe('alpha');
     });
 
-    postMsg('repoList', {
+    postFromHost('repoList', {
       repos: [{ path: 'C:\\repo\\alpha', name: 'alpha', type: 'root' }],
       active: 'C:\\repo\\beta',
     });
@@ -219,7 +210,7 @@ describe('App — message handling', () => {
 
   it('notGitRepo flips commitStore.notGitRepo', async () => {
     render(App);
-    postMsg('notGitRepo');
+    postFromHost('notGitRepo');
     await waitFor(() => {
       expect(commitStore.notGitRepo).toBe(true);
     });
@@ -231,7 +222,7 @@ describe('App — message handling', () => {
     modalStore.openDeleteBranch('feat');
     modalStore.openCreateBranch('main');
     render(App);
-    postMsg('error', { message: 'boom', source: 'deleteBranch' });
+    postFromHost('error', { message: 'boom', source: 'deleteBranch' });
     await waitFor(() => {
       expect(uiStore.errorMessage).toBe('boom');
       expect(modalStore.deleteBranch.show).toBe(false);
@@ -244,7 +235,7 @@ describe('App — message handling', () => {
     // every modal indiscriminately. Now they should leave them alone.
     modalStore.openCreateBranch('main');
     render(App);
-    postMsg('error', { message: 'background blew up' });
+    postFromHost('error', { message: 'background blew up' });
     await waitFor(() => {
       expect(uiStore.errorMessage).toBe('background blew up');
       expect(modalStore.createBranch.show).toBe(true);
@@ -253,7 +244,7 @@ describe('App — message handling', () => {
 
   it('conflictData renders the conflict banner', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }, { path: 'b.ts', resolved: true }],
     });
@@ -264,7 +255,7 @@ describe('App — message handling', () => {
 
   it('names a cherry-pick conflict in the banner (the host sends cherry-pick)', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'cherry-pick', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'cherry-pick', files: [{ path: 'a.ts', resolved: false }] });
     await waitFor(() => {
       expect(container.querySelector('.conflict-banner')?.textContent).toContain('Cherry-pick Conflict');
     });
@@ -273,7 +264,7 @@ describe('App — message handling', () => {
   it('conflict keeps the search bar visible (issue #69)', async () => {
     const { container } = render(App);
     await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'rebase',
       files: [{ path: 'a.ts', resolved: false }],
     });
@@ -285,7 +276,7 @@ describe('App — message handling', () => {
 
   it('operationPaused with rebase shows the rebase pause banner', async () => {
     const { container } = render(App);
-    postMsg('operationPaused', { operation: 'rebase' });
+    postFromHost('operationPaused', { operation: 'rebase' });
     await waitFor(() => {
       expect(container.querySelector('.rebase-pause-banner')).not.toBeNull();
     });
@@ -295,7 +286,7 @@ describe('App — message handling', () => {
     const { container } = render(App);
     // SearchBar is visible by default
     await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
-    postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
+    postFromHost('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
     // App renders SearchBar only when no bisect is in progress — once one is,
     // the search bar is unmounted.
     await waitFor(() => {
@@ -307,7 +298,7 @@ describe('App — message handling', () => {
 describe('App — showModal dispatcher', () => {
   it('showModal deleteBranch opens the delete branch modal', async () => {
     render(App);
-    postMsg('showModal', { modal: 'deleteBranch', branchName: 'feat' });
+    postFromHost('showModal', { modal: 'deleteBranch', branchName: 'feat' });
     await waitFor(() => {
       expect(modalStore.deleteBranch.show).toBe(true);
       expect(modalStore.deleteBranch.name).toBe('feat');
@@ -316,7 +307,7 @@ describe('App — showModal dispatcher', () => {
 
   it('showModal createBranch opens createBranch with HEAD startpoint', async () => {
     render(App);
-    postMsg('showModal', { modal: 'createBranch' });
+    postFromHost('showModal', { modal: 'createBranch' });
     await waitFor(() => {
       expect(modalStore.createBranch.show).toBe(true);
       expect(modalStore.createBranch.startPoint).toBe('HEAD');
@@ -328,7 +319,7 @@ describe('App — showModal dispatcher', () => {
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
     ];
     render(App);
-    postMsg('showModal', { modal: 'mergeBranch', branchName: 'feat' });
+    postFromHost('showModal', { modal: 'mergeBranch', branchName: 'feat' });
     await waitFor(() => {
       expect(modalStore.merge.show).toBe(true);
       expect(modalStore.merge.source).toBe('feat');
@@ -430,7 +421,7 @@ describe('App — keyboard shortcuts', () => {
 describe('App — conflict banner', () => {
   it('clicking abort opens the confirm modal, confirming posts abortOperation', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
@@ -449,7 +440,7 @@ describe('App — conflict banner', () => {
 
   it('resolve button is disabled while any file is unresolved', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }, { path: 'b.ts', resolved: true }],
     });
@@ -460,7 +451,7 @@ describe('App — conflict banner', () => {
 
   it('resolve button enables and posts continueOperation when all files resolved', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'rebase',
       files: [{ path: 'a.ts', resolved: true }],
     });
@@ -475,7 +466,7 @@ describe('App — conflict banner', () => {
 
   it('keeps the banner until the extension reports the outcome', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
@@ -490,17 +481,17 @@ describe('App — conflict banner', () => {
     await fireEvent.click(btn);
     expect(types().filter(x => x === 'continueOperation')).toHaveLength(1);
 
-    postMsg('operationComplete', { operation: 'continue' });
+    postFromHost('operationComplete', { operation: 'continue' });
     await waitFor(() => expect(types()).toContain('showNotification'));
   });
 
   it('re-enables the banner when continuing fails', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
     globalThis.__postedMessages = [];
-    postMsg('error', { message: 'hook failed', source: 'continueOperation' });
+    postFromHost('error', { message: 'hook failed', source: 'continueOperation' });
     await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!.disabled).toBe(false));
     expect(container.querySelector('.conflict-banner')).not.toBeNull();
     expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'showNotification')).toBe(false);
@@ -508,7 +499,7 @@ describe('App — conflict banner', () => {
 
   it('keeps the banner after confirming abort until the extension reports the outcome', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!);
     const confirm = await waitFor(() => {
@@ -524,13 +515,13 @@ describe('App — conflict banner', () => {
     expect(abortBtn.disabled).toBe(true);
     expect(abortBtn.getAttribute('aria-busy')).toBe('true');
 
-    postMsg('error', { message: 'could not abort', source: 'abortOperation' });
+    postFromHost('error', { message: 'could not abort', source: 'abortOperation' });
     await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!.disabled).toBe(false));
   });
 
   it('clicking a conflict file opens it via openConflictFile', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'merge',
       files: [{ path: 'src/a.ts', resolved: false }],
     });
@@ -545,7 +536,7 @@ describe('App — conflict banner', () => {
 
   it('clicking the inline check stages the file (resolved hint)', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
@@ -560,7 +551,7 @@ describe('App — conflict banner', () => {
 
   it('the resolved hint is its own button, not nested in the open-file button', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitUntil(() => container.querySelector('.conflict-stage-hint'));
     const hint = container.querySelector<HTMLElement>('.conflict-stage-hint')!;
     expect(hint.tagName).toBe('BUTTON');
@@ -574,18 +565,18 @@ describe('App — conflict banner', () => {
 
   it('an operationComplete that ends the conflict clears the banner', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitFor(() => expect(container.querySelector('.conflict-banner')).not.toBeNull());
-    postMsg('operationComplete', { operation: 'abort' });
+    postFromHost('operationComplete', { operation: 'abort' });
     await tick();
     expect(container.querySelector('.conflict-banner:not([inert])')).toBeNull();
   });
 
   it('an unrelated operationComplete (a copied hash) keeps the conflict banner', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitFor(() => expect(container.querySelector('.conflict-banner')).not.toBeNull());
-    postMsg('operationComplete', { operation: 'copied' });
+    postFromHost('operationComplete', { operation: 'copied' });
     await tick();
     // An outroing banner stays in the DOM, marked inert, until its slide ends.
     expect(container.querySelector('.conflict-banner:not([inert])')).not.toBeNull();
@@ -595,7 +586,7 @@ describe('App — conflict banner', () => {
 describe('App — rebase pause banner', () => {
   it('continue button posts continueOperation', async () => {
     const { container } = render(App);
-    postMsg('operationPaused', { operation: 'rebase' });
+    postFromHost('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
@@ -607,7 +598,7 @@ describe('App — rebase pause banner', () => {
 
   it('abort keeps the pause banner busy until the extension reports the outcome', async () => {
     const { container } = render(App);
-    postMsg('operationPaused', { operation: 'rebase' });
+    postFromHost('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
     await fireEvent.click(btns[1]); // abort
@@ -618,7 +609,7 @@ describe('App — rebase pause banner', () => {
 
   it('abort button posts abortOperation', async () => {
     const { container } = render(App);
-    postMsg('operationPaused', { operation: 'rebase' });
+    postFromHost('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
@@ -632,7 +623,7 @@ describe('App — rebase pause banner', () => {
 describe('App — error bar', () => {
   it('dismiss button clears uiStore.errorMessage', async () => {
     const { container } = render(App);
-    postMsg('error', { message: 'boom' });
+    postFromHost('error', { message: 'boom' });
     await waitUntil(() => container.querySelector('.error-bar'));
     expect(uiStore.errorMessage).toBe('boom');
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.error-dismiss')!);
@@ -737,7 +728,7 @@ describe('App — reflog Show in Graph', () => {
 
   it('hidden commit (#95): asks the extension to unhide it instead of pinning, then selects it', async () => {
     const { container } = render(App);
-    postMsg('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
+    postFromHost('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
     uiStore.viewMode = 'log';
     await waitFor(() => expect(container.querySelector('.log-container')).not.toBeNull());
     deliverReflog('bbbbbbb2');
@@ -751,14 +742,14 @@ describe('App — reflog Show in Graph', () => {
       m => (m.data as { type?: string }).type === 'revealCommitInGraph'
     )).toBe(false);
 
-    postMsg('logData', { commits: [commitRow('aaaaaaa1'), commitRow('bbbbbbb2')], hasMore: false, currentLimit: 100 });
+    postFromHost('logData', { commits: [commitRow('aaaaaaa1'), commitRow('bbbbbbb2')], hasMore: false, currentLimit: 100 });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('bbbbbbb2'));
   });
 
   it('jump to HEAD while HEAD is folded (#95) unhides it first', async () => {
     const { container } = render(App);
     branchStore.head = { detached: false, hash: 'bbbbbbb2' };
-    postMsg('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
+    postFromHost('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
     const btn = await waitFor(() => {
       const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
       expect(b).not.toBeNull();
@@ -774,7 +765,7 @@ describe('App — reflog Show in Graph', () => {
     const { container } = render(App);
     const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head' as const, name: 'main' }] };
     branchStore.head = { detached: false, hash: 'aaaaaaa1' };
-    postMsg('logData', { commits: [head], hasMore: false, currentLimit: 100 });
+    postFromHost('logData', { commits: [head], hasMore: false, currentLimit: 100 });
     const btn = await waitFor(() => {
       const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
       expect(b!.disabled).toBe(false);
@@ -787,7 +778,7 @@ describe('App — reflog Show in Graph', () => {
 
   it('logData with pinnedHash stores the pin, selects the commit, and shows the banner', async () => {
     const { container } = render(App);
-    postMsg('logData', {
+    postFromHost('logData', {
       commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100,
       pinnedHash: 'aaaaaaa1',
     });
@@ -801,17 +792,17 @@ describe('App — reflog Show in Graph', () => {
 
   it('a later logData without pinnedHash clears the pin', async () => {
     render(App);
-    postMsg('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
+    postFromHost('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
     await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
-    postMsg('logData', { commits: [], hasMore: false });
+    postFromHost('logData', { commits: [], hasMore: false });
     await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
   });
 
   it('a fullRefresh also clears the pin (refreshAll restores the normal graph)', async () => {
     render(App);
-    postMsg('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
+    postFromHost('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
     await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
-    postMsg('fullRefresh', {
+    postFromHost('fullRefresh', {
       logData: { commits: [], hasMore: false, currentLimit: 50 },
       branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } },
     });
@@ -820,7 +811,7 @@ describe('App — reflog Show in Graph', () => {
 
   it('Clear dismisses the banner and posts getLog to restore the normal graph', async () => {
     const { container } = render(App);
-    postMsg('logData', {
+    postFromHost('logData', {
       commits: [], hasMore: false, currentLimit: 100, pinnedHash: 'aaaaaaa1',
     });
     await waitFor(() => expect(container.querySelector('.pinned-banner')).not.toBeNull());
@@ -840,7 +831,7 @@ describe('App — reflog Show in Graph', () => {
 describe('App — fullRefresh and tagDetails', () => {
   it('fullRefresh seeds both branch and log stores in one shot', async () => {
     render(App);
-    postMsg('fullRefresh', {
+    postFromHost('fullRefresh', {
       logData: { commits: [], hasMore: false, currentLimit: 50, remoteFilter: ['origin'], branches: ['main'] },
       branchData: {
         branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }],
@@ -855,7 +846,7 @@ describe('App — fullRefresh and tagDetails', () => {
 
   it('tagDetailsData opens TagDetailsModal with payload', async () => {
     const { container } = render(App);
-    postMsg('tagDetailsData', {
+    postFromHost('tagDetailsData', {
       name: 'v1.0',
       hash: 'h',
       message: 'release notes',
@@ -868,7 +859,7 @@ describe('App — fullRefresh and tagDetails', () => {
 
   it('flowStatus stores the flow config so FlowFinish can use it', async () => {
     render(App);
-    postMsg('flowStatus', {
+    postFromHost('flowStatus', {
       installed: true, initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
@@ -887,11 +878,11 @@ describe('App — fullRefresh and tagDetails', () => {
 describe('App — operationComplete branches', () => {
   it('bisectReset clears the bisect banner', async () => {
     const { container } = render(App);
-    postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
+    postFromHost('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
     await waitFor(() => {
       expect(container.querySelector('.search-input')).toBeNull();
     });
-    postMsg('operationComplete', { operation: 'bisectReset' });
+    postFromHost('operationComplete', { operation: 'bisectReset' });
     await waitFor(() => {
       // SearchBar re-appears once the bisect is gone
       expect(container.querySelector('.search-input')).not.toBeNull();
@@ -901,7 +892,7 @@ describe('App — operationComplete branches', () => {
   it('copied operation posts a showNotification message', async () => {
     render(App);
     globalThis.__postedMessages = [];
-    postMsg('operationComplete', { operation: 'copied' });
+    postFromHost('operationComplete', { operation: 'copied' });
     await waitFor(() => {
       expect(globalThis.__postedMessages.some(
         (m) => (m.data as { type?: string }).type === 'showNotification'
@@ -913,14 +904,14 @@ describe('App — operationComplete branches', () => {
 describe('App — showModal: remaining branches', () => {
   it('deleteTag', async () => {
     render(App);
-    postMsg('showModal', { modal: 'deleteTag', tagName: 'v1' });
+    postFromHost('showModal', { modal: 'deleteTag', tagName: 'v1' });
     await waitFor(() => expect(modalStore.deleteTag.show).toBe(true));
     expect(modalStore.deleteTag.name).toBe('v1');
   });
 
   it('stashPop opens stashApply with drop=true', async () => {
     render(App);
-    postMsg('showModal', { modal: 'stashPop', index: 2, message: 'wip' });
+    postFromHost('showModal', { modal: 'stashPop', index: 2, message: 'wip' });
     await waitFor(() => expect(modalStore.stashApply.show).toBe(true));
     expect(modalStore.stashApply.drop).toBe(true);
     expect(modalStore.stashApply.index).toBe(2);
@@ -928,7 +919,7 @@ describe('App — showModal: remaining branches', () => {
 
   it('stashDrop opens its dedicated modal', async () => {
     const { container } = render(App);
-    postMsg('showModal', { modal: 'stashDrop', index: 1, message: 'WIP debug' });
+    postFromHost('showModal', { modal: 'stashDrop', index: 1, message: 'WIP debug' });
     await waitFor(() => {
       expect(container.textContent ?? '').toContain('WIP debug');
     });
@@ -936,33 +927,33 @@ describe('App — showModal: remaining branches', () => {
 
   it('renameBranch', async () => {
     render(App);
-    postMsg('showModal', { modal: 'renameBranch', branchName: 'old' });
+    postFromHost('showModal', { modal: 'renameBranch', branchName: 'old' });
     await waitFor(() => expect(modalStore.renameBranch.show).toBe(true));
     expect(modalStore.renameBranch.oldName).toBe('old');
   });
 
   it('createTag with HEAD startpoint', async () => {
     render(App);
-    postMsg('showModal', { modal: 'createTag' });
+    postFromHost('showModal', { modal: 'createTag' });
     await waitFor(() => expect(modalStore.createTag.show).toBe(true));
     expect(modalStore.createTag.ref).toBe('HEAD');
   });
 
   it('stashSave', async () => {
     render(App);
-    postMsg('showModal', { modal: 'stashSave' });
+    postFromHost('showModal', { modal: 'stashSave' });
     await waitFor(() => expect(modalStore.stashSave.show).toBe(true));
   });
 
   it('checkoutRemote', async () => {
     render(App);
-    postMsg('showModal', { modal: 'checkoutRemote', remoteName: 'origin/feat', localName: 'feat' });
+    postFromHost('showModal', { modal: 'checkoutRemote', remoteName: 'origin/feat', localName: 'feat' });
     await waitFor(() => expect(modalStore.checkoutRemote.show).toBe(true));
   });
 
   it('deleteRemoteTag opens the local-state modal', async () => {
     const { container } = render(App);
-    postMsg('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
+    postFromHost('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
     await waitFor(() => {
       expect(container.textContent ?? '').toContain('v9');
     });
@@ -970,19 +961,19 @@ describe('App — showModal: remaining branches', () => {
 
   it('deleteRemoteBranch', async () => {
     render(App);
-    postMsg('showModal', { modal: 'deleteRemoteBranch', remote: 'origin', name: 'feat' });
+    postFromHost('showModal', { modal: 'deleteRemoteBranch', remote: 'origin', name: 'feat' });
     await waitFor(() => expect(modalStore.deleteRemoteBranch.show).toBe(true));
   });
 
   it('removeWorktree', async () => {
     render(App);
-    postMsg('showModal', { modal: 'removeWorktree', path: '/wt', branch: 'feat' });
+    postFromHost('showModal', { modal: 'removeWorktree', path: '/wt', branch: 'feat' });
     await waitFor(() => expect(modalStore.removeWorktree.show).toBe(true));
   });
 
   it('addWorktree opens the local-state modal', async () => {
     const { container } = render(App);
-    postMsg('showModal', { modal: 'addWorktree', defaultPath: '/wt/new' });
+    postFromHost('showModal', { modal: 'addWorktree', defaultPath: '/wt/new' });
     await waitFor(() => {
       expect(container.querySelector('input')).not.toBeNull();
     });
@@ -990,7 +981,7 @@ describe('App — showModal: remaining branches', () => {
 
   it('fetch via showModal opens the fetch modal', async () => {
     render(App);
-    postMsg('showModal', { modal: 'fetch' });
+    postFromHost('showModal', { modal: 'fetch' });
     await waitFor(() => expect(modalStore.fetch.show).toBe(true));
   });
 
@@ -1000,7 +991,7 @@ describe('App — showModal: remaining branches', () => {
     ];
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     render(App);
-    postMsg('showModal', { modal: 'pull' });
+    postFromHost('showModal', { modal: 'pull' });
     await waitFor(() => expect(modalStore.pull.show).toBe(true));
   });
 
@@ -1010,7 +1001,7 @@ describe('App — showModal: remaining branches', () => {
     ];
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     render(App);
-    postMsg('showModal', { modal: 'push' });
+    postFromHost('showModal', { modal: 'push' });
     await waitFor(() => expect(modalStore.push.show).toBe(true));
   });
 });
@@ -1286,7 +1277,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('FlowStartModal — onStart posts flowAction with action=start', async () => {
     render(App);
     // FlowStart requires flowConfig — seed via flowStatus message
-    postMsg('flowStatus', {
+    postFromHost('flowStatus', {
       installed: true, initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
@@ -1310,7 +1301,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('FlowFinishModal — onFinish strips prefix and posts flowAction with action=finish', async () => {
     render(App);
-    postMsg('flowStatus', {
+    postFromHost('flowStatus', {
       installed: true, initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
@@ -1345,7 +1336,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('AbortConfirmModal — onConfirm posts abortOperation and clears conflict', async () => {
     const { container } = render(App);
-    postMsg('conflictData', {
+    postFromHost('conflictData', {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
@@ -1362,7 +1353,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('TagDetailsModal — onClose closes the modal (clears tagDetails)', async () => {
     const { container } = render(App);
-    postMsg('tagDetailsData', { name: 'v1.0', hash: 'h', message: 'notes', isAnnotated: true });
+    postFromHost('tagDetailsData', { name: 'v1.0', hash: 'h', message: 'notes', isAnnotated: true });
     await waitUntil(() => container.textContent?.includes('v1.0'));
     // Modal close button (X in header) or the Close text button inside form-actions
     const closeBtn = document.querySelector<HTMLButtonElement>('.modal .form-actions button')!;
@@ -1374,7 +1365,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('DeleteRemoteTagModal — onDelete posts deleteRemoteTag', async () => {
     render(App);
-    postMsg('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
+    postFromHost('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
     await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
@@ -1390,7 +1381,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
     ];
     render(App);
-    postMsg('showModal', { modal: 'addWorktree', defaultPath: '/wt' });
+    postFromHost('showModal', { modal: 'addWorktree', defaultPath: '/wt' });
     await waitUntil(() => document.querySelector('.modal button.primary'));
     await fireEvent.input(document.querySelector<HTMLInputElement>('.modal #wt-location')!, { target: { value: '/wt/feat-x' } });
     const primary = document.querySelector<HTMLButtonElement>('.modal button.primary')!;
@@ -1425,7 +1416,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('StashDropModal — onDrop posts stashDrop', async () => {
     render(App);
-    postMsg('showModal', { modal: 'stashDrop', index: 1, message: 'wip' });
+    postFromHost('showModal', { modal: 'stashDrop', index: 1, message: 'wip' });
     await waitUntil(() => document.querySelector('.modal .danger-btn'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
@@ -1436,7 +1427,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('BisectBanner — onReset posts bisectReset', async () => {
     render(App);
-    postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
+    postFromHost('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
     const reset = await waitUntil(() => document.querySelector<HTMLButtonElement>('.bisect-banner .bisect-reset'));
     globalThis.__postedMessages = [];
     await fireEvent.click(reset);
@@ -1661,7 +1652,7 @@ describe('App — modal cancel/close callbacks', () => {
 
   it('FlowStart modal X closes without posting', async () => {
     render(App);
-    postMsg('flowStatus', {
+    postFromHost('flowStatus', {
       installed: true, initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
@@ -1678,7 +1669,7 @@ describe('App — modal cancel/close callbacks', () => {
 
   it('FlowFinish modal X closes without posting', async () => {
     render(App);
-    postMsg('flowStatus', {
+    postFromHost('flowStatus', {
       installed: true, initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
@@ -1695,7 +1686,7 @@ describe('App — modal cancel/close callbacks', () => {
 
   it('AbortConfirm modal X closes the modal without posting abortOperation', async () => {
     const { container } = render(App);
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .banner-btn.danger')!);
     await waitUntil(() => document.querySelector('.modal'));
@@ -1718,7 +1709,7 @@ describe('App — filter change handlers', () => {
 
   it('selecting a branch in the branch filter posts getLog with that branch', async () => {
     const { container } = render(App);
-    postMsg('branchData', {
+    postFromHost('branchData', {
       branches: [
         { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h1' },
         { name: 'feature', current: false, ahead: 0, behind: 0, hash: 'h2' },
@@ -1738,7 +1729,7 @@ describe('App — filter change handlers', () => {
 
   it('selecting a remote in the source filter posts getLog with that remoteFilter', async () => {
     const { container } = render(App);
-    postMsg('branchData', {
+    postFromHost('branchData', {
       branches: [],
       tags: [],
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
@@ -1756,7 +1747,7 @@ describe('App — filter change handlers', () => {
 
   it('applying a remote filter cross-filters out local branches from the branch filter', async () => {
     const { container } = render(App);
-    postMsg('branchData', {
+    postFromHost('branchData', {
       branches: [{ name: 'feature', current: false, ahead: 0, behind: 0, hash: 'h1' }],
       tags: [],
       remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
@@ -1818,7 +1809,7 @@ describe('App — visibility-driven conflict refresh', () => {
   it('re-requests conflict status when the webview regains focus during a conflict', async () => {
     render(App);
     // A conflict is in progress.
-    postMsg('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitUntil(() => document.querySelector('.conflict-banner'));
     globalThis.__postedMessages = [];
     // Regaining focus (document not hidden) should trigger a refreshConflicts.
@@ -1851,7 +1842,7 @@ describe('App — search result highlighting', () => {
 
   it('highlights matched rows and navigates to the first match on search', async () => {
     const { container } = render(App);
-    postMsg('logData', {
+    postFromHost('logData', {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
       paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
@@ -1884,7 +1875,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     uiStore.viewMode = 'stats';
     globalThis.__postedMessages = [];
 
-    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
 
     await waitFor(() => {
       expect(uiStore.viewMode).toBe('graph');
@@ -1901,7 +1892,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     commitStore.commits = [row('aaaaaaa1')] as never;
     uiStore.selectCommit('aaaaaaa1');
 
-    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
 
     await waitFor(() => expect(uiStore.detailsTabRequest).toEqual({ hash: 'aaaaaaa1', tab: 'changes' }));
     expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
@@ -1911,25 +1902,25 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     render(App);
     globalThis.__postedMessages = [];
 
-    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
     await new Promise(r => setTimeout(r, 10));
     expect(globalThis.__postedMessages.some(
       m => (m.data as { type?: string }).type === 'revealCommitInGraph'
     )).toBe(false);
 
-    postMsg('logData', { commits: [row('aaaaaaa1')], hasMore: false, currentLimit: 100 });
+    postFromHost('logData', { commits: [row('aaaaaaa1')], hasMore: false, currentLimit: 100 });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
   });
 
   it('marks the revealed row only as selected, not with the search highlight', async () => {
     const { container } = render(App);
-    postMsg('logData', {
+    postFromHost('logData', {
       commits: [row('aaaaaaa1'), row('bbbbbbb2')],
       paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
 
-    postMsg('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
+    postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
     expect(container.querySelector('.commit-row.search-current')).toBeNull();
 
@@ -1941,7 +1932,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
 
   it('does not leave a search highlight after a pinned reveal', async () => {
     const { container } = render(App);
-    postMsg('logData', {
+    postFromHost('logData', {
       commits: [row('aaaaaaa1')],
       paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
       pinnedHash: 'aaaaaaa1',
@@ -1957,7 +1948,7 @@ describe('App — setFileIconTheme', () => {
     const { fileIconStore } = await import('../lib/stores/fileIcons.svelte');
     render(App);
     const theme = { iconUris: { file: 'u/file.svg' }, file: 'file', languageByFileName: {}, languageByExtension: {} };
-    postMsg('setFileIconTheme', { theme, kind: 'light' });
+    postFromHost('setFileIconTheme', { theme, kind: 'light' });
     await waitFor(() => expect(fileIconStore.theme).toEqual(theme));
     expect(fileIconStore.kind).toBe('light');
   });
@@ -1966,7 +1957,7 @@ describe('App — setFileIconTheme', () => {
 describe('App — setTreeSettings', () => {
   it('stores the tree indent and guide mode', async () => {
     render(App);
-    postMsg('setTreeSettings', { indent: 14, renderIndentGuides: 'always' });
+    postFromHost('setTreeSettings', { indent: 14, renderIndentGuides: 'always' });
     await waitFor(() => expect(uiStore.treeIndent).toBe(14));
     expect(uiStore.treeIndentGuides).toBe('always');
   });
@@ -1983,7 +1974,7 @@ describe('App — following HEAD after a rebase or reset', () => {
   }
   const branchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } };
   function refresh(commits: Commit[], revealHead?: boolean) {
-    postMsg('fullRefresh', {
+    postFromHost('fullRefresh', {
       logData: { commits, hasMore: false, currentLimit: 50 },
       branchData,
       ...(revealHead ? { revealHead } : {}),

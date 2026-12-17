@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { requestDirtyState, watchDirtyState } from '../dirty-check';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 // Helper: dispatch the `dirtyState` reply the extension would post back.
+// Untyped on purpose: one test sends a non-boolean `dirty`.
 function reply(requestId: string, dirty: unknown) {
   window.dispatchEvent(
     new MessageEvent('message', { data: { type: 'dirtyState', payload: { requestId, dirty } } }),
@@ -50,7 +52,7 @@ describe('requestDirtyState', () => {
   it('ignores messages of an unrelated type', async () => {
     const promise = requestDirtyState();
     const id = lastRequestId();
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'somethingElse' } }));
+    postFromHost('repoChanged', { what: 'repo' });
     reply(id, true);
     await expect(promise).resolves.toBe(true);
   });

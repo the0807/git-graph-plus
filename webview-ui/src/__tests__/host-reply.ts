@@ -1,10 +1,31 @@
-// Answer a request the component under test posted through requestFromHost:
-// the reply carries the request's requestId, as the extension host's does.
+// Messages as the extension host sends them, typed against the protocol so a
+// test payload can't miss a field the webview relies on (a branchData without
+// its head once threw in the Toolbar after the tests had passed).
+import type { ExtensionMessage, WebviewMessage } from '../lib/vscode-api';
+
+type HostType = ExtensionMessage['type'];
+
+/** The payload of host message `T`, or undefined for one that has none. */
+export type HostPayload<T extends HostType> =
+  Extract<ExtensionMessage, { type: T }> extends { payload: infer P } ? P : undefined;
+
+/** Deliver message `type` to the webview, as the host's postMessage does. */
+export function postFromHost<T extends HostType>(
+  type: T,
+  ...payload: HostPayload<T> extends undefined ? [] : [HostPayload<T>]
+): void {
+  window.dispatchEvent(new MessageEvent('message', { data: { type, payload: payload[0] } }));
+}
 
 type Posted = { type?: string; payload?: { requestId?: string } };
 
+/** A reply's payload without the requestId, which replyToLatest fills in. */
+type ReplyPayload<T extends HostType> = Omit<HostPayload<T> & object, 'requestId'>;
+
+// Answer a request the component under test posted through requestFromHost:
+// the reply carries the request's requestId, as the extension host's does.
 /** Reply to the latest `requestType` message with a `replyType` message. */
-export function replyToLatest(requestType: string, replyType: string, payload: Record<string, unknown>): void {
+export function replyToLatest<T extends HostType>(requestType: WebviewMessage['type'], replyType: T, payload: ReplyPayload<T>): void {
   const request = [...globalThis.__postedMessages]
     .reverse()
     .map(m => m.data as Posted)

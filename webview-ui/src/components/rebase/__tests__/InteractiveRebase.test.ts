@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { replyToLatest, settle } from '../../../__tests__/host-reply';
+import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
@@ -33,7 +33,7 @@ async function answerDirty(dirty: boolean) {
     .map(m => m.data as { type?: string; payload?: { requestId?: string } })
     .filter(m => m.type === 'checkDirty');
   for (const r of reqs) {
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'dirtyState', payload: { requestId: r.payload!.requestId, dirty } } }));
+    postFromHost('dirtyState', { requestId: r.payload!.requestId, dirty });
   }
   // Let the replies travel through requestDirtyState's promise chain.
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -783,7 +783,7 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
     await fireEvent.click(checkbox(container)!);
     expect(startBtn(container).disabled).toBe(true);
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'logData', payload: {} } }));
+    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
     await answerDirty(false);
     expect(checkbox(container)).toBeNull();
     expect(warning(container)).toBeNull();
@@ -794,7 +794,7 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
     const { container } = await setup(true);
     await fireEvent.click(checkbox(container)!);
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'fullRefresh', payload: {} } }));
+    postFromHost('fullRefresh', { logData: { commits: [], hasMore: false, currentLimit: 100 }, branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } } });
     await answerDirty(false);
     expect(warning(container)).toBeNull();
     expect(startBtn(container).disabled).toBe(false);

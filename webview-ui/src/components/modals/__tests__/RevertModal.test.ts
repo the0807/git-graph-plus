@@ -4,6 +4,7 @@ import RevertModal from '../RevertModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 const baseProps = {
   commit: { hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1', subject: '' },
@@ -88,9 +89,7 @@ describe('RevertModal — conflict prediction', () => {
   it('renders the success state when prediction reports no conflict', async () => {
     const { container } = render(RevertModal, baseProps);
     const requestId = (globalThis.__postedMessages.at(-1)!.data as { payload: { requestId: string } }).payload.requestId;
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: false, files: [], requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: false, files: [], requestId });
     await waitFor(() => {
       expect(container.querySelector('.modal-status.is-success')).not.toBeNull();
     });
@@ -99,9 +98,7 @@ describe('RevertModal — conflict prediction', () => {
   it('renders the warning state when prediction reports conflicts', async () => {
     const { container } = render(RevertModal, baseProps);
     const requestId = (globalThis.__postedMessages.at(-1)!.data as { payload: { requestId: string } }).payload.requestId;
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['a.ts', 'b.ts'], requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['a.ts', 'b.ts'], requestId });
     await waitFor(() => {
       expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
     });
@@ -109,9 +106,7 @@ describe('RevertModal — conflict prediction', () => {
 
   it('ignores messages with a mismatching requestId', async () => {
     const { container } = render(RevertModal, baseProps);
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['x'], requestId: 'unrelated' } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['x'], requestId: 'unrelated' });
     // Still spinning
     expect(container.querySelector('.spinner')).not.toBeNull();
   });

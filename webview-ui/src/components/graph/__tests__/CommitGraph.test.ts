@@ -11,6 +11,7 @@ import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit, CommitGraphData } from '../../../lib/types';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 function makeCommit(hash: string, subject: string, parents: string[] = []): Commit {
   return {
@@ -468,7 +469,7 @@ describe('CommitGraph smoke', () => {
     const textarea = document.querySelector<HTMLTextAreaElement>('#amend-fixup-message')!;
     expect(textarea.value).toBe('first\n\nOriginal body');
     await fireEvent.input(textarea, { target: { value: 'Better first' } });
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'uncommittedDiffData', payload: { staged: [], unstaged: [] } } }));
+    postFromHost('uncommittedDiffData', { staged: [], unstaged: [] });
     await tick();
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
@@ -1089,7 +1090,7 @@ describe('Checkout Commit context menu (#75)', () => {
       .map(m => m.data as { type?: string; payload?: { requestId?: string } })
       .filter(m => m.type === 'checkDirty');
     for (const r of req) {
-      window.dispatchEvent(new MessageEvent('message', { data: { type: 'dirtyState', payload: { requestId: r.payload!.requestId, dirty } } }));
+      postFromHost('dirtyState', { requestId: r.payload!.requestId, dirty });
     }
     await tick();
     await tick();

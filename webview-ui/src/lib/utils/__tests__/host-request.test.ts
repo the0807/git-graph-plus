@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { requestFromHost, HostRequestTimeout, onHostMessage } from '../host-request';
 
+// Untyped on purpose: these tests check the request matching itself, with
+// partial and foreign replies the protocol types would reject.
 function reply(type: string, payload: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
 }

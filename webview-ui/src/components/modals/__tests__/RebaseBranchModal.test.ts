@@ -5,6 +5,7 @@ import RebaseBranchModal from '../RebaseBranchModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
@@ -40,9 +41,7 @@ describe('RebaseBranchModal', () => {
       (m.data as { type: string }).type === 'predictConflicts',
     )!.data as { payload: { requestId: string } }).payload.requestId;
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: false, files: [], requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: false, files: [], requestId });
     await tick();
 
     expect(container.querySelector('.modal-status.is-success')).not.toBeNull();

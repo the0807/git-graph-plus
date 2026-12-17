@@ -1,13 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import ImageDiff from '../ImageDiff.svelte';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 interface ImagePayload { ref: string; path: string; base64: string; mimeType: string; }
 
 function deliverImage(p: ImagePayload) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'imageData', payload: p },
-  }));
+  postFromHost('imageData', p);
 }
 
 beforeEach(() => {
@@ -73,7 +72,7 @@ describe('ImageDiff — image rendering', () => {
 
   it('with one side missing (an added image), only side by side is offered', async () => {
     const { container } = render(ImageDiff, sides());
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'imageData', payload: { ref: 'r1', path: 'x.png', base64: null, mimeType: 'image/png' } } }));
+    postFromHost('imageData', { ref: 'r1', path: 'x.png', base64: '', mimeType: 'image/png' });
     deliverImage({ ref: 'r2', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
     await waitFor(() => expect(container.querySelector('.no-image')?.textContent).toBe('No image'));
     const buttons = container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button');

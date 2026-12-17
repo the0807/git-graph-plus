@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import CommitRangeList from '../CommitRangeList.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { CommitRange } from '../../../lib/types';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); });
 
@@ -17,7 +18,7 @@ async function reply(requestId: string, subjects: string[], total = subjects.len
   const commits = subjects.map((subject, i) => ({
     hash: `${i}`.repeat(8), abbreviatedHash: `${i}`.repeat(7), subject, body: '', parents: ['p'], refs: [], author: who, committer: who,
   }));
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'commitRangeData', payload: { requestId, commits, total, failed } } }));
+  postFromHost('commitRangeData', { requestId, commits, total, failed });
   await tick();
 }
 

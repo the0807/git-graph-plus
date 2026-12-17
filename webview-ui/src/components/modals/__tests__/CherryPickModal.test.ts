@@ -6,6 +6,7 @@ import CherryPickModal from '../CherryPickModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 const ONE = [{ hash: 'abc1234def', abbreviatedHash: 'abc1234', subject: 'Fix login redirect' }];
 const TWO = [
@@ -44,12 +45,10 @@ describe('CherryPickModal', () => {
       commits: ONE, branch: 'main',
       onClose: vi.fn(), onCherryPick: vi.fn(),
     });
-    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
+    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
     const requestId = posted.find(p => p.type === 'predictCherryPickConflicts')!.payload!.requestId;
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['a.ts', 'b.ts'], requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['a.ts', 'b.ts'], requestId });
     await tick();
 
     expect(container.querySelector('.spinner')).toBeNull();
@@ -62,9 +61,7 @@ describe('CherryPickModal', () => {
       onClose: vi.fn(), onCherryPick: vi.fn(),
     });
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['x'], requestId: 'stale-id' } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['x'], requestId: 'stale-id' });
     await tick();
     // Spinner should still be visible because the response was rejected.
     expect(container.querySelector('.spinner')).not.toBeNull();
@@ -97,9 +94,7 @@ describe('CherryPickModal', () => {
     });
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
     const requestId = posted.find(p => p.type === 'predictCherryPickConflicts')!.payload!.requestId;
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: false, files: [], unknown: true, requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: false, files: [], unknown: true, requestId });
     await tick();
     await tick();
     expect(container.querySelector('.modal-status.is-success')).toBeNull();

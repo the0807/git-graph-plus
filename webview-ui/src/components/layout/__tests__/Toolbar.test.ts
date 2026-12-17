@@ -7,6 +7,7 @@ import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 // Toolbar buttons are located by their codicon (or wrapper) instead of by
 // position, so reordering the toolbar doesn't break these tests.
@@ -154,7 +155,7 @@ describe('Toolbar — refresh', () => {
   it('logData message clears operating=refresh', async () => {
     uiStore.operating = 'refresh';
     render(Toolbar);
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'logData' } }));
+    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
     await waitFor(() => {
       expect(uiStore.operating).toBeNull();
     });
@@ -163,7 +164,7 @@ describe('Toolbar — refresh', () => {
   it('the fetch\'s own operationComplete clears its operating state', async () => {
     uiStore.operating = 'fetch';
     render(Toolbar);
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'operationComplete', payload: { operation: 'fetch' } } }));
+    postFromHost('operationComplete', { operation: 'fetch' });
     await waitFor(() => {
       expect(uiStore.operating).toBeNull();
     });
@@ -172,7 +173,7 @@ describe('Toolbar — refresh', () => {
   it('a refresh superseded by a watcher refresh ends with its fullRefresh', async () => {
     uiStore.operating = 'refresh';
     render(Toolbar);
-    window.dispatchEvent(new MessageEvent('message', { data: { type: 'fullRefresh', payload: {} } }));
+    postFromHost('fullRefresh', { logData: { commits: [], hasMore: false, currentLimit: 100 }, branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } } });
     await waitFor(() => {
       expect(uiStore.operating).toBeNull();
     });
@@ -465,9 +466,7 @@ describe('Toolbar — flow dropdown', () => {
   it('flow not initialized renders an "Initialize" button', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'flowStatus', payload: { installed: true, initialized: false } },
-    }));
+    postFromHost('flowStatus', { installed: true, initialized: false, config: null });
     await waitFor(() => {
       expect(container.querySelector('.flow-dropdown')?.textContent?.toLowerCase()).toContain('initialize');
     });
@@ -476,12 +475,8 @@ describe('Toolbar — flow dropdown', () => {
   it('flow initialized renders feature/release/hotfix start buttons', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'flowStatus', payload: { installed: true, initialized: true } },
-    }));
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'flowBranches', payload: { features: [], releases: [], hotfixes: [] } },
-    }));
+    postFromHost('flowStatus', { installed: true, initialized: true, config: null });
+    postFromHost('flowBranches', { features: [], releases: [], hotfixes: [] });
     await waitFor(() => {
       const text = container.querySelector('.flow-dropdown')?.textContent ?? '';
       expect(text.toLowerCase()).toMatch(/feature|release|hotfix/);
@@ -491,9 +486,7 @@ describe('Toolbar — flow dropdown', () => {
   it('reopening shows loading until the new answers come, not the last open\'s Flow state', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'flowStatus', payload: { installed: true, initialized: true } },
-    }));
+    postFromHost('flowStatus', { installed: true, initialized: true, config: null });
     await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
     await fireEvent.click(getFlow(container)); // close
     await fireEvent.click(getFlow(container)); // reopen, e.g. after switching repositories
@@ -527,9 +520,7 @@ describe('Toolbar — repo dropdown outside click and flow buttons', () => {
     const openFlowInit = vi.spyOn(modalStore, 'openFlowInit');
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'flowStatus', payload: { installed: true, initialized: false } },
-    }));
+    postFromHost('flowStatus', { installed: true, initialized: false, config: null });
     await waitFor(() => {
       const init = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item'))
         .find(b => /initialize/i.test(b.textContent ?? ''));
@@ -547,12 +538,8 @@ describe('Toolbar — repo dropdown outside click and flow buttons', () => {
 
     async function clickItem(matcher: (text: string) => boolean) {
       await fireEvent.click(getFlow(container)); // open dropdown
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'flowStatus', payload: { installed: true, initialized: true } },
-      }));
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'flowBranches', payload: { features: [], releases: [], hotfixes: [] } },
-      }));
+      postFromHost('flowStatus', { installed: true, initialized: true, config: null });
+      postFromHost('flowBranches', { features: [], releases: [], hotfixes: [] });
       await waitFor(() => {
         expect(container.querySelectorAll('.flow-dropdown-item').length).toBeGreaterThan(0);
       });
@@ -576,16 +563,12 @@ describe('Toolbar — repo dropdown outside click and flow buttons', () => {
 
     async function clickBranchItem(branchName: string) {
       await fireEvent.click(getFlow(container));
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'flowStatus', payload: { installed: true, initialized: true } },
-      }));
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'flowBranches', payload: {
+      postFromHost('flowStatus', { installed: true, initialized: true, config: null });
+      postFromHost('flowBranches', {
           features: ['feature/login'],
           releases: ['release/1.0'],
           hotfixes: ['hotfix/2.1'],
-        } },
-      }));
+        });
       await waitFor(() => {
         expect(container.querySelector('.flow-dropdown')?.textContent ?? '').toContain(branchName);
       });

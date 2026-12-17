@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { watchStagedCount } from '../staged-count';
+import { postFromHost } from '../../../__tests__/host-reply';
 
-function send(type: string, payload?: unknown) {
-  window.dispatchEvent(new MessageEvent('message', { data: { type, payload } }));
-}
+const file = (path: string) => ({ path, status: 'M' });
+
 
 function postedTypes(): string[] {
   return globalThis.__postedMessages.map(m => (m.data as { type: string }).type);
@@ -15,7 +15,7 @@ describe('watchStagedCount', () => {
     const before = postedTypes().length;
     const stop = watchStagedCount(n => counts.push(n));
     expect(postedTypes().slice(before)).toEqual(['getUncommittedDiff']);
-    send('uncommittedDiffData', { staged: [{}, {}], unstaged: [] });
+    postFromHost('uncommittedDiffData', { staged: [file('a'), file('b')], unstaged: [] });
     expect(counts).toEqual([2]);
     stop();
   });
@@ -24,10 +24,10 @@ describe('watchStagedCount', () => {
     const counts: number[] = [];
     const stop = watchStagedCount(n => counts.push(n));
     const before = postedTypes().length;
-    send('repoChanged');
+    postFromHost('repoChanged', { what: 'repo' });
     expect(postedTypes().slice(before)).toEqual(['getUncommittedDiff']);
     stop();
-    send('uncommittedDiffData', { staged: [{}] });
+    postFromHost('uncommittedDiffData', { staged: [file('a')], unstaged: [] });
     expect(counts).toEqual([]);
   });
 });

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { predictConflicts, CONFLICT_PREDICTION_TIMEOUT_MS } from '../conflict-prediction';
+import { postFromHost, type HostPayload } from '../../../__tests__/host-reply';
 
-function reply(payload: unknown) {
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'conflictPrediction', payload } }));
+function reply(payload: HostPayload<'conflictPrediction'>) {
+  postFromHost('conflictPrediction', payload);
 }
 function lastRequestId(): string {
   return (globalThis.__postedMessages.at(-1)?.data as { payload: { requestId: string } }).payload.requestId;

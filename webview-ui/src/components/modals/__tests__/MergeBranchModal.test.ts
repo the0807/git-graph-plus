@@ -5,6 +5,7 @@ import MergeBranchModal from '../MergeBranchModal.svelte';
 import { i18n, t } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
+import { postFromHost, replyToLatest } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
@@ -112,9 +113,7 @@ describe('MergeBranchModal', () => {
       (m.data as { type: string }).type === 'predictConflicts',
     )!.data as { payload: { requestId: string } }).payload.requestId;
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['a.ts'], requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['a.ts'], requestId });
     await tick();
 
     expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
@@ -138,9 +137,7 @@ describe('MergeBranchModal', () => {
       (m.data as { type: string }).type === 'predictConflicts',
     )!.data as { payload: { requestId: string } }).payload.requestId;
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'conflictPrediction', payload: { hasConflict: true, files: ['src/a.ts', 'src/b.ts'], requestId } },
-    }));
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['src/a.ts', 'src/b.ts'], requestId });
     await tick();
 
     await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
@@ -150,10 +147,8 @@ describe('MergeBranchModal', () => {
 });
 
 /** Answer the latest request of `type` with `payload` (plus its requestId). */
-async function reply(requestType: string, replyType: string, payload: Record<string, unknown>) {
-  const req = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } })
-    .filter(m => m.type === requestType).at(-1)!;
-  window.dispatchEvent(new MessageEvent('message', { data: { type: replyType, payload: { requestId: req.payload.requestId, ...payload } } }));
+async function reply(...args: Parameters<typeof replyToLatest>) {
+  replyToLatest(...args);
   await tick();
 }
 

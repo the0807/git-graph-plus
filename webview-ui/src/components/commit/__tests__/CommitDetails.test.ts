@@ -10,6 +10,7 @@ import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import type { Commit, DiffData } from '../../../lib/types';
 import { waitUntil } from '../../../__tests__/wait-until';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 function commit(over: Partial<Commit> = {}): Commit {
   return {
@@ -26,27 +27,19 @@ function commit(over: Partial<Commit> = {}): Commit {
 }
 
 function deliverCommitDiff(hash: string, files: Array<{ path: string; status: string; oldPath?: string }>) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'commitDiffData', payload: { hash, files } },
-  }));
+  postFromHost('commitDiffData', { hash, files });
 }
 
 function deliverFileDiff(hash: string, file: string, diff: DiffData) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'fileDiffData', payload: { hash, file, diff } },
-  }));
+  postFromHost('fileDiffData', { hash, file, diff });
 }
 
 function deliverLfs(files: Array<{ oid: string; path: string }>, locks: Array<{ path: string; owner: string; id: string }>) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'lfsData', payload: { files, locks } },
-  }));
+  postFromHost('lfsData', { files, locks });
 }
 
 function deliverSignature(hash: string, signature: { status: 'good' | 'none' | 'unverified'; signer?: string; keyId?: string }) {
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'commitSignatureData', payload: { hash, signature } },
-  }));
+  postFromHost('commitSignatureData', { hash, signature });
 }
 
 function findTab(container: HTMLElement, name: RegExp): HTMLButtonElement {
@@ -346,10 +339,7 @@ describe('CommitDetails — empty / compare', () => {
     uiStore.compareRef2 = 'bbbb';
     const { queryByText, findByText } = render(CommitDetails); // compare mode: no commit prop
     // First comparison data arrives
-    window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'commitDiffData',
-      payload: { hash: '', files: [{ path: 'old.txt', status: 'M' }], diffs: [] },
-    }}));
+    postFromHost('commitDiffData', { hash: '', files: [{ path: 'old.txt', status: 'M' }] });
     expect(await findByText('old.txt')).toBeTruthy();
     // User switches compare target → refs change → files must clear immediately
     uiStore.compareRef1 = 'cccc';
@@ -373,10 +363,7 @@ describe('CommitDetails — empty / compare', () => {
     await waitUntil(() => container.querySelector('.file-item'));
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.file-item')!, { detail: 1 });
     globalThis.__postedMessages = [];
-    window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'fileDiffData',
-      payload: { hash: '', file: 'new.png', diff: { file: 'new.png', oldFile: 'old.png', hunks: [], isBinary: true, isImage: true }, compare: { ref1: 'aaaa', ref2 } },
-    }}));
+    postFromHost('fileDiffData', { hash: '', file: 'new.png', diff: { file: 'new.png', oldFile: 'old.png', hunks: [], isBinary: true, isImage: true }, compare: { ref1: 'aaaa', ref2 } });
     await waitFor(() => {
       const requests = globalThis.__postedMessages
         .map(m => m.data as { type?: string; payload?: unknown })
@@ -798,11 +785,9 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     vi.advanceTimersByTime(400); // triggers getCommitData (no cache)
     vi.useRealTimers();
     // Deliver commitData for the hovered hash → previewCommit gets set
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'commitData', payload: { commit: commit({
+    postFromHost('commitData', { commit: commit({
         hash: 'parent1', subject: 'parent subject', author: { name: 'Bob', email: 'b@x.com', date: '2024-01-01T00:00:00Z' },
-      }) } },
-    }));
+      }) });
     await waitFor(() => {
       expect(container.querySelector('.commit-hover-card')).not.toBeNull();
     });
@@ -837,26 +822,20 @@ describe('CommitDetails — multi-commit sections (3+ mode)', () => {
     globalThis.__postedMessages = [];
     const { findByText, getByText } = render(CommitDetails);
     const commits = [{ commit: 'c3aaaaaaaa' }, { commit: 'c1bbbbbbbb' }];
-    window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'multiCommitFilesData',
-      payload: { files: [{ path: 'a.txt', status: 'M', commits }] },
-    }}));
+    postFromHost('multiCommitFilesData', { files: [{ path: 'a.txt', status: 'M', commits }] });
     const fileEl = await findByText('a.txt');
     await fireEvent.click(fileEl.closest('button')!);
     await waitFor(() => {
       expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getMultiCommitFileSections', payload: { file: 'a.txt', commits } });
     });
-    window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'multiCommitFileSectionsData',
-      payload: {
+    postFromHost('multiCommitFileSectionsData', {
         file: 'a.txt',
         commits,
         sections: [
           { commit: 'c3aaaaaaaa', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } },
           { commit: 'c1bbbbbbbb', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } },
         ],
-      },
-    }}));
+      });
     await waitFor(() => {
       expect(getByText(/c3aaaaa/)).toBeTruthy();
       expect(getByText(/c1bbbbb/)).toBeTruthy();
@@ -867,20 +846,14 @@ describe('CommitDetails — multi-commit sections (3+ mode)', () => {
     uiStore.comparing = true;
     uiStore.selectedCommitHashes = ['c3', 'c2', 'c1'];
     const { findByText, queryByText } = render(CommitDetails);
-    window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'multiCommitFilesData',
-      payload: { files: [{ path: 'a.txt', status: 'M', commits: [{ commit: 'c3aaaaaaaa' }] }] },
-    }}));
+    postFromHost('multiCommitFilesData', { files: [{ path: 'a.txt', status: 'M', commits: [{ commit: 'c3aaaaaaaa' }] }] });
     const fileEl = await findByText('a.txt');
     await fireEvent.click(fileEl.closest('button')!);
-    window.dispatchEvent(new MessageEvent('message', { data: {
-      type: 'multiCommitFileSectionsData',
-      payload: {
+    postFromHost('multiCommitFileSectionsData', {
         file: 'a.txt',
         commits: [{ commit: 'oldsel1234' }],
         sections: [{ commit: 'oldsel1234', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } }],
-      },
-    }}));
+      });
     await new Promise(r => setTimeout(r, 20));
     expect(queryByText(/oldsel1/)).toBeNull();
   });
@@ -1216,9 +1189,7 @@ describe('CommitDetails — file context menu actions', () => {
   it('LFS unlocked file shows Lock action and posts lfsLock', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.bin', status: 'M' }]);
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'lfsData', payload: { files: [{ oid: 'o', path: 'a.bin' }], locks: [] } },
-    }));
+    postFromHost('lfsData', { files: [{ oid: 'o', path: 'a.bin' }], locks: [] });
     await openMenu(container);
     const lockItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /lock/i.test(b.textContent ?? '') && !/unlock/i.test(b.textContent ?? ''))!;
@@ -1232,12 +1203,10 @@ describe('CommitDetails — file context menu actions', () => {
   it('LFS locked file shows Unlock + Force Unlock actions', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.bin', status: 'M' }]);
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'lfsData', payload: {
+    postFromHost('lfsData', {
         files: [{ oid: 'o', path: 'a.bin' }],
         locks: [{ path: 'a.bin', owner: 'alice', id: 'L1' }],
-      } },
-    }));
+      });
     await openMenu(container);
     const unlockItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => /^unlock$/i.test(b.textContent?.trim() ?? '') || /^lfs.*unlock$/i.test(b.textContent?.trim() ?? '')

@@ -5,6 +5,7 @@ import CheckoutCommitModal from '../CheckoutCommitModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
+import { postFromHost } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
@@ -13,12 +14,10 @@ afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS
 // modal awaits this before rendering the dirty-handling radio group, so most
 // tests must drive the response explicitly.
 async function respondToDirtyCheck(dirty: boolean) {
-  const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
+  const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
   const req = posted.find(p => p.type === 'checkDirty');
   if (!req) return;
-  window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'dirtyState', payload: { requestId: req.payload!.requestId, dirty } },
-  }));
+  postFromHost('dirtyState', { requestId: req.payload!.requestId, dirty });
   // Let the reply travel through requestDirtyState's promise chain.
   await new Promise(resolve => setTimeout(resolve, 0));
 }
