@@ -282,10 +282,12 @@ export class MainPanel {
 
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 
-    // Posted now, and again on `webviewReady`: messages that arrive before the
-    // webview script has attached its listener are dropped, so on first open
-    // these could be lost and the settings ignored until changed.
-    this.postInitialSettings();
+    // The plain settings are posted now, and again on `webviewReady`:
+    // messages that arrive before the webview script has attached its
+    // listener are dropped, so on first open these could be lost. The ones
+    // that read files or git (themes, link rules) wait for `webviewReady`
+    // alone, so a panel open doesn't load them twice.
+    this.postSettings();
 
     this.panel.webview.onDidReceiveMessage(
       (message: WebviewMessage) => this.handleMessage(message),
@@ -653,14 +655,20 @@ export class MainPanel {
     }
   }
 
-  /** Every setting the webview mirrors; sent on creation and when it reports ready. */
-  postInitialSettings(): void {
+  /** The settings the webview mirrors that are read from VS Code's config alone. */
+  private postSettings(): void {
     // The html already carries the locale for the first paint; this also delivers homeDir.
     const locale = MainPanel.resolveLocale();
     this.post({ type: 'setLocale', payload: { locale, homeDir: homeDir() } });
     for (const setting of WEBVIEW_SETTINGS) this.post(setting.message());
     this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
     this.appearance.postTreeSettings();
+  }
+
+  /** Every setting the webview mirrors, the loaded themes and link rules
+   *  included; sent when the webview reports ready. */
+  postInitialSettings(): void {
+    this.postSettings();
     runInBackground(this.appearance.postFileIconTheme(), 'file icon theme load');
     runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load');
     runInBackground(this.postCommitLinkRules(), 'commit link rules');

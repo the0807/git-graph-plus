@@ -288,6 +288,15 @@ describe('MainPanel construction', () => {
   // Messages posted while the webview script is still loading are dropped, so
   // the settings sent from the constructor can be lost on first open; the
   // webview says when its listener is attached and gets them again.
+  it('loads the themes and link rules once per open, when the webview reports ready', async () => {
+    expect(postedOfType('setFileIconTheme')).toHaveLength(0);
+    expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
+    await dispatch({ type: 'webviewReady' });
+    await vi.waitFor(() => expect(postedOfType('setSyntaxTheme')).toHaveLength(1));
+    expect(postedOfType('setFileIconTheme')).toHaveLength(1);
+    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledTimes(1));
+  });
+
   it('re-sends the initial settings when the webview reports ready', async () => {
     H.panel!.webview.postMessage.mockClear();
     await dispatch({ type: 'webviewReady' });
@@ -1174,7 +1183,8 @@ describe('MainPanel refresh inputs', () => {
   });
 
   it('re-reads commit link rules after a ref change only when the git config changed', async () => {
-    // Let the panel's own first read (on creation) land before counting.
+    // Let the panel's own first read (once the webview is ready) land before counting.
+    await dispatch({ type: 'webviewReady' });
     await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
     H.git.getRemoteWebSourceUrl.mockClear();
     H.git.log.mockClear();
@@ -1186,6 +1196,7 @@ describe('MainPanel refresh inputs', () => {
   });
 
   it('reads the new repo\'s commit link rules on a repo switch', async () => {
+    await dispatch({ type: 'webviewReady' });
     H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
     await dispatch({ type: 'getRepoList', payload: { rescan: true } });
     await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
@@ -1294,7 +1305,8 @@ describe('MainPanel.revealInGraph (sidebar stash click)', () => {
 });
 
 describe('MainPanel file icon theme', () => {
-  it('posts the loaded file icon theme to the webview on open', async () => {
+  it('posts the loaded file icon theme to the webview once it is ready', async () => {
+    await dispatch({ type: 'webviewReady' });
     await vi.waitFor(() => expect(postedOfType('setFileIconTheme').length).toBeGreaterThan(0));
     const msg = postedOfType('setFileIconTheme').at(-1)!;
     expect(msg.payload!.theme).toEqual({ iconUris: { file: 'uri:file' } });
@@ -1310,7 +1322,8 @@ describe('MainPanel tree settings', () => {
 
 
 describe('MainPanel syntax highlighting data', () => {
-  it('posts the syntax theme and language maps on open', async () => {
+  it('posts the syntax theme and language maps once the webview is ready', async () => {
+    await dispatch({ type: 'webviewReady' });
     await vi.waitFor(() => expect(postedOfType('setSyntaxTheme').length).toBeGreaterThan(0));
     expect(postedOfType('setSyntaxTheme').at(-1)!.payload).toEqual({
       theme: null,
