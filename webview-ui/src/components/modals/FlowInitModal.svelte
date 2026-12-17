@@ -2,17 +2,12 @@
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { flowInitNamesError, type FlowInitNames } from '../../lib/utils/flow-init-names';
+  import ModalWarning from '../common/ModalWarning.svelte';
 
   interface Props {
     onClose: () => void;
-    onInit: (options: {
-      productionBranch: string;
-      developBranch: string;
-      featurePrefix: string;
-      releasePrefix: string;
-      hotfixPrefix: string;
-      versionTagPrefix: string;
-    }) => void;
+    onInit: (options: FlowInitNames) => void;
   }
 
   let { onClose, onInit }: Props = $props();
@@ -27,8 +22,19 @@
 
   onMount(() => { firstInput?.focus(); });
 
+  const names = $derived({
+    productionBranch: productionBranch.trim(),
+    developBranch: developBranch.trim(),
+    featurePrefix: featurePrefix.trim(),
+    releasePrefix: releasePrefix.trim(),
+    hotfixPrefix: hotfixPrefix.trim(),
+    versionTagPrefix: versionTagPrefix.trim(),
+  });
+  const nameError = $derived(flowInitNamesError(names));
+  const canInit = $derived(!!names.productionBranch && !!names.developBranch && !nameError);
+
   function handleSubmit() {
-    onInit({ productionBranch, developBranch, featurePrefix, releasePrefix, hotfixPrefix, versionTagPrefix });
+    if (canInit) onInit(names);
   }
 </script>
 
@@ -63,9 +69,13 @@
     <input id="flow-versiontag" class="modal-input" bind:value={versionTagPrefix} />
   </div>
 
+  {#if nameError}
+    <ModalWarning text={nameError} />
+  {/if}
+
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!productionBranch.trim() || !developBranch.trim()}>
+    <button class="primary" onclick={handleSubmit} disabled={!canInit}>
       {t('flow.init.submit')}
     </button>
   </div>

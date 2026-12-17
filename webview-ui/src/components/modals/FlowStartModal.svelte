@@ -4,6 +4,8 @@
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { newBranchNameError } from '../../lib/utils/new-branch-name';
+  import ModalWarning from '../common/ModalWarning.svelte';
 
   interface Props {
     flowType: FlowType;
@@ -22,10 +24,12 @@
   const titleKey = $derived(`flow.start.${flowType}.title` as const);
   const descKey = $derived(`flow.start.${flowType}.desc` as const);
 
+  // git-flow creates `<prefix><name>`: check that as the new branch.
+  const nameError = $derived(name.trim() ? newBranchNameError(prefix + name.trim()) : null);
+  const canStart = $derived(!!name.trim() && !nameError);
+
   function handleSubmit() {
-    if (name.trim()) {
-      onStart(name.trim());
-    }
+    if (canStart) onStart(name.trim());
   }
 </script>
 
@@ -53,9 +57,13 @@
     </div>
   </div>
 
+  {#if nameError}
+    <ModalWarning text={nameError} />
+  {/if}
+
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!name.trim()}>
+    <button class="primary" onclick={handleSubmit} disabled={!canStart}>
       {t('flow.start.submit', { type: flowType.charAt(0).toUpperCase() + flowType.slice(1) })}
     </button>
   </div>

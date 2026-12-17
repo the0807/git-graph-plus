@@ -14,6 +14,17 @@ const baseProps = {
 beforeEach(() => { i18n.setLocale('en'); });
 
 describe('FlowStartModal', () => {
+  it('blocks a name git would refuse as a branch, saying why', async () => {
+    const onStart = vi.fn();
+    const { container } = render(FlowStartModal, { ...baseProps, onStart });
+    const input = container.querySelector<HTMLInputElement>('.flow-name')!;
+    await fireEvent.input(input, { target: { value: 'bad name' } });
+    expect(container.querySelector('.modal-warning')).not.toBeNull();
+    expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
   it('primary button is disabled until name is non-empty', async () => {
     const { container } = render(FlowStartModal, baseProps);
     const primary = container.querySelector<HTMLButtonElement>('button.primary')!;
