@@ -932,7 +932,7 @@ describe('MainPanel orchestration logic', () => {
     await dispatch({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'stash' } });
     expect(H.git.stashSave).toHaveBeenCalled();
     expect(H.git.checkout).toHaveBeenCalledWith('main', {});
-    expect(H.git.merge).toHaveBeenCalledWith('origin/main', { ffOnly: true });
+    expect(H.git.merge).toHaveBeenCalledWith('refs/remotes/origin/main', { ffOnly: true });
     expect(H.git.stashPop).toHaveBeenCalledWith(0);
     expect(postedOfType('operationComplete').length).toBeGreaterThan(0);
   });
