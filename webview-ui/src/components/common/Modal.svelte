@@ -339,6 +339,29 @@
   :global(.modal-input:focus) {
     border-color: var(--vscode-focusBorder, #007fd4);
   }
+  /* A read-only list in a bordered box (commits, files): about six rows
+     before it scrolls. Rows set their own alignment. */
+  :global(.modal-list) {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    max-height: calc(6 * 27px + 2px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  :global(.modal-list-row) {
+    display: flex;
+    line-height: 18px;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 10px;
+  }
+  :global(.modal-list-row + .modal-list-row) {
+    border-top: 1px solid var(--border-color);
+  }
+
   /* A commit/tag message box: monospace like git's own editor. */
   :global(.modal-message) {
     min-height: 9em;

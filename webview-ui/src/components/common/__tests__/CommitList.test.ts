@@ -22,7 +22,7 @@ describe('CommitList', () => {
     const label = container.querySelector('.modal-field-label')!;
     expect(label.tagName).toBe('DIV');
     expect(label.textContent).toBe('Commits to push');
-    expect(label.nextElementSibling?.classList.contains('commit-list')).toBe(true);
+    expect(label.nextElementSibling?.classList.contains('modal-list')).toBe(true);
   });
 
   it('shows the author\'s email on hover, like the graph', () => {

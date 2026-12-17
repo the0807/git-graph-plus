@@ -490,6 +490,7 @@ export const zh: Record<I18nKey, string> = {
   'stashRestore.title': '从 stash 恢复文件',
   'stashRestore.desc': '从 stash 恢复选中的文件。工作区中的同名文件将被<span class="modal-emph modal-emph--danger">覆盖</span>。',
   'stashRestore.restore': '恢复',
+  'stashRestore.files': '要恢复的文件',
 
   // Stash save modal
   'stashSave.title': 'Stash 更改',

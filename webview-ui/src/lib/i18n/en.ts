@@ -488,6 +488,7 @@ export const en = {
   'stashRestore.title': 'Restore Files from Stash',
   'stashRestore.desc': 'Restore the selected files from the stash. Matching files in your working tree will be <span class="modal-emph modal-emph--danger">overwritten</span>.',
   'stashRestore.restore': 'Restore',
+  'stashRestore.files': 'Files to restore',
 
   // Stash save modal
   'stashSave.title': 'Stash Changes',

@@ -20,9 +20,10 @@
   <div class="modal-context-card">
     <span use:tooltip={label} class="modal-pill modal-pill--stash"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{label}</span></span>
   </div>
-  <ul class="restore-file-list">
+  <div class="modal-field-label">{t('stashRestore.files')}</div>
+  <ul class="modal-list">
     {#each paths as p}
-      <li use:tooltip={p}><i class="codicon codicon-file"></i><span class="restore-file-name">{p}</span></li>
+      <li class="modal-list-row restore-file-row" use:tooltip={p}><i class="codicon codicon-file"></i><span class="restore-file-name">{p}</span></li>
     {/each}
   </ul>
   <div class="form-actions">
@@ -32,22 +33,15 @@
 </Modal>
 
 <style>
-  .restore-file-list {
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 0;
-    max-height: 160px;
-    overflow-y: auto;
-    font-size: 12px;
-  }
-  .restore-file-list li {
-    display: flex;
+  .restore-file-row {
     align-items: center;
-    gap: 6px;
-    padding: 2px 0;
+  }
+  .restore-file-row .codicon {
     color: var(--text-secondary);
+    flex-shrink: 0;
   }
   .restore-file-name {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

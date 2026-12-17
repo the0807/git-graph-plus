@@ -22,6 +22,13 @@ describe('StashRestoreModal', () => {
     expect(getByText('src/b.ts')).toBeTruthy();
   });
 
+  it('shows the paths as a labelled list, one row per file', () => {
+    const { container } = render(StashRestoreModal, { ...base });
+    const list = container.querySelector('ul.modal-list')!;
+    expect(list.previousElementSibling?.textContent).toBe('Files to restore');
+    expect(list.querySelectorAll('.modal-list-row').length).toBe(2);
+  });
+
   it('calls onRestore when the restore button is clicked', async () => {
     const onRestore = vi.fn();
     const { container } = render(StashRestoreModal, { ...base, onRestore });

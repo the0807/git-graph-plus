@@ -490,6 +490,7 @@ export const ko: Record<I18nKey, string> = {
   'stashRestore.title': 'Stash에서 파일 복원',
   'stashRestore.desc': '선택한 파일을 stash에서 복원합니다. 작업 트리의 동일한 파일은 <span class="modal-emph modal-emph--danger">덮어쓰여집니다</span>.',
   'stashRestore.restore': '복원',
+  'stashRestore.files': '복원할 파일',
 
   // Stash save modal
   'stashSave.title': '변경사항 Stash',
