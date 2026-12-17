@@ -96,7 +96,6 @@ export class RepoDiscoveryService {
       }
     }
 
-
     const typeOrder: Record<RepoType, number> = { root: 0, nested: 1, submodule: 2 };
     repos.sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
 

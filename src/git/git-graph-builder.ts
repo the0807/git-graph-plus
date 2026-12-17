@@ -31,7 +31,6 @@ export function emptyGraph(): FullGraphData {
   return { paths: [], links: [], dots: [], commitLeftMargin: [] };
 }
 
-
 // ── PathHelper (exact SourceGit port) ──
 class PathHelper {
   path: GraphPath;

@@ -15,6 +15,15 @@ describe('resolveRepoRelativePath', () => {
     expect(resolveRepoRelativePath(repo, '.', 'op')).toBe(repo);
   });
 
+  it('accepts a file or folder whose name starts with two dots', () => {
+    expect(resolveRepoRelativePath(repo, '..notes', 'op')).toBe(path.join(repo, '..notes'));
+    expect(resolveRepoRelativePath(repo, '..cache/a.txt', 'op')).toBe(path.join(repo, '..cache/a.txt'));
+  });
+
+  it('rejects the repo\'s parent itself', () => {
+    expect(() => resolveRepoRelativePath(repo, '..', 'op')).toThrow(/escapes repository/);
+  });
+
   it('rejects parent traversal', () => {
     expect(() => resolveRepoRelativePath(repo, '../etc/passwd', 'op')).toThrow(
       /escapes repository/

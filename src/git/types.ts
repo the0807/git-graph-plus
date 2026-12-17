@@ -289,7 +289,6 @@ export interface LogOptions {
   includeReflog?: boolean;
 }
 
-
 /** What `git reset` keeps: the index and working tree (soft), the working tree (mixed), nothing (hard). */
 export type ResetMode = 'soft' | 'mixed' | 'hard';
 

@@ -32,7 +32,6 @@ import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
 import { aggregateStats, type RepoStats } from './git-stats';
 
-
 export { GitError, NoPushRemoteError };
 export type { NoPushRemoteReason };
 
@@ -122,7 +121,7 @@ export class GitService {
       assertSafeArgPath: (path, context) => this.assertSafeArgPath(path, context),
       warn: (what, err) => this.warn(what, err),
       gitDir: () => this.gitDir(),
-      longTimeoutMs: () => Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS),
+      longTimeoutMs: () => this.longTimeoutMs(),
       dedupe: (key, fn) => this.dedupe(key, fn),
       getRemoteNames: () => this.getRemoteNames(),
       invalidateRemoteNames: () => this.invalidateRemoteNames(),
@@ -208,20 +207,24 @@ export class GitService {
     return err instanceof GitError && isCredentialFailure(`${err.stderr}\n${err.message}`);
   }
 
-  /**
-   * Runs a git command; on an authentication failure, asks the registered
-   * auth retry handler to drive VS Code's credential prompt (same flow the
-   * SCM panel uses), then retries the command once.
-   */
   // Network operations (fetch/pull/push) run on a much longer timeout than the
   // local-command default: a first clone-sized fetch or a slow link routinely
   // exceeds 60s, and killing it with SIGTERM mid-transfer is worse than waiting.
   private static readonly NETWORK_TIMEOUT_MS = 600_000; // 10 minutes
 
+  /** The timeout for a long command: a user-raised default if it's larger,
+   *  never below the network floor. */
+  private longTimeoutMs(): number {
+    return Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS);
+  }
+
+  /**
+   * Runs a git command; on an authentication failure, asks the registered
+   * auth retry handler to drive VS Code's credential prompt (same flow the
+   * SCM panel uses), then retries the command once.
+   */
   private async execWithAuthRetry(args: string[], remote?: string): Promise<string> {
-    // Honour a user-raised default if it's larger, but never go below the
-    // network floor.
-    const timeout = Math.max(this.defaultTimeoutMs, GitService.NETWORK_TIMEOUT_MS);
+    const timeout = this.longTimeoutMs();
     try {
       return await this.exec(args, { timeout });
     } catch (err) {
@@ -643,7 +646,6 @@ export class GitService {
   worktreeAdd(...args: Parameters<GitWorktrees['worktreeAdd']>): ReturnType<GitWorktrees['worktreeAdd']> { return this.worktrees.worktreeAdd(...args); }
   worktreeRemove(...args: Parameters<GitWorktrees['worktreeRemove']>): ReturnType<GitWorktrees['worktreeRemove']> { return this.worktrees.worktreeRemove(...args); }
   worktreePrune(...args: Parameters<GitWorktrees['worktreePrune']>): ReturnType<GitWorktrees['worktreePrune']> { return this.worktrees.worktreePrune(...args); }
-
 
   // --- Git LFS (see GitLfs) ---
   lfsLsFiles(): Promise<LfsFile[]> { return this.lfs.lsFiles(); }

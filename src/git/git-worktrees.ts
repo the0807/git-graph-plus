@@ -1,9 +1,9 @@
 import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { parseWorktreeList } from './git-parser';
+import type { WorktreeInfo } from './types';
 
 /** First git with `worktree list -z`, which keeps a path with a newline whole. */
 const WORKTREE_LIST_Z_GIT: GitVersion = [2, 36, 0];
-import type { WorktreeInfo } from './types';
 
 /** The git access GitWorktrees needs, provided by GitService. */
 export interface WorktreesGitHost {

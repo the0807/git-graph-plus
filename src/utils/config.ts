@@ -4,8 +4,9 @@ import type { GraphStyle, LogOptions } from '../git/types';
 import { DEFAULT_MODAL_DEFAULTS, type ModalDefaults } from './modal-defaults';
 import { resolveGraphColors } from '../git/graph-colors';
 
-function cfg(): vscode.WorkspaceConfiguration {
-  return vscode.workspace.getConfiguration('gitGraphPlus');
+/** The extension's settings; with `scope`, as they apply to that resource. */
+function cfg(scope?: vscode.ConfigurationScope): vscode.WorkspaceConfiguration {
+  return vscode.workspace.getConfiguration('gitGraphPlus', scope);
 }
 
 /**
@@ -14,7 +15,7 @@ function cfg(): vscode.WorkspaceConfiguration {
  * the 60s default when the value is missing or non-positive.
  */
 export function readTimeoutMs(): number {
-  const seconds = vscode.workspace.getConfiguration('gitGraphPlus').get<number>('timeout', 60);
+  const seconds = cfg().get<number>('timeout', 60);
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60000;
 }
 
@@ -26,7 +27,7 @@ export const DEFAULT_LOAD_MORE_COMMIT_COUNT = 50;
 export const DEFAULT_AUTO_LOAD_HISTORY = true;
 
 function readPositiveIntSetting(key: string, fallback: number): number {
-  const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<number>(key, fallback);
+  const raw = cfg().get<number>(key, fallback);
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : fallback;
 }
 
@@ -52,9 +53,7 @@ export function readLoadMoreCommitCount(): number {
  * the default (on) when unset or not a boolean.
  */
 export function readAutoLoadHistory(): boolean {
-  const raw = vscode.workspace
-    .getConfiguration('gitGraphPlus')
-    .get<boolean>('autoLoadHistory', DEFAULT_AUTO_LOAD_HISTORY);
+  const raw = cfg().get<boolean>('autoLoadHistory', DEFAULT_AUTO_LOAD_HISTORY);
   return typeof raw === 'boolean' ? raw : DEFAULT_AUTO_LOAD_HISTORY;
 }
 
@@ -66,7 +65,7 @@ export type CommitDetailsTab = 'commit' | 'changes';
  * falls back to the default, `'commit'`.
  */
 export function readCommitDetailsDefaultTab(): CommitDetailsTab {
-  const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('commitDetails.defaultTab', 'commit');
+  const raw = cfg().get<string>('commitDetails.defaultTab', 'commit');
   return raw === 'changes' ? 'changes' : 'commit';
 }
 
@@ -79,7 +78,7 @@ export type CommitDetailsLayout = 'tabs' | 'combined';
  * `'combined'` falls back to the default, `'tabs'`.
  */
 export function readCommitDetailsLayout(): CommitDetailsLayout {
-  const raw = vscode.workspace.getConfiguration('gitGraphPlus').get<string>('commitDetails.layout', 'tabs');
+  const raw = cfg().get<string>('commitDetails.layout', 'tabs');
   return raw === 'combined' ? 'combined' : 'tabs';
 }
 
@@ -90,25 +89,25 @@ export function readCommitDetailsLayout(): CommitDetailsLayout {
  */
 /** gitGraphPlus.doubleClickCheckout.*: which graph double-clicks check out (both default on, #134). */
 export function readDoubleClickCheckout(): { commitRow: boolean; refBadge: boolean } {
-  const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
+  const c = cfg();
   return {
-    commitRow: cfg.get<boolean>('doubleClickCheckout.commitRow', true) !== false,
-    refBadge: cfg.get<boolean>('doubleClickCheckout.refBadge', true) !== false,
+    commitRow: c.get<boolean>('doubleClickCheckout.commitRow', true) !== false,
+    refBadge: c.get<boolean>('doubleClickCheckout.refBadge', true) !== false,
   };
 }
 
 /** gitGraphPlus.renderMarkdownInGraph: inline Markdown in graph subjects (default on). */
 export function readRenderMarkdownInGraph(): boolean {
-  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('renderMarkdownInGraph', true) !== false;
+  return cfg().get<boolean>('renderMarkdownInGraph', true) !== false;
 }
 
 /** gitGraphPlus.showSignatureStatus: show signature icons in the graph (default on). */
 export function readShowSignatureStatus(): boolean {
-  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showSignatureStatus', true) !== false;
+  return cfg().get<boolean>('showSignatureStatus', true) !== false;
 }
 
 export function readShowReflogCommits(): boolean {
-  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('showReflogCommits', false) === true;
+  return cfg().get<boolean>('showReflogCommits', false) === true;
 }
 
 /**
@@ -118,7 +117,7 @@ export function readShowReflogCommits(): boolean {
  */
 export function readInteractiveRebaseMode(): InteractiveRebaseMode {
   return normalizeInteractiveRebaseMode(
-    vscode.workspace.getConfiguration('gitGraphPlus').get<string>('interactiveRebase.mode', 'ui'),
+    cfg().get<string>('interactiveRebase.mode', 'ui'),
   );
 }
 
@@ -140,7 +139,7 @@ export function normalizeGraphStyle(value: unknown): GraphStyle {
  */
 export function readGraphStyle(): GraphStyle {
   return normalizeGraphStyle(
-    vscode.workspace.getConfiguration('gitGraphPlus').get<string>('graphStyle', DEFAULT_GRAPH_STYLE),
+    cfg().get<string>('graphStyle', DEFAULT_GRAPH_STYLE),
   );
 }
 
@@ -153,7 +152,7 @@ export function readGraphStyle(): GraphStyle {
  */
 export function readDiffEncoding(repoPath: string): string {
   const scope = vscode.Uri.file(repoPath);
-  const raw = vscode.workspace.getConfiguration('gitGraphPlus', scope).get<string>('diffEncoding', 'auto');
+  const raw = cfg(scope).get<string>('diffEncoding', 'auto');
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (value && value.toLowerCase() !== 'auto') return value;
   return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
@@ -171,13 +170,13 @@ const AVATAR_MODES: readonly AvatarMode[] = ['online', 'local', 'off'];
  * unknown value falls back to the `online` default.
  */
 export function readAvatarMode(): AvatarMode {
-  const cfg = vscode.workspace.getConfiguration('gitGraphPlus');
-  const scope = cfg.inspect<string>('avatars');
+  const c = cfg();
+  const scope = c.inspect<string>('avatars');
   const explicit = scope?.globalValue !== undefined
     || scope?.workspaceValue !== undefined
     || scope?.workspaceFolderValue !== undefined;
-  if (!explicit && cfg.get<boolean>('showAvatars', true) === false) return 'off';
-  const raw = cfg.get<string>('avatars', 'online');
+  if (!explicit && c.get<boolean>('showAvatars', true) === false) return 'off';
+  const raw = c.get<string>('avatars', 'online');
   return AVATAR_MODES.includes(raw as AvatarMode) ? (raw as AvatarMode) : 'online';
 }
 
@@ -201,7 +200,7 @@ export interface DateFormatSettings {
  * Unknown values fall back to `absolute` / `default`.
  */
 export function readDateFormat(): DateFormatSettings {
-  const config = vscode.workspace.getConfiguration('gitGraphPlus');
+  const config = cfg();
   const pattern = config.get<string>('dateFormatPattern', '');
   const locale = config.get<string>('dateLocale', '');
   return {
@@ -218,7 +217,7 @@ export function readDateFormat(): DateFormatSettings {
  * fast. On unless explicitly turned off.
  */
 export function readAutoWriteCommitGraph(): boolean {
-  return vscode.workspace.getConfiguration('gitGraphPlus').get<boolean>('autoWriteCommitGraph', true) !== false;
+  return cfg().get<boolean>('autoWriteCommitGraph', true) !== false;
 }
 
 /** gitGraphPlus.autoRefresh: refresh the graph and sidebar on repository changes (default on). */

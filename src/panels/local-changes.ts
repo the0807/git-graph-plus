@@ -1,5 +1,6 @@
 import type { GitService } from '../git/git-service';
 import type { LocalChangesChoice } from '../utils/modal-defaults';
+import type { CheckoutOptions } from '../git/git-branches';
 
 /**
  * The `git checkout` flags for a local-changes choice: `keep` carries the
@@ -7,7 +8,7 @@ import type { LocalChangesChoice } from '../utils/modal-defaults';
  * keeps untracked files unless the target has a file at the same path).
  * `stash` needs no flag, since the tree is already clean by then.
  */
-export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): { force?: boolean; merge?: boolean } {
+export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): CheckoutOptions {
   if (choice === 'keep') return { merge: true };
   if (choice === 'discard') return { force: true };
   return {};

@@ -5,6 +5,17 @@ export interface BranchesGitHost {
   getRemoteNames(): Promise<string[]>;
 }
 
+/** What a checkout does with local changes in the way: throw them away
+ *  (`--force`) or carry them over with a three-way merge (`--merge`). */
+export interface CheckoutOptions { force?: boolean; merge?: boolean }
+
+function checkoutArgs(options: CheckoutOptions | undefined): string[] {
+  const args = ['checkout'];
+  if (options?.force) args.push('--force');
+  if (options?.merge) args.push('--merge');
+  return args;
+}
+
 /**
  * Branch and tag commands: checking out, creating, renaming and deleting
  * branches and tags, merging (squash included), fast-forwarding a branch
@@ -13,13 +24,9 @@ export interface BranchesGitHost {
 export class GitBranches {
   constructor(private readonly git: BranchesGitHost) {}
 
-  async checkout(ref: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
+  async checkout(ref: string, options?: CheckoutOptions): Promise<void> {
     this.git.assertSafeRef(ref, 'checkout');
-    const args = ['checkout'];
-    if (options?.force) { args.push('--force'); }
-    if (options?.merge) { args.push('--merge'); }
-    args.push(ref);
-    await this.git.exec(args);
+    await this.git.exec([...checkoutArgs(options), ref]);
   }
 
   /**
@@ -41,12 +48,9 @@ export class GitBranches {
     await this.git.exec(args);
   }
 
-  async createAndCheckoutBranch(name: string, startPoint?: string, options?: { force?: boolean; merge?: boolean }): Promise<void> {
+  async createAndCheckoutBranch(name: string, startPoint?: string, options?: CheckoutOptions): Promise<void> {
     this.git.assertSafeRef(name, 'checkout -b');
-    const args = ['checkout'];
-    if (options?.force) { args.push('--force'); }
-    if (options?.merge) { args.push('--merge'); }
-    args.push('-b', name);
+    const args = [...checkoutArgs(options), '-b', name];
     if (startPoint) {
       this.git.assertSafeRef(startPoint, 'checkout -b');
       if (await this.isRemoteBranch(startPoint)) {

@@ -11,7 +11,8 @@ export function resolveRepoRelativePath(repoPath: string, rel: unknown, op: stri
   }
   const fullPath = path.resolve(repoPath, rel);
   const fromRoot = path.relative(repoPath, fullPath);
-  if (fromRoot.startsWith('..') || path.isAbsolute(fromRoot)) {
+  // `..` or `../x` leaves the root; a name like `..notes` doesn't.
+  if (fromRoot === '..' || fromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(fromRoot)) {
     throw new Error(`Path escapes repository: ${rel}`);
   }
   return fullPath;

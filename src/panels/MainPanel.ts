@@ -219,7 +219,6 @@ export class MainPanel {
       .filter((repoPath): repoPath is string => typeof repoPath === 'string' && repoPath.length > 0);
   }
 
-
   makeBranchColorResolver(): (name: string) => string | undefined {
     return makeBranchColorResolver(compileBranchColorRules(readBranchColorsSetting()));
   }
