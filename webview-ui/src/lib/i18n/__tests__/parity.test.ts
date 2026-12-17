@@ -111,12 +111,13 @@ describe('i18n key parity', () => {
   });
 });
 
+const readJson = (rel: string): Record<string, string> =>
+  JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')) as Record<string, string>;
+
 // Korean: git terms stay English, and a translated noun has one word
 // (리모트, 레포지토리), so the same thing never reads two ways. Covers the
 // extension's Korean strings too, which share the wording.
 describe('Korean wording', () => {
-  const readJson = (rel: string): Record<string, string> =>
-    JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')) as Record<string, string>;
   const sources: Array<[string, Record<string, string>]> = [
     ['ko.ts', ko],
     ['package.nls.ko.json', readJson('../../../../../package.nls.ko.json')],
@@ -125,6 +126,24 @@ describe('Korean wording', () => {
   const avoid = /커밋|스테이징|업스트림|푸시|푸쉬|풀하|페치|머지|병합|리베이스|스태시|체크아웃|체리픽|리셋|리버트|워크트리|원격|저장소|작업 트리/;
 
   it('spells git terms in English and uses one word per noun', () => {
+    const found = sources.flatMap(([file, strings]) =>
+      Object.entries(strings).filter(([, v]) => avoid.test(v)).map(([k, v]) => `${file} ${k}: ${v}`));
+    expect(found).toEqual([]);
+  });
+});
+
+// English: one spelling per git term: "Cherry-pick" and "Fast-forward"
+// hyphenated with a lowercase second word, and "worktree" as one word
+// ("working tree" is a different thing and stays).
+describe('English wording', () => {
+  const sources: Array<[string, Record<string, string>]> = [
+    ['en.ts', en],
+    ['package.nls.json', readJson('../../../../../package.nls.json')],
+    ['bundle.l10n.json', readJson('../../../../../l10n/bundle.l10n.json')],
+  ];
+  const avoid = /Cherry-Pick|Fast-Forward|\b[Cc]herry [Pp]ick|\b[Ff]ast [Ff]orward|\b[Ww]ork [Tt]ree/;
+
+  it('spells git terms one way', () => {
     const found = sources.flatMap(([file, strings]) =>
       Object.entries(strings).filter(([, v]) => avoid.test(v)).map(([k, v]) => `${file} ${k}: ${v}`));
     expect(found).toEqual([]);
