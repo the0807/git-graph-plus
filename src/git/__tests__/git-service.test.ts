@@ -806,9 +806,13 @@ describe('GitService', () => {
       expect(calls[0]).toContain('--prune');
     });
 
-    it('rebase passes --autostash', async () => {
+    it('rebase passes --autostash, or --no-autostash for an explicit false', async () => {
       await service.rebase('main', { autostash: true });
       expect(calls[0]).toContain('--autostash');
+      await service.rebase('main', { autostash: false });
+      expect(calls[1]).toContain('--no-autostash');
+      await service.rebase('main');
+      expect(calls[2]).not.toContain('--no-autostash');
     });
 
     it('stashSave passes -m, --include-untracked, --keep-index', async () => {

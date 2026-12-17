@@ -1,3 +1,4 @@
+import { autostashArgs } from './autostash';
 import { GitError } from './git-error';
 import { hasControlChars } from './control-chars';
 import { parseRemoteHost } from './commit-link-rules';
@@ -37,15 +38,9 @@ export class GitRemotes {
   }
 
   async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean }): Promise<string> {
-    const args = ['pull'];
     // git stashes the local changes and restores them once the pull is done,
-    // after the user resolves any conflict it stops at. Like --no-rebase,
-    // an explicit false overrides rebase.autoStash / merge.autoStash.
-    if (options?.autostash === true) {
-      args.push('--autostash');
-    } else if (options?.autostash === false) {
-      args.push('--no-autostash');
-    }
+    // after the user resolves any conflict it stops at.
+    const args = ['pull', ...autostashArgs(options?.autostash)];
     // An explicit false means "merge": without --no-rebase, pull.rebase in the
     // user's config would still rebase. Undefined leaves it to that config.
     if (options?.rebase === true) {

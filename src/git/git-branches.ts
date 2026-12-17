@@ -1,3 +1,4 @@
+import { autostashArgs } from './autostash';
 import { headRef } from './ref-names';
 
 /** The git access GitBranches needs, provided by GitService. */
@@ -125,11 +126,7 @@ export class GitBranches {
 
   async rebase(onto: string, options?: { autostash?: boolean }): Promise<void> {
     this.git.assertSafeRef(onto, 'rebase');
-    const args = ['rebase'];
-    if (options?.autostash) {
-      args.push('--autostash');
-    }
-    args.push(onto);
+    const args = ['rebase', ...autostashArgs(options?.autostash), onto];
     await this.git.exec(args);
   }
 

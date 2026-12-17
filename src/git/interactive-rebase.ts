@@ -1,3 +1,4 @@
+import { autostashArgs } from './autostash';
 import { existsSync } from 'fs';
 import { readFile, writeFile, unlink } from 'fs/promises';
 import { join } from 'path';
@@ -39,7 +40,7 @@ export class GitInteractiveRebase {
     options?: { autostash?: boolean }
   ): Promise<void> {
     if (base !== null) this.git.assertSafeRef(base, 'rebase -i');
-    const rebaseArgs = ['rebase', '-i', ...(options?.autostash ? ['--autostash'] : []), base ?? '--root'];
+    const rebaseArgs = ['rebase', '-i', ...autostashArgs(options?.autostash), base ?? '--root'];
     const todoContent = buildRebaseTodo(todos, await this.updateRefs());
     const todoFile = join(this.git.gitDir(), `ghg-rebase-todo-${randomUUID()}`);
 

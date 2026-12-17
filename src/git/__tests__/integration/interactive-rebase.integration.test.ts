@@ -327,6 +327,19 @@ describe('GitService integration — interactive rebase', () => {
       expect(readFileSync(join(repo.path, 'tracked.txt'), 'utf-8')).toBe('dirty\n');
     });
 
+    it('an explicit autostash: false overrides rebase.autoStash in the config', async () => {
+      const { base, c1, c2 } = seedDirty();
+      runGit(repo.path, ['config', 'rebase.autoStash', 'true']);
+      const before = head(repo.path);
+
+      await expect(svc.interactiveRebase(base, [
+        { action: 'pick', hash: c2, subject: 'commit B' },
+        { action: 'pick', hash: c1, subject: 'commit A' },
+      ], { autostash: false })).rejects.toThrow();
+
+      expect(head(repo.path)).toBe(before);
+    });
+
     it('autostash works for a rebase from the root', async () => {
       const root = commit(repo.path, 'root', { 'tracked.txt': 'orig\n' });
       const c1 = commit(repo.path, 'second', { 'a.txt': 'A\n' });
