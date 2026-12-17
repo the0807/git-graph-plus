@@ -36,6 +36,24 @@ describe('GitService git-flow', () => {
       expect(await service.flowStatus()).toEqual({ installed: false, initialized: false, config: null });
     });
 
+    it('flowStatus checks the install once it was found, but again after a miss', async () => {
+      let versionChecks = 0;
+      let missing = true;
+      mockExec(service, async (args) => {
+        if (args[0] === 'flow') {
+          versionChecks++;
+          if (missing) throw new GitError('git: flow is not a git command', 1, args);
+          return '1.12';
+        }
+        return '';
+      });
+      expect((await service.flowStatus()).installed).toBe(false);
+      missing = false;
+      expect((await service.flowStatus()).installed).toBe(true);
+      expect((await service.flowStatus()).installed).toBe(true);
+      expect(versionChecks).toBe(2);
+    });
+
     it('flowStatus: not initialized when no gitflow key is set', async () => {
       mockExec(service, async (args) => {
         if (args.join(' ') === FLOW_CONFIG_READ) throw new GitError('', 1, args);

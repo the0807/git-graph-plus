@@ -36,9 +36,16 @@ export function isFlowType(value: string): value is FlowType {
 export class GitFlow {
   constructor(private readonly git: FlowGitHost) {}
 
+  /** git-flow was found once: it stays installed, so the toolbar's status
+   *  checks skip spawning `git flow version` again. A miss is not kept, so
+   *  installing it mid-session is noticed. */
+  private installed = false;
+
   async isInstalled(): Promise<boolean> {
+    if (this.installed) return true;
     try {
       await this.git.exec(['flow', 'version']);
+      this.installed = true;
       return true;
     } catch (err) {
       logWarning('flow version check failed', err);
