@@ -65,6 +65,26 @@ describe('GitService integration — interactive rebase', () => {
       expect(subject).toBe('shiny new subject');
     });
 
+    it('does not reword the commit before a reworded pick that came out empty', async () => {
+      commit(repo.path, 'init', { 'f.txt': '1\n' });
+      const base = head(repo.path);
+      const keep = commit(repo.path, 'keep', { 'k.txt': 'k\n' });
+      const a = commit(repo.path, 'to two', { 'f.txt': '2\n' });
+      const b = commit(repo.path, 'back to one', { 'f.txt': '1\n' });
+
+      // Without `to two`, `back to one` changes nothing: git stops on it as
+      // empty, and continuing skips it, leaving HEAD on `keep`.
+      await svc.interactiveRebase(base, [
+        { action: 'pick', hash: keep, subject: 'keep' },
+        { action: 'drop', hash: a, subject: 'to two' },
+        { action: 'reword', hash: b, subject: 'back to one', message: 'renamed' },
+      ]);
+      await svc.continueOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(runGit(repo.path, ['log', '--format=%s', `${base}..HEAD`]).trim()).toBe('keep');
+    });
+
     it('reword preserves multi-line commit message via printf pipeline', async () => {
       commit(repo.path, 'init');
       const base = head(repo.path);

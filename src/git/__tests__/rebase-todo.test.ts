@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAmendCommandStr, buildRebaseTodo } from '../rebase-todo';
+import { buildAmendCommandStr, buildRebaseTodo, REWORD_BASE_LINE } from '../rebase-todo';
 
 describe('buildAmendCommandStr', () => {
   const escape = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
@@ -44,8 +44,9 @@ describe('buildRebaseTodo update-ref lines', () => {
       { action: 'pick', hash: 'ddd', subject: 'd' },
     ], refs).split('\n');
     expect(todo).toEqual([
+      REWORD_BASE_LINE,
       'pick aaa',
-      "exec git commit --amend --no-edit -m 'A'",
+      `exec if [ "$(git rev-parse HEAD)" != "$(cat "$(git rev-parse --git-path rebase-merge/ghg-reword-base)")" ]; then git commit --amend --no-edit -m 'A'; fi`,
       'update-ref refs/heads/one',
       'pick bbb',
       'fixup ccc',

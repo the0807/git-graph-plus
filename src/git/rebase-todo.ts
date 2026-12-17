@@ -27,16 +27,30 @@ export function buildAmendCommandStr(message: string, escape: (s: string) => str
   return `printf '%s\\n' ${parts.join(' ')} | git commit --amend -F -`;
 }
 
-/** Amend command for an interactive rebase exec line. */
-function buildAmendCommand(message: string): string {
-  return buildAmendCommandStr(message, shellEscapeForExec);
+/** Where the HEAD before a reworded pick is kept, inside the rebase's own
+ *  state directory so git removes it when the rebase ends. */
+const REWORD_BASE_FILE = '"$(git rev-parse --git-path rebase-merge/ghg-reword-base)"';
+
+/** The exec line before a reworded pick (or squash group): records HEAD. */
+export const REWORD_BASE_LINE = `exec git rev-parse HEAD > ${REWORD_BASE_FILE}`;
+
+/**
+ * The exec line after a reworded pick (or squash group): amends the message,
+ * but only if the pick made a commit. A pick that turns out empty is dropped
+ * (or skipped after git stops on it), leaving HEAD on the commit before, and
+ * a bare amend would then rewrite that commit's message instead.
+ */
+function rewordLine(message: string): string {
+  const amend = buildAmendCommandStr(message, shellEscapeForExec);
+  return `exec if [ "$(git rev-parse HEAD)" != "$(cat ${REWORD_BASE_FILE})" ]; then ${amend}; fi`;
 }
 
 /**
  * The `git-rebase-todo` text for the editor's entries. Rejects an unknown
  * action, a value that is not a hash, and a list that starts with
- * squash/fixup. A reword, or an edited squash-group message, becomes an
- * `exec git commit --amend` line after the commit(s) it rewrites.
+ * squash/fixup. A reword, or an edited squash-group message, becomes a
+ * `git commit --amend` exec line after the commit(s) it rewrites, guarded by
+ * an exec line before them so it amends only a commit the pick made.
  *
  * `updateRefs` (commit hash -> full branch refs) stands in for the
  * `update-ref` lines git writes under `rebase.updateRefs`, which replacing
@@ -87,25 +101,24 @@ export function buildRebaseTodo(
       isSquashLike(todos[i + 1].action);
 
     if (isGroupTarget) {
-      // reword as a group target is equivalent to pick + amend, which we already do via exec below.
-      const targetAction = todo.action === 'reword' ? 'pick' : todo.action;
-      lines.push(`${targetAction} ${todo.hash}`);
-
       const finalMessage = (todo.message ?? todo.subject).trim();
       const messageChanged = finalMessage !== todo.subject.trim();
       const userWantsReword = todo.action === 'reword';
+      // Force the final message when the user changed it OR explicitly chose reword on the target.
+      // Without this, fixup-only groups would silently discard the user's edited message, and
+      // squash groups would inherit git's default-editor combined message.
+      const reword = finalMessage !== '' && (messageChanged || userWantsReword);
+      if (reword) lines.push(REWORD_BASE_LINE);
+      // reword as a group target is equivalent to pick + amend, which we already do via exec below.
+      const targetAction = todo.action === 'reword' ? 'pick' : todo.action;
+      lines.push(`${targetAction} ${todo.hash}`);
       const groupStart = i;
       i++;
       while (i < todos.length && isSquashLike(todos[i].action)) {
         lines.push(`${todos[i].action} ${todos[i].hash}`);
         i++;
       }
-      // Force the final message when the user changed it OR explicitly chose reword on the target.
-      // Without this, fixup-only groups would silently discard the user's edited message, and
-      // squash groups would inherit git's default-editor combined message.
-      if (finalMessage && (messageChanged || userWantsReword)) {
-        lines.push(`exec ${buildAmendCommand(finalMessage)}`);
-      }
+      if (reword) lines.push(rewordLine(finalMessage));
       pushUpdateRefs(todos.slice(groupStart, i));
       continue;
     }
@@ -113,10 +126,9 @@ export function buildRebaseTodo(
     // Standalone reword (no squash/fixup following).
     if (todo.action === 'reword') {
       const msg = (todo.message ?? todo.subject).trim();
+      if (msg) lines.push(REWORD_BASE_LINE);
       lines.push(`pick ${todo.hash}`);
-      if (msg) {
-        lines.push(`exec ${buildAmendCommand(msg)}`);
-      }
+      if (msg) lines.push(rewordLine(msg));
       pushUpdateRefs([todo]);
       i++;
       continue;
