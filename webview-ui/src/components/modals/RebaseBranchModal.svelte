@@ -26,7 +26,7 @@
 
   onMount(() => {
     rebaseBtn?.focus();
-    return predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: branch, theirs: onto, mode: 'rebase', requestId } }), p => { conflictPrediction = p; });
+    return predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: onto, mode: 'rebase', requestId } }), p => { conflictPrediction = p; });
   });
 </script>
 

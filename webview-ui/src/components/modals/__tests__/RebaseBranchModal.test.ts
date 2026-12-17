@@ -10,7 +10,7 @@ beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
 
 describe('RebaseBranchModal', () => {
-  it('on mount, posts predictConflicts with mode=rebase and ours=branch, theirs=onto', () => {
+  it('on mount, posts predictConflicts with mode=rebase and ours=HEAD (the checked-out branch, detached or not), theirs=onto', () => {
     render(RebaseBranchModal, {
       branch: 'topic', onto: 'main',
       onClose: vi.fn(), onRebase: vi.fn(),
@@ -18,7 +18,7 @@ describe('RebaseBranchModal', () => {
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
     const predict = posted.find(p => p.type === 'predictConflicts');
     expect(predict).toBeDefined();
-    expect(predict!.payload!.ours).toBe('topic');
+    expect(predict!.payload!.ours).toBe('HEAD');
     expect(predict!.payload!.theirs).toBe('main');
     expect(predict!.payload!.mode).toBe('rebase');
   });

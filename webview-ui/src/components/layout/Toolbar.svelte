@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onHostMessage } from '../../lib/utils/host-request';
   import { endsOperating } from '../../lib/operating';
+  import { openPushFlow } from '../../lib/push-flow';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -55,8 +56,7 @@
   }
 
   function doPush() {
-    if (branchStore.remotes.length === 0) { modalStore.openNoRemotesError(); return; }
-    modalStore.openPush(branchStore.remotes[0].name);
+    openPushFlow();
   }
 
   function openFlowDropdown() {

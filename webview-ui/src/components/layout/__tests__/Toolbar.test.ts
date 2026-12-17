@@ -122,6 +122,7 @@ describe('Toolbar — fetch / pull / push', () => {
 
   it('push button with remotes calls modalStore.openPush', async () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    branchStore.branches = [{ name: 'main', current: true, upstream: 'origin/main', ahead: 0, behind: 0, hash: 'a1' }];
     const openPush = vi.spyOn(modalStore, 'openPush');
     const { container } = render(Toolbar);
     await fireEvent.click(getPush(container));

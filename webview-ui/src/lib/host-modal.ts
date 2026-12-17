@@ -2,6 +2,7 @@ import type { ShowModalPayload } from '../../../src/utils/message-bus';
 import { modalStore } from './stores/modals.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { getVsCodeApi } from './vscode-api';
+import { openPushFlow } from './push-flow';
 
 /** Open the modal the extension asked for (a sidebar or command action). */
 export function openHostModal(payload: ShowModalPayload): void {
@@ -28,7 +29,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'addWorktree': modalStore.openAddWorktree(payload.defaultPath, payload.startPoint); break;
     case 'fetch': modalStore.openFetch(); break;
     case 'pull': modalStore.openPull(); break;
-    case 'push': modalStore.openPush(); break;
+    case 'push': openPushFlow(); break;
     case 'manageRemotes': modalStore.openManageRemotes(); break;
     default: {
       // A new modal kind fails to compile here until it is handled.

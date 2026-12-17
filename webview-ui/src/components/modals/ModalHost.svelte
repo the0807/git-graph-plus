@@ -67,6 +67,12 @@
   let { flowConfig, onAbortOperation = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
+
+  // Push is opened only on a branch (openPushFlow). A checkout to a detached
+  // HEAD while it is open leaves no branch to push: close it.
+  $effect(() => {
+    if (modalStore.push.show && !branchStore.currentBranch) modalStore.closePush();
+  });
 </script>
 
 {#if modalStore.deleteBranch.show}
@@ -329,9 +335,9 @@
   />
 {/if}
 
-{#if modalStore.push.show}
-  {@const hasUpstream = !!branchStore.currentBranch?.upstream && !branchStore.currentBranch?.upstreamGone}
-  {@const pushBranchName = branchStore.currentBranch?.name ?? 'branch'}
+{#if modalStore.push.show && branchStore.currentBranch}
+  {@const hasUpstream = !!branchStore.currentBranch.upstream && !branchStore.currentBranch.upstreamGone}
+  {@const pushBranchName = branchStore.currentBranch.name}
   <PushModal
     branchName={pushBranchName}
     {hasUpstream}

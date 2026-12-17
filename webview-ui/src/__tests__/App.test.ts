@@ -1882,7 +1882,7 @@ describe('App — search result highlighting', () => {
     await fireEvent.input(input, { target: { value: 'findme' } });
     // Enter with no prior matches runs doSearch → onResults + onNavigate, which
     // exercises App's handleSearchResults / handleSearchNavigate.
-    await fireEvent.keyDown(container.querySelector('.search-bar')!, { key: 'Enter' });
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter' });
     await waitFor(() => container.querySelector('.commit-row.search-match'));
     // The matching row is highlighted (handleSearchResults set searchMatchedHashes).
     expect(container.querySelector('.commit-row.search-match')).not.toBeNull();

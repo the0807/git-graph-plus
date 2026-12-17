@@ -21,6 +21,7 @@ export const en = {
 
   // Push modal
   'push.title': 'Push',
+  'push.needsBranch': 'Push needs a checked-out branch, but HEAD is detached.',
   'push.forceWithLease': 'Force with lease',
   'push.forceWithLeaseWarning': 'Force with lease will fail if the remote has commits you haven\'t fetched, but will <span class="modal-emph modal-emph--danger">overwrite</span> if your local ref matches. Use with caution.',
   'push.force': 'Force',
