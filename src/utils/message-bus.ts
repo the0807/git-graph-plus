@@ -199,7 +199,7 @@ export type ExtensionMessage =
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
   | { type: 'reflogData'; payload: { requestId: string; entries: ReflogEntry[]; hasMore: boolean; failed?: boolean } }
   | { type: 'repoChanged'; payload: { what: RepoChangeNotice } }
-  | { type: 'error'; payload: { message: string; command?: string; source?: string } }
+  | { type: 'error'; payload: { message: string; /** The request that failed. */ source?: WebviewMessage['type'] } }
   | { type: 'notGitRepo' }
   | { type: 'operationComplete'; payload: { operation: CompletedOperation } }
   | { type: 'operationPaused'; payload: { operation: 'rebase' } }

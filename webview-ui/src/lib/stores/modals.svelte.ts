@@ -4,7 +4,7 @@
  * Only ModalHost.svelte (mounted once by App.svelte) renders them.
  */
 
-import { getVsCodeApi } from '../vscode-api';
+import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import type { FlowType, OperationType, ResetMode } from '../types';
 import type { PushForceChoice } from '../defaults-shape';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
@@ -282,9 +282,9 @@ class ModalStore {
    *  error tagged with `source`, only the modal that originated the failing
    *  operation is closed — unrelated modals (e.g. CreateBranch being filled
    *  out while a background getStats errors) stay open. */
-  closeForSource(source: string | undefined): void {
+  closeForSource(source: WebviewMessage['type'] | undefined): void {
     if (!source) return;
-    const map: Record<string, () => void> = {
+    const map: Partial<Record<WebviewMessage['type'], () => void>> = {
       deleteBranch: () => this.closeDeleteBranch(),
       deleteTag: () => this.closeDeleteTag(),
       deleteRemoteTag: () => { this.closeDeleteTag(); this.closeDeleteRemoteTag(); },
@@ -292,13 +292,11 @@ class ModalStore {
       createTag: () => this.closeCreateTag(),
       merge: () => this.closeMerge(),
       checkout: () => this.closeCheckoutRemote(),
-      checkoutRemote: () => this.closeCheckoutRemote(),
       renameBranch: () => this.closeRenameBranch(),
       deleteRemoteBranch: () => this.closeDeleteRemoteBranch(),
       worktreeAdd: () => this.closeAddWorktree(),
       worktreeRemove: () => this.closeRemoveWorktree(),
       stashApply: () => this.closeStashApply(),
-      stashPop: () => this.closeStashApply(),
       stashDrop: () => { this.closeStashApply(); this.closeStashDrop(); },
       stashSave: () => this.closeStashSave(),
       amendCommit: () => this.closeAmend(),
@@ -307,11 +305,8 @@ class ModalStore {
       pull: () => this.closePull(),
       push: () => this.closePush(),
       flowInit: () => this.closeFlowInit(),
-      flowStart: () => this.closeFlowStart(),
-      flowFinish: () => this.closeFlowFinish(),
-      // The flowStart/flowFinish modals dispatch a single 'flowAction' message
-      // (not 'flowStart'/'flowFinish' verbatim). Close both if either errors;
-      // only the actually-open one will be affected.
+      // The Flow start and finish modals both send 'flowAction': close both,
+      // only the open one is affected.
       flowAction: () => { this.closeFlowStart(); this.closeFlowFinish(); },
       pushTag: () => this.closePushTag(),
       pushAllTags: () => this.closePushTag(),

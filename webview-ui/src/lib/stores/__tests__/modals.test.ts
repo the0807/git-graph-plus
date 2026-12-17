@@ -174,9 +174,9 @@ describe('modalStore.closeForSource', () => {
     expect(modalStore.merge.show).toBe(true); // left untouched
   });
 
-  it('is a no-op for an unknown source', () => {
+  it('is a no-op for a request no modal sends', () => {
     modalStore.openMerge('x', 'y');
-    modalStore.closeForSource('totallyUnknown');
+    modalStore.closeForSource('getLog');
     expect(modalStore.merge.show).toBe(true);
   });
 
@@ -200,9 +200,9 @@ describe('modalStore.closeForSource', () => {
     expect(modalStore.checkoutRemote.show).toBe(false);
   });
 
-  it('maps stashPop and stashDrop onto the stashApply modal', () => {
-    modalStore.openStashApply(0, 'wip', false);
-    modalStore.closeForSource('stashPop');
+  it('maps stashApply (a pop too) and stashDrop onto the stashApply modal', () => {
+    modalStore.openStashApply(0, 'wip', true);
+    modalStore.closeForSource('stashApply');
     expect(modalStore.stashApply.show).toBe(false);
 
     modalStore.openStashApply(0, 'wip', true);
@@ -218,19 +218,6 @@ describe('modalStore.closeForSource', () => {
     expect(modalStore.flowFinish.show).toBe(false);
   });
 
-  it('handles every known source string without throwing', () => {
-    const sources = [
-      'deleteBranch', 'deleteTag', 'deleteRemoteTag', 'createBranch', 'createTag',
-      'merge', 'checkout', 'checkoutRemote', 'renameBranch', 'deleteRemoteBranch',
-      'worktreeAdd', 'worktreeRemove', 'stashApply', 'stashPop', 'stashDrop',
-      'stashSave', 'amendCommit', 'setUpstream', 'fetch', 'pull',
-      'push', 'flowInit', 'flowStart', 'flowFinish', 'flowAction', 'pushTag', 'pushAllTags',
-    ];
-    for (const source of sources) {
-      expect(() => modalStore.closeForSource(source)).not.toThrow();
-    }
-    expect(modalStore.anyOpen).toBe(false);
-  });
 });
 
 describe('modalStore.runDrag', () => {

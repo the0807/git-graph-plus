@@ -1,10 +1,10 @@
-import type { ExtensionMessage } from './vscode-api';
+import type { ExtensionMessage, WebviewMessage } from './vscode-api';
 
 /** The toolbar action whose spinner is showing (its buttons wait for it). */
 export type Operating = 'refresh' | 'fetch' | 'pull' | 'push';
 
 /** The webview message that starts each action, as an error's `source` names it. */
-const REQUEST: Record<Operating, string> = { refresh: 'getLog', fetch: 'fetch', pull: 'pull', push: 'push' };
+const REQUEST: Record<Operating, WebviewMessage['type']> = { refresh: 'getLog', fetch: 'fetch', pull: 'pull', push: 'push' };
 
 /**
  * Whether `msg` ends `op`. A refresh ends with any log it shows: its own
