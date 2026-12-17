@@ -4,7 +4,7 @@
   "commitAmendedAndPushed": "已 amend 上一个 commit 并完成 push",
   "pushAfterAmendFailed": "修正成功，但后续 push 失败：{0}",
   "changesStashed": "已 stash 更改",
-  "clickToOpen": "点击打开",
+  "openGitGraphPlus": "打开 Git Graph+",
   "no": "否",
   "worktreeAdded": "Worktree 已添加至 '{0}'",
   "noChangesToStash": "没有需要 stash 的本地更改",

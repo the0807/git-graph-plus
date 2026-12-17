@@ -16,7 +16,8 @@ export class StatusBarManager implements vscode.Disposable {
     this.statusItem.name = 'Git Graph+';
     this.statusItem.text = '$(git-merge)';
     this.statusItem.command = 'gitGraphPlus.open';
-    this.statusItem.tooltip = 'Git Graph+ - ' + t('clickToOpen');
+    // Worded like the command, so every Git Graph+ icon says the same.
+    this.statusItem.tooltip = t('openGitGraphPlus');
     this.disposables.push(this.statusItem);
 
     this.statusItem.show();

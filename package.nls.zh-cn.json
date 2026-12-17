@@ -1,5 +1,5 @@
 {
-  "command.open": "打开图表",
+  "command.open": "打开 Git Graph+",
   "command.refresh": "刷新",
   "command.fetch": "Fetch",
   "command.pull": "Pull",

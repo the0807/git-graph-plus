@@ -4,7 +4,7 @@
   "commitAmendedAndPushed": "Last commit amended and pushed",
   "pushAfterAmendFailed": "Amend succeeded, but the follow-up push failed: {0}",
   "changesStashed": "Changes stashed",
-  "clickToOpen": "Click to open",
+  "openGitGraphPlus": "Open Git Graph+",
   "no": "No",
   "worktreeAdded": "Worktree added at '{0}'",
   "noChangesToStash": "No local changes to stash",

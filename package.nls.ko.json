@@ -1,5 +1,5 @@
 {
-  "command.open": "그래프 열기",
+  "command.open": "Git Graph+ 열기",
   "command.refresh": "새로고침",
   "command.fetch": "Fetch",
   "command.pull": "Pull",

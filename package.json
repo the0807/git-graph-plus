@@ -50,7 +50,6 @@
       {
         "command": "gitGraphPlus.open",
         "title": "%command.open%",
-        "category": "Git Graph+",
         "icon": "$(git-merge)"
       },
       {

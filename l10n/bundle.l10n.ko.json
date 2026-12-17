@@ -4,7 +4,7 @@
   "commitAmendedAndPushed": "마지막 커밋을 amend 후 push 했습니다",
   "pushAfterAmendFailed": "Amend는 성공했지만 이후 push에 실패했습니다: {0}",
   "changesStashed": "변경 사항이 stash 되었습니다",
-  "clickToOpen": "클릭하여 열기",
+  "openGitGraphPlus": "Git Graph+ 열기",
   "no": "아니오",
   "worktreeAdded": "'{0}'에 worktree가 추가되었습니다",
   "noChangesToStash": "Stash할 변경 사항이 없습니다",
