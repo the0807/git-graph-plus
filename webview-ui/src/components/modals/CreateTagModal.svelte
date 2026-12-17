@@ -76,7 +76,7 @@
   <div class="modal-form-group">
     <label class="modal-field-label" for="create-tag-message">{t('createTag.message')}</label>
     <textarea
-      class="modal-textarea"
+      class="modal-input modal-message tag-message"
       id="create-tag-message"
       bind:value={message}
       placeholder={t('createTag.messagePlaceholder')}
@@ -99,3 +99,10 @@
     <button class="primary" onclick={handleSubmit} disabled={!name.trim() || tagExists || !!refError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>
   </div>
 </Modal>
+
+<style>
+  /* A tag message is usually a line or two: keep the box at its four rows. */
+  .tag-message {
+    min-height: 0;
+  }
+</style>

@@ -346,22 +346,6 @@
     font-family: var(--vscode-editor-font-family, monospace);
     overflow-y: auto;
   }
-  :global(.modal-textarea) {
-    width: 100%;
-    box-sizing: border-box;
-    background: var(--input-bg);
-    border: 1px solid var(--input-border, var(--border-color));
-    border-radius: 5px;
-    padding: 6px 10px;
-    color: var(--input-fg);
-    font-size: inherit;
-    font-family: inherit;
-    outline: none;
-    resize: vertical;
-  }
-  :global(.modal-textarea:focus) {
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
 
   :global(.modal-checkbox) {
     display: flex;
