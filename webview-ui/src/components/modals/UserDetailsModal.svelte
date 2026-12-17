@@ -121,7 +121,7 @@
   {#if loadFailed}
     <p class="modal-desc">{t('common.loadFailed')}</p>
   {:else if !details}
-    <p class="ud-loading"><span class="spinner"></span>{t('userDetails.loading')}</p>
+    <p class="ud-loading"><span class="spinner"></span>{t('common.loading')}</p>
   {:else}
     <div class="ud-identity" class:unset={!hasAny(effective)}>
       {#if avatarStore.enabled && effective.email}

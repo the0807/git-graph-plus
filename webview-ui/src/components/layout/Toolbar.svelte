@@ -402,20 +402,20 @@
                 </button>
               {:else}
                 <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart('feature'); }}>
-                  {t('flow.startFeature')}
+                  {t('flow.start.feature.title')}
                 </button>
                 <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart('release'); }}>
-                  {t('flow.startRelease')}
+                  {t('flow.start.release.title')}
                 </button>
                 <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart('hotfix'); }}>
-                  {t('flow.startHotfix')}
+                  {t('flow.start.hotfix.title')}
                 </button>
                 {#if flowBranches.features.length || flowBranches.releases.length || flowBranches.hotfixes.length}
                   <div class="flow-dropdown-separator"></div>
                   {#if flowBranches.features.length}
                     <div class="flow-submenu-wrapper">
                       <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t('flow.finishFeature')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                        {t('flow.finish.feature.title')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
                         {#each flowBranches.features as branch}
@@ -427,7 +427,7 @@
                   {#if flowBranches.releases.length}
                     <div class="flow-submenu-wrapper">
                       <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t('flow.finishRelease')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                        {t('flow.finish.release.title')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
                         {#each flowBranches.releases as branch}
@@ -439,7 +439,7 @@
                   {#if flowBranches.hotfixes.length}
                     <div class="flow-submenu-wrapper">
                       <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t('flow.finishHotfix')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                        {t('flow.finish.hotfix.title')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
                         {#each flowBranches.hotfixes as branch}

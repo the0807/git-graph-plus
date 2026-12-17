@@ -65,7 +65,7 @@
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" onclick={handleSubmit} disabled={!canStart}>
-      {t('flow.start.submit', { type: flowType.charAt(0).toUpperCase() + flowType.slice(1) })}
+      {t(titleKey)}
     </button>
   </div>
 </Modal>

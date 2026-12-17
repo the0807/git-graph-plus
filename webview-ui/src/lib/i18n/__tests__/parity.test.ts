@@ -67,14 +67,14 @@ describe('i18n key parity', () => {
     zh: [
       'toolbar.history', 'toolbar.log',
       'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'push.upstreamTag', 'pushTag.push',
-      'sidebar.checkout', 'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit', 'fastForward.titleNoCheckout', 'cherryPick.cherryPick', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
+      'sidebar.checkout', 'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit', 'fastForward.titleNoCheckout', 'cherryPick.cherryPick', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend', 'graph.amendRef',
       'rebase.title', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',
       'squash.squash', 'details.commit', 'details.sha', 'details.viewMarkdown', 'reflog.amend',
       'checkoutRemote.checkout', 'checkoutCommit.title', 'checkoutCommit.checkout', 'checkoutCommit.checkoutRemote',
       'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull', 'revert.revert', 'merge.merge',
       'rebaseBranch.rebase', 'reset.resetBtn',
       'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick', 'conflict.op.squash',
-      'flow.group', 'flow.finish.feature.step3', 'bisect.banner.reset',
+      'flow.group', 'flow.finish.feature.step3', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
       'userDetails.sourceLocal', 'userDetails.sourceGlobal',
     ],
   };
