@@ -5,6 +5,7 @@
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount, tick, untrack } from 'svelte';
+  import { clampToViewport } from '../../lib/utils/clamp-to-viewport';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import type { Commit } from '../../lib/types';
@@ -37,6 +38,9 @@
   let selectedIndex = $state(0);
   let showActionMenu = $state<number | null>(null);
   let dropdownPos = $state<{ x: number; y: number }>({ x: 0, y: 0 });
+  let dropdownEl: HTMLDivElement | undefined = $state();
+  // The badge that opened the action menu: focus goes back to it on Esc.
+  let actionMenuOpener: HTMLElement | null = null;
 
   const ACTIONS: Array<{ value: TodoEntry['action']; icon: string; label: string; color: string }> = [
     { value: 'pick', icon: 'check', label: 'Pick', color: 'var(--action-green)' },
@@ -182,6 +186,42 @@
       todos[index].newMessage = undefined;
     }
     showActionMenu = null;
+  }
+
+  /** Open the action menu under a row's badge, kept on screen, with focus on
+   *  the row's current action so the arrow keys can move from it. */
+  async function openActionMenu(index: number, badge: HTMLElement) {
+    actionMenuOpener = badge;
+    const rect = badge.getBoundingClientRect();
+    dropdownPos = { x: rect.left, y: rect.bottom + 2 };
+    showActionMenu = index;
+    await tick();
+    if (!dropdownEl || showActionMenu !== index) return;
+    dropdownPos = clampToViewport(dropdownPos.x, dropdownPos.y, dropdownEl.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight });
+    (dropdownEl.querySelector<HTMLElement>('.action-option.active:not(:disabled)') ?? actionOptions()[0])?.focus();
+  }
+
+  function actionOptions(): HTMLElement[] {
+    return [...(dropdownEl?.querySelectorAll<HTMLElement>('.action-option:not(:disabled)') ?? [])];
+  }
+
+  // Menu keys: ↑/↓ (wrapping), Home/End, Esc closes back to the badge.
+  // Stopped here so the list's own ↑/↓ and action letters don't also fire.
+  function handleActionMenuKeydown(e: KeyboardEvent) {
+    const options = actionOptions();
+    const at = options.indexOf(document.activeElement as HTMLElement);
+    let next: HTMLElement | undefined;
+    if (e.key === 'ArrowDown') next = options[(at + 1) % options.length];
+    else if (e.key === 'ArrowUp') next = options[(at - 1 + options.length) % options.length];
+    else if (e.key === 'Home') next = options[0];
+    else if (e.key === 'End') next = options[options.length - 1];
+    else if (e.key === 'Escape') {
+      showActionMenu = null;
+      actionMenuOpener?.focus();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+    next?.focus();
   }
 
   function moveUp(index: number) {
@@ -363,9 +403,7 @@
               onclick={(e) => {
                 e.stopPropagation();
                 if (showActionMenu === index) { showActionMenu = null; return; }
-                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                dropdownPos = { x: rect.left, y: rect.bottom + 2 };
-                showActionMenu = index;
+                void openActionMenu(index, e.currentTarget as HTMLElement);
               }}
               use:tooltip={t('rebase.clickToChangeAction')}
             >
@@ -402,12 +440,12 @@
     {#if showActionMenu !== null}
       {@const activeAction = todos[showActionMenu]?.action}
       {@const isFirst = showActionMenu === 0}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="action-dropdown" style="left: {dropdownPos.x}px; top: {dropdownPos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
+      <div class="action-dropdown" role="menu" tabindex="-1" bind:this={dropdownEl} style="left: {dropdownPos.x}px; top: {dropdownPos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleActionMenuKeydown}>
         {#each ACTIONS as act}
           {@const disabled = isFirst && (act.value === 'squash' || act.value === 'fixup')}
           <button
             class="action-option"
+            role="menuitem"
             class:active={activeAction === act.value}
             {disabled}
             use:tooltip={disabled ? t('rebase.cannotSquashFirst') : ''}
@@ -706,6 +744,9 @@
     border-radius: var(--radius-box);
     padding: 4px;
     min-width: 200px;
+    /* A short panel scrolls the menu rather than cutting it off. */
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     font-size: var(--vscode-font-size, 13px);
   }

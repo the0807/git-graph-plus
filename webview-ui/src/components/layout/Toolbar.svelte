@@ -394,7 +394,7 @@
           {/if}
           <div class="flow-dropdown-separator"></div>
           <div class="flow-submenu-wrapper">
-            <button class="flow-dropdown-item flow-submenu-trigger">
+            <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
               {t('flow.group')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
             </button>
             <div class="flow-submenu">
@@ -420,7 +420,7 @@
                   <div class="flow-dropdown-separator"></div>
                   {#if flowBranches.features.length}
                     <div class="flow-submenu-wrapper">
-                      <button class="flow-dropdown-item flow-submenu-trigger">
+                      <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
                         {t('flow.finishFeature')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
@@ -432,7 +432,7 @@
                   {/if}
                   {#if flowBranches.releases.length}
                     <div class="flow-submenu-wrapper">
-                      <button class="flow-dropdown-item flow-submenu-trigger">
+                      <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
                         {t('flow.finishRelease')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
@@ -444,7 +444,7 @@
                   {/if}
                   {#if flowBranches.hotfixes.length}
                     <div class="flow-submenu-wrapper">
-                      <button class="flow-dropdown-item flow-submenu-trigger">
+                      <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
                         {t('flow.finishHotfix')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
@@ -933,7 +933,10 @@
     height: 100%;
   }
 
-  .flow-submenu-wrapper:hover > .flow-submenu {
+  /* Hover for the mouse; focus inside for the keyboard, so Tab onto a
+     trigger opens its flyout and Tab on through it keeps it open. */
+  .flow-submenu-wrapper:hover > .flow-submenu,
+  .flow-submenu-wrapper:focus-within > .flow-submenu {
     display: block;
   }
 </style>

@@ -13,6 +13,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { suppressTooltips } from '../../lib/actions/tooltip';
+  import { clampToViewport } from '../../lib/utils/clamp-to-viewport';
 
   interface Props {
     x: number;
@@ -164,11 +165,9 @@
 
   $effect(() => {
     if (menuEl) {
-      const rect = menuEl.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      adjustedX = x + rect.width > vw ? Math.max(0, vw - rect.width - 4) : x;
-      adjustedY = y + rect.height > vh ? Math.max(0, vh - rect.height - 4) : y;
+      const pos = clampToViewport(x, y, menuEl.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight });
+      adjustedX = pos.x;
+      adjustedY = pos.y;
     }
   });
 </script>

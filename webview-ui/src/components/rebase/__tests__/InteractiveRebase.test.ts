@@ -117,6 +117,30 @@ describe('InteractiveRebase — action changes', () => {
     });
   });
 
+  it('moves through the action menu with the arrow keys, and Esc closes it back to the badge', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    await deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitFor(() => container.querySelector('.todo-item'));
+    const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
+    badges[1].focus();
+    await fireEvent.click(badges[1]);
+    const menu = await waitFor(() => container.querySelector<HTMLElement>('.action-dropdown')!);
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Pick'));
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement?.textContent).toContain('Reword');
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(document.activeElement?.textContent).toContain('Drop');
+    // The keys stay in the menu: the list's selection doesn't move.
+    expect(container.querySelectorAll('.todo-item.selected')[0]).toBe(container.querySelectorAll('.todo-item')[0]);
+    await fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(container.querySelector('.action-dropdown')).toBeNull();
+    expect(document.activeElement).toBe(badges[1]);
+  });
+
   it('drop warning appears when at least one row is set to drop', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     await deliverCommits([
