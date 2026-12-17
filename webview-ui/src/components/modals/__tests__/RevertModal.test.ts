@@ -6,7 +6,7 @@ import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 
 const baseProps = {
-  commit: 'abcdef1234567890',
+  commit: { hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1', subject: '' },
   branch: 'main',
   onClose: vi.fn(),
   onRevert: vi.fn(),
@@ -45,7 +45,7 @@ describe('RevertModal — payload', () => {
   });
 
   it('renders "1 commit" and the branch in the context card, and the commit in the list', () => {
-    const { container } = render(RevertModal, { ...baseProps, subject: 'Fix login redirect' });
+    const { container } = render(RevertModal, { ...baseProps, commit: { ...baseProps.commit, subject: 'Fix login redirect' } });
     expect(container.querySelector('.commit-list-hash')!.textContent).toBe('abcdef1');
     expect(container.querySelector('.commit-list-subject')!.textContent).toBe('Fix login redirect');
     const text = container.querySelector('.modal-context-card')?.textContent ?? '';

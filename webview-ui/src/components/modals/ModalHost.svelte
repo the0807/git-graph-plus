@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { commitRow } from '../../lib/utils/commit-list-item';
   // Every modal opened through modalStore, rendered once for the whole
   // webview. App.svelte mounts this; components open modals via modalStore.
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -54,7 +55,6 @@
   import AddRemoteModal from './AddRemoteModal.svelte';
   import NoRemotesErrorModal from './NoRemotesErrorModal.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
-  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { checkoutBranch, checkoutRemoteBranch } from '../../lib/checkout-flow';
   import { flowShortName } from '../../../../src/git/flow-name';
 
@@ -461,10 +461,7 @@
 
 {#if modalStore.cherryPick.show}
   <CherryPickModal
-    commits={modalStore.cherryPick.commits.map(hash => {
-      const c = commitStore.getCommit(hash);
-      return { hash, abbreviatedHash: c?.abbreviatedHash ?? shortHash(hash), subject: c?.subject ?? '', author: c?.author.name, date: c?.author.date };
-    })}
+    commits={modalStore.cherryPick.commits.map(commitRow)}
     branch={branchStore.currentBranchLabel}
     onClose={() => { modalStore.closeCherryPick(); }}
     onCherryPick={({ noCommit, pushAfter }) => {
@@ -481,12 +478,8 @@
 {/if}
 
 {#if modalStore.revert.show}
-  {@const revertCommit = commitStore.getCommit(modalStore.revert.hash)}
   <RevertModal
-    commit={modalStore.revert.hash}
-    subject={revertCommit?.subject}
-    author={revertCommit?.author.name}
-    date={revertCommit?.author.date}
+    commit={commitRow(modalStore.revert.hash)}
     branch={branchStore.currentBranchLabel}
     onClose={() => { modalStore.closeRevert(); }}
     onRevert={({ noCommit, pushAfter }) => {

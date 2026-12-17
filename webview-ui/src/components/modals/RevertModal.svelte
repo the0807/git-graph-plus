@@ -1,27 +1,22 @@
 <script lang="ts">
-  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
   import ConflictStatus from './ConflictStatus.svelte';
-  import CommitList from '../common/CommitList.svelte';
+  import CommitList, { type CommitListItem } from '../common/CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
-    commit: string;
-    /** Shown in the commit list under the card (like Cherry-pick). */
-    subject?: string;
-    author?: string;
-    date?: string;
+    /** The commit to revert, shown in the list under the card (like Cherry-pick). */
+    commit: CommitListItem;
     branch: string;
     onClose: () => void;
     onRevert: (options: { noCommit: boolean; pushAfter: boolean }) => void;
   }
 
-  let { commit, subject = '', author, date, branch, onClose, onRevert }: Props = $props();
-  const listItems = $derived([{ hash: commit, abbreviatedHash: shortHash(commit), subject, author, date }]);
+  let { commit, branch, onClose, onRevert }: Props = $props();
   let noCommit = $state(defaultsStore.current.revert.noCommit);
   let pushAfter = $state(defaultsStore.current.revert.pushAfter);
   let revertBtn: HTMLButtonElement | undefined = $state();
@@ -29,7 +24,7 @@
 
   onMount(() => {
     revertBtn?.focus();
-    return predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: commit + '^', mergeBase: commit, requestId } }), p => { conflictPrediction = p; });
+    return predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: commit.hash + '^', mergeBase: commit.hash, requestId } }), p => { conflictPrediction = p; });
   });
 </script>
 
@@ -41,7 +36,7 @@
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={branch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
-  <CommitList commits={listItems} label={t('revert.commits')} />
+  <CommitList commits={[commit]} label={t('revert.commits')} />
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={noCommit} />

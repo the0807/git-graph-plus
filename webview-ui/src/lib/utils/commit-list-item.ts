@@ -2,6 +2,7 @@ import { commitStore } from '../stores/commits.svelte';
 import type { CommitListItem } from '../../components/common/CommitList.svelte';
 import type { Commit } from '../types';
 import { isCommitHash } from './git-ref';
+import { shortHash } from './hash-abbrev.svelte';
 import { isFullHash } from '../../../../src/git/commit-hash';
 
 /** The CommitList row for a commit. */
@@ -27,4 +28,10 @@ export function commitListItem(ref: string): CommitListItem | null {
   const commit = commitStore.getCommit(lower)
     ?? (!isFullHash(lower) ? commitStore.commits.find(c => c.hash.startsWith(lower)) : undefined);
   return commit ? toCommitListItem(commit) : null;
+}
+
+/** The CommitList row for a commit the modal acts on by full hash: the loaded
+ *  commit's row, or just the hash when it isn't loaded. */
+export function commitRow(hash: string): CommitListItem {
+  return commitListItem(hash) ?? { hash, abbreviatedHash: shortHash(hash), subject: '' };
 }

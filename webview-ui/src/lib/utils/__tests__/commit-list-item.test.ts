@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { commitStore } from '../../stores/commits.svelte';
-import { commitListItem, toCommitListItem } from '../commit-list-item';
+import { commitListItem, commitRow, toCommitListItem } from '../commit-list-item';
 import type { Commit, CommitGraphData } from '../../types';
 
 const FULL = 'abcdef1234567890abcdef1234567890abcdef12';
@@ -47,5 +47,15 @@ describe('commitListItem', () => {
   it('returns null for a branch name or a commit that is not loaded', () => {
     expect(commitListItem('main')).toBeNull();
     expect(commitListItem('1234567')).toBeNull();
+  });
+});
+
+describe('commitRow', () => {
+  beforeEach(() => { commitStore.setData(data()); });
+
+  it('is the loaded commit\'s full row, author email included, or just the hash', () => {
+    expect(commitRow(FULL)).toMatchObject({ subject: 'Fix login redirect', authorEmail: 'k@x.com' });
+    const other = '1234567890abcdef1234567890abcdef12345678';
+    expect(commitRow(other)).toEqual({ hash: other, abbreviatedHash: '1234567', subject: '' });
   });
 });
