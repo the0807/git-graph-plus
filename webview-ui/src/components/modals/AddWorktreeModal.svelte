@@ -4,6 +4,7 @@
   import { requestFromHost, type HostRequest, type ResponsePayload } from '../../lib/utils/host-request';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
+  import ChoiceCards, { type ChoiceCard } from '../common/ChoiceCards.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -112,6 +113,18 @@
       onAdd(location.trim(), existingBranch);
     }
   }
+  const modeCards = $derived<ChoiceCard<WorktreeMode>[]>([
+    {
+      value: 'existing',
+      icon: 'codicon-git-branch',
+      title: t('worktree.useExisting'),
+      // Git opens a branch in one worktree at a time.
+      ...(availableExistingBranches.length > 0
+        ? { detail: t('worktree.useExistingHint') }
+        : { detail: t('worktree.noFreeBranch'), detailMuted: true, disabled: true }),
+    },
+    { value: 'new', icon: 'codicon-git-branch-create', title: t('worktree.createNewBranch'), flag: '-b', detail: t('worktree.createNewBranchHint') },
+  ]);
   const submitOnEnter = (e: KeyboardEvent) => { if (e.key === 'Enter') handleSubmit(); };
 </script>
 
@@ -123,15 +136,8 @@
     <span use:tooltip={location.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{folderName(location.trim()) || '...'}</span></span>
   </div>
 
-  <div class="modal-form-group" role="radiogroup" aria-label={t('worktree.mode')}>
-    <label class="modal-radio">
-      <input type="radio" name="worktree-mode" value="existing" bind:group={mode} disabled={availableExistingBranches.length === 0} />
-      <span>{t('worktree.useExisting')}</span>
-    </label>
-    <label class="modal-radio">
-      <input type="radio" name="worktree-mode" value="new" bind:group={mode} />
-      <span>{t('worktree.createNewBranch')}</span>
-    </label>
+  <div class="modal-form-group">
+    <ChoiceCards options={modeCards} value={mode} onChange={(v) => { mode = v; }} ariaLabel={t('worktree.mode')} />
   </div>
 
   {#if mode === 'existing'}

@@ -25,8 +25,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd: vi.fn(),
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(submit.disabled).toBe(true);
@@ -45,8 +45,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd: vi.fn(),
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
     const locationInput = container.querySelector<HTMLInputElement>('#wt-location')!;
@@ -61,8 +61,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd: vi.fn(),
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
     const locationInput = container.querySelector<HTMLInputElement>('#wt-location')!;
@@ -77,8 +77,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd: vi.fn(),
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
     const locationInput = container.querySelector<HTMLInputElement>('#wt-location')!;
@@ -97,8 +97,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd: vi.fn(),
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
     const locationInput = container.querySelector<HTMLInputElement>('#wt-location')!;
@@ -116,8 +116,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd,
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
     await fireEvent.input(branchInput, { target: { value: 'feat' } });
@@ -133,8 +133,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd,
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     // Open the startAt ColorSelect and pick "develop"
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
@@ -154,8 +154,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd: vi.fn(),
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
@@ -182,8 +182,8 @@ describe('AddWorktreeModal', () => {
       onClose: vi.fn(),
       onAdd,
     });
-    const newBranchRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    await fireEvent.click(newBranchRadio);
+    const newBranchCard = container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!;
+    await fireEvent.click(newBranchCard);
     await tick();
     const branchInput = container.querySelector<HTMLInputElement>('#wt-branch')!;
     const locationInput = container.querySelector<HTMLInputElement>('#wt-location')!;
@@ -262,7 +262,7 @@ describe('AddWorktreeModal — opened on a ref', () => {
     const onAdd = vi.fn();
     const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', startPoint: 'develop', onClose: vi.fn(), onAdd });
     await tick();
-    expect(container.querySelector<HTMLInputElement>('input[value="existing"]')!.checked).toBe(true);
+    expect(container.querySelector('.choice-card[data-value="existing"]')!.getAttribute('aria-checked') === 'true').toBe(true);
     expect(container.querySelector('.modal-pill--target')!.textContent).toContain('develop');
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onAdd).toHaveBeenCalledWith('/wt/develop', 'develop');
@@ -272,7 +272,7 @@ describe('AddWorktreeModal — opened on a ref', () => {
     const onAdd = vi.fn();
     const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', startPoint: 'main', onClose: vi.fn(), onAdd });
     await tick();
-    expect(container.querySelector<HTMLInputElement>('input[value="new"]')!.checked).toBe(true);
+    expect(container.querySelector('.choice-card[data-value="new"]')!.getAttribute('aria-checked') === 'true').toBe(true);
     await fireEvent.input(container.querySelector<HTMLInputElement>('#wt-branch')!, { target: { value: 'feat' } });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onAdd).toHaveBeenCalledWith('/wt/feat', 'main', 'feat');
@@ -328,5 +328,18 @@ describe('AddWorktreeModal — Browse', () => {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'folderPicked', payload: { requestId: request.payload.requestId, path: null } } }));
     await tick();
     expect(container.querySelector<HTMLInputElement>('#wt-location')!.value).toBe(before);
+  });
+});
+
+describe('AddWorktreeModal — branch cards', () => {
+  it('greys out "use existing" when every branch is already open, saying why', async () => {
+    setBranches([{ name: 'main', current: true, hash: 'abc', ahead: 0, behind: 0 }],
+      [{ path: '/repo', hash: 'abc', branch: 'main', detached: false, locked: false, prunable: false, isMain: true }]);
+    const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', onClose: vi.fn(), onAdd: vi.fn() });
+    await tick();
+    const existing = container.querySelector<HTMLButtonElement>('.choice-card[data-value="existing"]')!;
+    expect(existing.disabled).toBe(true);
+    expect(existing.textContent).toContain('Every branch is already open');
+    expect(container.querySelector('.choice-card[data-value="new"]')!.getAttribute('aria-checked')).toBe('true');
   });
 });
