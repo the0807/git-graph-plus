@@ -89,7 +89,10 @@ export class GitStash {
     // A path in neither tree still goes to the tracked restore, so git reports it.
     const fromStash = paths.filter(p => holds(tracked, p) || !holds(untracked, p));
     // In batches: a restored folder can list more files than Windows' command line holds.
-    for (const batch of pathBatches(fromStash)) await this.git.exec(['restore', `--source=${ref}`, '--', ...batch]);
+    // :(literal) on both: a name like `[ab].txt` must not match as a glob.
+    for (const batch of pathBatches(fromStash.map(p => `:(literal)${p}`))) {
+      await this.git.exec(['restore', `--source=${ref}`, '--', ...batch]);
+    }
     for (const batch of pathBatches(untracked.map(f => `:(literal)${f}`))) {
       await this.git.exec(['restore', `--source=${untrackedRef}`, '--', ...batch]);
     }

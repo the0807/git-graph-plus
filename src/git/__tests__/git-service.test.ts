@@ -1480,7 +1480,7 @@ describe('GitService.stashRestoreFiles', () => {
     });
     await svc.stashRestoreFiles(0, ['src/a.ts', 'src/b.ts']);
     expect(exec).toHaveBeenCalledWith([
-      'restore', '--source=stash@{0}', '--', 'src/a.ts', 'src/b.ts',
+      'restore', '--source=stash@{0}', '--', ':(literal)src/a.ts', ':(literal)src/b.ts',
     ]);
   });
 
@@ -1495,7 +1495,7 @@ describe('GitService.stashRestoreFiles', () => {
     });
     await svc.stashRestoreFiles(0, paths);
     expect(restores.length).toBeGreaterThan(1);
-    expect(restores.flat()).toEqual(paths);
+    expect(restores.flat()).toEqual(paths.map(p => `:(literal)${p}`));
     for (const batch of restores) expect(batch.join(' ').length).toBeLessThan(10_000);
   });
 

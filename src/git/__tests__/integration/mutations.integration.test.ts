@@ -287,6 +287,17 @@ describe('GitService integration — state mutations', () => {
       expect(readFileSync(join(repo.path, 'dir', 'n.txt'), 'utf-8')).toBe('nested\n');
     });
 
+    it('stashRestoreFiles takes a name with glob characters literally', async () => {
+      commit(repo.path, 'glob names', { '[ab].txt': '1\n', 'a.txt': '1\n' });
+      writeFileSync(join(repo.path, '[ab].txt'), '2\n');
+      writeFileSync(join(repo.path, 'a.txt'), '2\n');
+      await svc.stashSave('both');
+
+      await svc.stashRestoreFiles(0, ['[ab].txt']);
+      expect(readFileSync(join(repo.path, '[ab].txt'), 'utf-8')).toBe('2\n');
+      expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('1\n');
+    });
+
     it('stashApply restores changes without dropping', async () => {
       await dirtyTheTree();
       await svc.stashSave('keep me');
