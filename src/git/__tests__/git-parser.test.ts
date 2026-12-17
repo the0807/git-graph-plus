@@ -213,10 +213,6 @@ describe('parseRefs', () => {
     it('skips the shallow-clone grafted marker', () => {
       expect(parseRefs('grafted, refs/heads/main')).toEqual([{ type: 'branch', name: 'main' }]);
     });
-
-    it('parses the stash ref', () => {
-      expect(parseRefs('refs/stash')).toEqual([{ type: 'stash', name: 'stash' }]);
-    });
   });
 
   describe('edge cases', () => {

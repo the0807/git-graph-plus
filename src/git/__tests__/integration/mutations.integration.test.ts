@@ -430,7 +430,7 @@ describe('GitService integration — state mutations', () => {
     it('soft reset keeps working tree, moves HEAD', async () => {
       commit(repo.path, 'first', { 'a.txt': '1\n' });
       const c2 = commit(repo.path, 'second', { 'a.txt': '2\n' });
-      const target = commit(repo.path, 'third', { 'a.txt': '3\n' });
+      commit(repo.path, 'third', { 'a.txt': '3\n' });
 
       await svc.reset(c2, 'soft');
       // HEAD moved to c2
@@ -440,7 +440,6 @@ describe('GitService integration — state mutations', () => {
       // And there are staged changes (the third commit's content is now staged)
       const { staged } = await svc.getUncommittedDiff();
       expect(staged.map(s => s.path)).toContain('a.txt');
-      void target;
     });
 
     it('hard reset wipes working tree to target', async () => {

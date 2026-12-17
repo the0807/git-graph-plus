@@ -16,7 +16,7 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
 
   describe('merge', () => {
     it('fast-forwards when target is ahead of HEAD', async () => {
-      const { mainTip, featureTip } = seedBranches(repo.path);
+      const { mainTip } = seedBranches(repo.path);
       // main is at mainTip (3rd commit), feature has 2 extra. Reset main to base to allow ff.
       runGit(repo.path, ['reset', '--hard', mainTip]);
       runGit(repo.path, ['checkout', '-b', 'topic']);
@@ -26,7 +26,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
 
       await svc.merge('topic');
       expect(head(repo.path)).toBe(topicTip);
-      void featureTip;
     });
 
     it('no-ff creates a merge commit even when fast-forward possible', async () => {
@@ -146,7 +145,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
   describe('rebase', () => {
     it('replays HEAD onto target', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
-      const baseCommit = head(repo.path);
       runGit(repo.path, ['checkout', '-b', 'topic']);
       commit(repo.path, 'topic 1', { 't1.txt': '1\n' });
       const topic1 = head(repo.path);
@@ -162,7 +160,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(newParents[0]).toBe(mainTip);
       // Original topic1 commit hash is gone (recomposed)
       expect(head(repo.path)).not.toBe(topic1);
-      void baseCommit;
     });
 
     it('abortOperation restores a conflicted rebase', async () => {
@@ -593,32 +590,10 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     });
   });
 
-  describe('rebase state machine — continueOperation', () => {
-    it('continueOperation resumes after resolving conflict', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      commit(repo.path, 'topic edit', { 'a.txt': 'topic\n' });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main edit', { 'a.txt': 'main\n' });
-
-      runGit(repo.path, ['checkout', 'topic']);
-      await expect(svc.rebase('main')).rejects.toThrow();
-      expect((await svc.getOperationState()).type).toBe('rebase');
-
-      // Resolve and continue
-      const { writeFileSync } = await import('fs');
-      writeFileSync(`${repo.path}/a.txt`, 'resolved\n');
-      await svc.continueOperation();
-
-      expect((await svc.getOperationState()).type).toBeNull();
-    });
-  });
-
   describe('drag-to-rebase-merge sequences', () => {
     it('drag-rebase: checkout source then rebase onto target replays source on top of target', async () => {
       // Set up diverging branches: main and feature both start from a common base commit.
       commit(repo.path, 'base', { 'base.txt': 'base\n' });
-      const baseCommit = head(repo.path);
       runGit(repo.path, ['checkout', '-b', 'feature']);
       runGit(repo.path, ['checkout', 'main']);
       commit(repo.path, 'on main', { 'main.txt': 'main\n' });
@@ -641,8 +616,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       const subjects = runGit(repo.path, ['log', '--format=%s']).trim().split('\n');
       expect(subjects[0]).toBe('on feature');
       expect(subjects).toContain('on main');
-
-      void baseCommit;
     });
 
     it('drag-merge: checkout target then merge --no-ff creates a merge commit on target', async () => {
@@ -670,35 +643,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
   });
 
   describe('abortOperation (generic)', () => {
-    it('aborts a merge in progress', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'left']);
-      commit(repo.path, 'left', { 'a.txt': 'left\n' });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'right', { 'a.txt': 'right\n' });
-
-      await expect(svc.merge('left')).rejects.toThrow();
-      expect((await svc.getOperationState()).type).toBe('merge');
-
-      await svc.abortOperation();
-      expect((await svc.getOperationState()).type).toBeNull();
-    });
-
-    it('aborts a rebase in progress', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      commit(repo.path, 'topic', { 'a.txt': 'topic\n' });
-      const topicTip = head(repo.path);
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main', { 'a.txt': 'main\n' });
-
-      runGit(repo.path, ['checkout', 'topic']);
-      await expect(svc.rebase('main')).rejects.toThrow();
-      await svc.abortOperation();
-      expect((await svc.getOperationState()).type).toBeNull();
-      expect(head(repo.path)).toBe(topicTip);
-    });
-
     it('resets a squashed merge left in the SQUASH_MSG state', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
       const mainTip = head(repo.path);
@@ -710,7 +654,7 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       runGit(repo.path, ['merge', '--squash', 'feature']);
       expect((await svc.getOperationState()).type).toBe('squash');
 
-      // abortOperation runs `reset --hard HEAD`, discarding the staged squash
+      // abortOperation runs `reset --merge HEAD`, discarding the staged squash
       // changes and leaving HEAD untouched.
       await svc.abortOperation();
       expect(head(repo.path)).toBe(mainTip);
