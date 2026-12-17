@@ -37,6 +37,7 @@
   import { isNearBottom } from '../../lib/utils/auto-load';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import InlineMarkdown from '../common/InlineMarkdown.svelte';
+  import LoadMoreButton from '../common/LoadMoreButton.svelte';
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
   import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../../lib/checkout-flow';
@@ -1115,20 +1116,7 @@
     </div>
 
     {#if commitStore.hasMore && !isSearchActive}
-      <div class="load-more-row">
-        <button
-          class="load-more-btn"
-          disabled={commitStore.loadingMore}
-          onclick={loadMore}
-        >
-          {#if commitStore.loadingMore}
-            <span class="spinner"></span>
-          {:else}
-            <i class="codicon codicon-chevron-down"></i>
-          {/if}
-          {t('graph.loadMore')}
-        </button>
-      </div>
+      <LoadMoreButton label={t('graph.loadMore')} loading={commitStore.loadingMore} onclick={loadMore} />
     {/if}
   {/if}
 </div>
@@ -1163,35 +1151,6 @@
   }
 
   /* ---- Load More ---- */
-  .load-more-row {
-    display: flex;
-    justify-content: center;
-    padding: 10px 0 12px;
-  }
-
-  .load-more-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 16px;
-    font-size: inherit;
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    cursor: pointer;
-  }
-
-  .load-more-btn:hover:not(:disabled) {
-    color: var(--text-primary);
-    background: var(--bg-hover);
-    border-color: var(--text-secondary);
-  }
-
-  .load-more-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
 
   /* ---- Header ---- */
   .graph-header {
@@ -1400,7 +1359,7 @@
      follow a wide graph. Pin it to the left of the viewport (width stays the
      visible width, so the centered button is always reachable without
      horizontally scrolling back). */
-  .commit-graph.h-scroll .load-more-row {
+  .commit-graph.h-scroll :global(.load-more-row) {
     position: sticky;
     left: 0;
     width: 100%;
