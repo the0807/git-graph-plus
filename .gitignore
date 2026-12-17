@@ -3,7 +3,10 @@ dist/
 webview-ui/dist/
 webview-ui/node_modules/
 *.vsix
-.vscode/
+.vscode/*
+# Shared so F5 launches an Extension Development Host from a fresh clone.
+!.vscode/launch.json
+!.vscode/tasks.json
 .vscode-test/
 out/
 coverage/

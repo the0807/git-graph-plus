@@ -34,9 +34,9 @@ npm run build    # build the extension (esbuild) and the webview (vite)
 npm run dev      # watch both
 ```
 
-Press `F5` in VS Code to launch an Extension Development Host with your build.
+Press `F5` in VS Code to build both projects and launch an Extension Development Host with them (`.vscode/launch.json`).
 
-The extension has two processes: the extension host in `src/` and a Svelte 5 webview in `webview-ui/`. [`CLAUDE.md`](CLAUDE.md) describes the architecture, the message protocol between the two, and the refresh model in detail.
+The extension has two processes: the extension host in `src/` and a Svelte 5 webview in `webview-ui/`. [`CLAUDE.md`](CLAUDE.md) describes the architecture; the message protocol between the two is in [`.claude/rules/messaging.md`](.claude/rules/messaging.md) and the refresh model in [`.claude/rules/refresh-model.md`](.claude/rules/refresh-model.md).
 
 ## Checks
 
@@ -60,7 +60,7 @@ Backend tests run against the real `git` CLI. The Git Flow integration tests are
 - **Tests**: a bug fix comes with a regression test that fails without the fix, and new logic comes with unit tests.
 - **Localization**: every user-facing string is localized in English, Korean and Simplified Chinese:
   - `package.nls*.json` for strings in `package.json`
-  - `l10n/bundle.l10n*.json` for extension-host strings (`vscode.l10n.t()`)
+  - `l10n/bundle.l10n*.json` for extension-host strings (`t()` from `src/utils/l10n.ts`)
   - `webview-ui/src/lib/i18n/{en,ko,zh}.ts` for webview strings
 
   Git terms (commit, merge, rebase, push, pull, fetch, stash, ...) stay untranslated; plain nouns such as branch, tag and remote are translated. If you can't write one of the languages, add the English text there and mention it in the pull request.

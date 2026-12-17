@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-extension",
+      "type": "shell",
+      "command": "npm run build:extension",
+      "group": "build"
+    },
+    {
+      "label": "build-webview",
+      "type": "shell",
+      "command": "npm run build:webview",
+      "group": "build"
+    },
+    {
+      "label": "build-all",
+      "dependsOn": ["build-extension", "build-webview"],
+      "dependsOrder": "sequence",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "watch-extension",
+      "type": "shell",
+      "command": "npm run watch:extension",
+      "isBackground": true,
+      "group": "build"
+    },
+    {
+      "label": "watch-webview",
+      "type": "shell",
+      "command": "npm run watch:webview",
+      "isBackground": true,
+      "group": "build"
+    }
+  ]
+}
