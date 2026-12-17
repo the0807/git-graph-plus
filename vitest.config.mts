@@ -23,9 +23,10 @@ export default defineConfig({
         // routing tests too (see their __tests__), but stay excluded from the
         // % : exhaustively covering the activation wiring and ~80 message cases
         // is low-value boilerplate, and counting them would make the metric
-        // reflect host plumbing rather than testable logic.
+        // reflect host plumbing rather than testable logic. The handlers and
+        // the rest of panels/ are logic with their own tests, so they count.
         'src/extension.ts',
-        'src/panels/**',
+        'src/panels/MainPanel.ts',
         // Only message-bus.ts is type-only; the other utils (buffer-stream,
         // sequence-guard, path-validation) have real logic + tests, so keep
         // them in the coverage report.

@@ -3,15 +3,15 @@
     "module": "commonjs",
     "target": "ES2022",
     "lib": ["ES2022"],
-    "outDir": "dist",
     "rootDir": "src",
+    // Type check only: esbuild bundles dist/extension.js, and tsc output there
+    // would be packaged.
+    "noEmit": true,
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "sourceMap": true,
-    "declaration": true,
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true
   },

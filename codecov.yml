@@ -41,7 +41,7 @@ ignore:
   - "**/*.test.ts"
   - "src/**/types.ts"
   - "src/extension.ts"
-  - "src/panels/**"
+  - "src/panels/MainPanel.ts"
   - "src/utils/message-bus.ts"
   - "src/services/vscode-git-bridge.ts"
   - "webview-ui/src/main.ts"

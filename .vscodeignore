@@ -26,7 +26,10 @@ tsconfig.json
 vitest.config.mts
 codecov.yml
 coverage/**
-test-results.xml
+**/test-results.xml
+# Only the esbuild bundle ships; anything else in dist/ is stale build output.
+dist/**
+!dist/extension.js
 CLAUDE.md
 .gitignore
 **/*.map
