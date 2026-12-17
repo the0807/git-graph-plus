@@ -466,6 +466,10 @@ describe('CommitDetails — parent links', () => {
 });
 
 describe('CommitDetails — refs rendering', () => {
+  // The labels are upper-cased by CSS only; compare their text case-blind.
+  const metaLabels = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('.meta-label')).map(el => el.textContent?.trim().toLowerCase());
+
   it('renders REFS row with branch and tag badges', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
@@ -476,6 +480,7 @@ describe('CommitDetails — refs rendering', () => {
       }),
     });
     await openCommitTab(container);
+    expect(metaLabels(container)).toContain('refs');
     const text = container.querySelector('.meta-value')?.textContent ?? '';
     expect(text).toMatch(/main/);
     expect(text).toMatch(/v1\.0/);
@@ -512,8 +517,7 @@ describe('CommitDetails — refs rendering', () => {
       }),
     });
     await openCommitTab(container);
-    const labels = Array.from(container.querySelectorAll('.meta-label')).map(el => el.textContent?.trim());
-    expect(labels).not.toContain('REFS');
+    expect(metaLabels(container)).not.toContain('refs');
   });
 });
 
@@ -850,11 +854,11 @@ describe('CommitDetails — parent hover preview', () => {
     await openCommitTab(container);
     await waitUntil(() => container.querySelector('.parent-link'));
     const link = container.querySelector('.parent-link')!;
+    globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(link, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(200);
     await fireEvent.mouseLeave(link);
     vi.advanceTimersByTime(500);
-    globalThis.__postedMessages = [];
     // Delay cancelled; nothing posted
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'getCommitData'

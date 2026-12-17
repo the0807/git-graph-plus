@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { linkify, type LinkRule } from '../linkify';
 
 const gh: LinkRule = { pattern: '#(\\d+)', url: 'https://gh/issues/$1' };
-const jira: LinkRule = { pattern: '([A-Z]+-\\d+)', url: 'https://jira/$1' };
 
 describe('linkify', () => {
   it('returns a single text segment when nothing matches', () => {
@@ -38,13 +37,6 @@ describe('linkify', () => {
     ]);
   });
 
-  it('lets the earlier rule win at the same position', () => {
-    // jira listed first, so FOO-1 matches jira even though gh could match the trailing -1? (it can't here, but order is what we assert)
-    expect(linkify('FOO-1', [jira, gh])).toEqual([
-      { text: 'FOO-1', url: 'https://jira/FOO-1' },
-    ]);
-  });
-
   it('breaks ties at the same span in favour of the earlier rule', () => {
     const first: LinkRule = { pattern: '#(\\d+)', url: 'https://first/$1' };
     const second: LinkRule = { pattern: '#(\\d+)', url: 'https://second/$1' };
@@ -68,6 +60,6 @@ describe('linkify', () => {
     const many = '#1 '.repeat(500);
     const segs = linkify(many, [gh]);
     const links = segs.filter((s): s is { text: string; url: string } => 'url' in s);
-    expect(links.length).toBeLessThanOrEqual(200);
+    expect(links).toHaveLength(200);
   });
 });

@@ -127,21 +127,17 @@ describe('RepoDiscoveryService', () => {
       expect(repos.find(r => r.path === hidden)).toBeUndefined();
     });
 
-    it('respects MAX_DEPTH (does not descend beyond 3 levels)', async () => {
-      // Build a chain: root/a/b/c/d/repo  (depth 5 → past MAX_DEPTH of 3)
-      const deep = join(root, 'a', 'b', 'c', 'd', 'too-deep');
-      initRepo(deep);
-      // And one at the threshold for a positive control.
-      const ok = join(root, 'a', 'b', 'c', 'just-right');
-      initRepo(ok);
+    it('finds repos up to three folders down and none deeper (MAX_DEPTH)', async () => {
+      // The scan reads root's children, then theirs, then theirs: root/a/b/<repo>
+      // is the deepest repo it finds.
+      const deepest = join(root, 'a', 'b', 'just-right');
+      initRepo(deepest);
+      const tooDeep = join(root, 'a', 'b', 'c', 'too-deep');
+      initRepo(tooDeep);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      // `just-right` is at depth 4 from root; `discoverNestedRepos` starts at
-      // depth 0 and increments before descending, so depth 3 children (depth==3
-      // when checked) are the deepest allowed. Verify the contract by checking
-      // that the too-deep one is omitted.
-      expect(repos.find(r => r.path === deep)).toBeUndefined();
-      void ok;
+      expect(repos.find(r => r.path === deepest)).toBeDefined();
+      expect(repos.find(r => r.path === tooDeep)).toBeUndefined();
     });
   });
 

@@ -99,18 +99,23 @@ describe('AvatarCache default https fetcher', () => {
     expect(res.resume).toHaveBeenCalled();
   });
 
-  it('falls back to the generated avatar on a 404 (no Gravatar)', async () => {
-    const res = fakeRes(404);
+  // A 404 means "no Gravatar" and is remembered; any other failure is retried.
+  it.each([
+    [404, 1],
+    [500, 2],
+  ])('falls back to the generated avatar on a %i, fetching %i time(s) for two lookups', async (status, fetches) => {
+    let calls = 0;
     h.getImpl = (_url, cb) => {
+      calls++;
       const req = fakeReq();
-      cb(res);
+      cb(fakeRes(status));
       return req;
     };
 
-    const uri = await new AvatarCache(null).get('a@b.com');
-
-    expect(uri).toMatch(/^data:image\/svg\+xml;base64,/);
-    expect(res.resume).toHaveBeenCalled();
+    const cache = new AvatarCache(null);
+    expect(await cache.get('a@b.com')).toBe(GENERATED);
+    expect(await cache.get('a@b.com')).toBe(GENERATED);
+    expect(calls).toBe(fetches);
   });
 
   it('falls back to the generated avatar and destroys the request when the body exceeds the size cap', async () => {

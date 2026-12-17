@@ -636,7 +636,7 @@ describe('App — rebase pause banner', () => {
     expect(btns[1].getAttribute('aria-busy')).toBe('true');
   });
 
-  it('abort button posts abortOperation and hides the banner', async () => {
+  it('abort button posts abortOperation', async () => {
     const { container } = render(App);
     postMsg('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
@@ -1407,26 +1407,20 @@ describe('App — modal action callbacks (exhaustive)', () => {
   });
 
   it('AddWorktreeModal — onAdd posts worktreeAdd', async () => {
+    // No worktree holds `main` here, so the modal offers it as an existing branch.
     branchStore.branches = [
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
     ];
     render(App);
     postMsg('showModal', { modal: 'addWorktree', defaultPath: '/wt' });
     await waitUntil(() => document.querySelector('.modal button.primary'));
-    // Fill branch input (may need typing for canSubmit to enable)
-    const branchInput = document.querySelector<HTMLInputElement>('.modal #wt-branch');
-    if (branchInput) await fireEvent.input(branchInput, { target: { value: 'feat-x' } });
+    await fireEvent.input(document.querySelector<HTMLInputElement>('.modal #wt-location')!, { target: { value: '/wt/feat-x' } });
     const primary = document.querySelector<HTMLButtonElement>('.modal button.primary')!;
-    if (primary.disabled) {
-      // Test the click anyway — disabled buttons don't fire, so check via close
-      modalStore.closeAll();
-      return;
-    }
+    expect(primary.disabled).toBe(false);
     globalThis.__postedMessages = [];
     await fireEvent.click(primary);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'worktreeAdd'
-    )).toBe(true);
+    expect(globalThis.__postedMessages.find(m => (m.data as { type?: string }).type === 'worktreeAdd')?.data)
+      .toMatchObject({ payload: { path: '/wt/feat-x', branch: 'main' } });
   });
 
   it('DeleteRemoteBranchModal — onDelete posts deleteRemoteBranch', async () => {
@@ -1465,26 +1459,10 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('BisectBanner — onReset posts bisectReset', async () => {
     render(App);
     postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
-    // Wait for the banner to render.
-    await waitFor(() => {
-      expect(document.querySelector('.bisect-banner, [class*="bisect"]')).not.toBeNull();
-    });
+    const reset = await waitUntil(() => document.querySelector<HTMLButtonElement>('.bisect-banner .bisect-reset'));
     globalThis.__postedMessages = [];
-    // Click each button inside the banner until we find one that posts
-    // bisectReset (the reset button is the only one that does). This is
-    // more robust than picking the first button blindly.
-    const banner = document.querySelector('.bisect-banner, [class*="bisect"]')!;
-    const buttons = banner.querySelectorAll<HTMLButtonElement>('button');
-    expect(buttons.length).toBeGreaterThan(0);
-    let posted = false;
-    for (const btn of buttons) {
-      await fireEvent.click(btn);
-      if (globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'bisectReset')) {
-        posted = true;
-        break;
-      }
-    }
-    expect(posted).toBe(true);
+    await fireEvent.click(reset);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toEqual(['bisectReset']);
   });
 });
 

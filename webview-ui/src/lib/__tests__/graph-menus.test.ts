@@ -97,7 +97,7 @@ describe('buildMultiSelectMenu', () => {
     expect(uiStore.showBottomPanel).toBe(false);
     expect(labels(buildMultiSelectMenu(ctx()))[0]).toBe('View Changes');
     click(buildMultiSelectMenu(ctx()), 'Cancel selection');
-    expect(uiStore.selectedCommitHashes.length).toBeLessThan(2);
+    expect(uiStore.selectedCommitHashes).toEqual([]);
   });
 });
 

@@ -123,24 +123,6 @@ describe('CommitGraph smoke', () => {
     expect(container.querySelectorAll('.commit-row').length).toBe(3);
   });
 
-  it('clicking a commit row sets selectedCommitHash after the dbl-click timeout fires', async () => {
-    commitStore.setData(makeGraphData([
-      makeCommit('h1', 'first'),
-      makeCommit('h2', 'second', ['h1']),
-    ]));
-    const { container } = render(CommitGraph, {});
-    await tick();
-    const rows = container.querySelectorAll<HTMLElement>('.commit-row');
-    expect(rows.length).toBeGreaterThan(0);
-    // The dual-click discriminator waits 200ms before treating a click as
-    // a single-click. Use fake timers if you want to exercise the delay,
-    // but we just need to confirm clicking does not throw.
-    await fireEvent.click(rows[0]);
-    // Selection is deferred until the dbl-click timer expires; do a soft
-    // assertion that the row is at least focusable / clickable.
-    expect(rows[0]).toBeTruthy();
-  });
-
   it('labels the UNCOMMITTED row with its staged and unstaged counts', async () => {
     commitStore.setData(makeGraphData([
       { ...makeCommit('UNCOMMITTED', 'Uncommitted changes'), uncommitted: { staged: 2, unstaged: 3 } },

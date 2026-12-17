@@ -22,7 +22,7 @@ describe('workspace handlers', () => {
   });
 
   it('stashSave reports "no changes" when no stash was created', async () => {
-    gitReturns('stashList', [], []);
+    gitReturns('stashTop', 's0', 's0');
     await send({ type: 'stashSave', payload: { message: 'wip' } });
     expect(h.posted).toContainEqual({ type: 'error', payload: { message: 'No local changes to stash' } });
     expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();

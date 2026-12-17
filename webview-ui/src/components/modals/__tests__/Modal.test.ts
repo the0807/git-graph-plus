@@ -4,6 +4,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 // so reuse it as the harness — keeps us testing the real wiring without a
 // per-test wrapper component.
 import CreateBranchModal from '../CreateBranchModal.svelte';
+import CreateTagModal from '../CreateTagModal.svelte';
 import ResetModal from '../ResetModal.svelte';
 
 describe('Modal (close behavior, exercised via CreateBranchModal)', () => {
@@ -67,20 +68,18 @@ describe('Modal (close behavior, exercised via CreateBranchModal)', () => {
     expect(onCreate).toHaveBeenCalled();
   });
 
-  it('Enter when the event target is an INPUT is ignored (handler returns early)', async () => {
+  it('leaves Enter in a field to the field instead of clicking the primary button', async () => {
+    // CreateTag's message box has no Enter handling of its own, so only the
+    // Modal-level handler could submit from it: a newline must not create the tag.
     const onCreate = vi.fn();
-    const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate });
-    const input = container.querySelector<HTMLInputElement>('input.modal-input')!;
-    await fireEvent.input(input, { target: { value: 'new-branch' } });
-    // Enter on the input — Modal's keydown handler should NOT click primary
-    // (CreateBranchModal may have its own input Enter behavior; this just
-    // verifies the Modal-level handler bails when target is INPUT).
-    onCreate.mockClear();
-    await fireEvent.keyDown(input, { key: 'Enter' });
-    // If CreateBranchModal also wires Enter on input, this may still call onCreate.
-    // The assertion focuses on Modal's handler not firing — we can't directly
-    // detect that, so this test just exercises the early-return branch.
-    expect(true).toBe(true);
+    const { container } = render(CreateTagModal, { startPoint: 'main', onClose: vi.fn(), onCreate });
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#create-tag-name')!, { target: { value: 'v1' } });
+    const message = container.querySelector<HTMLTextAreaElement>('#create-tag-message')!;
+    await fireEvent.keyDown(message, { key: 'Enter' });
+    expect(onCreate).not.toHaveBeenCalled();
+    // The same key on the dialog itself does submit.
+    await fireEvent.keyDown(container.querySelector<HTMLDivElement>('.modal')!, { key: 'Enter' });
+    expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
   it('non-Enter keydown on the dialog does nothing', async () => {

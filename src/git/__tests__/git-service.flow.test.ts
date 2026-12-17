@@ -364,19 +364,19 @@ describe('GitService.getFlowBranches', () => {
     expect(result).toEqual({ features: [], releases: [], hotfixes: [] });
   });
 
-  it('groups branches by configured prefixes', async () => {
-    const responses: Record<string, string> = {
-      [FLOW_CONFIG_READ]: FLOW_CONFIG,
-    };
-    // A branch checked out in another worktree (`git branch` shows it as
-    // `+ feature/signup`) and origin's branches must not change the groups.
+  it('groups local branches by configured prefixes, leaving out remote-tracking ones', async () => {
+    // Its own repo path, so no remote list another test cached applies.
+    service = new GitService('/tmp/flow-groups-repo');
+    // `for-each-ref --format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)`.
+    // A remote named `feature` makes `feature/remote` look like a feature
+    // branch by name: only its being remote-tracking keeps it out.
     const refs = ['develop', 'feature/login', 'feature/signup', 'release/1.0', 'hotfix/1.0.1', 'main']
-      .map(b => `${b === 'develop' ? '*' : ' '}${b}\0abc1234\0\0\0refs/heads/${b}`)
-      .concat(' origin/feature/remote\0abc1234\0\0\0refs/remotes/origin/feature/remote');
+      .map(b => `${b === 'develop' ? '*' : ' '}refs/heads/${b}\0abc1234\0\0`)
+      .concat(' refs/remotes/feature/remote\0abc1234\0\0', ' refs/remotes/origin/feature/login\0abc1234\0\0');
     mockExec(service, async (args) => {
-      const key = args.join(' ');
-      if (key in responses) return responses[key];
+      if (args.join(' ') === FLOW_CONFIG_READ) return FLOW_CONFIG;
       if (args[0] === 'for-each-ref') return refs.join('\n');
+      if (args[0] === 'remote') return 'feature\norigin\n';
       return '';
     });
     const result = await service.getFlowBranches();
