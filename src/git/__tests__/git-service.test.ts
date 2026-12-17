@@ -1536,24 +1536,26 @@ describe('GitService.continueOperation', () => {
 describe('GitService.shortHash', () => {
   const full = '0123456789abcdef0123456789abcdef01234567';
 
-  it('reads the abbreviation length once', async () => {
+  it("asks git for this hash's own abbreviation, which may be longer than usual", async () => {
     const svc = new GitService('/tmp/repo');
-    let calls = 0;
-    mockExec(svc, async () => { calls++; return '0123456789\n'; });
+    const calls: string[][] = [];
+    mockExec(svc, async (args) => { calls.push(args); return '0123456789\n'; });
     expect(await svc.shortHash(full)).toBe('0123456789');
-    expect(await svc.shortHash(full)).toBe('0123456789');
-    expect(calls).toBe(1);
+    expect(calls).toEqual([['rev-parse', '--short', full]]);
   });
 
-  it('falls back to 7 when it can\'t be read, and reads it again next time', async () => {
+  it("falls back to 7 when git can't abbreviate it", async () => {
     const svc = new GitService('/tmp/repo');
-    let fail = true;
-    mockExec(svc, async () => {
-      if (fail) throw new GitError("fatal: ambiguous argument 'HEAD'", 128, ['rev-parse']);
-      return '012345678\n';
-    });
+    mockExec(svc, async (args) => { throw new GitError('fatal: Needed a single revision', 128, args); });
     expect(await svc.shortHash(full)).toBe('0123456');
-    fail = false;
-    expect(await svc.shortHash(full)).toBe('012345678');
+  });
+
+  it('never hands git a value that is not a hash', async () => {
+    const svc = new GitService('/tmp/repo');
+    let calls = 0;
+    mockExec(svc, async () => { calls++; return ''; });
+    expect(await svc.shortHash('--output=x')).toBe('--outpu');
+    expect(calls).toBe(0);
   });
 });
+

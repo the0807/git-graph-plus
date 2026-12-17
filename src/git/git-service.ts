@@ -1,4 +1,5 @@
 import { assertPlainArg } from './arg-safety';
+import { isHashLike } from './commit-hash';
 import { resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from '../services/file-watcher-helpers';
 import { isCredentialFailure } from './git-error-formatter';
@@ -492,23 +493,22 @@ export class GitService {
     return aggregateStats(await this.exec(['log', ...HISTORY_REFS, '--no-merges', '--format=%aN%x00%aE%x00%aI']));
   }
 
-  private abbrevLength: Promise<number> | null = null;
-
   /**
    * `hash` shortened the way git abbreviates it (`%h`, `rev-parse --short`):
-   * `core.abbrev`, or by default a length that grows with the repository so
-   * short hashes stay unique. The length is read once per repo.
+   * `core.abbrev`, or by default a length that grows with the repository,
+   * and longer still for this hash if a shorter prefix is ambiguous. Falls
+   * back to git's default of 7 when git can't tell (an unknown object).
    */
   async shortHash(hash: string): Promise<string> {
-    this.abbrevLength ??= this.exec(['rev-parse', '--short', 'HEAD'], { silent: true })
-      .then(out => { const n = out.trim().length; return n >= 4 && n <= 40 ? n : 7; })
-      .catch(() => {
-        // No HEAD yet (no commits) or a passing failure: use git's default
-        // for now, but read it again next time instead of keeping 7 for good.
-        this.abbrevLength = null;
-        return 7;
-      });
-    return hash.slice(0, await this.abbrevLength);
+    if (isHashLike(hash, 4)) {
+      try {
+        const out = (await this.exec(['rev-parse', '--short', hash], { silent: true })).trim();
+        if (out && hash.toLowerCase().startsWith(out.toLowerCase())) return out;
+      } catch {
+        // Not an object in this repo: the plain prefix is the best we have.
+      }
+    }
+    return hash.slice(0, 7);
   }
 
   // --- Log (see GitLog) ---

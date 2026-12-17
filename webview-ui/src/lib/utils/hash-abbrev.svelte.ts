@@ -7,7 +7,7 @@
 let abbrevLength = $state(7);
 
 export function setAbbrevLength(length: number): void {
-  if (Number.isInteger(length) && length >= 4 && length <= 40) abbrevLength = length;
+  if (Number.isInteger(length) && length >= 4 && length <= 64) abbrevLength = length;
 }
 
 /** `hash` shortened to the repository's abbreviation length. */
