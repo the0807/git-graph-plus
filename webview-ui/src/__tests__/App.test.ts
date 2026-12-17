@@ -1298,9 +1298,9 @@ describe('App — modal action callbacks (exhaustive)', () => {
       },
     });
     modalStore.openFlowFinish('feature', 'feature/login');
-    await waitFor(() => document.querySelector('.modal button.primary'));
+    await waitFor(() => document.querySelector('.modal button.danger-btn'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.danger-btn')!);
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'flowAction'
     );
