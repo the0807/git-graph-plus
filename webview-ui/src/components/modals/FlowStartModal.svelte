@@ -76,7 +76,7 @@
 
   .flow-prefix {
     padding: 6px 0 6px 10px;
-    font-size: 13px;
+    font-size: inherit;
     color: var(--text-secondary);
     white-space: nowrap;
     user-select: none;
@@ -88,8 +88,9 @@
     border: none;
     outline: none;
     padding: 6px 10px 6px 2px;
-    font-size: 13px;
-    color: var(--text-primary);
+    font-size: inherit;
+    font-family: inherit;
+    color: var(--input-fg);
   }
 
 </style>
