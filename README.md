@@ -193,8 +193,8 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 1. Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus)
 2. Open a folder containing a Git repository
 3. Open Git Graph+ using any of:
-   - **Command Palette** - `Git Graph+: Open Graph`
-   - **SCM title bar**, **Status bar**, or **Editor title bar** - Click the git-merge icon
+   - **Command Palette** - `Open Git Graph+`
+   - **SCM title bar** or **Status bar** - Click the git-merge icon
 
 > [!Tip]
 > For the best experience, enable these VS Code settings:
@@ -258,7 +258,7 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 | Stash           | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
 | Delete Branch   | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
 | Delete Tag      | `deleteTag.deleteRemote`                                                                     |
-| Remove Worktree | `removeWorktree.deleteBranch`                                                                |
+| Remove Worktree | `removeWorktree.deleteBranch`, `removeWorktree.forceDeleteBranch`                            |
 
 ---
 

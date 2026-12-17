@@ -145,7 +145,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 | 기능                | 설명                                                                      |
 | ------------------- | ------------------------------------------------------------------------- |
-| **Stash**           | 저장, 적용, pop, 삭제, 이름 변경 - untracked 파일 및 keep-index 옵션 포함; stash에서 개별 파일/폴더 복원; VS Code multi-diff 에디터로 stash 보기 |
+| **Stash**           | 저장, 적용, pop, 삭제 - untracked 파일 및 keep-index 옵션 포함; stash에서 개별 파일/폴더 복원; VS Code multi-diff 에디터로 stash 보기 |
 | **그래프 내 Stash** | 커밋 그래프에 stash 항목이 배지로 표시되며 전용 컨텍스트 메뉴 제공        |
 | **Worktree**        | 목록, 추가 (새 브랜치 또는 기존 브랜치, 기본 위치 `<repo>-worktrees/`), 제거, 정리, 커밋 그래프 컨텍스트 메뉴에서 바로 생성, 새 창에서 열기 및 파일 탐색기에서 표시, 연결된 브랜치 정리 |
 
@@ -193,8 +193,8 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 1. [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus)에서 설치
 2. Git 리포지토리가 포함된 폴더 열기
 3. Git Graph+ 열기:
-   - **명령 팔레트** - `Git Graph+: 그래프 열기` (영문: `Git Graph+: Open Graph`)
-   - **SCM 제목 표시줄**, **상태 표시줄** 또는 **에디터 제목 표시줄** - git-merge 아이콘 클릭
+   - **명령 팔레트** - `Git Graph+ 열기` (영문: `Open Git Graph+`)
+   - **SCM 제목 표시줄** 또는 **상태 표시줄** - git-merge 아이콘 클릭
 
 > [!Tip]
 > 더 나은 사용 경험을 위해 아래 VS Code 설정을 활성화하는 것을 권장합니다.
@@ -258,7 +258,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | Stash           | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
 | Delete Branch   | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
 | Delete Tag      | `deleteTag.deleteRemote`                                                                     |
-| Remove Worktree | `removeWorktree.deleteBranch`                                                                |
+| Remove Worktree | `removeWorktree.deleteBranch`, `removeWorktree.forceDeleteBranch`                            |
 
 ---
 
