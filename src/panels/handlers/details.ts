@@ -5,6 +5,7 @@ import { MAX_IMAGE_BYTES } from '../../git/git-objects';
 import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
+import { stashRef } from '../../git/ref-names';
 import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor } from '../open-in-editor';
 
 /** The commit details panel: file lists, diffs, opening files and diffs in the editor, patches, signatures. */
@@ -157,7 +158,7 @@ export const detailsHandlers = {
       fileList += t('stashFilesRestoredMore', String(names.length - MAX_LISTED));
     }
     void vscode.window.showInformationMessage(
-      t('stashFilesRestored', String(stashPaths.length), `stash@{${index}}`, fileList),
+      t('stashFilesRestored', String(stashPaths.length), stashRef(index), fileList),
     );
     await ctx.refreshAll();
   },

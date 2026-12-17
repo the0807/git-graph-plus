@@ -3,7 +3,7 @@ import { MainPanel } from '../panels/MainPanel';
 import type { GitService } from '../git/git-service';
 import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
-import { tagRef } from '../git/tag-ref';
+import { stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { openRemoteInBrowser } from '../utils/open-remote';
 import { openStashInMultiDiff } from '../utils/stash-multi-diff';
@@ -34,11 +34,6 @@ async function copyToClipboard(text: string): Promise<void> {
 /** Report a failed sidebar operation the way the panel does. */
 function showOpError(err: unknown): void {
   void vscode.window.showErrorMessage(errorMessageOf(err));
-}
-
-/** How a stash is named in a modal: its message, else `stash@{n}`. */
-function stashLabel(stash: StashEntry): string {
-  return stash.message || `stash@{${stash.index}}`;
 }
 
 function getWorktreeUri(wtItem: WorktreeArg): vscode.Uri | undefined {

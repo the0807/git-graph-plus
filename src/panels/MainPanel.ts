@@ -37,7 +37,7 @@ import { webviewCsp } from '../utils/webview-csp';
 import { runInBackground } from '../utils/background';
 import { logWarning } from '../utils/log';
 import { isFullHash } from '../git/commit-hash';
-import { tagNameOf } from '../git/tag-ref';
+import { tagNameOf } from '../git/ref-names';
 
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;

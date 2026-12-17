@@ -1,5 +1,6 @@
 import { splitUpstreamRef } from './upstream-ref';
 import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo } from './types';
+import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 
 /** Map git's `%G?` signature verification code to our 3-state enum.
  *  `G` = valid signature → good; `N` = no signature → none; everything else
@@ -117,12 +118,12 @@ export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
       refs.push({ type: 'tag', name: refName.slice('tag: '.length).replace(/^refs\/tags\//, '') });
       continue;
     }
-    if (refName.startsWith('refs/heads/')) {
-      refs.push({ type: 'branch', name: refName.slice('refs/heads/'.length) });
+    if (refName.startsWith(HEADS_PREFIX)) {
+      refs.push({ type: 'branch', name: refName.slice(HEADS_PREFIX.length) });
       continue;
     }
-    if (refName.startsWith('refs/remotes/')) {
-      refs.push(remoteRef(refName.slice('refs/remotes/'.length)));
+    if (refName.startsWith(REMOTES_PREFIX)) {
+      refs.push(remoteRef(refName.slice(REMOTES_PREFIX.length)));
       continue;
     }
     // Short name: remote branch only if a known remote name prefixes it.
@@ -170,9 +171,9 @@ export function parseStatusPorcelainZ(raw: string): StatusEntry[] {
  * (a ref outside these namespaces) is returned unchanged.
  */
 export function shortBranchName(fullRef: string): string {
-  if (fullRef.startsWith('refs/heads/')) return fullRef.slice('refs/heads/'.length);
-  if (fullRef.startsWith('refs/remotes/')) {
-    const rest = fullRef.slice('refs/remotes/'.length);
+  if (fullRef.startsWith(HEADS_PREFIX)) return fullRef.slice(HEADS_PREFIX.length);
+  if (fullRef.startsWith(REMOTES_PREFIX)) {
+    const rest = fullRef.slice(REMOTES_PREFIX.length);
     return rest.endsWith('/HEAD') ? rest.slice(0, -'/HEAD'.length) : rest;
   }
   return fullRef;
@@ -209,8 +210,8 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     // branch that no longer exists (e.g. after deleting the remote branch).
     const upstreamGone = trackStr === 'gone';
 
-    const isRemote = fullRefname.startsWith('refs/remotes/');
-    const remote = isRemote ? splitUpstreamRef(fullRefname.slice('refs/remotes/'.length), remoteNames).remote : undefined;
+    const isRemote = fullRefname.startsWith(REMOTES_PREFIX);
+    const remote = isRemote ? splitUpstreamRef(fullRefname.slice(REMOTES_PREFIX.length), remoteNames).remote : undefined;
     const name = shortBranchName(fullRefname);
 
     return { name, current, remote, upstream, upstreamGone, ahead, behind, hash };

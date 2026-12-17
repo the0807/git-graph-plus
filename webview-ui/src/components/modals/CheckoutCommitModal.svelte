@@ -1,7 +1,7 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { tagNameOf } from '../../../../src/git/tag-ref';
+  import { tagNameOf } from '../../../../src/git/ref-names';
   import { onMount, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';

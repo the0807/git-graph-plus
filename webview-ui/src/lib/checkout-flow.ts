@@ -6,7 +6,7 @@ import { requestDirtyState } from './utils/dirty-check';
 import type { DirtyPayload } from './utils/dirty-payload';
 import { getVsCodeApi } from './vscode-api';
 import type { Ref } from './types';
-import { tagRef } from '../../../src/git/tag-ref';
+import { tagRef } from '../../../src/git/ref-names';
 import { tildePath } from '../../../src/utils/path';
 
 /**

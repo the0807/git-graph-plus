@@ -1,6 +1,7 @@
 import { GitError } from './git-error';
 import type { BranchInfo, FlowBranches, FlowConfig, FlowType } from './types';
 import { logWarning } from '../utils/log';
+import { headRef } from './ref-names';
 
 /** The git access GitFlow needs, provided by GitService. */
 export interface FlowGitHost {
@@ -164,7 +165,7 @@ export class GitFlow {
   private async localBranchExists(name: string): Promise<boolean> {
     this.git.assertSafeRef(name, 'branch exists');
     try {
-      await this.git.exec(['show-ref', '--verify', '--quiet', `refs/heads/${name}`], { silent: true });
+      await this.git.exec(['show-ref', '--verify', '--quiet', headRef(name)], { silent: true });
       return true;
     } catch {
       return false;

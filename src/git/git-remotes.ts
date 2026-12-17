@@ -1,6 +1,7 @@
 import { GitError } from './git-error';
 import { hasControlChars } from './control-chars';
 import { parseRemoteHost } from './commit-link-rules';
+import { remoteBranchRef } from './ref-names';
 
 /** The git access GitRemotes needs, provided by GitService. */
 export interface RemotesGitHost {
@@ -151,7 +152,7 @@ export class GitRemotes {
     } else {
       // The full ref: a local branch named `<remote>/<branch>` would make the
       // short name ambiguous, and git refuses it.
-      await this.git.exec(['branch', '--set-upstream-to', `refs/remotes/${remote}/${remoteBranch}`, localBranch]);
+      await this.git.exec(['branch', '--set-upstream-to', remoteBranchRef(remote, remoteBranch), localBranch]);
     }
   }
 }

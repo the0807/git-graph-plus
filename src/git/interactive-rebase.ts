@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import { GitError } from './git-error';
 import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
 import type { WorktreeInfo } from './types';
+import { headRef } from './ref-names';
 
 /** The git access GitInteractiveRebase needs, provided by GitService. */
 export interface InteractiveRebaseGitHost {
@@ -103,7 +104,7 @@ export class GitInteractiveRebase {
       this.git.exec(['for-each-ref', '--format=%(objectname)%00%(refname)', 'refs/heads'], { silent: true }),
       this.git.worktreeList(),
     ]);
-    const checkedOut = new Set(worktrees.map(w => `refs/heads/${w.branch}`));
+    const checkedOut = new Set(worktrees.map(w => headRef(w.branch)));
     const byCommit = new Map<string, string[]>();
     for (const line of raw.split('\n')) {
       const [hash, ref] = line.split('\0');

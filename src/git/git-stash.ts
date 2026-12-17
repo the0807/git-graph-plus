@@ -1,4 +1,5 @@
 import { pathBatches } from '../utils/path-batches';
+import { stashRef } from './ref-names';
 
 /** The git access GitStash needs, provided by GitService. */
 export interface StashGitHost {
@@ -40,7 +41,7 @@ export class GitStash {
   /** `stash@{index}`, after checking that the index from the webview is a non-negative integer. */
   private ref(index: number): string {
     if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
-    return `stash@{${index}}`;
+    return stashRef(index);
   }
 
   /**

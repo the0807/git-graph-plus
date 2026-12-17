@@ -4,6 +4,7 @@ import { markUnreachable } from './reachability';
 import { UNCOMMITTED_HASH } from './uncommitted';
 import type { Commit, CommitRange, LogOptions, StashEntry } from './types';
 import { logWarning } from '../utils/log';
+import { REMOTES_PREFIX, stashRef } from './ref-names';
 
 /** Base `git log` pretty format shared by every log read, so each slice
  *  parses identically. Signature status (`%G?`) is deliberately absent: it
@@ -71,7 +72,7 @@ export class GitLog {
       // Keep only first parent (base commit), drop index/untracked parents
       sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
       // Replace refs with stash badge
-      sc.refs = [{ type: 'stash' as const, name: `stash@{${stash?.index ?? i}}` }];
+      sc.refs = [{ type: 'stash' as const, name: stashRef(stash?.index ?? i) }];
       // Use stash message as subject
       if (stash?.message) sc.subject = stash.message;
       // Insert the stash row directly above its base commit (the array is
@@ -129,7 +130,7 @@ export class GitLog {
         if (source === 'local') {
           args.push('--glob=refs/heads');
         } else {
-          args.push(`--glob=refs/remotes/${source}`);
+          args.push(`--glob=${REMOTES_PREFIX}${source}`);
         }
       }
       // Omit --glob=refs/tags when filtering: tags on reachable commits still appear via %D,

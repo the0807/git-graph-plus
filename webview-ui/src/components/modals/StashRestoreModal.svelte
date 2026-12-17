@@ -2,6 +2,7 @@
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { stashLabel } from '../../../../src/git/ref-names';
 
   interface Props {
     index: number;
@@ -12,7 +13,7 @@
   }
 
   let { index, message, paths, onClose, onRestore }: Props = $props();
-  const label = $derived(message || `stash@{${index}}`);
+  const label = $derived(stashLabel({ index, message }));
 </script>
 
 <Modal title={t('stashRestore.title')} {onClose}>

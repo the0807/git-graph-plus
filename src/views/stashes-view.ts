@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { t } from '../utils/l10n';
+import { stashRef } from '../git/ref-names';
 import type { StashEntry, BranchData } from '../git/types';
 import { formatRelativeAndAbsolute } from '../utils/relative-date';
 
@@ -19,7 +20,7 @@ export class StashesViewProvider extends CachedTreeProvider<StashEntry[], StashI
 
 class StashItem extends vscode.TreeItem {
   constructor(public readonly stash: StashEntry) {
-    super(`stash@{${stash.index}}`, vscode.TreeItemCollapsibleState.None);
+    super(stashRef(stash.index), vscode.TreeItemCollapsibleState.None);
     this.contextValue = 'stash';
     this.iconPath = new vscode.ThemeIcon('archive');
     this.description = stash.message || '';

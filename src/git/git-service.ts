@@ -27,6 +27,7 @@ import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry, OperationType } from './types';
+import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
@@ -398,10 +399,10 @@ export class GitService {
     // picked the wrong branch. No origin/HEAD configured reads as ''.
     const [branches, ref] = await Promise.all([
       this.branches(),
-      this.exec(['symbolic-ref', 'refs/remotes/origin/HEAD']).then(out => out.trim(), () => ''),
+      this.exec(['symbolic-ref', remoteBranchRef('origin', 'HEAD')]).then(out => out.trim(), () => ''),
     ]);
     const locals = new Set(branches.filter(b => !b.remote).map(b => b.name));
-    const prefix = 'refs/remotes/origin/';
+    const prefix = remoteBranchRef('origin', '');
     const name = ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
     if (name && locals.has(name)) return name;
     for (const candidate of ['main', 'master', 'develop']) {

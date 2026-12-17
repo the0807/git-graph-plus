@@ -3,6 +3,7 @@ import * as path from 'path';
 import type { GitService } from '../git/git-service';
 import { toGitUri } from './git-uri';
 import { t } from './l10n';
+import { stashRef } from '../git/ref-names';
 
 /**
  * Open a stash's changes in VS Code's multi-diff editor, like the built-in
@@ -13,7 +14,7 @@ export async function openStashInMultiDiff(
   gitService: GitService,
   stash: { index: number; hash: string; message?: string },
 ): Promise<void> {
-  const name = `stash@{${stash.index}}`;
+  const name = stashRef(stash.index);
   const entries = await gitService.getStashDiffEntries(stash.hash);
   if (entries.length === 0) {
     void vscode.window.showInformationMessage(t('stashNoChanges', name));

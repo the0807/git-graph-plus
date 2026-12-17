@@ -1,7 +1,7 @@
 import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { BranchInfo } from './types';
-import { tagRef } from './tag-ref';
+import { headRef, tagRef } from './ref-names';
 
 /** First git with `--force-if-includes`. */
 const FORCE_IF_INCLUDES_GIT: GitVersion = [2, 30, 0];
@@ -58,7 +58,7 @@ export class GitPush {
       if (branch) {
         this.git.assertSafeRef(branch, 'push');
         // Use full refspec to avoid ambiguity when tag and branch names collide
-        args.push(`refs/heads/${branch}`);
+        args.push(headRef(branch));
       }
     }
     return this.git.execWithAuthRetry(args, remote);
@@ -116,13 +116,13 @@ export class GitPush {
     if (pushDefault && pushDefault !== 'simple') return null;
     const up = await this.upstreamOf(branch);
     if (!up || up.remote === '.') return null;
-    return up.remoteRef === `refs/heads/${branch}` ? null : up.remote;
+    return up.remoteRef === headRef(branch) ? null : up.remote;
   }
 
   /** The upstream remote and ref of a local branch, or null when it has none. */
   private async upstreamOf(branch: string): Promise<{ remote: string; remoteRef: string } | null> {
     const out = (await this.git.exec(
-      ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', `refs/heads/${branch}`],
+      ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', headRef(branch)],
       { silent: true },
     ).catch(() => '')).trim();
     const [remote, remoteRef] = out.split('\0');
@@ -145,7 +145,7 @@ export class GitPush {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
     }
     let targetRemote = remote;
-    let targetRef = `refs/heads/${current.name}`;
+    let targetRef = headRef(current.name);
     if (!targetRemote && current.upstream) {
       const up = await this.upstreamOf(current.name);
       if (up) {
@@ -261,7 +261,7 @@ export class GitPush {
     const r = await this.remoteOr(remote, 'push --delete');
     // The full ref, as push() uses: a bare name also matching a tag on the
     // remote fails with "matches more than one".
-    return this.git.execWithAuthRetry(['push', r, '--delete', `refs/heads/${name}`], r);
+    return this.git.execWithAuthRetry(['push', r, '--delete', headRef(name)], r);
   }
 
   async deleteRemoteTag(name: string, remote?: string): Promise<string> {
