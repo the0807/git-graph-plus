@@ -307,6 +307,22 @@ describe('MainPanel construction', () => {
   });
 });
 
+describe('MainPanel getBranches', () => {
+  it('drops a branch read that a repo switch overtook', async () => {
+    let answer!: (b: never[]) => void;
+    H.git.branches.mockImplementationOnce(() => new Promise(r => { answer = r; }));
+    const before = postedOfType('branchData').length;
+    const pending = dispatch({ type: 'getBranches' });
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    await MainPanel.currentPanel!.switchRepo('/repo-b');
+    const afterSwitch = postedOfType('branchData').length;
+    answer([]);
+    await pending;
+    expect(afterSwitch).toBeGreaterThanOrEqual(before);
+    expect(postedOfType('branchData').length).toBe(afterSwitch);
+  });
+});
+
 describe('MainPanel LFS data (issue #70)', () => {
   const lfsFile = { oid: 'o1', path: 'a.bin' };
   const lock = { path: 'a.bin', owner: 'alice', id: 'L1' };
@@ -319,6 +335,17 @@ describe('MainPanel LFS data (issue #70)', () => {
 
     expect(postedOfType('lfsData').at(-1)!.payload).toEqual({ files: [lfsFile], locks: [lock] });
     expect(H.git.resetLfsLocksBackoff).not.toHaveBeenCalled();
+  });
+
+  it('drops an LFS answer that a repo switch overtook', async () => {
+    let answer!: (files: typeof lfsFile[]) => void;
+    H.git.lfsLsFiles.mockImplementationOnce(() => new Promise(r => { answer = r; }));
+    const pending = dispatch({ type: 'getLfsFiles' });
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    await MainPanel.currentPanel!.switchRepo('/repo-b');
+    answer([lfsFile]);
+    await pending;
+    expect(postedOfType('lfsData').some(m => (m.payload as { files: unknown[] }).files.length > 0)).toBe(false);
   });
 
   it('never asks the lock server when the repo has no LFS files', async () => {

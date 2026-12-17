@@ -123,6 +123,7 @@ export class MainPanel {
     // the network, so every commit click reuses it until something changes:
     // a watcher event, a repo switch, a lock/unlock or a manual refresh.
     const service = this.gitService;
+    const repoGeneration = this.repoGeneration;
     const cached = this.lfsData?.service === service ? this.lfsData : null;
     if (fresh || !cached || cached.filesStale) {
       // A working-tree or index edit can change the LFS file list (ls-files
@@ -133,7 +134,10 @@ export class MainPanel {
       // A failure isn't cached; the next click tries again.
       data.catch(() => { if (this.lfsData?.data === data) this.lfsData = null; });
     }
-    this.post({ type: 'lfsData', payload: await this.lfsData!.data });
+    const data = await this.lfsData!.data;
+    // A repo switch during the read: the old repo's answer must not show.
+    if (this.repoGeneration !== repoGeneration) return;
+    this.post({ type: 'lfsData', payload: data });
   }
 
   private lfsData: { service: GitService; data: Promise<LfsData>; filesStale: boolean } | null = null;
