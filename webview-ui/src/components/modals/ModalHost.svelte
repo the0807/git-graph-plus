@@ -515,6 +515,13 @@
     base={modalStore.squash.chain[0].parents[0]}
     hasPushedCommits={modalStore.squash.hasPushedCommits}
     onClose={() => { modalStore.closeSquash(); uiStore.exitMultiSelect(); }}
+    onSquash={(todos) => {
+      const chain = modalStore.squash.chain;
+      modalStore.closeSquash();
+      uiStore.exitMultiSelect();
+      // squashCount lets the host say how many commits were squashed.
+      vscode.postMessage({ type: 'interactiveRebase', payload: { base: chain[0].parents[0], todos, squashCount: chain.length } });
+    }}
   />
 {/if}
 

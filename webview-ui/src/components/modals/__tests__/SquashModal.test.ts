@@ -32,14 +32,14 @@ async function deliverRebaseCommits() {
 describe('SquashModal', () => {
   it('pre-fills the message with the combined commit messages oldest→newest', () => {
     const { container } = render(SquashModal, {
-      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
+      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash: vi.fn(),
     });
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
     expect(textarea.value).toBe('first\n\nsecond');
   });
 
   it('requests the base..HEAD range on mount', () => {
-    render(SquashModal, { chain, base: 'r', hasPushedCommits: false, onClose: vi.fn() });
+    render(SquashModal, { chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash: vi.fn() });
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
     const req = posted.find(p => p.type === 'getRebaseCommits');
     expect(req?.payload?.base).toBe('r');
@@ -47,16 +47,16 @@ describe('SquashModal', () => {
 
   it('shows the force-push warning only when commits are already pushed', async () => {
     const { container, rerender } = render(SquashModal, {
-      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
+      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash: vi.fn(),
     });
     expect(container.querySelector('.modal-warning')).toBeNull();
-    await rerender({ chain, base: 'r', hasPushedCommits: true, onClose: vi.fn() });
+    await rerender({ chain, base: 'r', hasPushedCommits: true, onClose: vi.fn(), onSquash: vi.fn() });
     expect(container.querySelector('.modal-warning')).not.toBeNull();
   });
 
   it('keeps the squash button disabled until the rebase range arrives', async () => {
     const { container } = render(SquashModal, {
-      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
+      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash: vi.fn(),
     });
     const btn = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(btn.disabled).toBe(true);
@@ -65,44 +65,25 @@ describe('SquashModal', () => {
     expect(btn.disabled).toBe(false);
   });
 
-  it('posts interactiveRebase with the oldest as pick (+message) and the rest as fixup', async () => {
-    const onClose = vi.fn();
+  it('hands over the todos: the oldest as pick (+message), the rest as fixup', async () => {
+    const onSquash = vi.fn();
     const { container } = render(SquashModal, {
-      chain, base: 'r', hasPushedCommits: false, onClose,
+      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash,
     });
     await deliverRebaseCommits();
     await tick();
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
 
-    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: any }>;
-    const rebase = posted.find(p => p.type === 'interactiveRebase');
-    expect(rebase).toBeDefined();
-    expect(rebase!.payload.base).toBe('r');
-    expect(rebase!.payload.todos).toEqual([
+    expect(onSquash).toHaveBeenCalledWith([
       { action: 'pick', hash: 'a', subject: 'first', message: 'first\n\nsecond' },
       { action: 'fixup', hash: 'b', subject: 'second' },
     ]);
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it('tags the interactiveRebase with squashCount so the host can notify', async () => {
-    const { container } = render(SquashModal, {
-      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
-    });
-    await deliverRebaseCommits();
-    await tick();
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-
-    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: any }>;
-    const rebase = posted.find(p => p.type === 'interactiveRebase');
-    expect(rebase!.payload.squashCount).toBe(chain.length);
   });
 
   it('shows N commits → 1 commit in the context card, with no branch badge', () => {
     const { container } = render(SquashModal, {
-      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(),
+      chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash: vi.fn(),
     });
     const card = container.querySelector('.modal-context-card')!;
     expect(card.querySelector('.codicon-git-branch')).toBeNull();

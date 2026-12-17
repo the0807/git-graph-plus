@@ -7,9 +7,8 @@
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
-  import { getVsCodeApi } from '../../lib/vscode-api';
   import type { Commit } from '../../lib/types';
-  import { buildDefaultSquashMessage, buildSquashTodos } from '../../lib/utils/squash';
+  import { buildDefaultSquashMessage, buildSquashTodos, type SquashTodo } from '../../lib/utils/squash';
 
   interface Props {
     /** Selected commits ordered oldest→newest (from getSquashChain). */
@@ -19,11 +18,11 @@
     /** True when any selected commit is already on the upstream. */
     hasPushedCommits: boolean;
     onClose: () => void;
+    /** The rebase todos that fold the selection into its oldest commit. */
+    onSquash: (todos: SquashTodo[]) => void;
   }
 
-  let { chain, base, hasPushedCommits, onClose }: Props = $props();
-
-  const vscode = getVsCodeApi();
+  let { chain, base, hasPushedCommits, onClose, onSquash }: Props = $props();
 
   // The modal remounts per open, so capturing the initial combined message once
   // is intentional (untrack documents that to svelte-check).
@@ -52,8 +51,7 @@
     if (!canSquash || !rebaseCommits) return;
     const selectedHashes = chain.map(c => c.hash);
     const todos = buildSquashTodos(rebaseCommits, selectedHashes, chain[0].hash, editedMessage);
-    vscode.postMessage({ type: 'interactiveRebase', payload: { base, todos, squashCount: chain.length } });
-    onClose();
+    onSquash(todos);
   }
 </script>
 

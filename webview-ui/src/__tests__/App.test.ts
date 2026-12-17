@@ -1069,6 +1069,25 @@ describe('App — modal callback payloads', () => {
     expect(modalStore.pull.show).toBe(false);
   });
 
+  it('squash modal posts the interactive rebase with its base and squash count', async () => {
+    const mk = (hash: string, subject: string, parents: string[]) => ({
+      hash, abbreviatedHash: hash, subject, body: '', parents, refs: [],
+      author: { name: 'A', email: 'a@x', date: '' }, committer: { name: 'A', email: 'a@x', date: '' },
+    });
+    const chain = [mk('a', 'first', ['r']), mk('b', 'second', ['a'])];
+    render(App);
+    modalStore.openSquash(chain, false);
+    await waitFor(() => expect(document.querySelector('.modal textarea')).not.toBeNull());
+    replyToLatest('getRebaseCommits', 'rebaseCommitsData', { commits: chain });
+    await waitFor(() => expect(document.querySelector<HTMLButtonElement>('.modal button.primary')!.disabled).toBe(false));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    const rebase = globalThis.__postedMessages.map(m => m.data as { type?: string; payload?: { base: string; squashCount: number } })
+      .find(m => m.type === 'interactiveRebase');
+    expect(rebase?.payload).toMatchObject({ base: 'r', squashCount: 2 });
+    expect(modalStore.squash.show).toBe(false);
+  });
+
   it('fetch modal posts fetch and flips operating=fetch', async () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     render(App);
