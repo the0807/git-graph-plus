@@ -60,16 +60,18 @@ describe('GitService integration — basic queries', () => {
       expect(smallDiff!.content).toMatchObject({ oldText: 'a\n', newText: 'b\n' });
     });
 
-    it('stops the batched read early when a blob is far over the cap', async () => {
+    it('stops the batched read early when a blob is far over the cap, then reads the rest in one more batch', async () => {
       const big = 'y'.repeat(99) + '\n';
-      const lines = Math.ceil((3 * MAX_DIFF_CONTENT_BYTES) / big.length);
-      commit(repo.path, 'small', { 'big.txt': 'start\n' });
-      const tip = commit(repo.path, 'grow', { 'big.txt': big.repeat(lines) });
+      const lines = Math.ceil((8 * MAX_DIFF_CONTENT_BYTES) / big.length);
+      commit(repo.path, 'small', { 'big.txt': 'start\n', 'a.txt': 'a1\n', 'b.txt': 'b1\n' });
+      const tip = commit(repo.path, 'grow', { 'big.txt': big.repeat(lines), 'a.txt': 'a2\n', 'b.txt': 'b2\n' });
       const batches: Array<{ limit?: number; failed: boolean }> = [];
+      const calls: string[][] = [];
       type Exec = (args: string[], options?: { maxBufferBytes?: number }) => Promise<string>;
       const host = svc as unknown as { exec: Exec };
       const exec = host.exec.bind(svc);
       host.exec = (args, options) => {
+        calls.push(args);
         const p = exec(args, options);
         if (args[0] === 'cat-file' && args[1] === '--batch') {
           const entry = { limit: options?.maxBufferBytes, failed: false };
@@ -79,13 +81,19 @@ describe('GitService integration — basic queries', () => {
         return p;
       };
 
-      const [diff] = await svc.showCommitDiff(tip, 'big.txt');
-      expect(diff.hunks.length).toBeGreaterThan(0);
-      expect(diff.content).toBeUndefined();
-      // Two blobs: the read may not run past twice the cap plus headers.
-      expect(batches).toHaveLength(1);
-      expect(batches[0].limit).toBeLessThan(3 * MAX_DIFF_CONTENT_BYTES);
+      const diffs = await svc.showCommitDiff(tip);
+      const bigDiff = diffs.find(d => d.file === 'big.txt')!;
+      expect(bigDiff.hunks.length).toBeGreaterThan(0);
+      expect(bigDiff.content).toBeUndefined();
+      expect(diffs.find(d => d.file === 'a.txt')!.content).toMatchObject({ oldText: 'a1\n', newText: 'a2\n' });
+      // Six blobs: the first read may not run past six times the cap plus headers.
+      expect(batches[0].limit).toBeLessThan(7 * MAX_DIFF_CONTENT_BYTES);
       expect(batches[0].failed).toBe(true);
+      // Sized once, then one read of the small ones: no git show per side.
+      expect(calls.filter(c => c[0] === 'cat-file' && c[1] === '--batch-check')).toHaveLength(1);
+      expect(batches).toHaveLength(2);
+      expect(batches[1].failed).toBe(false);
+      expect(calls.filter(c => c[0] === 'show')).toHaveLength(0);
     });
 
     it('reads every file\'s text with one git process, both sides', async () => {

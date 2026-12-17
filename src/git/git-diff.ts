@@ -30,6 +30,8 @@ export const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv'
 /** Room per blob in `cat-file --batch` output beyond its spec and content:
  *  the type, size and separators of its header line, and the trailing newline. */
 const BLOB_HEADER_SLACK = 64;
+/** `cat-file --batch(-check)`'s line for a found object: `<oid> <type> <size>`. */
+const BLOB_HEADER_RE = /^[0-9a-f]+ (\S+) (\d+)$/;
 
 /** Max working-tree reads (or `git show` fallbacks) for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
@@ -132,29 +134,40 @@ export class GitDiff {
     const batch = [...new Set(specs)].filter(spec => !/[\r\n]/.test(spec));
     const blobs = new Map<string, string | null>();
     if (batch.length === 0) return blobs;
+    // latin1: one char per byte, so blob sizes index the output directly.
+    // --batch prints every blob in full, oversized ones too: cap the output
+    // at what blobs within the limit can fill, so one huge file stops git
+    // early instead of streaming up to the default buffer only to be dropped.
+    const read = (list: string[]) => this.git.exec(['cat-file', '--batch'], {
+      stdin: list.join('\n') + '\n',
+      decode: 'binary',
+      silent: true,
+      maxBufferBytes: list.reduce((n, spec) => n + MAX_DIFF_CONTENT_BYTES + spec.length + BLOB_HEADER_SLACK, 0),
+    });
+    let list = batch;
     let raw: string;
     try {
-      // latin1: one char per byte, so blob sizes index the output directly.
-      // --batch prints every blob in full, oversized ones too: cap the output
-      // at what blobs within the limit can fill, so one huge file stops git
-      // early instead of streaming up to the default buffer only to be dropped.
-      raw = await this.git.exec(['cat-file', '--batch'], {
-        stdin: batch.join('\n') + '\n',
-        decode: 'binary',
-        silent: true,
-        maxBufferBytes: batch.reduce((n, spec) => n + MAX_DIFF_CONTENT_BYTES + spec.length + BLOB_HEADER_SLACK, 0),
-      });
+      raw = await read(list);
     } catch {
-      return blobs; // each side then falls back to its own (size-capped) read
+      // A blob far over the cap stopped the read. Size them all with one more
+      // call, set the oversized and the missing aside, and read the rest, so
+      // one big file doesn't send every other side to a `git show` of its own.
+      try {
+        list = await this.blobsWithinCap(batch, blobs);
+        if (list.length === 0) return blobs;
+        raw = await read(list);
+      } catch {
+        return blobs; // each side then falls back to its own (size-capped) read
+      }
     }
     let pos = 0;
-    for (const spec of batch) {
+    for (const spec of list) {
       const eol = raw.indexOf('\n', pos);
       if (eol < 0) break;
       // A found object is `<oid> <type> <size>`. Anything else (`<spec> missing`,
       // `<spec> ambiguous`) has no body, and its spec may hold spaces, so it is
       // told apart by shape rather than by counting fields.
-      const header = /^[0-9a-f]+ (\S+) (\d+)$/.exec(raw.slice(pos, eol));
+      const header = BLOB_HEADER_RE.exec(raw.slice(pos, eol));
       pos = eol + 1;
       if (!header) { blobs.set(spec, ''); continue; }
       const size = Number(header[2]);
@@ -165,6 +178,22 @@ export class GitDiff {
       else blobs.set(spec, decodeContent(Buffer.from(body, 'latin1'), this.git.fallbackEncoding()));
     }
     return blobs;
+  }
+
+  /** The specs in `batch` whose blob fits {@link MAX_DIFF_CONTENT_BYTES}, by
+   *  `cat-file --batch-check`; the others get their result in `blobs` (null
+   *  for an oversized blob, '' for a missing object or a non-blob). */
+  private async blobsWithinCap(batch: string[], blobs: Map<string, string | null>): Promise<string[]> {
+    const raw = await this.git.exec(['cat-file', '--batch-check'], { stdin: batch.join('\n') + '\n', silent: true });
+    const lines = raw.split('\n');
+    const small: string[] = [];
+    batch.forEach((spec, i) => {
+      const header = BLOB_HEADER_RE.exec(lines[i] ?? '');
+      if (!header || header[1] !== 'blob') blobs.set(spec, '');
+      else if (Number(header[2]) > MAX_DIFF_CONTENT_BYTES) blobs.set(spec, null);
+      else small.push(spec);
+    });
+    return small;
   }
 
   /** File text for one side of a diff; null when it is larger than
