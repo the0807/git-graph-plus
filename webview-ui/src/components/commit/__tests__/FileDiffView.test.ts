@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import FileDiffView from '../FileDiffView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
+import { waitUntil } from '../../../__tests__/wait-until';
 import type { DiffData } from '../../../lib/types';
 
 // One hunk holding two separate change blocks split by a context line. The whole
@@ -600,5 +602,81 @@ describe('FileDiffView inner changes', () => {
       expect(container.querySelector('.diff-add .word-add')?.textContent).toBe('5');
       expect(container.querySelector('.diff-delete .word-delete')?.textContent).toBe('0');
     });
+  });
+});
+
+// Toggling the mode writes the shared uiPrefs store: start each test inline.
+describe('FileDiffView diff mode', () => {
+  beforeEach(() => { uiPrefs.reset(); });
+  afterEach(() => { uiPrefs.reset(); cleanup(); });
+
+  const modified = (): DiffData => ({
+    file: 'a.ts', isBinary: false, isImage: false,
+    hunks: [{ header: '', oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [
+      { type: 'context', content: 'ctx', oldLineNumber: 1, newLineNumber: 1 },
+      { type: 'delete', content: 'old', oldLineNumber: 2 },
+      { type: 'add', content: 'new', newLineNumber: 2 },
+    ] }],
+  });
+
+  it('starts inline, and the side-by-side button switches to two panes', async () => {
+    const { container } = render(FileDiffView, { diff: modified(), commitHash: 'h1' });
+    const btns = container.querySelectorAll<HTMLButtonElement>('.diff-mode-toggle button');
+    expect(btns[0].classList.contains('active')).toBe(true);
+    expect(container.querySelector('.diff-content')).not.toBeNull();
+    await fireEvent.click(btns[1]);
+    expect(btns[1].classList.contains('active')).toBe(true);
+    expect(container.querySelector('.diff-sbs')).not.toBeNull();
+  });
+
+  // Both panes share .diff-panel's vertical scroller; only horizontal scroll
+  // is per-pane, and it is mirrored to the other pane.
+  it('mirrors one side-by-side pane\'s horizontal scroll to the other', async () => {
+    const { container } = render(FileDiffView, { diff: modified(), commitHash: 'h1' });
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.diff-mode-toggle button')[1]);
+    const panes = container.querySelectorAll<HTMLDivElement>('.sbs-pane');
+    expect(panes.length).toBe(2);
+    panes[0].scrollLeft = 75;
+    await fireEvent.scroll(panes[0]);
+    expect(panes[1].scrollLeft).toBe(75);
+  });
+
+  it('shows a placeholder for a binary file and the image diff for an image', async () => {
+    const binary = render(FileDiffView, { diff: { file: 'data.bin', isBinary: true, isImage: false, hunks: [] }, commitHash: 'h1' });
+    expect(binary.container.querySelector('.diff-empty')).not.toBeNull();
+    cleanup();
+    const image = render(FileDiffView, { diff: { file: 'logo.png', isBinary: true, isImage: true, hunks: [] }, commitHash: 'h1' });
+    await waitUntil(() => image.container.querySelector('.image-diff'));
+  });
+});
+
+describe('FileDiffView large diff render cap', () => {
+  afterEach(() => { cleanup(); });
+  const MAX_RENDER_LINES = 3000;
+
+  function bigDiff(lineCount: number): DiffData {
+    const lines = Array.from({ length: lineCount }, (_, i) => ({
+      type: 'add' as const, content: `line ${i}`, newLineNumber: i + 1,
+    }));
+    return {
+      file: 'big.ts', isBinary: false, isImage: false,
+      hunks: [{ header: '', oldStart: 1, oldLines: 0, newStart: 1, newLines: lineCount, lines }],
+    };
+  }
+
+  it('renders all lines and no banner when under the cap', () => {
+    const { container } = render(FileDiffView, { diff: bigDiff(100), commitHash: 'h1' });
+    expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(100);
+    expect(container.querySelector('.diff-truncated-banner')).toBeNull();
+  });
+
+  it('caps rendered lines behind a banner, and renders every line after "show full diff"', async () => {
+    const total = MAX_RENDER_LINES + 500;
+    const { container } = render(FileDiffView, { diff: bigDiff(total), commitHash: 'h1' });
+    expect(container.querySelector('.diff-truncated-banner')).not.toBeNull();
+    expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(MAX_RENDER_LINES);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.diff-truncated-banner button')!);
+    expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(total);
+    expect(container.querySelector('.diff-truncated-banner')).toBeNull();
   });
 });
