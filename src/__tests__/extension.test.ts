@@ -10,9 +10,7 @@ const H = vi.hoisted(() => ({
   treeViewsCreated: [] as string[],
   workspaceFolders: undefined as Array<{ uri: { fsPath: string } }> | undefined,
   gitPathConfig: null as string | string[] | null,
-  worktreeList: [] as Array<{ path: string; isMain: boolean }>,
   gitAvailable: true,
-  stashEntries: [] as Array<{ path: string; status: string; oldPath?: string; leftRef: string; rightRef: string }>,
   prefetches: 0,
   serializer: null as null | { deserializeWebviewPanel(panel: unknown, state: unknown): Promise<void> },
 }));
@@ -70,7 +68,7 @@ vi.mock('../panels/MainPanel', () => ({
     static onRepoChange: unknown = null;
   },
 }));
-vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} get rootPath() { return '/repo'; } worktreeList() { return Promise.resolve(H.worktreeList); } searchByHash(h: string) { return Promise.resolve(h === 'abc1234' ? { hash: 'abc1234' + 'f'.repeat(33) } : null); } getStashDiffEntries() { return Promise.resolve(H.stashEntries); } } }));
+vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} get rootPath() { return '/repo'; } } }));
 vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
 const viewStub = () => ({ ViewProvider: undefined });
 vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { H.prefetches++; return Promise.resolve(); } getCurrentItem() { return null; } } }));
@@ -97,9 +95,7 @@ beforeEach(() => {
   H.treeViewsCreated = [];
   H.workspaceFolders = undefined;
   H.gitPathConfig = null;
-  H.worktreeList = [];
   H.gitAvailable = true;
-  H.stashEntries = [];
   H.serializer = null;
   vi.mocked(existsSync).mockReturnValue(true);
   vi.mocked(vscode.window.showWarningMessage).mockReset();
@@ -157,24 +153,6 @@ describe('activate', () => {
       'gitGraphPlus.stashes',
       'gitGraphPlus.worktrees',
     ]);
-  });
-
-  it('addWorktree defaults beside the main worktree even when active repo is linked worktree', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repos/project-worktrees/custom.worktrees' } }];
-    H.worktreeList = [
-      { path: '/repos/project', isMain: true },
-      { path: '/repos/project-worktrees/custom.worktrees', isMain: false },
-    ];
-    const ctx = makeContext();
-    activate(ctx);
-
-    await H.commandHandlers['gitGraphPlus.addWorktree']();
-
-    const { MainPanel } = await import('../panels/MainPanel');
-    expect(MainPanel.showModalWithPanel).toHaveBeenCalledWith(ctx.extensionUri, {
-      modal: 'addWorktree',
-      defaultPath: '/repos/project-worktrees',
-    });
   });
 });
 
@@ -255,94 +233,6 @@ describe('isInsideGitCheckout', () => {
     expect(isInsideGitCheckout(root)).toBe(true);
     expect(isInsideGitCheckout(nodePath.join(root, 'src', 'deep'))).toBe(true);
     expect(isInsideGitCheckout(nodePath.resolve('/work/other'))).toBe(false);
-  });
-});
-
-describe('gitGraphPlus.showRefInGraph', () => {
-  it('reveals the full commit hash of the clicked branch/tag', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
-    const ctx = makeContext();
-    activate(ctx);
-    const { MainPanel } = await import('../panels/MainPanel');
-    vi.mocked(MainPanel.revealInGraph).mockClear();
-
-    await H.commandHandlers['gitGraphPlus.showRefInGraph']({ hash: 'abc1234' });
-
-    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'abc1234' + 'f'.repeat(33));
-  });
-
-  it('falls back to the short hash when it cannot be resolved, and ignores a missing hash', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
-    const ctx = makeContext();
-    activate(ctx);
-    const { MainPanel } = await import('../panels/MainPanel');
-    vi.mocked(MainPanel.revealInGraph).mockClear();
-
-    await H.commandHandlers['gitGraphPlus.showRefInGraph']({ hash: 'deadbee' });
-    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'deadbee');
-
-    vi.mocked(MainPanel.revealInGraph).mockClear();
-    await H.commandHandlers['gitGraphPlus.showRefInGraph']({});
-    expect(MainPanel.revealInGraph).not.toHaveBeenCalled();
-  });
-});
-
-describe('gitGraphPlus.showStashInGraph', () => {
-  it('reveals the clicked stash in the graph for the active repo', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
-    const ctx = makeContext();
-    activate(ctx);
-
-    await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0, hash: 'abc123' }, index: 0 });
-
-    const { MainPanel } = await import('../panels/MainPanel');
-    expect(MainPanel.revealInGraph).toHaveBeenCalledWith(ctx.extensionUri, '/repo', 'abc123');
-  });
-
-  it('does nothing for a stash without a hash', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
-    activate(makeContext());
-    const { MainPanel } = await import('../panels/MainPanel');
-    vi.mocked(MainPanel.revealInGraph).mockClear();
-
-    await H.commandHandlers['gitGraphPlus.showStashInGraph']({ stash: { index: 0 }, index: 0 });
-
-    expect(MainPanel.revealInGraph).not.toHaveBeenCalled();
-  });
-});
-
-describe('gitGraphPlus.openStashInMultiDiff', () => {
-  it('opens every stash file in the multi-diff editor with git: URIs on each side', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
-    H.stashEntries = [
-      { path: 'a.txt', status: 'M', leftRef: 'base', rightRef: 'stash' },
-      { path: 'new.txt', status: 'R', oldPath: 'old.txt', leftRef: 'base', rightRef: 'stash' },
-    ];
-    activate(makeContext());
-    vi.mocked(vscode.commands.executeCommand).mockClear();
-
-    await H.commandHandlers['gitGraphPlus.openStashInMultiDiff']({ stash: { index: 1, hash: 'abc123', message: 'On main: wip' } });
-
-    const call = vi.mocked(vscode.commands.executeCommand).mock.calls.find(c => c[0] === 'vscode.changes');
-    expect(call?.[1]).toBe('stash@{1}: On main: wip');
-    const resources = call?.[2] as Array<Array<{ fsPath: string; scheme?: string; query?: string }>>;
-    expect(resources).toHaveLength(2);
-    const [resource, left, right] = resources[1];
-    expect(resource.fsPath).toBe(nodePath.join('/repo', 'new.txt'));
-    expect(left.scheme).toBe('git');
-    expect(JSON.parse(left.query!)).toEqual({ path: nodePath.join('/repo', 'old.txt'), ref: 'base' });
-    expect(JSON.parse(right.query!)).toEqual({ path: nodePath.join('/repo', 'new.txt'), ref: 'stash' });
-  });
-
-  it('shows a message instead of an empty editor when the stash has no changes', async () => {
-    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
-    activate(makeContext());
-    vi.mocked(vscode.commands.executeCommand).mockClear();
-
-    await H.commandHandlers['gitGraphPlus.openStashInMultiDiff']({ stash: { index: 0, hash: 'abc123', message: '' } });
-
-    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith('vscode.changes', expect.anything(), expect.anything());
-    expect(vscode.window.showInformationMessage).toHaveBeenCalled();
   });
 });
 

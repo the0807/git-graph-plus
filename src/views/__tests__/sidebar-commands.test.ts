@@ -130,6 +130,8 @@ describe('sidebar commands', () => {
     expect(H.revealInGraph).toHaveBeenCalledWith(extensionUri, '/repo', 'abc1234full');
     await run('gitGraphPlus.showRefInGraph', { hash: 'def5678' });
     expect(H.revealInGraph).toHaveBeenLastCalledWith(extensionUri, '/repo', 'def5678');
+    await run('gitGraphPlus.showRefInGraph', {});
+    expect(H.revealInGraph).toHaveBeenCalledTimes(2);
   });
 });
 
