@@ -346,7 +346,7 @@ export class MainPanel {
 
     if (MainPanel.currentPanel) {
       // If a specific repo is requested, switch to it before revealing
-      if (repoPathHint && MainPanel.currentPanel.repoPath !== repoPathHint) {
+      if (repoPathHint && !samePath(MainPanel.currentPanel.repoPath, repoPathHint)) {
         runInBackground(MainPanel.currentPanel.switchRepo(repoPathHint), 'repo switch');
       }
       // No column: reveal where the user left it instead of pulling it back
