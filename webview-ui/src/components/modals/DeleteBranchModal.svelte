@@ -1,6 +1,5 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -17,14 +16,12 @@
   let { branchName, onClose, onDelete }: Props = $props();
   let force = $state(defaultsStore.current.deleteBranch.force);
   let deleteRemote = $state(defaultsStore.current.deleteBranch.deleteRemote);
-  let deleteBtn: HTMLButtonElement | undefined = $state();
 
   const linkedWorktree = $derived(branchStore.worktrees.find(w => !w.isMain && w.branch === branchName));
   // The same lookup the host deletes with, so the option is offered exactly
   // when there is a remote branch it will remove.
   const hasRemote = $derived(deleteRemoteBranchTarget(branchName, branchStore.branches, branchStore.remotes.map(r => r.name)) !== null);
 
-  onMount(() => { deleteBtn?.focus(); });
 </script>
 
 <Modal title={t('deleteBranch.title')} {onClose}>
@@ -56,7 +53,7 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="danger-btn" bind:this={deleteBtn} onclick={() => onDelete(force, linkedWorktree?.path, hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+    <button class="danger-btn" onclick={() => onDelete(force, linkedWorktree?.path, hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
   </div>
 </Modal>
 

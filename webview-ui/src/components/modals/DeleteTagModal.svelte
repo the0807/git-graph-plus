@@ -1,6 +1,5 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -15,9 +14,7 @@
 
   let { tagName, hasRemote = false, onClose, onDelete }: Props = $props();
   let deleteRemote = $state(defaultsStore.current.deleteTag.deleteRemote);
-  let deleteBtn: HTMLButtonElement | undefined = $state();
 
-  onMount(() => { deleteBtn?.focus(); });
 </script>
 
 <Modal title={t('deleteTag.title')} {onClose}>
@@ -38,6 +35,6 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="danger-btn" bind:this={deleteBtn} onclick={() => onDelete(hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+    <button class="danger-btn" onclick={() => onDelete(hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
   </div>
 </Modal>

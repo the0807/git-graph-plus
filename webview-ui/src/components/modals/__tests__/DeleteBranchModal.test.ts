@@ -160,3 +160,16 @@ describe('DeleteBranchModal — remote-delete option', () => {
     expect(onDelete.mock.calls[0][2]).toBe(true);
   });
 });
+
+// A destructive action runs only on a deliberate click: the delete button is
+// not focused on open, so Enter can't delete straight away.
+describe('DeleteBranchModal — Enter does not delete', () => {
+  it('does not focus the delete button on open, and Enter on the dialog does nothing', async () => {
+    const onDelete = vi.fn();
+    const { container } = render(DeleteBranchModal, { ...baseProps, onDelete });
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(document.activeElement).toBe(dialog);
+    await fireEvent.keyDown(dialog, { key: 'Enter' });
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+});
