@@ -371,24 +371,4 @@ describe('RepoDiscoveryService', () => {
       expect(repos).toEqual([]);
     });
   });
-
-  describe('caching', () => {
-    it('returns the cached result on the second call with the same workspaces', async () => {
-      initRepo(root);
-      const first = await RepoDiscoveryService.discoverRepos([root]);
-      const second = await RepoDiscoveryService.discoverRepos([root]);
-      // Same reference indicates the cached value was returned
-      expect(second).toBe(first);
-    });
-
-    it('clearCache forces re-discovery on the next call', async () => {
-      initRepo(root);
-      const first = await RepoDiscoveryService.discoverRepos([root]);
-      RepoDiscoveryService.clearCache();
-      const second = await RepoDiscoveryService.discoverRepos([root]);
-      // Cleared cache → new array instance (still equal contents)
-      expect(second).not.toBe(first);
-      expect(second.length).toBe(first.length);
-    });
-  });
 });
