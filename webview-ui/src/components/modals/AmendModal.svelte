@@ -1,5 +1,6 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
+  import StagedStatus from './StagedStatus.svelte';
   import { watchStagedCount } from '../../lib/utils/staged-count';
   import { untrack, onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -111,25 +112,7 @@
   {/if}
 
   <div class="form-actions">
-    <div
-      class="modal-status"
-      class:is-warning={!only && stagedCount === 0}
-      class:is-success={!only && (stagedCount ?? 0) > 0}
-    >
-      {#if only}
-        <i class="codicon codicon-info"></i>
-        <span>{t('amend.onlyNote')}</span>
-      {:else if stagedCount === null}
-        <span class="spinner"></span>
-        <span>{t('staged.checking')}</span>
-      {:else if stagedCount === 0}
-        <i class="codicon codicon-warning"></i>
-        <span>{t('staged.none')}</span>
-      {:else}
-        <i class="codicon codicon-check modal-status-check"></i>
-        <span>{t('staged.count', { count: String(stagedCount) })}</span>
-      {/if}
-    </div>
+    <StagedStatus {stagedCount} note={only ? { icon: 'info', text: t('amend.onlyNote') } : null} />
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" onclick={submit} disabled={!canAmend}>{t('amend.amend')}</button>
   </div>

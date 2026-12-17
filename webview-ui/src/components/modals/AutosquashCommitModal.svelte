@@ -1,5 +1,6 @@
 <script lang="ts">
   import { watchStagedCount } from '../../lib/utils/staged-count';
+  import StagedStatus from './StagedStatus.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitList from '../common/CommitList.svelte';
@@ -94,25 +95,8 @@
   </div>
 
   <div class="form-actions">
-    <div
-      class="modal-status"
-      class:is-warning={stagedCount === 0 && !isAmend}
-      class:is-success={(stagedCount ?? 0) > 0}
-    >
-      {#if stagedCount === null}
-        <span class="spinner"></span>
-        <span>{t('staged.checking')}</span>
-      {:else if stagedCount === 0 && isAmend}
-        <i class="codicon codicon-edit"></i>
-        <span>{t('amendFixup.messageOnly')}</span>
-      {:else if stagedCount === 0}
-        <i class="codicon codicon-warning"></i>
-        <span>{t('staged.none')}</span>
-      {:else}
-        <i class="codicon codicon-check modal-status-check"></i>
-        <span>{t('staged.count', { count: String(stagedCount) })}</span>
-      {/if}
-    </div>
+    <!-- amend! with nothing staged is a message-only commit, not a problem. -->
+    <StagedStatus {stagedCount} note={isAmend && stagedCount === 0 ? { icon: 'edit', text: t('amendFixup.messageOnly') } : null} />
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" onclick={() => (isAmend ? onConfirm(trimmedMessage) : onConfirm())} disabled={!canConfirm}>{confirmLabel}</button>
   </div>
