@@ -2,6 +2,16 @@
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
 /**
+ * Where a bisect stands, read from the repository: waiting for both a good
+ * and a bad commit, testing `current` with `remaining` revisions (roughly
+ * `steps` steps) left after it, or finished with its first bad commit.
+ */
+export type BisectState =
+  | { phase: 'waiting' }
+  | { phase: 'testing'; current: string; subject: string; remaining: number; steps: number }
+  | { phase: 'found'; culprit: string; subject: string };
+
+/**
  * What changed in a repository, as the file watcher tells it: refs (HEAD,
  * branches, tags, config), status (the index or the working tree), operation
  * (a merge or rebase starting or ending), or something it couldn't place.

@@ -35,17 +35,14 @@ describe('GitService integration — bisect', () => {
       const hash = head(repo.path);
       if (hash === culpritSha || subject === 'introduce bug' || subject.startsWith('g3') || subject.startsWith('g4')) {
         // This commit (or anything after it) is bad.
-        const out = await svc.bisectBad();
-        if (/is the first (?:bad|'bad') commit/.test(out)) break; // 2.56+ quotes the term
+        await svc.bisectBad();
       } else {
-        const out = await svc.bisectGood();
-        if (/is the first (?:bad|'bad') commit/.test(out)) break; // 2.56+ quotes the term
+        await svc.bisectGood();
       }
+      if ((await svc.bisectStatus())?.phase === 'found') break;
     }
 
-    // The bisect log should now mention the culprit.
-    const log = runGit(repo.path, ['bisect', 'log']);
-    expect(log).toContain(culpritSha.substring(0, 7));
+    expect(await svc.bisectStatus()).toEqual({ phase: 'found', culprit: culpritSha, subject: 'introduce bug' });
 
     await svc.bisectReset();
   });
@@ -78,9 +75,11 @@ describe('GitService integration — bisect', () => {
     it('reports remaining steps and the commit under test for a bisect started outside the extension', async () => {
       runGit(repo.path, ['bisect', 'start', badSha, goodSha]);
       const status = await svc.bisectStatus();
-      expect(status).toMatch(/^Bisecting: \d+ revisions? left to test after this \(roughly \d+ steps?\)/);
-      // Same shape git prints: "[<full sha>] <subject>" for the checked-out commit.
-      expect(status).toContain(`[${head(repo.path)}]`);
+      expect(status).toMatchObject({ phase: 'testing', current: head(repo.path) });
+      if (status?.phase !== 'testing') throw new Error('not testing');
+      expect(status.remaining).toBeGreaterThanOrEqual(0);
+      expect(status.steps).toBeGreaterThanOrEqual(0);
+      expect(status.subject).toBe(runGit(repo.path, ['log', '-1', '--format=%s']).trim());
       runGit(repo.path, ['bisect', 'reset']);
     });
 
@@ -92,17 +91,14 @@ describe('GitService integration — bisect', () => {
         const out = runGit(repo.path, ['bisect', bad ? 'bad' : 'good']);
         if (/is the first (?:bad|'bad') commit/.test(out)) break; // 2.56+ quotes the term
       }
-      const status = await svc.bisectStatus();
-      expect(status).toMatch(new RegExp(`^${culpritSha} is the first bad commit`));
-      // The banner shows the culprit's subject from the indented line under the commit header.
-      expect(status).toContain('\n    introduce bug');
+      expect(await svc.bisectStatus()).toEqual({ phase: 'found', culprit: culpritSha, subject: 'introduce bug' });
       runGit(repo.path, ['bisect', 'reset']);
     });
 
-    it('is a waiting message when only one side is marked yet', async () => {
+    it('is waiting when only one side is marked yet', async () => {
       runGit(repo.path, ['bisect', 'start']);
       runGit(repo.path, ['bisect', 'bad', badSha]);
-      expect(await svc.bisectStatus()).toMatch(/^Bisecting: waiting for/);
+      expect(await svc.bisectStatus()).toEqual({ phase: 'waiting' });
       runGit(repo.path, ['bisect', 'reset']);
     });
 
@@ -110,7 +106,7 @@ describe('GitService integration — bisect', () => {
     // refuses `bisect good`/`bad` in such a bisect.
     it('follows a bisect started with custom terms', async () => {
       runGit(repo.path, ['bisect', 'start', '--term-old=old', '--term-new=new', badSha, goodSha]);
-      expect(await svc.bisectStatus()).toMatch(/^Bisecting: \d+ revisions? left to test/);
+      expect((await svc.bisectStatus())?.phase).toBe('testing');
       const before = head(repo.path);
       await svc.bisectGood();
       expect(runGit(repo.path, ['for-each-ref', '--format=%(refname)', `refs/bisect/old-${before}`]).trim())

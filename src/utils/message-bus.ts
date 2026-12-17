@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
@@ -213,9 +213,8 @@ export type ExtensionMessage =
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
   | { type: 'squashMergeMessageData'; payload: { requestId: string; message: string } }
   | { type: 'conflictPrediction'; payload: ConflictPrediction & { requestId?: string } }
-  | { type: 'bisectResult'; payload: { message: string } }
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
-  | { type: 'bisectState'; payload: { message: string | null } }
+  | { type: 'bisectState'; payload: { state: BisectState | null } }
   | { type: 'statsData'; payload: { requestId: string; stats: RepoStats | null } }
   /** `path` is null when the dialog was cancelled. */
   | { type: 'folderPicked'; payload: { requestId: string; path: string | null } }

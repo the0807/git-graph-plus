@@ -2,47 +2,16 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
-  import { bisectCulpritHash, bisectCurrentHash, isBisectFinished } from '../../lib/bisect-message';
+  import type { BisectState } from '../../lib/types';
 
   interface Props {
-    message: string;
+    state: BisectState;
     onReset: () => void;
   }
 
-  let { message, onReset }: Props = $props();
+  let { state, onReset }: Props = $props();
 
   const vscode = getVsCodeApi();
-
-  const isFinished = $derived(isBisectFinished(message));
-
-  // Extract remaining steps from message like "Bisecting: 3 revisions left to test after this (roughly 2 steps)"
-  const remainingSteps = $derived.by(() => {
-    const match = message.match(/roughly (\d+) step/);
-    return match ? match[1] : null;
-  });
-
-  const currentHash = $derived(bisectCurrentHash(message));
-  const culpritHash = $derived(bisectCulpritHash(message));
-
-  // Extract commit message summary of culprit
-  const culpritSummary = $derived.by(() => {
-    if (!isFinished) return null;
-    const lines = message.split('\n');
-    // Look for indented lines after Date: (git log format)
-    let pastHeaders = false;
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('Author:') || trimmed.startsWith('Date:') || trimmed.startsWith('commit ') || trimmed.startsWith(':')) {
-        pastHeaders = true;
-        continue;
-      }
-      if (trimmed === '' && pastHeaders) continue;
-      if (pastHeaders && trimmed.length > 0 && !isBisectFinished(trimmed)) {
-        return trimmed;
-      }
-    }
-    return null;
-  });
 
   function markGood() {
     vscode.postMessage({ type: 'bisectGood', payload: {} });
@@ -57,38 +26,38 @@
   }
 </script>
 
-<div class="bisect-banner banner-card" class:finished={isFinished}>
+<div class="bisect-banner banner-card" class:finished={state.phase === 'found'}>
   <div class="bisect-header">
     <i class="codicon codicon-search"></i>
     <span class="bisect-title">
-      {#if isFinished}
+      {#if state.phase === 'found'}
         {t('bisect.banner.found')}
       {:else}
         {t('bisect.banner.title')}
-        {#if remainingSteps}
-          <span class="bisect-remaining"> - {t('bisect.banner.remaining', { count: remainingSteps })}</span>
+        {#if state.phase === 'testing'}
+          <span class="bisect-remaining"> - {t('bisect.banner.remaining', { count: state.steps })}</span>
         {/if}
       {/if}
     </span>
   </div>
 
-  {#if isFinished && culpritHash}
+  {#if state.phase === 'found'}
     <div class="bisect-culprit">
       <i class="codicon codicon-git-commit"></i>
-      <span class="bisect-hash">{shortHash(culpritHash)}</span>
-      {#if culpritSummary}
-        <span class="bisect-summary">{culpritSummary}</span>
+      <span class="bisect-hash">{shortHash(state.culprit)}</span>
+      {#if state.subject}
+        <span class="bisect-summary">{state.subject}</span>
       {/if}
     </div>
-  {:else if currentHash}
+  {:else if state.phase === 'testing'}
     <div class="bisect-current">
       <span class="bisect-current-label">{t('bisect.banner.current')}</span>
-      <span class="bisect-hash">{shortHash(currentHash)}</span>
+      <span class="bisect-hash">{shortHash(state.current)}</span>
     </div>
   {/if}
 
   <div class="bisect-actions">
-    {#if !isFinished}
+    {#if state.phase !== 'found'}
       <button class="banner-btn success" onclick={markGood}>
         <i class="codicon codicon-check"></i>
         {t('bisect.banner.good')}

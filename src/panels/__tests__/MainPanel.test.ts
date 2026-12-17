@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { BisectState } from '../../git/types';
 
 // MainPanel hosts the webview and routes ~80 message types to GitService. We
 // can't run a real WebviewPanel, but with a vscode mock (panel + webview) and a
@@ -17,7 +18,7 @@ const H = vi.hoisted(() => {
     remotes: vi.fn(async () => []),
     stashList: vi.fn(async () => []),
     worktreeList: vi.fn(async () => []),
-    bisectStatus: vi.fn(async () => null as string | null),
+    bisectStatus: vi.fn(async () => null as BisectState | null),
     merge: vi.fn(async () => {}),
     rebase: vi.fn(async () => {}),
     deleteBranch: vi.fn(async () => {}),
@@ -539,20 +540,22 @@ it('getLog fetches log + branches and posts logData', async () => {
   // A bisect started or reset in a terminal must show/clear the banner too, so
   // every branch refresh reports the repository's own bisect state.
   it('getBranches reports the repository bisect state for the banner', async () => {
-    H.git.bisectStatus.mockResolvedValue('Bisecting: 2 revisions left to test after this (roughly 1 step)\n[abc1234] g1');
+    const testing: BisectState = { phase: 'testing', current: 'abc1234', subject: 'g1', remaining: 2, steps: 1 };
+    H.git.bisectStatus.mockResolvedValue(testing);
     await dispatch({ type: 'getBranches' });
-    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: 'Bisecting: 2 revisions left to test after this (roughly 1 step)\n[abc1234] g1' });
+    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ state: testing });
 
     H.git.bisectStatus.mockResolvedValue(null);
     await dispatch({ type: 'getBranches' });
-    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: null });
+    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ state: null });
   });
 
   it('a full refresh (file watcher, after an operation) also reports the bisect state', async () => {
-    H.git.bisectStatus.mockResolvedValue('Bisecting: 0 revisions left to test after this (roughly 0 steps)\n[abc1234] g1');
+    const testing: BisectState = { phase: 'testing', current: 'abc1234', subject: 'g1', remaining: 0, steps: 0 };
+    H.git.bisectStatus.mockResolvedValue(testing);
     await dispatch({ type: 'merge', payload: { branch: 'feature' } });
     expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
-    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ message: 'Bisecting: 0 revisions left to test after this (roughly 0 steps)\n[abc1234] g1' });
+    expect(postedOfType('bisectState').at(-1)?.payload).toEqual({ state: testing });
   });
 
   // The refresh after an operation joined a ref read the sidebar had started

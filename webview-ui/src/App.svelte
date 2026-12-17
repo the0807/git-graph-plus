@@ -23,13 +23,12 @@
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { CommitGraphData, ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
+  import type { BisectState, CommitGraphData, ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
   import { warmHighlighterLanguages } from './lib/utils/highlighter';
   import { trackDrag } from './lib/utils/drag';
-  import { bisectCulpritHash } from './lib/bisect-message';
 
   // Banners slide in and out, unless the OS asks for reduced motion.
   const bannerSlideMs = $derived(prefersReducedMotion.current ? 0 : 150);
@@ -37,7 +36,7 @@
   const vscode = getVsCodeApi();
 
   let flowConfig = $state<FlowConfig | null>(null);
-  let bisectMessage = $state<string | null>(null);
+  let bisect = $state<BisectState | null>(null);
   let searchMatchedHashes = $state<Set<string> | null>(null);
   let searchNavigateHash = $state<string | null>(null);
   // A reveal (sidebar stash click) that arrived before the first graph load;
@@ -230,10 +229,7 @@
           flowConfig = msg.payload.config;
           break;
         case 'bisectState':
-          bisectMessage = msg.payload.message;
-          break;
-        case 'bisectResult':
-          bisectMessage = msg.payload.message;
+          bisect = msg.payload.state;
           break;
         case 'operationPaused':
           if (msg.payload.operation === 'rebase') {
@@ -246,7 +242,7 @@
           break;
         case 'operationComplete':
           if (msg.payload.operation === 'bisectReset') {
-            bisectMessage = null;
+            bisect = null;
           }
           if (msg.payload.operation === 'copied') {
             vscode.postMessage({ type: 'showNotification', payload: { message: t('copiedToClipboard') } });
@@ -531,7 +527,7 @@
           <button class="banner-btn pinned-clear" onclick={clearPinnedGraph}>{t('graph.clearPinned')}</button>
         </div>
       {/if}
-      {#if !bisectMessage}
+      {#if !bisect}
         <SearchBar
           onResults={handleSearchResults}
           onNavigate={handleSearchNavigate}
@@ -549,9 +545,9 @@
           onToggleSimplifyGraph={toggleSimplifyGraph}
         />
       {/if}
-      {#if bisectMessage}
+      {#if bisect}
         <BisectBanner
-          message={bisectMessage}
+          state={bisect}
           onReset={() => {
             vscode.postMessage({ type: 'bisectReset' });
           }}
@@ -559,7 +555,7 @@
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisectMessage !== null} bisectCulpritHash={bisectMessage ? bisectCulpritHash(bisectMessage) : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisect !== null} bisectCulpritHash={bisect?.phase === 'found' ? bisect.culprit : null} {remoteFilter} />
         </div>
       {/if}
       {#if detailPanelOpen}

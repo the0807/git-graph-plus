@@ -25,7 +25,7 @@ import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry, OperationType, ChangedFile, LfsFile, LfsLock } from './types';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, ActivityLogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
@@ -631,12 +631,12 @@ export class GitService {
   }
 
   // --- Bisect (see GitBisect) ---
-  bisectStart(bad?: string, good?: string): Promise<string> { return this.bisect.start(bad, good); }
-  bisectGood(ref?: string): Promise<string> { return this.bisect.mark('good', ref); }
-  bisectBad(ref?: string): Promise<string> { return this.bisect.mark('bad', ref); }
-  bisectSkip(): Promise<string> { return this.exec(['bisect', 'skip']); }
-  bisectReset(): Promise<string> { return this.exec(['bisect', 'reset']); }
-  bisectStatus(): Promise<string | null> { return this.bisect.status(); }
+  bisectStart(bad?: string, good?: string): Promise<void> { return this.bisect.start(bad, good); }
+  bisectGood(ref?: string): Promise<void> { return this.bisect.mark('good', ref); }
+  bisectBad(ref?: string): Promise<void> { return this.bisect.mark('bad', ref); }
+  bisectSkip(): Promise<void> { return this.bisect.skip(); }
+  bisectReset(): Promise<void> { return this.bisect.reset(); }
+  bisectStatus(): Promise<BisectState | null> { return this.bisect.status(); }
 
   // --- Worktrees (see GitWorktrees) ---
   worktreeList(...args: Parameters<GitWorktrees['worktreeList']>): ReturnType<GitWorktrees['worktreeList']> { return this.worktrees.worktreeList(...args); }

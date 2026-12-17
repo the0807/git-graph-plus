@@ -97,28 +97,25 @@ export const rebaseHandlers = {
   },
 
   // --- Bisect ---
+  // The full refresh after each step posts the new bisectState.
   bisectStart: async (ctx, message) => {
-    const result = await ctx.gitService.bisectStart(message.payload.bad, message.payload.good);
+    await ctx.gitService.bisectStart(message.payload.bad, message.payload.good);
     ctx.postOperationComplete('bisectStart');
-    ctx.post({ type: 'bisectResult', payload: { message: result } });
     await ctx.refreshAll();
   },
 
   bisectGood: async (ctx, message) => {
-    const result = await ctx.gitService.bisectGood(message.payload.ref);
-    ctx.post({ type: 'bisectResult', payload: { message: result } });
+    await ctx.gitService.bisectGood(message.payload.ref);
     await ctx.refreshAll();
   },
 
   bisectBad: async (ctx, message) => {
-    const result = await ctx.gitService.bisectBad(message.payload.ref);
-    ctx.post({ type: 'bisectResult', payload: { message: result } });
+    await ctx.gitService.bisectBad(message.payload.ref);
     await ctx.refreshAll();
   },
 
   bisectSkip: async (ctx) => {
-    const result = await ctx.gitService.bisectSkip();
-    ctx.post({ type: 'bisectResult', payload: { message: result } });
+    await ctx.gitService.bisectSkip();
     await ctx.refreshAll();
   },
 

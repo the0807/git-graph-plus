@@ -109,7 +109,7 @@ export const logHandlers = {
       ctx.readBisectState(),
     ]);
     ctx.post({ type: 'branchData', payload: branchData });
-    ctx.post({ type: 'bisectState', payload: { message: bisect } });
+    ctx.post({ type: 'bisectState', payload: { state: bisect } });
     ctx.processPendingModal();
     ctx.processPendingReveal();
   },

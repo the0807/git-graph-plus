@@ -2,6 +2,7 @@
 // of truth (it imports nothing from vscode), so both sides of the message
 // protocol agree on every payload shape.
 export type {
+  BisectState,
   Commit,
   MultiCommitFileCommit,
   SignatureStatus,

@@ -14,7 +14,7 @@ import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
-import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction, RepoChange, SavedUiPrefs } from '../git/types';
+import type { BranchData, BranchInfo, Commit, CommitGraphData, BisectState, ConflictPrediction, RepoChange, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
@@ -627,9 +627,9 @@ export class MainPanel {
     return this.buildLogPayload(commits, branches, hasMore, remoteFilter, branchFilter, limit);
   }
 
-  /** The bisect banner's message, null outside a bisect. On failure the
-   *  banner just isn't shown, so the error is only logged. */
-  readBisectState(): Promise<string | null> {
+  /** Where the bisect stands, null outside one. On failure the banner just
+   *  isn't shown, so the error is only logged. */
+  readBisectState(): Promise<BisectState | null> {
     return this.gitService.bisectStatus().catch((err: unknown) => {
       logWarning('reading the bisect state failed', err);
       return null;
@@ -896,7 +896,7 @@ export class MainPanel {
         }
         // A bisect started, advanced or reset in a terminal moves HEAD, which
         // lands here: keep the banner in step with the repository.
-        this.post({ type: 'bisectState', payload: { message: bisect } });
+        this.post({ type: 'bisectState', payload: { state: bisect } });
         MainPanel.onSidebarRefresh?.(branchData, this.repoPath);
       }
     } catch (err) {

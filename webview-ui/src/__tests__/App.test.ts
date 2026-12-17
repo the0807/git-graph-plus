@@ -308,12 +308,12 @@ describe('App — message handling', () => {
     });
   });
 
-  it('bisectResult hides the search bar (replaced by banner)', async () => {
+  it('a bisect state hides the search bar (replaced by banner)', async () => {
     const { container } = render(App);
     // SearchBar is visible by default
     await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
-    postMsg('bisectResult', { message: 'abcdef1 is the first bad commit' });
-    // App renders SearchBar only when !bisectMessage — once bisectResult arrives,
+    postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
+    // App renders SearchBar only when no bisect is in progress — once one is,
     // the search bar is unmounted.
     await waitFor(() => {
       expect(container.querySelector('.search-input')).toBeNull();
@@ -897,15 +897,15 @@ describe('App — fullRefresh and tagDetails', () => {
 });
 
 describe('App — operationComplete branches', () => {
-  it('bisectReset clears bisectMessage', async () => {
+  it('bisectReset clears the bisect banner', async () => {
     const { container } = render(App);
-    postMsg('bisectResult', { message: 'abcdef1 is the first bad commit' });
+    postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
     await waitFor(() => {
       expect(container.querySelector('.search-input')).toBeNull();
     });
     postMsg('operationComplete', { operation: 'bisectReset' });
     await waitFor(() => {
-      // SearchBar re-appears once bisectMessage is null
+      // SearchBar re-appears once the bisect is gone
       expect(container.querySelector('.search-input')).not.toBeNull();
     });
   });
@@ -1434,7 +1434,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
 
   it('BisectBanner — onReset posts bisectReset', async () => {
     render(App);
-    postMsg('bisectResult', { message: 'abcdef1 is the first bad commit' });
+    postMsg('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
     // Wait for the banner to render.
     await waitFor(() => {
       expect(document.querySelector('.bisect-banner, [class*="bisect"]')).not.toBeNull();
