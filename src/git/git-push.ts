@@ -1,13 +1,10 @@
 import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
-import type { BranchInfo } from './types';
+import type { BranchInfo, ForceMode } from './types';
 import { headRef, tagRef } from './ref-names';
 
 /** First git with `--force-if-includes`. */
 const FORCE_IF_INCLUDES_GIT: GitVersion = [2, 30, 0];
-
-/** A force push, with or without a lease on the remote branch. */
-export type ForceMode = 'with-lease' | 'force';
 
 /**
  * The flags for a force push. With a lease, `--force-if-includes` too (git

@@ -1,14 +1,8 @@
 import { getVsCodeApi } from '../vscode-api';
 
-type DiffMode = 'inline' | 'side-by-side';
-type FileViewMode = 'tree' | 'list';
-type FileSortKey = 'path' | 'name' | 'status';
+import type { DiffMode, FileSortKey, FileViewMode, SavedUiPrefs } from '../types';
 
-interface PersistedPrefs {
-  diffMode?: DiffMode;
-  fileViewMode?: FileViewMode;
-  fileSortKey?: FileSortKey;
-}
+type PersistedPrefs = Partial<SavedUiPrefs>;
 
 // Read/merge/write the `uiPrefs` slice of vscode webview state without
 // disturbing any other keys other stores may own.
@@ -51,13 +45,13 @@ export class UiPrefs {
   }
 
   /** Hydrate state from extension globalState on panel open. Does NOT post back to avoid feedback loop. */
-  hydrate(prefs: { diffMode: DiffMode; fileViewMode: FileViewMode; fileSortKey?: FileSortKey }): void {
+  hydrate(prefs: SavedUiPrefs): void {
     this.diffMode = prefs.diffMode;
     this.fileViewMode = prefs.fileViewMode;
-    this.fileSortKey = prefs.fileSortKey ?? 'path';
+    this.fileSortKey = prefs.fileSortKey;
     // Keep the getState session cache consistent with the hydrated values so a
     // later setter's readback doesn't start from stale/empty state.
-    writePrefs({ ...prefs, fileSortKey: this.fileSortKey });
+    writePrefs(prefs);
   }
 
   /** Reset to defaults without persisting — for test isolation only. */

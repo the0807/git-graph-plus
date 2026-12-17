@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFileCommit, CommitRange, ReflogEntry, ActivityLogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 
@@ -94,11 +94,11 @@ export type WebviewMessage =
   | { type: 'fastForward'; payload: { local: string; remote: string; localChanges?: LocalChangesChoice; noCheckout?: boolean } }
   | { type: 'rebase'; payload: { onto: string; autostash?: boolean; pushAfter?: boolean } }
   /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
-  | { type: 'interactiveRebase'; payload: { base: string | null; todos: Array<{ action: string; hash: string; subject: string; message?: string }>; squashCount?: number; autostash?: boolean } }
+  | { type: 'interactiveRebase'; payload: { base: string | null; todos: RebaseTodoInput[]; squashCount?: number; autostash?: boolean } }
   | { type: 'runClassicRebase'; payload: { base: string | null } }
   | { type: 'getRebaseCommits'; payload: { base: string | null; requestId: string } }
-  | { type: 'reset'; payload: { ref: string; mode: 'soft' | 'mixed' | 'hard' } }
-  | { type: 'push'; payload: { remote?: string; branch?: string; force?: 'with-lease' | 'force'; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string } }
+  | { type: 'reset'; payload: { ref: string; mode: ResetMode } }
+  | { type: 'push'; payload: { remote?: string; branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean } }
   | { type: 'stashSave'; payload: { message?: string; includeUntracked?: boolean; keepIndex?: boolean } }
@@ -140,7 +140,7 @@ export type WebviewMessage =
   | { type: 'getStats'; payload: { requestId: string } }
   | { type: 'checkFlowStatus' }
   | { type: 'flowInit'; payload: FlowConfig }
-  | { type: 'flowAction'; payload: { flowType: string; action: string; name: string } }
+  | { type: 'flowAction'; payload: { flowType: FlowType; action: 'start' | 'finish'; name: string } }
   | { type: 'getFlowBranches' }
   | { type: 'getDefaultBranch' }
   | { type: 'getLfsFiles'; payload?: { recheckLocks?: boolean } }
@@ -184,7 +184,7 @@ export type WebviewMessage =
   | { type: 'setMergeCollapsed'; payload: { hash: string; collapsed: boolean } }
   | { type: 'setAllMergesCollapsed'; payload: { collapsed: boolean } }
   | { type: 'revealHidden'; payload: { hash: string } }
-  | { type: 'setUiPref'; payload: { diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list'; fileSortKey?: 'path' | 'name' | 'status' } };
+  | { type: 'setUiPref'; payload: Partial<SavedUiPrefs> };
 
 // Messages from Extension → Webview
 export type ExtensionMessage =
@@ -250,7 +250,7 @@ export type ExtensionMessage =
   | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }
   | { type: 'grammarData'; payload: { requestId: string; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
   | { type: 'revealCommit'; payload: { hash: string; detailsTab?: 'commit' | 'changes' } }
-  | { type: 'setUiPrefs'; payload: { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } }
+  | { type: 'setUiPrefs'; payload: SavedUiPrefs }
   | { type: 'flowStatus'; payload: FlowStatus }
   | { type: 'flowBranches'; payload: FlowBranches }
   | { type: 'defaultBranch'; payload: { name: string | null } }

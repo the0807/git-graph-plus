@@ -6,6 +6,7 @@ vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMoc
 import { V } from './handlers.vscode-mock';
 import { useHandlerHarness } from './handlers.helpers';
 import { GitError } from '../../../git/git-error';
+import type { FlowType } from '../../../git/types';
 
 const { h, send, gitReturns } = useHandlerHarness();
 
@@ -90,8 +91,9 @@ describe('workspace handlers', () => {
     expect(h.git.flowFinish).toHaveBeenCalledWith('hotfix', '1.0.1');
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('flow-finish');
 
-    await expect(send({ type: 'flowAction', payload: { flowType: 'bugfix', action: 'start', name: 'x' } })).rejects.toThrow('Unknown flow type');
-    await expect(send({ type: 'flowAction', payload: { flowType: 'feature', action: 'publish', name: 'x' } })).rejects.toThrow('Unknown flow action');
+    // Casts: the webview's input is untrusted, whatever the protocol's types say.
+    await expect(send({ type: 'flowAction', payload: { flowType: 'bugfix' as FlowType, action: 'start', name: 'x' } })).rejects.toThrow('Unknown flow type');
+    await expect(send({ type: 'flowAction', payload: { flowType: 'feature', action: 'publish' as 'start', name: 'x' } })).rejects.toThrow('Unknown flow action');
   });
 
   it('checkFlowStatus posts what git-flow reports', async () => {

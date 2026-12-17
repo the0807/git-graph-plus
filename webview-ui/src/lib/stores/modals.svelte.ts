@@ -5,7 +5,8 @@
  */
 
 import { getVsCodeApi } from '../vscode-api';
-import type { FlowType, OperationType } from '../types';
+import type { FlowType, OperationType, ResetMode } from '../types';
+import type { PushForceChoice } from '../defaults-shape';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
@@ -131,7 +132,7 @@ class ModalStore {
 
   // ── Push ──
   /** `commit` set: "Push up to here", push the current branch only up to it. */
-  push = $state({ show: false, forceMode: 'none' as 'none' | 'with-lease' | 'force', setUpstream: true, remote: 'origin', allTags: false, commit: null as PushUpToCommit | null });
+  push = $state({ show: false, forceMode: 'none' as PushForceChoice, setUpstream: true, remote: 'origin', allTags: false, commit: null as PushUpToCommit | null });
   openPush(remote = 'origin', commit: PushUpToCommit | null = null) { this.push = { show: true, forceMode: 'none', setUpstream: true, remote, allTags: false, commit }; }
   closePush() { this.push = { show: false, forceMode: 'none', setUpstream: true, remote: 'origin', allTags: false, commit: null }; }
 
@@ -175,8 +176,8 @@ class ModalStore {
   rebaseAfterCheckout = $state<string | null>(null);
 
   /** `defaultMode` unset = the configured default (the reflog offers hard). */
-  reset = $state<{ show: boolean; hash: string; defaultMode?: 'soft' | 'mixed' | 'hard' }>({ show: false, hash: '' });
-  openReset(hash: string, defaultMode?: 'soft' | 'mixed' | 'hard') { this.reset = { show: true, hash, defaultMode }; }
+  reset = $state<{ show: boolean; hash: string; defaultMode?: ResetMode }>({ show: false, hash: '' });
+  openReset(hash: string, defaultMode?: ResetMode) { this.reset = { show: true, hash, defaultMode }; }
   closeReset() { this.reset = { show: false, hash: '' }; }
 
   rebase = $state({ show: false, onto: '' });

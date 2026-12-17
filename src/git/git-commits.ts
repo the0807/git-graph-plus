@@ -1,4 +1,5 @@
 import { GitError } from './git-error';
+import type { ResetMode } from './types';
 
 /** The git access GitCommits needs, provided by GitService. */
 export interface CommitsGitHost {
@@ -49,7 +50,7 @@ export class GitCommits {
     return { lost: lost || 0, isAncestor: (gained || 0) === 0 };
   }
 
-  async reset(ref: string, mode: 'soft' | 'mixed' | 'hard'): Promise<void> {
+  async reset(ref: string, mode: ResetMode): Promise<void> {
     this.git.assertSafeRef(ref, 'reset');
     await this.git.exec(['reset', `--${mode}`, ref]);
   }

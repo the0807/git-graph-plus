@@ -126,7 +126,8 @@ export const workspaceHandlers = {
       await ctx.gitService.flowFinish(flowType, name);
       ctx.postOperationComplete('flow-finish');
     } else {
-      throw new Error(`Unknown flow action: ${action}`);
+      // Typed, but from the webview: an unknown action must not pass silently.
+      throw new Error(`Unknown flow action: ${String(action)}`);
     }
     await ctx.refreshAll();
   },

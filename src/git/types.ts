@@ -249,6 +249,39 @@ export interface LogOptions {
 }
 
 
+/** What `git reset` keeps: the index and working tree (soft), the working tree (mixed), nothing (hard). */
+export type ResetMode = 'soft' | 'mixed' | 'hard';
+
+/** A force push, with or without a lease on the remote branch. */
+export type ForceMode = 'with-lease' | 'force';
+
+/** The actions of an interactive rebase todo line the editor offers. */
+export const REBASE_ACTIONS = ['pick', 'squash', 'fixup', 'reword', 'edit', 'drop'] as const;
+export type RebaseAction = typeof REBASE_ACTIONS[number];
+
+/** One entry of the interactive rebase editor's list. */
+export interface RebaseTodoInput {
+  action: RebaseAction;
+  hash: string;
+  subject: string;
+  /** The message the user typed, for a reword or a squash group's target. */
+  message?: string;
+}
+
+/** How the diff view lays out a change. */
+export type DiffMode = 'inline' | 'side-by-side';
+/** How the details panel lists changed files. */
+export type FileViewMode = 'tree' | 'list';
+/** What the details panel sorts changed files by. */
+export type FileSortKey = 'path' | 'name' | 'status';
+
+/** The diff and file-list view preferences, kept across sessions. */
+export interface SavedUiPrefs {
+  diffMode: DiffMode;
+  fileViewMode: FileViewMode;
+  fileSortKey: FileSortKey;
+}
+
 /** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */
 export type GraphStyle = 'rounded' | 'angular';
 

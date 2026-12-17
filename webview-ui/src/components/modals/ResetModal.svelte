@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ResetMode } from '../../lib/types';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
   import { onMount } from 'svelte';
@@ -18,8 +19,8 @@
   interface Props {
     hash: string;
     branchName?: string;
-    defaultMode?: 'soft' | 'mixed' | 'hard';
-    onConfirm: (mode: 'soft' | 'mixed' | 'hard') => void;
+    defaultMode?: ResetMode;
+    onConfirm: (mode: ResetMode) => void;
     onClose: () => void;
   }
 
@@ -31,7 +32,7 @@
   // re-run the sync effect and clobber the mode the user just picked. The modal
   // remounts per open, so a fresh default is applied each time anyway.
   // svelte-ignore state_referenced_locally
-  let resetMode = $state<'soft' | 'mixed' | 'hard'>(defaultMode);
+  let resetMode = $state<ResetMode>(defaultMode);
   const commitItem = $derived(commitListItem(hash));
 
   // Commits of the current branch that resetting to a commit outside its

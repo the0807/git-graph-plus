@@ -1,5 +1,6 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
+  import type { PushForceChoice } from '../../lib/defaults-shape';
   import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -10,7 +11,6 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
-  type ForceMode = 'none' | 'with-lease' | 'force';
 
   interface Props {
     branchName: string;
@@ -24,7 +24,7 @@
     /** "Push up to here": push only up to this commit; later commits stay local. */
     commit?: { hash: string; abbreviatedHash: string; subject: string } | null;
     onClose: () => void;
-    onPush: (options: { forceMode: ForceMode; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
+    onPush: (options: { forceMode: PushForceChoice; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
   let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, commit = null, onClose, onPush }: Props = $props();
@@ -43,7 +43,7 @@
     if (remotes.some(r => r.name === initialRemote)) return initialRemote;
     return remotes[0]?.name ?? initialRemote;
   }));
-  let forceMode = $state<ForceMode>(defaultsStore.current.push.force);
+  let forceMode = $state<PushForceChoice>(defaultsStore.current.push.force);
   // No upstream yet: honour the saved default for "create tracking reference".
   // Pushing an already-tracked branch to another remote: never retarget the
   // upstream unless the user opts in.

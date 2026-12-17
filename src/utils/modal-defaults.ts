@@ -2,6 +2,8 @@
 // extension host, which reads the settings, and the webview, which uses the
 // defaults until the host's values arrive. Must not import vscode.
 
+import type { ForceMode, ResetMode } from '../git/types';
+
 /**
  * What to do with uncommitted changes before switching the working tree:
  * carry them over (`checkout --merge`), set them aside in a stash (untracked
@@ -10,8 +12,11 @@
  */
 export type LocalChangesChoice = 'keep' | 'stash' | 'discard';
 
+/** The Push modal's force choice: none, or a force mode. */
+export type PushForceChoice = 'none' | ForceMode;
+
 export interface ModalDefaults {
-  push: { force: 'none' | 'with-lease' | 'force'; setUpstream: boolean; allTags: boolean };
+  push: { force: PushForceChoice; setUpstream: boolean; allTags: boolean };
   pull: { rebase: boolean; stash: boolean };
   fetch: { allRemotes: boolean };
   merge: { mode: 'default' | 'no-ff' | 'squash'; pushAfter: boolean; deleteSource: boolean };
@@ -23,7 +28,7 @@ export interface ModalDefaults {
   createTag: { push: boolean };
   cherryPick: { noCommit: boolean; pushAfter: boolean };
   revert: { noCommit: boolean; pushAfter: boolean };
-  reset: { mode: 'soft' | 'mixed' | 'hard' };
+  reset: { mode: ResetMode };
   stashSave: { includeUntracked: boolean; keepIndex: boolean };
   deleteBranch: { force: boolean; deleteRemote: boolean };
   deleteTag: { deleteRemote: boolean };

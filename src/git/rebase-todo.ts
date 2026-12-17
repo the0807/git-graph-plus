@@ -1,13 +1,7 @@
 import { GitError } from './git-error';
+import { REBASE_ACTIONS, type RebaseAction, type RebaseTodoInput } from './types';
 
-/** One entry of the interactive rebase editor's list. */
-export interface RebaseTodoInput {
-  action: string;
-  hash: string;
-  subject: string;
-  /** The message the user typed, for a reword or a squash group's target. */
-  message?: string;
-}
+export type { RebaseTodoInput };
 
 /** Quote `s` for a POSIX shell, as git runs `exec` lines through sh. */
 function shellEscapeForExec(s: string): string {
@@ -61,10 +55,9 @@ export function buildRebaseTodo(
   todos: readonly RebaseTodoInput[],
   updateRefs?: ReadonlyMap<string, readonly string[]>,
 ): string {
-  // Validate inputs to prevent injection
-  const validActions = ['pick', 'squash', 'fixup', 'reword', 'edit', 'drop'];
+  // The list comes from the webview: check it anyway, since every line goes into git's todo.
   for (const todo of todos) {
-    if (!validActions.includes(todo.action)) {
+    if (!(REBASE_ACTIONS as readonly string[]).includes(todo.action)) {
       throw new GitError(`Invalid rebase action: ${todo.action}`, null, ['rebase', '-i']);
     }
     if (!/^[0-9a-f]+$/i.test(todo.hash)) {
@@ -80,7 +73,7 @@ export function buildRebaseTodo(
     );
   }
 
-  const isSquashLike = (a: string) => a === 'squash' || a === 'fixup';
+  const isSquashLike = (a: RebaseAction) => a === 'squash' || a === 'fixup';
   const lines: string[] = [];
   const pushUpdateRefs = (entries: readonly RebaseTodoInput[]) => {
     for (const entry of entries) {

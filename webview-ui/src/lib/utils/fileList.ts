@@ -1,6 +1,8 @@
 // Flat (list view) representation of changed files for the commit details
 // panel: file name plus its parent directory, matching VS Code's Changes
 // panel list view (issue #60). Sort keys mirror `scm.defaultViewSortKey`.
+import type { FileSortKey } from '../types';
+
 export interface FlatFileEntry {
   path: string;
   name: string;
@@ -8,7 +10,7 @@ export interface FlatFileEntry {
   status?: string;
 }
 
-export type FileSortKey = 'path' | 'name' | 'status';
+export type { FileSortKey };
 
 // Added first, then edits, then removals; unknown statuses go last.
 const STATUS_ORDER = ['A', 'M', 'R', 'C', 'D', 'N'];

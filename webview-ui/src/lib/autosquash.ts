@@ -7,8 +7,10 @@
  * existing interactiveRebase path — this only rearranges the todo list.
  */
 
+import type { RebaseAction } from './types';
+
 export interface AutosquashTodo {
-  action: 'pick' | 'squash' | 'fixup' | 'reword' | 'edit' | 'drop';
+  action: RebaseAction;
   hash: string;
   subject: string;
   body: string;

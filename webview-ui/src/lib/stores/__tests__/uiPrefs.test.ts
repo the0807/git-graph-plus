@@ -37,13 +37,11 @@ describe('uiPrefs', () => {
     expect(postMessageMock).toHaveBeenCalledWith({ type: 'setUiPref', payload: { fileSortKey: 'status' } });
   });
 
-  it('hydrate applies fileSortKey and falls back to path when absent', async () => {
+  it('hydrate applies fileSortKey', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
     p.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'name' });
     expect(p.fileSortKey).toBe('name');
-    p.hydrate({ diffMode: 'inline', fileViewMode: 'list' });
-    expect(p.fileSortKey).toBe('path');
   });
 
   it('persists diffMode to vscode state', async () => {
@@ -79,7 +77,7 @@ describe('uiPrefs', () => {
   it('hydrate updates state without posting to extension', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.hydrate({ diffMode: 'side-by-side', fileViewMode: 'list' });
+    p.hydrate({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'path' });
     expect(p.diffMode).toBe('side-by-side');
     expect(p.fileViewMode).toBe('list');
     expect(postMessageMock).not.toHaveBeenCalled();

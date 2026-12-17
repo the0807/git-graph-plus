@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError } from '../git-service';
 import { mockExec, seedRemoteNames } from './git-service.helpers';
 import { setGitBinaryPath } from '../git-binary';
+import type { RebaseAction } from '../types';
 
 describe('GitService', () => {
   let service: GitService;
@@ -252,8 +253,9 @@ describe('GitService', () => {
 
     it('interactiveRebase accepts normal base', async () => {
       // Avoid actually running the spawn/rebase; just verify the ref check passes and
-      // the action validator catches a bad action before spawn.
-      await expect(service.interactiveRebase('main', [{ action: 'nope', hash: 'abc123', subject: 'test' }]))
+      // the action validator catches a bad action before spawn. The cast stands
+      // in for a webview that sends something the type doesn't allow.
+      await expect(service.interactiveRebase('main', [{ action: 'nope' as RebaseAction, hash: 'abc123', subject: 'test' }]))
         .rejects.toThrow('Invalid rebase action');
     });
 

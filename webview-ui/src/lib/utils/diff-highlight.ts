@@ -1,5 +1,5 @@
 import type { HighlighterCore } from 'shiki';
-import type { DiffData } from '../types';
+import type { DiffData, DiffMode } from '../types';
 import {
   ensureFileLanguage,
   ensureSyntaxTheme,
@@ -17,8 +17,6 @@ export const MAX_HIGHLIGHT_LINES = 5000;
 const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
 /** Lines highlighted between yields to the event loop, so a long diff doesn't freeze the panel. */
 const CHUNK_SIZE = 250;
-
-type DiffMode = 'inline' | 'side-by-side';
 
 /**
  * Line numbers of one side of the file that the view shows: deleted lines on

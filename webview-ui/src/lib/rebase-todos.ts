@@ -1,7 +1,9 @@
 // The interactive rebase editor's todo list: squash groups, their combined
 // messages, and moving rows. Pure, so the rules are tested apart from the modal.
 
-export type TodoAction = 'pick' | 'squash' | 'fixup' | 'reword' | 'edit' | 'drop';
+import type { RebaseAction } from './types';
+
+export type TodoAction = RebaseAction;
 
 export interface TodoEntry {
   action: TodoAction;

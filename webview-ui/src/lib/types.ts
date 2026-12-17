@@ -40,4 +40,11 @@ export type {
   CommitRange,
   ReflogEntry,
   ActivityLogEntry,
+  ResetMode,
+  ForceMode,
+  RebaseAction,
+  DiffMode,
+  FileViewMode,
+  FileSortKey,
+  SavedUiPrefs,
 } from '../../../src/git/types';

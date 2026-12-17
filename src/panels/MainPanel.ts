@@ -14,7 +14,7 @@ import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
-import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction } from '../git/types';
+import type { BranchData, BranchInfo, Commit, CommitGraphData, ConflictPrediction, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi, triggerVSCodeGitAuth } from '../services/vscode-git-bridge';
 import { FileWatcher } from '../services/file-watcher';
@@ -163,8 +163,8 @@ export class MainPanel {
     MainPanel.globalState = memento;
   }
 
-  private static readUiPrefs(): { diffMode: 'inline' | 'side-by-side'; fileViewMode: 'tree' | 'list'; fileSortKey: 'path' | 'name' | 'status' } {
-    const stored = MainPanel.globalState?.get<{ diffMode?: 'inline' | 'side-by-side'; fileViewMode?: 'tree' | 'list'; fileSortKey?: 'path' | 'name' | 'status' }>('gitGraphPlus.uiPrefs') ?? {};
+  private static readUiPrefs(): SavedUiPrefs {
+    const stored = MainPanel.globalState?.get<Partial<SavedUiPrefs>>('gitGraphPlus.uiPrefs') ?? {};
     return { diffMode: stored.diffMode ?? 'inline', fileViewMode: stored.fileViewMode ?? 'tree', fileSortKey: stored.fileSortKey ?? 'path' };
   }
 
@@ -658,7 +658,7 @@ export class MainPanel {
   }
 
   /** Merge changed diff/file-list view preferences into the saved ones. */
-  saveUiPrefs(change: Partial<ReturnType<typeof MainPanel.readUiPrefs>>): void {
+  saveUiPrefs(change: Partial<SavedUiPrefs>): void {
     void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', { ...MainPanel.readUiPrefs(), ...change });
   }
 
