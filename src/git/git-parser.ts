@@ -342,9 +342,11 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
       const hunkMatch = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)/);
       if (hunkMatch) {
         const oldStart = parseInt(hunkMatch[1], 10) || 0;
-        const oldLines = parseInt(hunkMatch[2] ?? '1', 10) || 1;
+        // A count left out means 1; an explicit 0 is an empty side (an added
+        // or deleted file, `@@ -0,0 +1,3 @@`) and must stay 0.
+        const oldLines = hunkMatch[2] === undefined ? 1 : parseInt(hunkMatch[2], 10);
         const newStart = parseInt(hunkMatch[3], 10) || 0;
-        const newLines = parseInt(hunkMatch[4] ?? '1', 10) || 1;
+        const newLines = hunkMatch[4] === undefined ? 1 : parseInt(hunkMatch[4], 10);
 
         currentHunk = {
           header: line,

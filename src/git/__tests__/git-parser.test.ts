@@ -711,6 +711,13 @@ diff --git a/file2.ts b/file2.ts
       expect(result[0].hunks[0].newLines).toBe(1);
     });
 
+    it('keeps an explicit count of 0 for the empty side of an added or deleted file', () => {
+      const added = parseDiff('diff --git a/f b/f\n--- /dev/null\n+++ b/f\n@@ -0,0 +1,2 @@\n+a\n+b\n');
+      expect(added[0].hunks[0]).toMatchObject({ oldStart: 0, oldLines: 0, newStart: 1, newLines: 2 });
+      const deleted = parseDiff('diff --git a/f b/f\n--- a/f\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-a\n-b\n');
+      expect(deleted[0].hunks[0]).toMatchObject({ oldStart: 1, oldLines: 2, newStart: 0, newLines: 0 });
+    });
+
     it('non-image binary diff sets isImage=false', () => {
       const raw = `diff --git a/blob.bin b/blob.bin
 Binary files a/blob.bin and b/blob.bin differ`;
