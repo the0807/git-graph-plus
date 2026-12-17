@@ -115,14 +115,22 @@ describe('FileDiffView reverse context menu', () => {
     expect(arg.selectedLineIndices).toBeUndefined();
   });
 
-  it('reverses a wholly-added/deleted file like any other (whole-file hunk/line reverse)', () => {
+  it('reverses a wholly-added file like any other (whole-file hunk/line reverse)', () => {
     // Added/deleted files have no special gating: reversing every line of the
     // hunk undoes the add/delete, and a partial selection reverses just those
     // lines (the backend rewrites the whole-file header). So the affordances
     // behave exactly as for a modified file.
+    const added: DiffData = {
+      file: 'new.ts', isBinary: false, isImage: false,
+      hunks: [{ header: '@@ -0,0 +1,3 @@', oldStart: 0, oldLines: 0, newStart: 1, newLines: 3, lines: [
+        { type: 'add', content: 'a', newLineNumber: 1 },
+        { type: 'add', content: 'b', newLineNumber: 2 },
+        { type: 'add', content: 'c', newLineNumber: 3 },
+      ] }],
+    };
     const onReverse = vi.fn();
     const onReverseHunk = vi.fn();
-    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse, onReverseHunk });
+    const { container } = render(FileDiffView, { diff: added, commitHash: 'deadbeef', onReverse, onReverseHunk });
     const lines = container.querySelectorAll('.diff-content .diff-line');
 
     const ev = rightClick(lines[2]);

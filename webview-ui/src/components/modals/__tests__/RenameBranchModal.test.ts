@@ -68,7 +68,7 @@ describe('RenameBranchModal', () => {
     expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
   });
 
-  it('calls onRename with the new (untrimmed) value on Enter', async () => {
+  it('calls onRename with the new value on Enter', async () => {
     const onRename = vi.fn();
     const { container } = render(RenameBranchModal, {
       oldName: 'feature/x',

@@ -8,7 +8,7 @@ beforeEach(() => { i18n.setLocale('en'); });
 afterEach(() => cleanup());
 
 describe('DirtyActionModal', () => {
-  it('renders the keep/stash/discard choices and the confirm label', async () => {
+  it('renders the stash/discard choices (no keep: the action needs a clean tree) and the confirm label', async () => {
     const { container, getByText } = render(DirtyActionModal, {
       title: 'Interactive Rebase', confirmLabel: 'Rebase',
       onConfirm: vi.fn(), onClose: vi.fn(),
