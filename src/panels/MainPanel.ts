@@ -12,7 +12,7 @@ import { conflictFileStatuses, readConflictState } from './conflict-state';
 import { errorMessageOf } from '../utils/error-message';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting, readCommitLinkSettings, readLocaleSetting } from '../utils/config';
-import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
+import { buildLogPayload, canSwapUncommittedRow, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, BisectState, ConflictPrediction, OperationType, RepoChange, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
@@ -842,17 +842,12 @@ export class MainPanel {
       };
 
       const raw = this.rawLog;
-      const sameFilter = (a: string[] | undefined, b: string[] | undefined) =>
-        JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
       if (
-        scope === 'status' && raw && !this.isFirstGetLog
-        && raw.limit === this.currentLimit
-        && sameFilter(raw.remoteFilter, remoteFilter) && sameFilter(raw.branchFilter, branchFilter)
+        scope === 'status' && !this.isFirstGetLog
+        && canSwapUncommittedRow(raw, { limit: this.currentLimit, remoteFilter, branchFilter })
       ) {
-        // A working-tree/index edit can't move any commit or ref: only the
-        // "Uncommitted changes" row can appear, disappear or change its count.
-        // Swap that row into the last loaded log instead of re-running a
-        // `git log` over the whole loaded window on every save.
+        // Only the "Uncommitted changes" row can appear, disappear or change
+        // its count: swap it into the last loaded log.
         const row = await this.gitService.uncommittedRow();
         if (repoGeneration !== this.repoGeneration || this.rawLog !== raw) return;
         const swap = swapUncommittedRow(raw.commits, row);

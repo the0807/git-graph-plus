@@ -13,6 +13,23 @@ export interface RawLog {
   limit: number;
 }
 
+/**
+ * Whether a working-tree/index edit can be shown by swapping the
+ * "Uncommitted changes" row into the last loaded log: that log must exist and
+ * be the window and filters the graph asks for now. Such an edit can't move
+ * any commit or ref, so re-running `git log` over the whole window on every
+ * save would only repeat it.
+ */
+export function canSwapUncommittedRow(
+  raw: RawLog | null,
+  want: { limit: number; remoteFilter: string[] | undefined; branchFilter: string[] | undefined },
+): raw is RawLog {
+  const sameFilter = (a: string[] | undefined, b: string[] | undefined) =>
+    (a ?? []).length === (b ?? []).length && (a ?? []).every((v, i) => v === (b ?? [])[i]);
+  return !!raw && raw.limit === want.limit
+    && sameFilter(raw.remoteFilter, want.remoteFilter) && sameFilter(raw.branchFilter, want.branchFilter);
+}
+
 /** The graph view filters: collapsed merges and Simplify (#95). */
 export interface GraphView {
   collapsed: Set<string>;

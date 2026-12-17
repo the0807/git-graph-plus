@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildLogPayload, unhideCommit, type GraphView, type RawLog } from '../log-payload';
+import { buildLogPayload, canSwapUncommittedRow, unhideCommit, type GraphView, type RawLog } from '../log-payload';
 import type { Commit } from '../../git/types';
 
 function c(hash: string, parents: string[] = []): Commit {
@@ -60,5 +60,22 @@ describe('unhideCommit', () => {
     const view: GraphView = { collapsed: new Set(['M']), simplify: true };
     unhideCommit(merged(), view, 'M');
     expect(view).toEqual({ collapsed: new Set(['M']), simplify: true });
+  });
+});
+
+describe('canSwapUncommittedRow', () => {
+  const want = { limit: 50, remoteFilter: undefined, branchFilter: undefined };
+
+  it('holds for the loaded window and filters, an absent filter matching an empty one', () => {
+    expect(canSwapUncommittedRow(raw([]), want)).toBe(true);
+    expect(canSwapUncommittedRow(raw([], { branchFilter: [] }), want)).toBe(true);
+    expect(canSwapUncommittedRow(raw([], { branchFilter: ['a', 'b'] }), { ...want, branchFilter: ['a', 'b'] })).toBe(true);
+  });
+
+  it('fails with no log, another window or other filters', () => {
+    expect(canSwapUncommittedRow(null, want)).toBe(false);
+    expect(canSwapUncommittedRow(raw([], { limit: 100 }), want)).toBe(false);
+    expect(canSwapUncommittedRow(raw([], { remoteFilter: ['origin'] }), want)).toBe(false);
+    expect(canSwapUncommittedRow(raw([], { branchFilter: ['a', 'b'] }), { ...want, branchFilter: ['b', 'a'] })).toBe(false);
   });
 });
