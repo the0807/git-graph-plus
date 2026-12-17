@@ -82,6 +82,36 @@ describe('StatsView', () => {
     });
   });
 
+  it('a ref change reloads in the background, keeping the numbers up, and coalesces while one runs', async () => {
+    const { container } = render(StatsView);
+    await deliverStats([{ author: 'Before', email: 'b@example.com', count: 3 }]);
+    await waitFor(() => expect(container.textContent).toContain('Before'));
+    globalThis.__postedMessages = [];
+    const refs = () => window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'refs' } } }));
+    const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'getStats').length;
+    refs();
+    refs();
+    refs();
+    expect(asked()).toBe(1);
+    expect(container.textContent).toContain('Before');
+    expect(container.querySelector('.spinner')).toBeNull();
+    await deliverStats([{ author: 'Middle', email: 'm@example.com', count: 4 }]);
+    // The changes that came during the reload are read once more.
+    expect(asked()).toBe(2);
+    await deliverStats([{ author: 'After', email: 'a@example.com', count: 5 }]);
+    await waitFor(() => expect(container.textContent).toContain('After'));
+    expect(asked()).toBe(2);
+  });
+
+  it('an operation starting or ending does not walk history again', async () => {
+    render(StatsView);
+    await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
+    globalThis.__postedMessages = [];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'repoChanged', payload: { what: 'operation' } } }));
+    await new Promise(r => setTimeout(r, 0));
+    expect(globalThis.__postedMessages).toEqual([]);
+  });
+
   it('a working-tree change (a save) keeps the stats instead of walking history again', async () => {
     const { container } = render(StatsView);
     await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);

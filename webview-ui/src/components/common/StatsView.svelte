@@ -33,29 +33,51 @@
   // Reading every commit can take a while on a large repo.
   const STATS_TIMEOUT_MS = 5 * 60_000;
   let request: HostRequest<unknown> | null = null;
+  // A ref change that came in while a reload was running: read once more after it.
+  let reloadAgain = false;
 
-  function load() {
-    byAuthor = [];
-    byWeekdayHour = [];
-    loading = true;
+  /** Read the stats. `fresh` (first load, another repo) clears what is shown
+   *  and spins; a reload for a ref change keeps the numbers up meanwhile. */
+  function load(fresh = true) {
+    if (fresh) {
+      byAuthor = [];
+      byWeekdayHour = [];
+      loading = true;
+    }
     loadFailed = false;
+    reloadAgain = false;
     request?.cancel();
     const req = requestFromHost('statsData', requestId => ({ type: 'getStats', payload: { requestId } }), STATS_TIMEOUT_MS);
     request = req;
+    const done = () => {
+      request = null;
+      if (reloadAgain) load(false);
+    };
     req.promise.then(({ stats }) => {
       loading = false;
-      if (!stats) { loadFailed = true; return; }
-      byAuthor = stats.byAuthor;
-      byWeekdayHour = stats.byWeekdayHour;
-    }, () => { loading = false; loadFailed = true; });
+      if (stats) {
+        byAuthor = stats.byAuthor;
+        byWeekdayHour = stats.byWeekdayHour;
+      } else {
+        loadFailed = true;
+      }
+      done();
+    }, () => { loading = false; loadFailed = true; done(); });
   }
 
   onMount(() => {
     function handleMessage(msg: ExtensionMessage) {
-      if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
-        // A save can't change commits; reloading would walk all history again.
+      if (msg.type !== 'repoChanged') return;
+      const { what } = msg.payload;
+      if (what === 'repo') {
         load();
+      } else if (what === 'refs' || what === 'unknown') {
+        // Each reload walks all history, and a fetch or an autofetch moves
+        // refs often: one reload at a time, the latest change read after it.
+        if (request) reloadAgain = true;
+        else load(false);
       }
+      // A save ('status') or an operation's state can't change the commits.
     }
     const stopListening = onHostMessage(handleMessage);
     load();
