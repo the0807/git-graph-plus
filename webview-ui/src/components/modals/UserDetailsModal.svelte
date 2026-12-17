@@ -17,7 +17,6 @@
 
   let { onClose, onSave, onRemove }: Props = $props();
 
-
   let details = $state<UserDetails | null>(null);
   // The identities couldn't be read (git failed or the host didn't answer).
   let loadFailed = $state(false);
@@ -121,7 +120,7 @@
   {#if loadFailed}
     <p class="modal-desc">{t('common.loadFailed')}</p>
   {:else if !details}
-    <p class="ud-loading"><span class="ud-spinner"></span>{t('userDetails.loading')}</p>
+    <p class="ud-loading"><span class="spinner"></span>{t('userDetails.loading')}</p>
   {:else}
     <div class="ud-identity" class:unset={!hasAny(effective)}>
       {#if avatarStore.enabled && effective.email}
@@ -209,19 +208,6 @@
     gap: 8px;
     color: var(--text-secondary);
     margin: 0;
-  }
-
-  .ud-spinner {
-    width: 12px;
-    height: 12px;
-    border: 2px solid var(--text-secondary);
-    border-top-color: transparent;
-    border-radius: 50%;
-    animation: ud-spin 0.8s linear infinite;
-  }
-
-  @keyframes ud-spin {
-    to { transform: rotate(360deg); }
   }
 
   /* Current identity: what the next commit will record. */
