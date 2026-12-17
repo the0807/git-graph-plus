@@ -37,6 +37,13 @@ describe('openHostModal', () => {
 });
 
 describe('openHostModal for a sidebar tag', () => {
+  it('opens the no-remotes notice instead of pushing a tag to a made-up remote', () => {
+    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] });
+    openHostModal({ modal: 'pushTag', tagName: 'v1' });
+    expect(modalStore.pushTag.show).toBe(false);
+    expect(modalStore.noRemotesError.show).toBe(true);
+  });
+
   it('opens push tag on the first remote', () => {
     branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [{ name: 'upstream', fetchUrl: '', pushUrl: '' }], stashes: [], worktrees: [] });
     openHostModal({ modal: 'pushTag', tagName: 'v1' });

@@ -37,6 +37,12 @@ class BranchStore {
     return this._worktreeBranches;
   }
 
+  /** The remote a push or fetch preselects when nothing points to another:
+   *  the first one, or null when the repo has none. */
+  get defaultRemote(): string | null {
+    return this.remotes[0]?.name ?? null;
+  }
+
   /** The current branch's name for modal text, or a generic label on a detached HEAD. */
   get currentBranchLabel(): string {
     return this._currentBranch?.name ?? t('common.currentBranch');

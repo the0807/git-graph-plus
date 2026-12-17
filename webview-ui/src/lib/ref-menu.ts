@@ -102,7 +102,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuItem {
 }
 
 function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
-  const defaultRemote = branchStore.remotes[0]?.name ?? 'origin';
+  const defaultRemote = branchStore.defaultRemote;
   return {
     label: tag,
     icon: 'tag',
@@ -114,10 +114,11 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
         action: () => getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: tag } }),
       },
       ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(tag, ctx)]),
-      {
+      // Only with a remote to push to (as Delete Remote Tag below).
+      ...(defaultRemote ? [{
         label: t('graph.pushTag', { tag, remote: defaultRemote }),
         action: () => modalStore.openPushTag(tag, defaultRemote),
-      },
+      }] : []),
       MENU_SEPARATOR,
       { label: t('graph.deleteTag'), action: () => { modalStore.openDeleteTag(tag); }, danger: true },
       // Remote only, keeping the local tag (the sidebar offers the same).

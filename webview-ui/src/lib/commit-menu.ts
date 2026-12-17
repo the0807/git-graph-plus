@@ -139,11 +139,12 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     // is the whole branch, so it opens the plain Push (upstream/tags options
     // included); below HEAD it pushes only up to the commit. The modal
     // preselects the upstream's remote, as the toolbar Push does.
-    if (ctx.isUnpushed && branchStore.remotes.length > 0) {
+    const pushRemote = branchStore.defaultRemote;
+    if (ctx.isUnpushed && pushRemote) {
       pushResetGroup.push({
         label: t('graph.pushUpToHere', { branch: currentBranch }),
         action: () => modalStore.openPush(
-          branchStore.remotes[0].name,
+          pushRemote,
           isHead ? null : { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject },
         ),
       });

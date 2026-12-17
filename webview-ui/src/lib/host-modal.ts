@@ -21,8 +21,8 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'stashSave': modalStore.openStashSave(); break;
     case 'checkoutRemote': modalStore.openCheckoutRemote(payload.remoteName, payload.localName); break;
     case 'deleteRemoteTag': modalStore.openDeleteRemoteTag(payload.tagName); break;
-    case 'pushTag': modalStore.openPushTag(payload.tagName, branchStore.remotes[0]?.name ?? 'origin'); break;
-    case 'pushAllTags': modalStore.openPushTag(null, branchStore.remotes[0]?.name ?? 'origin'); break;
+    case 'pushTag': openPushTag(payload.tagName); break;
+    case 'pushAllTags': openPushTag(null); break;
     // The details come from the extension, which opens the modal when they land.
     case 'tagDetails': getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: payload.tagName } }); break;
     case 'deleteRemoteBranch': modalStore.openDeleteRemoteBranch(payload.remote, payload.name); break;
@@ -38,4 +38,12 @@ export function openHostModal(payload: ShowModalPayload): void {
       void unhandled;
     }
   }
+}
+
+/** Push one tag (or all, for null) to the first remote, or open the
+ *  no-remotes notice when there is none to push to. */
+function openPushTag(tagName: string | null): void {
+  const remote = branchStore.defaultRemote;
+  if (remote) modalStore.openPushTag(tagName, remote);
+  else modalStore.openNoRemotesError();
 }

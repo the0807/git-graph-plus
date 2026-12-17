@@ -139,15 +139,17 @@ describe('tag submenu', () => {
   beforeEach(() => { branchStore.remotes = []; modalStore.closeAll(); });
   const children = (c = ctx()) => buildRefMenuItems(commit, [{ type: 'tag', name: 'v1' }], c)[0].children ?? [];
 
-  it('checks out the tag, and offers deleting it from the remote only when there is one', () => {
+  it('checks out the tag, and offers pushing it or deleting it from the remote only when there is one', () => {
     const c = ctx();
     expect(children(c).filter(ch => !ch.separator).map(ch => ch.label)).toEqual([
-      'Checkout', "Show 'v1' Details", "Merge into 'main'", "Push 'v1' to 'origin'", 'Delete Tag', 'Copy Tag Name',
+      'Checkout', "Show 'v1' Details", "Merge into 'main'", 'Delete Tag', 'Copy Tag Name',
     ]);
     children(c).find(ch => ch.label === 'Checkout')!.action();
     expect(c.checkoutTag).toHaveBeenCalledWith('v1');
 
-    branchStore.remotes = [{ name: 'origin' } as never];
+    branchStore.remotes = [{ name: 'upstream' } as never];
+    children().find(ch => ch.label === "Push 'v1' to 'upstream'")!.action();
+    expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
     const remoteDelete = children().find(ch => ch.label === 'Delete Tag from Remote')!;
     expect(remoteDelete.danger).toBe(true);
     remoteDelete.action();
