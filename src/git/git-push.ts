@@ -258,7 +258,9 @@ export class GitPush {
   async deleteRemoteBranch(name: string, remote?: string): Promise<string> {
     this.git.assertSafeRef(name, 'push --delete');
     const r = await this.remoteOr(remote, 'push --delete');
-    return this.git.execWithAuthRetry(['push', r, '--delete', name], r);
+    // The full ref, as push() uses: a bare name also matching a tag on the
+    // remote fails with "matches more than one".
+    return this.git.execWithAuthRetry(['push', r, '--delete', `refs/heads/${name}`], r);
   }
 
   async deleteRemoteTag(name: string, remote?: string): Promise<string> {

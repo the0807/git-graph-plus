@@ -1086,7 +1086,7 @@ describe('GitService', () => {
       delete cfg['remote.pushDefault'];
       calls.length = 0;
       await service.deleteRemoteBranch('old');
-      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'upstream', '--delete', 'old']);
+      expect(calls.find(c => c[0] === 'push')).toEqual(['push', 'upstream', '--delete', 'refs/heads/old']);
     });
 
     it('ignores a push destination that is a URL rather than a named remote', async () => {

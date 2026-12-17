@@ -246,6 +246,18 @@ describe('GitService integration — remote operations (local bare)', () => {
       expect(refs).not.toContain('v0.1');
     });
 
+    it('deleteRemoteBranch removes the branch when the remote has a tag of the same name', async () => {
+      await svc.push('origin', 'main', { setUpstream: true });
+      runGit(workRepo.path, ['branch', 'v2']);
+      await svc.push('origin', 'v2');
+      runGit(workRepo.path, ['tag', 'v2']);
+      await svc.pushTag('v2', 'origin');
+
+      await svc.deleteRemoteBranch('v2', 'origin');
+      expect(runGit(bareRepo.path, ['for-each-ref', '--format=%(refname)', 'refs/heads/v2', 'refs/tags/v2']).trim())
+        .toBe('refs/tags/v2');
+    });
+
     it('pushAllTags uploads every local tag', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
       runGit(workRepo.path, ['tag', 'v0.1']);
