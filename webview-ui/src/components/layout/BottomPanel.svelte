@@ -19,9 +19,9 @@
   {:else if commit}
     <CommitDetails {commit} />
   {:else if armedHint}
-    <div class="empty">{t('details.selectMoreCommits')}</div>
+    <div class="empty-state">{t('details.selectMoreCommits')}</div>
   {:else}
-    <div class="empty">{t('details.selectCommit')}</div>
+    <div class="empty-state">{t('details.selectCommit')}</div>
   {/if}
 </div>
 
@@ -30,13 +30,5 @@
     height: 100%;
     overflow-y: auto;
     background: var(--bg-primary);
-  }
-  .empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--text-secondary);
-    font-size: 13px;
   }
 </style>

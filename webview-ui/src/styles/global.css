@@ -244,6 +244,17 @@ input[type="checkbox"]:focus {
   animation: spin 0.6s linear infinite;
 }
 
+/* A view with nothing to show yet: loading (with .spinner), empty or failed. */
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 /* Pulse animation for loading states */
 @keyframes pulse {
   0%, 100% { opacity: 1; }

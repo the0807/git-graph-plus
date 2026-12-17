@@ -42,7 +42,6 @@
   import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutRemoteBadge } from '../../lib/checkout-flow';
   import { isWorktreeRef, refBadgeColor, refLabel, graphRefBadges } from '../../lib/ref-badge';
 
-
   interface Props {
     searchMatchedHashes?: Set<string> | null;
     searchNavigateHash?: string | null;
@@ -121,7 +120,6 @@
   let displayLinks = $derived(commitStore.links);
   let displayDots = $derived(commitStore.dots);
   let displayLeftMargin = $derived(commitStore.commitLeftMargin);
-
 
   const ROW_HEIGHT = 30;
   // Rows of breathing room kept between the selection and the viewport edge when
@@ -873,11 +871,11 @@
 <div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={container} onscroll={handleScroll} style="--date-col-width: {dateColWidth}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if commitStore.loading && !isSearchActive}
-    <div class="loading"><span class="spinner"></span> {t('common.loadingCommits')}</div>
+    <div class="empty-state"><span class="spinner"></span> {t('common.loadingCommits')}</div>
   {:else if commitStore.notGitRepo}
-    <div class="empty">{t('graph.notGitRepo')}</div>
+    <div class="empty-state">{t('graph.notGitRepo')}</div>
   {:else if displayCommits.length === 0}
-    <div class="empty">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
+    <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
     <!-- Author / hash / date cells, shared by the in-row meta (normal mode) and the
          pinned overlay (horizontal-scroll mode). -->
@@ -1162,16 +1160,6 @@
     overflow-y: auto;
     overflow-x: auto;
     position: relative;
-  }
-
-  .loading, .empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 100%;
-    color: var(--text-secondary);
-    font-size: 13px;
   }
 
   /* ---- Load More ---- */
@@ -1500,7 +1488,6 @@
     opacity: 0.8;
   }
 
-
   .remote-dot {
     width: 5px;
     height: 5px;
@@ -1705,7 +1692,6 @@
     transform: translateY(1px);
   }
 
-
   /* ---- Bisect indicator ---- */
   .bisect-indicator {
     position: fixed;
@@ -1785,7 +1771,6 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   }
 
-
   :global(body.vscode-light) .bisect-indicator-cancel:hover {
     background: rgba(0, 0, 0, 0.06);
   }
@@ -1795,8 +1780,5 @@
     background: rgba(40, 100, 180, 0.08);
     box-shadow: inset 3px 0 0 #1a5fa0;
   }
-
-
-
 
 </style>

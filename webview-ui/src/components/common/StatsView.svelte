@@ -85,9 +85,9 @@
 
 <div class="stats-view">
   {#if loading}
-    <div class="loading"><span class="spinner"></span> {t('stats.loading')}</div>
+    <div class="empty-state"><span class="spinner"></span> {t('stats.loading')}</div>
   {:else if loadFailed}
-    <div class="loading">{t('common.loadFailed')}</div>
+    <div class="empty-state">{t('common.loadFailed')}</div>
   {:else}
     <!-- Contributors -->
     <div class="stats-section">
@@ -162,15 +162,6 @@
     height: 100%;
     overflow-y: auto;
     padding: 20px;
-  }
-
-  .loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 100%;
-    color: var(--text-secondary);
   }
 
   .stats-section {

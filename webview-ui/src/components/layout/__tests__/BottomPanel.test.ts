@@ -32,14 +32,14 @@ beforeEach(() => {
 describe('BottomPanel', () => {
   it('shows the empty-state hint when nothing is selected', () => {
     const { container } = render(BottomPanel);
-    expect(container.querySelector('.empty')).not.toBeNull();
+    expect(container.querySelector('.empty-state')).not.toBeNull();
   });
 
   it('renders CommitDetails when a commit is selected', () => {
     commitStore.commits = [commit({ hash: 'h1', subject: 'fix' })];
     uiStore.selectedCommitHash = 'h1';
     const { container } = render(BottomPanel);
-    expect(container.querySelector('.empty')).toBeNull();
+    expect(container.querySelector('.empty-state')).toBeNull();
   });
 
   it('renders the compare view (CommitDetails) when comparing is active', () => {
@@ -55,6 +55,6 @@ describe('BottomPanel', () => {
     uiStore.multiSelectArmed = true;
     uiStore.selectedCommitHashes = ['a'];
     const { container } = render(BottomPanel);
-    expect(container.querySelector('.empty')?.textContent).toMatch(/select more/i);
+    expect(container.querySelector('.empty-state')?.textContent).toMatch(/select more/i);
   });
 });

@@ -25,7 +25,7 @@ describe('StatsView', () => {
 
   it('shows spinner before data arrives', () => {
     const { container } = render(StatsView);
-    expect(container.querySelector('.loading')).not.toBeNull();
+    expect(container.querySelector('.empty-state')).not.toBeNull();
     expect(container.querySelector('.spinner')).not.toBeNull();
   });
 
