@@ -4,6 +4,7 @@ import { transportFromRemoteUrl } from '../git/git-error-formatter';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import type { WebviewMessage, ExtensionMessage } from '../utils/message-bus';
 import { t } from '../utils/l10n';
+import { repoTerminal } from './repo-terminal';
 
 /**
  * The remote a failed network op talked to, for picking the SSH/HTTPS auth
@@ -59,7 +60,7 @@ export async function showAuthFailure(
     t('showError'),
   );
   if (action === t('openTerminal')) {
-    vscode.window.createTerminal({ cwd: repoPath }).show();
+    repoTerminal('Git Graph+', repoPath).show();
   } else if (action === t('showError')) {
     void vscode.window.showErrorMessage(err.stderr.trim());
   }

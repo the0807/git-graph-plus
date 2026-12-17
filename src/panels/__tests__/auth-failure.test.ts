@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('vscode', () => ({ l10n: { t: (key: string) => key }, window: {}, commands: {} }));
+const W = vi.hoisted(() => ({
+  terminals: [] as unknown[],
+  createTerminal: vi.fn(),
+  showErrorMessage: vi.fn(async (): Promise<string | undefined> => undefined),
+}));
+vi.mock('vscode', () => ({ l10n: { t: (key: string) => key }, window: W, commands: {} }));
 vi.mock('../../utils/l10n', () => ({ t: (key: string) => key }));
 
-import { authFailureText, remoteOfFailedOp } from '../auth-failure';
+import { authFailureText, remoteOfFailedOp, showAuthFailure } from '../auth-failure';
+import { GitError } from '../../git/git-service';
 import type { WebviewMessage } from '../../utils/message-bus';
 import type { BranchInfo, RemoteInfo } from '../../git/types';
 
@@ -39,3 +45,16 @@ describe('authFailureText', () => {
     expect(authFailureText('')).toEqual({ message: 'authRequired', hint: '' });
   });
 });
+
+describe('showAuthFailure', () => {
+  it("opens the terminal already in the repository instead of a new one each time", async () => {
+    const show = vi.fn();
+    W.terminals = [{ name: 'Git Graph+', exitStatus: undefined, creationOptions: { cwd: '/repo' }, show }];
+    W.showErrorMessage.mockResolvedValueOnce('openTerminal');
+    const g = { ...git([], ['origin']), getRemoteUrl: vi.fn(async () => 'git@github.com:a/b.git') };
+    await showAuthFailure(g, '/repo', vi.fn(), new GitError('Permission denied (publickey).', 128, ['fetch']), fetchMsg('origin'));
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(W.createTerminal).not.toHaveBeenCalled();
+  });
+});
+
