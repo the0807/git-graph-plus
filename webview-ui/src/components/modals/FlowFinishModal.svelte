@@ -57,11 +57,11 @@
 </script>
 
 <Modal title={t(titleKey)} {onClose}>
+  <p class="modal-desc">{t('flow.finish.confirm')}</p>
+
   <div class="modal-context-card">
     <span use:tooltip={branchName} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
   </div>
-
-  <p class="modal-desc">{t('flow.finish.confirm')}</p>
 
   <div class="flow-steps">
     {#each steps as step, i}
@@ -75,7 +75,7 @@
 
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary danger" onclick={onFinish}>
+    <button class="danger-btn" onclick={onFinish}>
       {t('flow.finish.submit')}
     </button>
   </div>
@@ -136,9 +136,5 @@
   .flow-step :global(.modal-pill) {
     max-width: 100%;
     flex-shrink: 0;
-  }
-
-  .danger {
-    background: var(--vscode-errorForeground, #f44336) !important;
   }
 </style>

@@ -55,10 +55,10 @@ describe('FlowFinishModal', () => {
     expect(container.querySelector('.modal-pill--danger')?.textContent).toContain('feature/login');
   });
 
-  it('primary button fires onFinish', async () => {
+  it('the finish button fires onFinish', async () => {
     const onFinish = vi.fn();
     const { container } = render(FlowFinishModal, { ...baseProps, onFinish });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onFinish).toHaveBeenCalled();
   });
 
