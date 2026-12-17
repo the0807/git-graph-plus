@@ -307,6 +307,33 @@ describe('MainPanel construction', () => {
   });
 });
 
+describe('MainPanel ui prefs', () => {
+  function memento(initial: unknown) {
+    const store = new Map<string, unknown>([['gitGraphPlus.uiPrefs', initial]]);
+    return {
+      store,
+      get: (key: string) => store.get(key),
+      update: (key: string, value: unknown) => { store.set(key, value); return Promise.resolve(); },
+      keys: () => [...store.keys()],
+    } as unknown as import('vscode').Memento & { store: Map<string, unknown> };
+  }
+  afterEach(() => { MainPanel.setGlobalState(memento(undefined)); });
+
+  it('saves only known values from the webview, keeping the rest of what was saved', async () => {
+    const m = memento({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name' });
+    MainPanel.setGlobalState(m);
+    await dispatch({ type: 'setUiPref', payload: { fileSortKey: 'status', diffMode: 'split', junk: 1 } });
+    expect(m.store.get('gitGraphPlus.uiPrefs')).toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status' });
+  });
+
+  it('sends the defaults in place of a saved value that is not a known one', async () => {
+    MainPanel.setGlobalState(memento({ diffMode: 7, fileViewMode: 'list' }));
+    H.panel!.webview.postMessage.mockClear();
+    await dispatch({ type: 'webviewReady' });
+    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
+  });
+});
+
 describe('MainPanel getBranches', () => {
   it('drops a branch read that a repo switch overtook', async () => {
     let answer!: (b: never[]) => void;

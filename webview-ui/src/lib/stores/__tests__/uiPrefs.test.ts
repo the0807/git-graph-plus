@@ -59,6 +59,15 @@ describe('uiPrefs', () => {
     expect(p.fileViewMode).toBe('list');
   });
 
+  it('falls back to the default for a stored value that is not a known one', async () => {
+    state = { uiPrefs: { diffMode: 'split', fileViewMode: 'list', fileSortKey: null } };
+    const { createUiPrefs } = await import('../uiPrefs.svelte');
+    const p = createUiPrefs();
+    expect(p.diffMode).toBe('inline');
+    expect(p.fileViewMode).toBe('list');
+    expect(p.fileSortKey).toBe('path');
+  });
+
   it('merges without clobbering other state keys', async () => {
     state = { someOther: 42 };
     const { createUiPrefs } = await import('../uiPrefs.svelte');

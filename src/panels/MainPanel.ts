@@ -15,6 +15,7 @@ import { readTimeoutMs, readInitialCommitCount, readDiffEncoding, readAutoWriteC
 import { buildLogPayload, canSwapUncommittedRow, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { swapUncommittedRow, windowLog } from '../git/log-window';
 import type { BranchData, BranchInfo, Commit, CommitGraphData, BisectState, ConflictPrediction, OperationType, RepoChange, SavedUiPrefs } from '../git/types';
+import { resolveUiPrefs } from '../utils/ui-prefs';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi } from '../services/vscode-git-bridge';
 import { createGitService } from '../services/git-service-factory';
@@ -143,8 +144,7 @@ export class MainPanel {
   }
 
   private static readUiPrefs(): SavedUiPrefs {
-    const stored = MainPanel.globalState?.get<Partial<SavedUiPrefs>>('gitGraphPlus.uiPrefs') ?? {};
-    return { diffMode: stored.diffMode ?? 'inline', fileViewMode: stored.fileViewMode ?? 'tree', fileSortKey: stored.fileSortKey ?? 'path' };
+    return resolveUiPrefs(MainPanel.globalState?.get<unknown>('gitGraphPlus.uiPrefs'));
   }
 
   private static getAvatarCache(): AvatarCache {
@@ -674,7 +674,8 @@ export class MainPanel {
 
   /** Merge changed diff/file-list view preferences into the saved ones. */
   saveUiPrefs(change: Partial<SavedUiPrefs>): void {
-    void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', { ...MainPanel.readUiPrefs(), ...change });
+    // The change comes from the webview: a value that isn't a known one is ignored.
+    void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', resolveUiPrefs(change, MainPanel.readUiPrefs()));
   }
 
   private async handleMessage(message: WebviewMessage): Promise<void> {

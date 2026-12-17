@@ -1,30 +1,30 @@
 import { getVsCodeApi } from '../vscode-api';
 
 import type { DiffMode, FileSortKey, FileViewMode, SavedUiPrefs } from '../types';
-
-type PersistedPrefs = Partial<SavedUiPrefs>;
+import { DEFAULT_UI_PREFS, resolveUiPrefs } from '../../../../src/utils/ui-prefs';
 
 // Read/merge/write the `uiPrefs` slice of vscode webview state without
-// disturbing any other keys other stores may own.
-function readPrefs(): PersistedPrefs {
+// disturbing any other keys other stores may own. What getState returns was
+// saved by an earlier version or session, so each value is checked.
+function readPrefs(): SavedUiPrefs {
   try {
     const s = getVsCodeApi().getState() as Record<string, unknown> | undefined;
-    return (s?.uiPrefs as PersistedPrefs) ?? {};
+    return resolveUiPrefs(s?.uiPrefs);
   } catch {
-    return {};
+    return DEFAULT_UI_PREFS;
   }
 }
 
-function writePrefs(patch: PersistedPrefs): void {
+function writePrefs(patch: Partial<SavedUiPrefs>): void {
   const api = getVsCodeApi();
   const s = (api.getState() as Record<string, unknown> | undefined) ?? {};
-  api.setState({ ...s, uiPrefs: { ...(s.uiPrefs as PersistedPrefs ?? {}), ...patch } });
+  api.setState({ ...s, uiPrefs: { ...readPrefs(), ...patch } });
 }
 
 export class UiPrefs {
-  diffMode = $state<DiffMode>(readPrefs().diffMode ?? 'inline');
-  fileViewMode = $state<FileViewMode>(readPrefs().fileViewMode ?? 'tree');
-  fileSortKey = $state<FileSortKey>(readPrefs().fileSortKey ?? 'path');
+  diffMode = $state<DiffMode>(readPrefs().diffMode);
+  fileViewMode = $state<FileViewMode>(readPrefs().fileViewMode);
+  fileSortKey = $state<FileSortKey>(readPrefs().fileSortKey);
 
   setDiffMode(m: DiffMode): void {
     this.diffMode = m;
@@ -56,9 +56,7 @@ export class UiPrefs {
 
   /** Reset to defaults without persisting — for test isolation only. */
   reset(): void {
-    this.diffMode = 'inline';
-    this.fileViewMode = 'tree';
-    this.fileSortKey = 'path';
+    ({ diffMode: this.diffMode, fileViewMode: this.fileViewMode, fileSortKey: this.fileSortKey } = DEFAULT_UI_PREFS);
   }
 }
 
