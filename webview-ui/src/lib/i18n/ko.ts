@@ -504,13 +504,13 @@ export const ko: Record<I18nKey, string> = {
 
   // Worktree modals
   'worktree.addTitle': 'Worktree 추가',
+  'worktree.desc': '브랜치를 별도 폴더에 checkout하여 지금 작업과 동시에 다룰 수 있게 합니다.',
   'worktree.mode': 'Worktree 모드',
   'worktree.startAt': '시작점',
   'worktree.useExisting': '기존 브랜치 사용',
   'worktree.existingBranch': '브랜치',
   'worktree.createNewBranch': '새 브랜치 만들기',
   'worktree.branchName': '브랜치 이름',
-  'worktree.branchPlaceholder': '브랜치 이름 입력',
   'worktree.location': '위치',
   'worktree.add': 'Worktree 추가',
   'worktree.removeTitle': 'Worktree 삭제',

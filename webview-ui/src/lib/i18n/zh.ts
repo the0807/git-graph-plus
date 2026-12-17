@@ -504,13 +504,13 @@ export const zh: Record<I18nKey, string> = {
 
   // Worktree modals
   'worktree.addTitle': '添加 worktree',
+  'worktree.desc': '在单独的文件夹中 checkout 分支，以便与当前工作同时进行。',
   'worktree.mode': 'Worktree 模式',
   'worktree.startAt': '基于',
   'worktree.useExisting': '使用现有分支',
   'worktree.existingBranch': '分支',
   'worktree.createNewBranch': '创建新分支',
   'worktree.branchName': '分支名',
-  'worktree.branchPlaceholder': '输入分支名',
   'worktree.location': '位置',
   'worktree.add': '添加 worktree',
   'worktree.removeTitle': '移除 worktree',

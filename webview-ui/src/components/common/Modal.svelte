@@ -309,21 +309,6 @@
     margin-bottom: 3px;
   }
 
-  :global(.modal-field-row) {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
-    font-size: inherit;
-  }
-
-  :global(.modal-field-row .modal-field-label) {
-    width: auto;
-    flex-shrink: 0;
-    white-space: nowrap;
-    margin-bottom: 0;
-  }
-
   :global(.modal-input) {
     width: 100%;
     box-sizing: border-box;

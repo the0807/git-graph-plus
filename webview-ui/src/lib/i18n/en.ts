@@ -502,13 +502,13 @@ export const en = {
 
   // Worktree modals
   'worktree.addTitle': 'Add Worktree',
+  'worktree.desc': 'Check out a branch in its own folder, next to this one, to work on both at once.',
   'worktree.mode': 'Worktree mode',
   'worktree.startAt': 'Start at',
   'worktree.useExisting': 'Use existing branch',
   'worktree.existingBranch': 'Branch',
   'worktree.createNewBranch': 'Create a new branch',
   'worktree.branchName': 'Branch name',
-  'worktree.branchPlaceholder': 'Enter Branch Name',
   'worktree.location': 'Location',
   'worktree.add': 'Add Worktree',
   'worktree.removeTitle': 'Remove Worktree',

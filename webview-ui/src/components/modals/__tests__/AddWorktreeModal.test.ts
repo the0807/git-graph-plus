@@ -217,32 +217,6 @@ describe('AddWorktreeModal', () => {
     expect(onAdd).toHaveBeenCalledWith('/wt/develop', 'develop');
   });
 
-  it('opens in new-branch mode with the start point preselected', async () => {
-    setBranches([
-      { name: 'main', current: true, hash: 'abc', ahead: 0, behind: 0 },
-      { name: 'develop', current: false, hash: 'def', ahead: 0, behind: 0 },
-    ]);
-
-    const { container } = render(AddWorktreeModal, {
-      defaultPath: '/wt/',
-      startPoint: 'develop',
-      onClose: vi.fn(),
-      onAdd: vi.fn(),
-    });
-    await tick();
-    await tick();
-
-    // New-branch mode is active: the branch-name input is rendered.
-    const branchInput = container.querySelector<HTMLInputElement>('#wt-branch');
-    expect(branchInput).toBeTruthy();
-
-    // The "new" radio is selected.
-    const newRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="new"]')!;
-    expect(newRadio.checked).toBe(true);
-
-    // The start-at ColorSelect shows the preselected branch.
-    expect(container.querySelector('.color-select-btn')?.textContent).toContain('develop');
-  });
 
   it('filters branches that are already checked out in worktrees from existing branch mode', async () => {
     const onAdd = vi.fn();
@@ -272,5 +246,58 @@ describe('AddWorktreeModal', () => {
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onAdd).toHaveBeenCalledWith('/wt/feature-free', 'feature/free');
+  });
+});
+
+describe('AddWorktreeModal — opened on a ref', () => {
+  // main is checked out in the main worktree, develop in none.
+  beforeEach(() => {
+    setBranches([
+      { name: 'main', current: true, hash: 'abc', ahead: 0, behind: 0 },
+      { name: 'develop', current: false, hash: 'def', ahead: 0, behind: 0 },
+    ], [{ path: '/repo', hash: 'abc', branch: 'main', detached: false, locked: false, prunable: false, isMain: true }]);
+  });
+
+  it('puts a branch no worktree has into the new worktree', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', startPoint: 'develop', onClose: vi.fn(), onAdd });
+    await tick();
+    expect(container.querySelector<HTMLInputElement>('input[value="existing"]')!.checked).toBe(true);
+    expect(container.querySelector('.modal-pill--target')!.textContent).toContain('develop');
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onAdd).toHaveBeenCalledWith('/wt/develop', 'develop');
+  });
+
+  it('starts a new branch from a branch already checked out', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', startPoint: 'main', onClose: vi.fn(), onAdd });
+    await tick();
+    expect(container.querySelector<HTMLInputElement>('input[value="new"]')!.checked).toBe(true);
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#wt-branch')!, { target: { value: 'feat' } });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onAdd).toHaveBeenCalledWith('/wt/feat', 'main', 'feat');
+  });
+
+  it('keeps a commit start point instead of swapping it for the first branch', async () => {
+    const hash = 'a'.repeat(40);
+    const onAdd = vi.fn();
+    const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', startPoint: hash, onClose: vi.fn(), onAdd });
+    await tick();
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#wt-branch')!, { target: { value: 'feat' } });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onAdd).toHaveBeenCalledWith('/wt/feat', hash, 'feat');
+  });
+
+  it('stops rewriting a location the user typed', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(AddWorktreeModal, { defaultPath: '/wt/', startPoint: 'main', onClose: vi.fn(), onAdd });
+    await tick();
+    const location = container.querySelector<HTMLInputElement>('#wt-location')!;
+    await fireEvent.input(location, { target: { value: '/elsewhere/mine' } });
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#wt-branch')!, { target: { value: 'feat' } });
+    await tick();
+    expect(location.value).toBe('/elsewhere/mine');
+    await fireEvent.keyDown(location, { key: 'Enter' });
+    expect(onAdd).toHaveBeenCalledWith('/elsewhere/mine', 'main', 'feat');
   });
 });
