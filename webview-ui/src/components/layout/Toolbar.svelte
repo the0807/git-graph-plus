@@ -61,6 +61,11 @@
   function openFlowDropdown() {
     showFlowDropdown = !showFlowDropdown;
     if (showFlowDropdown) {
+      // Asked again on every open; until the answers come, show loading rather
+      // than what the last open read (perhaps for another repository).
+      flowStatus = null;
+      flowBranches = { features: [], releases: [], hotfixes: [] };
+      defaultBranch = null;
       vscode.postMessage({ type: 'checkFlowStatus' });
       vscode.postMessage({ type: 'getFlowBranches' });
       vscode.postMessage({ type: 'getDefaultBranch' });

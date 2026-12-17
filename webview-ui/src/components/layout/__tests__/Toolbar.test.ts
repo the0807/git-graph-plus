@@ -487,6 +487,18 @@ describe('Toolbar — flow dropdown', () => {
       expect(text.toLowerCase()).toMatch(/feature|release|hotfix/);
     });
   });
+
+  it('reopening shows loading until the new answers come, not the last open\'s Flow state', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(getFlow(container));
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'flowStatus', payload: { installed: true, initialized: true } },
+    }));
+    await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
+    await fireEvent.click(getFlow(container)); // close
+    await fireEvent.click(getFlow(container)); // reopen, e.g. after switching repositories
+    expect(container.querySelector('.flow-submenu')?.textContent).toContain('Loading');
+  });
 });
 
 describe('Toolbar — repo dropdown outside click and flow buttons', () => {
