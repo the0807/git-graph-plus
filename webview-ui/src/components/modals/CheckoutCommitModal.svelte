@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DirtyChoice from '../common/DirtyChoice.svelte';
   import { remoteBranchName } from '../../lib/ref-badge';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -10,7 +11,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { watchDirtyState } from '../../lib/utils/dirty-check';
   import { isCommitHash } from '../../lib/utils/git-ref';
-  import { t, tHtml } from '../../lib/i18n/index.svelte';
+  import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
@@ -106,24 +107,7 @@
   {/if}
 
   {#if dirty}
-    <div class="modal-form-group">
-      <div class="modal-field-label">{t('checkout.localChanges')}</div>
-      <label class="modal-radio">
-        <input type="radio" name="co-dirty" value="keep" bind:group={dirtyOption} />
-        <span>{t('checkout.keepChanges')}</span>
-      </label>
-      <label class="modal-radio">
-        <input type="radio" name="co-dirty" value="stash" bind:group={dirtyOption} />
-        <span>{t('checkout.stash')}</span>
-      </label>
-      <label class="modal-radio">
-        <input type="radio" name="co-dirty" value="discard" bind:group={dirtyOption} />
-        <span>{t('checkout.discardAll')}</span>
-      </label>
-    </div>
-    {#if dirtyOption === 'discard'}
-      <ModalWarning html={tHtml('checkout.discardWarning')} />
-    {/if}
+    <DirtyChoice value={dirtyOption} onChange={(v) => { dirtyOption = v; }} name="co-dirty" allowKeep />
   {/if}
 
   <div class="form-actions">

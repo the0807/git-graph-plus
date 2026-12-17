@@ -1,10 +1,10 @@
 <script lang="ts">
+  import DirtyChoice from '../common/DirtyChoice.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
-  import ModalWarning from '../common/ModalWarning.svelte';
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
-  import { t, tHtml } from '../../lib/i18n/index.svelte';
+  import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -48,24 +48,7 @@
     />
   </div>
   {#if dirty}
-    <div class="modal-form-group">
-      <div class="modal-field-label">{t('checkout.localChanges')}</div>
-      <label class="modal-radio">
-        <input type="radio" name="remote-dirty-option" value="keep" bind:group={dirtyOption} />
-        <span>{t('checkout.keepChanges')}</span>
-      </label>
-      <label class="modal-radio">
-        <input type="radio" name="remote-dirty-option" value="stash" bind:group={dirtyOption} />
-        <span>{t('checkout.stash')}</span>
-      </label>
-      <label class="modal-radio">
-        <input type="radio" name="remote-dirty-option" value="discard" bind:group={dirtyOption} />
-        <span>{t('checkout.discardAll')}</span>
-      </label>
-    </div>
-    {#if dirtyOption === 'discard'}
-      <ModalWarning html={tHtml('checkout.discardWarning')} />
-    {/if}
+    <DirtyChoice value={dirtyOption} onChange={(v) => { dirtyOption = v; }} name="remote-dirty-option" allowKeep />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
