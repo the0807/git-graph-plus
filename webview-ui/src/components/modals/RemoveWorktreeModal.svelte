@@ -31,7 +31,7 @@
       </label>
       {#if deleteBranch}
         <!-- Like the Delete Branch modal: -d keeps an unmerged branch unless forced. -->
-        <label class="modal-checkbox modal-checkbox--danger" style="margin-top: 6px;">
+        <label class="modal-checkbox modal-checkbox--danger">
           <input type="checkbox" bind:checked={force} />
           <span>{t('deleteBranch.force')}</span>
           <span class="modal-flag-badge">-D</span>

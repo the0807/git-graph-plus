@@ -36,7 +36,7 @@
       <span class="modal-flag-badge">-D</span>
     </label>
     {#if hasRemote}
-      <label class="modal-checkbox modal-checkbox--danger" style="margin-top: 6px;">
+      <label class="modal-checkbox modal-checkbox--danger">
         <input type="checkbox" bind:checked={deleteRemote} />
         <span>{t('deleteBranch.deleteRemote')}</span>
       </label>

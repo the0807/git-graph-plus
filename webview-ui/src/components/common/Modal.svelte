@@ -487,6 +487,20 @@
     margin-bottom: 12px;
   }
 
+  /* Checkboxes sit closer than other fields: 8px below the box above them (a
+     context card, a list or an input), and 6px between two of them, whether
+     in one group or in groups one after another (the more specific rule
+     below wins over the box rule for a checkbox group). */
+  :global(:is(.modal-context-card, .modal-list, .modal-form-group):has(+ .modal-form-group > .modal-checkbox:first-child)) {
+    margin-bottom: 8px;
+  }
+  :global(.modal-checkbox + .modal-checkbox) {
+    margin-top: 6px;
+  }
+  :global(.modal-form-group:has(> .modal-checkbox:last-child):has(+ .modal-form-group > .modal-checkbox:first-child)) {
+    margin-bottom: 6px;
+  }
+
   :global(.form-actions) {
     display: flex;
     justify-content: flex-end;

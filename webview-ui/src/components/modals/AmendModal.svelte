@@ -75,7 +75,7 @@
     ></textarea>
   </div>
 
-  <div class="modal-form-group amend-options">
+  <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={keepMessage} />
       <span>{t('amend.keepMessage')}</span>
@@ -143,14 +143,6 @@
   .amend-textarea:read-only {
     cursor: default;
     opacity: 0.85;
-  }
-
-  /* Space the stacked option checkboxes; they share one form group, so add the
-     gap here instead of wrapping each in its own (as the other modals do). */
-  .amend-options {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
   }
 
   .staged-status {
