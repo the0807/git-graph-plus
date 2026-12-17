@@ -1,9 +1,19 @@
 import { commitStore } from '../stores/commits.svelte';
-import type { CommitListItem } from '../../components/common/CommitList.svelte';
 import type { Commit } from '../types';
 import { isCommitHash } from './git-ref';
 import { shortHash } from './hash-abbrev.svelte';
 import { isFullHash } from '../../../../src/git/commit-hash';
+
+/** One row of a CommitList. */
+export interface CommitListItem {
+  hash: string;
+  abbreviatedHash: string;
+  subject: string;
+  author?: string;
+  authorEmail?: string;
+  /** Author date (ISO string); shown per the user's date settings. */
+  date?: string;
+}
 
 /** The CommitList row for a commit. */
 export function toCommitListItem(commit: Commit): CommitListItem {

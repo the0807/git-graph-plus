@@ -1,16 +1,7 @@
 <script lang="ts">
   import { tooltip } from '../../lib/actions/tooltip';
   import CommitMeta from './CommitMeta.svelte';
-
-  export interface CommitListItem {
-    hash: string;
-    abbreviatedHash: string;
-    subject: string;
-    author?: string;
-    authorEmail?: string;
-    /** Author date (ISO string); shown per the user's date settings. */
-    date?: string;
-  }
+  import type { CommitListItem } from '../../lib/utils/commit-list-item';
 
   interface Props {
     /** Rendered as given (callers pass newest first, like the graph). */

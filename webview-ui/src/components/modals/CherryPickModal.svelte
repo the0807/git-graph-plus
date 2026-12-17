@@ -3,7 +3,8 @@
   import { predictConflicts, type ConflictPrediction } from '../../lib/utils/conflict-prediction';
   import Modal from '../common/Modal.svelte';
   import ConflictStatus from './ConflictStatus.svelte';
-  import CommitList, { type CommitListItem } from '../common/CommitList.svelte';
+  import CommitList from '../common/CommitList.svelte';
+  import type { CommitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';

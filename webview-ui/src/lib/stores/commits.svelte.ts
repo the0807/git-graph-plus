@@ -74,11 +74,16 @@ class CommitStore {
     this.settlePendingUnhide();
   }
 
+  /** Whether the shown log has the "Uncommitted changes" row (always first). */
+  get hasUncommitted(): boolean {
+    return this.commits[0]?.hash === UNCOMMITTED_HASH;
+  }
+
   /** Swap in a new "Uncommitted changes" row (its count changed) without
    *  touching the graph. A no-op when the shown log has no such row, e.g. a
    *  pinned "Show in Graph" slice. */
   replaceUncommittedRow(row: Commit) {
-    if (this.commits[0]?.hash !== UNCOMMITTED_HASH) return;
+    if (!this.hasUncommitted) return;
     this.commits = [row, ...this.commits.slice(1)];
   }
 

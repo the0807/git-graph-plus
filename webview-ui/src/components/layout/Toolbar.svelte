@@ -4,7 +4,6 @@
   import { openPushFlow } from '../../lib/push-flow';
   import { openPullFlow } from '../../lib/pull-flow';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
-  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
@@ -158,7 +157,6 @@
   const createStartPoint = $derived(
     isDetached || !currentBranchName ? (branchStore.head.hash || 'HEAD') : currentBranchName,
   );
-  const hasUncommitted = $derived(commitStore.commits.some(c => c.hash === UNCOMMITTED_HASH));
   // Lean Sync/Finish need a real default branch that isn't the current one.
   const leanEnabled = $derived(
     !!defaultBranch && !isDetached && !!currentBranchName && currentBranchName !== defaultBranch,
@@ -171,10 +169,10 @@
     vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: createStartPoint } });
   }
   function leanSync() {
-    if (leanEnabled) modalStore.runDrag('rebase', currentBranchName!, defaultBranch!, hasUncommitted);
+    if (leanEnabled) modalStore.runDrag('rebase', currentBranchName!, defaultBranch!, commitStore.hasUncommitted);
   }
   function leanFinish() {
-    if (leanEnabled) modalStore.runDrag('merge', currentBranchName!, defaultBranch!, hasUncommitted);
+    if (leanEnabled) modalStore.runDrag('merge', currentBranchName!, defaultBranch!, commitStore.hasUncommitted);
   }
 
   // Esc closes whichever toolbar dropdown is open (mirrors an outside click).

@@ -4,7 +4,7 @@
   import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView, graphColumns, visibleRowRange, X_SCALE } from '../../lib/graph-viewport';
+  import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView, graphColumns, visibleRowRange, X_SCALE, laneX } from '../../lib/graph-viewport';
   import { compareRequest } from '../../lib/compare-selection';
   import GraphLines from './GraphLines.svelte';
   import type { ExtensionMessage } from '../../lib/vscode-api';
@@ -396,9 +396,6 @@
       : t('graph.hiddenCommits', { count });
   }
 
-  function laneX(col: number): number {
-    return col * X_SCALE;
-  }
 
   // Same action as the "Load more commits" button, shared so auto-load sends an
   // identical request. The guards make it a no-op when there is nothing to load
@@ -486,11 +483,8 @@
       vscode.postMessage({ type: 'bisectStart', payload: { bad, good: commit.hash } });
       return;
     }
-    // The uncommitted-changes row opens VS Code's Source Control view
-    // (where the user stages/commits) instead of the in-graph detail panel.
     if (commit.hash === UNCOMMITTED_HASH) {
-      uiStore.selectedCommitHash = null;
-      vscode.postMessage({ type: 'openScmView' });
+      openUncommitted();
       return;
     }
 
@@ -579,6 +573,13 @@
     bisectCulpritHash,
   });
 
+  /** The uncommitted-changes row opens VS Code's Source Control view (where
+   *  the user stages and commits) instead of the in-graph detail panel. */
+  function openUncommitted() {
+    uiStore.selectedCommitHash = null;
+    vscode.postMessage({ type: 'openScmView' });
+  }
+
   function handleRowContextMenu(e: MouseEvent, commit: typeof displayCommits[0]) {
     if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e);
     else onCommitContextMenu(e, commit);
@@ -587,8 +588,7 @@
   function handleRowKeydown(e: KeyboardEvent, commit: typeof displayCommits[0]) {
     if (e.key !== 'Enter') return;
     if (commit.hash === UNCOMMITTED_HASH) {
-      uiStore.selectedCommitHash = null;
-      vscode.postMessage({ type: 'openScmView' });
+      openUncommitted();
     } else {
       selectCommit(commit.hash);
     }
@@ -638,7 +638,7 @@
     const localNames = new Set(localBranchMap.keys());
     const res = resolveDrop(source, targetBranch, localNames);
     if (res.kind === 'ignore') return;
-    const hasUncommitted = commitStore.commits.some(c => c.hash === UNCOMMITTED_HASH);
+    const hasUncommitted = commitStore.hasUncommitted;
     contextMenu = {
       x,
       y,

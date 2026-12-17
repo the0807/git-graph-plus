@@ -98,6 +98,11 @@ export function visibleRowRange(scrollTop: number, viewportHeight: number, rowHe
 
 /** Graph x units (lanes) to pixels. */
 export const X_SCALE = 1.05;
+
+/** The x pixel of a graph column, as the rails and dots are drawn. */
+export function laneX(col: number): number {
+  return col * X_SCALE;
+}
 /** Width always kept for the commit message column. */
 export const MIN_MESSAGE_WIDTH = 120;
 

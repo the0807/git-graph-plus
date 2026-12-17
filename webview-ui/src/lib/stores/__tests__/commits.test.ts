@@ -186,6 +186,15 @@ describe('commitStore view-only payloads and ensureVisible (#95)', () => {
   });
 });
 
+describe('commitStore.hasUncommitted', () => {
+  it('tells whether the shown log has the uncommitted row', () => {
+    commitStore.setData({ commits: [makeCommit('UNCOMMITTED'), makeCommit('a')] });
+    expect(commitStore.hasUncommitted).toBe(true);
+    commitStore.setData({ commits: [makeCommit('a')] });
+    expect(commitStore.hasUncommitted).toBe(false);
+  });
+});
+
 describe('commitStore.replaceUncommittedRow', () => {
   it('swaps the top uncommitted row and keeps the graph', () => {
     const paths = [{ points: [{ x: 0, y: 0 }], color: 0 }];

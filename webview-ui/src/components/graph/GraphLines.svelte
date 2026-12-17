@@ -2,7 +2,7 @@
   // The graph's rails, merge links and commit dots for the rows on screen,
   // SourceGit-style. It draws only: rows sit beneath it and take the pointer.
   import type { GraphDotData, GraphLinkData } from '../../lib/types';
-  import { X_SCALE } from '../../lib/graph-viewport';
+  import { laneX } from '../../lib/graph-viewport';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -30,9 +30,6 @@
   // Miter joins keep angular elbows sharp; rounded mode leaves the attribute unset.
   let lineJoin = $derived(uiStore.graphStyle === 'angular' ? ('miter' as const) : undefined);
 
-  function laneX(col: number): number {
-    return col * X_SCALE;
-  }
 </script>
 
 <svg

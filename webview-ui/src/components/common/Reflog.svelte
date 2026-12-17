@@ -288,11 +288,11 @@
 <!-- ── List ─────────────────────────────────────────── -->
 <div class="reflog-container">
   {#if loading}
-    <div class="reflog-empty"><span class="spinner"></span> {t('reflog.loading')}</div>
+    <div class="empty-state reflog-empty"><span class="spinner"></span> {t('reflog.loading')}</div>
   {:else if loadFailed}
-    <div class="reflog-empty">{t('common.loadFailed')}</div>
+    <div class="empty-state reflog-empty">{t('common.loadFailed')}</div>
   {:else if filteredEntries.length === 0}
-    <div class="reflog-empty">
+    <div class="empty-state reflog-empty">
       {entries.length === 0 ? t('reflog.empty') : t('reflog.noMatches')}
     </div>
     <!-- Older entries may match the filter: they must stay reachable. -->
@@ -435,14 +435,11 @@
     overflow: hidden;
   }
 
+  /* The global .empty-state, sized to its text: the load-more row can follow. */
   .reflog-empty {
+    height: auto;
     padding: 32px;
     text-align: center;
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
   }
 
   /* ── Header ───────────────────────────────────────────── */
@@ -673,12 +670,6 @@
   .reflog-msg {
     flex: 1;
     min-width: 0;
-  }
-
-  .truncate {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* ── Load more ─────────────────────────────────────────── */
