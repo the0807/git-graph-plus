@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dismissOutside } from '../../lib/actions/dismiss-outside';
+  import FilterDropdown from './FilterDropdown.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { buildSearchHaystacks, matchSearch, carryCurrentResult } from '../../lib/commit-search';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -291,110 +291,74 @@
     <i class="codicon {simplifyGraph ? 'codicon-unfold' : 'codicon-fold'}"></i>
   </button>
 
-  <div class="filter-wrap" use:dismissOutside={filterOpen ? () => { filterOpen = false; } : null}>
-    <button
-      class="filter-btn"
-      class:active={filterActive}
-      onclick={() => { filterOpen = !filterOpen; }}
-      use:tooltip={t('search.sourceFilterTooltip')}
-    >
-      <i class="codicon codicon-list-filter filter-btn-icon"></i>
-      <span class="filter-label">
-        {t('search.sourceFilter')}
-        {#if filterActive}<span class="filter-count">{remoteFilter.length}</span>{/if}
-      </span>
-      <i class="codicon {filterOpen ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>
+  <FilterDropdown bind:open={filterOpen} icon="codicon-list-filter" label={t('search.sourceFilter')} active={filterActive} count={remoteFilter.length} tooltip={t('search.sourceFilterTooltip')}>
+    <button class="dd-item" class:active={!filterActive} onclick={clearFilter}>
+      <input type="checkbox" checked={!filterActive} readonly />
+      {t('search.allBranches')}
     </button>
-
-    {#if filterOpen}
-      <div class="dropdown">
-        <button class="dd-item" class:active={!filterActive} onclick={clearFilter}>
-          <input type="checkbox" checked={!filterActive} readonly />
-          {t('search.allBranches')}
+    <div class="dd-sep"></div>
+    <button class="dd-item" class:active={remoteFilter.includes('local')} onclick={() => toggleFilter('local')}>
+      <input type="checkbox" checked={remoteFilter.includes('local')} readonly />
+      {t('search.local')}
+    </button>
+    {#if remotes.length > 0}
+      <div class="dd-sep"></div>
+      {#each remotes as remote}
+        <button class="dd-item" class:active={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)}>
+          <input type="checkbox" checked={remoteFilter.includes(remote)} readonly />
+          <span class="remote-name"><i class="codicon codicon-cloud remote-icon"></i>{remote}</span>
         </button>
+      {/each}
+    {/if}
+  </FilterDropdown>
+
+  <FilterDropdown bind:open={branchFilterOpen} icon="codicon-git-branch" label={t('search.branchFilter')} active={branchFilterActive} count={branchFilter.length} tooltip={t('search.branchFilterTooltip')} tall>
+    <div class="branch-search-wrap">
+      <input
+        class="branch-search-input"
+        type="text"
+        bind:value={branchQuery}
+        placeholder={t('search.filterBranches')}
+        autocomplete="off"
+      />
+    </div>
+    <button class="dd-item" class:active={!branchFilterActive} onclick={clearBranchFilter}>
+      <input type="checkbox" checked={!branchFilterActive} readonly />
+      {t('search.allBranches')}
+    </button>
+    {#if filteredByQuery(localBranches).length > 0}
+      <div class="dd-sep"></div>
+      <div class="dd-section-header dd-section-header--caps">{t('search.local')}</div>
+      {#each filteredByQuery(localBranches) as b}
+        <button
+          class="dd-item"
+          class:active={branchFilter.includes(b.name)}
+          onclick={() => toggleBranch(b.name)}
+        >
+          <input type="checkbox" checked={branchFilter.includes(b.name)} readonly />
+          {b.name}
+        </button>
+      {/each}
+    {/if}
+    {#each remoteBranchGroups as [remote, rBranches]}
+      {#if filteredByQuery(rBranches).length > 0}
         <div class="dd-sep"></div>
-        <button class="dd-item" class:active={remoteFilter.includes('local')} onclick={() => toggleFilter('local')}>
-          <input type="checkbox" checked={remoteFilter.includes('local')} readonly />
-          {t('search.local')}
-        </button>
-        {#if remotes.length > 0}
-          <div class="dd-sep"></div>
-          {#each remotes as remote}
-            <button class="dd-item" class:active={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)}>
-              <input type="checkbox" checked={remoteFilter.includes(remote)} readonly />
-              <span class="remote-name"><i class="codicon codicon-cloud remote-icon"></i>{remote}</span>
-            </button>
-          {/each}
-        {/if}
-      </div>
-    {/if}
-  </div>
-
-  <div class="filter-wrap" use:dismissOutside={branchFilterOpen ? () => { branchFilterOpen = false; } : null}>
-    <button
-      class="filter-btn"
-      class:active={branchFilterActive}
-      onclick={() => { branchFilterOpen = !branchFilterOpen; }}
-      use:tooltip={t('search.branchFilterTooltip')}
-    >
-      <i class="codicon codicon-git-branch filter-btn-icon"></i>
-      <span class="filter-label">
-        {t('search.branchFilter')}
-        {#if branchFilterActive}<span class="filter-count">{branchFilter.length}</span>{/if}
-      </span>
-      <i class="codicon {branchFilterOpen ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>
-    </button>
-
-    {#if branchFilterOpen}
-      <div class="dropdown branch-dropdown">
-        <div class="branch-search-wrap">
-          <input
-            class="branch-search-input"
-            type="text"
-            bind:value={branchQuery}
-            placeholder={t('search.filterBranches')}
-            autocomplete="off"
-          />
+        <div class="dd-section-header">
+          <i class="codicon codicon-cloud remote-icon"></i>{remote}
         </div>
-        <button class="dd-item" class:active={!branchFilterActive} onclick={clearBranchFilter}>
-          <input type="checkbox" checked={!branchFilterActive} readonly />
-          {t('search.allBranches')}
-        </button>
-        {#if filteredByQuery(localBranches).length > 0}
-          <div class="dd-sep"></div>
-          <div class="dd-section-header dd-section-header--caps">{t('search.local')}</div>
-          {#each filteredByQuery(localBranches) as b}
-            <button
-              class="dd-item"
-              class:active={branchFilter.includes(b.name)}
-              onclick={() => toggleBranch(b.name)}
-            >
-              <input type="checkbox" checked={branchFilter.includes(b.name)} readonly />
-              {b.name}
-            </button>
-          {/each}
-        {/if}
-        {#each remoteBranchGroups as [remote, rBranches]}
-          {#if filteredByQuery(rBranches).length > 0}
-            <div class="dd-sep"></div>
-            <div class="dd-section-header">
-              <i class="codicon codicon-cloud remote-icon"></i>{remote}
-            </div>
-            {#each filteredByQuery(rBranches) as b}
-              <button
-                class="dd-item"
-                class:active={branchFilter.includes(b.name)}
-                onclick={() => toggleBranch(b.name)}
-              >
-                <input type="checkbox" checked={branchFilter.includes(b.name)} readonly />
-                {b.name}
-              </button>
-            {/each}
-          {/if}
+        {#each filteredByQuery(rBranches) as b}
+          <button
+            class="dd-item"
+            class:active={branchFilter.includes(b.name)}
+            onclick={() => toggleBranch(b.name)}
+          >
+            <input type="checkbox" checked={branchFilter.includes(b.name)} readonly />
+            {b.name}
+          </button>
         {/each}
-      </div>
-    {/if}
-  </div>
+      {/if}
+    {/each}
+  </FilterDropdown>
 </div>
 
 <style>
@@ -523,11 +487,6 @@
 
   /* ── Filter ── */
 
-  .filter-wrap {
-    position: relative;
-    flex-shrink: 0;
-  }
-
   .head-btn {
     display: flex;
     align-items: center;
@@ -559,140 +518,6 @@
     cursor: default;
   }
 
-  .filter-btn {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 30px;
-    padding: 0 8px;
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    font-size: inherit;
-    font-family: inherit;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color 0.1s, border-color 0.1s;
-    max-width: 130px;
-  }
-
-  .filter-btn-icon { font-size: 13px; flex-shrink: 0; }
-
-  .filter-label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .filter-btn:hover {
-    color: var(--text-primary);
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .filter-btn.active {
-    color: var(--vscode-focusBorder, #007fd4);
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .chevron { font-size: 12px; opacity: 0.7; flex-shrink: 0; }
-
-  .filter-count {
-    background: var(--vscode-focusBorder, #007fd4);
-    color: var(--vscode-button-foreground, #fff);
-    border-radius: 8px;
-    padding: 0 5px;
-    font-size: 10px;
-    line-height: 16px;
-    height: 16px;
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-  }
-
-
-
-  .dropdown {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    background: var(--vscode-menu-background, #252526);
-    border: 1px solid var(--vscode-menu-border, #454545);
-    border-radius: 6px;
-    padding: 4px 0;
-    min-width: 160px;
-    z-index: 100;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  }
-
-  :global(body.vscode-light) .dropdown {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  }
-
-  .dd-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 12px;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    font-size: inherit;
-    font-family: inherit;
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .dd-item:hover {
-    background: var(--vscode-menu-selectionBackground, rgba(255,255,255,0.1));
-    color: var(--text-primary);
-  }
-
-  .dd-item.active {
-    color: var(--text-primary);
-  }
-
-  input[type="checkbox"] {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--text-secondary);
-    border-radius: 3px;
-    background: transparent;
-    cursor: pointer;
-    position: relative;
-    flex-shrink: 0;
-    pointer-events: none;
-  }
-
-  input[type="checkbox"]:checked {
-    background: var(--vscode-button-background, #0078d4);
-    border-color: var(--vscode-button-background, #0078d4);
-  }
-
-  input[type="checkbox"]:checked::after {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 1px;
-    width: 4px;
-    height: 8px;
-    border: solid #fff;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-  }
-
-  .dd-sep {
-    height: 1px;
-    background: var(--border-color);
-    margin: 3px 0;
-  }
-
   .remote-name {
     display: inline-flex;
     align-items: center;
@@ -701,12 +526,6 @@
 
   .remote-icon {
     font-size: 13px;
-  }
-
-  .branch-dropdown {
-    min-width: 200px;
-    max-height: 320px;
-    overflow-y: auto;
   }
 
   .branch-search-wrap {

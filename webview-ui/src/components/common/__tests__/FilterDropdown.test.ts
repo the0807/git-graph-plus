@@ -1,0 +1,27 @@
+import { describe, it, expect } from 'vitest';
+import { render, fireEvent } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
+import FilterDropdown from '../FilterDropdown.svelte';
+
+const items = createRawSnippet(() => ({ render: () => '<button class="dd-item">One</button>' }));
+const props = (over: Record<string, unknown> = {}) => ({
+  open: false, icon: 'codicon-list-filter', label: 'Source', active: false, tooltip: 'Filter', children: items, ...over,
+});
+
+describe('FilterDropdown', () => {
+  it('opens its menu from the button', async () => {
+    const { container } = render(FilterDropdown, props());
+    expect(container.querySelector('.dropdown')).toBeNull();
+    await fireEvent.click(container.querySelector('.filter-btn')!);
+    expect(container.querySelector('.dropdown .dd-item')!.textContent).toBe('One');
+  });
+
+  it('shows the picked count only while the filter is set', () => {
+    const idle = render(FilterDropdown, props({ count: 2 }));
+    expect(idle.container.querySelector('.filter-count')).toBeNull();
+    idle.unmount();
+    const set = render(FilterDropdown, props({ active: true, count: 2 }));
+    expect(set.container.querySelector('.filter-btn')!.classList.contains('active')).toBe(true);
+    expect(set.container.querySelector('.filter-count')!.textContent).toBe('2');
+  });
+});

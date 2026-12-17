@@ -2,7 +2,7 @@
   import { reflogAction, reflogActionColor, reflogActionType, reflogDisplayMessage } from '../../lib/reflog-action';
   import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
-  import { dismissOutside } from '../../lib/actions/dismiss-outside';
+  import FilterDropdown from './FilterDropdown.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -15,7 +15,6 @@
   import LinkifiedText from './LinkifiedText.svelte';
 
   const vscode = getVsCodeApi();
-
 
   let { active = false, onShowInGraph = (_hash: string) => {} }: {
     active?: boolean;
@@ -232,69 +231,34 @@
     {/if}
   </div>
 
-  <!-- Ref dropdown -->
-  <div class="filter-wrap" use:dismissOutside={refOpen ? () => { refOpen = false; } : null}>
-    <button
-      class="filter-btn"
-      class:active={refActive}
-      onclick={() => { refOpen = !refOpen; actionOpen = false; }}
-      use:tooltip={t('reflog.filterRef')}
-    >
-      <i class="codicon codicon-git-branch filter-btn-icon"></i>
-      <span class="filter-label">{selectedRef}</span>
-      <i class="codicon {refOpen ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>
+  <FilterDropdown bind:open={refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={t('reflog.filterRef')}>
+    {#each refOptions as ref (ref)}
+      <button
+        class="dd-item"
+        class:active={selectedRef === ref}
+        onclick={() => { if (selectedRef !== ref) changeRef(ref); refOpen = false; }}
+      >
+        <span class="dd-radio" class:checked={selectedRef === ref}></span>
+        <span class="dd-ref-name">{ref}</span>
+      </button>
+    {/each}
+  </FilterDropdown>
+
+  <FilterDropdown bind:open={actionOpen} icon="codicon-list-filter" label={t('reflog.filterAction')} active={actionActive} count={activeActions.size} tooltip={t('reflog.filterAction')}>
+    <button class="dd-item" class:active={activeActions.size === 0} onclick={() => { activeActions = new Set(); }}>
+      <input type="checkbox" checked={activeActions.size === 0} readonly />
+      {t('reflog.filterAll')}
     </button>
-
-    {#if refOpen}
-      <div class="dropdown">
-        {#each refOptions as ref (ref)}
-          <button
-            class="dd-item"
-            class:active={selectedRef === ref}
-            onclick={() => { if (selectedRef !== ref) changeRef(ref); refOpen = false; }}
-          >
-            <span class="dd-radio" class:checked={selectedRef === ref}></span>
-            <span class="dd-ref-name">{ref}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-  </div>
-
-  <!-- Action dropdown -->
-  <div class="filter-wrap" use:dismissOutside={actionOpen ? () => { actionOpen = false; } : null}>
-    <button
-      class="filter-btn"
-      class:active={actionActive}
-      onclick={() => { actionOpen = !actionOpen; refOpen = false; }}
-      use:tooltip={t('reflog.filterAction')}
-    >
-      <i class="codicon codicon-list-filter filter-btn-icon"></i>
-      <span class="filter-label">
-        {t('reflog.filterAction')}
-        {#if actionActive}<span class="filter-count">{activeActions.size}</span>{/if}
-      </span>
-      <i class="codicon {actionOpen ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>
-    </button>
-
-    {#if actionOpen}
-      <div class="dropdown">
-        <button class="dd-item" class:active={activeActions.size === 0} onclick={() => { activeActions = new Set(); }}>
-          <input type="checkbox" checked={activeActions.size === 0} readonly />
-          {t('reflog.filterAll')}
-        </button>
-        <div class="dd-sep"></div>
-        {#each ACTION_TYPES as action}
-          {@const color = reflogActionColor(action)}
-          <button class="dd-item" class:active={activeActions.has(action)} onclick={() => toggleAction(action)}>
-            <input type="checkbox" checked={activeActions.has(action)} readonly />
-            <span class="action-dot-sm" style="background: {color}"></span>
-            {action}
-          </button>
-        {/each}
-      </div>
-    {/if}
-  </div>
+    <div class="dd-sep"></div>
+    {#each ACTION_TYPES as action}
+      {@const color = reflogActionColor(action)}
+      <button class="dd-item" class:active={activeActions.has(action)} onclick={() => toggleAction(action)}>
+        <input type="checkbox" checked={activeActions.has(action)} readonly />
+        <span class="action-dot-sm" style="background: {color}"></span>
+        {action}
+      </button>
+    {/each}
+  </FilterDropdown>
 
   <!-- Lost commits toggle -->
   <button
@@ -389,7 +353,6 @@
     onClose={() => { contextMenu = null; }}
   />
 {/if}
-
 
 </div><!-- /reflog-wrapper -->
 
@@ -490,65 +453,6 @@
   }
 
   /* ── Filter buttons ──────────────────────────────────────── */
-  .filter-wrap {
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .filter-btn {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 30px;
-    padding: 0 8px;
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    font-size: inherit;
-    font-family: inherit;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color 0.1s, border-color 0.1s;
-    max-width: 130px;
-  }
-
-  .filter-btn:hover {
-    color: var(--text-primary);
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .filter-btn.active {
-    color: var(--vscode-focusBorder, #007fd4);
-    border-color: var(--vscode-focusBorder, #007fd4);
-  }
-
-  .filter-btn-icon { font-size: 13px; flex-shrink: 0; }
-
-  .filter-label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .filter-count {
-    background: var(--vscode-focusBorder, #007fd4);
-    color: var(--vscode-button-foreground, #fff);
-    border-radius: 8px;
-    padding: 0 5px;
-    font-size: 10px;
-    line-height: 16px;
-    height: 16px;
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-  }
-
-  .chevron { font-size: 12px; opacity: 0.7; flex-shrink: 0; }
 
   /* ── Lost commits toggle ────────────────────────── */
   .toggle-btn {
@@ -581,45 +485,6 @@
 
   /* ── Dropdowns ───────────────────────────────────────── */
 
-  .dropdown {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    background: var(--vscode-menu-background, #252526);
-    border: 1px solid var(--vscode-menu-border, #454545);
-    border-radius: 6px;
-    padding: 4px 0;
-    min-width: 190px;
-    z-index: 100;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  }
-
-  :global(body.vscode-light) .dropdown {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  }
-
-  .dd-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 12px;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    font-size: inherit;
-    font-family: inherit;
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .dd-item:hover {
-    background: var(--vscode-menu-selectionBackground, rgba(255,255,255,0.1));
-    color: var(--text-primary);
-  }
-
-  .dd-item.active { color: var(--text-primary); }
-
   .dd-ref-name {
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: 12px;
@@ -646,47 +511,11 @@
     border-radius: 50%;
   }
 
-  .dd-sep {
-    height: 1px;
-    background: var(--border-color);
-    margin: 3px 0;
-  }
-
   .action-dot-sm {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     flex-shrink: 0;
-  }
-
-  input[type="checkbox"] {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--text-secondary);
-    border-radius: 3px;
-    background: transparent;
-    cursor: pointer;
-    position: relative;
-    flex-shrink: 0;
-    pointer-events: none;
-  }
-
-  input[type="checkbox"]:checked {
-    background: var(--vscode-button-background, #0078d4);
-    border-color: var(--vscode-button-background, #0078d4);
-  }
-
-  input[type="checkbox"]:checked::after {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 1px;
-    width: 4px;
-    height: 8px;
-    border: solid #fff;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
   }
 
   /* ── List container ─────────────────────────────────── */
