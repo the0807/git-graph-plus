@@ -60,7 +60,7 @@
   const upstreamRenamed = $derived(hasUpstream && !!upstreamRemote && upstream !== `${upstreamRemote}/${branchName}`);
 
   // The target pill as text around a ref path, so a long path is shortened
-  // from the front ("new (…/v1.5)") while "new (" / " (upstream)" stay whole.
+  // from the front ("new (…se/v1.5)") while "new (" / " (upstream)" stay whole.
   function targetParts(remote: string): { pre: string; path: string; post: string } {
     // The tag tells the tracked branch apart from the other remotes' ones,
     // so with a single remote there is nothing to tell apart.

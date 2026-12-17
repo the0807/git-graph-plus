@@ -20,23 +20,16 @@ describe('fitPath action', () => {
     expect(node.textContent).toBe('origin/release/v1.5');
   });
 
-  it('drops leading segments behind "…/" until the rest fits', () => {
-    const node = makeNode(140); // 14 chars: '…/release/v1.5' fits, the full 19 don't
+  it('cuts the front behind "…", keeping as much of the tail as fits', () => {
+    const node = makeNode(100); // 10 chars
     fitPath(node, 'origin/release/v1.5');
-    expect(node.textContent).toBe('…/release/v1.5');
+    expect(node.textContent).toBe('…ease/v1.5');
   });
 
-  it('keeps dropping down to the last segment', () => {
-    const node = makeNode(70); // 7 chars
-    fitPath(node, 'origin/release/v1.5');
-    expect(node.textContent).toBe('…/v1.5');
-  });
-
-  it('leaves the last segment alone for CSS to clip when even it does not fit', () => {
-    const node = makeNode(30);
-    fitPath(node, 'origin/release/v1.5');
-    // Not '…/v1.5', which CSS would clip to '…/v…' with an ellipsis at both ends.
-    expect(node.textContent).toBe('v1.5');
+  it('cuts inside a segment rather than only at a slash', () => {
+    const node = makeNode(80); // 8 chars
+    fitPath(node, 'origin/feature-qwerty');
+    expect(node.textContent).toBe('…-qwerty');
   });
 
   it('refits when the path changes', () => {
