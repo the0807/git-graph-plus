@@ -1,4 +1,4 @@
-import type { InteractiveRebaseMode, GraphStyle } from '../types';
+import type { InteractiveRebaseMode, GraphStyle, RepoInfo, TreeIndentGuides } from '../types';
 import type { Operating } from '../operating';
 
 export const BOTTOM_PANEL_DEFAULT_RATIO = 0.5;
@@ -49,12 +49,12 @@ class UiStore {
   // Mirrors workbench.tree.indent / renderIndentGuides so the details file tree
   // indents and draws guides like VS Code's own trees.
   treeIndent = $state(8);
-  treeIndentGuides = $state<'none' | 'onHover' | 'always'>('onHover');
+  treeIndentGuides = $state<TreeIndentGuides>('onHover');
   bottomPanelRatio = $state(BOTTOM_PANEL_DEFAULT_RATIO);
   showBottomPanel = $state(true);
   sidebarWidth = $state(220);
   errorMessage = $state<string | null>(null);
-  repos = $state<Array<{ path: string; name: string; type: 'root' | 'submodule' | 'nested' }>>([]);
+  repos = $state<RepoInfo[]>([]);
   activeRepo = $state('');
   homeDir = $state('');
   operating = $state<Operating | null>(null);

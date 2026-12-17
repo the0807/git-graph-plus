@@ -1,16 +1,13 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
+import type { LinkRule } from '../git/commit-link-rules';
+import type { AvatarMode, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
 export interface LfsData {
   files: LfsFile[];
   locks: LfsLock[];
-}
-
-export interface LinkRule {
-  pattern: string;
-  url: string;
 }
 
 /** An operation the host reports done with `operationComplete`, which the
@@ -230,19 +227,19 @@ export type ExtensionMessage =
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }
   | { type: 'setDoubleClickCheckout'; payload: { commitRow: boolean; refBadge: boolean } }
-  | { type: 'setAvatarMode'; payload: { mode: 'online' | 'local' | 'off' } }
-  | { type: 'setDateFormat'; payload: { type: 'absolute' | 'relative'; format: 'default' | 'custom'; pattern: string; locale: string } }
+  | { type: 'setAvatarMode'; payload: { mode: AvatarMode } }
+  | { type: 'setDateFormat'; payload: DateFormatSettings }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }
   | { type: 'setGraphColors'; payload: { colors: string[] } }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }
-  | { type: 'repoList'; payload: { repos: Array<{ path: string; name: string; type: 'root' | 'submodule' | 'nested' }>; active: string } }
+  | { type: 'repoList'; payload: { repos: RepoInfo[]; active: string } }
   | { type: 'uncommittedDiffData'; payload: { staged: ChangedFile[]; unstaged: ChangedFile[] } }
   | { type: 'multiCommitFilesData'; payload: { files: MultiCommitFile[] } }
   | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
   | { type: 'avatarData'; payload: { email: string; mode: 'online' | 'local' | 'off'; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: OperationType; files: ConflictFileStatus[] } }
-  | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: 'none' | 'onHover' | 'always' } }
+  | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: TreeIndentGuides } }
   | { type: 'setFileIconTheme'; payload: { theme: import('./theme-types').FileIconTheme | null; kind: import('./theme-types').ColorThemeKind } }
   | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }
   | { type: 'grammarData'; payload: { requestId: string; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }

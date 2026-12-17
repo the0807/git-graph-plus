@@ -1,7 +1,9 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { getVsCodeApi } from '../vscode-api';
 
-export type AvatarMode = 'online' | 'local' | 'off';
+import type { AvatarMode } from '../types';
+
+export type { AvatarMode };
 
 /** 1x1 transparent GIF shown while an avatar is pending or unavailable, so the
  *  layout stays stable and no broken-image icon flashes. */

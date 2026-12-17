@@ -370,3 +370,12 @@ export type CommitRange =
   | { kind: 'between'; from: string; to: string }
   | { kind: 'notOnRemote'; remote: string; to: string }
   | { kind: 'rebase'; onto: string; branch: string };
+
+/** A repository the workspace scan found, as the repo picker lists it. */
+export type RepoType = 'root' | 'submodule' | 'nested';
+
+export interface RepoInfo {
+  path: string;
+  name: string;
+  type: RepoType;
+}

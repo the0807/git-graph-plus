@@ -6,10 +6,9 @@
 
 import { formatRelativeDate, parseDate } from '../../../../src/utils/relative-date';
 
-/** Absolute date/time, or relative ("5 minutes ago"). */
-export type DateType = 'absolute' | 'relative';
-/** For absolute dates: the locale's own format, or a custom pattern. */
-export type DateFormat = 'default' | 'custom';
+import type { DateType, DateFormat } from '../types';
+
+export type { DateType, DateFormat };
 
 export const DEFAULT_DATE_PATTERN = 'YYYY-MM-DD HH:mm';
 

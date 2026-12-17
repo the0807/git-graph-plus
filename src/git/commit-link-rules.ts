@@ -1,3 +1,5 @@
+/** A commit-message pattern and the URL its matches link to. Shared with the
+ *  webview, which imports it from here. */
 export interface LinkRule {
   pattern: string;
   url: string;

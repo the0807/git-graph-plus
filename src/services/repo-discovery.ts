@@ -7,13 +7,8 @@ import { pathBatches } from '../utils/path-batches';
 import { pathKey } from '../utils/path';
 import { HEAVY_DIRS } from '../utils/heavy-dirs';
 
-export type RepoType = 'root' | 'submodule' | 'nested';
-
-export interface RepoInfo {
-  path: string;
-  name: string;
-  type: RepoType;
-}
+export type { RepoType, RepoInfo } from '../git/types';
+import type { RepoInfo, RepoType } from '../git/types';
 
 const MAX_DEPTH = 3;
 

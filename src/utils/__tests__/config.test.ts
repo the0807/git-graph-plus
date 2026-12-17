@@ -18,7 +18,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readModalDefaults } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -286,5 +286,17 @@ describe('readAutoRefresh / readGraphSortOrder / readBranchBadgeBarWidth', () =>
     expect(readBranchBadgeBarWidth()).toBe(6);
     h.values.branchBadgeBarThickness = 'thick';
     expect(readBranchBadgeBarWidth()).toBe(8);
+  });
+});
+
+describe('readModalDefaults', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it('falls back for a value the setting does not allow, as the webview does', () => {
+    h.values = { 'defaults.reset.mode': 'nuke', 'defaults.pull.rebase': 'yes', 'defaults.push.force': 'force' };
+    const out = readModalDefaults();
+    expect(out.reset.mode).toBe('mixed');
+    expect(out.pull.rebase).toBe(true);
+    expect(out.push.force).toBe('force');
   });
 });

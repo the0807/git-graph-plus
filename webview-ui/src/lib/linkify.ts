@@ -1,7 +1,6 @@
-export interface LinkRule {
-  pattern: string;
-  url: string;
-}
+import type { LinkRule } from './types';
+
+export type { LinkRule };
 
 export type Segment = { text: string } | { text: string; url: string };
 

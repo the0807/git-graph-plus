@@ -1,7 +1,8 @@
+import { AVATAR_MODES, type AvatarMode, type DateFormatSettings } from './setting-values';
 import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
 import type { GraphStyle, LogOptions } from '../git/types';
-import { DEFAULT_MODAL_DEFAULTS, type ModalDefaults } from './modal-defaults';
+import { DEFAULT_MODAL_DEFAULTS, resolveModalDefaults, type ModalDefaults } from './modal-defaults';
 import { resolveGraphColors } from '../git/graph-colors';
 
 /** The extension's settings; with `scope`, as they apply to that resource. */
@@ -158,10 +159,6 @@ export function readDiffEncoding(repoPath: string): string {
   return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
 }
 
-/** Where author/committer avatars come from: fetched from Gravatar/GitHub,
- *  generated locally with no network access, or not shown at all. */
-export type AvatarMode = 'online' | 'local' | 'off';
-const AVATAR_MODES: readonly AvatarMode[] = ['online', 'local', 'off'];
 
 /**
  * Reads `gitGraphPlus.avatars`. Until the user sets it, the deprecated
@@ -180,17 +177,6 @@ export function readAvatarMode(): AvatarMode {
   return AVATAR_MODES.includes(raw as AvatarMode) ? (raw as AvatarMode) : 'online';
 }
 
-/** Commit dates shown as absolute date/time or relative time (issue #125). */
-export type DateType = 'absolute' | 'relative';
-/** For absolute dates: the locale's own format, or a custom pattern. */
-export type DateFormat = 'default' | 'custom';
-
-export interface DateFormatSettings {
-  type: DateType;
-  format: DateFormat;
-  pattern: string;
-  locale: string;
-}
 
 /**
  * Reads `gitGraphPlus.dateType` (`absolute` | `relative`),
@@ -274,5 +260,5 @@ export function readModalDefaults(): ModalDefaults {
       out[section][key] = c.get(`defaults.${section}.${key}`, fallback);
     }
   }
-  return out as unknown as ModalDefaults;
+  return resolveModalDefaults(out);
 }
