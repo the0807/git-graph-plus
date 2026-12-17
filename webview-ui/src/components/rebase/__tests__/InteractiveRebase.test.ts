@@ -415,6 +415,24 @@ describe('InteractiveRebase — keyboard navigation', () => {
     });
   });
 
+  it('a letter key sets the action, but not with Ctrl/Cmd/Alt held (a shortcut)', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    await deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitFor(() => container.querySelector('.todo-item'));
+    const badge = () => container.querySelectorAll<HTMLButtonElement>('.action-badge')[0].textContent?.toLowerCase();
+
+    await fireEvent.keyDown(window, { key: 'r', metaKey: true });
+    await fireEvent.keyDown(window, { key: 'd', ctrlKey: true });
+    await fireEvent.keyDown(window, { key: 'e', altKey: true });
+    expect(badge()).toContain('pick');
+
+    await fireEvent.keyDown(window, { key: 'd' });
+    expect(badge()).toContain('drop');
+  });
+
   it('j / k do not move the selection', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     await deliverCommits([

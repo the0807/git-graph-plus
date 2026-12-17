@@ -281,6 +281,8 @@
       return;
     }
 
+    // A letter with a modifier is a shortcut (Cmd+R, Ctrl+F), not an action.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const action = ACTION_KEYS[e.key.toLowerCase()];
     if (action) {
       // squash/fixup can't apply to the first (oldest) row.
