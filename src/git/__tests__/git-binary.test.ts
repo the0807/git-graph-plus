@@ -1,5 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { execFile } from 'child_process';
 import { getGitBinaryPath, setGitBinaryPath, isGitAvailable, parseGitVersion, gitVersionAtLeast, getGitVersion } from '../git-binary';
+
+// Pass-through spy, so a test can count how often git is spawned.
+vi.mock('child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('child_process')>();
+  return { ...actual, execFile: vi.fn(actual.execFile) };
+});
 
 describe('git-binary', () => {
   afterEach(() => setGitBinaryPath('git')); // reset shared module state
@@ -59,6 +66,14 @@ describe('git version', () => {
     const v = await getGitVersion();
     expect(v).not.toBeNull();
     expect(v![0]).toBeGreaterThanOrEqual(2);
+  });
+
+  it('reuses the run isGitAvailable made instead of spawning git again', async () => {
+    setGitBinaryPath('/nonexistent/spawn-count/git'); // a path no earlier test cached
+    vi.mocked(execFile).mockClear();
+    expect(await isGitAvailable()).toBe(false);
+    expect(await getGitVersion()).toBeNull();
+    expect(vi.mocked(execFile)).toHaveBeenCalledTimes(1);
   });
 
   it('is null when git cannot be run', async () => {

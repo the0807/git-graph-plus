@@ -26,17 +26,32 @@ export function setGitBinaryPath(p: string | undefined | null): void {
   gitBinaryPath = p && p.trim() ? p : 'git';
 }
 
-/**
- * Whether the configured git executable can be run (`git --version` succeeds).
- * False when git is not installed / not on PATH, or `git.path` points nowhere.
- */
-export function isGitAvailable(): Promise<boolean> {
+export type GitVersion = [major: number, minor: number, patch: number];
+
+// Cached per executable path, so changing `git.path` re-reads it.
+let versionCache: { path: string; version: Promise<GitVersion | null> } | null = null;
+
+/** `git --version` output of the executable at `path`; null when it can't be run. */
+function readVersionOutput(path: string): Promise<string | null> {
   return new Promise(resolve => {
-    execFile(gitBinaryPath, ['--version'], { timeout: 10_000, windowsHide: true }, err => resolve(!err));
+    execFile(path, ['--version'], { timeout: 10_000, windowsHide: true }, (err, stdout) => {
+      resolve(err ? null : String(stdout));
+    });
   });
 }
 
-export type GitVersion = [major: number, minor: number, patch: number];
+/**
+ * Whether the configured git executable can be run (`git --version` succeeds).
+ * False when git is not installed / not on PATH, or `git.path` points nowhere.
+ * Always runs git again, since git may have been installed since the last
+ * check, and leaves the result for getGitVersion so it needs no second run.
+ */
+export function isGitAvailable(): Promise<boolean> {
+  const path = gitBinaryPath;
+  const output = readVersionOutput(path);
+  versionCache = { path, version: output.then(out => (out === null ? null : parseGitVersion(out))) };
+  return output.then(out => out !== null);
+}
 
 /**
  * Parse `git --version` output, e.g. `git version 2.50.1 (Apple Git-155)` or
@@ -56,21 +71,11 @@ export function gitVersionAtLeast(v: GitVersion, min: GitVersion): boolean {
   return true;
 }
 
-// Cached per executable path, so changing `git.path` re-reads it.
-let versionCache: { path: string; version: Promise<GitVersion | null> } | null = null;
-
 /** Version of the configured git executable; null when it can't be run or read. */
 export function getGitVersion(): Promise<GitVersion | null> {
   if (versionCache?.path !== gitBinaryPath) {
     const path = gitBinaryPath;
-    versionCache = {
-      path,
-      version: new Promise(resolve => {
-        execFile(path, ['--version'], { timeout: 10_000, windowsHide: true }, (err, stdout) => {
-          resolve(err ? null : parseGitVersion(String(stdout)));
-        });
-      }),
-    };
+    versionCache = { path, version: readVersionOutput(path).then(out => (out === null ? null : parseGitVersion(out))) };
   }
   return versionCache.version;
 }
