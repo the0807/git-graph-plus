@@ -186,6 +186,18 @@ describe('GitService.log() with stashes', () => {
     expect((await service.log()).map(c => c.hash)).toEqual(['s0', 's1', 'p1']);
   });
 
+  it('leaves out a stash commit with no stash list entry rather than guessing its index', async () => {
+    mockExec(service, async (args) => {
+      if (args[0] === 'log' && !args.includes('--no-walk')) return logRecord('p1', 'p1', 'parent', '');
+      if (args[0] === 'stash' && args[1] === 'list') return stashRecord(3, 'listed', 'p1', 's3');
+      if (args[0] === 'log') return logRecord('sX', 'sX', 'gone', 'p1') + logRecord('s3', 's3', 'listed', 'p1');
+      return '';
+    });
+    const commits = await service.log();
+    expect(commits.map(c => c.hash)).toEqual(['s3', 'p1']);
+    expect(commits[0].refs[0]).toEqual({ type: 'stash', name: 'stash@{3}' });
+  });
+
   it('reads the stash commits while the main log runs, not after it', async () => {
     let releaseMain!: (raw: string) => void;
     let stashLogStarted = false;

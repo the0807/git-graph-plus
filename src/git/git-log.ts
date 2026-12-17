@@ -69,12 +69,15 @@ export class GitLog {
     for (let i = 0; i < stashCommits.length; i++) {
       const sc = stashCommits[i];
       const stash = stashMap.get(sc.hash);
+      // Its badge and order go by the stash's index: without its entry
+      // (stash list and log read at different moments) it is left out.
+      if (!stash) continue;
       // Keep only first parent (base commit), drop index/untracked parents
       sc.parents = sc.parents.length > 0 ? [sc.parents[0]] : [];
       // Replace refs with stash badge
-      sc.refs = [{ type: 'stash' as const, name: stashRef(stash?.index ?? i) }];
+      sc.refs = [{ type: 'stash' as const, name: stashRef(stash.index) }];
       // Use stash message as subject
-      if (stash?.message) sc.subject = stash.message;
+      if (stash.message) sc.subject = stash.message;
       // Insert the stash row directly above its base commit (the array is
       // newest-first, so splicing at the parent's index places the stash
       // just before — i.e. visually on top of — the commit it was created
@@ -87,7 +90,7 @@ export class GitLog {
       // stay accessible in the sidebar Stash view.
       const parentIdx = commitHashIndex.get(sc.parents[0]);
       if (parentIdx !== undefined) {
-        insertions.push({ idx: parentIdx, order: stash?.index ?? i, commit: sc });
+        insertions.push({ idx: parentIdx, order: stash.index, commit: sc });
       }
     }
     // Sort descending so earlier splices don't shift later indices. Stashes on

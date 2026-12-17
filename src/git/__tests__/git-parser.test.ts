@@ -504,9 +504,9 @@ describe('parseStashList', () => {
   });
 
   describe('edge cases', () => {
-    it('returns index 0 when refStr lacks the stash@{N} pattern', () => {
-      const raw = 'malformed\x00msg\x00date\x00\x00';
-      expect(parseStashList(raw)[0].index).toBe(0);
+    it('leaves out a line without a stash@{N} selector instead of taking it as stash@{0}', () => {
+      const raw = 'malformed\x00msg\x00date\x00\x00\nstash@{1}\x00ok\x00date\x00\x00';
+      expect(parseStashList(raw).map(s => s.index)).toEqual([1]);
     });
 
     it('parentHash and hash are undefined when omitted', () => {

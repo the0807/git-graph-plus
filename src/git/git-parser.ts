@@ -410,7 +410,7 @@ export function parseStashList(raw: string): StashEntry[] {
     return [];
   }
 
-  return raw.trim().split('\n').filter(Boolean).map((line) => {
+  return raw.trim().split('\n').filter(Boolean).flatMap((line): StashEntry[] => {
     const fields = line.split(FIELD_SEP);
     const refStr = fields[0]?.trim() ?? '';
     const message = fields[1]?.trim() ?? '';
@@ -420,13 +420,13 @@ export function parseStashList(raw: string): StashEntry[] {
     const parentHash = parents.split(' ')[0] || undefined;
     const hash = fields[4]?.trim() || undefined;
 
+    // Every action on a stash goes by its index: a line without a readable
+    // selector is left out rather than taken as stash@{0}, another stash.
     const indexMatch = refStr.match(/stash@\{(\d+)\}/);
-    const index = indexMatch ? parseInt(indexMatch[1], 10) : 0;
-
-    return { index, message, date, parentHash, hash };
+    if (!indexMatch) return [];
+    return [{ index: parseInt(indexMatch[1], 10), message, date, parentHash, hash }];
   });
 }
-
 
 /**
  * Parse `git worktree list --porcelain`: one attribute per line, a blank line
