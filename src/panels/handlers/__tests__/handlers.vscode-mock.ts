@@ -12,6 +12,7 @@ export const V = {
   showOpenDialog: vi.fn(async (): Promise<unknown> => undefined),
   executeCommand: vi.fn(async () => undefined),
   writeText: vi.fn(async () => undefined),
+  openExternal: vi.fn(async () => true),
   writeFile: vi.fn(async () => undefined),
 };
 
@@ -24,8 +25,8 @@ export const vscodeMock = {
     showOpenDialog: V.showOpenDialog,
   },
   commands: { executeCommand: V.executeCommand },
-  env: { clipboard: { writeText: V.writeText } },
+  env: { clipboard: { writeText: V.writeText }, openExternal: V.openExternal },
   workspace: { fs: { writeFile: V.writeFile } },
-  Uri: { file: (fsPath: string) => ({ fsPath }) },
+  Uri: { file: (fsPath: string) => ({ fsPath }), parse: (value: string) => ({ value }) },
   l10n: { t: (id: string) => id },
 };
