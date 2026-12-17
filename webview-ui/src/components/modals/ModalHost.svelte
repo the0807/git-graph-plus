@@ -56,6 +56,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { checkoutBranch, checkoutRemoteBranch } from '../../lib/checkout-flow';
+  import { flowShortName } from '../../../../src/git/flow-name';
 
   interface Props {
     /** git-flow's branch names and prefixes; the flow start/finish modals need it. */
@@ -387,8 +388,7 @@
     onFinish={() => {
       const ft = modalStore.flowFinish.flowType;
       const bn = modalStore.flowFinish.branchName;
-      const prefix = ft === 'feature' ? flowConfig!.featurePrefix : ft === 'release' ? flowConfig!.releasePrefix : flowConfig!.hotfixPrefix;
-      const name = bn.replace(prefix, '');
+      const name = flowShortName(bn, flowConfig!, ft);
       modalStore.closeFlowFinish();
       vscode.postMessage({ type: 'flowAction', payload: { flowType: ft, action: 'finish', name } });
     }}

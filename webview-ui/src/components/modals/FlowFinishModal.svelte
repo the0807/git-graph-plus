@@ -3,6 +3,7 @@
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { FlowConfig, FlowType } from '../../lib/types';
+  import { flowShortName } from '../../../../src/git/flow-name';
 
   interface Props {
     flowType: FlowType;
@@ -16,14 +17,7 @@
 
   const titleKey = $derived(`flow.finish.${flowType}.title` as const);
 
-  const tagName = $derived.by(() => {
-    const prefixMap: Record<string, string> = {
-      feature: config.featurePrefix,
-      release: config.releasePrefix,
-      hotfix: config.hotfixPrefix,
-    };
-    return branchName.replace(prefixMap[flowType] || '', '');
-  });
+  const tagName = $derived(flowShortName(branchName, config, flowType));
 
   interface StepInfo { icon: string; text: string }
 

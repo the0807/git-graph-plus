@@ -2,6 +2,7 @@ import { GitError } from './git-error';
 import type { BranchInfo, FlowBranches, FlowConfig, FlowType } from './types';
 import { logWarning } from '../utils/log';
 import { headRef } from './ref-names';
+import { flowPrefix } from './flow-name';
 
 /** The git access GitFlow needs, provided by GitService. */
 export interface FlowGitHost {
@@ -16,9 +17,9 @@ const FLOW_TYPES: Record<FlowType, {
   /** Release and hotfix finishes tag; `-m` keeps git from opening an editor for the tag message. */
   tagged: boolean;
 }> = {
-  feature: { prefix: c => c.featurePrefix, tagged: false },
-  release: { prefix: c => c.releasePrefix, tagged: true },
-  hotfix: { prefix: c => c.hotfixPrefix, tagged: true },
+  feature: { prefix: c => flowPrefix(c, 'feature'), tagged: false },
+  release: { prefix: c => flowPrefix(c, 'release'), tagged: true },
+  hotfix: { prefix: c => flowPrefix(c, 'hotfix'), tagged: true },
 };
 
 /** Whether `value` names a flow type; a webview message carries it as a plain string. */
