@@ -258,11 +258,11 @@ describe('CommitGraph smoke', () => {
       await tick();
       const labels = await menuLabels(container, 1);
       expect(labels.some(l => l.startsWith('interactively rebase'))).toBe(false);
-      expect(labels.some(l => l.startsWith('revert commit'))).toBe(false);
+      expect(labels).not.toContain('revert');
       expect(labels.some(l => l.includes('bisect'))).toBe(false);
       expect(labels.some(l => l === 'new branch')).toBe(true);
       expect(labels.some(l => l.startsWith('reset'))).toBe(true);
-      expect(labels.some(l => l.startsWith('cherry-pick commit'))).toBe(true);
+      expect(labels).toContain('cherry-pick');
     });
 
     it('still offers interactive rebase and bisect on the same commit when it is reachable', async () => {
@@ -273,7 +273,7 @@ describe('CommitGraph smoke', () => {
       expect(labels.some(l => l.startsWith('interactively rebase'))).toBe(true);
       expect(labels.some(l => l.includes('bisect'))).toBe(true);
       // Revert still not: h2 is off h1, not an ancestor of HEAD (h3).
-      expect(labels.some(l => l.startsWith('revert commit'))).toBe(false);
+      expect(labels).not.toContain('revert');
     });
   });
 
@@ -324,12 +324,12 @@ describe('CommitGraph smoke', () => {
       await tick();
       return labels;
     };
-    expect(await menuLabels(0)).not.toContain('Revert Commit'); // f1, on feature only
-    expect(await menuLabels(2)).toContain('Revert Commit');     // h1, an ancestor of HEAD
+    expect(await menuLabels(0)).not.toContain('Revert'); // f1, on feature only
+    expect(await menuLabels(2)).toContain('Revert');     // h1, an ancestor of HEAD
   });
 
   it.each([
-    ['Revert Commit', 'revert', { commit: 'h1' }],
+    ['Revert', 'revert', { commit: 'h1' }],
     ["Rebase 'main' to Here", 'rebase', { onto: 'f1' }],
   ] as const)('%s confirms with the right-clicked commit', async (label, type, payload) => {
     const feature = makeCommit('f1', 'feature work', ['h1']);
@@ -368,7 +368,7 @@ describe('CommitGraph smoke', () => {
     await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[1], { clientX: 10, clientY: 10 });
     await tick();
     const revert = Array.from(container.querySelectorAll<HTMLElement>('*'))
-      .find(el => el.children.length === 0 && el.textContent?.trim() === 'Revert Commit')!;
+      .find(el => el.children.length === 0 && el.textContent?.trim() === 'Revert')!;
     await fireEvent.click(revert);
     await tick(); await tick();
     expect(document.querySelector('.modal-overlay')).not.toBeNull();
@@ -414,37 +414,40 @@ describe('CommitGraph smoke', () => {
         .map(el => (el.textContent ?? '').trim());
     }
 
-    it('HEAD: no Interactive Rebase to Here, no Cherry-Pick, no checkout/delete of the current branch', async () => {
+    it('HEAD: no Interactive Rebase to Here, no Cherry-pick, no checkout/delete of the current branch', async () => {
       setup();
       const { container } = render(CommitGraph, {});
       await tick();
       const labels = await menuLabels(container, 1, 'main');
       expect(labels.some(l => /^Interactively Rebase .* to Here$/.test(l))).toBe(false);
-      expect(labels).not.toContain('Cherry-Pick Commit');
-      expect(labels).not.toContain('Checkout');
+      expect(labels).not.toContain('Cherry-pick');
+      // The branch submenu: the commit's own Checkout stays in the main menu.
+      const submenu = Array.from(container.querySelector('.submenu')!.querySelectorAll<HTMLElement>('*'))
+        .filter(el => el.children.length === 0).map(el => (el.textContent ?? '').trim());
+      expect(submenu).not.toContain('Checkout');
       expect(labels).not.toContain('Delete Branch');
       expect(labels).toContain('Rename Branch');
     });
 
-    it('an ancestor of HEAD: no Cherry-Pick and no Merge into the current branch', async () => {
+    it('an ancestor of HEAD: no Cherry-pick and no Merge into the current branch', async () => {
       setup();
       const { container } = render(CommitGraph, {});
       await tick();
       const labels = await menuLabels(container, 2, 'done');
       expect(labels).toContain('Checkout'); // the merged branch can still be checked out
-      expect(labels).not.toContain('Cherry-Pick Commit');
+      expect(labels).not.toContain('Cherry-pick');
       expect(labels.some(l => l.startsWith('Merge into'))).toBe(false);
-      expect(labels).toContain('Revert Commit');
+      expect(labels).toContain('Revert');
     });
 
-    it('a commit on another branch: Cherry-Pick and Merge are offered', async () => {
+    it('a commit on another branch: Cherry-pick and Merge are offered', async () => {
       setup();
       const { container } = render(CommitGraph, {});
       await tick();
       const labels = await menuLabels(container, 0, 'feature');
       expect(labels).toContain('Delete Branch');
       expect(labels.filter(l => l.startsWith('Merge into'))).toHaveLength(2); // submenu + body
-      expect(labels).toContain('Cherry-Pick Commit');
+      expect(labels).toContain('Cherry-pick');
       expect(labels.some(l => l.startsWith('Merge into'))).toBe(true);
     });
   });
@@ -1081,7 +1084,7 @@ describe('Checkout Commit context menu (#75)', () => {
     await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
     await tick();
     const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
-      .find(el => el.children.length === 0 && /^checkout commit$/i.test((el.textContent ?? '').trim()));
+      .find(el => el.children.length === 0 && /^checkout$/i.test((el.textContent ?? '').trim()));
     expect(item).toBeTruthy();
     globalThis.__postedMessages = [];
     await fireEvent.click(item!);

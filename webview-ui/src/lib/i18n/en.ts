@@ -149,9 +149,9 @@ export const en = {
   'graph.interactiveRebaseFromRoot': "Interactively Rebase '{branch}' from Root",
   'graph.resetBranchToHere': "Reset '{branch}' to Here",
   'graph.pushUpToHere': "Push '{branch}' up to Here",
-  'graph.checkoutCommit': 'Checkout Commit',
-  'graph.cherryPickCommit': 'Cherry-Pick Commit',
-  'graph.revertCommit': 'Revert Commit',
+  'graph.checkoutCommit': 'Checkout',
+  'graph.cherryPickCommit': 'Cherry-pick',
+  'graph.revertCommit': 'Revert',
   'graph.commitFixup': 'Create Fixup Commit',
   'graph.commitSquash': 'Create Squash Commit',
   'graph.commitAmendFixup': 'Create Amend Commit',
@@ -343,9 +343,9 @@ export const en = {
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
   'checkoutCommit.detachedWarning': 'You will be in detached HEAD state.',
 
-  // Checkout and Fast-Forward modal
-  'fastForward.title': 'Checkout and Fast-Forward',
-  'fastForward.titleNoCheckout': 'Fast-Forward',
+  // Checkout and Fast-forward modal
+  'fastForward.title': 'Checkout and Fast-forward',
+  'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': 'Checkout local branch and fast-forward it to remote branch.',
   'fastForward.descNoCheckout': 'Update the local branch to match the remote without checking it out.',
   'fastForward.noCheckout': 'Fast-forward without checking out',
@@ -372,17 +372,17 @@ export const en = {
   'pull.stash': 'Stash and reapply local changes',
   'pull.pull': 'Pull',
 
-  // Cherry-Pick modal
-  'cherryPick.title': 'Cherry-Pick Commit',
+  // Cherry-pick modal
+  'cherryPick.title': 'Cherry-pick Commit',
   'cherryPick.commits': 'Commits to cherry-pick',
   'cherryPick.desc': 'Apply the selected commit onto the current branch.',
   'cherryPick.descMultiple': 'Apply the selected commits onto the current branch.',
   'cherryPick.noCommit': 'Apply changes without committing',
   'cherryPick.pushAfter': 'Push the branch after cherry-picking',
   'cherryPick.checkingConflicts': 'Checking for cherry-pick conflicts',
-  'cherryPick.conflictWarning': 'Cherry-Pick conflict in {count} file(s)',
+  'cherryPick.conflictWarning': 'Cherry-pick conflict in {count} file(s)',
   'cherryPick.noConflict': 'No cherry-pick conflicts',
-  'cherryPick.cherryPick': 'Cherry-Pick',
+  'cherryPick.cherryPick': 'Cherry-pick',
 
   // Fixup / squash (autosquash) modal
   'fixup.title': 'Create Fixup Commit',
@@ -531,7 +531,7 @@ export const en = {
   'conflict.op.rebase': 'Rebase',
   'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
-  'conflict.op.cherryPick': 'Cherry-Pick',
+  'conflict.op.cherryPick': 'Cherry-pick',
   'conflict.markResolved': 'Mark as resolved (git add)',
   'conflict.openFile': 'Open file',
   'conflict.predictedFilesTitle': 'Conflicting files',

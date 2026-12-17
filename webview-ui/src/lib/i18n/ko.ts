@@ -151,9 +151,9 @@ export const ko: Record<I18nKey, string> = {
   'graph.interactiveRebaseFromRoot': "'{branch}'을(를) Root부터 Interactive Rebase",
   'graph.resetBranchToHere': "'{branch}'을(를) 여기로 Reset",
   'graph.pushUpToHere': "'{branch}'을(를) 여기까지 Push",
-  'graph.checkoutCommit': 'Commit으로 Checkout',
-  'graph.cherryPickCommit': 'Commit을 Cherry-Pick',
-  'graph.revertCommit': 'Commit을 Revert',
+  'graph.checkoutCommit': 'Checkout',
+  'graph.cherryPickCommit': 'Cherry-pick',
+  'graph.revertCommit': 'Revert',
   'graph.commitFixup': 'Fixup Commit 생성',
   'graph.commitSquash': 'Squash Commit 생성',
   'graph.commitAmendFixup': 'Amend Commit 생성',
@@ -345,9 +345,9 @@ export const ko: Record<I18nKey, string> = {
   'checkoutCommit.checkoutRemote': '{name} Checkout',
   'checkoutCommit.detachedWarning': 'Detached HEAD 상태가 됩니다.',
 
-  // Checkout and Fast-Forward modal
-  'fastForward.title': 'Checkout 후 Fast-Forward',
-  'fastForward.titleNoCheckout': 'Fast-Forward',
+  // Checkout and Fast-forward modal
+  'fastForward.title': 'Checkout 후 Fast-forward',
+  'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward 합니다.',
   'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward 합니다.',
   'fastForward.noCheckout': 'Checkout 없이 fast-forward',
@@ -374,17 +374,17 @@ export const ko: Record<I18nKey, string> = {
   'pull.stash': '로컬 변경 사항을 Stash 후 재적용',
   'pull.pull': 'Pull',
 
-  // Cherry-Pick modal
-  'cherryPick.title': 'Commit Cherry-Pick',
+  // Cherry-pick modal
+  'cherryPick.title': 'Commit Cherry-pick',
   'cherryPick.commits': 'Cherry-pick될 commit',
   'cherryPick.desc': '선택한 commit을 현재 브랜치에 적용합니다.',
   'cherryPick.descMultiple': '선택한 commit을 현재 브랜치에 적용합니다.',
   'cherryPick.noCommit': 'Commit 없이 변경 사항만 적용',
   'cherryPick.pushAfter': 'Cherry-pick 후 브랜치 push',
-  'cherryPick.checkingConflicts': 'Cherry-Pick 충돌 확인 중',
-  'cherryPick.conflictWarning': 'Cherry-Pick 시 충돌 발생({count}개)',
-  'cherryPick.noConflict': 'Cherry-Pick 시 충돌 없음',
-  'cherryPick.cherryPick': 'Cherry-Pick',
+  'cherryPick.checkingConflicts': 'Cherry-pick 충돌 확인 중',
+  'cherryPick.conflictWarning': 'Cherry-pick 시 충돌 발생({count}개)',
+  'cherryPick.noConflict': 'Cherry-pick 시 충돌 없음',
+  'cherryPick.cherryPick': 'Cherry-pick',
 
   // Fixup / squash (autosquash) modal
   'fixup.title': 'Fixup Commit 생성',
@@ -533,7 +533,7 @@ export const ko: Record<I18nKey, string> = {
   'conflict.op.rebase': 'Rebase',
   'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
-  'conflict.op.cherryPick': 'Cherry-Pick',
+  'conflict.op.cherryPick': 'Cherry-pick',
   'conflict.markResolved': '해결됨으로 표시 (git add)',
   'conflict.openFile': '파일 열기',
   'conflict.predictedFilesTitle': '충돌 예상 파일',

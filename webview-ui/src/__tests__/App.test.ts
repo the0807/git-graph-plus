@@ -283,7 +283,7 @@ describe('App — message handling', () => {
     const { container } = render(App);
     postMsg('conflictData', { operation: 'cherry-pick', files: [{ path: 'a.ts', resolved: false }] });
     await waitFor(() => {
-      expect(container.querySelector('.conflict-banner')?.textContent).toContain('Cherry-Pick Conflict');
+      expect(container.querySelector('.conflict-banner')?.textContent).toContain('Cherry-pick Conflict');
     });
   });
 

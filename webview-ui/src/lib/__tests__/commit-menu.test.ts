@@ -43,24 +43,24 @@ describe('buildCommitMenuGroups', () => {
 
   it('offers cherry-pick and rebase for a commit off the current branch, but not revert or reset-only items', () => {
     const l = labels(commit(), ctx());
-    expect(l).toContain('Cherry-Pick Commit');
+    expect(l).toContain('Cherry-pick');
     expect(l).toContain("Rebase 'main' to Here");
-    expect(l).not.toContain('Revert Commit');
+    expect(l).not.toContain('Revert');
     expect(l).not.toContain('Create Fixup Commit');
   });
 
   it('puts checkout, cherry-pick and revert right after the create group', () => {
     const groups = buildCommitMenuGroups(commit(), ctx()).map(g => g.map(i => i.label));
     expect(groups[0]).toContain('New Branch');
-    expect(groups[1]).toEqual(['Checkout Commit', 'Cherry-Pick Commit']);
+    expect(groups[1]).toEqual(['Checkout', 'Cherry-pick']);
     expect(groups[2]).toContain("Rebase 'main' to Here");
   });
 
   it('offers revert and fixup for an ancestor of HEAD, and no cherry-pick', () => {
     const l = labels(commit(), ctx({ isOnCurrentBranch: true }));
-    expect(l).toContain('Revert Commit');
+    expect(l).toContain('Revert');
     expect(l).toContain('Create Fixup Commit');
-    expect(l).not.toContain('Cherry-Pick Commit');
+    expect(l).not.toContain('Cherry-pick');
   });
 
   it('offers amend on HEAD but no reset to it', () => {
@@ -83,11 +83,11 @@ describe('buildCommitMenuGroups', () => {
 
   it('opens graph modals through the context', () => {
     const x = ctx({ isOnCurrentBranch: true });
-    item(commit(), x, 'Revert Commit').action();
+    item(commit(), x, 'Revert').action();
     item(commit(), x, "Reset 'main' to Here").action();
     expect(x.openModal).toHaveBeenNthCalledWith(1, { kind: 'revert', hash: 'c1' });
     expect(x.openModal).toHaveBeenNthCalledWith(2, { kind: 'reset', hash: 'c1' });
-    item(commit(), x, 'Checkout Commit').action();
+    item(commit(), x, 'Checkout').action();
     expect(x.checkoutDetached).toHaveBeenCalledWith('c1');
   });
 
@@ -122,7 +122,7 @@ describe('buildCommitMenuGroups', () => {
     const l = labels(commit({ refs: [{ type: 'stash', name: 'stash@{0}' }] }), ctx());
     expect(l[0]).toBe('Compare to Local Changes');
     expect(l).not.toContain('Save as Patch');
-    expect(l).not.toContain('Checkout Commit');
+    expect(l).not.toContain('Checkout');
   });
 });
 

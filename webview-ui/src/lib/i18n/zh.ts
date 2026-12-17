@@ -151,9 +151,9 @@ export const zh: Record<I18nKey, string> = {
   'graph.interactiveRebaseFromRoot': "从根 commit interactive rebase '{branch}'",
   'graph.resetBranchToHere': "将 '{branch}' reset 到此处",
   'graph.pushUpToHere': "将 '{branch}' push 到此处",
-  'graph.checkoutCommit': 'Checkout commit',
-  'graph.cherryPickCommit': 'Cherry-pick commit',
-  'graph.revertCommit': 'Revert commit',
+  'graph.checkoutCommit': 'Checkout',
+  'graph.cherryPickCommit': 'Cherry-pick',
+  'graph.revertCommit': 'Revert',
   'graph.commitFixup': '创建 fixup commit',
   'graph.commitSquash': '创建 squash commit',
   'graph.commitAmendFixup': '创建 amend commit',
@@ -345,7 +345,7 @@ export const zh: Record<I18nKey, string> = {
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
   'checkoutCommit.detachedWarning': '您将处于分离头指针状态。',
 
-  // Checkout and Fast-Forward modal
+  // Checkout and Fast-forward modal
   'fastForward.title': 'Checkout 并 fast-forward',
   'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': 'Checkout 本地分支并将其 fast-forward 到远程分支。',
@@ -381,9 +381,9 @@ export const zh: Record<I18nKey, string> = {
   'cherryPick.descMultiple': '将选定的 commit 应用到当前分支。',
   'cherryPick.noCommit': '应用更改但不 commit',
   'cherryPick.pushAfter': 'Cherry-pick 后 push 分支',
-  'cherryPick.checkingConflicts': '正在检查 Cherry-Pick 冲突',
-  'cherryPick.conflictWarning': 'Cherry-Pick 冲突 {count} 个文件',
-  'cherryPick.noConflict': '无 Cherry-Pick 冲突',
+  'cherryPick.checkingConflicts': '正在检查 Cherry-pick 冲突',
+  'cherryPick.conflictWarning': 'Cherry-pick 冲突 {count} 个文件',
+  'cherryPick.noConflict': '无 Cherry-pick 冲突',
   'cherryPick.cherryPick': 'Cherry-pick',
 
   // Fixup / squash (autosquash) modal
@@ -533,7 +533,7 @@ export const zh: Record<I18nKey, string> = {
   'conflict.op.rebase': 'Rebase',
   'conflict.op.am': 'git am',
   'conflict.op.revert': 'Revert',
-  'conflict.op.cherryPick': 'Cherry-Pick',
+  'conflict.op.cherryPick': 'Cherry-pick',
   'conflict.markResolved': '标记为已解决 (git add)',
   'conflict.openFile': '打开文件',
   'conflict.predictedFilesTitle': '预计冲突文件',
