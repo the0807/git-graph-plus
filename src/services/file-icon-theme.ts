@@ -44,13 +44,22 @@ async function readTheme(deps: FileIconThemeDeps, manifest: string): Promise<unk
   }
 }
 
-function userThemeLocation(deps: FileIconThemeDeps): { manifest: string; root: string } | null {
+type ThemeSource = Pick<FileIconThemeDeps, 'iconThemeId' | 'extensions' | 'bundledRoot'>;
+
+function userThemeLocation(deps: ThemeSource): { manifest: string; root: string } | null {
   if (!deps.iconThemeId) return null;
   for (const ext of deps.extensions) {
     const contrib = ext.packageJSON?.contributes?.iconThemes?.find(t => t.id === deps.iconThemeId);
     if (contrib) return { manifest: path.join(ext.extensionPath, contrib.path), root: ext.extensionPath };
   }
   return null;
+}
+
+/** Every folder a theme loaded with these inputs may take its icons from:
+ *  known without reading a manifest, so the panel can allow them up front. */
+export function fileIconThemeRoots(deps: ThemeSource): string[] {
+  const user = userThemeLocation(deps);
+  return user ? [user.root, deps.bundledRoot] : [deps.bundledRoot];
 }
 
 export async function loadFileIconTheme(deps: FileIconThemeDeps): Promise<LoadedFileIconTheme | null> {

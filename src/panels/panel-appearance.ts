@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { readFile } from 'fs/promises';
-import { loadFileIconTheme } from '../services/file-icon-theme';
+import { fileIconThemeRoots, loadFileIconTheme } from '../services/file-icon-theme';
+import { samePath } from '../utils/path';
 import { buildLanguageMaps } from '../utils/icon-theme';
 import type { ColorThemeKind, FileIconTheme } from '../utils/theme-types';
 import { findColorTheme, activeColorThemeId, themeMatchesKind, loadColorTheme } from '../utils/color-theme';
@@ -20,11 +21,25 @@ export function colorThemeKind(): ColorThemeKind {
   }
 }
 
+function iconThemeSource(extensionUri: vscode.Uri) {
+  return {
+    iconThemeId: vscode.workspace.getConfiguration('workbench').get<string | null>('iconTheme'),
+    extensions: vscode.extensions?.all ?? [],
+    bundledRoot: path.join(extensionUri.fsPath, 'node_modules', 'material-icon-theme'),
+  };
+}
+
+/** The folders the current file icon theme may load icons from, for the
+ *  panel's localResourceRoots. */
+export function fileIconRoots(extensionUri: vscode.Uri): vscode.Uri[] {
+  return fileIconThemeRoots(iconThemeSource(extensionUri)).map(root => vscode.Uri.file(root));
+}
+
 export interface AppearanceHost {
   post(msg: ExtensionMessage): void;
   readonly webview: vscode.Webview;
   readonly extensionUri: vscode.Uri;
-  /** The webview's resource roots before any icon theme folder is added. */
+  /** The panel's resource roots, the current file icon theme's folders included. */
   baseResourceRoots(): vscode.Uri[];
 }
 
@@ -59,29 +74,28 @@ export class PanelAppearance {
 
   /**
    * Load the file icon theme for the details file list: the user's
-   * image-based theme, else the bundled Material Icon Theme. Its folder is
-   * added to localResourceRoots so the webview can load the SVGs.
+   * image-based theme, else the bundled Material Icon Theme. The webview may
+   * load its SVGs from the folders {@link fileIconRoots} gives.
    */
   async postFileIconTheme(): Promise<void> {
     // Only the newest load applies: an older, slower one finishing last
     // would put back the old theme's resource root and icons.
     const ticket = this.fileIconThemeSequence.issue();
     const { webview, extensionUri } = this.host;
-    const bundledRoot = path.join(extensionUri.fsPath, 'node_modules', 'material-icon-theme');
+    const source = iconThemeSource(extensionUri);
     const loaded = await loadFileIconTheme({
-      iconThemeId: vscode.workspace.getConfiguration('workbench').get<string | null>('iconTheme'),
-      extensions: vscode.extensions?.all ?? [],
-      bundledRoot,
-      bundledManifest: path.join(bundledRoot, 'dist', 'material-icons.json'),
+      ...source,
+      bundledManifest: path.join(source.bundledRoot, 'dist', 'material-icons.json'),
       readFile: p => readFile(p, 'utf8'),
       toUri: p => webview.asWebviewUri(vscode.Uri.file(p)).toString(),
     });
     if (!this.fileIconThemeSequence.isCurrent(ticket)) return;
-    if (loaded) {
-      webview.options = {
-        ...webview.options,
-        localResourceRoots: [...this.host.baseResourceRoots(), vscode.Uri.file(loaded.resourceRoot)],
-      };
+    // Assigning the options reloads the webview, dropping any reply on its
+    // way (a first log then never arrived): the panel allows the theme's
+    // folder from the start, so only a theme picked since lands here.
+    const allowed = webview.options.localResourceRoots ?? [];
+    if (loaded && !allowed.some(root => samePath(root.fsPath, loaded.resourceRoot))) {
+      webview.options = { ...webview.options, localResourceRoots: this.host.baseResourceRoots() };
     }
     this.fileIconTheme = loaded?.theme ?? null;
     this.postFileIconKind();

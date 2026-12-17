@@ -35,7 +35,7 @@ import {
 } from '../utils/path-validation';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
-import { PanelAppearance } from './panel-appearance';
+import { PanelAppearance, fileIconRoots } from './panel-appearance';
 import { t } from '../utils/l10n';
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
@@ -457,6 +457,7 @@ export class MainPanel {
     return [
       vscode.Uri.joinPath(extensionUri, 'webview-ui', 'dist'),
       vscode.Uri.joinPath(extensionUri, 'node_modules', '@vscode', 'codicons', 'dist'),
+      ...fileIconRoots(extensionUri),
     ];
   }
 

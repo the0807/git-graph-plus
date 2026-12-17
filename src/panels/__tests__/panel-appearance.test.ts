@@ -40,15 +40,22 @@ vi.mock('vscode', () => ({
 import { PanelAppearance, colorThemeKind } from '../panel-appearance';
 import type { ExtensionMessage } from '../../utils/message-bus';
 
-function makeAppearance() {
+function makeAppearance(allowed: string[] = []) {
   const posted: ExtensionMessage[] = [];
+  let options: { localResourceRoots?: Array<{ fsPath: string }> } = { localResourceRoots: allowed.map(fsPath => ({ fsPath })) };
+  const optionsSet = vi.fn();
+  const webview = {
+    get options() { return options; },
+    set options(next) { optionsSet(next); options = next; },
+    asWebviewUri: (u: unknown) => u,
+  };
   const appearance = new PanelAppearance({
     post: msg => { posted.push(msg); },
-    webview: { options: {}, asWebviewUri: (u: unknown) => u } as never,
+    webview: webview as never,
     extensionUri: { fsPath: '/nonexistent-extension' } as never,
-    baseResourceRoots: () => [],
+    baseResourceRoots: () => [{ fsPath: '/base' }, { fsPath: '/themes/new' }] as never,
   });
-  return { appearance, posted };
+  return { appearance, posted, optionsSet };
 }
 
 beforeEach(() => {
@@ -109,6 +116,27 @@ describe('PanelAppearance.postFileIconTheme', () => {
     await first;
     const themes = posted.filter(m => m.type === 'setFileIconTheme').map(m => (m.payload as unknown as { theme: { id: string } }).theme.id);
     expect(themes).toEqual(['new']);
+  });
+
+  // Assigning the options reloads the webview: on a panel's first load that
+  // dropped the log reply and left the graph on "Loading commits".
+  it('leaves the webview options alone when the theme folder is already allowed', async () => {
+    V.iconLoads = [];
+    const { appearance, posted, optionsSet } = makeAppearance(['/base', '/themes/new']);
+    const load = appearance.postFileIconTheme();
+    V.iconLoads[0]('new');
+    await load;
+    expect(optionsSet).not.toHaveBeenCalled();
+    expect(posted.some(m => m.type === 'setFileIconTheme')).toBe(true);
+  });
+
+  it('allows the folder of a theme picked after the panel opened', async () => {
+    V.iconLoads = [];
+    const { appearance, optionsSet } = makeAppearance(['/base', '/themes/old']);
+    const load = appearance.postFileIconTheme();
+    V.iconLoads[0]('new');
+    await load;
+    expect(optionsSet).toHaveBeenCalledWith({ localResourceRoots: [{ fsPath: '/base' }, { fsPath: '/themes/new' }] });
   });
 });
 

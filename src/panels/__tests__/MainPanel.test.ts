@@ -90,6 +90,7 @@ vi.mock('vscode', () => {
   const makePanel = () => {
     const webview = {
       html: '',
+      options: {},
       cspSource: 'vscode-webview:',
       asWebviewUri: (u: unknown) => u,
       postMessage: vi.fn(),
@@ -180,6 +181,7 @@ vi.mock('../../services/vscode-git-bridge', async importOriginal => ({
 }));
 vi.mock('../../services/file-icon-theme', () => ({
   loadFileIconTheme: vi.fn(async () => ({ theme: { iconUris: { file: 'uri:file' } }, resourceRoot: '/icons' })),
+  fileIconThemeRoots: () => ['/icons'],
 }));
 
 import { MainPanel } from '../MainPanel';

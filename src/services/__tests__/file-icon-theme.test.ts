@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as path from 'path';
-import { loadFileIconTheme, type IconThemeExtension } from '../file-icon-theme';
+import { fileIconThemeRoots, loadFileIconTheme, type IconThemeExtension } from '../file-icon-theme';
 
 const BUNDLED_ROOT = '/ext/node_modules/material-icon-theme';
 const BUNDLED_MANIFEST = path.join(BUNDLED_ROOT, 'dist', 'material-icons.json');
@@ -69,5 +69,20 @@ describe('loadFileIconTheme', () => {
   it('returns null when even the bundled theme is unavailable', async () => {
     const r = await loadFileIconTheme(deps({ iconThemeId: null, readFile: async () => { throw new Error('ENOENT'); } }));
     expect(r).toBeNull();
+  });
+});
+
+describe('fileIconThemeRoots', () => {
+  it('names every folder a load could take icons from: the user theme and the bundled one', async () => {
+    const roots = fileIconThemeRoots(deps());
+    expect(roots).toEqual(['/u/vsicons', BUNDLED_ROOT]);
+    expect(roots).toContain((await loadFileIconTheme(deps()))!.resourceRoot);
+    // A font theme falls back to the bundled one, which is listed too.
+    expect(fileIconThemeRoots(deps({ iconThemeId: 'vs-seti' }))).toContain((await loadFileIconTheme(deps({ iconThemeId: 'vs-seti' })))!.resourceRoot);
+  });
+
+  it('names only the bundled folder without a user theme', () => {
+    expect(fileIconThemeRoots(deps({ iconThemeId: null }))).toEqual([BUNDLED_ROOT]);
+    expect(fileIconThemeRoots(deps({ iconThemeId: 'not-installed' }))).toEqual([BUNDLED_ROOT]);
   });
 });
