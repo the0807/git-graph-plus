@@ -14,7 +14,6 @@
   interface Props {
     branches: string[];
     currentBranch: string;
-    base: string;
     onConfirm: (branch: string, payload: DirtyPayload) => void;
     onClose: () => void;
   }

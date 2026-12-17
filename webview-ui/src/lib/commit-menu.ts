@@ -74,8 +74,8 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
   if (!isStashCommit) {
     // ── Create ──
     const createGroup: MenuItem[] = [
-      { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(commit.hash, commit.subject); } },
-      { label: t('graph.newTag'),           action: () => { modalStore.openCreateTag(commit.hash, commit.subject); } },
+      { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(commit.hash); } },
+      { label: t('graph.newTag'),           action: () => { modalStore.openCreateTag(commit.hash); } },
     ];
     // A branch here is handed over (the modal may open it as it is); a bare
     // commit becomes the start point of a new branch.

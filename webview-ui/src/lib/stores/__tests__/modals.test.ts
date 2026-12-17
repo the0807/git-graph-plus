@@ -25,10 +25,9 @@ describe('modalStore.open/close', () => {
     expect(modalStore.deleteBranch).toEqual({ show: false, name: '' });
   });
 
-  it('openCreateBranch defaults subject to empty string', () => {
+  it('openCreateBranch takes the start point', () => {
     modalStore.openCreateBranch('main');
     expect(modalStore.createBranch.startPoint).toBe('main');
-    expect(modalStore.createBranch.subject).toBe('');
   });
 
   it('openMerge captures both source and target', () => {
@@ -119,7 +118,7 @@ describe('modalStore.anyOpen', () => {
     const checks: Array<[() => void, () => void]> = [
       // amend was historically omitted from anyOpen, so Esc on the Amend
       // modal leaked through to the global handler and cleared the selection.
-      [() => modalStore.openAmend({ hash: 'h', subject: 's', message: 'm', isPushed: false }), () => modalStore.closeAmend()],
+      [() => modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false }), () => modalStore.closeAmend()],
       [() => modalStore.openCreateBranch('main'), () => modalStore.closeCreateBranch()],
       [() => modalStore.openMerge('a', 'b'), () => modalStore.closeMerge()],
       [() => modalStore.openFetch(), () => modalStore.closeFetch()],
@@ -282,7 +281,7 @@ describe('modalStore.closeAll', () => {
     modalStore.openStashApply(0, 'm', false);
     modalStore.openStashSave();
     modalStore.openStashRestore(0, 'm', ['a']);
-    modalStore.openAmend({ hash: 'h', subject: 's', message: 'm', isPushed: false });
+    modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false });
     modalStore.openSetUpstream('x');
     modalStore.openFetch();
     modalStore.openPull();

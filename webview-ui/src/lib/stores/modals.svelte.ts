@@ -26,14 +26,14 @@ class ModalStore {
   closeDeleteTag() { this.deleteTag = { show: false, name: '' }; }
 
   // ── Create Branch ──
-  createBranch = $state({ show: false, startPoint: '', subject: '' });
-  openCreateBranch(startPoint: string, subject = '') { this.createBranch = { show: true, startPoint, subject }; }
-  closeCreateBranch() { this.createBranch = { show: false, startPoint: '', subject: '' }; }
+  createBranch = $state({ show: false, startPoint: '' });
+  openCreateBranch(startPoint: string) { this.createBranch = { show: true, startPoint }; }
+  closeCreateBranch() { this.createBranch = { show: false, startPoint: '' }; }
 
   // ── Create Tag ──
-  createTag = $state({ show: false, ref: '', subject: '' });
-  openCreateTag(ref: string, subject = '') { this.createTag = { show: true, ref, subject }; }
-  closeCreateTag() { this.createTag = { show: false, ref: '', subject: '' }; }
+  createTag = $state({ show: false, ref: '' });
+  openCreateTag(ref: string) { this.createTag = { show: true, ref }; }
+  closeCreateTag() { this.createTag = { show: false, ref: '' }; }
 
   // ── Merge Branch ──
   merge = $state({ show: false, source: '', target: '' });
@@ -111,9 +111,9 @@ class ModalStore {
   closeStashRestore() { this.stashRestore = { show: false, index: 0, message: '', paths: [] }; }
 
   // ── Amend (last commit) ──
-  amend = $state<{ show: boolean; hash: string; subject: string; message: string; isPushed: boolean }>({ show: false, hash: '', subject: '', message: '', isPushed: false });
-  openAmend(p: { hash: string; subject: string; message: string; isPushed: boolean }) { this.amend = { show: true, ...p }; }
-  closeAmend() { this.amend = { show: false, hash: '', subject: '', message: '', isPushed: false }; }
+  amend = $state<{ show: boolean; hash: string; message: string; isPushed: boolean }>({ show: false, hash: '', message: '', isPushed: false });
+  openAmend(p: { hash: string; message: string; isPushed: boolean }) { this.amend = { show: true, ...p }; }
+  closeAmend() { this.amend = { show: false, hash: '', message: '', isPushed: false }; }
 
   // ── Set Upstream ──
   setUpstream = $state({ show: false, branchName: '', currentUpstream: '' });
@@ -165,12 +165,12 @@ class ModalStore {
 
   // "Interactive Rebase selected commits" on another branch: pick the branch
   // to check out first. `base` is held across the checkout (rebaseAfterCheckout).
-  rebaseTarget = $state<{ show: boolean; branches: string[]; base: string }>({ show: false, branches: [], base: '' });
+  rebaseTarget = $state<{ show: boolean; branches: string[] }>({ show: false, branches: [] });
   openRebaseTarget(branches: string[], base: string) {
-    this.rebaseTarget = { show: true, branches, base };
+    this.rebaseTarget = { show: true, branches };
     this.rebaseAfterCheckout = base;
   }
-  closeRebaseTarget() { this.rebaseTarget = { show: false, branches: [], base: '' }; }
+  closeRebaseTarget() { this.rebaseTarget = { show: false, branches: [] }; }
   /** Base of the interactive rebase to open once the confirmed checkout
    *  completes; null when none is pending. Not a modal itself. */
   rebaseAfterCheckout = $state<string | null>(null);

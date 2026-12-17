@@ -154,7 +154,6 @@
 {#if modalStore.createBranch.show}
   <CreateBranchModal
     startPoint={modalStore.createBranch.startPoint}
-    subject={modalStore.createBranch.subject}
     onClose={() => { modalStore.closeCreateBranch(); }}
     onCreate={(name, startPoint, checkout, publish) => { modalStore.closeCreateBranch(); vscode.postMessage({ type: 'createBranch', payload: { name, startPoint, checkout, publish } }); }}
   />
@@ -163,7 +162,6 @@
 {#if modalStore.createTag.show}
   <CreateTagModal
     startPoint={modalStore.createTag.ref}
-    subject={modalStore.createTag.subject}
     onClose={() => { modalStore.closeCreateTag(); }}
     onCreate={(name, message, startPoint, push) => { modalStore.closeCreateTag(); vscode.postMessage({ type: 'createTag', payload: { name, ref: startPoint, message: message || undefined, push } }); }}
   />
@@ -179,7 +177,6 @@
 {#if modalStore.amend.show}
   <AmendModal
     hash={modalStore.amend.hash}
-    subject={modalStore.amend.subject}
     message={modalStore.amend.message}
     isPushed={modalStore.amend.isPushed}
     onClose={() => { modalStore.closeAmend(); }}
@@ -412,7 +409,6 @@
   <InteractiveRebase
     {base}
     branchName={branchStore.currentBranch?.name ?? 'HEAD'}
-    baseSubject={base ? (commitStore.getCommit(base)?.subject ?? '') : ''}
     onClose={() => { modalStore.closeInteractiveRebase(); uiStore.exitMultiSelect(); }}
   />
 {/if}
@@ -421,7 +417,6 @@
   <RebaseTargetModal
     branches={modalStore.rebaseTarget.branches}
     currentBranch={branchStore.currentBranch?.name ?? ''}
-    base={modalStore.rebaseTarget.base}
     onConfirm={(branch, dirty) => {
       // rebaseAfterCheckout stays set: the editor opens once this checkout completes.
       modalStore.closeRebaseTarget();

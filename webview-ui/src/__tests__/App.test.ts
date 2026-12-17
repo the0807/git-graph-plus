@@ -248,7 +248,7 @@ describe('App — message handling', () => {
     // Two modals open: deleteBranch (matches the error source) and
     // createBranch (unrelated — its in-progress form data must survive).
     modalStore.openDeleteBranch('feat');
-    modalStore.openCreateBranch('main', 'wip');
+    modalStore.openCreateBranch('main');
     render(App);
     postMsg('error', { message: 'boom', source: 'deleteBranch' });
     await waitFor(() => {
@@ -261,7 +261,7 @@ describe('App — message handling', () => {
   it('error without a source leaves all modals open', async () => {
     // Unscoped errors (e.g. a background getStats failure) used to close
     // every modal indiscriminately. Now they should leave them alone.
-    modalStore.openCreateBranch('main', 'wip');
+    modalStore.openCreateBranch('main');
     render(App);
     postMsg('error', { message: 'background blew up' });
     await waitFor(() => {

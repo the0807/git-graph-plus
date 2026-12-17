@@ -12,6 +12,6 @@ import { getVsCodeApi } from './vscode-api';
 export function openAmendFor(head: Commit): void {
   const cur = branchStore.currentBranch;
   const isPushed = !!cur?.upstream && !cur.upstreamGone && cur.ahead === 0;
-  modalStore.openAmend({ hash: head.hash, subject: head.subject, message: fullMessage(head), isPushed });
+  modalStore.openAmend({ hash: head.hash, message: fullMessage(head), isPushed });
   getVsCodeApi().postMessage({ type: 'openScmView', payload: { returnFocus: true } });
 }

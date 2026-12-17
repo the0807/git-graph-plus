@@ -13,7 +13,6 @@
 
   interface Props {
     hash: string;
-    subject: string;
     message: string;
     isPushed: boolean;
     onClose: () => void;

@@ -16,7 +16,7 @@ beforeEach(() => {
 describe('openAmendFor', () => {
   it('opens Amend with the whole message and brings Source Control forward', () => {
     openAmendFor(head);
-    expect(modalStore.amend).toEqual({ show: true, hash: 'h1', subject: 'fix: x', message: 'fix: x\n\nwhy', isPushed: false });
+    expect(modalStore.amend).toEqual({ show: true, hash: 'h1', message: 'fix: x\n\nwhy', isPushed: false });
     expect(globalThis.__postedMessages.map(m => (m.data as { type: string }).type)).toContain('openScmView');
   });
 

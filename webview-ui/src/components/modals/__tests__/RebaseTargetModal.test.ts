@@ -10,7 +10,7 @@ afterEach(() => cleanup());
 describe('RebaseTargetModal', () => {
   it('shows no branch picker and no shared warning for a single candidate', async () => {
     const { container } = render(RebaseTargetModal, {
-      branches: ['feature'], currentBranch: 'main', base: 'r',
+      branches: ['feature'], currentBranch: 'main',
       onConfirm: vi.fn(), onClose: vi.fn(),
     });
     await tick();
@@ -20,7 +20,7 @@ describe('RebaseTargetModal', () => {
 
   it('shows the branch picker and shared-history warning for multiple candidates', async () => {
     const { container } = render(RebaseTargetModal, {
-      branches: ['feature', 'hotfix'], currentBranch: 'main', base: 'r',
+      branches: ['feature', 'hotfix'], currentBranch: 'main',
       onConfirm: vi.fn(), onClose: vi.fn(),
     });
     await tick();
@@ -31,7 +31,7 @@ describe('RebaseTargetModal', () => {
   it('confirms with the selected branch and empty payload on a clean tree', async () => {
     const onConfirm = vi.fn();
     const { container } = render(RebaseTargetModal, {
-      branches: ['feature'], currentBranch: 'main', base: 'r',
+      branches: ['feature'], currentBranch: 'main',
       onConfirm, onClose: vi.fn(),
     });
     await tick();

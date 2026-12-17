@@ -121,7 +121,7 @@ describe('buildUncommittedMenu', () => {
     branchStore.branches = [branch('main', 'h111111', { current: true, upstream: 'origin/main' })];
     const items = buildUncommittedMenu(vi.fn());
     click(items, "Amend 'main'");
-    expect(modalStore.amend).toMatchObject({ show: true, hash: 'h1111111', subject: 'Fix', message: 'Fix\n\nDetails', isPushed: true });
+    expect(modalStore.amend).toMatchObject({ show: true, hash: 'h1111111', message: 'Fix\n\nDetails', isPushed: true });
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'openScmView', payload: { returnFocus: true } });
   });
 

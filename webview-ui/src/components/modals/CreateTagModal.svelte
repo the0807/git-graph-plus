@@ -15,17 +15,13 @@
 
   interface Props {
     startPoint: string;
-    subject?: string;
-    editableStartPoint?: boolean;
     onClose: () => void;
     onCreate: (name: string, message: string, startPoint: string, push: boolean) => void;
   }
 
-  let { startPoint: initialStartPoint, editableStartPoint = false, onClose, onCreate }: Props = $props();
+  let { startPoint, onClose, onCreate }: Props = $props();
   let name = $state('');
   let message = $state('');
-  // svelte-ignore state_referenced_locally
-  let startPoint = $state(initialStartPoint);
   let push = $state(defaultsStore.current.createTag.push);
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(isCommitHash(startPoint));
@@ -50,18 +46,6 @@
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createTag.commit')} />{/if}
-  {#if editableStartPoint}
-    <div class="modal-form-group">
-      <label class="modal-field-label" for="create-tag-target">{t('createTag.target')}</label>
-      <input
-        class="modal-input"
-        id="create-tag-target"
-        type="text"
-        bind:value={startPoint}
-        placeholder="HEAD"
-      />
-    </div>
-  {/if}
   <div class="modal-form-group">
     <label class="modal-field-label" for="create-tag-name">{t('createTag.name')}</label>
     <input

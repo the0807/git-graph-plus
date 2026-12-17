@@ -20,7 +20,6 @@
     /** null = rebase from the root commit (`git rebase -i --root`). */
     base: string | null;
     branchName?: string;
-    baseSubject?: string;
     onClose: () => void;
   }
 

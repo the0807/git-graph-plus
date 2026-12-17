@@ -14,16 +14,12 @@
 
   interface Props {
     startPoint: string;
-    subject?: string;
-    editableStartPoint?: boolean;
     onClose: () => void;
     onCreate: (name: string, startPoint: string, checkout: boolean, publish: boolean) => void;
   }
 
-  let { startPoint: initialStartPoint, editableStartPoint = false, onClose, onCreate }: Props = $props();
+  let { startPoint, onClose, onCreate }: Props = $props();
   let name = $state('');
-  // svelte-ignore state_referenced_locally
-  let startPoint = $state(initialStartPoint);
   let checkout = $state(defaultsStore.current.createBranch.checkout);
   let publish = $state(defaultsStore.current.createBranch.publish);
   let nameInput: HTMLInputElement | undefined = $state();
@@ -48,19 +44,6 @@
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createBranch.commit')} />{/if}
-  {#if editableStartPoint}
-    <div class="modal-form-group">
-      <label class="modal-field-label" for="create-branch-start-point">{t('createBranch.startPoint')}</label>
-      <input
-        class="modal-input"
-        id="create-branch-start-point"
-        type="text"
-        bind:value={startPoint}
-        placeholder="HEAD"
-        onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
-      />
-    </div>
-  {/if}
   <div class="modal-form-group">
     <label class="modal-field-label" for="create-branch-name">{t('createBranch.name')}</label>
     <input

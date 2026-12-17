@@ -149,48 +149,10 @@ describe('CreateBranchModal', () => {
     expect(onCreate).toHaveBeenCalledWith('feature/x', 'main', true, false);
   });
 
-  it('shows the start-point input only when editableStartPoint=true', async () => {
-    const { container, rerender } = render(CreateBranchModal, {
-      startPoint: 'main',
-      onClose: vi.fn(),
-      onCreate: vi.fn(),
-      editableStartPoint: false,
-    });
-    expect(container.querySelector('#create-branch-start-point')).toBeNull();
-
-    await rerender({
-      startPoint: 'main',
-      onClose: vi.fn(),
-      onCreate: vi.fn(),
-      editableStartPoint: true,
-    });
-    expect(container.querySelector('#create-branch-start-point')).not.toBeNull();
-  });
-
-  it('passes the user-edited start point to onCreate', async () => {
-    const onCreate = vi.fn();
-    const { container } = render(CreateBranchModal, {
-      startPoint: 'main',
-      editableStartPoint: true,
-      onClose: vi.fn(),
-      onCreate,
-    });
-    const nameInput = container.querySelector<HTMLInputElement>('#create-branch-name');
-    const startInput = container.querySelector<HTMLInputElement>('#create-branch-start-point');
-    await fireEvent.input(nameInput!, { target: { value: 'feature/x' } });
-    await fireEvent.input(startInput!, { target: { value: 'origin/develop' } });
-
-    const submit = container.querySelector<HTMLButtonElement>('button.primary');
-    await fireEvent.click(submit!);
-
-    expect(onCreate).toHaveBeenCalledWith('feature/x', 'origin/develop', true, false);
-  });
-
   it('falls back to HEAD when start point is blanked out', async () => {
     const onCreate = vi.fn();
     const { container } = render(CreateBranchModal, {
       startPoint: '',
-      editableStartPoint: true,
       onClose: vi.fn(),
       onCreate,
     });
