@@ -128,7 +128,7 @@ export type WebviewMessage =
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
   | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string; forceDeleteBranch?: boolean } }
   | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag to every remote. */ push?: boolean } }
-  | { type: 'deleteTag'; payload: { name: string } }
+  | { type: 'deleteTag'; payload: { name: string; deleteRemote?: boolean } }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
   | { type: 'revealCommitInGraph'; payload: { hash: string } }
   | { type: 'bisectStart'; payload: { bad?: string; good?: string } }

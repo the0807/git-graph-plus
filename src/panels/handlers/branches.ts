@@ -302,6 +302,15 @@ export const branchesHandlers = {
 
   deleteTag: async (ctx, message) => {
     await ctx.gitService.deleteTag(message.payload.name);
+    // After the local delete, and only when it worked; non-fatal as for a
+    // branch: the local tag is already gone.
+    if (message.payload.deleteRemote) {
+      try {
+        await ctx.gitService.deleteTagFromAllRemotes(message.payload.name);
+      } catch (err) {
+        ctx.post({ type: 'error', payload: { message: t('deleteRemoteTagAfterDeleteFailed', message.payload.name, errorMessageOf(err)) } });
+      }
+    }
     ctx.postOperationComplete('deleteTag');
     void vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
     await ctx.refreshAll();

@@ -26,6 +26,28 @@ describe('branches handlers', () => {
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
   });
 
+  it('deleteTag with deleteRemote deletes from the remotes only after the local delete', async () => {
+    const order: string[] = [];
+    gitReturns('deleteTag').mockImplementationOnce(async () => { order.push('local'); });
+    gitReturns('deleteTagFromAllRemotes').mockImplementationOnce(async () => { order.push('remote'); });
+    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: true } });
+    expect(order).toEqual(['local', 'remote']);
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('deleteTag leaves the remotes alone when the local delete fails', async () => {
+    (h.gitProxy as Record<string, Mock>).deleteTag.mockRejectedValueOnce(new Error('no such tag'));
+    await expect(send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: true } })).rejects.toThrow('no such tag');
+    expect((h.gitProxy as Record<string, Mock>).deleteTagFromAllRemotes).not.toHaveBeenCalled();
+  });
+
+  it('deleteTag still completes when only the remote delete fails, and reports it', async () => {
+    (h.gitProxy as Record<string, Mock>).deleteTagFromAllRemotes.mockRejectedValueOnce(new Error('denied'));
+    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: true } });
+    expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('deleteTag');
+  });
+
   it('getCommitRange answers the request, with an empty list when git fails', async () => {
     const range = { kind: 'between', from: 'HEAD', to: 'topic' } as const;
     gitReturns('commitRange', { commits: [], total: 4 });

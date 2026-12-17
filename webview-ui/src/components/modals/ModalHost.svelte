@@ -88,7 +88,7 @@
     tagName={modalStore.deleteTag.name}
     hasRemote={branchStore.remotes.length > 0}
     onClose={() => { modalStore.closeDeleteTag(); }}
-    onDelete={(deleteRemote) => { const name = modalStore.deleteTag.name; modalStore.closeDeleteTag(); vscode.postMessage({ type: 'deleteTag', payload: { name } }); if (deleteRemote) vscode.postMessage({ type: 'deleteRemoteTag', payload: { name } }); }}
+    onDelete={(deleteRemote) => { const name = modalStore.deleteTag.name; modalStore.closeDeleteTag(); vscode.postMessage({ type: 'deleteTag', payload: { name, deleteRemote } }); }}
   />
 {/if}
 
