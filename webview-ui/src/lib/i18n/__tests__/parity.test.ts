@@ -50,7 +50,7 @@ describe('i18n key parity', () => {
   const sameAsEnAllowed: Record<'ko' | 'zh', readonly I18nKey[]> = {
     ko: [
       'toolbar.history', 'toolbar.log', 'toolbar.pullDesc', 'toolbar.detachedHead',
-      'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'push.new', 'push.upstreamTag',
+      'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'pushTag.push', 'push.new', 'push.upstreamTag',
       'sidebar.checkout', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
       'rebase.title', 'rebase.rootBase', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',
       'squash.squash', 'details.commit', 'details.committer', 'details.sha', 'details.viewMarkdown',

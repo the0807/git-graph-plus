@@ -84,7 +84,6 @@
   "reloadForNewFolder": "Git Graph+: Reload window to activate the extension for the newly opened folder?",
   "reload": "Reload",
   "copiedToClipboard": "Copied to clipboard",
-  "allTagsPushed": "Pushed all tags",
   "worktreesPruned": "Pruned stale worktrees",
   "commitNotFound": "Commit not found: {0}",
   "backgroundTaskFailed": "Some information could not be loaded, so the view may be incomplete. Details are in the Git Graph+ output.",

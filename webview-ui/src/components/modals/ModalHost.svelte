@@ -207,7 +207,12 @@
     remotes={branchStore.remotes}
     initialRemote={modalStore.pushTag.remote}
     onClose={() => { modalStore.closePushTag(); }}
-    onPush={(remote) => { const name = modalStore.pushTag.tagName; modalStore.closePushTag(); vscode.postMessage({ type: 'pushTag', payload: { name, remote } }); }}
+    onPush={(remote) => {
+      const name = modalStore.pushTag.tagName;
+      modalStore.closePushTag();
+      if (name === null) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
+      else vscode.postMessage({ type: 'pushTag', payload: { name, remote } });
+    }}
   />
 {/if}
 

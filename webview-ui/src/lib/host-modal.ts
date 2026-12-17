@@ -20,6 +20,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'checkoutRemote': modalStore.openCheckoutRemote(payload.remoteName, payload.localName); break;
     case 'deleteRemoteTag': modalStore.openDeleteRemoteTag(payload.tagName); break;
     case 'pushTag': modalStore.openPushTag(payload.tagName, branchStore.remotes[0]?.name ?? 'origin'); break;
+    case 'pushAllTags': modalStore.openPushTag(null, branchStore.remotes[0]?.name ?? 'origin'); break;
     // The details come from the extension, which opens the modal when they land.
     case 'tagDetails': getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: payload.tagName } }); break;
     case 'deleteRemoteBranch': modalStore.openDeleteRemoteBranch(payload.remote, payload.name); break;

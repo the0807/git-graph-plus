@@ -230,6 +230,7 @@ export type ShowModalPayload =
   | { modal: 'checkoutRemote'; remoteName: string; localName: string }
   | { modal: 'deleteRemoteTag'; tagName: string }
   | { modal: 'pushTag'; tagName: string }
+  | { modal: 'pushAllTags' }
   | { modal: 'tagDetails'; tagName: string }
   | { modal: 'removeWorktree'; path: string; branch: string }
   | { modal: 'deleteRemoteBranch'; remote: string; name: string }

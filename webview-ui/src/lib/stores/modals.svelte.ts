@@ -151,9 +151,10 @@ class ModalStore {
   closeFlowFinish() { this.flowFinish = { show: false, flowType: 'feature', branchName: '' }; }
 
   // ── Push Tag ──
-  pushTag = $state({ show: false, tagName: '', remote: 'origin' });
-  openPushTag(tagName: string, remote = 'origin') { this.pushTag = { show: true, tagName, remote }; }
-  closePushTag() { this.pushTag = { show: false, tagName: '', remote: 'origin' }; }
+  /** `tagName` null pushes every tag. */
+  pushTag = $state<{ show: boolean; tagName: string | null; remote: string }>({ show: false, tagName: null, remote: 'origin' });
+  openPushTag(tagName: string | null, remote = 'origin') { this.pushTag = { show: true, tagName, remote }; }
+  closePushTag() { this.pushTag = { show: false, tagName: null, remote: 'origin' }; }
 
   // ── Graph (commit row) modals ──
   // `base: null` = from the root commit (#129).

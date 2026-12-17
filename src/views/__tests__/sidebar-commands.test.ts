@@ -58,7 +58,6 @@ const git = {
   stashApply: vi.fn(async () => {}),
   removeRemote: vi.fn(async () => {}),
   searchByHash: vi.fn(async (): Promise<{ hash: string } | null> => null),
-  pushAllTags: vi.fn(async () => {}),
   worktreePrune: vi.fn(async () => {}),
 };
 const refreshSidebar = vi.fn();
@@ -145,6 +144,7 @@ describe('sidebar commands that open a modal', () => {
     ['gitGraphPlus.mergeBranch', { branch: { name: 'dev' } }, { modal: 'mergeBranch', branchName: 'dev' }],
     ['gitGraphPlus.mergeBranch', { tag: { name: 'v1' } }, { modal: 'mergeBranch', branchName: 'v1' }],
     ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, { modal: 'pushTag', tagName: 'v1' }],
+    ['gitGraphPlus.pushAllTags', undefined, { modal: 'pushAllTags' }],
     ['gitGraphPlus.showTagDetails', { tag: { name: 'v1' } }, { modal: 'tagDetails', tagName: 'v1' }],
     ['gitGraphPlus.mergeBranch', { branch: remoteBranch }, { modal: 'mergeBranch', branchName: 'origin/feat/x' }],
     ['gitGraphPlus.setUpstream', { branch: { name: 'dev', upstream: 'origin/dev' } },
@@ -205,7 +205,6 @@ describe('sidebar commands that run git directly', () => {
   });
 
   it.each([
-    ['gitGraphPlus.pushAllTags', undefined, () => expect(git.pushAllTags).toHaveBeenCalled(), 'Pushed all tags'],
     ['gitGraphPlus.pruneWorktrees', undefined, () => expect(git.worktreePrune).toHaveBeenCalled(), 'Pruned stale worktrees'],
   ])('%s runs git, refreshes the graph and confirms', async (id, arg, ran, message) => {
     const postRefresh = vi.fn(async () => {});

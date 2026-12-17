@@ -42,6 +42,12 @@ describe('openHostModal for a sidebar tag', () => {
     expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
   });
 
+  it('opens push all tags as the push tag modal without a tag', () => {
+    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [{ name: 'upstream', fetchUrl: '', pushUrl: '' }], stashes: [], worktrees: [] });
+    openHostModal({ modal: 'pushAllTags' });
+    expect(modalStore.pushTag).toMatchObject({ show: true, tagName: null, remote: 'upstream' });
+  });
+
   it('asks the extension for the tag details, which open the modal', () => {
     globalThis.__postedMessages = [];
     openHostModal({ modal: 'tagDetails', tagName: 'v1' });

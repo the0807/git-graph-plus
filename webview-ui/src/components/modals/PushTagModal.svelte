@@ -6,7 +6,8 @@
   import { tooltip } from '../../lib/actions/tooltip';
 
   interface Props {
-    tagName: string;
+    /** Null pushes every tag. */
+    tagName: string | null;
     remotes: Array<{ name: string }>;
     initialRemote: string;
     onClose: () => void;
@@ -17,10 +18,14 @@
   let selectedRemote = $state(untrack(() => initialRemote));
 </script>
 
-<Modal title={t('pushTag.title')} {onClose}>
-  <p class="modal-desc">{t('pushTag.desc')}</p>
+<Modal title={tagName === null ? t('pushTag.allTitle') : t('pushTag.title')} {onClose}>
+  <p class="modal-desc">{tagName === null ? t('pushTag.allDesc') : t('pushTag.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={tagName} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
+    {#if tagName === null}
+      <span class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{t('pushTag.allTags')}</span></span>
+    {:else}
+      <span use:tooltip={tagName} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
+    {/if}
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     {#if remotes.length > 1}
       <i class="codicon codicon-cloud" style="color: var(--text-secondary);"></i>

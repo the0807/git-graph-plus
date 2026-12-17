@@ -171,7 +171,8 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       if (tagName) await copyToClipboard(tagName);
     }),
     vscode.commands.registerCommand('gitGraphPlus.pushAllTags', () => {
-      void runSidebarOp(() => git().pushAllTags(), t('allTagsPushed'));
+      // Through the graph's modal, which lets the user pick the remote.
+      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'pushAllTags' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteRemoteTag', (tagItem: TagArg) => {
       const tagName = tagItem?.tag?.name;

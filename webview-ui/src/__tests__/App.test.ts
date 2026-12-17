@@ -1251,6 +1251,19 @@ describe('App — modal action callbacks (exhaustive)', () => {
     )).toBe(true);
   });
 
+  it('PushTagModal without a tag posts pushAllTags to the chosen remote', async () => {
+    commonBranchState();
+    render(App);
+    modalStore.openPushTag(null, 'origin');
+    await waitFor(() => document.querySelector('.modal button.primary'));
+    expect(document.querySelector('.modal')!.textContent).toContain('All tags');
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    const posted = globalThis.__postedMessages.map(m => m.data as { type?: string });
+    expect(posted).toContainEqual({ type: 'pushAllTags', payload: { remote: 'origin' } });
+    expect(posted.some(m => m.type === 'pushTag')).toBe(false);
+  });
+
   it('FlowInitModal — onInit posts flowInit', async () => {
     render(App);
     modalStore.openFlowInit();
