@@ -616,7 +616,7 @@
     } else {
       const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && !isRemoteHead(r));
       if (remoteRef) {
-        checkoutRemoteBranch(`${remoteRef.remote}/${remoteRef.name}`, remoteRef.name);
+        checkoutRemoteBranch(refLabel(remoteRef), remoteRef.name);
       } else {
         checkoutDetached(commit.hash);
       }

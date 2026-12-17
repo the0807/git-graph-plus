@@ -1,3 +1,4 @@
+import { remoteBranchName } from './ref-badge';
 import type { MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Commit } from './types';
 import { t } from './i18n/index.svelte';
@@ -109,7 +110,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
       const localRef  = commit.refs.find(r => r.type === 'head' || r.type === 'branch');
       const remoteRef = commit.refs.find(r => r.type === 'remote-branch');
       const tagRef    = commit.refs.find(r => r.type === 'tag');
-      const mergeRef  = localRef?.name ?? (remoteRef ? `${remoteRef.remote}/${remoteRef.name}` : undefined) ?? tagRef?.name ?? commit.hash;
+      const mergeRef  = localRef?.name ?? (remoteRef ? remoteBranchName(remoteRef) : undefined) ?? tagRef?.name ?? commit.hash;
       if (mergeRef !== currentBranch) {
         branchOps.push({ label: t('graph.mergeInto', { branch: currentBranch }), action: () => { modalStore.openMerge(mergeRef, branchStore.currentBranchLabel); } });
       }

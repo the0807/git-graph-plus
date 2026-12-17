@@ -1,3 +1,4 @@
+import { remoteBranchName } from './ref-badge';
 import type { Commit } from './types';
 
 /** One commit's searchable text, lowercased once per loaded log. */
@@ -23,7 +24,7 @@ export function buildSearchHaystacks(commits: readonly Commit[]): SearchHaystack
       commit.abbreviatedHash,
       ...commit.refs
         .filter(r => r.type === 'branch' || r.type === 'remote-branch' || r.type === 'tag')
-        .flatMap(r => r.type === 'remote-branch' && r.remote ? [r.name, `${r.remote}/${r.name}`] : [r.name]),
+        .flatMap(r => r.type === 'remote-branch' && r.remote ? [r.name, remoteBranchName(r)] : [r.name]),
       ...(commit.refs.some(r => r.type === 'head') ? ['HEAD'] : []),
     ].join(' ').toLowerCase(),
   }));

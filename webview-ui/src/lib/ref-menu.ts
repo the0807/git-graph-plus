@@ -1,3 +1,4 @@
+import { remoteBranchName } from './ref-badge';
 import type { MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Commit, Ref, RemoteBranchRef } from './types';
 import { MENU_SEPARATOR, joinMenuGroups } from './menu';
@@ -81,7 +82,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
 }
 
 function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuItem {
-  const fullName = `${ref.remote}/${ref.name}`;
+  const fullName = remoteBranchName(ref);
   return {
     label: fullName,
     icon: 'cloud',

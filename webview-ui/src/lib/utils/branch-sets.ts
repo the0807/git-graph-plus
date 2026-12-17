@@ -1,3 +1,4 @@
+import { remoteBranchName } from '../ref-badge';
 import type { BranchInfo, Commit } from '../types';
 
 /** Which drawn commits belong to the current branch and how they relate to its upstream. */
@@ -57,7 +58,7 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
     // Compare whole names: splitting the upstream at its first '/' would
     // misread a remote whose name contains one (`my/fork/main`).
     const upstream = current.upstream;
-    const remoteTip = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && `${r.remote}/${r.name}` === upstream));
+    const remoteTip = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && remoteBranchName(r) === upstream));
     if (remoteTip) {
       if (current.ahead > 0) {
         const upstreamReachable = reachable(remoteTip.hash, commits, hashIndex);

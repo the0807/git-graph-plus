@@ -38,7 +38,7 @@
   import { dirtyPayload } from '../../lib/utils/dirty-payload';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import type { FlowConfig, OperationType, RemoteBranchRef } from '../../lib/types';
-  import { isRemoteHead } from '../../lib/ref-badge';
+  import { isRemoteHead, remoteBranchName } from '../../lib/ref-badge';
   import InteractiveRebase from '../rebase/InteractiveRebase.svelte';
   import RebaseTargetModal from './RebaseTargetModal.svelte';
   import ResetModal from './ResetModal.svelte';
@@ -536,7 +536,7 @@
     {linkedRemoteBranches}
     currentBranch={branchStore.currentBranch?.name}
     onCheckout={(ref, dirty) => {
-      const remote = linkedRemoteBranches.find(rb => `${rb.remote}/${rb.name}` === ref);
+      const remote = linkedRemoteBranches.find(rb => remoteBranchName(rb) === ref);
       // The commit itself: the modal already asked about local changes.
       if (ref === m.hash) vscode.postMessage({ type: 'checkout', payload: { ref, pullAfter: false, ...dirty } });
       else if (remote && !linkedBranches.includes(ref)) checkoutRemoteBranch(ref, remote.name, dirty);

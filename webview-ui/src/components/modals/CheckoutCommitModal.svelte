@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { remoteBranchName } from '../../lib/ref-badge';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { tagNameOf } from '../../../../src/git/ref-names';
@@ -46,7 +47,7 @@
       onCheckout(selectedBranch, payload);
     } else if (linkedRemoteBranches.length > 0) {
       const rb = linkedRemoteBranches[0];
-      onCheckout(`${rb.remote}/${rb.name}`, payload);
+      onCheckout(remoteBranchName(rb), payload);
     } else {
       onCheckout(hash, payload);
     }
@@ -88,7 +89,7 @@
   {:else if linkedRemoteBranches.length > 0}
     <div class="modal-context-card">
       {#each linkedRemoteBranches as rb}
-        <span use:tooltip={`${rb.remote}/${rb.name}`} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{rb.remote}/{rb.name}</span></span>
+        <span use:tooltip={remoteBranchName(rb)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remoteBranchName(rb)}</span></span>
       {/each}
     </div>
   {:else}
