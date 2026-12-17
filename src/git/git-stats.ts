@@ -28,7 +28,7 @@ export function binCommitTime(iso: string): { weekday: number; hour: number } | 
 
 /**
  * Group `git log --format=%aN%x00%aE%x00%aI` lines by author (most commits
- * first, as `git shortlog -sne` orders them) and by weekday/hour.
+ * first, in the order `git shortlog -sne` uses) and by weekday/hour.
  */
 export function aggregateStats(raw: string): RepoStats {
   const authors = new Map<string, AuthorStat>();
