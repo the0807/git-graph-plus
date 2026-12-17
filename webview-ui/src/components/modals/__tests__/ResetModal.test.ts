@@ -47,7 +47,7 @@ describe('ResetModal', () => {
     const { container } = render(ResetModal, { ...baseProps, onConfirm });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
     const opts = container.querySelectorAll<HTMLButtonElement>('.color-select-option');
-    const hardOpt = Array.from(opts).find(o => o.querySelector('.flag-badge')?.textContent === '--hard')!;
+    const hardOpt = Array.from(opts).find(o => o.querySelector('.modal-flag-badge')?.textContent === '--hard')!;
     await fireEvent.click(hardOpt);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onConfirm).toHaveBeenCalledWith('hard');

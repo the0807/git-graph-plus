@@ -103,7 +103,7 @@
         {#if showDot}<span class="dot" style="background: transparent"></span>{/if}
         {#if opt.icon}<i class="codicon {opt.icon} option-icon"></i>{/if}
         <span>{opt.label}</span>
-        {#if opt.flag}<span class="flag-badge">{opt.flag}</span>{/if}
+        {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
         <i class="codicon codicon-chevron-down chevron"></i>
       </span>
     {/each}
@@ -112,7 +112,7 @@
     {#if showDot}<span class="dot" style="background: {current.color}"></span>{/if}
     {#if current.icon}<i class="codicon {current.icon} option-icon"></i>{/if}
     <span class="label">{current.label}</span>
-    {#if current.flag}<span class="flag-badge">{current.flag}</span>{/if}
+    {#if current.flag}<span class="modal-flag-badge">{current.flag}</span>{/if}
     <i class="codicon codicon-chevron-down chevron"></i>
   </button>
   {#if open}
@@ -126,7 +126,7 @@
           {#if showDot}<span class="dot" style="background: {opt.color}"></span>{/if}
           {#if opt.icon}<i class="codicon {opt.icon} option-icon"></i>{/if}
           <span>{opt.label}</span>
-          {#if opt.flag}<span class="flag-badge">{opt.flag}</span>{/if}
+          {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
           {#if opt.warning}<i class="codicon codicon-warning warning-icon"></i>{/if}
         </button>
       {/each}
@@ -270,15 +270,9 @@
     line-height: 1.3;
   }
 
-  .flag-badge {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
-    padding: 1px 6px;
-    background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
-    border: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.25));
-    border-radius: var(--radius-control);
-    color: var(--text-secondary);
-    flex-shrink: 0;
+  /* The modals' flag badge (Modal.svelte); the row's gap spaces it here. */
+  .color-select :global(.modal-flag-badge) {
+    margin-left: 0;
   }
 
   /* ---- Light theme overrides ---- */
