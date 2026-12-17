@@ -71,7 +71,7 @@
         { value: 'hard',  label: t('reset.hardOption'),  color: 'var(--action-red)', warning: tHtml('reset.hardWarning'), flag: '--hard' },
       ]}
       value={resetMode}
-      onChange={(v) => { resetMode = v as typeof resetMode; }}
+      onChange={(v) => { resetMode = v; }}
     />
   </div>
   {#if lostCommits > 0}

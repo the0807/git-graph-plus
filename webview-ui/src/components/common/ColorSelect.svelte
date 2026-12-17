@@ -1,8 +1,9 @@
-<script lang="ts">
+<script lang="ts" generics="V extends string">
   import { suppressTooltips } from '../../lib/actions/tooltip';
+  import { dismissOutside } from '../../lib/actions/dismiss-outside';
 
   interface Option {
-    value: string;
+    value: V;
     label: string;
     color: string;
     /** Markup, rendered with {@html}: build it with tHtml(). */
@@ -13,8 +14,8 @@
 
   interface Props {
     options: Option[];
-    value: string;
-    onChange: (value: string) => void;
+    value: V;
+    onChange: (value: V) => void;
     showDot?: boolean;
   }
 
@@ -22,6 +23,7 @@
 
   let open = $state(false);
   let btnEl: HTMLButtonElement | undefined = $state();
+  let rootEl: HTMLDivElement | undefined = $state();
   let dropdownStyle = $state('');
 
   // Callers can momentarily pass an empty options array — e.g., a parent
@@ -29,11 +31,14 @@
   // race where the source list is cleared while the dropdown is still
   // unmounting. Fall back to a placeholder so the template can render without
   // crashing on `current.icon` / `current.label`.
-  let current = $derived(
+  let current = $derived<Omit<Option, 'value'>>(
     options.find(o => o.value === value)
       ?? options[0]
-      ?? { value: '', label: '', color: '' }
+      ?? { label: '', color: '' }
   );
+
+  /** The dropdown's height cap (`max-height` below). */
+  const DROPDOWN_MAX_HEIGHT = 240;
 
   function toggle() {
     if (open) {
@@ -41,22 +46,30 @@
       return;
     }
     if (btnEl) {
+      // Below the button, or above it when the space below is short and
+      // there is more above, so the list never runs off the window.
       const rect = btnEl.getBoundingClientRect();
-      dropdownStyle = `position: fixed; top: ${rect.bottom + 2}px; left: ${rect.left}px; width: ${rect.width}px;`;
+      const below = window.innerHeight - rect.bottom;
+      const vertical = below < DROPDOWN_MAX_HEIGHT && rect.top > below
+        ? `bottom: ${window.innerHeight - rect.top + 2}px`
+        : `top: ${rect.bottom + 2}px`;
+      dropdownStyle = `position: fixed; ${vertical}; left: ${rect.left}px; width: ${rect.width}px;`;
     }
     open = true;
   }
 
-  function select(v: string) {
+  function select(v: V) {
     onChange(v);
     open = false;
   }
 
-  function handleClickOutside(e: MouseEvent) {
-    const target = e.target as HTMLElement;
-    if (!target.closest('.color-select')) {
-      open = false;
-    }
+  const close = () => { open = false; };
+
+  // The dropdown is fixed at the button's position: a scroll of the modal
+  // body would leave it behind, so it closes, as the context menu does.
+  function handleScroll(e: Event) {
+    if (rootEl && e.target instanceof Node && rootEl.contains(e.target)) return;
+    open = false;
   }
 
   // Esc closes just the dropdown. Capture phase so it runs before the
@@ -70,32 +83,25 @@
     btnEl?.focus();
   }
 
-  // A click outside the webview (VS Code's editor, sidebar, ...) never
-  // arrives as a click here; the window losing focus closes the dropdown,
-  // like dismissOutside does for the other dropdowns.
-  function handleBlur() {
-    open = false;
-  }
-
   $effect(() => {
     if (open) {
       window.addEventListener('keydown', handleEscape, true);
-      window.addEventListener('click', handleClickOutside, true);
-      window.addEventListener('blur', handleBlur);
+      window.addEventListener('scroll', handleScroll, true);
       // The dropdown (z-index 2100) sits below hover tooltips (z-index 9999);
       // suppress them while it's open so a stray hover can't cover it.
       const releaseTooltips = suppressTooltips();
       return () => {
         window.removeEventListener('keydown', handleEscape, true);
-        window.removeEventListener('click', handleClickOutside, true);
-        window.removeEventListener('blur', handleBlur);
+        window.removeEventListener('scroll', handleScroll, true);
         releaseTooltips();
       };
     }
   });
 </script>
 
-<div class="color-select" class:open>
+<!-- Outside press, wheel or window blur closes it; a press on another
+     ColorSelect is outside this one, so only one is open at a time. -->
+<div class="color-select" class:open bind:this={rootEl} use:dismissOutside={open ? close : null}>
   <!-- Hidden sizer: renders all options to establish max width -->
   <div class="color-select-sizer" aria-hidden="true">
     {#each options as opt}

@@ -81,7 +81,7 @@
         { value: 'squash', label: t('merge.squash'), color: 'var(--action-purple)', warning: tHtml('merge.squashWarning'), flag: '--squash' },
       ]}
       value={mergeMode}
-      onChange={(v) => { mergeMode = v as typeof mergeMode; }}
+      onChange={(v) => { mergeMode = v; }}
     />
   </div>
   {#if showSquashMessage}

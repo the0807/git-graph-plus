@@ -83,9 +83,38 @@ describe('ColorSelect', () => {
     });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
     expect(container.querySelector('.color-select-dropdown')).not.toBeNull();
-    // capture-phase outside click handler.
-    await fireEvent.click(document.body);
+    await fireEvent.mouseDown(document.body);
     expect(container.querySelector('.color-select-dropdown')).toBeNull();
+  });
+
+  it('opening a second ColorSelect closes the first', async () => {
+    const first = render(ColorSelect, { options, value: 'main', onChange: vi.fn() });
+    const second = render(ColorSelect, { options, value: 'main', onChange: vi.fn() });
+    const btn1 = first.container.querySelector<HTMLButtonElement>('.color-select-btn')!;
+    const btn2 = second.container.querySelector<HTMLButtonElement>('.color-select-btn')!;
+    await fireEvent.click(btn1);
+    await fireEvent.mouseDown(btn2);
+    await fireEvent.click(btn2);
+    expect(first.container.querySelector('.color-select-dropdown')).toBeNull();
+    expect(second.container.querySelector('.color-select-dropdown')).not.toBeNull();
+  });
+
+  it('closes when the page around it scrolls, since the dropdown is fixed in place', async () => {
+    const { container } = render(ColorSelect, { options, value: 'main', onChange: vi.fn() });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    await fireEvent.scroll(document.body);
+    expect(container.querySelector('.color-select-dropdown')).toBeNull();
+  });
+
+  it('opens upward when there is no room below the button', async () => {
+    const { container } = render(ColorSelect, { options, value: 'main', onChange: vi.fn() });
+    const btn = container.querySelector<HTMLButtonElement>('.color-select-btn')!;
+    const height = window.innerHeight;
+    btn.getBoundingClientRect = () => ({ x: 10, y: height - 30, top: height - 30, bottom: height - 10, left: 10, right: 110, width: 100, height: 20, toJSON() {} });
+    await fireEvent.click(btn);
+    const style = container.querySelector<HTMLElement>('.color-select-dropdown')!.getAttribute('style')!;
+    expect(style).toContain('bottom:');
+    expect(style).not.toContain('top:');
   });
 
   it('closes the open dropdown when the window loses focus', async () => {
