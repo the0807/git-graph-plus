@@ -19,6 +19,7 @@ const H = vi.hoisted(() => {
     worktreeList: vi.fn(async () => []),
     bisectStatus: vi.fn(async () => null as string | null),
     merge: vi.fn(async () => {}),
+    rebase: vi.fn(async () => {}),
     deleteBranch: vi.fn(async () => {}),
     fastForwardRef: vi.fn(async () => {}),
     stashPop: vi.fn(async () => {}),
@@ -825,6 +826,22 @@ describe('MainPanel error handling', () => {
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('workbench.view.scm');
   });
 
+  it('scrolls the graph to HEAD when a rebase stops at a conflict, not a merge', async () => {
+    const stopped = (op: string) => new GitError('', 1, [op], 'CONFLICT (content): Merge conflict in a.ts\n');
+    const revealHead = () => (postedOfType('fullRefresh').at(-1)!.payload as { revealHead?: boolean }).revealHead;
+    H.git.getConflictFiles.mockResolvedValue(['a.ts']);
+
+    H.git.rebase.mockRejectedValue(stopped('rebase'));
+    H.git.getOperationState.mockResolvedValue({ type: 'rebase' });
+    await dispatch({ type: 'rebase', payload: { onto: 'main' } });
+    expect(revealHead()).toBe(true);
+
+    H.git.merge.mockRejectedValue(stopped('merge'));
+    H.git.getOperationState.mockResolvedValue({ type: 'merge' });
+    await dispatch({ type: 'merge', payload: { branch: 'x' } });
+    expect(revealHead()).toBeUndefined();
+  });
+
   it('still shows a failure that an unresolved conflict did not cause', async () => {
     const vscode = await import('vscode');
     H.git.checkout.mockRejectedValue(new GitError('error: you need to resolve your current index first\na.ts: needs merge\n', 1, ['checkout']));
@@ -1024,6 +1041,23 @@ describe('MainPanel orchestration logic', () => {
     expect(postedOfType('fullRefresh')).toHaveLength(0);
     // The superseded refresh still delivers its (fresh) ref data.
     expect(postedOfType('branchData').length).toBeGreaterThan(0);
+  });
+
+  it('a refresh asked to reveal HEAD while another runs passes the request on to the queued one', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    let resolveFirst!: (v: unknown) => void;
+    H.git.log
+      .mockImplementationOnce(() => new Promise(r => { resolveFirst = r as (v: unknown) => void; }))
+      .mockResolvedValue([commit('aaaaaaa1')] as never);
+    const panel = MainPanel.currentPanel as unknown as { refreshAll(scope?: string, options?: { revealHead?: boolean }): Promise<void> };
+    const first = panel.refreshAll();
+    await panel.refreshAll('full', { revealHead: true }); // queued behind the first
+    resolveFirst([commit('aaaaaaa1')]);
+    await first;
+    await vi.waitFor(() => expect(postedOfType('fullRefresh')).toHaveLength(2));
+    const [ran, queued] = postedOfType('fullRefresh').map(m => (m.payload as { revealHead?: boolean }).revealHead);
+    expect(ran).toBeUndefined();
+    expect(queued).toBe(true);
   });
 
   it('refreshAll applies the saved filter before the first getLog so it does not flash the full unfiltered graph', async () => {

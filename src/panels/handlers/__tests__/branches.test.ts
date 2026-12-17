@@ -118,3 +118,11 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.checkout).toHaveBeenCalledWith('main', { force: true });
   });
 });
+
+describe('reset', () => {
+  it('refreshes with revealHead, so the graph scrolls to where HEAD moved', async () => {
+    await send({ type: 'reset', payload: { ref: 'abc1234', mode: 'hard' } });
+    expect(h.git.reset).toHaveBeenCalledWith('abc1234', 'hard');
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { revealHead: true });
+  });
+});

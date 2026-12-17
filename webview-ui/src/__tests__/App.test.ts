@@ -1975,3 +1975,60 @@ describe('App — setTreeSettings', () => {
     uiStore.treeIndentGuides = 'onHover';
   });
 });
+
+// A rebase or reset asks the refresh to reveal HEAD (revealHead on fullRefresh).
+describe('App — following HEAD after a rebase or reset', () => {
+  function row(hash: string, head = false) {
+    return {
+      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [],
+      refs: head ? [{ type: 'head', name: 'main' }] : [],
+      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
+    };
+  }
+  const branchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
+  function refresh(commits: unknown[], revealHead?: boolean) {
+    postMsg('fullRefresh', {
+      logData: { commits, hasMore: false, currentLimit: 50 },
+      branchData,
+      ...(revealHead ? { revealHead } : {}),
+    });
+  }
+
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('moves a selection the rebase rewrote away to the new HEAD and scrolls to it', async () => {
+    render(App);
+    refresh([row('old00001', true)]);
+    await waitFor(() => expect(commitStore.headHash).toBe('old00001'));
+    uiStore.selectCommit('old00001');
+
+    refresh([row('new00001', true)], true);
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('new00001'));
+    expect(uiStore.revealRequest?.hash).toBe('new00001');
+  });
+
+  it('keeps a selection still in the graph and only scrolls to HEAD', async () => {
+    render(App);
+    refresh([row('head0001', true), row('base0001')]);
+    await waitFor(() => expect(commitStore.headHash).toBe('head0001'));
+    uiStore.selectCommit('base0001');
+    const reveal = uiStore.revealRequest;
+    const ensureVisible = vi.spyOn(commitStore, 'ensureVisible');
+
+    refresh([row('new00001', true), row('base0001')], true);
+    await waitFor(() => expect(ensureVisible).toHaveBeenCalledWith('new00001', expect.any(Function)));
+    expect(uiStore.selectedCommitHash).toBe('base0001');
+    expect(uiStore.revealRequest).toBe(reveal);
+  });
+
+  it('leaves the view alone on a refresh that did not ask for it', async () => {
+    render(App);
+    refresh([row('head0001', true)]);
+    await waitFor(() => expect(commitStore.headHash).toBe('head0001'));
+    const ensureVisible = vi.spyOn(commitStore, 'ensureVisible');
+
+    refresh([row('new00001', true)]);
+    await waitFor(() => expect(commitStore.headHash).toBe('new00001'));
+    expect(ensureVisible).not.toHaveBeenCalled();
+  });
+});

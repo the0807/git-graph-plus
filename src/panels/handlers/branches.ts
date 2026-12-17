@@ -228,7 +228,7 @@ export const branchesHandlers = {
     await ctx.gitService.reset(message.payload.ref, message.payload.mode);
     ctx.postOperationComplete('reset');
     void vscode.window.showInformationMessage(t('resetComplete', await ctx.abbrev(message.payload.ref)));
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: true });
   },
 
   cherryPick: async (ctx, message) => {

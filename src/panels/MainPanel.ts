@@ -700,7 +700,8 @@ export class MainPanel {
       }
       // Focus the Source Control sidebar so the user can resolve conflicts
       runInBackground(Promise.resolve(vscode.commands.executeCommand('workbench.view.scm')), 'focusing Source Control');
-      await this.refreshAll();
+      // A rebase stops with HEAD on the commit it was applying: show it.
+      await this.refreshAll('full', { revealHead: opState.type === 'rebase' });
     } else {
       this.post({
         type: 'error',
@@ -714,6 +715,8 @@ export class MainPanel {
   // Scope of a refresh coalesced while another was in flight. 'full' wins over
   // 'status' so a branch/ref change never gets downgraded to a log-only update.
   private queuedScope: 'full' | 'status' = 'status';
+  // A coalesced refresh still owes the graph a scroll to HEAD.
+  private queuedRevealHead = false;
 
   restoreGraphState(): void {
     if (this.graphStateRestored) return;
@@ -772,10 +775,11 @@ export class MainPanel {
    *   (for the uncommitted summary row) — skipping four git spawns and the
    *   sidebar refresh — and sends a logData message that leaves branchData as-is.
    */
-  async refreshAll(scope: 'full' | 'status' = 'full', options: { fromWatcher?: boolean } = {}): Promise<void> {
+  async refreshAll(scope: 'full' | 'status' = 'full', options: { fromWatcher?: boolean; revealHead?: boolean } = {}): Promise<void> {
     if (this.refreshing) {
       this.refreshQueued = true;
       if (scope === 'full') this.queuedScope = 'full';
+      if (options.revealHead) this.queuedRevealHead = true;
       return;
     }
     this.refreshing = true;
@@ -869,6 +873,7 @@ export class MainPanel {
             payload: {
               logData: buildLogData(allFetched, branchData.branches, filter),
               branchData,
+              ...(options.revealHead ? { revealHead: true } : {}),
             },
           });
         } else {
@@ -890,10 +895,12 @@ export class MainPanel {
       if (this.refreshQueued) {
         this.refreshQueued = false;
         const next = this.queuedScope;
+        const revealHead = this.queuedRevealHead;
         this.queuedScope = 'status';
+        this.queuedRevealHead = false;
         // Whatever asked for it, a queued pass absorbs nothing: an operation's
         // refresh already ran, and dropping changes here could lose a real one.
-        runInBackground(this.refreshAll(next, { fromWatcher: true }), 'refresh');
+        runInBackground(this.refreshAll(next, { fromWatcher: true, revealHead }), 'refresh');
       }
     }
   }

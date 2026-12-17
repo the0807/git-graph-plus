@@ -37,7 +37,7 @@ export const rebaseHandlers = {
     ctx.postOperationComplete('rebase');
     const onto = await ctx.abbrev(message.payload.onto);
     announceWithPush(pushOutcome, { done: t('rebased', onto), pushed: t('rebasedAndPushed', onto) });
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: true });
   },
 
   dragRebase: async (ctx, message) => {
@@ -54,7 +54,7 @@ export const rebaseHandlers = {
     void vscode.window.showInformationMessage(
       t('rebasedBranchOnto', message.payload.source, message.payload.target),
     );
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: true });
   },
 
   dragMerge: async (ctx, message) => {
@@ -82,13 +82,13 @@ export const rebaseHandlers = {
   continueRebase: async (ctx) => {
     await ctx.gitService.continueRebase();
     ctx.postOperationComplete('continueRebase');
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: true });
   },
 
   skipRebase: async (ctx) => {
     await ctx.gitService.skipRebase();
     ctx.postOperationComplete('skipRebase');
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: true });
   },
 
   interactiveRebase: async (ctx, message) => {
@@ -102,7 +102,7 @@ export const rebaseHandlers = {
     } else {
       void vscode.window.showInformationMessage(t('interactiveRebaseComplete'));
     }
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: true });
   },
 
   runClassicRebase: (ctx, message) => {
@@ -170,6 +170,8 @@ export const rebaseHandlers = {
   },
 
   continueOperation: async (ctx) => {
+    // Read before continuing: a rebase that finishes leaves no state behind.
+    const continuingRebase = (await ctx.gitService.getOperationState()).type === 'rebase';
     await ctx.gitService.continueOperation();
     // A step can succeed without finishing the operation: `rebase --continue`
     // stops at the next `edit` commit with exit 0. Report what git actually
@@ -182,7 +184,7 @@ export const rebaseHandlers = {
     } else {
       ctx.postOperationComplete('continue');
     }
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { revealHead: continuingRebase });
   },
 
   abortOperation: async (ctx) => {

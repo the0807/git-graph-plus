@@ -51,3 +51,28 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.merge).toHaveBeenCalledWith('topic', { noFf: true });
   });
 });
+
+// An operation that moves HEAD asks the refresh to scroll the graph to it.
+describe('revealing HEAD after a rebase', () => {
+  const REVEAL = ['full', { revealHead: true }];
+
+  it('rebase, drag rebase, interactive rebase, continue and skip refresh with revealHead', async () => {
+    gitReturns('branches', [{ name: 'topic', current: true, ahead: 0, behind: 0, hash: 'h' }]);
+    await send({ type: 'rebase', payload: { onto: 'main' } });
+    await send({ type: 'dragRebase', payload: { source: 'topic', target: 'main' } });
+    await send({ type: 'interactiveRebase', payload: { base: 'abc', todos: [] } });
+    await send({ type: 'continueRebase' });
+    await send({ type: 'skipRebase' });
+    expect(h.ctxMocks.refreshAll.mock.calls).toEqual([REVEAL, REVEAL, REVEAL, REVEAL, REVEAL]);
+  });
+
+  it('continueOperation reveals HEAD only when the operation it continues is a rebase', async () => {
+    gitReturns('getOperationState', { type: 'rebase' }, { type: null }, { type: 'cherry-pick' }, { type: null });
+    await send({ type: 'continueOperation' });
+    await send({ type: 'continueOperation' });
+    expect(h.ctxMocks.refreshAll.mock.calls).toEqual([
+      ['full', { revealHead: true }],
+      ['full', { revealHead: false }],
+    ]);
+  });
+});
