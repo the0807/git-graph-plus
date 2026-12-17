@@ -31,30 +31,29 @@
   );
 
   const remoteOptions = $derived(remoteNames.map(r => ({ value: r, label: r, color: '' })));
-  const branchOptions = $derived(
-    remoteBranchesForRemote.map(b => ({ value: b, label: `${selectedRemote}/${b}`, color: '' }))
+
+  // The name a new remote branch gets: the current upstream's (gone from the
+  // remote), else the branch's own. A different name is a push, not this modal.
+  // svelte-ignore state_referenced_locally
+  const newBranchName = parsed.branch || branchName;
+  const newBranchOffered = $derived(!!newBranchName && !remoteBranchesForRemote.includes(newBranchName));
+  const branchOptions = $derived([
+    ...(newBranchOffered
+      ? [{ value: newBranchName, label: t('setUpstream.newBranch', { target: `${selectedRemote}/${newBranchName}` }), color: '' }]
+      : []),
+    ...remoteBranchesForRemote.map(b => ({ value: b, label: `${selectedRemote}/${b}`, color: '' })),
+  ]);
+
+  let chosenBranch = $state(newBranchName);
+  // A choice the newly picked remote lacks falls back to the first option.
+  const activeBranch = $derived(
+    branchOptions.some(o => o.value === chosenBranch) ? chosenBranch : (branchOptions[0]?.value ?? '')
   );
-
-  const hasBranchOptions = $derived(remoteBranchesForRemote.length > 0);
-
-  // svelte-ignore state_referenced_locally
-  let dropdownBranch = $state(parsed.branch || branchName);
-  // svelte-ignore state_referenced_locally
-  let textBranch = $state(parsed.branch || branchName);
-  // No upstream yet: it is being created, so start with the text input.
-  // svelte-ignore state_referenced_locally
-  let manualInput = $state(!currentUpstream);
-
-  const useDropdown = $derived(hasBranchOptions && !manualInput);
-  const activeBranch = $derived(manualInput ? textBranch : dropdownBranch);
-
-  const remoteBranchExists = $derived(
-    useDropdown || remoteBranchesForRemote.includes(activeBranch.trim())
-  );
+  const remoteBranchExists = $derived(remoteBranchesForRemote.includes(activeBranch));
 
   function handleSubmit() {
-    if (selectedRemote && activeBranch.trim()) {
-      onSet(selectedRemote, activeBranch.trim(), !remoteBranchExists);
+    if (selectedRemote && activeBranch) {
+      onSet(selectedRemote, activeBranch, !remoteBranchExists);
     }
   }
 </script>
@@ -80,32 +79,16 @@
   {/if}
 
   <div class="modal-form-group">
-    <div class="modal-field-label-row">
-      <span class="modal-field-label">{t('setUpstream.remoteBranch')}</span>
-      {#if hasBranchOptions}
-        <button class="toggle-btn" onclick={() => { manualInput = !manualInput; }}>
-          <i class="codicon {manualInput ? 'codicon-list-unordered' : 'codicon-edit'}"></i>
-          <span>{manualInput ? t('setUpstream.selectFromList') : t('setUpstream.typeManually')}</span>
-        </button>
-      {/if}
-    </div>
-    {#if useDropdown}
-      <ColorSelect
-        options={branchOptions}
-        value={dropdownBranch}
-        onChange={(v) => { dropdownBranch = v; }}
-        showDot={false}
-      />
-    {:else}
-      <input
-        class="modal-input"
-        type="text"
-        bind:value={textBranch}
-      />
-    {/if}
+    <div class="modal-field-label">{t('setUpstream.remoteBranch')}</div>
+    <ColorSelect
+      options={branchOptions}
+      value={activeBranch}
+      onChange={(v) => { chosenBranch = v; }}
+      showDot={false}
+    />
   </div>
 
-  {#if activeBranch.trim() && !remoteBranchExists}
+  {#if activeBranch && !remoteBranchExists}
     <p class="notice">
       <i class="codicon codicon-info"></i>
       {t('setUpstream.willCreate.pre')}<code class="cmd">git push -u</code>{t('setUpstream.willCreate.post')}
@@ -114,47 +97,11 @@
 
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!activeBranch.trim()}>{t('setUpstream.set')}</button>
+    <button class="primary" onclick={handleSubmit} disabled={!activeBranch}>{t('setUpstream.set')}</button>
   </div>
 </Modal>
 
 <style>
-  .modal-field-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 3px;
-  }
-
-  .modal-field-label-row .modal-field-label {
-    margin-bottom: 0;
-  }
-
-  .toggle-btn {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    background: none;
-    border: none;
-    padding: 0;
-    font-size: 11px;
-    color: var(--text-secondary);
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  .toggle-btn:hover {
-    color: var(--text-primary);
-  }
-
-  .toggle-btn:hover span {
-    text-decoration: underline;
-  }
-
-  .toggle-btn .codicon {
-    font-size: 11px;
-  }
-
   .notice {
     display: flex;
     align-items: center;

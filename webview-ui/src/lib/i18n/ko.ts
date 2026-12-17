@@ -670,8 +670,7 @@ export const ko: Record<I18nKey, string> = {
   'setUpstream.set': '업스트림 설정',
   'setUpstream.willCreate.pre': '리모트 브랜치가 존재하지 않습니다. ',
   'setUpstream.willCreate.post': '를 실행하여 새로 생성합니다.',
-  'setUpstream.typeManually': '직접 입력',
-  'setUpstream.selectFromList': '목록에서 선택',
+  'setUpstream.newBranch': '{target} (새로 생성)',
 
   // User details modal (git user.name / user.email)
   'userDetails.title': '사용자 정보',

@@ -99,7 +99,7 @@ describe('SetUpstreamModal', () => {
   });
 
   it('renders remote picker only when more than one remote exists', () => {
-    // single remote → no picker
+    // single remote → only the branch picker
     setRemoteState([{ name: 'origin', fetchUrl: '', pushUrl: '' }]);
     const single = render(SetUpstreamModal, {
       branchName: 'main',
@@ -107,10 +107,10 @@ describe('SetUpstreamModal', () => {
       onClose: vi.fn(),
       onSet: vi.fn(),
     });
-    expect(single.container.querySelectorAll('.color-select').length).toBe(0);
+    expect(single.container.querySelectorAll('.color-select').length).toBe(1);
     single.unmount();
 
-    // two remotes → picker appears
+    // two remotes → a remote picker too
     setRemoteState([
       { name: 'origin', fetchUrl: '', pushUrl: '' },
       { name: 'upstream', fetchUrl: '', pushUrl: '' },
@@ -121,7 +121,7 @@ describe('SetUpstreamModal', () => {
       onClose: vi.fn(),
       onSet: vi.fn(),
     });
-    expect(multi.container.querySelectorAll('.color-select').length).toBeGreaterThanOrEqual(1);
+    expect(multi.container.querySelectorAll('.color-select').length).toBe(2);
   });
 
   it('shows the "will create new" notice when the chosen branch is not on the remote', async () => {
@@ -141,31 +141,30 @@ describe('SetUpstreamModal', () => {
     expect(notice!.textContent).toContain('git push -u');
   });
 
-  it('toggle to manual input mode then back, then submit uses textBranch', async () => {
+  it('offers the branch\'s own name as a new remote branch, with no free-text input', async () => {
     setRemoteState(
       [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
       [remoteBranch('origin', 'main')],
     );
     const onSet = vi.fn();
-    const { container } = render(SetUpstreamModal, {
-      branchName: 'main',
-      currentUpstream: 'origin/main',
-      onClose: vi.fn(),
-      onSet,
-    });
-    // hasBranchOptions=true (origin/main exists) and currentUpstream truthy
-    // → manualInput starts false (useDropdown=true). Click the toggle to flip
-    // to manual input, then back to dropdown.
-    const toggle = container.querySelector<HTMLButtonElement>('.toggle-btn')!;
-    expect(toggle).not.toBeNull();
-    await fireEvent.click(toggle);
-    // Now in manual input mode — there's an <input>, no ColorSelect for branch
-    const input = container.querySelector<HTMLInputElement>('input.modal-input')!;
-    expect(input).not.toBeNull();
-    await fireEvent.input(input, { target: { value: 'custom-branch' } });
+    const { container } = render(SetUpstreamModal, { branchName: 'wip', currentUpstream: '', onClose: vi.fn(), onSet });
+    expect(container.querySelector('input.modal-input')).toBeNull();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    const labels = Array.from(container.querySelectorAll('.color-select-option')).map(o => o.textContent?.trim());
+    expect(labels).toEqual(['origin/wip (new)', 'origin/main']);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    // remote branch doesn't exist on remote → createRemote=true
-    expect(onSet).toHaveBeenCalledWith('origin', 'custom-branch', true);
+    expect(onSet).toHaveBeenCalledWith('origin', 'wip', true);
+  });
+
+  it('leaves out the new option when the branch already exists on the remote', async () => {
+    setRemoteState(
+      [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
+      [remoteBranch('origin', 'main'), remoteBranch('origin', 'dev')],
+    );
+    const { container } = render(SetUpstreamModal, { branchName: 'dev', currentUpstream: '', onClose: vi.fn(), onSet: vi.fn() });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    const labels = Array.from(container.querySelectorAll('.color-select-option')).map(o => o.textContent?.trim());
+    expect(labels).toEqual(['origin/main', 'origin/dev']);
   });
 
   it('switching remote via the picker re-derives the branch options', async () => {
