@@ -19,7 +19,7 @@ describe('GitService.log', () => {
     });
 
     it('uses all globs by default', async () => {
-      await service.log({}).catch(() => {});
+      await service.log({});
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('--glob=refs/heads');
       expect(logCall).toContain('--glob=refs/remotes');
@@ -27,7 +27,7 @@ describe('GitService.log', () => {
     });
 
     it('omits remotes and tags when remoteFilter is ["local"]', async () => {
-      await service.log({ remoteFilter: ['local'] }).catch(() => {});
+      await service.log({ remoteFilter: ['local'] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('--glob=refs/heads');
       expect(logCall).not.toContain('--glob=refs/remotes');
@@ -35,7 +35,7 @@ describe('GitService.log', () => {
     });
 
     it('scopes to specific remote and omits tags when remoteFilter is ["origin"]', async () => {
-      await service.log({ remoteFilter: ['origin'] }).catch(() => {});
+      await service.log({ remoteFilter: ['origin'] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).not.toContain('--glob=refs/heads');
       expect(logCall).toContain('--glob=refs/remotes/origin');
@@ -44,7 +44,7 @@ describe('GitService.log', () => {
     });
 
     it('combines local and specific remote and omits tags when remoteFilter is ["local", "origin"]', async () => {
-      await service.log({ remoteFilter: ['local', 'origin'] }).catch(() => {});
+      await service.log({ remoteFilter: ['local', 'origin'] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('--glob=refs/heads');
       expect(logCall).toContain('--glob=refs/remotes/origin');
@@ -63,7 +63,7 @@ describe('GitService.log', () => {
     });
 
     it('passes branch names directly and omits glob args when branches is provided', async () => {
-      await service.log({ branches: ['main', 'develop'] }).catch(() => {});
+      await service.log({ branches: ['main', 'develop'] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('main');
       expect(logCall).toContain('develop');
@@ -73,14 +73,14 @@ describe('GitService.log', () => {
     });
 
     it('passes remote branch ref correctly', async () => {
-      await service.log({ branches: ['origin/main'] }).catch(() => {});
+      await service.log({ branches: ['origin/main'] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('origin/main');
       expect(logCall).not.toContain('--glob=refs/heads');
     });
 
     it('falls back to default globs when branches is empty array', async () => {
-      await service.log({ branches: [] }).catch(() => {});
+      await service.log({ branches: [] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('--glob=refs/heads');
       expect(logCall).toContain('--glob=refs/remotes');
