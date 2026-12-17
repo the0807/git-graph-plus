@@ -3,7 +3,7 @@ import type { Ref } from './types';
 import { isRemoteHead, refLabel, REF_TYPE_ORDER } from './ref-badge';
 
 /** A context-menu separator line. */
-export const MENU_SEPARATOR: MenuItem = { separator: true, label: '', action: () => {} };
+export const MENU_SEPARATOR: MenuItem = { separator: true };
 
 
 /**
@@ -22,7 +22,7 @@ export function sortRefsForMenu(refs: readonly Ref[]): Ref[] {
  * With `leadingSeparator` the first group is also separated from the items
  * above it.
  */
-export function joinMenuGroups(groups: readonly MenuItem[][], leadingSeparator = false): MenuItem[] {
+export function joinMenuGroups(groups: readonly (readonly MenuItem[])[], leadingSeparator = false): MenuItem[] {
   const out: MenuItem[] = [];
   for (const group of groups) {
     if (group.length === 0) continue;

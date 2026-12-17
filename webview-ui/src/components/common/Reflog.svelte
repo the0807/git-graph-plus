@@ -9,6 +9,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import ContextMenu, { type MenuItem } from './ContextMenu.svelte';
+  import { MENU_SEPARATOR } from '../../lib/menu';
   import type { ReflogEntry } from '../../lib/types';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
@@ -186,7 +187,6 @@
   }
 
   // ── Context menu ────────────────────────────────────────
-  const sep: MenuItem = { separator: true, label: '', action: () => {} };
 
   function openContextMenu(e: MouseEvent, entry: ReflogEntry) {
     e.preventDefault();
@@ -195,15 +195,15 @@
 
     items.push(
       { label: t('reflog.showInGraph'), action: () => { onShowInGraph(entry.hash); } },
-      sep,
+      MENU_SEPARATOR,
       // Recovering a lost commit usually means pinning a branch to it; the
       // modal itself is mounted in App, so it opens over the reflog view too.
       { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(entry.hash); } },
-      sep,
+      MENU_SEPARATOR,
       { label: t('reflog.resetTo', { selector: entry.selector }), action: () => { modalStore.openReset(entry.hash, 'hard'); } },
-      sep,
+      MENU_SEPARATOR,
       { label: t('graph.checkoutCommit'), action: () => { modalStore.openCheckoutCommit(entry.hash, true); } },
-      sep,
+      MENU_SEPARATOR,
       { label: t('graph.copySHA'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: entry.hash } }) },
     );
     contextMenu = { x: e.clientX, y: e.clientY, items };

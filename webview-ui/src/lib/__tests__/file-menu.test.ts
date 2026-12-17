@@ -4,6 +4,7 @@ import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { Commit } from '../types';
 import type { MenuItem } from '../../components/common/ContextMenu.svelte';
+import { menuAction, menuLabels } from '../../__tests__/menu-items';
 
 const person = { name: 'a', email: 'a@x', date: '' };
 const COMMIT: Commit = { hash: 'c1', abbreviatedHash: 'c1', author: person, committer: person, subject: 'stash subject', body: '', parents: ['p'], refs: [] };
@@ -22,12 +23,8 @@ function ctx(over: Partial<CommitFileMenuContext> = {}): CommitFileMenuContext {
   };
 }
 
-const labels = (items: MenuItem[]) => items.filter(i => !i.separator).map(i => i.label);
-function click(items: MenuItem[], label: string) {
-  const found = items.find(i => i.label === label);
-  if (!found) throw new Error(`no "${label}" item`);
-  found.action();
-}
+const labels = menuLabels;
+const click = (items: MenuItem[], label: string) => menuAction(items, label).action();
 const posted = () => globalThis.__postedMessages.map(m => m.data);
 
 beforeEach(() => {
@@ -75,7 +72,7 @@ describe('buildCommitFileMenu', () => {
     expect(labels(buildCommitFileMenu('a.ts', ctx()))).not.toContain('Reverse File');
     const reverseFile = vi.fn();
     const items = buildCommitFileMenu('a.ts', ctx({ canReverse: true, reverseFile }));
-    expect(items.find(i => i.label === 'Reverse File')?.danger).toBe(true);
+    expect(menuAction(items, 'Reverse File').danger).toBe(true);
     click(items, 'Reverse File');
     expect(reverseFile).toHaveBeenCalledWith('c1', 'a.ts');
   });

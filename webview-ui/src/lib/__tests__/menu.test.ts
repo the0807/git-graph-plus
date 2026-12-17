@@ -30,7 +30,7 @@ describe('joinMenuGroups', () => {
 
   it('separates groups and skips empty ones', () => {
     const out = joinMenuGroups([[item('a')], [], [item('b'), item('c')]]);
-    expect(out.map(i => (i === MENU_SEPARATOR ? '-' : i.label))).toEqual(['a', '-', 'b', 'c']);
+    expect(out.map(i => (i.separator ? '-' : i.label))).toEqual(['a', '-', 'b', 'c']);
   });
 
   it('adds a leading separator on request', () => {

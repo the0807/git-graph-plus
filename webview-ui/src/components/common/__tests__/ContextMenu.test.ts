@@ -22,7 +22,7 @@ describe('ContextMenu', () => {
       onClose: vi.fn(),
       items: [
         { label: 'A', action: vi.fn() },
-        { label: '', action: vi.fn(), separator: true },
+        { separator: true },
         { label: 'B', action: vi.fn() },
       ],
     });

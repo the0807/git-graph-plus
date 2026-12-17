@@ -1,4 +1,4 @@
-import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { ReverseTarget } from '../components/commit/FileDiffView.svelte';
 import { t } from './i18n/index.svelte';
 
@@ -12,8 +12,8 @@ export interface DiffLineMenuActions {
  * The menu for a right-click on a committed diff's line: copy the selected
  * text or lines, and reverse the selected lines or the whole hunk.
  */
-export function buildDiffLineMenu(target: ReverseTarget, actions: DiffLineMenuActions): MenuItem[] {
-  const items: MenuItem[] = [];
+export function buildDiffLineMenu(target: ReverseTarget, actions: DiffLineMenuActions): MenuAction[] {
+  const items: MenuAction[] = [];
   if (target.selectionText) {
     const text = target.selectionText;
     items.push({ label: t('file.copySelection'), action: () => actions.copy(text) });

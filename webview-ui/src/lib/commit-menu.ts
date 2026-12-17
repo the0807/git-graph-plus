@@ -1,5 +1,5 @@
 import { remoteBranchName } from './ref-badge';
-import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { Commit } from './types';
 import { t } from './i18n/index.svelte';
 import { amendPrefillMessage } from './autosquash';
@@ -43,7 +43,7 @@ export interface CommitMenuContext {
 
 /** "Compare to Local": show `hash` against the working tree, leaving any
  *  selection or comparison that was showing. */
-function compareToLocalItem(hash: string): MenuItem {
+function compareToLocalItem(hash: string): MenuAction {
   return {
     label: t('graph.compareToLocal'),
     action: () => {
@@ -62,18 +62,18 @@ function compareToLocalItem(hash: string): MenuItem {
  * the most used, so near the top), branch operations, push/reset,
  * amend/fixup, compare/bisect, merge folding, then export/copy.
  */
-export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): MenuItem[][] {
+export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): MenuAction[][] {
   const { currentBranch, isOnCurrentBranch } = ctx;
   const vscode = getVsCodeApi();
   const isStashCommit = commit.refs.some(r => r.type === 'stash');
 
   // Groups are collected separately, then joined with separators at the end.
   // Each non-empty group gets a separator before it (after the refs block).
-  const groups: MenuItem[][] = [];
+  const groups: MenuAction[][] = [];
 
   if (!isStashCommit) {
     // ── Create ──
-    const createGroup: MenuItem[] = [
+    const createGroup: MenuAction[] = [
       { label: t('graph.createBranchHere'), action: () => { modalStore.openCreateBranch(commit.hash); } },
       { label: t('graph.newTag'),           action: () => { modalStore.openCreateTag(commit.hash); } },
     ];
@@ -104,7 +104,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     ]);
 
     // ── Branch / tag operations (merge, rebase, interactive rebase) ──
-    const branchOps: MenuItem[] = [];
+    const branchOps: MenuAction[] = [];
     const hasBranchOrTag = commit.refs.some(r => r.type === 'head' || r.type === 'branch' || r.type === 'remote-branch' || r.type === 'tag');
     if (hasBranchOrTag && !isOnCurrentBranch) {
       const localRef  = commit.refs.find(r => r.type === 'head' || r.type === 'branch');
@@ -135,7 +135,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
 
     // ── Push up to here / Reset ──
     const isHead = isHeadCommit;
-    const pushResetGroup: MenuItem[] = [];
+    const pushResetGroup: MenuAction[] = [];
     // Push up to here: any unpushed commit of the current branch. On HEAD that
     // is the whole branch, so it opens the plain Push (upstream/tags options
     // included); below HEAD it pushes only up to the commit. The modal
@@ -159,7 +159,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     // Amend rewrites HEAD; fixup records a `fixup!` commit against any commit.
     // Both fold the currently-staged changes into an existing commit, so they
     // live together. Amend only applies to HEAD.
-    const modifyOps: MenuItem[] = [];
+    const modifyOps: MenuAction[] = [];
     if (isHead) {
       modifyOps.push({ label: t('graph.amendCommit'), action: () => { openAmendFor(commit); } });
     }
@@ -181,7 +181,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     if (modifyOps.length > 0) groups.push(modifyOps);
 
     // ── Compare / Multi-select ──
-    const compareGroup: MenuItem[] = [compareToLocalItem(commit.hash)];
+    const compareGroup: MenuAction[] = [compareToLocalItem(commit.hash)];
     // Multi-select is driven by Shift/Cmd-click in the graph; while armed, the
     // single-commit menu still offers adding this commit or clearing the set.
     if (uiStore.multiSelectArmed) {
@@ -216,7 +216,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
   // folds, and these would replace it with the normal log, so offer them only
   // unpinned.
   if (!uiStore.pinnedHash) {
-    const foldGroup: MenuItem[] = [];
+    const foldGroup: MenuAction[] = [];
     const fold = ctx.fold;
     if (fold) {
       foldGroup.push({
@@ -238,7 +238,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
   // Read-only ways to get this commit's content out: copy identifiers to the
   // clipboard, or export the diff as a `.patch` file. Save Patch is offered
   // for real commits only (not stashes).
-  const copyGroup: MenuItem[] = [];
+  const copyGroup: MenuAction[] = [];
   if (!isStashCommit) {
     copyGroup.push({ label: t('graph.savePatch'), action: () => vscode.postMessage({ type: 'saveCommitPatch', payload: { hash: commit.hash } }) });
   }

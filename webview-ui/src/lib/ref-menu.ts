@@ -1,5 +1,5 @@
 import { remoteBranchName } from './ref-badge';
-import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { Commit, Ref, RemoteBranchRef } from './types';
 import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
@@ -24,11 +24,11 @@ export interface RefMenuContext {
 
 const noop = () => {};
 
-function copyItem(label: string, text: string): MenuItem {
+function copyItem(label: string, text: string): MenuAction {
   return { label, action: () => getVsCodeApi().postMessage({ type: 'copyToClipboard', payload: { text } }) };
 }
 
-function mergeIntoItem(source: string, ctx: RefMenuContext): MenuItem {
+function mergeIntoItem(source: string, ctx: RefMenuContext): MenuAction {
   return {
     label: t('graph.mergeInto', { branch: ctx.currentBranch }),
     action: () => { modalStore.openMerge(source, branchStore.currentBranchLabel); },
@@ -37,7 +37,7 @@ function mergeIntoItem(source: string, ctx: RefMenuContext): MenuItem {
 
 /** A local branch's submenu. A branch checked out in a linked worktree offers
  *  to remove the worktree instead of creating one or setting its upstream. */
-function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext): MenuItem {
+function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext): MenuAction {
   const worktree = branchStore.worktrees.find(w => !w.isMain && w.branch === branch);
   const mergeable = branch !== ctx.currentBranch && !ctx.isOnCurrentBranch;
   const vscode = getVsCodeApi();
@@ -81,7 +81,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
   };
 }
 
-function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuItem {
+function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction {
   const fullName = remoteBranchName(ref);
   return {
     label: fullName,
@@ -102,7 +102,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuItem {
   };
 }
 
-function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
+function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
   const defaultRemote = branchStore.defaultRemote;
   return {
     label: tag,
@@ -136,7 +136,7 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuItem {
 
 /** The stash's submenu, or null for a name that isn't `stash@{N}`: guessing
  *  an index there could act on another stash. */
-function stashMenu(commit: Commit, name: string): MenuItem | null {
+function stashMenu(commit: Commit, name: string): MenuAction | null {
   const match = name.match(/\{(\d+)\}/);
   if (!match) return null;
   const index = parseInt(match[1], 10);
@@ -167,8 +167,8 @@ function stashMenu(commit: Commit, name: string): MenuItem | null {
 }
 
 /** One submenu per ref on the right-clicked commit (in the order given). */
-export function buildRefMenuItems(commit: Commit, refs: readonly Ref[], ctx: RefMenuContext): MenuItem[] {
-  const items: MenuItem[] = [];
+export function buildRefMenuItems(commit: Commit, refs: readonly Ref[], ctx: RefMenuContext): MenuAction[] {
+  const items: MenuAction[] = [];
   for (const ref of refs) {
     if (ref.type === 'head' || ref.type === 'branch') {
       // A detached HEAD is not a branch: no branch submenu for it.

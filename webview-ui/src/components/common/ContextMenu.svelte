@@ -1,13 +1,17 @@
 <script lang="ts" module>
-  export interface MenuItem {
+  /** A menu entry that runs an action, or opens `children` as a submenu. */
+  export interface MenuAction {
+    separator?: undefined;
     label: string;
     icon?: string;
     action: () => void;
     danger?: boolean;
     disabled?: boolean;
-    separator?: boolean;
     children?: MenuItem[];
   }
+  /** A divider line between groups of entries. */
+  export interface MenuSeparator { separator: true }
+  export type MenuItem = MenuAction | MenuSeparator;
 </script>
 
 <script lang="ts">

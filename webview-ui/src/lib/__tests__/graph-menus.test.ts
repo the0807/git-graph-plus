@@ -6,6 +6,7 @@ import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { BranchInfo, Commit } from '../types';
 import type { MenuItem } from '../../components/common/ContextMenu.svelte';
+import { menuAction, menuLabels } from '../../__tests__/menu-items';
 
 const person = { name: 'a', email: 'a@x', date: '' };
 function commit(hash: string, parents: string[], over: Partial<Commit> = {}): Commit {
@@ -32,12 +33,8 @@ function ctx(over: Partial<MultiSelectMenuContext> = {}): MultiSelectMenuContext
   };
 }
 
-const labels = (items: MenuItem[]) => items.filter(i => !i.separator).map(i => i.label);
-function click(items: MenuItem[], label: string) {
-  const found = items.find(i => i.label === label);
-  if (!found) throw new Error(`no "${label}" item`);
-  found.action();
-}
+const labels = menuLabels;
+const click = (items: MenuItem[], label: string) => menuAction(items, label).action();
 
 beforeEach(() => {
   commitStore.commits = [C3, C2, C1, C0];

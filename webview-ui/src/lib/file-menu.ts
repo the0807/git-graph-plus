@@ -1,4 +1,4 @@
-import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Commit } from './types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
@@ -7,7 +7,7 @@ import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
 
 /** Reveal and copy-path items that end every file menu. */
-function pathMenuItems(path: string): MenuItem[] {
+function pathMenuItems(path: string): MenuAction[] {
   const vscode = getVsCodeApi();
   return [
     { label: t('file.revealInExplorer'), action: () => vscode.postMessage({ type: 'revealInExplorer', payload: { file: path } }) },

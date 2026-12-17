@@ -4,6 +4,7 @@ import { branchStore } from '../stores/branches.svelte';
 import { modalStore } from '../stores/modals.svelte';
 import { getVsCodeApi } from '../vscode-api';
 import type { Commit, Ref, WorktreeInfo } from '../types';
+import { menuAction, menuLabels } from '../../__tests__/menu-items';
 
 const commit = { hash: 'c1' } as Commit;
 
@@ -23,7 +24,7 @@ const labels = (refs: Ref[], c = ctx()) =>
   buildRefMenuItems(commit, refs, c).map(i => ({
     label: i.label,
     icon: i.icon,
-    children: (i.children ?? []).filter(ch => !ch.separator).map(ch => ch.label),
+    children: menuLabels(i.children),
   }));
 
 describe('buildRefMenuItems', () => {
@@ -72,18 +73,18 @@ describe('buildRefMenuItems', () => {
       { type: 'branch', name: 'feat' },
       { type: 'remote-branch', name: 'dev', remote: 'origin' },
     ], c);
-    local.children![0].action();
+    menuAction(local.children, 'Checkout').action();
     expect(c.checkout).toHaveBeenCalledWith('feat');
-    remote.children![0].action();
+    menuAction(remote.children, 'Checkout').action();
     expect(c.checkoutRemote).toHaveBeenCalledWith('origin/dev', 'dev');
-    local.children!.find(i => i.label === 'Delete Branch')!.action();
+    menuAction(local.children, 'Delete Branch').action();
     expect(modalStore.deleteBranch).toEqual({ show: true, name: 'feat' });
   });
 
   it('reads the stash index from its name', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
-    stash.children!.find(i => i.label === 'Pop (Apply & Drop)')!.action();
+    menuAction(stash.children, 'Pop (Apply & Drop)').action();
     expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
   });
 
@@ -91,7 +92,7 @@ describe('buildRefMenuItems', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
     const post = vi.spyOn(getVsCodeApi(), 'postMessage');
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
-    stash.children!.find(i => i.label === 'Drop')!.action();
+    menuAction(stash.children, 'Drop').action();
     expect(modalStore.stashDrop).toEqual({ show: true, index: 2, message: 'wip' });
     expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'stashDrop' }));
     post.mockRestore();
@@ -104,7 +105,7 @@ describe('buildRefMenuItems', () => {
   it('opens Create Branch from Stash with the stash\'s message', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
-    stash.children!.find(i => i.label === 'Create Branch from Stash')!.action();
+    menuAction(stash.children, 'Create Branch from Stash').action();
     expect(modalStore.stashBranch).toEqual({ show: true, index: 2, message: 'wip' });
   });
 });
@@ -141,16 +142,16 @@ describe('tag submenu', () => {
 
   it('checks out the tag, and offers pushing it or deleting it from the remote only when there is one', () => {
     const c = ctx();
-    expect(children(c).filter(ch => !ch.separator).map(ch => ch.label)).toEqual([
+    expect(menuLabels(children(c))).toEqual([
       'Checkout', "Show 'v1' Details", "Merge into 'main'", 'Delete Tag', 'Copy Tag Name',
     ]);
-    children(c).find(ch => ch.label === 'Checkout')!.action();
+    menuAction(children(c), 'Checkout').action();
     expect(c.checkoutTag).toHaveBeenCalledWith('v1');
 
     branchStore.remotes = [{ name: 'upstream' } as never];
-    children().find(ch => ch.label === "Push 'v1' to 'upstream'")!.action();
+    menuAction(children(), "Push 'v1' to 'upstream'").action();
     expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
-    const remoteDelete = children().find(ch => ch.label === 'Delete Tag from Remote')!;
+    const remoteDelete = menuAction(children(), 'Delete Tag from Remote');
     expect(remoteDelete.danger).toBe(true);
     remoteDelete.action();
     expect(modalStore.deleteRemoteTag).toMatchObject({ show: true, tagName: 'v1' });

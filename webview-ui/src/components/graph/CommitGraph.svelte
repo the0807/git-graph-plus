@@ -26,7 +26,7 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import type { Commit, Ref } from '../../lib/types';
   import { computeBranchSets, type BranchSets } from '../../lib/utils/branch-sets';
-  import { sortRefsForMenu, joinMenuGroups } from '../../lib/menu';
+  import { sortRefsForMenu, joinMenuGroups, MENU_SEPARATOR } from '../../lib/menu';
   import { buildRefMenuItems } from '../../lib/ref-menu';
   import { buildCommitMenuGroups } from '../../lib/commit-menu';
   import { buildMultiSelectMenu, buildUncommittedMenu } from '../../lib/graph-menus';
@@ -651,7 +651,7 @@
           label: t('graph.dragMergeInto', { source: res.source, target: res.target }),
           action: () => { modalStore.runDrag('merge', res.source, res.target, hasUncommitted); },
         },
-        { separator: true, label: '', action: () => {} },
+        MENU_SEPARATOR,
         { label: t('graph.cancelSelection'), action: () => {} },
       ],
     };

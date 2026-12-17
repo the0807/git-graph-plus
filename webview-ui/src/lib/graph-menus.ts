@@ -1,4 +1,4 @@
-import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
 import { UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
 import type { Commit } from './types';
 import { t } from './i18n/index.svelte';
@@ -88,10 +88,10 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
  * The menu of the uncommitted-changes row: stash the changes, and amend the
  * last commit when there is one. `closeMenu` runs before either action.
  */
-export function buildUncommittedMenu(closeMenu: () => void): MenuItem[] {
+export function buildUncommittedMenu(closeMenu: () => void): MenuAction[] {
   // Stash is always available: the row only renders when there are uncommitted
   // changes to stash.
-  const items: MenuItem[] = [{
+  const items: MenuAction[] = [{
     label: t('graph.stash'),
     action: () => {
       closeMenu();
