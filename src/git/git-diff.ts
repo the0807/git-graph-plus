@@ -308,11 +308,16 @@ export class GitDiff {
     // A stash commit has a base and an index parent at least, so a commit with
     // fewer is never one: most clicks then skip `git stash list` entirely.
     if (parents.length < 2) return { parents, stash: false };
-    const stashes = await this.git.stashList();
-    const stash = stashes.some(s =>
-      s.hash && (s.hash === hash || s.hash.startsWith(hash) || hash.startsWith(s.hash)),
-    );
-    return { parents, stash };
+    const isStash = await this.stashMatcher();
+    return { parents, stash: isStash(hash) };
+  }
+
+  /** Tells a stash commit by its hash, full or abbreviated, so every path
+   *  that special-cases stashes agrees on which commits are stashes. */
+  private async stashMatcher(): Promise<(hash: string) => boolean> {
+    const stashHashes = (await this.git.stashList()).flatMap(s => (s.hash ? [s.hash] : []));
+    const full = new Set(stashHashes);
+    return hash => full.has(hash) || stashHashes.some(s => s.startsWith(hash) || hash.startsWith(s));
   }
 
   /**
@@ -575,8 +580,8 @@ export class GitDiff {
     const out = new Map<string, ChangedFile[]>();
     let raw: string;
     try {
-      const stashes = new Set((await this.git.stashList()).map(s => s.hash));
-      const plain = hashes.filter(h => !stashes.has(h));
+      const isStash = await this.stashMatcher();
+      const plain = hashes.filter(h => !isStash(h));
       if (plain.length === 0) return out;
       raw = await this.git.exec(
         ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', '--name-status', '-z', '--no-color', '--format=%x01%H', '--'],
@@ -641,8 +646,8 @@ export class GitDiff {
     const out = new Map<string, { raw: string; parent: string | null }>();
     let raw: string;
     try {
-      const stashes = new Set((await this.git.stashList()).map(s => s.hash));
-      const plain = commits.map(c => c.commit).filter(h => !stashes.has(h));
+      const isStash = await this.stashMatcher();
+      const plain = commits.map(c => c.commit).filter(h => !isStash(h));
       if (plain.length === 0) return out;
       const paths = [...new Set([file, ...commits.map(c => c.oldPath).filter((p): p is string => !!p)])];
       raw = await this.git.exec(

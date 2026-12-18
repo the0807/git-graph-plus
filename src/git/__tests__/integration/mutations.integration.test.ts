@@ -373,6 +373,17 @@ describe('GitService integration — state mutations', () => {
       expect(files[0].status).toBe('A');
     });
 
+    it('multiCommitFiles tells a stash by its abbreviated hash, as the single-commit view does', async () => {
+      writeFileSync(join(repo.path, 'a.txt'), 'two\n');
+      writeFileSync(join(repo.path, 'b.txt'), 'b\n');
+      await svc.stashSave('both', true); // -u
+
+      const files = await svc.multiCommitFiles([(await stashHash()).slice(0, 10)]);
+
+      // Read as a plain commit, the stash's untracked b.txt would be missing.
+      expect(files.map(f => [f.path, f.status])).toEqual([['a.txt', 'M'], ['b.txt', 'A']]);
+    });
+
     it('showCommitDiff on an untracked-only stash reads the file from the untracked snapshot', async () => {
       writeFileSync(join(repo.path, 'b.txt'), 'b\n');
       await svc.stashSave('untracked only', true); // -u
