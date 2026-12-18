@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { surfaceFailure, afterTick } from '../surface';
+import { settle } from '../../../__tests__/host-reply';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -11,14 +12,14 @@ describe('surfaceFailure', () => {
     });
     const err = new Error('boom');
     surfaceFailure(Promise.reject(err));
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(thrown).toEqual([err]);
   });
 
   it('does nothing for a promise that resolves', async () => {
     const spy = vi.spyOn(globalThis, 'queueMicrotask');
     surfaceFailure(Promise.resolve(1));
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(spy).not.toHaveBeenCalled();
   });
 });
@@ -28,7 +29,7 @@ describe('afterTick', () => {
     const fn = vi.fn();
     afterTick(fn);
     expect(fn).not.toHaveBeenCalled();
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });

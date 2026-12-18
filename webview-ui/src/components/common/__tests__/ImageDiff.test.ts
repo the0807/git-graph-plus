@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import ImageDiff from '../ImageDiff.svelte';
-import { postFromHost } from '../../../__tests__/host-reply';
+import { postFromHost, settle } from '../../../__tests__/host-reply';
 
 interface ImagePayload { ref: string; path: string; base64: string; mimeType: string; }
 
@@ -97,7 +97,7 @@ describe('ImageDiff — image rendering', () => {
     const { container } = render(ImageDiff, sides());
     deliverImage({ ref: 'r1', path: 'other.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
     // Should still show two "No image" placeholders
-    await new Promise(r => setTimeout(r, 30));
+    await settle();
     expect(container.querySelectorAll('.no-image').length).toBe(2);
   });
 });
@@ -191,7 +191,7 @@ describe('ImageDiff — image info & onion slider', () => {
       // base64.length * 3/4 = bytes — so 12-char base64 ≈ 9 bytes (B branch),
       // 2000-char ≈ 1500 bytes (KB branch), 2,000,000-char ≈ 1.5MB (MB branch).
       deliverImage({ ref: 'r1', path: 'x.png', base64: 'aGVsbG8=', mimeType: 'image/png' });
-      await new Promise(r => setTimeout(r, 0));
+      await settle();
       await waitFor(() => {
         const info = container.querySelector('.image-info');
         expect(info?.textContent).toMatch(/B\)|KB\)|MB\)/);
@@ -200,7 +200,7 @@ describe('ImageDiff — image info & onion slider', () => {
       // Re-render with bigger payload to hit KB branch
       const k = render(ImageDiff, sides('k.png'));
       deliverImage({ ref: 'r1', path: 'k.png', base64: 'a'.repeat(2000), mimeType: 'image/png' });
-      await new Promise(r => setTimeout(r, 0));
+      await settle();
       await waitFor(() => {
         const info = k.container.querySelector('.image-info');
         expect(info?.textContent).toMatch(/KB\)/);
@@ -209,7 +209,7 @@ describe('ImageDiff — image info & onion slider', () => {
       // Re-render with multi-MB payload to hit MB branch
       const m = render(ImageDiff, sides('m.png'));
       deliverImage({ ref: 'r1', path: 'm.png', base64: 'a'.repeat(2_000_000), mimeType: 'image/png' });
-      await new Promise(r => setTimeout(r, 0));
+      await settle();
       await waitFor(() => {
         const info = m.container.querySelector('.image-info');
         expect(info?.textContent).toMatch(/MB\)/);

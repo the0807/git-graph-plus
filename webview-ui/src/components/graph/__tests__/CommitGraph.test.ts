@@ -11,7 +11,7 @@ import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit, CommitGraphData } from '../../../lib/types';
-import { postFromHost } from '../../../__tests__/host-reply';
+import { postFromHost, settle } from '../../../__tests__/host-reply';
 import { UNCOMMITTED_HASH } from '../../../../../src/git/uncommitted';
 
 function makeCommit(hash: string, subject: string, parents: string[] = []): Commit {
@@ -1441,8 +1441,6 @@ describe('CommitGraph ref badges', () => {
 });
 
 describe('CommitGraph ref badge clicks (#117)', () => {
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 220));
-
   beforeEach(() => {
     uiStore.exitMultiSelect();
     uiStore.selectedCommitHash = null;

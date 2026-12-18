@@ -36,7 +36,7 @@ async function answerDirty(dirty: boolean) {
     postFromHost('dirtyState', { requestId: r.payload!.requestId, dirty });
   }
   // Let the replies travel through requestDirtyState's promise chain.
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await settle();
   await tick();
 }
 

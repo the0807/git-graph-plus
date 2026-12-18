@@ -3,14 +3,14 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import RebaseTargetModal from '../RebaseTargetModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
-import { postFromHost } from '../../../__tests__/host-reply';
+import { postFromHost, settle } from '../../../__tests__/host-reply';
 
 /** Answer the dirty-state request the modal sends on mount. */
 async function answerDirty(dirty: boolean) {
   const req = (globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>)
     .findLast(p => p.type === 'checkDirty');
   postFromHost('dirtyState', { requestId: req!.payload!.requestId, dirty });
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await settle();
   await tick();
 }
 

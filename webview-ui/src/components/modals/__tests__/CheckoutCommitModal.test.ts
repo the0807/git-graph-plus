@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 import CheckoutCommitModal from '../CheckoutCommitModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import { postFromHost } from '../../../__tests__/host-reply';
+import { postFromHost, settle } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); });
 
@@ -17,7 +17,7 @@ async function respondToDirtyCheck(dirty: boolean) {
   if (!req) return;
   postFromHost('dirtyState', { requestId: req.payload!.requestId, dirty });
   // Let the reply travel through requestDirtyState's promise chain.
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await settle();
 }
 
 describe('CheckoutCommitModal — target selection', () => {

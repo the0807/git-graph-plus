@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { replyToLatest, postFromHost } from './host-reply';
+import { replyToLatest, postFromHost, settle } from './host-reply';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { tick } from 'svelte';
@@ -1855,7 +1855,7 @@ describe('App — visibility-driven conflict refresh', () => {
     globalThis.__postedMessages = [];
     window.dispatchEvent(new Event('focus'));
     // Give any handler a tick to run.
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'refreshConflicts'
     )).toBe(false);
@@ -1950,7 +1950,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     globalThis.__postedMessages = [];
 
     postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes' });
-    await new Promise(r => setTimeout(r, 10));
+    await settle();
     expect(globalThis.__postedMessages.some(
       m => (m.data as { type?: string }).type === 'revealCommitInGraph'
     )).toBe(false);

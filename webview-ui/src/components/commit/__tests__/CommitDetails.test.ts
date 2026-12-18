@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { tick } from 'svelte';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
@@ -10,7 +11,7 @@ import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import type { Commit, DiffData } from '../../../lib/types';
 import { waitUntil } from '../../../__tests__/wait-until';
-import { postFromHost } from '../../../__tests__/host-reply';
+import { postFromHost, settle } from '../../../__tests__/host-reply';
 
 function commit(over: Partial<Commit> = {}): Commit {
   return {
@@ -233,7 +234,7 @@ describe('CommitDetails — files list', () => {
   it('discards commitDiffData with mismatched hash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('OTHER', [{ path: 'x.ts', status: 'M' }]);
-    await new Promise(r => setTimeout(r, 30));
+    await settle();
     const counts = Array.from(container.querySelectorAll('.tab-count')).map(c => c.textContent?.trim());
     expect(counts).toContain('0'); // still 0 files
   });
@@ -544,8 +545,10 @@ describe('CommitDetails — combined layout (#135)', () => {
     await waitUntil(() => container.querySelector('.file-item'));
     globalThis.__postedMessages = [];
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    vi.useFakeTimers();
     await realDblClick(fileBtn);
-    await new Promise((r) => setTimeout(r, 400));
+    // Past the collapse delay a first click starts.
+    vi.advanceTimersByTime(300);
     expect(openDiffs()).toHaveLength(1);
     expect(fileBtn.classList.contains('selected')).toBe(true);
   });
@@ -607,11 +610,13 @@ describe('CommitDetails — file tree & diff', () => {
     await openChangesTab(container);
     await waitUntil(() => container.querySelector('.file-item'));
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
+    vi.useFakeTimers();
     await realDblClick(fileBtn);
     expect(fileBtn.classList.contains('selected')).toBe(true);
     await realDblClick(fileBtn);
     expect(fileBtn.classList.contains('selected')).toBe(true);
-    await new Promise((r) => setTimeout(r, 400));
+    vi.advanceTimersByTime(300);
+    await tick();
     expect(fileBtn.classList.contains('selected')).toBe(true);
   });
 
@@ -839,7 +844,7 @@ describe('CommitDetails — multi-commit sections (3+ mode)', () => {
         commits: [{ commit: 'oldsel1234' }],
         sections: [{ commit: 'oldsel1234', diff: { file: 'a.txt', hunks: [], isBinary: false, isImage: false } }],
       });
-    await new Promise(r => setTimeout(r, 20));
+    await settle();
     expect(queryByText(/oldsel1/)).toBeNull();
   });
 });

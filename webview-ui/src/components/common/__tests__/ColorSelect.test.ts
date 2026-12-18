@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import ColorSelect from '../ColorSelect.svelte';
 import { tooltip } from '../../../lib/actions/tooltip';
+import { settle } from '../../../__tests__/host-reply';
 
 const options = [
   { value: 'main', label: 'main', color: '#4caf50' },
@@ -183,7 +184,7 @@ describe('ColorSelect', () => {
     const btn = container.querySelector<HTMLButtonElement>('.color-select-btn')!;
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.keyDown(btn, { key: 'ArrowDown' });
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     const opts = [...container.querySelectorAll<HTMLButtonElement>('.color-select-option')];
     expect(document.activeElement).toBe(opts[1]);

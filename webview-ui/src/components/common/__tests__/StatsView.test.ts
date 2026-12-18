@@ -126,7 +126,7 @@ describe('StatsView', () => {
     await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
     globalThis.__postedMessages = [];
     postFromHost('repoChanged', { what: 'operation' });
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(globalThis.__postedMessages).toEqual([]);
   });
 
@@ -136,7 +136,7 @@ describe('StatsView', () => {
     await waitFor(() => expect(container.textContent).toContain('Kept'));
     globalThis.__postedMessages = [];
     postFromHost('repoChanged', { what: 'status' });
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(globalThis.__postedMessages).toEqual([]);
     expect(container.textContent).toContain('Kept');
   });

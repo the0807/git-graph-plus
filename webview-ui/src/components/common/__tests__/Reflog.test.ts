@@ -162,7 +162,7 @@ describe('Reflog — loading & data flow', () => {
     await deliverReflog([entry()]);
     globalThis.__postedMessages = [];
     postFromHost('operationComplete', { operation: 'copied' });
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(globalThis.__postedMessages).toEqual([]);
   });
 
@@ -183,7 +183,7 @@ describe('Reflog — loading & data flow', () => {
     await deliverReflog([entry()]);
     globalThis.__postedMessages = [];
     postFromHost('repoChanged', { what: 'status' });
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
     expect(globalThis.__postedMessages).toEqual([]);
   });
 
