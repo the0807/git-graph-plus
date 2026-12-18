@@ -362,15 +362,23 @@ export class GitDiff {
     hash: string,
     parents: string[],
   ): Promise<ChangedFile[]> {
-    this.git.assertSafeRef(parents[0], 'diff');
-    if (parents.length >= 3) this.git.assertSafeRef(parents[2], 'diff');
-    const raws = await Promise.all([
-      this.git.exec(['diff', '--name-status', '-z', `${parents[0]}..${hash}`]),
-      ...(parents.length >= 3
-        ? [this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-z', '-r', '--root', parents[2]])]
-        : []),
+    const { tracked, untracked } = await this.stashFileLists(hash, parents);
+    return this.mergeNameStatus([tracked, untracked]);
+  }
+
+  /** A stash's tracked changes (base to stash) and, when it was made with
+   *  --include-untracked, the files of its untracked snapshot (third parent). */
+  private async stashFileLists(hash: string, parents: string[]): Promise<{ tracked: ChangedFile[]; untracked: ChangedFile[] }> {
+    const [base, , untrackedSnapshot] = parents;
+    this.git.assertSafeRef(base, 'diff');
+    if (untrackedSnapshot) this.git.assertSafeRef(untrackedSnapshot, 'diff');
+    const [trackedRaw, untrackedRaw] = await Promise.all([
+      this.git.exec(['diff', '--name-status', '-z', `${base}..${hash}`]),
+      untrackedSnapshot
+        ? this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-z', '-r', '--root', untrackedSnapshot])
+        : Promise.resolve(''),
     ]);
-    return this.mergeNameStatus(raws.map(parseNameStatus));
+    return { tracked: parseNameStatus(trackedRaw), untracked: parseNameStatus(untrackedRaw) };
   }
 
   /**
@@ -390,17 +398,12 @@ export class GitDiff {
     const parents = await this.git.commitParents(hash);
     if (parents.length === 0) throw new GitError(`Not a stash: ${hash}`, null, []);
     const [base, , untrackedSnapshot] = parents;
-    this.git.assertSafeRef(base, 'getStashDiffEntries');
-    if (untrackedSnapshot) this.git.assertSafeRef(untrackedSnapshot, 'getStashDiffEntries');
-    const [empty, trackedRaw, untrackedRaw] = await Promise.all([
+    const [empty, { tracked, untracked }] = await Promise.all([
       this.git.getEmptyTreeRef(),
-      this.git.exec(['diff', '--name-status', '-z', `${base}..${hash}`]),
-      untrackedSnapshot
-        ? this.git.exec(['diff-tree', '--no-commit-id', '--name-status', '-z', '-r', '--root', untrackedSnapshot])
-        : Promise.resolve(''),
+      this.stashFileLists(hash, parents),
     ]);
 
-    const entries = parseNameStatus(trackedRaw).map(f => ({
+    const entries = tracked.map(f => ({
       ...f,
       leftRef: f.status === 'A' ? empty : base,
       rightRef: f.status === 'D' ? empty : hash,
@@ -408,7 +411,7 @@ export class GitDiff {
 
     if (untrackedSnapshot) {
       const seen = new Set(entries.map(e => e.path));
-      for (const f of parseNameStatus(untrackedRaw)) {
+      for (const f of untracked) {
         if (seen.has(f.path)) continue;
         entries.push({ path: f.path, status: 'A', leftRef: empty, rightRef: untrackedSnapshot });
       }
