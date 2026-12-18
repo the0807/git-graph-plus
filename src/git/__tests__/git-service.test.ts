@@ -338,8 +338,10 @@ describe('GitService', () => {
       const calls: string[][] = [];
       mockExec(service, async (args) => {
         calls.push(args);
-        // commitParents: git log -1 --format=%P <hash>
-        if (args[0] === 'log' && args.includes('--format=%P')) return `${parents}\n`;
+        // anyMergeCommit: rev-list --no-walk --min-parents=2 lists the hash only for a merge
+        if (args[0] === 'rev-list' && args.includes('--min-parents=2')) {
+          return parents.split(' ').length > 1 ? `${args[args.length - 2]}\n` : '';
+        }
         return '';
       });
       return calls;

@@ -128,8 +128,7 @@ export class GitCommits {
     // the merge relative to its first parent is the standard semantics (the
     // same parent the conflict predictor and merge diffs use). Non-merge
     // commits must not get -m: git rejects a mainline on them.
-    const parents = await this.commitParents(hash);
-    if (parents.length > 1) {
+    if (await this.anyMergeCommit([hash])) {
       args.push('-m', '1');
     }
     args.push(hash);
