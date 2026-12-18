@@ -52,6 +52,7 @@ export const en = {
   'createBranch.createAndCheckout': 'Create and Checkout',
   'createBranch.branchExists': 'A branch named \'{name}\' already exists.',
   'createBranch.tagConflict': 'A tag named \'{name}\' already exists.',
+  'createBranch.pathConflict': 'Branch \'{name}\' is in the way: a branch can\'t be both a name and a folder of others.',
   'gitRef.empty': 'Name cannot be empty.',
   'gitRef.atOnly': 'Name cannot be \'@\'.',
   'gitRef.whitespaceOrControl': 'Name cannot contain whitespace or control characters.',

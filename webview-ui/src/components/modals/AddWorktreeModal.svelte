@@ -9,7 +9,8 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
-  import { isCommitHash, validateGitRefName } from '../../lib/utils/git-ref';
+  import { isCommitHash } from '../../lib/utils/git-ref';
+  import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { worktreeFolder, parentFolder } from '../../lib/utils/worktree-folder';
   import { lastSegment } from '../../../../src/utils/path';
@@ -100,7 +101,7 @@
 
   onMount(() => { if (mode === 'new') branchInput?.focus(); });
 
-  const refError = $derived(mode === 'new' && branchName.trim() !== '' ? validateGitRefName(branchName.trim()) : null);
+  const refError = $derived(mode === 'new' ? newBranchNameError(branchName) : null);
   const canSubmit = $derived(
     location.trim() !== ''
       && (mode === 'new'
@@ -177,7 +178,7 @@
   </div>
 
   {#if refError}
-    <ModalWarning text={t(refError)} />
+    <ModalWarning text={refError} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

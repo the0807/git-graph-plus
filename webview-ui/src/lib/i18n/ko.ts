@@ -54,6 +54,7 @@ export const ko: Record<I18nKey, string> = {
   'createBranch.createAndCheckout': '생성 및 Checkout',
   'createBranch.branchExists': '\'{name}\' 이름의 브랜치가 이미 존재합니다.',
   'createBranch.tagConflict': '\'{name}\' 이름의 태그가 이미 존재합니다.',
+  'createBranch.pathConflict': '\'{name}\' 브랜치와 겹칩니다. 브랜치 이름은 다른 브랜치의 폴더로 함께 쓸 수 없습니다.',
   'gitRef.empty': '이름은 비어 있을 수 없습니다.',
   'gitRef.atOnly': '이름은 \'@\' 단독으로 사용할 수 없습니다.',
   'gitRef.whitespaceOrControl': '이름에 공백이나 제어 문자를 포함할 수 없습니다.',

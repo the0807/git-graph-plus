@@ -197,6 +197,16 @@ describe('AddWorktreeModal', () => {
     expect(onAdd).toHaveBeenCalledWith('/tmp/wt', 'main', 'feature/x');
   });
 
+  it('refuses a new branch name that already exists', async () => {
+    const { container } = render(AddWorktreeModal, { defaultPath: '/tmp/wt', onClose: vi.fn(), onAdd: vi.fn() });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!);
+    await tick();
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#wt-branch')!, { target: { value: 'develop' } });
+    await tick();
+    expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
+    expect(container.querySelector('.modal-warning')?.textContent).toContain("'develop' already exists");
+  });
+
   it('defaults to the first existing branch not already checked out in a worktree', async () => {
     const onAdd = vi.fn();
     setBranches([

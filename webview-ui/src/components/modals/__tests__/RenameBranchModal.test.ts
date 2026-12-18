@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import RenameBranchModal from '../RenameBranchModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { branchStore } from '../../../lib/stores/branches.svelte';
 
 beforeEach(() => { i18n.setLocale('en'); });
 
@@ -80,5 +81,22 @@ describe('RenameBranchModal', () => {
     await tick();
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(onRename).toHaveBeenCalledWith('feature/y');
+  });
+
+  it('refuses the name of another branch or a tag', async () => {
+    branchStore.setData({
+      head: { detached: false, hash: '' }, remotes: [], stashes: [], worktrees: [],
+      branches: [{ name: 'feature/x', current: false, hash: 'a', ahead: 0, behind: 0 }, { name: 'dev', current: false, hash: 'b', ahead: 0, behind: 0 }],
+      tags: [{ name: 'v1', hash: 'a' } as never],
+    });
+    const { container } = render(RenameBranchModal, { oldName: 'feature/x', onClose: vi.fn(), onRename: vi.fn() });
+    const input = container.querySelector<HTMLInputElement>('input')!;
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    for (const name of ['dev', 'v1']) {
+      await fireEvent.input(input, { target: { value: name } });
+      await tick();
+      expect(submit.disabled).toBe(true);
+      expect(container.querySelector('.modal-warning')).not.toBeNull();
+    }
   });
 });

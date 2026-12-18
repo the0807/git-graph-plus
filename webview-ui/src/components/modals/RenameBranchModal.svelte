@@ -5,7 +5,7 @@
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { validateGitRefName } from '../../lib/utils/git-ref';
+  import { newBranchNameError } from '../../lib/utils/new-branch-name';
 
   interface Props {
     oldName: string;
@@ -17,7 +17,7 @@
   let newName = $state(untrack(() => oldName));
   // Checked and sent trimmed, so what was validated is what git gets.
   const trimmed = $derived(newName.trim());
-  const refError = $derived(trimmed !== '' ? validateGitRefName(trimmed) : null);
+  const refError = $derived(newBranchNameError(trimmed, oldName));
   const canSubmit = $derived(trimmed.length > 0 && trimmed !== oldName && !refError);
 
   function submit() {
@@ -36,7 +36,7 @@
       onkeydown={(e) => { if (isSubmitEnter(e)) submit(); }} />
   </div>
   {#if refError}
-    <ModalWarning text={t(refError)} />
+    <ModalWarning text={refError} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

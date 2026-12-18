@@ -7,6 +7,8 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
+  import { newBranchNameError } from '../../lib/utils/new-branch-name';
+  import ModalWarning from '../common/ModalWarning.svelte';
 
   interface Props {
     remoteName: string;
@@ -24,8 +26,10 @@
 
   onMount(() => { nameInput?.focus(); });
 
+  const nameError = $derived(newBranchNameError(localName));
+
   function handleSubmit() {
-    if (localName.trim()) {
+    if (localName.trim() && !nameError) {
       onCheckout(localName.trim(), dirty ? dirtyOption : 'keep');
     }
   }
@@ -47,11 +51,14 @@
       onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
+  {#if nameError}
+    <ModalWarning text={nameError} />
+  {/if}
   {#if dirty}
     <DirtyChoice value={dirtyOption} onChange={(v) => { dirtyOption = v; }} name="remote-dirty-option" allowKeep />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!localName.trim()}>{t('checkoutRemote.checkout')}</button>
+    <button class="primary" onclick={handleSubmit} disabled={!localName.trim() || !!nameError}>{t('checkoutRemote.checkout')}</button>
   </div>
 </Modal>

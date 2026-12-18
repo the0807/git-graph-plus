@@ -54,6 +54,7 @@ export const zh: Record<I18nKey, string> = {
   'createBranch.createAndCheckout': '创建并 checkout',
   'createBranch.branchExists': '名为“{name}”的分支已存在。',
   'createBranch.tagConflict': '名为“{name}”的标签已存在。',
+  'createBranch.pathConflict': '与分支“{name}”冲突：分支名不能同时是其他分支的文件夹。',
   'gitRef.empty': '名称不能为空。',
   'gitRef.atOnly': '名称不能仅为 \'@\'。',
   'gitRef.whitespaceOrControl': '名称不能包含空白或控制字符。',

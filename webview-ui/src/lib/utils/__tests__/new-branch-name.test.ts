@@ -24,6 +24,25 @@ describe('newBranchNameError', () => {
     expect(newBranchNameError('v1.0')).toBe("A tag named 'v1.0' already exists.");
   });
 
+  it('refuses a name that differs from a branch only in case, as macOS and Windows do', () => {
+    expect(newBranchNameError('Main')).toBe("A branch named 'main' already exists.");
+  });
+
+  it('refuses a name that is a folder of a branch, or has one as its folder', () => {
+    branchStore.branches = [
+      ...branchStore.branches,
+      { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'a3' },
+    ];
+    expect(newBranchNameError('feature')).toContain("'feature/x'");
+    expect(newBranchNameError('main/next')).toContain("'main'");
+    expect(newBranchNameError('feature/y')).toBeNull();
+  });
+
+  it('lets a renamed branch keep standing in its own way', () => {
+    expect(newBranchNameError('Main', 'main')).toBeNull();
+    expect(newBranchNameError('main/next', 'main')).toBeNull();
+  });
+
   it('refuses a name git would reject', () => {
     expect(newBranchNameError('a..b')).toEqual(expect.any(String));
   });
