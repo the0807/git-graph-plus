@@ -60,7 +60,25 @@ describe('checkoutBranch', () => {
   it('offers a fast-forward for a branch behind its upstream, carrying the dirty choice', () => {
     setBranches([branch('main', { behind: 2, upstream: 'origin/main' })]);
     checkoutBranch('main', false, { localChanges: 'stash' });
-    expect(modalStore.fastForward).toEqual({ show: true, localBranch: 'main', remote: 'origin/main', dirtyPayload: { localChanges: 'stash' } });
+    expect(modalStore.fastForward).toEqual({ show: true, localBranch: 'main', remote: 'origin/main', dirtyPayload: { localChanges: 'stash' }, checkout: true });
+  });
+
+  it('asks about local changes before offering the fast-forward', async () => {
+    setBranches([branch('main', { behind: 2, upstream: 'origin/main' })]);
+    dirty.request.mockResolvedValue(true);
+    checkoutBranch('main');
+    expect(modalStore.fastForward.show).toBe(false);
+    await flush();
+    expect(modalStore.checkoutCommit).toMatchObject({ show: true, preferred: 'main' });
+    expect(modalStore.fastForward.show).toBe(false);
+  });
+
+  it('offers the fast-forward on a clean tree, checking the branch out', async () => {
+    setBranches([branch('main', { behind: 2, upstream: 'origin/main' })]);
+    dirty.request.mockResolvedValue(false);
+    checkoutBranch('main');
+    await flush();
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'main', dirtyPayload: {}, checkout: true });
   });
 
   it('skips the fast-forward offer when asked and posts the handled dirty choice', () => {
@@ -95,10 +113,27 @@ describe('checkoutRemoteBranch', () => {
 });
 
 describe('checkoutRefBadge', () => {
-  it('offers a fast-forward of the branch tracking a remote badge', () => {
-    setBranches([branch('main', { upstream: 'origin/main' })]);
+  it('offers a fast-forward of the branch tracking a remote badge, in place', () => {
+    setBranches([branch('main', { behind: 1, upstream: 'origin/main' })]);
     expect(checkoutRefBadge({ type: 'remote-branch', name: 'main', remote: 'origin' })).toBe(true);
-    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'main', remote: 'origin/main' });
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'main', remote: 'origin/main', checkout: false });
+  });
+
+  it('checks out the tracking branch of a remote badge that has nothing to fast-forward', async () => {
+    setBranches([branch('main', { upstream: 'origin/main' })]);
+    dirty.request.mockResolvedValue(false);
+    checkoutRefBadge({ type: 'remote-branch', name: 'main', remote: 'origin' });
+    await flush();
+    expect(modalStore.fastForward.show).toBe(false);
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'main', pullAfter: false } }]);
+  });
+
+  it('does not fast-forward a remote badge\'s tracking branch checked out in another worktree', () => {
+    setBranches([branch('main', { behind: 1, upstream: 'origin/main' })],
+      [{ path: '/wt', hash: 'h', branch: 'main', detached: false, locked: false, prunable: false, isMain: false }]);
+    checkoutRefBadge({ type: 'remote-branch', name: 'main', remote: 'origin' });
+    expect(modalStore.fastForward.show).toBe(false);
+    expect(modalStore.worktreeBlocked.show).toBe(true);
   });
 
   it('checks a local branch badge out without the behind check', async () => {

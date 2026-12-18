@@ -547,6 +547,7 @@
     localBranch={modalStore.fastForward.localBranch}
     remote={modalStore.fastForward.remote}
     isCurrentBranch={modalStore.fastForward.localBranch === branchStore.currentBranch?.name}
+    checkout={modalStore.fastForward.checkout}
     onClose={() => { modalStore.closeFastForward(); }}
     onConfirm={(noCheckout) => {
       const { localBranch: local, remote, dirtyPayload } = modalStore.fastForward;

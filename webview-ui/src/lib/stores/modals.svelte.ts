@@ -210,9 +210,11 @@ class ModalStore {
   closeCheckoutCommit() { this.checkoutCommit = { show: false, hash: '', detached: false, preferred: '' }; }
 
   /** `dirtyPayload`: how the checkout that led here handles local changes. */
-  fastForward = $state<{ show: boolean; localBranch: string; remote: string; dirtyPayload: DirtyPayload }>({ show: false, localBranch: '', remote: '', dirtyPayload: {} });
-  openFastForward(localBranch: string, remote: string, dirtyPayload: DirtyPayload = {}) { this.fastForward = { show: true, localBranch, remote, dirtyPayload }; }
-  closeFastForward() { this.fastForward = { show: false, localBranch: '', remote: '', dirtyPayload: {} }; }
+  /** `checkout`: opened on the way to checking the branch out, so the modal
+   *  starts with checkout on; otherwise it updates the branch in place. */
+  fastForward = $state<{ show: boolean; localBranch: string; remote: string; dirtyPayload: DirtyPayload; checkout: boolean }>({ show: false, localBranch: '', remote: '', dirtyPayload: {}, checkout: false });
+  openFastForward(localBranch: string, remote: string, dirtyPayload: DirtyPayload = {}, checkout = false) { this.fastForward = { show: true, localBranch, remote, dirtyPayload, checkout }; }
+  closeFastForward() { this.fastForward = { show: false, localBranch: '', remote: '', dirtyPayload: {}, checkout: false }; }
 
   worktreeBlocked = $state({ show: false, ref: '', path: '', displayPath: '' });
   openWorktreeBlocked(ref: string, path: string, displayPath: string) { this.worktreeBlocked = { show: true, ref, path, displayPath }; }

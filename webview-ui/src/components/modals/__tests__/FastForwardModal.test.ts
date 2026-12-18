@@ -57,4 +57,12 @@ describe('FastForwardModal', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onConfirm).toHaveBeenCalledWith(true);
   });
+
+  it('non-current branch opened by a checkout: starts with checkout on', async () => {
+    const onConfirm = vi.fn();
+    const { container } = render(FastForwardModal, { ...baseProps, isCurrentBranch: false, checkout: true, onConfirm });
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onConfirm).toHaveBeenCalledWith(false);
+  });
 });

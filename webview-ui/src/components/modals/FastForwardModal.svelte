@@ -9,16 +9,18 @@
     remote: string;
     /** Whether the local branch is the one currently checked out. */
     isCurrentBranch: boolean;
+    /** Opened on the way to a checkout: start with checkout on. */
+    checkout?: boolean;
     onClose: () => void;
     onConfirm: (noCheckout: boolean) => void;
   }
 
-  let { localBranch, remote, isCurrentBranch, onClose, onConfirm }: Props = $props();
+  let { localBranch, remote, isCurrentBranch, checkout = false, onClose, onConfirm }: Props = $props();
 
-  // For a non-current branch, default to updating it in place (no checkout) —
-  // that's the whole point of doing this from another branch. The modal is
-  // remounted each time it opens, so capturing the initial prop value is correct.
-  let noCheckout = $state(untrack(() => !isCurrentBranch));
+  // A non-current branch is updated in place (no checkout) unless the user
+  // asked to check it out. The modal is remounted each time it opens, so
+  // capturing the initial prop values is correct.
+  let noCheckout = $state(untrack(() => !isCurrentBranch && !checkout));
 </script>
 
 <Modal title={noCheckout ? t('fastForward.titleNoCheckout') : t('fastForward.title')} {onClose}>

@@ -37,15 +37,18 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
     modalStore.openWorktreeBlocked(ref, wt.path, tildePath(wt.path, uiStore.homeDir));
     return;
   }
-  if (!skipBehindCheck) {
-    const branch = branchStore.localBranches.find(b => b.name === ref);
+  // Local changes are settled first, so a fast-forward that checks the branch
+  // out carries the user's choice for them.
+  const proceed = (payload: DirtyPayload) => {
+    const branch = skipBehindCheck ? undefined : branchStore.localBranches.find(b => b.name === ref);
     if (branch?.behind && branch.behind > 0 && branch.upstream) {
-      modalStore.openFastForward(ref, branch.upstream, dirtyPayload);
-      return;
+      modalStore.openFastForward(ref, branch.upstream, payload, true);
+    } else {
+      getVsCodeApi().postMessage({ type: 'checkout', payload: { ref, pullAfter, ...payload } });
     }
-  }
+  };
   if (Object.keys(dirtyPayload).length > 0) {
-    getVsCodeApi().postMessage({ type: 'checkout', payload: { ref, pullAfter, ...dirtyPayload } });
+    proceed(dirtyPayload);
     return;
   }
   requestDirtyState().then(dirty => {
@@ -55,7 +58,7 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
       );
       modalStore.openCheckoutCommit(branchCommit?.hash ?? ref, false, ref);
     } else {
-      getVsCodeApi().postMessage({ type: 'checkout', payload: { ref, pullAfter } });
+      proceed({});
     }
   }).catch(() => { /* no reply: do nothing rather than check out blind */ });
 }
@@ -83,11 +86,13 @@ export function checkoutTag(name: string): void {
 }
 
 /** A remote branch badge double-clicked (or Enter): fast-forward the local
- *  branch tracking it, else check the remote branch out. */
+ *  branch tracking it when that is behind and free to move, else check the
+ *  remote branch out (its tracking branch, if any). */
 function checkoutRemoteBadge(remote: string, name: string): void {
   const full = `${remote}/${name}`;
   const tracking = branchStore.localBranches.find(b => b.upstream === full);
-  if (tracking) modalStore.openFastForward(tracking.name, full);
+  const inOtherWorktree = !!tracking && branchStore.worktrees.some(w => !w.isMain && w.branch === tracking.name);
+  if (tracking && (tracking.behind ?? 0) > 0 && !inOtherWorktree) modalStore.openFastForward(tracking.name, full);
   else checkoutRemoteBranch(full, name);
 }
 
