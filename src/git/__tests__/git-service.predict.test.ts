@@ -3,8 +3,8 @@ import { EventEmitter } from 'events';
 import { GitService } from '../git-service';
 import { PREDICTION_BUDGET_MS } from '../conflict-predictor';
 
-// predictConflicts / predictRebaseConflicts drive `git merge-tree` through a
-// raw spawn (mergeTreeCheck). The happy paths run against real git in the
+// predictConflicts / predictRebaseConflicts run `git merge-tree` through
+// exec (mergeTreeCheck), whose spawn is mocked here. The happy paths run against real git in the
 // integration suite; here we mock spawn to exercise the fallbacks that real
 // git on the CI box won't reproduce: old git (<2.40) rejecting --merge-base,
 // transient errors, and empty replay ranges.
@@ -17,10 +17,12 @@ function fakeProc() {
   const proc = new EventEmitter() as EventEmitter & {
     stdout: EventEmitter;
     stderr: EventEmitter;
+    stdin: { write: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn>; on: ReturnType<typeof vi.fn> };
     kill: ReturnType<typeof vi.fn>;
   };
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
+  proc.stdin = { write: vi.fn(), end: vi.fn(), on: vi.fn() };
   proc.kill = vi.fn();
   return proc;
 }

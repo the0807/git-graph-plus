@@ -33,7 +33,7 @@ function fakeProc() {
   };
   proc.stdout = fakeStream();
   proc.stderr = fakeStream();
-  proc.stdin = { write: vi.fn(), end: vi.fn() };
+  proc.stdin = { write: vi.fn(), end: vi.fn(), on: vi.fn() } as never;
   proc.kill = vi.fn();
   return proc;
 }
@@ -44,8 +44,13 @@ describe('GitService.exec safety guards', () => {
   let service: GitService;
   let proc: ReturnType<typeof fakeProc>;
 
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const setPlatform = (value: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value });
+
   beforeEach(() => {
     vi.useFakeTimers();
+    // The POSIX kill path unless a test asks for Windows' taskkill.
+    setPlatform('linux');
     service = new GitService('/tmp/test-repo');
     proc = fakeProc();
     spawnMock.mockReturnValue(proc as unknown as ReturnType<typeof childProcess.spawn>);
@@ -55,6 +60,7 @@ describe('GitService.exec safety guards', () => {
     // Discards killHard()'s pending 5s SIGKILL timer so it can't leak.
     vi.useRealTimers();
     vi.clearAllMocks();
+    Object.defineProperty(process, 'platform', platform);
   });
 
   it('rejects with a GitError when stdout exceeds maxBufferBytes', async () => {
@@ -107,6 +113,57 @@ describe('GitService.exec safety guards', () => {
     const assertion = expect(p).rejects.toThrow(/timed out after 60000ms/);
     await vi.advanceTimersByTimeAsync(60000);
     await assertion;
+  });
+
+  it('cancels the SIGKILL follow-up once the timed-out process exits', async () => {
+    const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
+      .exec(['version'], { timeout: 20 });
+    const assertion = expect(p).rejects.toThrow(/timed out/);
+    await vi.advanceTimersByTimeAsync(20);
+    await assertion;
+    proc.emit('close', null);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(proc.kill).toHaveBeenCalledTimes(1);
+    expect(proc.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+
+  it('on Windows, kills the whole process tree with taskkill', async () => {
+    setPlatform('win32');
+    (proc as unknown as { pid: number }).pid = 4242;
+    const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
+      .exec(['version'], { timeout: 20 });
+    const assertion = expect(p).rejects.toThrow(/timed out/);
+    spawnMock.mockReturnValueOnce(fakeProc() as unknown as ReturnType<typeof childProcess.spawn>);
+    await vi.advanceTimersByTimeAsync(20);
+    await assertion;
+    expect(spawnMock).toHaveBeenLastCalledWith('taskkill', ['/pid', '4242', '/T', '/F'], expect.anything());
+  });
+
+  it('closes stdin when there is nothing to send, so git never waits on it', async () => {
+    const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> }).exec(['version']);
+    expect(proc.stdin.end).toHaveBeenCalled();
+    expect(proc.stdin.write).not.toHaveBeenCalled();
+    proc.stdout.emit('end');
+    proc.stderr.emit('end');
+    proc.emit('close', 0);
+    await p;
+  });
+
+  it('writes an empty stdin and closes it, rather than leaving it open', async () => {
+    const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> }).exec(['cat-file', '--batch'], { stdin: '' });
+    expect(proc.stdin.write).toHaveBeenCalledWith('');
+    expect(proc.stdin.end).toHaveBeenCalled();
+    proc.stdout.emit('end');
+    proc.stderr.emit('end');
+    proc.emit('close', 0);
+    await p;
+  });
+
+  it('rejects with a GitError when git cannot be spawned', async () => {
+    const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> }).exec(['version']);
+    proc.emit('error', new Error('spawn git ENOENT'));
+    await expect(p).rejects.toThrow(/ENOENT/);
+    await expect(p).rejects.toBeInstanceOf(GitError);
   });
 
   it('rejects instead of hanging when decoding the output throws', async () => {

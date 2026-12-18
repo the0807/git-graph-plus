@@ -83,9 +83,18 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       windowsHide: true,
     });
 
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
     const killHard = () => {
+      if (process.platform === 'win32' && proc.pid !== undefined) {
+        // Killing git.exe alone would leave its helpers (git-remote-https,
+        // ssh, a credential helper) running; /T takes the whole tree.
+        const killer = spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        killer.on('error', () => { try { proc.kill(); } catch { /* already dead */ } });
+        return;
+      }
       try { proc.kill('SIGTERM'); } catch { /* already dead */ }
-      setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* already dead */ } }, 5000);
+      killTimer = setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* already dead */ } }, 5000);
+      killTimer.unref();
     };
 
     // Several exit paths can race (timeout, buffer overflow, close, spawn
@@ -99,7 +108,7 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, args));
     }, timeoutMs);
 
-    if (run.stdin) {
+    if (run.stdin !== undefined) {
       // git may close stdin before consuming everything (e.g. it rejects a
       // patch early). The resulting EPIPE surfaces as a writable-stream
       // 'error' event; without a listener Node rethrows it as an
@@ -107,6 +116,10 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       // exit is handled by the 'close'/'error' handlers below, so swallow it.
       proc.stdin.on('error', () => { /* EPIPE on early git exit */ });
       proc.stdin.write(run.stdin);
+      proc.stdin.end();
+    } else {
+      // Nothing to send: close stdin so a command that reads it gets EOF
+      // instead of waiting out the timeout.
       proc.stdin.end();
     }
 
@@ -132,6 +145,7 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
 
     proc.on('close', (code) => {
       clearTimeout(timer);
+      clearTimeout(killTimer);
       // If overflow already rejected, these resolve to empty buffers via the
       // swallow below; the prior reject() wins.
       void Promise.all([
