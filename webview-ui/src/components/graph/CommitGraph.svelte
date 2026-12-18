@@ -203,7 +203,7 @@
     // Re-run on resize so a reveal that arrived while hidden still lands.
     void viewportHeight;
     if (!req || !container || req.nonce === lastRevealNonce) return;
-    if (displayCommits.findIndex(c => c.hash === req.hash) === -1) return;
+    if (!displayPositions.has(req.hash)) return;
     // A webview behind another tab has no layout yet (height 0) and ignores
     // scrollTop; wait for the resize that comes when it becomes visible.
     const height = container.clientHeight;
@@ -222,7 +222,7 @@
   // instead of re-scanning displayCommits each time scrollTop updates.
   const headRowIndex = $derived.by(() => {
     const headHash = commitStore.headHash;
-    return headHash ? displayCommits.findIndex(c => c.hash === headHash) : -1;
+    return headHash ? displayPositions.get(headHash) ?? -1 : -1;
   });
 
   // Tell the toolbar's "jump to HEAD" button whether HEAD is currently off-screen,
@@ -391,8 +391,8 @@
   });
 
   function foldOf(hash: string): 'collapsed' | 'expanded' | undefined {
-    const i = displayCommits.findIndex(c => c.hash === hash);
-    return i >= 0 ? displayDots[i]?.fold : undefined;
+    const i = displayPositions.get(hash);
+    return i !== undefined ? displayDots[i]?.fold : undefined;
   }
 
   // Commits hidden beneath a row: folded under a collapsed merge plus any
@@ -571,13 +571,15 @@
 
   // `checkout` is false for a ref-badge double-click with badge checkout off:
   // it only keeps the row selected.
+  // Its own derived, so a hover (which rebuilds rowState) doesn't rebuild it.
+  const selectedSet = $derived(new Set(uiStore.selectedCommitHashes));
   const rowState = $derived<RowStateContext>({
     hoveredHash,
     contextMenuHash,
     focusRingHash,
     jumpOrigin: uiStore.jumpOrigin,
     selectedCommitHash: uiStore.selectedCommitHash,
-    selectedCommitHashes: uiStore.selectedCommitHashes,
+    selectedSet,
     multiSelectArmed: uiStore.multiSelectArmed,
     comparing: uiStore.comparing,
     compareRef1: uiStore.compareRef1,
@@ -748,7 +750,7 @@
     // single-commit menu (whose entries would silently target just this commit).
     if (uiStore.multiSelectArmed
       && uiStore.selectedCommitHashes.length >= 2
-      && uiStore.selectedCommitHashes.includes(commit.hash)) {
+      && selectedSet.has(commit.hash)) {
       contextMenu = { x: e.clientX, y: e.clientY, items: buildMultiSelectMenu({
         displayCommits,
         currentBranchCommits,

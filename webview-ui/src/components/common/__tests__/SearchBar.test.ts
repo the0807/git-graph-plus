@@ -1,10 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, cleanup } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import type { Commit, BranchInfo } from '../../../lib/types';
+import * as commitSearch from '../../../lib/commit-search';
+
+// The real builder, watched: haystacks are built only when a search needs them.
+vi.mock('../../../lib/commit-search', async (orig) => {
+  const actual = await orig<typeof import('../../../lib/commit-search')>();
+  return { ...actual, buildSearchHaystacks: vi.fn(actual.buildSearchHaystacks) };
+});
 
 function commit(over: Partial<Commit>): Commit {
   return {
@@ -479,5 +486,20 @@ describe('SearchBar — simplify toggle in a pinned view (#95)', () => {
     } finally {
       uiStore.pinnedHash = null;
     }
+  });
+});
+
+describe('SearchBar — haystacks', () => {
+  it('builds none while nobody searches, however often the commit list changes', () => {
+    const build = vi.mocked(commitSearch.buildSearchHaystacks);
+    // Earlier tests' search bars, still searching, would build their own.
+    cleanup();
+    render(SearchBar, baseProps);
+    build.mockClear();
+    setCommits([commit({ hash: 'h1' })]);
+    flushSync();
+    setCommits([commit({ hash: 'h1', subject: 'saved again' })]);
+    flushSync();
+    expect(build).not.toHaveBeenCalled();
   });
 });

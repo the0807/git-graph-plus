@@ -7,7 +7,9 @@ export interface RowStateContext {
   focusRingHash: string | null;
   jumpOrigin: string | null;
   selectedCommitHash: string | null;
-  selectedCommitHashes: readonly string[];
+  /** The multi-selection as a set: every visible row looks itself up on each
+   *  hover, and a Shift-click range can hold tens of thousands of commits. */
+  selectedSet: ReadonlySet<string>;
   multiSelectArmed: boolean;
   comparing: boolean;
   compareRef1: string | null;
@@ -30,12 +32,12 @@ export interface RowStateContext {
  */
 export function rowStateClasses(commit: { hash: string; unreachable?: boolean }, ctx: RowStateContext): Record<string, boolean> {
   const hash = commit.hash;
-  const inSelection = ctx.selectedCommitHashes.includes(hash);
+  const inSelection = ctx.selectedSet.has(hash);
   const searching = ctx.searchMatchedHashes !== null;
   const matched = ctx.searchMatchedHashes?.has(hash) ?? false;
   return {
     hovered: ctx.hoveredHash === hash,
-    selected: ctx.selectedCommitHashes.length > 0 ? inSelection : ctx.selectedCommitHash === hash,
+    selected: ctx.selectedSet.size > 0 ? inSelection : ctx.selectedCommitHash === hash,
     highlighted: ctx.contextMenuHash === hash,
     'search-match': searching && matched,
     'search-dim': searching && !matched,

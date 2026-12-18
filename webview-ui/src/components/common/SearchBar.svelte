@@ -3,7 +3,8 @@
   import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
   import { onDestroy, untrack } from 'svelte';
-  import { buildSearchHaystacks, matchSearch, carryCurrentResult } from '../../lib/commit-search';
+  import { buildSearchHaystacks, matchSearch, carryCurrentResult, type SearchHaystack } from '../../lib/commit-search';
+  import type { Commit } from '../../lib/types';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -109,8 +110,14 @@
   }
 
   // One lowercased haystack per commit, so typing only scans cached strings.
-  // Rebuilds only when the commit list changes.
-  const haystacks = $derived(buildSearchHaystacks(commitStore.commits));
+  // Built on the first search over a commit list, not whenever the list
+  // changes: saving a file replaces the list (its uncommitted row), and
+  // rebuilding 100k strings each time nobody searches would be wasted.
+  let haystackCache: { list: readonly Commit[]; haystacks: SearchHaystack[] } | null = null;
+  function haystacksFor(list: readonly Commit[]) {
+    if (haystackCache?.list !== list) haystackCache = { list, haystacks: buildSearchHaystacks(list) };
+    return haystackCache.haystacks;
+  }
 
   /** The query whose results are shown; '' when none are. */
   let searchedQuery = '';
@@ -122,7 +129,7 @@
       return;
     }
 
-    const matched = matchSearch(haystacks, q);
+    const matched = matchSearch(haystacksFor(commitStore.commits), q);
     searchedQuery = q;
     matchedHashes = matched;
     currentIndex = matched.length > 0 ? 0 : -1;
@@ -137,10 +144,10 @@
   // replaces them, so search again (without jumping to a result): otherwise
   // the count went stale and newly loaded matches were never found.
   $effect(() => {
-    const list = haystacks;
+    const list = commitStore.commits;
     untrack(() => {
       if (!searchedQuery) return;
-      const matched = matchSearch(list, searchedQuery);
+      const matched = matchSearch(haystacksFor(list), searchedQuery);
       currentIndex = carryCurrentResult(matchedHashes, currentIndex, matched);
       matchedHashes = matched;
       onResults(new Set(matched), { keepNavigation: true });

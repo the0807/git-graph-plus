@@ -9,7 +9,7 @@ function ctx(over: Partial<RowStateContext> = {}): RowStateContext {
     focusRingHash: null,
     jumpOrigin: null,
     selectedCommitHash: null,
-    selectedCommitHashes: [],
+    selectedSet: new Set(),
     multiSelectArmed: false,
     comparing: false,
     compareRef1: null,
@@ -39,12 +39,12 @@ describe('rowStateClasses', () => {
   });
 
   it('takes the selection from the multi-selection when there is one', () => {
-    expect(rowStateClasses({ hash: 'a' }, ctx({ selectedCommitHash: 'a', selectedCommitHashes: ['b'] })).selected).toBe(false);
+    expect(rowStateClasses({ hash: 'a' }, ctx({ selectedCommitHash: 'a', selectedSet: new Set(['b']) })).selected).toBe(false);
     expect(rowStateClasses({ hash: 'a' }, ctx({ selectedCommitHash: 'a' })).selected).toBe(true);
   });
 
   it('splits rows into compare base and compare mode while multi-select is armed', () => {
-    const c = ctx({ multiSelectArmed: true, selectedCommitHashes: ['a'] });
+    const c = ctx({ multiSelectArmed: true, selectedSet: new Set(['a']) });
     expect(on(rowStateClasses({ hash: 'a' }, c))).toEqual(['compare-base', 'selected']);
     expect(on(rowStateClasses({ hash: 'c' }, { ...c, currentBranchCommits: new Set(['c']) }))).toEqual(['compare-mode']);
   });
