@@ -23,6 +23,10 @@ describe('GitService integration — basic queries', () => {
       // Make the index's cached stat info stale, as an editor save does.
       const later = new Date(Date.now() + 5000);
       utimesSync(join(repo.path, 'a.txt'), later, later);
+      // Date the index an hour back: a rewrite would then show as a new
+      // mtime even on a file system with coarse timestamps.
+      const earlier = new Date(Date.now() - 3600_000);
+      utimesSync(index, earlier, earlier);
       const before = statSync(index).mtimeMs;
       await svc.log();
       await svc.getUncommittedDiff();

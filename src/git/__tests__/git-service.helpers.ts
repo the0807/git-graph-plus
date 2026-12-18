@@ -18,6 +18,9 @@ function forgetRemoteNames(service: GitService): void {
  *  `git remote` is answered from {@link seedRemoteNames} when seeded. */
 export function mockExec(service: GitService, fn: Exec): void {
   forgetRemoteNames(service);
+  // Reads are shared per repo path across instances: a read a previous test
+  // left running on the same path must not answer this test's fake git.
+  service.invalidateReads();
   (service as unknown as { exec: Exec }).exec = (args, opts) => {
     const names = seededRemotes.get(service);
     if (names && args.length === 1 && args[0] === 'remote') return Promise.resolve(names.join('\n'));

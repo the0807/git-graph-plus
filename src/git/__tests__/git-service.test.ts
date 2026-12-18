@@ -1,7 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GitService, GitError } from '../git-service';
 import { mockExec, seedRemoteNames } from './git-service.helpers';
-import { setGitBinaryPath } from '../git-binary';
+import * as gitBinary from '../git-binary';
+
+// Every push flag that depends on git's version sees a recent git, whatever
+// is installed here; a test that needs another version overrides it once.
+beforeEach(() => { vi.spyOn(gitBinary, 'getGitVersion').mockResolvedValue([2, 50, 0]); });
+afterEach(() => { vi.restoreAllMocks(); });
 import type { RebaseAction } from '../types';
 
 describe('GitService', () => {
@@ -771,13 +776,15 @@ describe('GitService', () => {
       expect(calls[0]).not.toContain('--force');
     });
 
-    it('push leaves out --force-if-includes when git is too old to tell', async () => {
-      setGitBinaryPath('/nonexistent/git-for-version-probe');
-      try {
-        await service.push('origin', 'main', { force: 'with-lease' });
-      } finally {
-        setGitBinaryPath(null);
-      }
+    it('push leaves out --force-if-includes when git is older than 2.30', async () => {
+      vi.spyOn(gitBinary, 'getGitVersion').mockResolvedValueOnce([2, 29, 9]);
+      await service.push('origin', 'main', { force: 'with-lease' });
+      expect(calls[0].slice(0, 3)).toEqual(['push', '--force-with-lease', 'origin']);
+    });
+
+    it("push leaves out --force-if-includes when git's version can't be read", async () => {
+      vi.spyOn(gitBinary, 'getGitVersion').mockResolvedValueOnce(null);
+      await service.push('origin', 'main', { force: 'with-lease' });
       expect(calls[0].slice(0, 3)).toEqual(['push', '--force-with-lease', 'origin']);
     });
 
