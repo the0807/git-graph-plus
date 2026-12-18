@@ -3,7 +3,7 @@ import { deleteRemoteBranchTarget } from '../../git/upstream-ref';
 import { errorMessageOf } from '../../utils/error-message';
 import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
-import type { MessageHandlers } from './context';
+import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, setAsideLocalChanges, stashIfDirty } from '../local-changes';
 import { assertPushed } from '../../git/git-push';
@@ -170,9 +170,21 @@ export const branchesHandlers = {
       const stashed = message.payload.localChanges === 'stash'
         && await stashIfDirty(ctx.gitService, 'Auto-stash before fast-forward', { includeUntracked: true });
       if (message.payload.localChanges !== 'stash') await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
+      // Where the stashed changes were made: a failed fast-forward goes back
+      // there before popping them, instead of leaving them on the other branch.
+      const origin = stashed ? await checkedOutRef(ctx) : null;
       try {
         await ctx.gitService.checkout(message.payload.local, checkoutOptionsFor(message.payload.localChanges === 'stash' ? undefined : message.payload.localChanges));
-        await ctx.gitService.merge(upstream, { ffOnly: true });
+        try {
+          await ctx.gitService.merge(upstream, { ffOnly: true });
+        } catch (err) {
+          if (origin) {
+            await ctx.gitService.checkout(origin).catch((backErr: unknown) => {
+              logWarning('returning to the branch before a failed fast-forward failed', backErr);
+            });
+          }
+          throw err;
+        }
       } finally {
         if (stashed) {
           try {
@@ -323,3 +335,9 @@ export const branchesHandlers = {
     await ctx.refreshAll();
   },
 } satisfies MessageHandlers;
+
+/** The branch checked out now, or HEAD's hash when it is detached. */
+async function checkedOutRef(ctx: PanelContext): Promise<string> {
+  const current = (await ctx.gitService.branches()).find(b => b.current && !b.remote);
+  return current?.name ?? (await ctx.gitService.head()).hash;
+}

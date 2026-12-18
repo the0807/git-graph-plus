@@ -168,6 +168,19 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.checkout).toHaveBeenCalledWith('main', { force: true });
   });
 
+  it('goes back to the branch the stashed changes were made on before popping them when the fast-forward fails', async () => {
+    gitReturns('stashTop', 's0', 's1'); // the stash made a new entry
+    gitReturns('branches', [{ name: 'topic', current: true, ahead: 0, behind: 0, hash: 'h' }]);
+    (h.gitProxy as Record<string, Mock>).merge.mockRejectedValueOnce(new Error('Not possible to fast-forward'));
+    const order: string[] = [];
+    (h.gitProxy as Record<string, Mock>).checkout.mockImplementation(async (ref: string) => { order.push(`checkout ${ref}`); });
+    (h.gitProxy as Record<string, Mock>).stashPop.mockImplementation(async () => { order.push('pop'); });
+
+    await expect(send({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'stash' } })).rejects.toThrow();
+
+    expect(order).toEqual(['checkout main', 'checkout topic', 'pop']);
+  });
+
   it('fast-forwards to the full remote-tracking ref, never a same-named local branch', async () => {
     await send({ type: 'fastForward', payload: { local: 'main', remote: 'origin/main', localChanges: 'discard' } });
     expect(h.git.merge).toHaveBeenCalledWith('refs/remotes/origin/main', { ffOnly: true });
