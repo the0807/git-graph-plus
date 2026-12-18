@@ -239,7 +239,7 @@ export const ko: Record<I18nKey, string> = {
   // Commit details
   'details.commit': 'Commit',
   'details.author': '작성자',
-  'details.committer': 'Committer',
+  'details.committer': '커미터',
   'details.sha': 'SHA',
   'details.parents': '부모',
   'details.refs': '참조',

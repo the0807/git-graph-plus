@@ -258,12 +258,12 @@
   .person-email {
     font-weight: 400;
     color: var(--text-secondary);
-    font-size: 0.85em;
+    font-size: 0.92em;
     opacity: 0.7;
   }
 
   .person-date {
-    font-size: 0.85em;
+    font-size: 0.92em;
     color: var(--text-secondary);
     margin-top: 2px;
     opacity: 0.8;

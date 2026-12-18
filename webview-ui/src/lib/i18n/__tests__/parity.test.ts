@@ -55,7 +55,7 @@ describe('i18n key parity', () => {
       'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'pushTag.push', 'push.new', 'push.upstreamTag',
       'sidebar.checkout', 'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
       'rebase.title', 'rebase.rootBase', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',
-      'squash.squash', 'details.commit', 'details.committer', 'details.sha', 'details.viewMarkdown',
+      'squash.squash', 'details.commit', 'details.sha', 'details.viewMarkdown',
       'reflog.filterRef', 'reflog.amend', 'checkoutRemote.checkout', 'checkoutCommit.title', 'checkoutCommit.checkout',
       'fastForward.titleNoCheckout', 'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull',
       'cherryPick.cherryPick', 'revert.revert', 'merge.merge', 'rebaseBranch.rebase', 'reset.resetBtn',
