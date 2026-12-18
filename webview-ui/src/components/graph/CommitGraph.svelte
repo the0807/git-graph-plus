@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterTick, surfaceFailure } from '../../lib/utils/surface';
   import { isTypingInField } from '../../lib/utils/typing-target';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
@@ -450,7 +451,7 @@
       const verticalChanged = st !== scrollTop;
       scrollTop = st;
       // Mid-drag wheel scroll: re-resolve the target once the rows re-render.
-      if (branchDrag.source) tick().then(branchDrag.updateTarget);
+      if (branchDrag.source) afterTick(branchDrag.updateTarget);
       // Auto-pan horizontally only when the vertical position actually moved, so
       // the user can still scroll horizontally on their own between vertical
       // scrolls.
@@ -883,7 +884,7 @@
       if (result.target) {
         uiStore.selectSingle(result.target);
         scrollHashIntoView(result.target, 'edge');
-        void focusRow(result.target);
+        surfaceFailure(focusRow(result.target));
       }
       return;
     }
@@ -894,7 +895,7 @@
     if (target) {
       uiStore.selectSingle(target);
       scrollHashIntoView(target, 'edge');
-      void focusRow(target);
+      surfaceFailure(focusRow(target));
     }
   }
 

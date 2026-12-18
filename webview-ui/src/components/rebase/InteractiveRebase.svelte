@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterTick, surfaceFailure } from '../../lib/utils/surface';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { onHostMessage, requestFromHost } from '../../lib/utils/host-request';
   import { REBASE_COMMITS_TIMEOUT_MS } from '../../lib/interactive-rebase';
@@ -71,6 +72,7 @@
   // overwrite a newer one. A failed check counts as clean: git still refuses
   // a dirty rebase and reports it.
   let dirtySeq = 0;
+  // Never rejects (a failed check reads as clean), so callers can `void` it.
   async function refreshDirty(): Promise<void> {
     const seq = ++dirtySeq;
     const result = await requestDirtyState().catch(() => false);
@@ -106,11 +108,11 @@
       node.style.overflowY = Number.isFinite(max) && wanted > max ? 'auto' : 'hidden';
     }
     // Defer initial resize until after value binding is applied
-    tick().then(resize);
+    afterTick(resize);
     node.addEventListener('input', resize);
     return {
       destroy() { node.removeEventListener('input', resize); },
-      update() { tick().then(resize); },
+      update() { afterTick(resize); },
     };
   }
 
@@ -289,7 +291,7 @@
 
     // Ctrl/Cmd+Enter starts the rebase, even while editing a message.
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      if (hasChanges) { e.preventDefault(); void execute(); }
+      if (hasChanges) { e.preventDefault(); surfaceFailure(execute()); }
       return;
     }
 
@@ -402,7 +404,7 @@
               onclick={(e) => {
                 e.stopPropagation();
                 if (showActionMenu === index) { showActionMenu = null; return; }
-                void openActionMenu(index, e.currentTarget as HTMLElement);
+                surfaceFailure(openActionMenu(index, e.currentTarget as HTMLElement));
               }}
               use:tooltip={t('rebase.clickToChangeAction')}
             >
@@ -482,7 +484,7 @@
         class="primary"
         disabled={!hasChanges || blocked}
         use:tooltip={startTooltip}
-        onclick={() => { void execute(); }}
+        onclick={() => { surfaceFailure(execute()); }}
       >{t('rebase.start')}</button>
     </div>
   {/if}

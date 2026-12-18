@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import { surfaceFailure } from '../../lib/utils/surface';
   import { onMount, tick } from 'svelte';
   import { suppressTooltips } from '../../lib/actions/tooltip';
   import { clampToViewport } from '../../lib/utils/clamp-to-viewport';
@@ -202,7 +203,7 @@
             const wrapper = trigger.closest<HTMLElement>('.submenu-wrapper');
             if (wrapper) openSubmenu(idx, wrapper, item.children?.length ?? 0);
           }}
-          onclick={(e) => enterSubmenu(idx, e.currentTarget as HTMLElement, item.children?.length ?? 0)}
+          onclick={(e) => surfaceFailure(enterSubmenu(idx, e.currentTarget as HTMLElement, item.children?.length ?? 0))}
           role="menuitem"
         >
           {#if item.icon}<i class="codicon codicon-{item.icon} menu-icon"></i>{/if}
