@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import WorktreeBlockedModal from '../WorktreeBlockedModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 
 const baseProps = {
   branchRef: 'feature/x',
@@ -9,8 +8,6 @@ const baseProps = {
   onClose: vi.fn(),
   onOpenInNewWindow: vi.fn(),
 };
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('WorktreeBlockedModal', () => {
   it('primary button fires onOpenInNewWindow', async () => {

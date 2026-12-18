@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import DeleteBranchModal from '../DeleteBranchModal.svelte';
-import { i18n, t } from '../../../lib/i18n/index.svelte';
+import { t } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
@@ -10,10 +10,6 @@ const baseProps = {
   onClose: vi.fn(),
   onDelete: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('DeleteBranchModal — payload', () => {
   it('default delete passes force=false, no worktree path, deleteRemote=false', async () => {

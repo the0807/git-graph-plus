@@ -1,12 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import CheckoutRemoteModal from '../CheckoutRemoteModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('CheckoutRemoteModal', () => {
   it('seeds the local name field from defaultLocalName', () => {

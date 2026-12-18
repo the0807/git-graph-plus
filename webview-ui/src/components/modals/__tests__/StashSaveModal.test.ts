@@ -1,17 +1,12 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import StashSaveModal from '../StashSaveModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
 const baseProps = {
   onClose: vi.fn(),
   onSave: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 function findFlag(container: HTMLElement, flag: string): HTMLInputElement {
   const labels = container.querySelectorAll('label.modal-checkbox');

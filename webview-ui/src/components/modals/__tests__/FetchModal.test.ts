@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import FetchModal from '../FetchModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
 const baseProps = {
@@ -10,10 +9,6 @@ const baseProps = {
   onClose: vi.fn(),
   onFetch: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('FetchModal — initializes from defaultsStore', () => {
   it('all-remotes checkbox is checked when store sets allRemotes=true', () => {

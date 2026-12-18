@@ -1,10 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { newBranchNameError, newTagNameError } from '../new-branch-name';
 import { branchStore } from '../../stores/branches.svelte';
-import { i18n } from '../../i18n/index.svelte';
 
 beforeEach(() => {
-  i18n.setLocale('en');
   branchStore.branches = [
     { name: 'main', current: true, ahead: 0, behind: 0, hash: 'a1' },
     { name: 'dev', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'a2' },

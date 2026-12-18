@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { replyToLatest, settle, postFromHost, answerDirty } from '../../../__tests__/host-reply';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit } from '../../../lib/types';
 import { waitUntil } from '../../../__tests__/wait-until';
 
@@ -41,7 +40,6 @@ const baseProps = {
 };
 
 beforeEach(() => {
-  i18n.setLocale('en');
   globalThis.__postedMessages = [];
 });
 

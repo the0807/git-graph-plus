@@ -71,7 +71,6 @@ function renderedPathDs(container: HTMLElement): string[] {
 }
 
 beforeEach(() => {
-  i18n.setLocale('en');
   // The shared setup resets the stores; only what differs from their defaults
   // is set here (a scroll test turns auto-load back on).
   uiStore.autoLoadHistory = false;

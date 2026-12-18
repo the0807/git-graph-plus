@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { CONFLICT_PREDICTION_TIMEOUT_MS } from '../../../lib/utils/conflict-prediction';
 import CherryPickModal from '../CherryPickModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
 
@@ -12,8 +11,6 @@ const TWO = [
   { hash: 'aaaaaaa1', abbreviatedHash: 'aaaaaaa', subject: 'Add search' },
   { hash: 'bbbbbbb2', abbreviatedHash: 'bbbbbbb', subject: 'Test search' },
 ];
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('CherryPickModal', () => {
   it('on mount, asks for a sequential cherry-pick conflict prediction', () => {

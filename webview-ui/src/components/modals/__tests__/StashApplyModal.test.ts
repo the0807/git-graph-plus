@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import StashApplyModal from '../StashApplyModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 
 const baseProps = {
   index: 0,
@@ -11,10 +10,6 @@ const baseProps = {
   onClose: vi.fn(),
   onApply: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('StashApplyModal', () => {
   it('apply mode: primary fires onApply', async () => {

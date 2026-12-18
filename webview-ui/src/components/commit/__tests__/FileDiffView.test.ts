@@ -68,7 +68,6 @@ function rightClick(el: Element): MouseEvent {
   return ev;
 }
 
-beforeEach(() => i18n.setLocale('en'));
 afterEach(() => {
   vi.restoreAllMocks();
 });

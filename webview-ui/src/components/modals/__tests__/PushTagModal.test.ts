@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import PushTagModal from '../PushTagModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 
 const baseProps = {
   tagName: 'v1.0.0',
@@ -10,10 +9,6 @@ const baseProps = {
   onClose: vi.fn(),
   onPush: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('PushTagModal', () => {
   it('sends the initial remote when single-remote', async () => {

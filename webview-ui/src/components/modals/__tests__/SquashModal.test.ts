@@ -1,12 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import SquashModal from '../SquashModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit } from '../../../lib/types';
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 function mkCommit(hash: string, parents: string[], subject: string, body = ''): Commit {
   return {

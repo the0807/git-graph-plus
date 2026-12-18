@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import StashRestoreModal from '../StashRestoreModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 
 const base = {
   index: 0,
@@ -10,10 +9,6 @@ const base = {
   onClose: vi.fn(),
   onRestore: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('StashRestoreModal', () => {
   it('lists each path to restore', () => {

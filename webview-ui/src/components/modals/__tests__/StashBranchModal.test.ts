@@ -1,13 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import StashBranchModal from '../StashBranchModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 
 const baseProps = { index: 0, message: 'WIP debugging', onClose: vi.fn(), onCreate: vi.fn() };
 
 beforeEach(() => {
-  i18n.setLocale('en');
   branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'a1' }];
   branchStore.tags = [];
 });

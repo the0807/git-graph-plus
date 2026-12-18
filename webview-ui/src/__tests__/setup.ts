@@ -71,6 +71,8 @@ import { avatarStore } from '../lib/stores/avatars.svelte';
 import { commitLinkRulesStore } from '../lib/stores/commit-link-rules.svelte';
 import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
 import { syntaxStore } from '../lib/stores/syntax.svelte';
+import { i18n } from '../lib/i18n/index.svelte';
+import { setAbbrevLength } from '../lib/utils/hash-abbrev.svelte';
 beforeEach(() => {
   globalThis.__postedMessages = [];
   uiPrefs.reset();
@@ -88,6 +90,8 @@ beforeEach(() => {
   commitLinkRulesStore.set([]);
   graphColorsStore.set([]);
   syntaxStore.set(null, null);
+  i18n.setLocale('en');
+  setAbbrevLength(7);
 });
 
 // testing-library unmounts what a test rendered only by itself when vitest

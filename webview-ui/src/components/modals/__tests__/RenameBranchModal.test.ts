@@ -1,11 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import RenameBranchModal from '../RenameBranchModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('RenameBranchModal', () => {
   it('starts with submit disabled (name === oldName)', () => {

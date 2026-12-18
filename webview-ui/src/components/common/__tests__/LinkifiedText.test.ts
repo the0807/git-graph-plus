@@ -2,10 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import LinkifiedText from '../LinkifiedText.svelte';
 import { commitLinkRulesStore } from '../../../lib/stores/commit-link-rules.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 
 beforeEach(() => {
-  i18n.setLocale('en');
   commitLinkRulesStore.set([]);
   globalThis.__postedMessages = [];
 });

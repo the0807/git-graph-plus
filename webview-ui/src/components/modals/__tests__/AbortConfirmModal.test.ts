@@ -1,12 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import AbortConfirmModal from '../AbortConfirmModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = { operation: 'rebase' as const, onClose: vi.fn(), onConfirm: vi.fn() };
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('AbortConfirmModal', () => {
   it('confirm button fires onConfirm', async () => {

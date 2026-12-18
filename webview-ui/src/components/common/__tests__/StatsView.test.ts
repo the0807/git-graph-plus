@@ -11,7 +11,6 @@ async function deliverStats(byAuthor: Array<{ author: string; email: string; cou
 }
 
 beforeEach(() => {
-  i18n.setLocale('en');
   globalThis.__postedMessages = [];
 });
 

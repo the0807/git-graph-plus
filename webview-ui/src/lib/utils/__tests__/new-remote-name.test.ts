@@ -1,8 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { newRemoteNameError } from '../new-remote-name';
-import { i18n } from '../../i18n/index.svelte';
-
-beforeEach(() => i18n.setLocale('en'));
 
 describe('newRemoteNameError', () => {
   const remotes = [{ name: 'origin' }];

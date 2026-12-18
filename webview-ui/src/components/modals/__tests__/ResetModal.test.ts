@@ -1,8 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ResetModal from '../ResetModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
 import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
@@ -13,10 +12,6 @@ const baseProps = {
   onConfirm: vi.fn(),
   onClose: vi.fn(),
 };
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('ResetModal', () => {
   it('default mode is mixed when no defaultMode prop', async () => {

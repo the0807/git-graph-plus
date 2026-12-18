@@ -1,9 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import DirtyChoice from '../DirtyChoice.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 const values = (c: HTMLElement) => [...c.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(r => r.value);
 

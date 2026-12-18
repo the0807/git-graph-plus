@@ -1,12 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import DeleteRemoteTagModal from '../DeleteRemoteTagModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = { tagName: 'v9.9', onClose: vi.fn(), onDelete: vi.fn() };
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('DeleteRemoteTagModal', () => {
   it('renders tag name in a danger pill, not inside the description HTML', () => {

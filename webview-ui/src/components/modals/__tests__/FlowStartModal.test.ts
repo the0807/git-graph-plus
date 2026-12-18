@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import FlowStartModal from '../FlowStartModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 
 const baseProps = {
   flowType: 'feature' as const,
@@ -10,8 +9,6 @@ const baseProps = {
   onClose: vi.fn(),
   onStart: vi.fn(),
 };
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('FlowStartModal', () => {
   it('does not start on the Enter that ends an IME composition', async () => {

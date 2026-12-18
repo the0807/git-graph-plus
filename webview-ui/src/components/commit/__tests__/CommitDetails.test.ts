@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { tick } from 'svelte';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
@@ -61,10 +60,6 @@ async function openChangesTab(container: HTMLElement): Promise<HTMLButtonElement
   await fireEvent.click(tab);
   return tab;
 }
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('CommitDetails — request flow', () => {
   it('posts getCommitDiff and getLfsFiles when a real commit is mounted', async () => {
@@ -1339,9 +1334,6 @@ describe('CommitDetails — file context menu actions', () => {
 });
 
 describe('CommitDetails — markdown toggle', () => {
-  beforeEach(() => {
-    i18n.setLocale('en');
-  });
 
   it('renders markdown by default when the message has markdown (bold subject becomes <strong>)', async () => {
     const { container } = render(CommitDetails, {

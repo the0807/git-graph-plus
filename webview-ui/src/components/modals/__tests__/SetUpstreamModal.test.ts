@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import SetUpstreamModal from '../SetUpstreamModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import type { BranchInfo, RemoteInfo, BranchData } from '../../../lib/types';
 
 function setRemoteState(remotes: RemoteInfo[], remoteBranches: BranchInfo[] = []) {
@@ -19,7 +18,6 @@ function remoteBranch(remote: string, name: string): BranchInfo {
 }
 
 beforeEach(() => {
-  i18n.setLocale('en');
   setRemoteState([]);
 });
 

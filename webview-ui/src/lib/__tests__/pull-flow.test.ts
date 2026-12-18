@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { openPullFlow } from '../pull-flow';
 import { modalStore } from '../stores/modals.svelte';
 import { branchStore } from '../stores/branches.svelte';
-import { i18n } from '../i18n/index.svelte';
 
 const ORIGIN = { name: 'origin', fetchUrl: '', pushUrl: '' };
 const MAIN = { name: 'main', current: true, ahead: 0, behind: 1, hash: 'a1' };
@@ -12,7 +11,6 @@ const notices = () => globalThis.__postedMessages
   .filter(m => m.type === 'showNotification');
 
 beforeEach(() => {
-  i18n.setLocale('en');
   modalStore.closeAll();
   branchStore.remotes = [];
   branchStore.branches = [];

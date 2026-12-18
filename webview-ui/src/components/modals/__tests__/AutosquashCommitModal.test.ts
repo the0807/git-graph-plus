@@ -1,11 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import AutosquashCommitModal from '../AutosquashCommitModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
-
-beforeEach(() => { i18n.setLocale('en'); globalThis.__postedMessages.length = 0; });
 
 const base = { commit: 'abcdef1234567890', subject: 'Fix the thing' };
 

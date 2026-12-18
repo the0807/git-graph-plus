@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import RemoveWorktreeModal from '../RemoveWorktreeModal.svelte';
-import { i18n, t } from '../../../lib/i18n/index.svelte';
+import { t } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
@@ -11,8 +11,6 @@ const baseProps = {
   onClose: vi.fn(),
   onRemove: vi.fn(),
 };
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('RemoveWorktreeModal', () => {
   it('default remove passes deleteBranch=false', async () => {

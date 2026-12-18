@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import BottomPanel from '../BottomPanel.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import type { Commit } from '../../../lib/types';
@@ -19,10 +18,6 @@ function commit(over: Partial<Commit> = {}): Commit {
     ...over,
   };
 }
-
-beforeEach(() => {
-  i18n.setLocale('en');
-});
 
 describe('BottomPanel', () => {
   it('renders CommitDetails when a commit is selected', () => {

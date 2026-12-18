@@ -2,9 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { i18n, t, tHtml, initLocaleFromDocument, type I18nKey } from '../index.svelte';
 
 describe('I18n', () => {
-  beforeEach(() => {
-    i18n.setLocale('en');
-  });
 
   it('fills each parameter once, so a value holding `{name}` stays as it is', () => {
     expect(t('graph.pushTag', { tag: '{remote}', remote: 'origin' })).toContain('{remote}');

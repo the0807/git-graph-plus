@@ -1,8 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import RebaseTargetModal from '../RebaseTargetModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { postFromHost, settle } from '../../../__tests__/host-reply';
 
 /** Answer the dirty-state request the modal sends on mount. */
@@ -13,8 +12,6 @@ async function answerDirty(dirty: boolean) {
   await settle();
   await tick();
 }
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 describe('RebaseTargetModal', () => {
   it('shows no branch picker and no shared warning for a single candidate', async () => {

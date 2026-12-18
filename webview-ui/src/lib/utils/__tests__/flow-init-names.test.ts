@@ -1,8 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { flowInitNamesError } from '../flow-init-names';
-import { i18n } from '../../i18n/index.svelte';
-
-beforeEach(() => i18n.setLocale('en'));
 
 const defaults = { productionBranch: 'main', developBranch: 'develop', featurePrefix: 'feature/', releasePrefix: 'release/', hotfixPrefix: 'hotfix/', versionTagPrefix: '' };
 

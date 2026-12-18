@@ -1,10 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import ConflictFilesPopover from '../ConflictFilesPopover.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 // Trigger content shared across tests.
 const trigger = createRawSnippet(() => ({

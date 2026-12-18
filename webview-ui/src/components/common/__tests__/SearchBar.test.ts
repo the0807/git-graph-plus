@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import type { Commit, BranchInfo } from '../../../lib/types';
 import * as commitSearch from '../../../lib/commit-search';
@@ -37,7 +36,6 @@ const baseProps = {
 };
 
 beforeEach(() => {
-  i18n.setLocale('en');
   setCommits([]);
   vi.useFakeTimers();
 });

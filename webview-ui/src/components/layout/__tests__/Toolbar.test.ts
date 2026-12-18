@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import Toolbar from '../Toolbar.svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
@@ -24,7 +23,6 @@ const getFlow = (c: HTMLElement) =>
   c.querySelector<HTMLButtonElement>('.flow-wrapper .split-chevron')!;
 
 beforeEach(() => {
-  i18n.setLocale('en');
   modalStore.closeAll();
   globalThis.__postedMessages = [];
   // The modals the toolbar opens render in ModalHost, as in the app.

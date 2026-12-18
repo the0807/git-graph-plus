@@ -1,9 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import ManageRemotesModal from '../ManageRemotesModal.svelte';
-import { i18n } from '../../../lib/i18n/index.svelte';
-
-beforeEach(() => { i18n.setLocale('en'); });
 
 const remotes = [
   { name: 'origin', fetchUrl: 'https://github.com/a/b.git', pushUrl: 'https://github.com/a/b.git' },
