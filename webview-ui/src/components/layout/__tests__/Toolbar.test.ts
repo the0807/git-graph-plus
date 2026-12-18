@@ -56,6 +56,8 @@ describe('Toolbar — view tabs', () => {
     const tabs = container.querySelectorAll<HTMLButtonElement>('.view-tab');
     expect(tabs.length).toBe(3);
     expect(tabs[0].classList.contains('active')).toBe(true);
+    // The selected view is announced, not only colored.
+    expect([...tabs].map(t => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
   });
 
   it('clicking a tab switches the uiStore.viewMode', async () => {

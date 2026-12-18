@@ -188,7 +188,7 @@
 >
   {#each items as item, idx}
     {#if item.separator}
-      <div class="separator"></div>
+      <div class="separator" role="separator"></div>
     {:else if item.children}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="submenu-wrapper" onmouseleave={() => { activeSubmenu = null; }}>
@@ -214,7 +214,7 @@
           <div class="submenu" class:on-left={submenuOnLeft} style="top: calc(-5px + {submenuOffsetY}px);" role="menu" tabindex="-1">
             {#each item.children as child}
               {#if child.separator}
-                <div class="separator"></div>
+                <div class="separator" role="separator"></div>
               {:else}
                 <button
                   class="menu-item"

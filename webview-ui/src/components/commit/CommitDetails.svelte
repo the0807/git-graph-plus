@@ -752,11 +752,11 @@
       <span class="top-title">{t('details.commit')}</span>
     {:else}
       {#if commit}
-        <button class="top-tab" class:active={activeTab === 'commit'} onclick={() => { activeTab = 'commit'; }}>
+        <button class="top-tab" class:active={activeTab === 'commit'} aria-pressed={activeTab === 'commit'} onclick={() => { activeTab = 'commit'; }}>
           {t('details.commit')}
         </button>
       {/if}
-      <button class="top-tab" class:active={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
+      <button class="top-tab" class:active={activeTab === 'changes'} aria-pressed={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
         {t('details.changes')} <span class="tab-count">{files.length}</span>
       </button>
     {/if}

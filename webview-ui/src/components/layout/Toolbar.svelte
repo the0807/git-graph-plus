@@ -270,6 +270,7 @@
     <button
       class="view-tab"
       class:active={uiStore.viewMode === 'graph'}
+      aria-pressed={uiStore.viewMode === 'graph'}
       onclick={switchToGraph}
     >
       {t('toolbar.history')}
@@ -277,6 +278,7 @@
     <button
       class="view-tab"
       class:active={uiStore.viewMode === 'log'}
+      aria-pressed={uiStore.viewMode === 'log'}
       onclick={() => { uiStore.viewMode = 'log'; }}
     >
       {t('toolbar.log')}
@@ -284,6 +286,7 @@
     <button
       class="view-tab"
       class:active={uiStore.viewMode === 'stats'}
+      aria-pressed={uiStore.viewMode === 'stats'}
       onclick={() => { uiStore.viewMode = 'stats'; }}
     >
       {t('toolbar.stats')}

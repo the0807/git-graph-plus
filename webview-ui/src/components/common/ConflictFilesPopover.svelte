@@ -36,6 +36,23 @@
     open = true;
   }
 
+  // A button's keys: Enter and Space toggle the list (focus already opened
+  // it, so this is how a keyboard user closes and reopens it); Esc closes it
+  // without also closing the modal around it.
+  function handleKeydown(e: KeyboardEvent) {
+    if (files.length === 0) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      clearCloseTimer();
+      open = !open;
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      clearCloseTimer();
+      open = false;
+    }
+  }
+
   // Position below the trigger once the panel is measurable; flip above when
   // there isn't room below. Runs after the panel mounts.
   $effect(() => {
@@ -84,6 +101,7 @@
   onmouseleave={scheduleClose}
   onfocus={show}
   onblur={scheduleClose}
+  onkeydown={handleKeydown}
 >
   {@render children()}
 </span>

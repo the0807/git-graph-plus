@@ -116,4 +116,22 @@ describe('ConflictFilesPopover', () => {
     await Promise.resolve();
     expect(document.querySelector('.conflict-files-popover')).toBeNull();
   });
+
+  it('toggles the list with Enter or Space and closes it with Esc, from the keyboard', async () => {
+    const { container } = renderPopover({ files: ['src/a.ts'] });
+    const trigger = container.querySelector<HTMLElement>('.conflict-files-trigger')!;
+    const isOpen = () => document.querySelector('.conflict-files-popover') !== null;
+    await fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(isOpen()).toBe(true);
+    await fireEvent.keyDown(trigger, { key: ' ' });
+    expect(isOpen()).toBe(false);
+    await fireEvent.keyDown(trigger, { key: 'Enter' });
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    trigger.dispatchEvent(esc);
+    await Promise.resolve();
+    expect(isOpen()).toBe(false);
+    // The modal around it keeps its Esc for itself.
+    expect(esc.defaultPrevented).toBe(true);
+  });
 });
+
