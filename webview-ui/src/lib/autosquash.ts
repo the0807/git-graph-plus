@@ -73,9 +73,10 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
   // Build the result by walking the original order. Groups are keyed by the
   // hash of the commit that anchors them; a commit folded into a group maps
   // to that group's anchor, so a later prefix naming it joins the same group.
-  const result: T[] = [];
-  // Index in `result` of the last todo belonging to each group (by anchor hash).
-  const groupEnd = new Map<string, number>();
+  // Each group collects its members and the result is joined at the end, so
+  // placing a member doesn't shift every later group's position.
+  const groups = new Map<string, T[]>();
+  const anchors: string[] = [];
   const groupOf = new Map<string, string>();
   // git keeps the first commit per subject, so a later commit with a
   // duplicate subject never becomes a target by subject.
@@ -97,8 +98,8 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
   };
 
   const anchor = (todo: T) => {
-    result.push({ ...todo });
-    groupEnd.set(todo.hash, result.length - 1);
+    groups.set(todo.hash, [{ ...todo }]);
+    anchors.push(todo.hash);
     if (!subjectOwner.has(todo.subject)) subjectOwner.set(todo.subject, todo.hash);
   };
 
@@ -106,8 +107,8 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
     const parsed = parsePrefix(todo.subject);
     const target = parsed ? findTarget(matchKey(todo.subject)) : undefined;
     const root = target === undefined ? undefined : groupOf.get(target) ?? target;
-    const insertAfter = root === undefined ? undefined : groupEnd.get(root);
-    if (parsed && root !== undefined && insertAfter !== undefined) {
+    const group = root === undefined ? undefined : groups.get(root);
+    if (parsed && root !== undefined && group) {
       const amendMessage = parsed.kind === 'amend' ? todo.body?.trim() || undefined : undefined;
       const placed: T = {
         ...todo,
@@ -115,13 +116,7 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
         newMessage: undefined,
         amendMessage,
       };
-      result.splice(insertAfter + 1, 0, placed);
-      // Shift group-end indices that sit after the insertion point, then
-      // extend this group's end to the freshly placed member.
-      for (const [k, idx] of groupEnd) {
-        if (idx > insertAfter) groupEnd.set(k, idx + 1);
-      }
-      groupEnd.set(root, insertAfter + 1);
+      group.push(placed);
       groupOf.set(todo.hash, root);
     } else {
       // A regular commit, or a prefix commit with no earlier target (left as
@@ -130,6 +125,8 @@ export function applyAutosquash<T extends AutosquashTodo>(todos: T[]): T[] {
     }
     earlier.push(todo);
   }
+
+  const result = anchors.flatMap(hash => groups.get(hash) ?? []);
 
   // Guard: the first todo can never be squash/fixup.
   if (result.length > 0 && (result[0].action === 'squash' || result[0].action === 'fixup')) {

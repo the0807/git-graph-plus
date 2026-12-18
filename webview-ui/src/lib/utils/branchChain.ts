@@ -13,20 +13,29 @@ export function chainBranches(
   commitsByHash: ReadonlyMap<string, Commit>,
   localBranchTips: Array<{ name: string; hash: string }>,
 ): string[] {
+  // Whether each walked commit's first-parent history reaches the head, shared
+  // across branches: a walk stops at a commit an earlier one already settled,
+  // so all the branches together walk each commit once.
+  const reaches = new Map<string, boolean>();
   const result: string[] = [];
   for (const branch of localBranchTips) {
+    const walked: string[] = [];
     let current: string | undefined = branch.hash;
-    const seen = new Set<string>();
-    while (current && !seen.has(current)) {
-      if (current === chainHeadHash) {
-        result.push(branch.name);
-        break;
-      }
-      seen.add(current);
+    let found = false;
+    while (current) {
+      if (current === chainHeadHash) { found = true; break; }
+      const known = reaches.get(current);
+      if (known !== undefined) { found = known; break; }
+      walked.push(current);
+      // Marked "no" until the walk settles it, so bad data with a cycle stops
+      // at the known entry instead of looping.
+      reaches.set(current, false);
       const commit = commitsByHash.get(current);
       if (!commit) break;
       current = commit.parents[0];
     }
+    for (const hash of walked) reaches.set(hash, found);
+    if (found) result.push(branch.name);
   }
   return result;
 }

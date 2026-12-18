@@ -52,3 +52,23 @@ describe('chainBranches', () => {
     expect(chainBranches('a', graph(), [{ name: 'gone', hash: 'missing' }])).toEqual([]);
   });
 });
+
+describe('chainBranches across branches sharing history', () => {
+  it('answers each branch alike whichever walks the shared commits first', () => {
+    const tips = [
+      { name: 'feature', hash: 'c' },
+      { name: 'hotfix', hash: 'e' },
+      { name: 'main', hash: 'a' },
+    ];
+    // b is reached by feature and hotfix; a is below it, so main is not.
+    expect(chainBranches('b', graph(), tips)).toEqual(['feature', 'hotfix']);
+    expect(chainBranches('b', graph(), [...tips].reverse())).toEqual(['hotfix', 'feature']);
+    // d only from hotfix, though feature's walk settles b, a and r first.
+    expect(chainBranches('d', graph(), tips)).toEqual(['hotfix']);
+  });
+
+  it('stops on a first-parent cycle in bad data', () => {
+    const cyclic = new Map([['x', mkCommit('x', ['y'])], ['y', mkCommit('y', ['x'])]]);
+    expect(chainBranches('z', cyclic, [{ name: 'loop', hash: 'x' }])).toEqual([]);
+  });
+});

@@ -24,17 +24,31 @@ function substitute(template: string, match: RegExpExecArray): string {
  * http(s) to become a link. Invalid regexes are skipped. Returns a single
  * text segment when nothing matches.
  */
+// Each rule's pattern compiled once (null: invalid), not per rendered row.
+// Patterns come from a handful of settings, so the cache stays small.
+const compiled = new Map<string, RegExp | null>();
+function compile(pattern: string): RegExp | null {
+  let regex = compiled.get(pattern);
+  if (regex === undefined) {
+    try {
+      regex = new RegExp(pattern, 'g');
+    } catch {
+      regex = null;
+    }
+    compiled.set(pattern, regex);
+  }
+  // A global regex keeps its position between uses; start every text at 0.
+  if (regex) regex.lastIndex = 0;
+  return regex;
+}
+
 export function linkify(text: string, rules: LinkRule[]): Segment[] {
   if (!text) return [{ text }];
 
   const candidates: Candidate[] = [];
   rules.forEach((rule, ruleIndex) => {
-    let regex: RegExp;
-    try {
-      regex = new RegExp(rule.pattern, 'g');
-    } catch {
-      return; // invalid regex — skip
-    }
+    const regex = compile(rule.pattern);
+    if (!regex) return; // invalid regex — skip
     let m: RegExpExecArray | null;
     while ((m = regex.exec(text)) !== null) {
       if (m[0].length === 0) {

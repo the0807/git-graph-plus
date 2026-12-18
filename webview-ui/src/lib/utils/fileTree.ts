@@ -16,13 +16,20 @@ export interface FileTreeNode {
  */
 export function buildFileTree(commitFiles: ReadonlyArray<{ path: string; status?: string }>): FileTreeNode[] {
   const root: FileTreeNode = { name: '', path: '', children: [], isFile: false };
+  // Each folder's children by name and kind, so a folder of thousands of
+  // files isn't scanned once per file.
+  const index = new Map<FileTreeNode, Map<string, FileTreeNode>>();
+  const childKey = (name: string, isFile: boolean) => `${isFile ? 'f' : 'd'}:${name}`;
 
   for (const { path: filePath, status } of commitFiles) {
     const parts = filePath.split('/');
     let node = root;
     for (let i = 0; i < parts.length; i++) {
       const isLast = i === parts.length - 1;
-      let child = node.children.find(c => c.name === parts[i] && c.isFile === isLast);
+      let byName = index.get(node);
+      if (!byName) { byName = new Map(); index.set(node, byName); }
+      const key = childKey(parts[i], isLast);
+      let child = byName.get(key);
       if (!child) {
         child = {
           name: parts[i],
@@ -32,6 +39,7 @@ export function buildFileTree(commitFiles: ReadonlyArray<{ path: string; status?
           status: isLast ? status : undefined,
         };
         node.children.push(child);
+        byName.set(key, child);
       }
       node = child;
     }

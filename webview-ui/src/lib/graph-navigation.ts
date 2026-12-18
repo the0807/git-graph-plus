@@ -147,8 +147,13 @@ export function computeJumpTarget(
     const firstParent = current.parents[0];
     target = firstParent && positionOf(commits, firstParent, positions) >= 0 ? firstParent : null;
   } else {
-    const child = commits.find((c) => c.parents.includes(current.hash));
-    target = child ? child.hash : null;
+    // git's topo, date and author-date orders all list a commit above its
+    // parents, so its children are among the rows above: scan only those (a
+    // tip at the top scans nothing), newest first.
+    target = null;
+    for (let i = 0; i < index; i++) {
+      if (commits[i].parents.includes(current.hash)) { target = commits[i].hash; break; }
+    }
   }
 
   if (target === null) return { target: null, path: working };

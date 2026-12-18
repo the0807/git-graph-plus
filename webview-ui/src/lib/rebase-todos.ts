@@ -42,7 +42,8 @@ function groupEnd(todos: readonly TodoEntry[], start: number): number {
  *  squash messages are appended, fixups dropped, and an amend! replaces all so far. */
 export function squashGroupMessage(todos: readonly TodoEntry[], start: number): string {
   let parts = [fullMessage(todos[start])];
-  for (let i = start + 1; i < groupEnd(todos, start); i++) {
+  const end = groupEnd(todos, start);
+  for (let i = start + 1; i < end; i++) {
     const todo = todos[i];
     if (todo.action === 'squash') parts.push(fullMessage(todo));
     else if (todo.amendMessage) parts = [todo.amendMessage];
@@ -53,7 +54,8 @@ export function squashGroupMessage(todos: readonly TodoEntry[], start: number): 
 /** Changes when the group's members or their actions change. */
 export function squashFingerprint(todos: readonly TodoEntry[], start: number): string {
   let fp = todos[start].hash;
-  for (let i = start + 1; i < groupEnd(todos, start); i++) fp += `|${todos[i].hash}:${todos[i].action}`;
+  const end = groupEnd(todos, start);
+  for (let i = start + 1; i < end; i++) fp += `|${todos[i].hash}:${todos[i].action}`;
   return fp;
 }
 

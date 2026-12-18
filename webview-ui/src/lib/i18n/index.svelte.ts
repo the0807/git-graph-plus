@@ -10,7 +10,9 @@ const dictionaries: Record<string, Record<I18nKey, string>> = { en, ko, zh };
 
 class I18n {
   locale = $state('en');
-  private dict = $state<Record<I18nKey, string>>(en);
+  // Raw: only ever replaced whole, so a deep proxy over ~600 strings (a signal
+  // per key read by every t()) buys nothing.
+  private dict = $state.raw<Record<I18nKey, string>>(en);
 
   setLocale(loc: string) {
     // Extract language code from locale string (e.g., 'ko-KR' -> 'ko')
