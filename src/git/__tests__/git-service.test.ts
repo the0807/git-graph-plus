@@ -514,11 +514,12 @@ describe('GitService', () => {
       expect(t.peak()).toBeGreaterThanOrEqual(2);
     });
 
-    it("reads a file's diffs in several selected commits at once", async () => {
+    it("reads a file's diffs in several selected commits a few at a time when the batch log fails", async () => {
       const svc = new GitService('/tmp/test-repo');
       let diffsRunning = 0;
       let diffPeak = 0;
       mockExec(svc, async (args: string[]) => {
+        if (args[0] === 'log' && args.includes('--stdin')) throw new Error('old git');
         const isDiff = args.includes('--no-color');
         if (isDiff) { diffsRunning++; diffPeak = Math.max(diffPeak, diffsRunning); }
         await new Promise(r => setTimeout(r, 5));
@@ -1460,10 +1461,11 @@ describe('GitService', () => {
       expect(files[0].commits.map(c => c.commit)).toEqual(['c2', 'c1']);
     });
 
-    it("reads an opened file's diff per commit, keeping a rename paired", async () => {
+    it("reads an opened file's diff per commit, keeping a rename paired, when the batch log fails", async () => {
       const svc = new GitService('/tmp/test-repo');
       const diffArgs: string[][] = [];
       mockExec(svc, async (args: string[]) => {
+        if (args[0] === 'log' && args.includes('--stdin')) throw new Error('old git');
         if (args.includes('--format=%P')) return 'p\n';
         if (args[0] === 'diff' && args.includes('--no-color')) {
           diffArgs.push(args);

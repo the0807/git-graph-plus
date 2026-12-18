@@ -536,6 +536,33 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
+  describe('multiCommitFileSections', () => {
+    it('reads, in one log, the diffs showCommitDiff reads per commit: an edit, a rename, and a root without the file', async () => {
+      const root = commit(repo.path, 'init', { 'a.txt': 'line one\nline two\nline three\n' });
+      runGit(repo.path, ['checkout', '-b', 'side']);
+      commit(repo.path, 'side', { 'b.txt': 'line one\nline two\nline three\nfrom side\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      runGit(repo.path, ['mv', 'a.txt', 'b.txt']);
+      runGit(repo.path, ['commit', '-m', 'rename']);
+      const renamed = head(repo.path);
+      const edited = commit(repo.path, 'edit', { 'b.txt': 'line one\nline 2\nline three\n' });
+      const commits = [{ commit: edited }, { commit: renamed, oldPath: 'a.txt' }, { commit: root, oldPath: undefined }];
+      const exec = (svc as unknown as { exec: (...a: unknown[]) => Promise<string> });
+      const realExec = exec.exec.bind(svc);
+      const ran: string[][] = [];
+      exec.exec = (args, ...rest) => { ran.push(args as string[]); return realExec(args, ...rest); };
+      const sections = await svc.multiCommitFileSections('b.txt', commits);
+      exec.exec = realExec;
+      // One log for the diffs, then one blob read per commit: no parents, stash checks or per-commit diffs.
+      expect(ran.filter(a => a[0] === 'log' || a[0] === 'diff' || a[0] === 'show')).toEqual([expect.arrayContaining(['log', '--stdin'])]);
+      expect(sections.map(s => s.commit)).toEqual([edited, renamed]);
+      for (const { commit: hash, diff } of sections) {
+        const own = (await svc.showCommitDiff(hash, 'b.txt', hash === renamed ? 'a.txt' : undefined)).find(d => d.file === 'b.txt')!;
+        expect(diff).toEqual(own);
+      }
+    });
+  });
+
   describe('showCommitFiles', () => {
     it('lists files changed in a single commit', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });

@@ -39,6 +39,9 @@ const DIFF_CONTENT_CONCURRENCY = 8;
 /** Commits a multi-commit selection reads at once (file lists, or one file's
  *  diffs); each file diff also reads file text 8 at a time. */
 const MULTI_COMMIT_CONCURRENCY = 3;
+/** Starts each commit's record in {@link GitDiff.fileDiffBatch}: control bytes
+ *  no diff line begins with together. */
+const FILE_DIFF_RECORD = '\x01\x02\x03';
 
 type FileContentSource =
   | { kind: 'empty' }
@@ -601,12 +604,64 @@ export class GitDiff {
     commits: MultiCommitFileCommit[],
   ): Promise<Array<{ commit: string; diff: DiffData }>> {
     this.git.assertSafePath(file, 'diff');
+    for (const { commit, oldPath } of commits) {
+      this.git.assertSafeRef(commit, 'diff');
+      if (oldPath) this.git.assertSafePath(oldPath, 'diff');
+    }
+    const batch = await this.fileDiffBatch(file, commits);
     const sections = await mapLimit(commits, MULTI_COMMIT_CONCURRENCY, async ({ commit, oldPath }) => {
-      const diffs = await this.showCommitDiff(commit, file, oldPath);
+      const hit = batch.get(commit);
+      // The batch's pathspec holds every commit's old path: keep only this
+      // commit's own file, so diffForFile can't fall back to another one.
+      const own = (d: DiffData) => d.file === file || d.newFile === file;
+      const diffs = hit
+        ? await this.attachDiffContent(
+          parseDiff(hit.raw).filter(own),
+          hit.parent ? { kind: 'ref', ref: hit.parent } : { kind: 'empty' },
+          { kind: 'ref', ref: commit },
+        )
+        : await this.showCommitDiff(commit, file, oldPath);
       const diff = diffForFile(diffs, file);
       return diff ? { commit, diff } : null;
     });
     return sections.filter((s): s is { commit: string; diff: DiffData } => s !== null);
+  }
+
+  /**
+   * `file`'s diff in each of `commits`, in one `git log -p` instead of two to
+   * four git calls per commit: against the first parent, a root against the
+   * empty tree, as {@link showCommitDiff} does. The pathspec holds every old
+   * path too, so a rename still pairs; another file a commit touched under
+   * one of those names is dropped later by diffForFile. Stashes are left out
+   * (their diff needs their other parents), as is every commit when the call
+   * fails: the caller reads those one by one.
+   */
+  private async fileDiffBatch(
+    file: string,
+    commits: MultiCommitFileCommit[],
+  ): Promise<Map<string, { raw: string; parent: string | null }>> {
+    const out = new Map<string, { raw: string; parent: string | null }>();
+    let raw: string;
+    try {
+      const stashes = new Set((await this.git.stashList()).map(s => s.hash));
+      const plain = commits.map(c => c.commit).filter(h => !stashes.has(h));
+      if (plain.length === 0) return out;
+      const paths = [...new Set([file, ...commits.map(c => c.oldPath).filter((p): p is string => !!p)])];
+      raw = await this.git.exec(
+        ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', '-p', ...DIFF_OUTPUT_FLAGS,
+          `--format=${FILE_DIFF_RECORD}%H %P`, '--', ...literalPaths(paths)],
+        { stdin: plain.join('\n') + '\n', decode: 'content' },
+      );
+    } catch {
+      // Expected on an old git; the per-commit path reports any real error.
+      return out;
+    }
+    for (const record of raw.split(FILE_DIFF_RECORD)) {
+      const eol = record.indexOf('\n');
+      const [hash, parent] = (eol < 0 ? record : record.slice(0, eol)).trim().split(' ');
+      if (hash) out.set(hash, { raw: eol < 0 ? '' : record.slice(eol + 1), parent: parent || null });
+    }
+    return out;
   }
 
   /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
