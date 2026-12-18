@@ -363,6 +363,17 @@ input[type="checkbox"]:focus {
   font-weight: 600;
 }
 
+/* The glyph sits about a pixel above the text's centre, so nudge it down.
+   Shared by the graph's badges and the read-only ones (details, hover card):
+   the details badge once lacked the nudge and its cloud sat high, most
+   visibly on Windows, where Segoe UI puts the text lower in its line box. */
+.ref-badge .ref-icon {
+  font-size: 1em;
+  flex-shrink: 0;
+  line-height: 1;
+  transform: translateY(1px);
+}
+
 body.vscode-light .ref-badge {
   background: rgba(0, 0, 0, 0.04);
   color: #000;

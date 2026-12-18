@@ -1635,13 +1635,6 @@
     box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
   }
 
-  .ref-icon {
-    font-size: 1em;
-    flex-shrink: 0;
-    line-height: 1;
-    transform: translateY(1px);
-  }
-
   /* ---- Bisect indicator ---- */
   .bisect-indicator {
     position: fixed;
