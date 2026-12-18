@@ -351,7 +351,8 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
       const line = lines[i];
 
       // Hunk header: @@ -oldStart,oldLines +newStart,newLines @@
-      const hunkMatch = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)/);
+      // Most lines are content: test the prefix before the regex.
+      const hunkMatch = line.startsWith('@@ ') ? line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)/) : null;
       if (hunkMatch) {
         const oldStart = parseInt(hunkMatch[1], 10) || 0;
         // A count left out means 1; an explicit 0 is an empty side (an added
