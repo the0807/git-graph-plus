@@ -14,11 +14,11 @@ function shellEscapeForExec(s: string): string {
  * Single-line messages → `--no-edit -m 'msg'`.
  * Multi-line messages → POSIX printf pipeline to preserve newlines.
  */
-export function buildAmendCommandStr(message: string, escape: (s: string) => string): string {
+export function buildAmendCommandStr(message: string): string {
   if (!message.includes('\n')) {
-    return `git commit --amend --no-edit -m ${escape(message)}`;
+    return `git commit --amend --no-edit -m ${shellEscapeForExec(message)}`;
   }
-  const parts = message.split('\n').map(l => escape(l));
+  const parts = message.split('\n').map(shellEscapeForExec);
   return `printf '%s\\n' ${parts.join(' ')} | git commit --amend -F -`;
 }
 
@@ -36,7 +36,7 @@ export const REWORD_BASE_LINE = `exec git rev-parse HEAD > ${REWORD_BASE_FILE}`;
  * a bare amend would then rewrite that commit's message instead.
  */
 function rewordLine(message: string): string {
-  const amend = buildAmendCommandStr(message, shellEscapeForExec);
+  const amend = buildAmendCommandStr(message);
   return `exec if [ "$(git rev-parse HEAD)" != "$(cat ${REWORD_BASE_FILE})" ]; then ${amend}; fi`;
 }
 

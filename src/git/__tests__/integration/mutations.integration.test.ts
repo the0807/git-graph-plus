@@ -3,6 +3,7 @@ import { writeFileSync, existsSync, rmSync, mkdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, currentBranch, head, runGit } from './helpers';
+import { UNCOMMITTED_HASH } from '../../uncommitted';
 
 describe('GitService integration — state mutations', () => {
   let repo: TempRepo;
@@ -150,7 +151,7 @@ describe('GitService integration — state mutations', () => {
     it('rewrites the last commit message when editing', async () => {
       commit(repo.path, 'original message', { 'a.txt': 'a\n' });
       await svc.amendCommit({ message: 'amended message' });
-      const tip = (await svc.log()).find(c => c.hash !== 'UNCOMMITTED')!;
+      const tip = (await svc.log()).find(c => c.hash !== UNCOMMITTED_HASH)!;
       expect(tip.subject).toBe('amended message');
     });
 
@@ -161,7 +162,7 @@ describe('GitService integration — state mutations', () => {
       await svc.amendCommit({ keepMessage: true });
       const files = (await svc.showCommitFiles('HEAD')).map(f => f.path);
       expect(files).toContain('b.txt');
-      const tip = (await svc.log()).find(c => c.hash !== 'UNCOMMITTED')!;
+      const tip = (await svc.log()).find(c => c.hash !== UNCOMMITTED_HASH)!;
       expect(tip.subject).toBe('base');
     });
 
@@ -177,7 +178,7 @@ describe('GitService integration — state mutations', () => {
       // helpers commit with GIT_AUTHOR_DATE=2024-01-01.
       commit(repo.path, 'old', { 'a.txt': 'a\n' });
       await svc.amendCommit({ keepMessage: true, resetDate: true });
-      const tip = (await svc.log()).find(c => c.hash !== 'UNCOMMITTED')!;
+      const tip = (await svc.log()).find(c => c.hash !== UNCOMMITTED_HASH)!;
       expect(tip.author.date.startsWith('2024-01-01')).toBe(false);
     });
 
@@ -185,7 +186,7 @@ describe('GitService integration — state mutations', () => {
       // helpers author commits as author@example.com; repo config user is test@example.com.
       commit(repo.path, 'by someone else', { 'a.txt': 'a\n' });
       await svc.amendCommit({ keepMessage: true, resetAuthor: true });
-      const tip = (await svc.log()).find(c => c.hash !== 'UNCOMMITTED')!;
+      const tip = (await svc.log()).find(c => c.hash !== UNCOMMITTED_HASH)!;
       expect(tip.author.email).toBe('test@example.com');
     });
 
@@ -196,7 +197,7 @@ describe('GitService integration — state mutations', () => {
       await svc.amendCommit({ message: 'reworded', only: true });
       const files = (await svc.showCommitFiles('HEAD')).map(f => f.path);
       expect(files).not.toContain('staged.txt');
-      const tip = (await svc.log()).find(c => c.hash !== 'UNCOMMITTED')!;
+      const tip = (await svc.log()).find(c => c.hash !== UNCOMMITTED_HASH)!;
       expect(tip.subject).toBe('reworded');
     });
 

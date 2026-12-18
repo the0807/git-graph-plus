@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { swapUncommittedRow, windowLog } from '../log-window';
 import type { Commit } from '../types';
 import { commit as c } from './commit-fixture';
+import { UNCOMMITTED_HASH } from '../uncommitted';
 
-const uncommitted = c('UNCOMMITTED');
+const uncommitted = c(UNCOMMITTED_HASH);
 const stash = (hash: string, base: string) => c(hash, [base], [{ type: 'stash', name: 'stash@{0}' }]);
 const hashes = (list: Commit[]) => list.map(x => x.hash);
 
@@ -12,13 +13,13 @@ describe('windowLog', () => {
     // Everything was fetched (3 commits for a limit of 3), plus two synthetic rows.
     const result = windowLog([uncommitted, stash('s', 'c3'), c('c3', ['c2']), c('c2', ['c1']), c('c1')], 3);
     expect(result.hasMore).toBe(false);
-    expect(hashes(result.commits)).toEqual(['UNCOMMITTED', 's', 'c3', 'c2', 'c1']);
+    expect(hashes(result.commits)).toEqual([UNCOMMITTED_HASH, 's', 'c3', 'c2', 'c1']);
   });
 
   it('reports more when the extra fetched commit is real, and cuts to the limit', () => {
     const result = windowLog([uncommitted, c('c3', ['c2']), c('c2', ['c1']), c('c1')], 2);
     expect(result.hasMore).toBe(true);
-    expect(hashes(result.commits)).toEqual(['UNCOMMITTED', 'c3', 'c2']);
+    expect(hashes(result.commits)).toEqual([UNCOMMITTED_HASH, 'c3', 'c2']);
   });
 
   it('drops a stash row whose base commit was cut', () => {
@@ -28,7 +29,7 @@ describe('windowLog', () => {
 });
 
 describe('swapUncommittedRow', () => {
-  const row = (subject: string): Commit => ({ ...c('UNCOMMITTED', ['c1']), subject });
+  const row = (subject: string): Commit => ({ ...c(UNCOMMITTED_HASH, ['c1']), subject });
   const log = () => [c('c1'), c('c0')];
 
   it('does nothing without a row before or after', () => {
@@ -43,7 +44,7 @@ describe('swapUncommittedRow', () => {
     const next = row('3 files');
     const swap = swapUncommittedRow([row('2 files'), ...log()], next);
     expect(swap).toMatchObject({ change: 'row', row: next });
-    expect(swap.change === 'row' && hashes(swap.commits)).toEqual(['UNCOMMITTED', 'c1', 'c0']);
+    expect(swap.change === 'row' && hashes(swap.commits)).toEqual([UNCOMMITTED_HASH, 'c1', 'c0']);
   });
 
   it('sends the row when a file is staged, which keeps the total the same', () => {
@@ -55,7 +56,7 @@ describe('swapUncommittedRow', () => {
 
   it('needs the whole log when the row appears or goes away', () => {
     const added = swapUncommittedRow(log(), row('1 file'));
-    expect(added.change === 'log' && hashes(added.commits)).toEqual(['UNCOMMITTED', 'c1', 'c0']);
+    expect(added.change === 'log' && hashes(added.commits)).toEqual([UNCOMMITTED_HASH, 'c1', 'c0']);
     const removed = swapUncommittedRow([row('1 file'), ...log()], null);
     expect(removed.change === 'log' && hashes(removed.commits)).toEqual(['c1', 'c0']);
   });

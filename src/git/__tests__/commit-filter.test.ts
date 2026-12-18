@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { applyGraphFilters, expandableMerges, SIMPLIFIED } from '../commit-filter';
 import type { Commit, Ref } from '../types';
 import { commit as c } from './commit-fixture';
+import { UNCOMMITTED_HASH } from '../uncommitted';
 
 const branch = (name: string): Ref => ({ type: 'branch', name });
 const tag = (name: string): Ref => ({ type: 'tag', name });
@@ -92,7 +93,7 @@ describe('applyGraphFilters', () => {
 
   it('stash rows and UNCOMMITTED are never hidden or expandable', () => {
     const raw = [
-      c('UNCOMMITTED', ['S']),
+      c(UNCOMMITTED_HASH, ['S']),
       c('S', ['m2', 'idx'], [{ type: 'stash', name: 'stash@{0}' }]),
       c('idx', ['m2']),
       c('m2', ['m1']),
@@ -101,7 +102,7 @@ describe('applyGraphFilters', () => {
     ];
     expect(expandableMerges(raw).has('S')).toBe(false);
     const r = applyGraphFilters(raw, { collapsed: new Set(['S']), simplify: true });
-    expect(hashes(r.commits)).toContain('UNCOMMITTED');
+    expect(hashes(r.commits)).toContain(UNCOMMITTED_HASH);
     expect(hashes(r.commits)).toContain('S');
     expect(r.foldState.has('S')).toBe(false);
   });

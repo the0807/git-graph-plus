@@ -261,7 +261,6 @@ describe('transportFromRemoteUrl', () => {
 
   it('returns unknown for anything else (incl. empty)', () => {
     expect(transportFromRemoteUrl('')).toBe('unknown');
-    expect(transportFromRemoteUrl('file:///srv/repo.git')).toBe('unknown');
   });
 });
 

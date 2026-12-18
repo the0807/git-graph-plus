@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { markUnreachable } from '../reachability';
 import type { Commit } from '../types';
 import { commit as c } from './commit-fixture';
+import { UNCOMMITTED_HASH } from '../uncommitted';
 
 const flagged = (commits: Commit[]) => commits.filter(x => x.unreachable).map(x => x.hash);
 
@@ -39,7 +40,7 @@ describe('markUnreachable', () => {
   });
 
   it('never marks the uncommitted summary row', () => {
-    const commits = [c('UNCOMMITTED'), c('a', [], [{ type: 'branch', name: 'main' }])];
+    const commits = [c(UNCOMMITTED_HASH), c('a', [], [{ type: 'branch', name: 'main' }])];
     markUnreachable(commits);
     expect(flagged(commits)).toEqual([]);
   });

@@ -8,7 +8,7 @@ describe('resolveGitDirs', () => {
   let root: string;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'fwh-'));
+    root = mkdtempSync(join(tmpdir(), 'git-dirs-'));
   });
 
   afterEach(() => {

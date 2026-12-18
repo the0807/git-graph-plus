@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError } from '../git-service';
 import { mockExec, seedRemoteNames } from './git-service.helpers';
+import { UNCOMMITTED_HASH } from '../uncommitted';
 
 describe('GitService.log', () => {
   let service: GitService;
@@ -105,7 +106,7 @@ describe('GitService.log', () => {
       });
 
       const commits = await service.log();
-      expect(commits[0].hash).toBe('UNCOMMITTED');
+      expect(commits[0].hash).toBe(UNCOMMITTED_HASH);
       expect(commits[0].refs).toEqual([]);
       expect(commits[0].parents).toEqual([]);
       expect(commits[0].subject).toBe('Uncommitted changes (2)');
@@ -121,7 +122,7 @@ describe('GitService.log', () => {
       });
 
       const commits = await service.log();
-      expect(commits[0]?.hash).not.toBe('UNCOMMITTED');
+      expect(commits[0]?.hash).not.toBe(UNCOMMITTED_HASH);
     });
   });
 });
@@ -299,7 +300,7 @@ describe('GitService.log() uncommitted porcelain branches', () => {
       return '';
     });
     const commits = await service.log();
-    expect(commits[0].hash).toBe('UNCOMMITTED');
+    expect(commits[0].hash).toBe(UNCOMMITTED_HASH);
     expect(commits[0].subject).toContain('3');
     const body = commits[0].uncommitted!;
     expect(body.staged).toBe(1);

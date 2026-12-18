@@ -195,7 +195,7 @@ describe('GitService integration — basic queries', () => {
       writeFileSync(`${repo.path}/b.txt`, 'unstaged\n'); // 1 unstaged
 
       const commits = await svc.log();
-      expect(commits[0].hash).toBe('UNCOMMITTED');
+      expect(commits[0].hash).toBe(UNCOMMITTED_HASH);
       expect(commits[0].subject).toBe('Uncommitted changes (2)');
       expect(commits[0].uncommitted).toEqual({ staged: 1, unstaged: 1 });
     });
