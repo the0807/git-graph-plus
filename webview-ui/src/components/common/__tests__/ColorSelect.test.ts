@@ -176,4 +176,27 @@ describe('ColorSelect', () => {
     const warn = container.querySelector('.warning-message');
     expect(warn?.textContent).toContain('Destructive');
   });
+
+  it('opens at the chosen option with an arrow key and moves through the options', async () => {
+    const onChange = vi.fn();
+    const { container } = render(ColorSelect, { options, value: options[1].value, onChange });
+    const btn = container.querySelector<HTMLButtonElement>('.color-select-btn')!;
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.keyDown(btn, { key: 'ArrowDown' });
+    await new Promise(r => setTimeout(r, 0));
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    const opts = [...container.querySelectorAll<HTMLButtonElement>('.color-select-option')];
+    expect(document.activeElement).toBe(opts[1]);
+    expect(opts[1].getAttribute('aria-selected')).toBe('true');
+    const list = container.querySelector<HTMLElement>('.color-select-dropdown')!;
+    await fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(opts[2]);
+    await fireEvent.keyDown(list, { key: 'Home' });
+    expect(document.activeElement).toBe(opts[0]);
+    await fireEvent.keyDown(list, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(opts[0]);
+    await fireEvent.click(opts[0]);
+    expect(onChange).toHaveBeenCalledWith(options[0].value);
+  });
 });
+

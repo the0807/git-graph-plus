@@ -1,6 +1,7 @@
 <script lang="ts" generics="V extends string">
   import { suppressTooltips } from '../../lib/actions/tooltip';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
+  import { afterTick } from '../../lib/utils/surface';
 
   interface Option {
     value: V;
@@ -65,6 +66,36 @@
 
   const close = () => { open = false; };
 
+  // Arrow keys, as in a native select: on the button they open the list at
+  // the chosen option; in the list they move between options (Home/End to
+  // the ends). Enter or Space on an option picks it (it is a button).
+  function optionEls(): HTMLButtonElement[] {
+    return [...(rootEl?.querySelectorAll<HTMLButtonElement>('.color-select-option') ?? [])];
+  }
+  function focusOption(index: number) {
+    const els = optionEls();
+    els[Math.max(0, Math.min(index, els.length - 1))]?.focus();
+  }
+  function handleButtonKeydown(e: KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    if (!open) toggle();
+    const chosen = options.findIndex(o => o.value === value);
+    afterTick(() => focusOption(chosen));
+  }
+  function handleListKeydown(e: KeyboardEvent) {
+    const els = optionEls();
+    const at = els.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === 'ArrowDown' ? at + 1
+      : e.key === 'ArrowUp' ? at - 1
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? els.length - 1
+      : null;
+    if (next === null) return;
+    e.preventDefault();
+    focusOption(next);
+  }
+
   // The dropdown is fixed at the button's position: a scroll of the modal
   // body would leave it behind, so it closes, as the context menu does.
   function handleScroll(e: Event) {
@@ -114,7 +145,7 @@
       </span>
     {/each}
   </div>
-  <button class="color-select-btn" bind:this={btnEl} onclick={(e) => { e.stopPropagation(); toggle(); }}>
+  <button class="color-select-btn" bind:this={btnEl} aria-haspopup="listbox" aria-expanded={open} onclick={(e) => { e.stopPropagation(); toggle(); }} onkeydown={handleButtonKeydown}>
     {#if showDot}<span class="dot" style="background: {current.color}"></span>{/if}
     {#if current.icon}<i class="codicon {current.icon} option-icon"></i>{/if}
     <span class="label">{current.label}</span>
@@ -122,10 +153,12 @@
     <i class="codicon codicon-chevron-down chevron"></i>
   </button>
   {#if open}
-    <div class="color-select-dropdown" style={dropdownStyle}>
+    <div class="color-select-dropdown" style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
       {#each options as opt}
         <button
           class="color-select-option"
+          role="option"
+          aria-selected={opt.value === value}
           class:selected={opt.value === value}
           onclick={(e) => { e.stopPropagation(); select(opt.value); }}
         >
