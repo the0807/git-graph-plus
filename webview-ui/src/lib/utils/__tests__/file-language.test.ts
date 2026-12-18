@@ -18,4 +18,10 @@ describe('languageForName', () => {
     expect(languageForName(maps, 'x.ts')).toBe('typescript');
     expect(languageForName(maps, 'x.rs')).toBeUndefined();
   });
+
+  it('finds nothing for a name Object has a member of', () => {
+    expect(languageForName(maps, 'constructor')).toBeUndefined();
+    expect(languageForName(maps, 'a.tostring')).toBeUndefined();
+    expect(languageForName(maps, 'a.__proto__')).toBeUndefined();
+  });
 });

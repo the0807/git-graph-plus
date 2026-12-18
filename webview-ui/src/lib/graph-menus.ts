@@ -70,10 +70,14 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
       .filter(c => c.hash !== UNCOMMITTED_HASH && selected.has(c.hash))
       .map(c => c.hash)
       .reverse();
-    items.push({
-      label: t('graph.cherryPickCommits', { count: String(sel.length) }),
-      action: () => { ctx.openCherryPick(orderedOldestFirst); },
-    });
+    // Counted from what will be picked: the uncommitted row and a hash a
+    // refresh dropped are selected but not picked.
+    if (orderedOldestFirst.length > 0) {
+      items.push({
+        label: t('graph.cherryPickCommits', { count: String(orderedOldestFirst.length) }),
+        action: () => { ctx.openCherryPick(orderedOldestFirst); },
+      });
+    }
   }
   items.push(MENU_SEPARATOR);
   items.push({

@@ -18,7 +18,9 @@ const MARKDOWN_PATTERNS: RegExp[] = [
   /^\s*[-*+]\s+\S/m, // - bullet list (incl. task lists)
   /^\s*\d+\.\s+\S/m, // 1. ordered list
   /\*\*[^*\n]+\*\*/, // **bold**
-  /\*[^*\s][^*\n]*\*/, // *italic*
+  // *italic*: opened after a space or the line start and closed before one or
+  // punctuation, so a glob (`*.ts and *.js`) or `2*3*4` doesn't count.
+  /(?:^|[\s(])\*[^*\s](?:[^*\n]*[^*\s])?\*(?=[\s.,;:!?)]|$)/m,
   /~~[^~\n]+~~/, // ~~strikethrough~~
   /\[[^\]\n]+\]\([^)\n]+\)/, // [text](url)
   /^\s*\|?(?:\s*:?-+:?\s*\|)+/m, // | --- | table delimiter row

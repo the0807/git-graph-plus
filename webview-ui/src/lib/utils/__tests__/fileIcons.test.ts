@@ -27,6 +27,11 @@ describe('resolveFileIcon', () => {
     expect(resolveFileIcon(theme(), 'pkg/package.json', 'dark')).toBe('u/pkg.svg');
   });
 
+  it('gives a file named after an Object member the default icon', () => {
+    expect(resolveFileIcon(theme(), 'src/constructor', 'dark')).toBe('u/file.svg');
+    expect(resolveFileIcon(theme(), 'a.toString', 'dark')).toBe('u/file.svg');
+  });
+
   it('matches file names case-insensitively', () => {
     expect(resolveFileIcon(theme(), 'Package.JSON', 'dark')).toBe('u/pkg.svg');
   });

@@ -14,10 +14,12 @@ export function languageForName(
   maps: { languageByFileName: Record<string, string>; languageByExtension: Record<string, string> },
   name: string,
 ): string | undefined {
-  const byName = maps.languageByFileName[name];
+  // Own keys only: a file named `constructor` must not find Object's.
+  const own = (map: Record<string, string>, key: string) => Object.hasOwn(map, key) ? map[key] : undefined;
+  const byName = own(maps.languageByFileName, name);
   if (byName) return byName;
   for (const ext of extensionCandidates(name)) {
-    const id = maps.languageByExtension[ext];
+    const id = own(maps.languageByExtension, ext);
     if (id) return id;
   }
   return undefined;

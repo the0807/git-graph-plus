@@ -81,6 +81,12 @@ describe('buildMultiSelectMenu', () => {
     expect(openCherryPick).toHaveBeenCalledWith(['c1111111', 'c3333333']);
   });
 
+  it('counts in the cherry-pick label only the commits it will pick', () => {
+    // One selected hash is gone from the graph after a refresh.
+    uiStore.selectedCommitHashes = ['c3333333', 'c1111111', 'gone0000'];
+    expect(labels(buildMultiSelectMenu(ctx()))).toContain('Cherry-pick 2 commits');
+  });
+
   it('offers no cherry-pick when a selected commit is already on HEAD', () => {
     uiStore.selectedCommitHashes = ['c3333333', 'c2222222'];
     expect(labels(buildMultiSelectMenu(ctx({ currentBranchCommits: new Set(['c2222222']) })))).not.toContain('Cherry-pick 2 commits');

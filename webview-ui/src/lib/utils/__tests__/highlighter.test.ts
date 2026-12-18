@@ -134,6 +134,12 @@ describe('highlightFileLines', () => {
     expect(got!.get(101)).toBe(expected(99).replace('/* a comment', 'the chunk boundary */'));
   });
 
+  it('numbers lines at LF only, as git does: a lone CR stays in its line', async () => {
+    const h = await getHighlighter();
+    const plain = await highlightFileLines(h, 'a\rb\r\nc\n', 'not-loaded', 'dark-plus', new Set([1, 2, 3]), () => false);
+    expect(plain).toEqual(new Map([[1, 'a\rb'], [2, 'c']]));
+  });
+
   it('returns plain text without a loaded grammar, and null once cancelled', async () => {
     const h = await getHighlighter();
     const plain = await highlightFileLines(h, 'a < b\nc', 'not-loaded', 'dark-plus', new Set([1, 2]), () => false);

@@ -133,7 +133,9 @@ export function tooltip(node: HTMLElement, text: string | undefined) {
   return {
     update(t: string | undefined) {
       text = t;
-      if (el) { el.textContent = t ?? null; position(); }
+      // An emptied text hides the tooltip rather than leave an empty box.
+      if (!t) hide();
+      else if (el) { el.textContent = t; position(); }
     },
     destroy() {
       hide();

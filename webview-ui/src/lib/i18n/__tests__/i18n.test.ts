@@ -6,6 +6,10 @@ describe('I18n', () => {
     i18n.setLocale('en');
   });
 
+  it('fills each parameter once, so a value holding `{name}` stays as it is', () => {
+    expect(t('graph.pushTag', { tag: '{remote}', remote: 'origin' })).toContain('{remote}');
+  });
+
   it('returns the key itself when not found in any dictionary', () => {
     expect(t('does.not.exist.anywhere' as I18nKey)).toBe('does.not.exist.anywhere');
   });

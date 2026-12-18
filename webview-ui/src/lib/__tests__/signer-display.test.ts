@@ -20,6 +20,12 @@ describe('signerDisplay', () => {
     expect(signerDisplay({ status: 'good', signer: 'Kim' }, commit)).toBe('Kim <k@x.com>');
   });
 
+  it('fills in from the author it matches, and from no one when it matches neither', () => {
+    expect(signerDisplay({ status: 'good', signer: 'a@x.com' }, commit)).toBe('Author <a@x.com>');
+    expect(signerDisplay({ status: 'good', signer: 'other@x.com' }, commit)).toBe('other@x.com');
+    expect(signerDisplay({ status: 'good', signer: 'Lee' }, commit)).toBe('Lee');
+  });
+
   it('falls back to the committer for a verified signature without a signer', () => {
     expect(signerDisplay({ status: 'good' }, commit)).toBe('Kim <k@x.com>');
   });

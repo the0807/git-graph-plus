@@ -10,6 +10,12 @@ describe('hasMarkdown', () => {
     expect(hasMarkdown('Fix crash when parsing empty config')).toBe(false);
   });
 
+  it('takes a glob or a product for no italic', () => {
+    expect(hasMarkdown('Ignore *.log and *.tmp files')).toBe(false);
+    expect(hasMarkdown('Update glob src/**/*.ts')).toBe(false);
+    expect(hasMarkdown('Compute 2*3*4')).toBe(false);
+  });
+
   it('detects no markdown in a plain multi-line body', () => {
     expect(hasMarkdown('Refactor auth flow\n\nMoves token refresh into the client.')).toBe(false);
   });

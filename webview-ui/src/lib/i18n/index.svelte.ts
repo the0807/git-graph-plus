@@ -24,16 +24,15 @@ class I18n {
   t(key: I18nKey, params?: Record<string, string | number>, html = false): string {
     // Every dictionary has every key (typed, and checked by the parity tests);
     // only a key that exists nowhere comes back as itself.
-    let str = this.dict[key] ?? key;
-    if (params) {
-      for (const [k, v] of Object.entries(params)) {
-        const replacement = html ? escapeHtml(String(v)) : String(v);
-        // Use a function replacer so `$&`, `$1`, etc. in replacement are not
-        // interpreted as special replacement patterns by replaceAll.
-        str = str.replaceAll(`{${k}}`, () => replacement);
-      }
-    }
-    return str;
+    const str = this.dict[key] ?? key;
+    if (!params) return str;
+    // One pass, so a value holding `{param}` (a tag named `{remote}`) isn't
+    // filled in again; a function replacer keeps `$&` and the like literal.
+    return str.replace(/\{(\w+)\}/g, (whole, name: string) => {
+      if (!Object.hasOwn(params, name)) return whole;
+      const value = String(params[name]);
+      return html ? escapeHtml(value) : value;
+    });
   }
 }
 

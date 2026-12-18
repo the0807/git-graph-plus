@@ -94,6 +94,15 @@ describe('tooltip action', () => {
     expect(getTooltipEl()!.textContent).toBe('second');
   });
 
+  it('update(\'\') hides the visible tooltip instead of leaving an empty box', () => {
+    const node = makeNode();
+    const action = tooltip(node, 'first');
+    node.dispatchEvent(mouseEvent('mouseenter'));
+    vi.advanceTimersByTime(500);
+    action.update('');
+    expect(getTooltipEl()).toBeNull();
+  });
+
   it('update() while not visible just stores the text for next hover', () => {
     const node = makeNode();
     const action = tooltip(node, 'first');

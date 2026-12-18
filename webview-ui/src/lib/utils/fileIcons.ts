@@ -22,7 +22,8 @@ function lookup(
 ): string | undefined {
   for (const a of all) {
     const map = a[key] as Record<string, string> | undefined;
-    const id = map?.[name];
+    // Own keys only: a file named `constructor` must not find Object's.
+    const id = map && Object.hasOwn(map, name) ? map[name] : undefined;
     if (id) return id;
   }
   return undefined;

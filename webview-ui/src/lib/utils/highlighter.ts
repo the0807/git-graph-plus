@@ -292,10 +292,12 @@ function tokensToHtml(tokens: ThemedToken[] | undefined, fallback: string): stri
     .join('');
 }
 
+/** The file's lines as git numbers them: split at LF only (a lone CR is part
+ *  of its line), without a CRLF line's CR. */
 function sourceLines(text: string): string[] {
   if (!text) return [];
-  const lines = text.split(/\r\n|\r|\n/);
-  return /(?:\r\n|\r|\n)$/.test(text) ? lines.slice(0, -1) : lines;
+  const lines = text.split('\n').map(line => line.endsWith('\r') ? line.slice(0, -1) : line);
+  return text.endsWith('\n') ? lines.slice(0, -1) : lines;
 }
 
 export function highlightLineSync(
