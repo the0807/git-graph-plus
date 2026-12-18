@@ -69,6 +69,26 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('Add b\n\nsquashed from topic');
     });
 
+    it('squash merge of a branch already merged makes no commit and reports up-to-date', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      runGit(repo.path, ['merge', 'topic']);
+      const tip = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+
+      await expect(svc.merge('topic', { squash: true })).resolves.toBe('up-to-date');
+      expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(tip);
+    });
+
+    it('merge reports merged when it makes a commit', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      await expect(svc.merge('topic', { squash: true })).resolves.toBe('merged');
+    });
+
     it('squashMergeMessage is exactly the SQUASH_MSG git merge --squash writes, whatever the log config', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['checkout', '-b', 'topic']);

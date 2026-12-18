@@ -2,6 +2,7 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 
 vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
 
+import { V } from './handlers.vscode-mock';
 import { useHandlerHarness } from './handlers.helpers';
 import { GitError } from '../../../git/git-error';
 import { setLogSink } from '../../../utils/log';
@@ -117,6 +118,16 @@ describe('branches handlers', () => {
     await send({ type: 'deleteBranch', payload: { name: 'feat', deleteRemote: true } });
     expect(h.git.deleteRemoteBranch).toHaveBeenCalledWith('feat', 'upstream');
     expect(h.posted).toContainEqual(expect.objectContaining({ type: 'error' }));
+  });
+});
+
+describe('merge', () => {
+  it('a squash that brings nothing in says so, still deletes the source, and skips the push', async () => {
+    gitReturns('merge', 'up-to-date');
+    await send({ type: 'merge', payload: { branch: 'feat', squash: true, deleteSource: true, pushAfter: true } });
+    expect(h.git.deleteBranch).toHaveBeenCalledWith('feat', true);
+    expect(h.git.pushCurrentBranch).toBeUndefined();
+    expect(V.showInformationMessage).toHaveBeenCalledWith("'feat' is already merged: nothing to commit");
   });
 });
 

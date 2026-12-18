@@ -16,6 +16,7 @@
   "branchDeleted": "브랜치 '{0}'이(가) 삭제되었습니다",
   "branchRenamed": "브랜치 이름이 '{0}'(으)로 변경되었습니다",
   "merged": "'{0}'이(가) merge 되었습니다",
+  "mergeUpToDate": "'{0}'은(는) 이미 merge되어 commit할 내용이 없습니다",
   "mergedAndPushed": "'{0}'이(가) merge 후 push 되었습니다",
   "rebasedBranchOnto": "{0}을(를) {1} 위로 rebase 했습니다",
   "mergedBranchInto": "{0}을(를) {1}에 merge 했습니다",

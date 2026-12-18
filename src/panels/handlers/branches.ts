@@ -189,7 +189,7 @@ export const branchesHandlers = {
   },
 
   merge: async (ctx, message) => {
-    await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, squash: message.payload.squash, message: message.payload.message });
+    const outcome = await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, squash: message.payload.squash, message: message.payload.message });
     // Optional follow-ups. A merge creates a new commit (no history
     // rewrite) so the push needs no force. Both follow-ups are non-fatal:
     // the merge already succeeded, so surface failures separately.
@@ -201,6 +201,13 @@ export const branchesHandlers = {
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, errorMessageOf(err)) } });
       }
+    }
+    if (outcome === 'up-to-date') {
+      // Nothing came in, so there is nothing new to push either.
+      ctx.postOperationComplete('merge');
+      void vscode.window.showInformationMessage(t('mergeUpToDate', message.payload.branch));
+      await ctx.refreshAll();
+      return;
     }
     const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterMergeFailed') : null;
     ctx.postOperationComplete('merge');

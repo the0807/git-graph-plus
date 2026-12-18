@@ -1,3 +1,4 @@
+import { GitError } from './git-error';
 import { autostashArgs } from './autostash';
 import { headRef } from './ref-names';
 
@@ -92,7 +93,10 @@ export class GitBranches {
     return `Squashed commit of the following:\n\n${log}`;
   }
 
-  async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<void> {
+  /** 'up-to-date' when a squash had nothing to bring in (the branch was
+   *  already merged): git stages nothing, and `git commit` would fail with
+   *  "nothing to commit". */
+  async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<'merged' | 'up-to-date'> {
     this.git.assertSafeRef(branch, 'merge');
     const args = ['merge', branch];
     if (options?.noFf) {
@@ -106,8 +110,21 @@ export class GitBranches {
     }
     await this.git.exec(args);
     if (options?.squash) {
+      if (!(await this.hasStagedChanges())) return 'up-to-date';
       // Without a message, git's own SQUASH_MSG is used.
       await this.git.exec(options.message?.trim() ? ['commit', '-m', options.message] : ['commit', '--no-edit']);
+    }
+    return 'merged';
+  }
+
+  private async hasStagedChanges(): Promise<boolean> {
+    try {
+      await this.git.exec(['diff', '--cached', '--quiet']);
+      return false;
+    } catch (err) {
+      // --quiet exits 1 when there are differences.
+      if (err instanceof GitError && err.exitCode === 1) return true;
+      throw err;
     }
   }
 

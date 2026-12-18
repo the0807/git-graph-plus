@@ -16,6 +16,7 @@
   "branchDeleted": "Branch '{0}' deleted",
   "branchRenamed": "Branch renamed to '{0}'",
   "merged": "Merged '{0}'",
+  "mergeUpToDate": "'{0}' is already merged: nothing to commit",
   "mergedAndPushed": "Merged '{0}' and pushed",
   "rebasedBranchOnto": "Rebased {0} onto {1}",
   "mergedBranchInto": "Merged {0} into {1}",

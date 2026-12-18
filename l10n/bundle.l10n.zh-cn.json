@@ -16,6 +16,7 @@
   "branchDeleted": "分支 '{0}' 已删除",
   "branchRenamed": "分支已重命名为 '{0}'",
   "merged": "已 merge '{0}'",
+  "mergeUpToDate": "'{0}' 已经 merge，没有可 commit 的内容",
   "mergedAndPushed": "已 merge '{0}' 并完成 push",
   "rebasedBranchOnto": "已将 {0} rebase 到 {1}",
   "mergedBranchInto": "已将 {0} merge 到 {1}",
