@@ -157,7 +157,7 @@ describe('GitService integration — conflict prediction', () => {
       expect(result.files).toEqual([]);
     });
 
-    it('falls back to single merge-tree check when histories share no merge base', async () => {
+    it('checks unrelated histories (no merge base) as a whole, as git rebase replays them', async () => {
       // Two unrelated histories (no common ancestor): `git merge-base` exits
       // non-zero, so predictRebaseConflicts goes through the early catch
       // block and runs a single mergeTreeCheck instead of walking commits.
@@ -168,10 +168,19 @@ describe('GitService integration — conflict prediction', () => {
       commit(repo.path, 'orphan only', { 'orphan.txt': 'o\n' });
       runGit(repo.path, ['checkout', 'main']);
 
-      // Should resolve without throwing despite the missing merge-base.
+      // The two histories touch different files, so the one check finds no conflict.
       const result = await svc.predictRebaseConflicts('orphan', 'main');
-      expect(result).toBeDefined();
-      expect(typeof result.hasConflict).toBe('boolean');
+      expect(result).toEqual({ hasConflict: false, files: [] });
+    });
+
+    it('reports an add/add conflict between unrelated histories', async () => {
+      commit(repo.path, 'main only', { 'same.txt': 'main\n' });
+      runGit(repo.path, ['checkout', '--orphan', 'orphan']);
+      runGit(repo.path, ['rm', '-rf', '.']);
+      commit(repo.path, 'orphan only', { 'same.txt': 'orphan\n' });
+      runGit(repo.path, ['checkout', 'main']);
+
+      expect(await svc.predictRebaseConflicts('orphan', 'main')).toEqual({ hasConflict: true, files: ['same.txt'] });
     });
 
     it('stops at the first conflicting commit and reports its files', async () => {

@@ -66,10 +66,12 @@ export class ConflictPredictor {
     this.git.assertSafeRef(onto, 'merge-tree');
 
     // Unrelated histories have no merge base: probe the two tips as a whole.
+    // `git rebase` replays such a branch without complaint, but merge-tree
+    // refuses unrelated histories unless told to allow them.
     try {
       await this.git.exec(['merge-base', onto, branch]);
     } catch {
-      const r = await this.mergeTreeCheck(onto, branch);
+      const r = await this.mergeTreeCheck(onto, branch, undefined, PROBE_TIMEOUT_MS, true);
       return r.kind === 'ok' ? { hasConflict: r.value.hasConflict, files: r.value.files } : UNKNOWN_PREDICTION;
     }
 
@@ -176,7 +178,7 @@ export class ConflictPredictor {
    *  "this particular call failed with a bad ref / missing object"
    *  (transient, must not poison the capability flag). */
   private async mergeTreeCheck(
-    ours: string, theirs: string, mergeBase?: string, timeout = PROBE_TIMEOUT_MS,
+    ours: string, theirs: string, mergeBase?: string, timeout = PROBE_TIMEOUT_MS, allowUnrelated = false,
   ): Promise<
     | { kind: 'ok'; value: { hasConflict: boolean; files: string[]; tree?: string } }
     | { kind: 'unknown-option' }
@@ -184,7 +186,7 @@ export class ConflictPredictor {
   > {
     const args = mergeBase
       ? ['merge-tree', '--write-tree', `--merge-base=${mergeBase}`, ours, theirs]
-      : ['merge-tree', '--write-tree', ours, theirs];
+      : ['merge-tree', '--write-tree', ...(allowUnrelated ? ['--allow-unrelated-histories'] : []), ours, theirs];
 
     // Run through exec() rather than a hand-rolled spawn so we inherit its
     // Buffer.concat (no UTF-8 split across chunks when reading conflicted
