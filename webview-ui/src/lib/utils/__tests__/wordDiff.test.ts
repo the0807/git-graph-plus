@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { diffBlock, hunkWordRanges, markRanges, type LineMarks } from '../wordDiff';
+import { createWordDiffBudget, diffBlock, hunkWordRanges, markRanges, type LineMarks } from '../wordDiff';
 
 /** Renders marks inline: [changed], | insertion point, FULL whole line. */
 function show(lines: string[], marks: LineMarks[]): string[] {
@@ -168,3 +168,18 @@ describe('markRanges', () => {
     expect(markRanges('<b>x</b>', [], 'w')).toBe('<b>x</b>');
   });
 });
+
+describe('the word-diff budget shared by a file\'s hunks', () => {
+  it('marks a hunk while work is left, and none once an earlier hunk used it up', () => {
+    const hunk = [
+      { type: 'delete' as const, content: 'const a = 1;' },
+      { type: 'add' as const, content: 'const a = 2;' },
+    ];
+    const budget = createWordDiffBudget();
+    expect(hunkWordRanges(hunk, budget).size).toBeGreaterThan(0);
+    // What the file's earlier hunks would have spent.
+    budget.steps = 0;
+    expect(hunkWordRanges(hunk, budget).size).toBe(0);
+  });
+});
+

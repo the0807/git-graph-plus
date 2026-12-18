@@ -86,3 +86,34 @@ describe('openHostModal for a sidebar fetch or set upstream', () => {
     expect(modalStore.noRemotesError.show).toBe(true);
   });
 });
+
+describe('openHostModal for a sidebar pull or push', () => {
+  const state = (upstream?: string) => branchStore.setData({
+    head: { detached: false, hash: 'abc' }, tags: [], stashes: [], worktrees: [],
+    branches: [{ name: 'main', current: true, ahead: 1, behind: 1, hash: 'abc', ...(upstream ? { upstream } : {}) }],
+    remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
+  });
+
+  it('opens pull for a branch with an upstream, as the toolbar does', () => {
+    state('origin/main');
+    openHostModal({ modal: 'pull' });
+    expect(modalStore.pull.show).toBe(true);
+  });
+
+  it('says why instead of opening pull for a branch without an upstream', () => {
+    state();
+    globalThis.__postedMessages = [];
+    openHostModal({ modal: 'pull' });
+    expect(modalStore.pull.show).toBe(false);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type: string }).type)).toEqual(['showNotification']);
+  });
+
+  it('opens the no-remotes notice for a pull or push without a remote', () => {
+    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] });
+    openHostModal({ modal: 'pull' });
+    openHostModal({ modal: 'push' });
+    expect(modalStore.pull.show).toBe(false);
+    expect(modalStore.push.show).toBe(false);
+    expect(modalStore.noRemotesError.show).toBe(true);
+  });
+});
