@@ -1254,10 +1254,6 @@
     box-shadow: inset 3px 0 0 #63b0f4;
   }
 
-  .commit-row.compare-mode {
-    cursor: pointer;
-  }
-
   .commit-row.compare-mode:hover {
     background: rgba(99, 176, 244, 0.08);
   }
@@ -1711,10 +1707,6 @@
   .commit-row.bisect-culprit {
     background: color-mix(in srgb, var(--status-attention) 15%, transparent);
     box-shadow: inset 3px 0 0 var(--status-attention);
-  }
-
-  .commit-row.bisect-mode {
-    cursor: pointer;
   }
 
   .commit-row.bisect-mode:hover {

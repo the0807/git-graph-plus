@@ -165,10 +165,4 @@
   .bisect-reset {
     margin-left: auto;
   }
-
-  /* ---- Light theme overrides ---- */
-
-
-
-
 </style>

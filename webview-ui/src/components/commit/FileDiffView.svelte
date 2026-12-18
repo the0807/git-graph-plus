@@ -928,7 +928,6 @@
 
   .diff-wrapper.stacked .diff-panel {
     overflow: visible;
-    max-height: none;
   }
 
   /* The toolbar (commit label + file name) sticks to the top while scrolling  */

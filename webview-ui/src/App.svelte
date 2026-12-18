@@ -742,7 +742,6 @@
   }
 
   .conflict-count {
-    color: var(--text-secondary);
     font-size: 12px;
     background: color-mix(in srgb, var(--status-warning) 15%, transparent);
     padding: 1px 6px;
@@ -925,7 +924,6 @@
 
   .bottom-area.fullscreen {
     flex: 1;
-    max-height: none;
     border-top: none;
   }
 

@@ -375,10 +375,6 @@
     overflow: hidden;
   }
 
-  /* ── Search bar ─────────────────────────────────────────── */
-
-  /* ── Filter buttons ──────────────────────────────────────── */
-
   /* ── Lost commits toggle ────────────────────────── */
   /* Dangling commits: the warning color, not the usual focus blue. */
   .toggle-btn:hover:not(:disabled) {
@@ -671,7 +667,4 @@
     flex: 1;
     min-width: 0;
   }
-
-  /* ── Load more ─────────────────────────────────────────── */
-
 </style>

@@ -280,7 +280,4 @@
   .color-select :global(.modal-flag-badge) {
     margin-left: 0;
   }
-
-  /* ---- Light theme overrides ---- */
-
 </style>
