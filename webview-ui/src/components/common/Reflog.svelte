@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touchesReflog } from '../../lib/touches-reflog';
   import { reflogAction, reflogActionColor, reflogActionType, reflogDisplayMessage } from '../../lib/reflog-action';
   import { onHostMessage, requestFromHost, type HostRequest } from '../../lib/utils/host-request';
   import type { ExtensionMessage } from '../../lib/vscode-api';
@@ -158,7 +159,7 @@
           else load();
         }
       } else if (msg.type === 'operationComplete') {
-        if (active) load();
+        if (active && touchesReflog(msg.payload.operation)) load();
       }
     }
     const stopListening = onHostMessage(handleMessage);

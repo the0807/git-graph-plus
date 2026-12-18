@@ -24,18 +24,32 @@ export function resolveLocale(locale: string | undefined): string | undefined {
 }
 
 
+// Every visible row's date is formatted again on each 30s tick; building an
+// Intl formatter costs far more than using one, so keep one per locale and
+// options (a handful: the date settings pick them).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function dateFormatter(locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale ?? ''}\0${JSON.stringify(options)}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, options);
+    formatters.set(key, f);
+  }
+  return f;
+}
+
 /** Short locale date + time, e.g. `2026-10-31, 7:02 p.m.` for en-CA. */
 export function formatLocaleDate(dateStr: string, locale?: string): string {
   const d = parseDate(dateStr);
   if (!d) return dateStr;
-  return d.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+  return dateFormatter(locale, { dateStyle: 'short', timeStyle: 'short' }).format(d);
 }
 
 /** Long locale date + time with time zone, e.g. `October 30, 2026 at 7:02:22 p.m. PDT`. */
 export function formatLongDate(dateStr: string, locale?: string): string {
   const d = parseDate(dateStr);
   if (!d) return dateStr;
-  return d.toLocaleString(locale, { dateStyle: 'long', timeStyle: 'long' });
+  return dateFormatter(locale, { dateStyle: 'long', timeStyle: 'long' }).format(d);
 }
 
 export { formatRelativeDate };
@@ -62,9 +76,9 @@ function zone(d: Date, colon: boolean): string {
 export function formatPatternDate(dateStr: string, pattern: string, locale?: string): string {
   const d = parseDate(dateStr);
   if (!d) return dateStr;
-  const name = (opts: Intl.DateTimeFormatOptions) => d.toLocaleString(locale, opts);
+  const name = (opts: Intl.DateTimeFormatOptions) => dateFormatter(locale, opts).format(d);
   const dayPeriod = () =>
-    new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true })
+    dateFormatter(locale, { hour: 'numeric', hour12: true })
       .formatToParts(d)
       .find(p => p.type === 'dayPeriod')?.value ?? (d.getHours() < 12 ? 'AM' : 'PM');
   const h = d.getHours();

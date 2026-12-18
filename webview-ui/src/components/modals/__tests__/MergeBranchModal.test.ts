@@ -47,6 +47,21 @@ describe('MergeBranchModal', () => {
     expect(onMerge).toHaveBeenCalledWith({ noFf: true, squash: false, pushAfter: false, deleteSource: false });
   });
 
+  it('asks for the squash message only once squash is chosen', async () => {
+    globalThis.__postedMessages = [];
+    const { container } = render(MergeBranchModal, {
+      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
+    });
+    await tick();
+    const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'getSquashMergeMessage').length;
+    expect(asked()).toBe(0);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    await fireEvent.click(Array.from(container.querySelectorAll<HTMLButtonElement>('.color-select-option'))
+      .find(o => o.textContent?.toLowerCase().includes('squash'))!);
+    await tick();
+    expect(asked()).toBe(1);
+  });
+
   it('selecting squash sets squash=true, noFf=false (mutually exclusive with no-ff)', async () => {
     const onMerge = vi.fn();
     const { container } = render(MergeBranchModal, {

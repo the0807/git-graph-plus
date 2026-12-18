@@ -39,16 +39,27 @@
   const showSquashMessage = $derived(squash && hasIncoming === true && squashMessage !== null);
   const canMerge = $derived(!showSquashMessage || (squashMessage ?? '').trim().length > 0);
 
-  onMount(() => {
-    mergeBtn?.focus();
+  // Asked for once squash is first chosen: git builds it from every incoming
+  // commit's log, which on a long-diverged branch is megabytes nobody needs
+  // for a plain or no-ff merge.
+  let squashMessageRequested = false;
+  let cancelSquashMessage = () => {};
+  $effect(() => {
+    if (!squash || squashMessageRequested) return;
+    squashMessageRequested = true;
     const req = requestFromHost('squashMergeMessageData', requestId => ({ type: 'getSquashMergeMessage', payload: { source, requestId } }), SQUASH_MESSAGE_TIMEOUT_MS);
     req.promise.then(({ message }) => { if (message) squashMessage = message; }, () => {
       // Timed out: a squash commits with git's own message.
     });
+    cancelSquashMessage = req.cancel;
+  });
+
+  onMount(() => {
+    mergeBtn?.focus();
     // A merge always lands on HEAD; `target` is only its label, which reads
     // "current branch" on a detached HEAD and isn't a ref.
     const stopPrediction = predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: source, requestId } }), p => { conflictPrediction = p; });
-    return () => { req.cancel(); stopPrediction(); };
+    return () => { cancelSquashMessage(); stopPrediction(); };
   });
 
   function merge() {

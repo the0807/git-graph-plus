@@ -167,6 +167,27 @@ describe('Reflog — loading & data flow', () => {
     });
   });
 
+  it('an operation that writes no reflog entry (copying a hash) does not reload it', async () => {
+    render(Reflog, { active: true });
+    await deliverReflog([entry()]);
+    globalThis.__postedMessages = [];
+    postFromHost('operationComplete', { operation: 'copied' });
+    await new Promise(r => setTimeout(r, 0));
+    expect(globalThis.__postedMessages).toEqual([]);
+  });
+
+  it('an operation that moves a ref reloads it', async () => {
+    render(Reflog, { active: true });
+    await deliverReflog([entry()]);
+    globalThis.__postedMessages = [];
+    postFromHost('operationComplete', { operation: 'reset' });
+    await waitFor(() => {
+      expect(globalThis.__postedMessages.some(
+        (m) => (m.data as { type?: string }).type === 'getReflog'
+      )).toBe(true);
+    });
+  });
+
   it('a working-tree change (a save) does not reload the reflog', async () => {
     render(Reflog, { active: true });
     await deliverReflog([entry()]);
