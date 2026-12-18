@@ -4,7 +4,7 @@
   import { statusColor, statusLabel } from '../../lib/file-status';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit, LfsFile, LfsLock } from '../../lib/types';
+  import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit, LfsFile, LfsLock, CommitDetailsTab } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -132,7 +132,7 @@
   // Ends the files-panel resize drag; set while one is in progress.
   let endResize = $state<(() => void) | null>(null);
   // svelte-ignore state_referenced_locally
-  let activeTab = $state<'commit' | 'changes'>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
+  let activeTab = $state<CommitDetailsTab>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
   // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
   // beside its files with no tabs, and a click opens the file's diff in the
   // editor. A comparison has no details to show, so it keeps the tabbed view.

@@ -279,18 +279,6 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         showOpError(err);
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch: BranchInfo | undefined) => {
-      if (branch) {
-        const localName = remoteBranchParts(branch).branch;
-        showModal({ modal: 'checkoutRemote', remoteName: branch.name, localName });
-      }
-    }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranchExplicit', (branch: BranchInfo | undefined) => {
-      if (branch) {
-        const { remote, branch: branchName } = remoteBranchParts(branch);
-        showModal({ modal: 'deleteRemoteBranch', remote, name: branchName });
-      }
-    }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktree', (wtItem: WorktreeArg) => {
       const uri = getWorktreeUri(wtItem);
       if (uri) void vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: true });

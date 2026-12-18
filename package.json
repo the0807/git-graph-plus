@@ -987,7 +987,7 @@
             ],
             "default": "tabs",
             "markdownDescription": "%config.commitDetails.layout%",
-            "order": 4
+            "order": 5
           },
           "gitGraphPlus.interactiveRebase.mode": {
             "type": "string",
@@ -1001,13 +1001,13 @@
             ],
             "default": "ui",
             "markdownDescription": "%config.interactiveRebase.mode%",
-            "order": 5
+            "order": 6
           },
           "gitGraphPlus.renderMarkdownInGraph": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.renderMarkdownInGraph%",
-            "order": 6
+            "order": 7
           }
         }
       },

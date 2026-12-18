@@ -1,4 +1,4 @@
-import { AVATAR_MODES, type AvatarMode, type DateFormatSettings } from './setting-values';
+import { AVATAR_MODES, type AvatarMode, type CommitDetailsLayout, type CommitDetailsTab, type DateFormatSettings } from './setting-values';
 import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
 import type { GraphStyle, LogOptions } from '../git/types';
@@ -28,11 +28,11 @@ export function readTimeoutMs(): number {
 }
 
 /** Default number of commits loaded on the first graph render / refresh. */
-export const DEFAULT_INITIAL_COMMIT_COUNT = 200;
+const DEFAULT_INITIAL_COMMIT_COUNT = 200;
 /** Default number of extra commits fetched each time "Load more" is clicked. */
-export const DEFAULT_LOAD_MORE_COMMIT_COUNT = 50;
+const DEFAULT_LOAD_MORE_COMMIT_COUNT = 50;
 /** Default for `gitGraphPlus.autoLoadHistory`: on, so scrolling loads history. */
-export const DEFAULT_AUTO_LOAD_HISTORY = true;
+const DEFAULT_AUTO_LOAD_HISTORY = true;
 
 function readPositiveIntSetting(key: string, fallback: number): number {
   const raw = cfg().get<number>(key, fallback);
@@ -65,8 +65,6 @@ export function readAutoLoadHistory(): boolean {
   return typeof raw === 'boolean' ? raw : DEFAULT_AUTO_LOAD_HISTORY;
 }
 
-export type CommitDetailsTab = 'commit' | 'changes';
-
 /**
  * Reads `gitGraphPlus.commitDetails.defaultTab` — the tab the details panel
  * opens on when a commit is selected (issue #72). Anything but `'changes'`
@@ -76,8 +74,6 @@ export function readCommitDetailsDefaultTab(): CommitDetailsTab {
   const raw = cfg().get<string>('commitDetails.defaultTab', 'commit');
   return raw === 'changes' ? 'changes' : 'commit';
 }
-
-export type CommitDetailsLayout = 'tabs' | 'combined';
 
 /**
  * Reads `gitGraphPlus.commitDetails.layout` (#135): `'tabs'` splits a commit's
@@ -133,10 +129,10 @@ export function readInteractiveRebaseMode(): InteractiveRebaseMode {
 export type { GraphStyle };
 
 /** Default value of `gitGraphPlus.graphStyle`. */
-export const DEFAULT_GRAPH_STYLE: GraphStyle = 'rounded';
+const DEFAULT_GRAPH_STYLE: GraphStyle = 'rounded';
 
 /** Maps any raw setting value to a supported graph style (`rounded` fallback). */
-export function normalizeGraphStyle(value: unknown): GraphStyle {
+function normalizeGraphStyle(value: unknown): GraphStyle {
   return value === 'angular' ? 'angular' : 'rounded';
 }
 
@@ -218,7 +214,7 @@ export function readAutoRefresh(): boolean {
   return cfg().get<boolean>('autoRefresh', true) !== false;
 }
 
-export type GraphSortOrder = NonNullable<LogOptions['sortOrder']>;
+type GraphSortOrder = NonNullable<LogOptions['sortOrder']>;
 
 /** gitGraphPlus.graphSortOrder: commit order in the graph (default topological). */
 export function readGraphSortOrder(): GraphSortOrder {

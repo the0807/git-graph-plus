@@ -6,6 +6,11 @@
 export type AvatarMode = 'online' | 'local' | 'off';
 export const AVATAR_MODES: readonly AvatarMode[] = ['online', 'local', 'off'];
 
+/** The tab the commit details panel opens on (issue #72). */
+export type CommitDetailsTab = 'commit' | 'changes';
+/** The commit details panel as two tabs, or both parts in one view. */
+export type CommitDetailsLayout = 'tabs' | 'combined';
+
 /** Commit dates shown as absolute date/time or relative time (issue #125). */
 export type DateType = 'absolute' | 'relative';
 /** For absolute dates: the locale's own format, or a custom pattern. */

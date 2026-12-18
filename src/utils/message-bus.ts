@@ -2,7 +2,7 @@ import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, Si
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
-import type { AvatarMode, DateFormatSettings, TreeIndentGuides } from './setting-values';
+import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
 export interface LfsData {
@@ -221,8 +221,8 @@ export type ExtensionMessage =
   | { type: 'setLoadMoreCount'; payload: { count: number } }
   | { type: 'setGraphStyle'; payload: { style: GraphStyle } }
   | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
-  | { type: 'setCommitDetailsDefaultTab'; payload: { tab: 'commit' | 'changes' } }
-  | { type: 'setCommitDetailsLayout'; payload: { layout: 'tabs' | 'combined' } }
+  | { type: 'setCommitDetailsDefaultTab'; payload: { tab: CommitDetailsTab } }
+  | { type: 'setCommitDetailsLayout'; payload: { layout: CommitDetailsLayout } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }
@@ -237,13 +237,13 @@ export type ExtensionMessage =
   | { type: 'multiCommitFilesData'; payload: { files: MultiCommitFile[] } }
   | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
-  | { type: 'avatarData'; payload: { email: string; mode: 'online' | 'local' | 'off'; dataUri: string | null } }
+  | { type: 'avatarData'; payload: { email: string; mode: AvatarMode; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: OperationType; files: ConflictFileStatus[] } }
   | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: TreeIndentGuides } }
   | { type: 'setFileIconTheme'; payload: { theme: import('./theme-types').FileIconTheme | null; kind: import('./theme-types').ColorThemeKind } }
   | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }
   | { type: 'grammarData'; payload: { requestId: string; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
-  | { type: 'revealCommit'; payload: { hash: string; detailsTab?: 'commit' | 'changes' } }
+  | { type: 'revealCommit'; payload: { hash: string; detailsTab?: CommitDetailsTab } }
   | { type: 'setUiPrefs'; payload: SavedUiPrefs }
   | { type: 'flowStatus'; payload: FlowStatus }
   | { type: 'flowBranches'; payload: FlowBranches }
