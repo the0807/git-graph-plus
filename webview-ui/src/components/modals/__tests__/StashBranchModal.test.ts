@@ -4,7 +4,7 @@ import StashBranchModal from '../StashBranchModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 
-const baseProps = { message: 'WIP debugging', onClose: vi.fn(), onCreate: vi.fn() };
+const baseProps = { index: 0, message: 'WIP debugging', onClose: vi.fn(), onCreate: vi.fn() };
 
 beforeEach(() => {
   i18n.setLocale('en');
@@ -21,6 +21,11 @@ describe('StashBranchModal', () => {
   it('shows the stash it starts from', () => {
     const { container } = render(StashBranchModal, baseProps);
     expect(container.querySelector('.modal-pill--stash')?.textContent).toContain('WIP debugging');
+  });
+
+  it('shows stash@{n} for a stash without a message', () => {
+    const { container } = render(StashBranchModal, { ...baseProps, index: 3, message: '' });
+    expect(container.querySelector('.modal-pill--stash')?.textContent?.trim()).toBe('stash@{3}');
   });
 
   it('creates the branch with the trimmed name, on click or Enter', async () => {

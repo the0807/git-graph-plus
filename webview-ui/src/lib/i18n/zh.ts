@@ -81,6 +81,7 @@ export const zh: Record<I18nKey, string> = {
   'manageRemotes.editUrl': '编辑 URL',
   'manageRemotes.openInBrowser': '在浏览器中打开',
   'manageRemotes.save': '保存',
+  'manageRemotes.fetchPushUrls': 'Fetch: {fetch}\nPush: {push}',
   'manageRemotes.remove': '移除远程仓库',
   'manageRemotes.confirmRemove': '确认移除？',
   'manageRemotes.nameTaken': '名为 "{name}" 的远程仓库已存在。',
@@ -483,7 +484,7 @@ export const zh: Record<I18nKey, string> = {
   'stashApply.apply': '应用',
   'stashPop.title': 'Pop stash',
   'stashPop.desc': '应用并删除 stash。应用后 stash 条目将<span class="modal-emph modal-emph--danger">被删除</span>。',
-  'stashPop.pop': '应用并删除',
+  'stashPop.pop': 'Pop',
   'stashRestore.title': '从 stash 恢复文件',
   'stashRestore.desc': '从 stash 恢复选中的文件。工作区中的同名文件将被<span class="modal-emph modal-emph--danger">覆盖</span>。',
   'stashRestore.restore': '恢复',
@@ -660,8 +661,7 @@ export const zh: Record<I18nKey, string> = {
   'setUpstream.remote': '远程仓库',
   'setUpstream.remoteBranch': '远程分支',
   'setUpstream.set': '设置 upstream',
-  'setUpstream.willCreate.pre': '远程分支尚不存在，将执行 ',
-  'setUpstream.willCreate.post': ' 进行创建。',
+  'setUpstream.willCreate': '远程分支尚不存在，将执行 <code>git push -u</code> 进行创建。',
 
   // User details modal (git user.name / user.email)
   'userDetails.title': '用户信息',

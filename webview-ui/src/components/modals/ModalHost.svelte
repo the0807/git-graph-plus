@@ -98,6 +98,7 @@
 
 {#if modalStore.stashDrop.show}
   <StashDropModal
+    index={modalStore.stashDrop.index}
     message={modalStore.stashDrop.message}
     onClose={() => { modalStore.closeStashDrop(); }}
     onDrop={() => { const { index } = modalStore.stashDrop; modalStore.closeStashDrop(); vscode.postMessage({ type: 'stashDrop', payload: { index } }); }}
@@ -106,6 +107,7 @@
 
 {#if modalStore.stashBranch.show}
   <StashBranchModal
+    index={modalStore.stashBranch.index}
     message={modalStore.stashBranch.message}
     onClose={() => { modalStore.closeStashBranch(); }}
     onCreate={(name) => { const { index } = modalStore.stashBranch; modalStore.closeStashBranch(); vscode.postMessage({ type: 'stashBranch', payload: { index, name } }); }}

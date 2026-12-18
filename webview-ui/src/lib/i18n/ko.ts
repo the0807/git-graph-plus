@@ -81,6 +81,7 @@ export const ko: Record<I18nKey, string> = {
   'manageRemotes.editUrl': 'URL 수정',
   'manageRemotes.openInBrowser': '브라우저에서 열기',
   'manageRemotes.save': '저장',
+  'manageRemotes.fetchPushUrls': 'Fetch: {fetch}\nPush: {push}',
   'manageRemotes.remove': '리모트 제거',
   'manageRemotes.confirmRemove': '제거할까요?',
   'manageRemotes.nameTaken': '"{name}" 리모트가 이미 있습니다.',
@@ -660,8 +661,7 @@ export const ko: Record<I18nKey, string> = {
   'setUpstream.remote': '리모트',
   'setUpstream.remoteBranch': '리모트 브랜치',
   'setUpstream.set': 'Upstream 설정',
-  'setUpstream.willCreate.pre': '리모트 브랜치가 존재하지 않습니다. ',
-  'setUpstream.willCreate.post': '를 실행하여 새로 생성합니다.',
+  'setUpstream.willCreate': '리모트 브랜치가 존재하지 않습니다. <code>git push -u</code>를 실행하여 새로 생성합니다.',
 
   // User details modal (git user.name / user.email)
   'userDetails.title': '사용자 정보',

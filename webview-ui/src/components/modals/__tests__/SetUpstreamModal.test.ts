@@ -136,7 +136,7 @@ describe('SetUpstreamModal', () => {
       onSet: vi.fn(),
     });
     // No upstream + branch name "wip" doesn't exist on origin → notice shown.
-    const notice = container.querySelector('.notice');
+    const notice = container.querySelector('.modal-warning');
     expect(notice).not.toBeNull();
     expect(notice!.textContent).toContain('git push -u');
   });

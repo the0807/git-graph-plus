@@ -92,7 +92,7 @@
               <i class="codicon codicon-close"></i>
             </button>
           {:else}
-            <span class="remote-url" use:tooltip={remote.pushUrl && remote.pushUrl !== remote.fetchUrl ? `Fetch: ${remote.fetchUrl}\nPush: ${remote.pushUrl}` : remote.fetchUrl}>{remote.fetchUrl}</span>
+            <span class="remote-url" use:tooltip={remote.pushUrl && remote.pushUrl !== remote.fetchUrl ? t('manageRemotes.fetchPushUrls', { fetch: remote.fetchUrl, push: remote.pushUrl }) : remote.fetchUrl}>{remote.fetchUrl}</span>
             {#if confirmRemove === remote.name}
               <button class="remote-btn remote-btn--danger remote-confirm" onclick={() => { confirmRemove = null; onRemove(remote.name); }}>
                 {t('manageRemotes.confirmRemove')}

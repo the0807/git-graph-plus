@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { flowInitNamesError, type FlowInitNames } from '../../lib/utils/flow-init-names';
@@ -36,6 +37,11 @@
   function handleSubmit() {
     if (canInit) onInit(names);
   }
+
+  // Enter in any field submits, as in the other modals that take names.
+  function onFieldKeydown(e: KeyboardEvent) {
+    if (isSubmitEnter(e)) handleSubmit();
+  }
 </script>
 
 <Modal title={t('flow.init.title')} {onClose}>
@@ -43,30 +49,30 @@
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="flow-production">{t('flow.init.productionBranch')}</label>
-    <input id="flow-production" class="modal-input" bind:this={firstInput} bind:value={productionBranch} />
+    <input id="flow-production" class="modal-input" onkeydown={onFieldKeydown} bind:this={firstInput} bind:value={productionBranch} />
   </div>
   <div class="modal-form-group">
     <label class="modal-field-label" for="flow-develop">{t('flow.init.developBranch')}</label>
-    <input id="flow-develop" class="modal-input" bind:value={developBranch} />
+    <input id="flow-develop" class="modal-input" onkeydown={onFieldKeydown} bind:value={developBranch} />
   </div>
 
   <div class="flow-separator"></div>
 
   <div class="modal-form-group">
     <label class="modal-field-label" for="flow-feature">{t('flow.init.featurePrefix')}</label>
-    <input id="flow-feature" class="modal-input" bind:value={featurePrefix} />
+    <input id="flow-feature" class="modal-input" onkeydown={onFieldKeydown} bind:value={featurePrefix} />
   </div>
   <div class="modal-form-group">
     <label class="modal-field-label" for="flow-release">{t('flow.init.releasePrefix')}</label>
-    <input id="flow-release" class="modal-input" bind:value={releasePrefix} />
+    <input id="flow-release" class="modal-input" onkeydown={onFieldKeydown} bind:value={releasePrefix} />
   </div>
   <div class="modal-form-group">
     <label class="modal-field-label" for="flow-hotfix">{t('flow.init.hotfixPrefix')}</label>
-    <input id="flow-hotfix" class="modal-input" bind:value={hotfixPrefix} />
+    <input id="flow-hotfix" class="modal-input" onkeydown={onFieldKeydown} bind:value={hotfixPrefix} />
   </div>
   <div class="modal-form-group">
     <label class="modal-field-label" for="flow-versiontag">{t('flow.init.versionTagPrefix')}</label>
-    <input id="flow-versiontag" class="modal-input" bind:value={versionTagPrefix} />
+    <input id="flow-versiontag" class="modal-input" onkeydown={onFieldKeydown} bind:value={versionTagPrefix} />
   </div>
 
   {#if nameError}

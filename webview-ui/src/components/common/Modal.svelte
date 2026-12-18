@@ -452,6 +452,13 @@
     margin: 0 0 6px;
   }
 
+  /* A command named in a warning (`git push -u`). */
+  :global(.modal-warning code) {
+    font-family: var(--vscode-editor-font-family, monospace);
+    background: var(--vscode-textCodeBlock-background, rgba(128,128,128,0.15));
+    border-radius: var(--radius-small);
+    padding: 1px 4px;
+  }
 
   /* A status line next to the buttons: a check still running (spinner),
      a warning or an all-clear (conflict prediction, staged changes). */

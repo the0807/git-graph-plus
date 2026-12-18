@@ -3,7 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import AbortConfirmModal from '../AbortConfirmModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 
-const baseProps = { operation: 'rebase', onClose: vi.fn(), onConfirm: vi.fn() };
+const baseProps = { operation: 'rebase' as const, onClose: vi.fn(), onConfirm: vi.fn() };
 
 beforeEach(() => { i18n.setLocale('en'); });
 

@@ -22,6 +22,16 @@ describe('FlowInitModal', () => {
     });
   });
 
+  it('Enter in a field submits, but not the Enter that ends an IME composition', async () => {
+    const onInit = vi.fn();
+    const { container } = render(FlowInitModal, { ...baseProps, onInit });
+    const field = container.querySelector<HTMLInputElement>('#flow-hotfix')!;
+    await fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(onInit).not.toHaveBeenCalled();
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onInit).toHaveBeenCalledTimes(1);
+  });
+
   it('edited values propagate into the payload', async () => {
     const onInit = vi.fn();
     const { container } = render(FlowInitModal, { ...baseProps, onInit });

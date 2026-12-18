@@ -2,7 +2,8 @@
   import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
+  import ModalWarning from '../common/ModalWarning.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
@@ -89,10 +90,7 @@
   </div>
 
   {#if activeBranch && !remoteBranchExists}
-    <p class="notice">
-      <i class="codicon codicon-info"></i>
-      {t('setUpstream.willCreate.pre')}<code class="cmd">git push -u</code>{t('setUpstream.willCreate.post')}
-    </p>
+    <ModalWarning html={tHtml('setUpstream.willCreate')} icon="info" role="status" />
   {/if}
 
   <div class="form-actions">
@@ -101,21 +99,3 @@
   </div>
 </Modal>
 
-<style>
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: inherit;
-    color: var(--text-secondary);
-    margin: 0;
-  }
-
-  .cmd {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
-    background: var(--vscode-textCodeBlock-background, rgba(128,128,128,0.15));
-    border-radius: var(--radius-small);
-    padding: 1px 4px;
-  }
-</style>

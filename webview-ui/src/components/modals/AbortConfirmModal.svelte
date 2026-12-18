@@ -1,9 +1,10 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
+  import type { OperationType } from '../../lib/types';
 
   interface Props {
-    operation: string;
+    operation: OperationType;
     onClose: () => void;
     onConfirm: () => void;
   }

@@ -79,6 +79,7 @@ export const en = {
   'manageRemotes.editUrl': 'Edit URL',
   'manageRemotes.openInBrowser': 'Open in Browser',
   'manageRemotes.save': 'Save',
+  'manageRemotes.fetchPushUrls': 'Fetch: {fetch}\nPush: {push}',
   'manageRemotes.remove': 'Remove remote',
   'manageRemotes.confirmRemove': 'Remove?',
   'manageRemotes.nameTaken': 'A remote named "{name}" already exists.',
@@ -660,8 +661,7 @@ export const en = {
   'setUpstream.remote': 'Remote',
   'setUpstream.remoteBranch': 'Remote branch',
   'setUpstream.set': 'Set Upstream',
-  'setUpstream.willCreate.pre': 'Remote branch does not exist yet. ',
-  'setUpstream.willCreate.post': ' will create it.',
+  'setUpstream.willCreate': 'Remote branch does not exist yet. <code>git push -u</code> will create it.',
 
   // User details modal (git user.name / user.email)
   'userDetails.title': 'User Details',
