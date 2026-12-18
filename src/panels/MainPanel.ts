@@ -396,7 +396,7 @@ export class MainPanel {
    * are advanced on repo switches so any request still in flight against the old
    * repo cannot paint stale data over the current repo.
    */
-  swapRepo(newPath: string): void {
+  private swapRepo(newPath: string): void {
     this.repoGeneration++;
     for (const guard of Object.values(this.sequences)) guard.invalidate();
     // A modal's merge-tree prediction for the old repo: stop the git work too.
@@ -702,7 +702,10 @@ export class MainPanel {
   /** Merge changed diff/file-list view preferences into the saved ones. */
   saveUiPrefs(change: Partial<SavedUiPrefs>): void {
     // The change comes from the webview: a value that isn't a known one is ignored.
-    void MainPanel.globalState?.update('gitGraphPlus.uiPrefs', resolveUiPrefs(change, MainPanel.readUiPrefs()));
+    runInBackground(
+      Promise.resolve(MainPanel.globalState?.update('gitGraphPlus.uiPrefs', resolveUiPrefs(change, MainPanel.readUiPrefs()))),
+      'saving UI preferences',
+    );
   }
 
   private async handleMessage(message: WebviewMessage): Promise<void> {
@@ -722,7 +725,7 @@ export class MainPanel {
     const errorMessage = errorMessageOf(err);
 
     // Detect non-git-repo errors early to avoid unnecessary follow-up git calls
-    if (err instanceof GitError && /not a git repository/.test(err.stderr)) {
+    if (isNotGitRepo(err)) {
       this.post({ type: 'notGitRepo' });
       return;
     }
@@ -940,7 +943,7 @@ export class MainPanel {
       }
     } catch (err) {
       logWarning('refresh failed', err);
-      if (repoGeneration === this.repoGeneration && err instanceof GitError && /not a git repository/.test(err.stderr)) {
+      if (repoGeneration === this.repoGeneration && isNotGitRepo(err)) {
         try { this.post({ type: 'notGitRepo' }); } catch { /* panel disposed */ }
       }
     } finally {
@@ -1139,4 +1142,9 @@ export class MainPanel {
 /** A CSP script nonce: unguessable, so from a cryptographic source. */
 function getNonce(): string {
   return randomBytes(16).toString('base64');
+}
+
+/** Git refused because the folder isn't (or is no longer) a repository. */
+function isNotGitRepo(err: unknown): boolean {
+  return err instanceof GitError && /not a git repository/.test(err.stderr);
 }

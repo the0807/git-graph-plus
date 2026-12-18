@@ -193,16 +193,7 @@ export const logHandlers = {
       throw new Error(`Repo not in discovered list: ${newPath}`);
     }
     // The discovered spelling, so the repo list's active entry matches it.
-    ctx.swapRepo(repo.path);
-
-    // Update repo list in webview with cached repos but new active path.
-    // Send this BEFORE refreshAll so the dropdown updates instantly.
-    ctx.post({
-      type: 'repoList',
-      payload: { repos: ctx.cachedRepos, active: ctx.repoPath },
-    });
-
-    await ctx.refreshAll();
+    await ctx.switchRepo(repo.path);
   },
 
   setUiPref: (ctx, message) => {

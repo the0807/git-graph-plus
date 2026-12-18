@@ -239,14 +239,19 @@ beforeEach(() => {
   H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
   // Graph view state is saved on dispose and restored by the next panel; reset
   // it so one test's Simplify/collapse doesn't leak into the next.
-  // The filters and a queued modal are static too, and dispose() writes the
-  // panel's current filters back into them.
+  // The filters, the queued modal, reveal and conflicts, the sidebar hook and
+  // the avatar cache are static too, and dispose() writes the panel's current
+  // filters back into them.
   Object.assign(MainPanel as unknown as Record<string, unknown>, {
     savedSimplifyGraph: false,
     savedCollapsedMerges: [],
     savedRemoteFilter: undefined,
     savedBranchFilter: undefined,
     pendingModal: null,
+    pendingReveal: null,
+    pendingConflicts: false,
+    onSidebarRefresh: null,
+    avatarCache: undefined,
   });
   H.config = {};
   H.configScopes = {};
@@ -352,7 +357,8 @@ describe('MainPanel getBranches', () => {
     const afterSwitch = postedOfType('branchData').length;
     answer([]);
     await pending;
-    expect(afterSwitch).toBeGreaterThanOrEqual(before);
+    // Nothing from the old repo's read lands after the switch.
+    expect(afterSwitch).toBe(before);
     expect(postedOfType('branchData').length).toBe(afterSwitch);
   });
 });

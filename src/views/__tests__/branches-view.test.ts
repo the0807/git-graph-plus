@@ -42,7 +42,7 @@ describe('BranchesViewProvider', () => {
   it('marks the current branch and renders ahead/behind badges', async () => {
     const svc = mockSvc({ branches: [branch('main', { current: true, ahead: 2, behind: 1, upstream: 'origin/main' })] });
     const p = new BranchesViewProvider(svc);
-    // refresh() goes through doFetch, which also pushes the setContext key.
+    // refresh() goes through fetch(), which also pushes the setContext key.
     await p.refresh();
     const [item] = await p.getChildren();
     expect(item.contextValue).toBe('branch-current');

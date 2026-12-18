@@ -45,7 +45,7 @@ export type PanelContext = Pick<MainPanel,
   | 'sequences'
   | 'sendRepoList'
   | 'simplifyGraph'
-  | 'swapRepo'
+  | 'switchRepo'
   | 'unhide'
   | 'windowedLogPayload'
 >;

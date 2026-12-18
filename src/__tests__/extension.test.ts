@@ -29,8 +29,6 @@ vi.mock('vscode', () => ({
     get workspaceFolders() { return H.workspaceFolders; },
     onDidChangeWorkspaceFolders: (cb: NonNullable<typeof H.onFoldersChanged>) => { H.onFoldersChanged = cb; return { dispose() {} }; },
     onDidChangeConfiguration: () => ({ dispose() {} }),
-    onDidSaveTextDocument: () => ({ dispose() {} }),
-    registerTextDocumentContentProvider: () => ({ dispose() {} }),
   },
   window: {
     createOutputChannel: () => ({ warn: vi.fn(), dispose() {} }),
@@ -38,7 +36,6 @@ vi.mock('vscode', () => ({
     showWarningMessage: vi.fn(),
     showInformationMessage: vi.fn(async () => undefined),
     showErrorMessage: vi.fn(),
-    showQuickPick: vi.fn(async () => undefined),
     onDidChangeActiveTextEditor: () => ({ dispose() {} }),
     activeTextEditor: undefined,
     registerWebviewPanelSerializer: (_type: string, s: NonNullable<typeof H.serializer>) => { H.serializer = s; return { dispose() {} }; },
@@ -73,7 +70,6 @@ vi.mock('../panels/MainPanel', () => ({
 }));
 vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} invalidateReads() {} get rootPath() { return '/repo'; } } }));
 vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; constructor(_repo: string, onChange: () => void) { H.watcherOnChange = onChange; } suppress() {} dispose() {} } }));
-const viewStub = () => ({ ViewProvider: undefined });
 vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() { H.sidebarRefreshes++; return Promise.resolve(); } dispose() {} setGitService() {} prefetch() { H.prefetches++; return Promise.resolve(); } getCurrentItem() { return null; } } }));
 vi.mock('../views/remotes-view', () => ({ RemotesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
 vi.mock('../views/tags-view', () => ({ TagsViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
@@ -81,7 +77,6 @@ vi.mock('../views/stashes-view', () => ({ StashesViewProvider: class { refresh()
 vi.mock('../views/worktrees-view', () => ({ WorktreesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
 vi.mock('../views/status-bar', () => ({ StatusBarManager: class { dispose() {} } }));
 vi.mock('../services/repo-discovery', () => ({ RepoDiscoveryService: { discoverRepos: vi.fn(async () => []), clearCache: vi.fn() } }));
-void viewStub;
 
 import { activate, resolveConfiguredGitPath, isInsideGitCheckout } from '../extension';
 import { existsSync } from 'fs';

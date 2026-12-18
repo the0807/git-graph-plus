@@ -144,9 +144,9 @@ export function activate(context: vscode.ExtensionContext) {
   // isn't a repo doesn't need git. Opening the graph always checks (see open).
   const inGitCheckout = isInsideGitCheckout(activeRepoPath);
   if (inGitCheckout) {
-    void gitPathResolved.then(async () => {
-      if (!(await isGitAvailable())) void showGitNotFound();
-    });
+    runInBackground(gitPathResolved.then(async () => {
+      if (!(await isGitAvailable())) await showGitNotFound();
+    }), 'git availability check');
   }
 
   // Re-resolve when the user changes `git.path` at runtime.

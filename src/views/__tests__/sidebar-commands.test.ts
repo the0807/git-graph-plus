@@ -223,7 +223,7 @@ describe('sidebar commands that run git directly', () => {
     const postRefresh = vi.fn(async () => {});
     H.currentPanel = { postRefresh };
     await run(id, arg);
-    // runSidebarOp is not awaited by these commands; let it settle.
+    // The success message comes after the operation and both refreshes.
     await vi.waitFor(() => expect(H.showInformationMessage).toHaveBeenCalledWith(message));
     ran();
     expect(refreshSidebar).toHaveBeenCalled();

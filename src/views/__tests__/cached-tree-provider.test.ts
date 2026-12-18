@@ -98,7 +98,7 @@ describe('CachedTreeProvider', () => {
 });
 
 // The five tree providers share CachedTreeProvider's lifecycle (refresh → fetchId-
-// guarded doFetch → fire event; prefetch reuse; setGitService reset; dispose;
+// guarded fetch → fire event; prefetch reuse; setGitService reset; dispose;
 // getChildren error fallback). One parametrised suite exercises all of them.
 const DATA_METHODS = ['branches', 'remotes', 'tags', 'stashList', 'worktreeList'] as const;
 const lifecycleCases = [
@@ -111,7 +111,7 @@ const lifecycleCases = [
 
 describe.each(lifecycleCases)('$name provider lifecycle', ({ make, data }) => {
   type Provider = ReturnType<typeof make> & {
-    refresh(): void;
+    refresh(): Promise<void>;
     prefetch(): Promise<void>;
     setGitService(s: GitService): void;
     dispose(): void;
@@ -119,7 +119,7 @@ describe.each(lifecycleCases)('$name provider lifecycle', ({ make, data }) => {
     getChildren(): Promise<unknown[]>;
   };
 
-  it('refresh runs doFetch and fires the change event', async () => {
+  it('refresh reads and fires the change event', async () => {
     const p = make(mockSvc(data)) as Provider;
     const spy = vi.fn();
     p.onDidChangeTreeData(spy);
