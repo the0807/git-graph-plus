@@ -149,13 +149,13 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c2', subject: 'two' }),
     ]);
     await waitUntil(() => container.querySelector('.todo-item'));
-    expect(container.querySelector('.rebase-warning')).toBeNull();
+    expect(container.querySelector('.rebase-drop-warning')).toBeNull();
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
     await fireEvent.click(Array.from(opts).find(o => o.textContent?.toLowerCase().includes('drop'))!);
     await waitFor(() => {
-      expect(container.querySelector('.rebase-warning')).not.toBeNull();
+      expect(container.querySelector('.rebase-drop-warning')).not.toBeNull();
     });
   });
 

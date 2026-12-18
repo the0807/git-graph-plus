@@ -452,6 +452,12 @@
     margin: 0 0 6px;
   }
 
+  :global(.modal-warning.modal-warning--danger) {
+    background: color-mix(in srgb, var(--status-danger) 8%, transparent);
+    border-color: color-mix(in srgb, var(--status-danger) 25%, transparent);
+    color: var(--status-danger);
+  }
+
   /* A command named in a warning (`git push -u`). */
   :global(.modal-warning code) {
     font-family: var(--vscode-editor-font-family, monospace);

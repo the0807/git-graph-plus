@@ -462,10 +462,7 @@
     {/if}
 
     {#if dropCount > 0}
-      <div class="rebase-warning">
-        <i class="codicon codicon-warning"></i>
-        <span>{t('rebase.dropWarning', { count: String(dropCount) })}</span>
-      </div>
+      <ModalWarning text={t('rebase.dropWarning', { count: String(dropCount) })} tone="danger" class="rebase-drop-warning" />
     {/if}
 
     {#if dirty}
@@ -794,30 +791,12 @@
     min-width: 0;
   }
 
-  .rebase-warning {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
-    background: color-mix(in srgb, var(--status-danger) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--status-danger) 25%, transparent);
-    border-radius: var(--radius-box);
-    color: var(--status-danger);
-    font-size: 11px;
+  :global(.rebase-drop-warning) {
     margin-top: 10px;
   }
 
-
-  :global(body.vscode-light) .rebase-warning {
-    background: rgba(183, 28, 28, 0.06);
-    border-color: rgba(183, 28, 28, 0.2);
-    color: var(--status-danger);
-  }
-
+  /* The shared .form-actions, a little closer to the list above. */
   .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
     margin-top: 12px;
   }
 
