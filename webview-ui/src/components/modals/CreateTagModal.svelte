@@ -9,8 +9,7 @@
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { branchStore } from '../../lib/stores/branches.svelte';
-  import { validateGitRefName } from '../../lib/utils/git-ref';
+  import { newTagNameError } from '../../lib/utils/new-branch-name';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -26,14 +25,13 @@
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(isCommitHash(startPoint));
   const commitItem = $derived(commitListItem(startPoint));
-  const tagExists = $derived(name.trim() !== '' && branchStore.tags.some(tag => tag.name === name.trim()));
-  const refError = $derived(name.trim() !== '' ? validateGitRefName(name.trim()) : null);
+  const nameError = $derived(newTagNameError(name));
 
   onMount(() => { nameInput?.focus(); });
 
   function handleSubmit() {
     const trimmed = name.trim();
-    if (!trimmed || tagExists || refError) { return; }
+    if (!trimmed || nameError) { return; }
     onCreate(trimmed, message.trim(), startPoint.trim() || 'HEAD', push);
   }
 </script>
@@ -74,14 +72,12 @@
       <span>{t('createTag.pushToRemotes')}</span>
     </label>
   </div>
-  {#if tagExists}
-    <ModalWarning text={t('createTag.tagExists', { name: name.trim() })} />
-  {:else if refError}
-    <ModalWarning text={t(refError)} />
+  {#if nameError}
+    <ModalWarning text={nameError} />
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!name.trim() || tagExists || !!refError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>
+    <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !!nameError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>
   </div>
 </Modal>
 

@@ -104,6 +104,8 @@ export const ko: Record<I18nKey, string> = {
   'createTag.messagePlaceholder': '선택 사항',
   'createTag.pushToRemotes': '모든 리모트에 push',
   'createTag.tagExists': '\'{name}\' 이름의 태그가 이미 존재합니다.',
+  'createTag.pathConflict': '\'{name}\' 태그와 겹칩니다. 태그 이름은 다른 태그의 폴더로 함께 쓸 수 없습니다.',
+  'createTag.branchConflict': '\'{name}\' 이름의 브랜치가 이미 존재합니다.',
   'createTag.create': '생성',
   'createTag.createAndPush': '생성 및 Push',
 

@@ -102,6 +102,8 @@ export const en = {
   'createTag.messagePlaceholder': 'optional',
   'createTag.pushToRemotes': 'Push to all remotes',
   'createTag.tagExists': 'A tag named \'{name}\' already exists.',
+  'createTag.pathConflict': 'Tag \'{name}\' is in the way: a tag can\'t be both a name and a folder of others.',
+  'createTag.branchConflict': 'A branch named \'{name}\' already exists.',
   'createTag.create': 'Create',
   'createTag.createAndPush': 'Create and Push',
 

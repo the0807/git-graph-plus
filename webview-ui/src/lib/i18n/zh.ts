@@ -104,6 +104,8 @@ export const zh: Record<I18nKey, string> = {
   'createTag.messagePlaceholder': '可选',
   'createTag.pushToRemotes': 'Push 到所有远程仓库',
   'createTag.tagExists': '名为 \'{name}\' 的标签已存在。',
+  'createTag.pathConflict': '与标签“{name}”冲突：标签名不能同时是其他标签的文件夹。',
+  'createTag.branchConflict': '名为“{name}”的分支已存在。',
   'createTag.create': '创建',
   'createTag.createAndPush': '创建并 push',
 

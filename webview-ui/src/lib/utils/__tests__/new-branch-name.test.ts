@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { newBranchNameError } from '../new-branch-name';
+import { newBranchNameError, newTagNameError } from '../new-branch-name';
 import { branchStore } from '../../stores/branches.svelte';
 import { i18n } from '../../i18n/index.svelte';
 
@@ -47,3 +47,27 @@ describe('newBranchNameError', () => {
     expect(newBranchNameError('a..b')).toEqual(expect.any(String));
   });
 });
+
+describe('newTagNameError', () => {
+  it('accepts a free name and stays quiet for an empty one', () => {
+    expect(newTagNameError('v2.0')).toBeNull();
+    expect(newTagNameError('  ')).toBeNull();
+  });
+
+  it('refuses an existing tag, whatever its case', () => {
+    expect(newTagNameError('V1.0')).toBe("A tag named 'v1.0' already exists.");
+  });
+
+  it('refuses a tag nested with another', () => {
+    expect(newTagNameError('v1.0/rc')).toContain("Tag 'v1.0' is in the way");
+  });
+
+  it('refuses the name of a local branch, which would be an ambiguous ref', () => {
+    expect(newTagNameError('main')).toBe("A branch named 'main' already exists.");
+  });
+
+  it('reports an invalid ref name', () => {
+    expect(newTagNameError('bad..name')).not.toBeNull();
+  });
+});
+

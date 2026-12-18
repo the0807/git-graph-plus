@@ -55,6 +55,14 @@ describe('CreateTagModal', () => {
     expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
   });
 
+  it('refuses a name a local branch already has', async () => {
+    branchStore.setData({ head: { detached: false, hash: '' }, branches: [{ name: 'release', current: false, ahead: 0, behind: 0, hash: 'abc' }], tags: [], remotes: [], stashes: [], worktrees: [] });
+    const { container } = render(CreateTagModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#create-tag-name')!, { target: { value: 'release' } });
+    expect(container.querySelector('.modal-warning')?.textContent).toContain("A branch named 'release' already exists.");
+    expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
+  });
+
   it('passes name, message, start point, and push flag to onCreate', async () => {
     const onCreate = vi.fn();
     const { container } = render(CreateTagModal, {
