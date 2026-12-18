@@ -505,9 +505,11 @@ export function parseWorktreeList(raw: string, separator: '\n' | '\0' = '\n'): W
  */
 export function parseLfsFiles(raw: string): LfsFile[] {
   if (!raw.trim()) { return []; }
-  return raw.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim()).map(line => {
-    const m = /^(\S+) [-*] (.*)$/.exec(line);
-    return m ? { oid: m[1], path: m[2] } : { oid: line.trim(), path: '' };
+  // A line that isn't `<oid> -|* <path>` is skipped: it would show as a row
+  // with no file.
+  return raw.split('\n').map(l => l.replace(/\r$/, '')).flatMap(line => {
+    const m = /^(\S+) [-*] (.+)$/.exec(line);
+    return m ? [{ oid: m[1], path: m[2] }] : [];
   });
 }
 

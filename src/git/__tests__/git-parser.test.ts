@@ -1023,10 +1023,8 @@ describe('parseLfsFiles', () => {
   });
 
   describe('defensive fallbacks', () => {
-    it('handles lines without the recognized delimiter (single token)', () => {
-      const raw = 'just-a-single-line';
-      const result = parseLfsFiles(raw);
-      expect(result[0]).toEqual({ oid: 'just-a-single-line', path: '' });
+    it('skips a line without the `<oid> -|* <path>` shape instead of listing a row with no file', () => {
+      expect(parseLfsFiles('just-a-single-line\nabc123 * ok.png\nabc123 - \n')).toEqual([{ oid: 'abc123', path: 'ok.png' }]);
     });
   });
 });
