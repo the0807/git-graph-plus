@@ -252,10 +252,11 @@ export class GitDiff {
   async diffCommits(ref1: string, ref2: string, paths?: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(ref1, 'diff');
     this.git.assertSafeRef(ref2, 'diff');
-    const args = ['diff', ...DIFF_OUTPUT_FLAGS, ref1, ref2];
+    // `--` even with no paths, so a ref named like a file isn't ambiguous.
+    const args = ['diff', ...DIFF_OUTPUT_FLAGS, ref1, ref2, '--'];
     if (paths?.length) {
       for (const p of paths) this.git.assertSafePath(p, 'diff');
-      args.push('--', ...literalPaths(paths));
+      args.push(...literalPaths(paths));
     }
     const raw = await this.git.exec(args, { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
@@ -264,9 +265,9 @@ export class GitDiff {
   async diffFiles(ref1: string, ref2?: string): Promise<ChangedFile[]> {
     this.git.assertSafeRef(ref1, 'diff');
     if (ref2) this.git.assertSafeRef(ref2, 'diff');
-    const args = ['diff', '--name-status', '-z'];
-    args.push(ref1);
+    const args = ['diff', '--name-status', '-z', ref1];
     if (ref2) args.push(ref2);
+    args.push('--');
     const raw = await this.git.exec(args);
     return parseNameStatus(raw);
   }
@@ -611,10 +612,10 @@ export class GitDiff {
   /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
   async diffCommitToWorking(hash: string, paths?: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(hash, 'diff');
-    const args = ['diff', ...DIFF_OUTPUT_FLAGS, hash];
+    const args = ['diff', ...DIFF_OUTPUT_FLAGS, hash, '--'];
     if (paths?.length) {
       for (const p of paths) this.git.assertSafePath(p, 'diff');
-      args.push('--', ...literalPaths(paths));
+      args.push(...literalPaths(paths));
     }
     const raw = await this.git.exec(args, { decode: 'content' });
     return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });

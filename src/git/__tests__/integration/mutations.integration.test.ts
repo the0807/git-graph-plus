@@ -466,6 +466,17 @@ describe('GitService integration — state mutations', () => {
     });
   });
 
+  describe('a directory named like the branch', () => {
+    it('diffFiles, diffCommits and diffCommitToWorking still read it as a ref', async () => {
+      commit(repo.path, 'base', { 'a.txt': '1\n' });
+      runGit(repo.path, ['branch', 'docs']);
+      commit(repo.path, 'adds docs/', { 'docs/x.md': 'x\n' });
+      expect((await svc.diffFiles('docs', 'HEAD')).map(f => f.path)).toEqual(['docs/x.md']);
+      expect((await svc.diffCommits('docs', 'HEAD')).map(d => d.file)).toEqual(['docs/x.md']);
+      expect((await svc.diffCommitToWorking('docs')).map(d => d.file)).toEqual(['docs/x.md']);
+    });
+  });
+
   describe('a file whose name starts with -', () => {
     it('can be diffed in its commit and staged', async () => {
       const tip = commit(repo.path, 'adds -config.yml', { '-config.yml': 'a: 1\n' });
