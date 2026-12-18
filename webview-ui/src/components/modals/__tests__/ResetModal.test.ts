@@ -5,6 +5,7 @@ import ResetModal from '../ResetModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
+import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = {
   hash: 'abcdef1234567890',
@@ -145,5 +146,13 @@ describe('ResetModal — commits leaving the branch', () => {
   it('lists the branch\'s commits the target does not have', () => {
     render(ResetModal, baseProps);
     expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'abcdef1234567890', to: 'HEAD' });
+  });
+});
+
+describe('ResetModal — Enter does not run it', () => {
+  it('leaves the cfirm to a click', async () => {
+    const action = vi.fn();
+    const { container } = render(ResetModal, { ...baseProps, defaultMode: 'hard' as const, onConfirm: action });
+    await expectEnterDoesNotRun(container, action);
   });
 });

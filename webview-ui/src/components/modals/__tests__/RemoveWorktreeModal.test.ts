@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import RemoveWorktreeModal from '../RemoveWorktreeModal.svelte';
 import { i18n, t } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
+import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = {
   path: '/repo/wt-feat',
@@ -83,5 +84,13 @@ describe('RemoveWorktreeModal', () => {
     expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onRemove).toHaveBeenCalledWith(false, false);
+  });
+});
+
+describe('RemoveWorktreeModal — Enter does not run it', () => {
+  it('leaves the remove to a click', async () => {
+    const action = vi.fn();
+    const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove: action });
+    await expectEnterDoesNotRun(container, action);
   });
 });

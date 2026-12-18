@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import FlowFinishModal from '../FlowFinishModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { FlowConfig } from '../../../lib/types';
+import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const config: FlowConfig = {
   productionBranch: 'main',
@@ -69,5 +70,13 @@ describe('FlowFinishModal', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.form-actions button')!);
     expect(onClose).toHaveBeenCalled();
     expect(onFinish).not.toHaveBeenCalled();
+  });
+});
+
+describe('FlowFinishModal — Enter does not run it', () => {
+  it('leaves the finish to a click', async () => {
+    const action = vi.fn();
+    const { container } = render(FlowFinishModal, { ...baseProps, onFinish: action });
+    await expectEnterDoesNotRun(container, action);
   });
 });

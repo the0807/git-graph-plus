@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import StashDropModal from '../StashDropModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = {
   index: 0,
@@ -40,5 +41,13 @@ describe('StashDropModal', () => {
     await fireEvent.click(buttons[0]);
     expect(onClose).toHaveBeenCalled();
     expect(onDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe('StashDropModal — Enter does not run it', () => {
+  it('leaves the drop to a click', async () => {
+    const action = vi.fn();
+    const { container } = render(StashDropModal, { ...baseProps, onDrop: action });
+    await expectEnterDoesNotRun(container, action);
   });
 });

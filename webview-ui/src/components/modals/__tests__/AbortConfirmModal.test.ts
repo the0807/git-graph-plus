@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import AbortConfirmModal from '../AbortConfirmModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = { operation: 'rebase' as const, onClose: vi.fn(), onConfirm: vi.fn() };
 
@@ -27,5 +28,13 @@ describe('AbortConfirmModal', () => {
   it('renders the operation name into the body', () => {
     const { container } = render(AbortConfirmModal, { ...baseProps, operation: 'merge' });
     expect(container.querySelector('.modal-desc')?.innerHTML).toContain('merge');
+  });
+});
+
+describe('AbortConfirmModal — Enter does not run it', () => {
+  it('leaves the cfirm to a click', async () => {
+    const action = vi.fn();
+    const { container } = render(AbortConfirmModal, { ...baseProps, onConfirm: action });
+    await expectEnterDoesNotRun(container, action);
   });
 });
