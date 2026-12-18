@@ -762,12 +762,19 @@
   .diff-delete { --word-tint: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.2)); }
   .line-content :global(.word-add),
   .line-content :global(.word-delete) { background: var(--word-tint); }
+  /* Where the other side has text and this side has none: a 3px bar the
+     height of the row, as VS Code draws its diff-range-empty decoration. It
+     takes no width, so the text after it doesn't move. */
   .line-content :global(.word-empty) {
     display: inline-block;
-    width: 2px;
-    height: 1.2em;
+    width: 3px;
+    height: var(--diff-line-height);
+    margin-right: -3px;
+    vertical-align: top;
+  }
+  .line-content :global(.word-delete.word-empty) {
+    margin-left: -1px;
     margin-right: -2px;
-    vertical-align: text-bottom;
   }
   .diff-line.full-change { background: linear-gradient(var(--word-tint), var(--word-tint)), var(--line-tint); }
 
