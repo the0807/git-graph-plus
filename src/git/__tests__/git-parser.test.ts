@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseLog, parseStatusPorcelainZ, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from '../git-parser';
+import { parseLog, parseStatusPorcelainZ, splitStatus, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from '../git-parser';
 
 
 describe('parseLog', () => {
@@ -238,6 +238,25 @@ describe('parseRefs', () => {
     it('whitespace-only refStr returns empty', () => {
       expect(parseRefs('   ')).toEqual([]);
     });
+  });
+});
+
+describe('splitStatus', () => {
+  it('lists a file in both lists when it has staged and unstaged changes, untracked as U, a nested repo as N', () => {
+    const { staged, unstaged } = splitStatus([
+      { x: 'M', y: 'M', path: 'both.ts' },
+      { x: 'A', y: ' ', path: 'added.ts' },
+      { x: ' ', y: 'D', path: 'gone.ts' },
+      { x: '?', y: '?', path: 'new.ts' },
+      { x: '?', y: '?', path: 'vendor/lib/' },
+    ]);
+    expect(staged).toEqual([{ path: 'both.ts', status: 'M' }, { path: 'added.ts', status: 'A' }]);
+    expect(unstaged).toEqual([
+      { path: 'both.ts', status: 'M' },
+      { path: 'gone.ts', status: 'D' },
+      { path: 'new.ts', status: 'U' },
+      { path: 'vendor/lib', status: 'N' },
+    ]);
   });
 });
 

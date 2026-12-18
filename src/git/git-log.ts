@@ -1,5 +1,5 @@
 import { GitError } from './git-error';
-import { parseLog, parseStatusPorcelainZ } from './git-parser';
+import { parseLog, parseStatusPorcelainZ, splitStatus } from './git-parser';
 import { markUnreachable } from './reachability';
 import { UNCOMMITTED_HASH } from './uncommitted';
 import { isFullHash, isHashLike } from './commit-hash';
@@ -235,12 +235,8 @@ export class GitLog {
       // is rare and which we accept in exchange for accurate counts.
       const entries = parseStatusPorcelainZ(await this.git.exec(['status', '--porcelain', '-z', '-uall']));
       if (entries.length === 0) return null;
-      let staged = 0, unstaged = 0;
-      for (const { x, y } of entries) {
-        if (x !== ' ' && x !== '?') staged++;
-        if (y !== ' ' && y !== '?') unstaged++;
-        if (x === '?' && y === '?') unstaged++;
-      }
+      const lists = splitStatus(entries);
+      const staged = lists.staged.length, unstaged = lists.unstaged.length;
       return {
         hash: UNCOMMITTED_HASH,
         abbreviatedHash: UNCOMMITTED_HASH,

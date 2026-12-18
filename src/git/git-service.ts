@@ -24,7 +24,7 @@ import { GitOperation } from './git-operation';
 import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
-import { parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
+import { parseStatusPorcelainZ, splitStatus, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
 import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
@@ -457,21 +457,7 @@ export class GitService {
 
   async getUncommittedDiff(): Promise<{ staged: ChangedFile[]; unstaged: ChangedFile[] }> {
     const raw = await this.exec(['status', '--porcelain', '-z', '-uall']);
-    const staged: ChangedFile[] = [];
-    const unstaged: ChangedFile[] = [];
-    for (const { x, y, path: entryPath } of parseStatusPorcelainZ(raw)) {
-      let path = entryPath;
-      // Untracked entries with a trailing slash are nested git repositories that
-      // aren't registered as submodules — git refuses to descend into them, so
-      // they surface as a single directory entry. Strip the slash and mark them
-      // so the UI can show a meaningful label instead of an empty diff.
-      const isNestedRepo = x === '?' && y === '?' && path.endsWith('/');
-      if (isNestedRepo) path = path.slice(0, -1);
-      if (x !== ' ' && x !== '?') staged.push({ path, status: x });
-      if (y !== ' ' && y !== '?') unstaged.push({ path, status: y });
-      if (x === '?' && y === '?') unstaged.push({ path, status: isNestedRepo ? 'N' : 'U' });
-    }
-    return { staged, unstaged };
+    return splitStatus(parseStatusPorcelainZ(raw));
   }
 
   // --- Statistics and hash abbreviation ---

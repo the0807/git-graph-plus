@@ -1,6 +1,6 @@
 import { fullMessage } from './commit-message';
 import { splitUpstreamRef } from './upstream-ref';
-import type { Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo, LfsFile, LfsLock } from './types';
+import type { ChangedFile, Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, DiffData, DiffHunk, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 import { isImagePath } from './image-types';
 
@@ -164,6 +164,27 @@ export function parseStatusPorcelainZ(raw: string): StatusEntry[] {
     entries.push(entry);
   }
   return entries;
+}
+
+/**
+ * Status entries as the staged and unstaged file lists: one source for the
+ * Uncommitted row's counts and the details panel's lists, so they can't
+ * disagree. An untracked entry with a trailing slash is a nested git
+ * repository that isn't a submodule (git won't descend into it): it is
+ * listed once, without the slash, as status 'N'.
+ */
+export function splitStatus(entries: StatusEntry[]): { staged: ChangedFile[]; unstaged: ChangedFile[] } {
+  const staged: ChangedFile[] = [];
+  const unstaged: ChangedFile[] = [];
+  for (const { x, y, path: entryPath } of entries) {
+    let path = entryPath;
+    const isNestedRepo = x === '?' && y === '?' && path.endsWith('/');
+    if (isNestedRepo) path = path.slice(0, -1);
+    if (x !== ' ' && x !== '?') staged.push({ path, status: x });
+    if (y !== ' ' && y !== '?') unstaged.push({ path, status: y });
+    if (x === '?' && y === '?') unstaged.push({ path, status: isNestedRepo ? 'N' : 'U' });
+  }
+  return { staged, unstaged };
 }
 
 /**
