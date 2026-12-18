@@ -183,4 +183,15 @@ describe('StatsView when the statistics can\'t be read', () => {
     await waitFor(() => expect(container.textContent).toContain('Couldn\'t load this'));
     expect(container.querySelector('.spinner')).toBeNull();
   });
+
+  it('shows the first 500 contributors until "Show all"', async () => {
+    const { container } = render(StatsView);
+    await deliverStats(Array.from({ length: 520 }, (_, i) => ({ author: `A${i}`, email: `a${i}@x.com`, count: 600 - i })));
+    expect(container.querySelectorAll('.author-row')).toHaveLength(500);
+    const all = container.querySelector<HTMLButtonElement>('.load-more-btn')!;
+    expect(all.textContent).toContain('520');
+    all.click();
+    await waitFor(() => expect(container.querySelectorAll('.author-row')).toHaveLength(520));
+    expect(container.querySelector('.load-more-btn')).toBeNull();
+  });
 });

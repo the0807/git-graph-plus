@@ -293,6 +293,7 @@ export const ko: Record<I18nKey, string> = {
   'search.allBranches': '전체',
   'search.local': '로컬',
   'search.filterBranches': '검색',
+  'search.moreBranches': '외 {count}개: 검색어로 좁히세요',
 
   // Reflog
   'reflog.loading': 'Reflog 불러오는 중',
@@ -317,6 +318,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Stats
   'stats.contributors': '기여자 ({count})',
+  'stats.showAllContributors': '{count}명 모두 보기',
   'stats.commitsByDayHour': '요일·시간별 Commit (총 {count}개)',
   'stats.loading': '통계 로딩 중',
   'stats.less': '적음',

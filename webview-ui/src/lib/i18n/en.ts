@@ -291,6 +291,7 @@ export const en = {
   'search.allBranches': 'All',
   'search.local': 'Local',
   'search.filterBranches': 'Search',
+  'search.moreBranches': '{count} more: type to narrow',
 
   // Reflog
   'reflog.loading': 'Loading reflog',
@@ -315,6 +316,7 @@ export const en = {
 
   // Stats
   'stats.contributors': 'Contributors ({count})',
+  'stats.showAllContributors': 'Show all {count}',
   'stats.commitsByDayHour': 'Commits by Day & Hour ({count} total)',
   'stats.loading': 'Loading statistics',
   'stats.less': 'Less',

@@ -293,6 +293,7 @@ export const zh: Record<I18nKey, string> = {
   'search.allBranches': '全部',
   'search.local': '本地',
   'search.filterBranches': '搜索',
+  'search.moreBranches': '另有 {count} 个：输入以缩小范围',
 
   // Reflog
   'reflog.loading': '正在加载 reflog',
@@ -317,6 +318,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Stats
   'stats.contributors': '贡献者（{count}）',
+  'stats.showAllContributors': '显示全部 {count} 位',
   'stats.commitsByDayHour': '按天/小时统计 commit（共 {count}）',
   'stats.loading': '正在加载统计信息',
   'stats.less': '少',

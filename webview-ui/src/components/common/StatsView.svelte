@@ -6,6 +6,7 @@
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { t, i18n } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import LoadMoreButton from './LoadMoreButton.svelte';
 
   import type { AuthorStat, HourStat } from '../../../../src/git/git-stats';
 
@@ -27,6 +28,9 @@
   // authors, and asking for every one would flood Gravatar and push the
   // graph's avatars out of the host's cache.
   const AVATAR_AUTHORS = 50;
+  // Rows shown until "Show all": a repo can have tens of thousands of authors.
+  const AUTHOR_LIMIT = 500;
+  let showAllAuthors = $state(false);
 
   let byAuthor = $state<AuthorStat[]>([]);
   let byWeekdayHour = $state<HourStat[]>([]);
@@ -123,7 +127,7 @@
         <span class="stats-subtitle">{t('stats.totalCommits', { count: fmtCount(totalCommits) })}</span>
       </div>
       <div class="author-list">
-        {#each byAuthor as author, i}
+        {#each showAllAuthors ? byAuthor : byAuthor.slice(0, AUTHOR_LIMIT) as author, i}
           <div class="author-row">
             <span class="author-rank">#{i + 1}</span>
             {#if avatarStore.enabled}
@@ -144,6 +148,9 @@
           </div>
         {/each}
       </div>
+      {#if !showAllAuthors && byAuthor.length > AUTHOR_LIMIT}
+        <LoadMoreButton label={t('stats.showAllContributors', { count: fmtCount(byAuthor.length) })} loading={false} onclick={() => { showAllAuthors = true; }} />
+      {/if}
     </div>
 
     <!-- Heatmap -->

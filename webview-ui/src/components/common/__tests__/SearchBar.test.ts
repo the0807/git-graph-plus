@@ -362,6 +362,20 @@ describe('SearchBar — branch filter', () => {
     expect(onBranchFilterChange).toHaveBeenCalledWith(['feature/login']);
   });
 
+  it('shows 200 branches per section and says how many more the search narrows', async () => {
+    const many: BranchInfo[] = Array.from({ length: 250 }, (_, i) =>
+      ({ name: `origin/b${i}`, current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' }));
+    const { container } = render(SearchBar, { ...baseProps, branches: many, remotes: ['origin'] });
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
+    // 200 branches plus "All branches".
+    expect(container.querySelectorAll('.dd-item')).toHaveLength(201);
+    expect(container.querySelector('.dd-more')?.textContent).toContain('50 more');
+    const search = container.querySelector<HTMLInputElement>('.branch-search-wrap .menu-search-input')!;
+    await fireEvent.input(search, { target: { value: 'b249' } });
+    expect(Array.from(container.querySelectorAll('.dd-item')).some(el => el.textContent?.trim() === 'origin/b249')).toBe(true);
+    expect(container.querySelector('.dd-more')).toBeNull();
+  });
+
   it('typing in the branch search input narrows the list', async () => {
     const { container } = render(SearchBar, { ...baseProps, branches });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);

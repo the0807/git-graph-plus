@@ -96,6 +96,15 @@
     return list.filter(b => b.name.toLowerCase().includes(q));
   }
 
+  // Rows each section shows: a repo with thousands of remote branches would
+  // otherwise render them all on open. The search box narrows the rest.
+  const BRANCH_SECTION_LIMIT = 200;
+  const branchSections = $derived([
+    { remote: null as string | null, branches: filteredByQuery(localBranches) },
+    ...[...remoteBranchGroups].map(([remote, list]) => ({ remote: remote as string | null, branches: filteredByQuery(list) })),
+  ].filter(s => s.branches.length > 0));
+  const branchFilterSet = $derived(new Set(branchFilter));
+
   function toggleBranch(fullName: string) {
     const next = branchFilter.includes(fullName)
       ? branchFilter.filter(v => v !== fullName)
@@ -327,26 +336,22 @@
     <FilterOption checked={!branchFilterActive} onclick={clearBranchFilter}>
       {t('search.allBranches')}
     </FilterOption>
-    {#if filteredByQuery(localBranches).length > 0}
+    {#each branchSections as section (section.remote ?? '')}
       <div class="dd-sep"></div>
-      <div class="dd-section-header">{t('search.local')}</div>
-      {#each filteredByQuery(localBranches) as b}
-        <FilterOption checked={branchFilter.includes(b.name)} onclick={() => toggleBranch(b.name)}>
+      <div class="dd-section-header">
+        {#if section.remote === null}
+          {t('search.local')}
+        {:else}
+          <i class="codicon codicon-cloud remote-icon"></i>{section.remote}
+        {/if}
+      </div>
+      {#each section.branches.slice(0, BRANCH_SECTION_LIMIT) as b (b.name)}
+        <FilterOption checked={branchFilterSet.has(b.name)} onclick={() => toggleBranch(b.name)}>
           {b.name}
         </FilterOption>
       {/each}
-    {/if}
-    {#each remoteBranchGroups as [remote, rBranches]}
-      {#if filteredByQuery(rBranches).length > 0}
-        <div class="dd-sep"></div>
-        <div class="dd-section-header">
-          <i class="codicon codicon-cloud remote-icon"></i>{remote}
-        </div>
-        {#each filteredByQuery(rBranches) as b}
-          <FilterOption checked={branchFilter.includes(b.name)} onclick={() => toggleBranch(b.name)}>
-            {b.name}
-          </FilterOption>
-        {/each}
+      {#if section.branches.length > BRANCH_SECTION_LIMIT}
+        <div class="dd-more">{t('search.moreBranches', { count: section.branches.length - BRANCH_SECTION_LIMIT })}</div>
       {/if}
     {/each}
   </FilterDropdown>
@@ -391,6 +396,12 @@
   .branch-search-wrap {
     padding: 6px 8px 4px;
     border-bottom: 1px solid var(--border-color);
+  }
+
+  .dd-more {
+    padding: 3px 12px;
+    color: var(--text-secondary);
+    font-style: italic;
   }
 
   .dd-section-header {

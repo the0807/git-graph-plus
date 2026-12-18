@@ -898,6 +898,9 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     return graph!;
   }
 
+  // The scroll handler checks for the bottom in its animation frame.
+  const nextFrame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
+
   function getLogMessages() {
     return globalThis.__postedMessages
       .map(m => m.data as { type?: string; payload?: { limit?: number } })
@@ -911,6 +914,7 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
     await tick();
 
     expect(getLogMessages()).toHaveLength(1);
@@ -926,6 +930,7 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
     await tick();
 
     expect(getLogMessages()).toHaveLength(0);
@@ -940,10 +945,12 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     const graph = scrollToBottom(container);
 
     await fireEvent.scroll(graph);
+    await nextFrame();
     await tick();
     expect(getLogMessages()).toHaveLength(1);
 
     await fireEvent.scroll(graph);
+    await nextFrame();
     await tick();
 
     expect(getLogMessages()).toHaveLength(1);
@@ -958,6 +965,7 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
     await tick();
 
     expect(getLogMessages()).toHaveLength(0);
@@ -971,6 +979,7 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
     await tick();
 
     expect(getLogMessages()).toHaveLength(0);

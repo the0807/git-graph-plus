@@ -440,11 +440,12 @@
   // screen can repaint.
   let scrollRaf: number | null = null;
   function handleScroll() {
-    maybeAutoLoadMore();
     if (scrollRaf !== null) return;
     scrollRaf = requestAnimationFrame(() => {
       scrollRaf = null;
       if (!container) return;
+      // In the frame, not per scroll event: reading scrollHeight forces a layout.
+      maybeAutoLoadMore();
       const st = container.scrollTop;
       const verticalChanged = st !== scrollTop;
       scrollTop = st;
@@ -569,8 +570,6 @@
     hoveredHash = idx >= 0 && idx < displayCommits.length ? displayCommits[idx].hash : null;
   }
 
-  // `checkout` is false for a ref-badge double-click with badge checkout off:
-  // it only keeps the row selected.
   // Its own derived, so a hover (which rebuilds rowState) doesn't rebuild it.
   const selectedSet = $derived(new Set(uiStore.selectedCommitHashes));
   const rowState = $derived<RowStateContext>({
@@ -615,6 +614,8 @@
     }
   }
 
+  // `checkout` is false for a ref-badge double-click with badge checkout off:
+  // it only keeps the row selected.
   function handleRowDblClick(commit: typeof displayCommits[0], checkout = uiStore.dblClickCheckoutCommitRow) {
     // Only a double-click whose first click plainly selected this row counts:
     // not the uncommitted row, bisect picks, modifier clicks or selection /
