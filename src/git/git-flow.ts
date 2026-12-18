@@ -72,7 +72,8 @@ export class GitFlow {
       ]);
       return productionExists && developExists;
     } catch (err) {
-      if (err instanceof GitError && err.exitCode === 1) return false;
+      // config() and the branch checks read their own failures as "not set";
+      // what lands here is a configured branch name that can't be a ref.
       logWarning('flow init check failed', err);
       return false;
     }
