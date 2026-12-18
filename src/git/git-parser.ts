@@ -290,6 +290,18 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
     let oldFile = bodyPaths.oldPath;
     let newFile = bodyPaths.newPath;
     let filePath = newFile ?? oldFile ?? '';
+    const renamed = !filePath ? renamePathsFromBody(lines) : null;
+    if (renamed) {
+      oldFile = renamed.oldPath;
+      newFile = renamed.newPath;
+      filePath = newFile;
+    }
+    const samePath = !filePath ? symmetricHeaderPath(lines[0] ?? '') : null;
+    if (samePath !== null) {
+      oldFile = samePath;
+      newFile = samePath;
+      filePath = samePath;
+    }
     if (!filePath) {
       // Fallback for diffs without +++/--- lines (e.g. pure mode/rename headers):
       // parse "a/path b/path" or quoted paths like "\"a/path\" \"b/path\"".
@@ -527,6 +539,30 @@ function stripDiffPathPrefix(raw: string): string | null {
   if (s === '/dev/null') return null;
   if (s.startsWith('a/') || s.startsWith('b/')) s = s.slice(2);
   return s || null;
+}
+
+/** The two paths of a rename or copy with no `---`/`+++` lines (a 100%
+ *  rename, a binary file), from its `rename from`/`rename to` lines, which
+ *  hold one whole path each. */
+function renamePathsFromBody(lines: string[]): { oldPath: string; newPath: string } | null {
+  const from = lines.find(l => /^(rename|copy) from /.test(l));
+  const to = lines.find(l => /^(rename|copy) to /.test(l));
+  if (!from || !to) return null;
+  return {
+    oldPath: unescapeGitPath(from.replace(/^(rename|copy) from /, '')),
+    newPath: unescapeGitPath(to.replace(/^(rename|copy) to /, '')),
+  };
+}
+
+/** The path of an unquoted `a/P b/P` header whose two sides are the same
+ *  path (a mode change, a binary edit), split at its middle: splitting at
+ *  " b/" would cut a path that itself holds " b/". */
+function symmetricHeaderPath(header: string): string | null {
+  if (!header.startsWith('a/') || header.startsWith('"')) return null;
+  const len = (header.length - 5) / 2;
+  if (!Number.isInteger(len) || len <= 0) return null;
+  const left = header.slice(2, 2 + len);
+  return header.slice(2 + len, 5 + len) === ' b/' && header.slice(5 + len) === left ? left : null;
 }
 
 /** A path as git prints it, C-quoted (`"a\\tb"`) when it holds special bytes, decoded. */

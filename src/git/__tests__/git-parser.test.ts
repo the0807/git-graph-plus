@@ -790,6 +790,26 @@ index e69de29..0cfbf08 100644
       expect(result[0].file).toBe('weird b/x.txt');
     });
 
+    it('resolves a path containing " b/" with no ---/+++ lines (mode change, binary)', () => {
+      const mode = `diff --git a/weird b/x.sh b/weird b/x.sh
+old mode 100644
+new mode 100755`;
+      expect(parseDiff(mode)[0].file).toBe('weird b/x.sh');
+      const binary = `diff --git a/weird b/x.png b/weird b/x.png
+index 1111111..2222222 100644
+Binary files a/weird b/x.png and b/weird b/x.png differ`;
+      expect(parseDiff(binary)[0].file).toBe('weird b/x.png');
+    });
+
+    it('resolves a pure rename of a path containing " b/" from the rename lines', () => {
+      const raw = `diff --git a/weird b/old.txt b/weird b/new.txt
+similarity index 100%
+rename from weird b/old.txt
+rename to weird b/new.txt`;
+      const [d] = parseDiff(raw);
+      expect([d.oldFile, d.file]).toEqual(['weird b/old.txt', 'weird b/new.txt']);
+    });
+
     it('resolves a deleted file path from the --- line when +++ is /dev/null', () => {
       const raw = `diff --git a/weird b/x.txt b/weird b/x.txt
 deleted file mode 100644
