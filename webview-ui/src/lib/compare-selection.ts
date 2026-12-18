@@ -15,9 +15,12 @@ export interface CompareRequest {
  * their changes, from the oldest one's parent to the newest.
  */
 export function compareRequest(selected: readonly string[], displayOrder: readonly { hash: string }[]): CompareRequest | null {
-  if (selected.length < 2) return null;
   const idx = new Map(displayOrder.map((c, i) => [c.hash, i]));
-  const ordered = [...selected].sort((a, b) => (idx.get(a) ?? 0) - (idx.get(b) ?? 0));
+  // A selected commit the graph no longer shows has no place in the order;
+  // sorted as position 0 it would pose as the newest and swap ref1/ref2.
+  const shown = selected.filter(h => idx.has(h));
+  if (shown.length < 2) return null;
+  const ordered = shown.sort((a, b) => idx.get(a)! - idx.get(b)!);
   const key = ordered.join(',');
   const newest = ordered[0];
   const oldest = ordered[ordered.length - 1];

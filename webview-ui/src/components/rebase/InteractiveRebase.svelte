@@ -15,7 +15,8 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { applyAutosquash, hasAutosquashTargets } from '../../lib/autosquash';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
-  import { fullMessage, moveTodo, squashRoles, syncSquashMessages, type TodoEntry } from '../../lib/rebase-todos';
+  import { moveTodo, squashRoles, syncSquashMessages, type TodoEntry } from '../../lib/rebase-todos';
+  import { fullMessage } from '../../../../src/git/commit-message';
 
   interface Props {
     /** null = rebase from the root commit (`git rebase -i --root`). */

@@ -21,4 +21,9 @@ describe('compareRequest', () => {
       message: { type: 'getMultiCommitFiles', payload: { hashes: ['d', 'c', 'a'] } },
     });
   });
+
+  it('leaves out a selected commit the graph no longer shows instead of ordering it as the newest', () => {
+    expect(compareRequest(['gone', 'b', 'd'], order)).toMatchObject({ ref1: 'b', ref2: 'd' });
+    expect(compareRequest(['gone', 'b'], order)).toBeNull();
+  });
 });

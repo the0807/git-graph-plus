@@ -4,10 +4,8 @@
 import { fullMessage } from '../../../src/git/commit-message';
 import type { RebaseAction } from './types';
 
-export type TodoAction = RebaseAction;
-
 export interface TodoEntry {
-  action: TodoAction;
+  action: RebaseAction;
   hash: string;
   subject: string;
   body: string;
@@ -28,8 +26,6 @@ const foldsIn = (todo?: TodoEntry) => todo?.action === 'squash' || todo?.action 
 export function squashRoles(todos: readonly TodoEntry[]): SquashRole[] {
   return todos.map((todo, i) => foldsIn(todo) ? 'squash-member' : foldsIn(todos[i + 1]) ? 'squash-target' : 'none');
 }
-
-export { fullMessage };
 
 /** The members folding into the target at `start`, as indices after it. */
 function groupEnd(todos: readonly TodoEntry[], start: number): number {

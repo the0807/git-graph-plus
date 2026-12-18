@@ -12,7 +12,7 @@ Vitest with two projects in `vitest.config.mts`:
   A test that runs real git imports `helpers.ts` (`runGit`, `createTempRepo`) instead of its own exec wrapper: it pins the git binary to an absolute path, since spawning a bare `git` costs ~80ms per call on macOS inside vitest.
 - `webview`: `webview-ui/src/**/*.test.ts`, happy-dom env, setup in `webview-ui/src/__tests__/setup.ts`.
 
-Coverage leaves out VS Code-bound wiring and canvas/Shiki code; the list and the reason for each entry are in `vitest.config.mts`.
+Coverage leaves out VS Code-bound wiring, the graph components and Shiki code; the list and the reason for each entry are in `vitest.config.mts`.
 
 ## Writing tests
 

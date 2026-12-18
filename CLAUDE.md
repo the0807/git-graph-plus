@@ -49,5 +49,5 @@ Branches: day-to-day work and all PRs go to `develop`. `main` holds released cod
 
 - Svelte 5 with runes. Shared state lives in `lib/stores/*.svelte.ts` (rune-based modules, not classic Svelte stores).
 - `App.svelte` is the root and the main `message` listener; it routes between the Graph, Reflog and Stats views.
-- The graph is canvas-rendered (`components/graph/`); diffs use Shiki (`lib/utils/highlighter.ts`).
+- The graph is drawn in SVG (`components/graph/`, lines in `GraphLines.svelte`); diffs use Shiki (`lib/utils/highlighter.ts`).
 - `lib/vscode-api.ts` wraps `acquireVsCodeApi()` for typed `postMessage`. A request that waits for a reply (matched by `requestId`) goes through `lib/utils/host-request.ts`.

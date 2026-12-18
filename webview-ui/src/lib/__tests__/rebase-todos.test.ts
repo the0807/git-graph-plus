@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { moveTodo, squashGroupMessage, squashRoles, syncSquashMessages, type TodoAction, type TodoEntry } from '../rebase-todos';
+import { moveTodo, squashGroupMessage, squashRoles, syncSquashMessages, type TodoEntry } from '../rebase-todos';
+import type { RebaseAction } from '../types';
 
-const todo = (hash: string, action: TodoAction = 'pick', over: Partial<TodoEntry> = {}): TodoEntry =>
+const todo = (hash: string, action: RebaseAction = 'pick', over: Partial<TodoEntry> = {}): TodoEntry =>
   ({ hash, action, subject: `s-${hash}`, body: '', ...over });
 
 describe('squashRoles', () => {

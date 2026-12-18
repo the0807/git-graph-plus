@@ -32,7 +32,7 @@ export default defineConfig({
         // them in the coverage report.
         'src/utils/message-bus.ts',
         'src/services/vscode-git-bridge.ts',
-        // Webview entry + canvas-bound rendering + shiki-bound highlighter
+        // Webview entry + the SVG graph components + shiki-bound highlighter
         // are exercised manually in the running extension; not worth shimming
         // for unit tests.
         'webview-ui/src/main.ts',
