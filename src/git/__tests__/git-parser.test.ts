@@ -857,15 +857,24 @@ index 0cfbf08..0000000
       expect(parseDiff(raw4)[0].file).toBe('quoted".txt');
     });
 
-    it('falls through unknown escape sequences to the literal character', () => {
-      // \b is not in the recognised switch — should yield the literal "b".
+    it('decodes the control-character escapes of git C quoting (a, b, v, f)', () => {
       const raw = [
-        'diff --git "a/foo\\bbar.txt" "b/foo\\bbar.txt"',
+        'diff --git "a/a\\ab\\bc\\vd\\fe.txt" "b/a\\ab\\bc\\vd\\fe.txt"',
         '@@ -1 +1 @@',
         '-x',
         '+y',
       ].join('\n');
-      expect(parseDiff(raw)[0].file).toBe('foobbar.txt');
+      expect(parseDiff(raw)[0].file).toBe('a\x07b\x08c\x0bd\x0ce.txt');
+    });
+
+    it('falls through an escape git never writes to the literal character', () => {
+      const raw = [
+        'diff --git "a/foo\\qbar.txt" "b/foo\\qbar.txt"',
+        '@@ -1 +1 @@',
+        '-x',
+        '+y',
+      ].join('\n');
+      expect(parseDiff(raw)[0].file).toBe('fooqbar.txt');
     });
   });
 });

@@ -553,6 +553,11 @@ function unescapeGitPath(p: string): string {
     if (p[i] === '\\' && i + 1 < p.length) {
       const esc = p[i + 1];
       switch (esc) {
+        // The escapes git's quote_c_style writes; any other byte is octal.
+        case 'a': result += '\x07'; break;
+        case 'b': result += '\b'; break;
+        case 'v': result += '\v'; break;
+        case 'f': result += '\f'; break;
         case 'n': result += '\n'; break;
         case 'r': result += '\r'; break;
         case 't': result += '\t'; break;
