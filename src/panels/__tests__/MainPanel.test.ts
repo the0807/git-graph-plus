@@ -188,6 +188,7 @@ import { MainPanel } from '../MainPanel';
 import { commit } from '../../git/__tests__/commit-fixture';
 import { GitError } from '../../git/git-service';
 import { RepoDiscoveryService } from '../../services/repo-discovery';
+import type { RepoInfo } from '../../git/types';
 import { AvatarCache } from '../../services/avatar-cache';
 
 const extUri = { fsPath: '/ext' } as unknown as import('vscode').Uri;
@@ -769,6 +770,23 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(list.payload!.active).toBe('/deep/repo-b');
     expect(repos.some(r => r.path === '/deep/repo-b')).toBe(true);
     expect(repos.find(r => r.path === '/deep/repo-b')!.name).toBe('repo-b');
+  });
+
+  it('keeps a repo the Source Control view switched to while the workspace was being scanned', async () => {
+    await new Promise(r => setTimeout(r, 0));
+    let finishScan!: (repos: RepoInfo[]) => void;
+    vi.mocked(RepoDiscoveryService.discoverRepos).mockReturnValueOnce(new Promise(r => { finishScan = r; }));
+    const scan = dispatch({ type: 'getRepoList', payload: { rescan: true } });
+    await vi.waitFor(() => expect(finishScan).toBeDefined());
+
+    await MainPanel.currentPanel!.switchRepo('/deep/repo-b');
+    finishScan([{ path: '/repo', name: 'repo', type: 'root' }]);
+    await scan;
+
+    expect(MainPanel.currentPanel!.repoPath).toBe('/deep/repo-b');
+    const list = postedOfType('repoList').at(-1)!;
+    expect(list.payload!.active).toBe('/deep/repo-b');
+    expect((list.payload!.repos as Array<{ path: string }>).map(r => r.path)).toEqual(['/repo', '/deep/repo-b']);
   });
 
   it('notifies repo-bound tabs when switching repositories', async () => {

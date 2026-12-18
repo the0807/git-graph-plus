@@ -13,6 +13,7 @@ const H = vi.hoisted(() => ({
   gitAvailable: true,
   prefetches: 0,
   serializer: null as null | { deserializeWebviewPanel(panel: unknown, state: unknown): Promise<void> },
+  onFoldersChanged: null as null | ((e: { added: unknown[]; removed: Array<{ uri: { fsPath: string } }> }) => void),
 }));
 
 vi.mock('vscode', () => ({
@@ -24,7 +25,7 @@ vi.mock('vscode', () => ({
       },
     }),
     get workspaceFolders() { return H.workspaceFolders; },
-    onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
+    onDidChangeWorkspaceFolders: (cb: NonNullable<typeof H.onFoldersChanged>) => { H.onFoldersChanged = cb; return { dispose() {} }; },
     onDidChangeConfiguration: () => ({ dispose() {} }),
     onDidSaveTextDocument: () => ({ dispose() {} }),
     registerTextDocumentContentProvider: () => ({ dispose() {} }),
@@ -257,6 +258,25 @@ describe('graph tab restore (webview panel serializer)', () => {
     await H.serializer!.deserializeWebviewPanel(panel, undefined);
     const { MainPanel } = await import('../panels/MainPanel');
     expect(MainPanel.revive).toHaveBeenLastCalledWith(panel, expect.anything(), '/code');
+  });
+
+  it('leaves a repo whose workspace folder was removed for one the workspace still has', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/a' } }, { uri: { fsPath: '/b' } }];
+    const { RepoDiscoveryService } = await import('../services/repo-discovery');
+    vi.mocked(RepoDiscoveryService.discoverRepos).mockResolvedValueOnce([{ path: '/a', name: 'a', type: 'root' }]);
+    activate(makeContext());
+    const { MainPanel } = await import('../panels/MainPanel');
+    const panel = { dispose: vi.fn() };
+    await H.serializer!.deserializeWebviewPanel(panel, undefined);
+    expect(MainPanel.revive).toHaveBeenLastCalledWith(panel, expect.anything(), '/a');
+
+    H.workspaceFolders = [{ uri: { fsPath: '/b' } }];
+    vi.mocked(RepoDiscoveryService.discoverRepos).mockResolvedValueOnce([{ path: '/b', name: 'b', type: 'root' }]);
+    H.onFoldersChanged!({ added: [], removed: [{ uri: { fsPath: '/a' } }] });
+    await vi.waitFor(async () => {
+      await H.serializer!.deserializeWebviewPanel(panel, undefined);
+      expect(MainPanel.revive).toHaveBeenLastCalledWith(panel, expect.anything(), '/b');
+    });
   });
 
   it('closes a restored graph tab when git is missing', async () => {

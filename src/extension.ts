@@ -11,7 +11,8 @@ import { RepoDiscoveryService } from './services/repo-discovery';
 import { followScmSelection } from './git/scm-selection';
 import { getBuiltinGitApi } from './services/vscode-git-bridge';
 import { createGitService, setBuiltinGitEnv } from './services/git-service-factory';
-import { samePath } from './utils/path';
+import { pathBelow, samePath } from './utils/path';
+import { canonicalFsPath } from './utils/fs-path';
 import { readTimeoutMs, readAutoRefresh } from './utils/config';
 import { initL10n, t } from './utils/l10n';
 import { runInBackground } from './utils/background';
@@ -195,10 +196,10 @@ export function activate(context: vscode.ExtensionContext) {
   // --- Auto-detect Git Repo if root isn't one ---
   // Search every workspace folder, not just the first: in a multi-root
   // workspace whose first folder isn't a repo, the sidebar would stay empty.
-  const folderPaths = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath);
-  const repoDiscovered = RepoDiscoveryService.discoverRepos(folderPaths).then(repos => {
+  const workspaceFolderPaths = () => (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath);
+  const repoDiscovered = RepoDiscoveryService.discoverRepos(workspaceFolderPaths()).then(repos => {
     if (repos.length > 0 && !repos.some(r => samePath(r.path, activeRepoPath))) {
-      setActiveRepo(repos[0].path);
+      switchToRepo(canonicalFsPath(repos[0].path));
     }
   }).catch((err) => { logWarning('repo discovery failed', err); });
 
@@ -219,12 +220,21 @@ export function activate(context: vscode.ExtensionContext) {
   // so the repo dropdown in the panel reflects reality. The panel-side
   // discovery cache is invalidated by sendRepoList(true).
   context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    vscode.workspace.onDidChangeWorkspaceFolders(e => {
       RepoDiscoveryService.clearCache();
-      runInBackground(MainPanel.currentPanel?.sendRepoList(true), 'repo discovery');
-      runInBackground(sidebar.refresh(), 'sidebar refresh');
+      runInBackground(followWorkspaceFolders(e.removed.map(f => f.uri.fsPath)), 'repo discovery');
     }),
   );
+
+  /** After a folder change: leave a repo inside a removed folder for the
+   *  first one the workspace still has, then rescan the panel's list. */
+  async function followWorkspaceFolders(removed: string[]): Promise<void> {
+    if (removed.some(f => pathBelow(activeRepoPath, f) !== null)) {
+      const repos = await RepoDiscoveryService.discoverRepos(workspaceFolderPaths());
+      if (repos.length > 0) switchToRepo(canonicalFsPath(repos[0].path));
+    }
+    await Promise.all([MainPanel.currentPanel?.sendRepoList(true), sidebar.refresh()]);
+  }
 
   /** Make `repoPath` the repo the sidebar and its file watcher follow. */
   function setActiveRepo(repoPath: string) {

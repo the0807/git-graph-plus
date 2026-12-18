@@ -25,6 +25,7 @@ import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { resolveGitDirs } from '../git/git-dirs';
 import { withRepo } from '../utils/repo-list';
+import { canonicalFsPath } from '../utils/fs-path';
 import { LfsCache } from './lfs-cache';
 import { RepoDiscoveryService, RepoInfo } from '../services/repo-discovery';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
@@ -949,6 +950,7 @@ export class MainPanel {
   }
 
   private async doSendRepoList(forceDiscovery = false): Promise<void> {
+    const repoGeneration = this.repoGeneration;
     try {
       if (forceDiscovery) {
         RepoDiscoveryService.clearCache();
@@ -962,18 +964,18 @@ export class MainPanel {
       }
       workspacePaths.add(this.repoPath);
       const discovered = await RepoDiscoveryService.discoverRepos([...workspacePaths]);
-      // Canonicalize every path to VS Code's fsPath so the repo list and the
-      // active path share one format. `git rev-parse --show-toplevel` returns
-      // forward slashes (and a lowercase drive on Windows) while VS Code paths
-      // use backslashes; without this the membership check below — and the
-      // webview's dropdown lookup — fail to match and fall back to repos[0].
-      // See issue #30.
-      const repos = discovered.map(r => ({ ...r, path: vscode.Uri.file(r.path).fsPath }));
+      // One path format for the list and the active repo, or the membership
+      // check below and the webview's dropdown lookup fall back to repos[0].
+      let repos = discovered.map(r => ({ ...r, path: canonicalFsPath(r.path) }));
+      // A switch during the scan (the Source Control view picked a repo the
+      // scan doesn't reach) stands: keep its repo in the list, don't swap away.
+      const switched = this.repoGeneration !== repoGeneration;
+      if (switched) repos = withRepo(repos, this.repoPath);
       this.cachedRepos = repos;
 
-      let active = vscode.Uri.file(this.repoPath).fsPath;
+      let active = canonicalFsPath(this.repoPath);
       this.repoPath = active;
-      if (repos.length > 0 && !repos.some(r => samePath(r.path, active))) {
+      if (!switched && repos.length > 0 && !repos.some(r => samePath(r.path, active))) {
         // Current path is not a repo, switch to the first discovered one
         active = repos[0].path;
         this.swapRepo(active);
