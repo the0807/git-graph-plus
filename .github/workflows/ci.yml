@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # git-flow is required for the Git Flow integration tests
       # (submodule-lfs-flow.integration.test.ts). Without it those tests
@@ -41,7 +41,7 @@ jobs:
       # older VS Code), so CI Node only hosts the toolchain and tests: use the
       # version current VS Code ships.
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
