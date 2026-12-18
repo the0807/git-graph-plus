@@ -20,10 +20,16 @@ const gitSlot = createLimiter(8);
 const fsSlot = createLimiter(32);
 
 export class RepoDiscoveryService {
-  private static cache: { repos: RepoInfo[]; cacheKey: string } | null = null;
+  // Answers per set of folders scanned: activation scans the workspace
+  // folders, the panel those plus VS Code's repos and its own, and with one
+  // slot each scan pushed the other's answer out.
+  private static cache = new Map<string, RepoInfo[]>();
   // A scan still running, so concurrent callers (activation, the panel) share
   // one walk of the workspace instead of each starting their own.
-  private static pending: { promise: Promise<RepoInfo[]>; cacheKey: string } | null = null;
+  private static pending = new Map<string, Promise<RepoInfo[]>>();
+  /** Bumped by clearCache(): a scan started before it answers its caller
+   *  but isn't cached. */
+  private static generation = 0;
 
   /**
    * Discover all git repositories within the given workspace folders.
@@ -31,22 +37,20 @@ export class RepoDiscoveryService {
    * Results are cached until clearCache() is called.
    */
   static async discoverRepos(folderPaths: string[]): Promise<RepoInfo[]> {
-    const cacheKey = [...folderPaths].sort().join(';');
-    if (this.cache && this.cache.cacheKey === cacheKey) {
-      return this.cache.repos;
-    }
-    if (this.pending && this.pending.cacheKey === cacheKey) {
-      return this.pending.promise;
-    }
-    const pending = { promise: this.scan(folderPaths), cacheKey };
-    this.pending = pending;
+    const cacheKey = [...new Set(folderPaths.map(pathKey))].sort().join('\0');
+    const cached = this.cache.get(cacheKey);
+    if (cached) return cached;
+    const running = this.pending.get(cacheKey);
+    if (running) return running;
+    const generation = this.generation;
+    const promise = this.scan(folderPaths);
+    this.pending.set(cacheKey, promise);
     try {
-      const repos = await pending.promise;
-      // Only a scan clearCache() didn't discard becomes the cached answer.
-      if (this.pending === pending) this.cache = { repos, cacheKey };
+      const repos = await promise;
+      if (generation === this.generation) this.cache.set(cacheKey, repos);
       return repos;
     } finally {
-      if (this.pending === pending) this.pending = null;
+      if (this.pending.get(cacheKey) === promise) this.pending.delete(cacheKey);
     }
   }
 
@@ -137,8 +141,9 @@ export class RepoDiscoveryService {
   }
 
   static clearCache(): void {
-    this.cache = null;
-    this.pending = null;
+    this.generation++;
+    this.cache.clear();
+    this.pending.clear();
   }
 
   private static async discoverNestedRepos(

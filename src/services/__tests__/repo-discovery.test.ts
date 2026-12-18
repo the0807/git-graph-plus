@@ -273,6 +273,17 @@ describe('RepoDiscoveryService', () => {
       expect(second).toBe(first);
     });
 
+    it('keeps the answer for each set of folders, so two callers scanning different sets do not push each other out', async () => {
+      const a = join(root, 'a');
+      const b = join(root, 'b');
+      initRepo(a);
+      initRepo(b);
+      const onlyA = await RepoDiscoveryService.discoverRepos([a]);
+      const both = await RepoDiscoveryService.discoverRepos([a, b]);
+      expect(await RepoDiscoveryService.discoverRepos([a])).toBe(onlyA);
+      expect(await RepoDiscoveryService.discoverRepos([b, a])).toBe(both);
+    });
+
     it('shares one scan between concurrent callers', async () => {
       initRepo(root);
       const [first, second] = await Promise.all([
