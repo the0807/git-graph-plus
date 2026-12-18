@@ -32,14 +32,9 @@ describe('modalStore.open/close', () => {
     expect(modalStore.merge).toEqual({ show: true, source: 'feature/x', target: 'main' });
   });
 
-  it('openPush defaults to origin and the whole branch', () => {
-    modalStore.openPush();
-    expect(modalStore.push).toEqual({ show: true, remote: 'origin', commit: null });
-  });
-
-  it('openPush honours custom remote', () => {
+  it('openPush takes the remote and defaults to the whole branch', () => {
     modalStore.openPush('upstream');
-    expect(modalStore.push.remote).toBe('upstream');
+    expect(modalStore.push).toEqual({ show: true, remote: 'upstream', commit: null });
   });
 
   it('openPull defaults to rebase=true, stash=false', () => {
@@ -116,8 +111,8 @@ describe('modalStore.anyOpen', () => {
       [() => modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false }), () => modalStore.closeAmend()],
       [() => modalStore.openCreateBranch('main'), () => modalStore.closeCreateBranch()],
       [() => modalStore.openMerge('a', 'b'), () => modalStore.closeMerge()],
-      [() => modalStore.openFetch(), () => modalStore.closeFetch()],
-      [() => modalStore.openPush(), () => modalStore.closePush()],
+      [() => modalStore.openFetch('origin'), () => modalStore.closeFetch()],
+      [() => modalStore.openPush('origin'), () => modalStore.closePush()],
       [() => modalStore.openFlowInit(), () => modalStore.closeFlowInit()],
     ];
     for (const [open, close] of checks) {
@@ -143,12 +138,9 @@ describe('modalStore — remaining open methods', () => {
     expect(modalStore.flowStart).toEqual({ show: true, flowType: 'release' });
   });
 
-  it('openPushTag defaults remote to origin', () => {
-    modalStore.openPushTag('v1.0');
-    expect(modalStore.pushTag).toEqual({ show: true, tagName: 'v1.0', remote: 'origin' });
-    modalStore.closePushTag();
+  it('openPushTag takes the remote', () => {
     modalStore.openPushTag('v1.0', 'fork');
-    expect(modalStore.pushTag.remote).toBe('fork');
+    expect(modalStore.pushTag).toEqual({ show: true, tagName: 'v1.0', remote: 'fork' });
   });
 });
 
@@ -246,7 +238,7 @@ describe('modalStore.closeAll', () => {
   it('closes every open modal in one call (used on extension error)', () => {
     modalStore.openCreateBranch('main');
     modalStore.openMerge('x', 'y');
-    modalStore.openPush();
+    modalStore.openPush('origin');
     modalStore.openFlowFinish('feature', 'feature/x');
     expect(modalStore.anyOpen).toBe(true);
 
@@ -277,13 +269,13 @@ describe('modalStore.closeAll', () => {
     modalStore.openStashRestore(0, 'm', ['a']);
     modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false });
     modalStore.openSetUpstream('x');
-    modalStore.openFetch();
+    modalStore.openFetch('origin');
     modalStore.openPull();
-    modalStore.openPush();
+    modalStore.openPush('origin');
     modalStore.openFlowInit();
     modalStore.openFlowStart('feature');
     modalStore.openFlowFinish('feature', 'feature/x');
-    modalStore.openPushTag('v1');
+    modalStore.openPushTag('v1', 'origin');
     expect(modalStore.anyOpen).toBe(true);
 
     modalStore.closeAll();

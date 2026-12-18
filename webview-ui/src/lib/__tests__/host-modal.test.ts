@@ -12,6 +12,7 @@ describe('openHostModal', () => {
   });
 
   it('opens set upstream with the branch\'s current upstream', () => {
+    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }], stashes: [], worktrees: [] });
     openHostModal({ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' });
     expect(modalStore.setUpstream).toEqual({ show: true, branchName: 'dev', currentUpstream: 'origin/dev' });
   });
@@ -53,5 +54,35 @@ describe('openHostModal for a sidebar tag', () => {
     globalThis.__postedMessages = [];
     openHostModal({ modal: 'tagDetails', tagName: 'v1' });
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'showTagDetails', payload: { name: 'v1' } });
+  });
+});
+
+describe('openHostModal for a sidebar fetch or set upstream', () => {
+  const remotes = (...names: string[]) => branchStore.setData({
+    head: { detached: false, hash: 'abc' }, branches: [], tags: [],
+    remotes: names.map(name => ({ name, fetchUrl: '', pushUrl: '' })), stashes: [], worktrees: [],
+  });
+
+  it('fetches the only remote, whatever its name, without a modal', () => {
+    remotes('upstream');
+    globalThis.__postedMessages = [];
+    openHostModal({ modal: 'fetch' });
+    expect(modalStore.fetch.show).toBe(false);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'fetch', payload: { remote: 'upstream', prune: true } });
+  });
+
+  it('opens fetch on the default remote when there are several', () => {
+    remotes('fork', 'upstream');
+    openHostModal({ modal: 'fetch' });
+    expect(modalStore.fetch).toEqual({ show: true, remote: branchStore.defaultRemote });
+  });
+
+  it('opens the no-remotes notice for a fetch or set upstream without a remote', () => {
+    remotes();
+    openHostModal({ modal: 'fetch' });
+    expect(modalStore.fetch.show).toBe(false);
+    openHostModal({ modal: 'setUpstream', branchName: 'dev' });
+    expect(modalStore.setUpstream.show).toBe(false);
+    expect(modalStore.noRemotesError.show).toBe(true);
   });
 });

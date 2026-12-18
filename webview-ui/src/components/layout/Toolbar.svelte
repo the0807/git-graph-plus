@@ -3,6 +3,7 @@
   import { endsOperating } from '../../lib/operating';
   import { openPushFlow } from '../../lib/push-flow';
   import { openPullFlow } from '../../lib/pull-flow';
+  import { openFetchFlow } from '../../lib/fetch-flow';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -36,18 +37,6 @@
 
   function switchToGraph() {
     uiStore.viewMode = 'graph';
-  }
-
-  function doFetch() {
-    const remote = branchStore.defaultRemote;
-    if (!remote) { modalStore.openNoRemotesError(); return; }
-    // A single-remote repo has nothing to choose, so skip the modal and fetch directly.
-    if (branchStore.remotes.length === 1) {
-      uiStore.operating = 'fetch';
-      vscode.postMessage({ type: 'fetch', payload: { remote, prune: true } });
-      return;
-    }
-    modalStore.openFetch(remote);
   }
 
   function doPull() {
@@ -304,7 +293,7 @@
   <div class="toolbar-right">
     <button
       class="toolbar-btn"
-      onclick={doFetch}
+      onclick={openFetchFlow}
       disabled={uiStore.operating !== null}
       aria-label={t('toolbar.fetchAll')}
       aria-busy={uiStore.operating === 'fetch'}

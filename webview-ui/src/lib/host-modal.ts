@@ -4,6 +4,7 @@ import { branchStore } from './stores/branches.svelte';
 import { getVsCodeApi } from './vscode-api';
 import { openPushFlow } from './push-flow';
 import { openPullFlow } from './pull-flow';
+import { openFetchFlow } from './fetch-flow';
 
 /** Open the modal the extension asked for (a sidebar or command action). */
 export function openHostModal(payload: ShowModalPayload): void {
@@ -14,7 +15,10 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'stashBranch': modalStore.openStashBranch(payload.index, payload.message); break;
     case 'stashPop': modalStore.openStashApply(payload.index, payload.message, true); break;
     case 'renameBranch': modalStore.openRenameBranch(payload.branchName); break;
-    case 'setUpstream': modalStore.openSetUpstream(payload.branchName, payload.upstream); break;
+    case 'setUpstream':
+      if (branchStore.remotes.length === 0) modalStore.openNoRemotesError();
+      else modalStore.openSetUpstream(payload.branchName, payload.upstream);
+      break;
     case 'mergeBranch': modalStore.openMerge(payload.branchName, branchStore.currentBranchLabel); break;
     case 'createBranch': modalStore.openCreateBranch('HEAD'); break;
     case 'createTag': modalStore.openCreateTag('HEAD'); break;
@@ -28,7 +32,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'deleteRemoteBranch': modalStore.openDeleteRemoteBranch(payload.remote, payload.name); break;
     case 'removeWorktree': modalStore.openRemoveWorktree(payload.path, payload.branch); break;
     case 'addWorktree': modalStore.openAddWorktree(payload.defaultPath, payload.startPoint); break;
-    case 'fetch': modalStore.openFetch(); break;
+    case 'fetch': openFetchFlow(); break;
     case 'pull': openPullFlow(); break;
     case 'push': openPushFlow(); break;
     case 'manageRemotes': modalStore.openManageRemotes(); break;

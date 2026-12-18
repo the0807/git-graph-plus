@@ -120,9 +120,9 @@ class ModalStore {
   closeSetUpstream() { this.setUpstream = { show: false, branchName: '', currentUpstream: '' }; }
 
   // ── Fetch ──
-  fetch = $state({ show: false, allRemotes: false, remote: 'origin' });
-  openFetch(remote = 'origin') { this.fetch = { show: true, allRemotes: false, remote }; }
-  closeFetch() { this.fetch = { show: false, allRemotes: false, remote: 'origin' }; }
+  fetch = $state({ show: false, remote: '' });
+  openFetch(remote: string) { this.fetch = { show: true, remote }; }
+  closeFetch() { this.fetch = { show: false, remote: '' }; }
 
   // ── Pull ──
   pull = $state({ show: false, rebase: true, stash: false });
@@ -131,9 +131,9 @@ class ModalStore {
 
   // ── Push ──
   /** `commit` set: "Push up to here", push the current branch only up to it. */
-  push = $state({ show: false, remote: 'origin', commit: null as PushUpToCommit | null });
-  openPush(remote = 'origin', commit: PushUpToCommit | null = null) { this.push = { show: true, remote, commit }; }
-  closePush() { this.push = { show: false, remote: 'origin', commit: null }; }
+  push = $state({ show: false, remote: '', commit: null as PushUpToCommit | null });
+  openPush(remote: string, commit: PushUpToCommit | null = null) { this.push = { show: true, remote, commit }; }
+  closePush() { this.push = { show: false, remote: '', commit: null }; }
 
   // ── Flow Init ──
   flowInit = $state({ show: false });
@@ -152,9 +152,9 @@ class ModalStore {
 
   // ── Push Tag ──
   /** `tagName` null pushes every tag. */
-  pushTag = $state<{ show: boolean; tagName: string | null; remote: string }>({ show: false, tagName: null, remote: 'origin' });
-  openPushTag(tagName: string | null, remote = 'origin') { this.pushTag = { show: true, tagName, remote }; }
-  closePushTag() { this.pushTag = { show: false, tagName: null, remote: 'origin' }; }
+  pushTag = $state<{ show: boolean; tagName: string | null; remote: string }>({ show: false, tagName: null, remote: '' });
+  openPushTag(tagName: string | null, remote: string) { this.pushTag = { show: true, tagName, remote }; }
+  closePushTag() { this.pushTag = { show: false, tagName: null, remote: '' }; }
 
   // ── Graph (commit row) modals ──
   // `base: null` = from the root commit (#129).

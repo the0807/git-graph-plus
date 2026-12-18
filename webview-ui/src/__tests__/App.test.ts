@@ -979,7 +979,8 @@ describe('App — showModal: remaining branches', () => {
     });
   });
 
-  it('fetch via showModal opens the fetch modal', async () => {
+  it('fetch via showModal opens the fetch modal when there are remotes to choose from', async () => {
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }, { name: 'fork', fetchUrl: '', pushUrl: '' }];
     render(App);
     postFromHost('showModal', { modal: 'fetch' });
     await waitFor(() => expect(modalStore.fetch.show).toBe(true));
@@ -1241,7 +1242,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it('PushTagModal — onPush posts pushTag', async () => {
     commonBranchState();
     render(App);
-    modalStore.openPushTag('v1.0');
+    modalStore.openPushTag('v1.0', 'origin');
     await waitUntil(() => document.querySelector('.modal button.primary'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
@@ -1613,7 +1614,7 @@ describe('App — modal cancel/close callbacks', () => {
   it('PushTag modal X button closes without posting pushTag', async () => {
     commonRemotes();
     render(App);
-    modalStore.openPushTag('v1.0');
+    modalStore.openPushTag('v1.0', 'origin');
     await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();
