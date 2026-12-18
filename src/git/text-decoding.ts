@@ -12,6 +12,7 @@
 // Kept free of any `vscode` import: the extension resolves the setting and
 // injects the label via `GitService.setFallbackEncoding`.
 
+import { isUtf8 } from 'buffer';
 import { TextDecoder } from 'util';
 
 const utf8Strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -89,11 +90,9 @@ function fallbackDecoder(label: string): TextDecoder {
  */
 export function decodeContent(buf: Buffer, fallback: string | null): string {
   if (!fallback) return buf.toString('utf8');
-  try {
-    return utf8Strict.decode(buf);
-  } catch {
-    // Fall through to per-line decoding.
-  }
+  // isUtf8 checks without throwing: a large legacy-encoded diff would
+  // otherwise raise one exception per line.
+  if (isUtf8(buf)) return utf8Strict.decode(buf);
   const decoder = fallbackDecoder(fallback);
   const lines: string[] = [];
   let start = 0;
@@ -101,11 +100,7 @@ export function decodeContent(buf: Buffer, fallback: string | null): string {
     let end = buf.indexOf(0x0a, start);
     if (end === -1) end = buf.length;
     const line = buf.subarray(start, end);
-    try {
-      lines.push(utf8Strict.decode(line));
-    } catch {
-      lines.push(decoder.decode(line));
-    }
+    lines.push(isUtf8(line) ? utf8Strict.decode(line) : decoder.decode(line));
     start = end + 1;
   }
   return lines.join('\n');
