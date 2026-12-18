@@ -147,28 +147,20 @@ describe('GitService.log() with stashes', () => {
     return `stash@{${idx}}\x00${message}\x002024-01-01\x00${parent}\x00${hash}`;
   }
 
-  it('inserts stash commit after its parent when parent is in the visible scope', async () => {
-    const calls: string[][] = [];
+  it('inserts a stash commit right above its base when the base is in the visible scope', async () => {
     mockExec(service, async (args) => {
-      calls.push(args);
+      // Main log, newest first: c1 is p1's child.
       if (args[0] === 'log' && !args.includes('--no-walk')) {
-        // Main log: 2 commits
-        return logRecord('p1', 'p1', 'parent', '') + logRecord('c1', 'c1', 'child', 'p1');
+        return logRecord('c1', 'c1', 'child', 'p1') + logRecord('p1', 'p1', 'parent', '');
       }
-      if (args[0] === 'stash' && args[1] === 'list') {
-        return stashRecord(0, 'WIP', 'p1', 'sHash');
-      }
-      if (args[0] === 'log' && args.includes('--no-walk')) {
-        return logRecord('sHash', 'sHash', 'wip', 'p1');
-      }
-      if (args[0] === 'status') return '';
+      if (args[0] === 'stash' && args[1] === 'list') return stashRecord(0, 'WIP', 'p1', 'sHash');
+      if (args[0] === 'log' && args.includes('--no-walk')) return logRecord('sHash', 'sHash', 'wip', 'p1');
       return '';
     });
 
     const commits = await service.log();
-    // Stash inserted alongside p1's index
-    expect(commits.some(c => c.hash === 'sHash')).toBe(true);
-    const stash = commits.find(c => c.hash === 'sHash')!;
+    expect(commits.map(c => c.hash)).toEqual(['c1', 'sHash', 'p1']);
+    const stash = commits[1];
     expect(stash.refs[0]).toEqual({ type: 'stash', name: 'stash@{0}' });
     expect(stash.subject).toBe('WIP');
   });
@@ -239,23 +231,27 @@ describe('GitService.log() with stashes', () => {
     expect(commits.some(c => c.hash === 'sHash')).toBe(false);
   });
 
-  it('drops a stash whose parent is out of scope when branches filter is active', async () => {
+  it("doesn't walk a stash's base into a branch-filtered log, so a stash off the filtered branches is dropped", async () => {
+    const base = 'b'.repeat(40);
+    const mainLogs: string[][] = [];
     mockExec(service, async (args) => {
       if (args[0] === 'log' && !args.includes('--no-walk')) {
+        mainLogs.push(args);
         return logRecord('c1', 'c1', 'only', '');
       }
-      if (args[0] === 'stash' && args[1] === 'list') {
-        return stashRecord(0, 'WIP', 'outside', 'sHash');
-      }
-      if (args[0] === 'log' && args.includes('--no-walk')) {
-        return logRecord('sHash', 'sHash', 'wip', 'outside');
-      }
-      if (args[0] === 'status') return '';
+      if (args[0] === 'stash' && args[1] === 'list') return stashRecord(0, 'WIP', base, 'sHash');
+      if (args[0] === 'log' && args.includes('--no-walk')) return logRecord('sHash', 'sHash', 'wip', base);
       return '';
     });
 
-    const commits = await service.log({ branches: ['main'] });
-    expect(commits.some(c => c.hash === 'sHash')).toBe(false);
+    const unfiltered = await service.log();
+    expect(mainLogs[0]).toContain('--stdin');
+    expect(unfiltered.some(c => c.hash === 'sHash')).toBe(false); // base not returned by the fake log
+
+    const filtered = await service.log({ branches: ['main'] });
+    // The extra ancestry would leak commits outside the selected branches.
+    expect(mainLogs[1]).not.toContain('--stdin');
+    expect(filtered.some(c => c.hash === 'sHash')).toBe(false);
   });
 
   it('warns and continues when the stash log exec fails', async () => {
