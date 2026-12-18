@@ -125,6 +125,16 @@ describe('predictConflicts fallbacks', () => {
     expect(result.files).toEqual(['g.txt']);
   });
 
+  it('decodes a C-quoted path in the file-info section', async () => {
+    const service = new GitService('/tmp/repo');
+    responses = [{
+      code: 1,
+      stdout: `${'b'.repeat(40)}\n100644 ${'1'.repeat(40)} 2\t"a\\tb \\"q\\".txt"\n\nCONFLICT (content): ...\n`,
+    }];
+    const result = await service.predictConflicts('ours', 'theirs', 'base');
+    expect(result.files).toEqual(['a\tb "q".txt']);
+  });
+
   it('surfaces a conflict even when no file-info entries are present', async () => {
     const service = new GitService('/tmp/repo');
     responses = [{

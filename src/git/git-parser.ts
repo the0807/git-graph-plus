@@ -529,7 +529,8 @@ function stripDiffPathPrefix(raw: string): string | null {
   return s || null;
 }
 
-function unescapeGitPath(p: string): string {
+/** A path as git prints it, C-quoted (`"a\\tb"`) when it holds special bytes, decoded. */
+export function unescapeGitPath(p: string): string {
   // Remove surrounding quotes if present
   if (p.startsWith('"') && p.endsWith('"')) {
     p = p.slice(1, -1);

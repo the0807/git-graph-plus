@@ -1,5 +1,6 @@
 import { GitError } from './git-error';
 import { isHashLike } from './commit-hash';
+import { unescapeGitPath } from './git-parser';
 import type { ConflictPrediction } from './types';
 import { logWarning } from '../utils/log';
 
@@ -235,7 +236,10 @@ export class ConflictPredictor {
     for (let i = 1; i < lines.length; i++) {
       if (lines[i] === '') break; // blank line terminates the file-info section
       const m = lines[i].match(/^[0-7]{6} [0-9a-f]+ [1-3]\t(.+)$/);
-      if (m && !seen.has(m[1])) { seen.add(m[1]); files.push(m[1]); }
+      // Without -z, git C-quotes a path holding a tab, quote, backslash or
+      // newline (core.quotePath=false only spares non-ASCII).
+      const file = m ? unescapeGitPath(m[1]) : null;
+      if (file !== null && !seen.has(file)) { seen.add(file); files.push(file); }
     }
     const hasConflictMsg = stdout.includes('CONFLICT');
     if (code === 1 && (files.length > 0 || hasConflictMsg)) {
