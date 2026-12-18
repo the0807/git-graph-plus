@@ -59,7 +59,7 @@ describe('i18n key parity', () => {
       'reflog.filterRef', 'reflog.amend', 'checkoutRemote.checkout', 'checkoutCommit.title', 'checkoutCommit.checkout',
       'fastForward.titleNoCheckout', 'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull',
       'cherryPick.cherryPick', 'revert.revert', 'merge.merge', 'rebaseBranch.rebase', 'reset.resetBtn',
-      'stashApply.apply', 'stashPop.pop',
+      'stashPop.pop',
       'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick', 'conflict.op.squash',
       'flow.group', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
       'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls',

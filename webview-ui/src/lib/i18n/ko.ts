@@ -32,7 +32,7 @@ export const ko: Record<I18nKey, string> = {
   'push.forceWarning': 'Force push는 리모트 변경 사항을 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
   'push.push': 'Push',
   'push.new': 'new ({target})',
-  'push.createTracking': 'Upstream 설정',
+  'push.createTracking': '추적 참조 생성',
   'push.pushAllTags': '모든 태그 push',
 
   // Sidebar context menu
@@ -126,7 +126,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.amendRef': "'{ref}'을(를) Amend",
   'graph.stash': '변경 사항 Stash',
   'graph.amendCommit': '마지막 Commit Amend',
-  'amend.title': '마지막 Commit 수정 (Amend)',
+  'amend.title': '마지막 Commit Amend',
   'amend.commit': 'Amend될 commit',
   'staged.count': '{count}개 staged',
   'staged.none': 'Staged 변경 없음',
@@ -381,7 +381,7 @@ export const ko: Record<I18nKey, string> = {
   'cherryPick.noCommit': 'Commit 없이 변경 사항만 적용',
   'cherryPick.pushAfter': 'Cherry-pick 후 브랜치 push',
   'cherryPick.checkingConflicts': 'Cherry-pick 충돌 확인 중',
-  'cherryPick.conflictWarning': 'Cherry-pick 시 충돌 발생({count}개)',
+  'cherryPick.conflictWarning': 'Cherry-pick 시 파일 {count}개에서 충돌 발생',
   'cherryPick.noConflict': 'Cherry-pick 시 충돌 없음',
   'cherryPick.cherryPick': 'Cherry-pick',
 
@@ -404,7 +404,7 @@ export const ko: Record<I18nKey, string> = {
   'revert.noCommit': 'Commit 없이 변경 사항만 적용',
   'revert.pushAfter': 'Revert 후 브랜치 push',
   'revert.checkingConflicts': 'Revert 충돌 확인 중',
-  'revert.conflictWarning': 'Revert 시 충돌 발생({count}개)',
+  'revert.conflictWarning': 'Revert 시 파일 {count}개에서 충돌 발생',
   'revert.noConflict': 'Revert 시 충돌 없음',
   'revert.revert': 'Revert',
 
@@ -417,7 +417,7 @@ export const ko: Record<I18nKey, string> = {
   'merge.squash': 'Squash - 모든 commit을 하나로 합침',
   'merge.squashWarning': '원본 commit이 히스토리에 <span class="modal-emph modal-emph--danger">보존되지 않습니다</span>.',
   'merge.checkingConflicts': 'Merge 충돌 확인 중',
-  'merge.conflictWarning': 'Merge 시 충돌 발생({count}개)',
+  'merge.conflictWarning': 'Merge 시 파일 {count}개에서 충돌 발생',
   'merge.noConflict': 'Merge 시 충돌 없음',
 
   'merge.pushAfter': 'Merge 성공 후 현재 브랜치 push',
@@ -428,7 +428,7 @@ export const ko: Record<I18nKey, string> = {
   'merge.noCommits': 'Merge할 commit이 없습니다. 현재 브랜치에 이미 모두 있습니다.',
 
   'rebase.checkingConflicts': 'Rebase 충돌 확인 중',
-  'rebase.conflictWarning': 'Rebase 시 충돌 발생({count}개)',
+  'rebase.conflictWarning': 'Rebase 시 파일 {count}개에서 충돌 발생',
   'rebase.noConflict': 'Rebase 시 충돌 없음',
 
   // Rebase modal
@@ -443,7 +443,7 @@ export const ko: Record<I18nKey, string> = {
   // Reset modal
   'reset.modalTitle': '브랜치를 리비전으로 Reset',
   'reset.target': 'Reset 대상 commit',
-  'reset.desc': '브랜치 HEAD를 선택한 리비전으로 이동합니다.',
+  'reset.desc': '브랜치 끝을 선택한 리비전으로 이동합니다.',
   'reset.resetType': 'Reset 유형',
   'reset.softOption': 'Soft - 모든 변경 사항을 staged 상태로 유지',
   'reset.mixedOption': 'Mixed - 모든 변경 사항을 unstaged 상태로 유지',
@@ -481,9 +481,9 @@ export const ko: Record<I18nKey, string> = {
   'stashBranch.desc': 'Stash를 만든 commit에서 브랜치를 만들어 checkout한 뒤 그 위에 stash를 적용합니다. 충돌 없이 적용되면 stash는 삭제됩니다.',
 
   // Stash pop confirmation
-  'stashApply.title': 'Stash Apply',
+  'stashApply.title': 'Stash 적용',
   'stashApply.desc': '현재 브랜치에 stash를 적용합니다. Stash 항목은 <span class="modal-emph modal-emph--info">유지</span>됩니다.',
-  'stashApply.apply': 'Apply',
+  'stashApply.apply': '적용',
   'stashPop.title': 'Stash Pop',
   'stashPop.desc': 'Stash를 적용하고 삭제합니다. 적용 후 stash 항목이 <span class="modal-emph modal-emph--danger">삭제</span>됩니다.',
   'stashPop.pop': 'Pop',
