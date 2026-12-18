@@ -1523,7 +1523,7 @@ describe('App — bottom panel resize handle', () => {
     const startRatio = uiStore.bottomPanelRatio;
     await fireEvent.mouseDown(handle, { clientY: 500 });
     // Move up → bottom panel ratio increases.
-    await fireEvent.mouseMove(window, { clientY: 400 });
+    await fireEvent.mouseMove(window, { clientY: 400, buttons: 1 });
     expect(uiStore.bottomPanelRatio).toBeGreaterThan(startRatio);
     await fireEvent.mouseUp(window);
   });

@@ -869,13 +869,13 @@ describe('CommitDetails — resize handle', () => {
     const filesPanel = container.querySelector<HTMLDivElement>('.files-panel')!;
     const startWidth = parseInt(filesPanel.style.width);
     await fireEvent.mouseDown(handle, { clientX: 200 });
-    await fireEvent.mouseMove(document, { clientX: 280 });
+    await fireEvent.mouseMove(document, { clientX: 280, buttons: 1 });
     const after = parseInt(filesPanel.style.width);
     expect(after).toBeGreaterThan(startWidth);
     await fireEvent.mouseUp(document);
     // After mouseup, further mousemove should not change width
     const settled = parseInt(filesPanel.style.width);
-    await fireEvent.mouseMove(document, { clientX: 500 });
+    await fireEvent.mouseMove(document, { clientX: 500, buttons: 1 });
     expect(parseInt(filesPanel.style.width)).toBe(settled);
   });
 });

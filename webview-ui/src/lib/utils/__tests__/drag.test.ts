@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { trackDrag } from '../drag';
 
-const mouse = (type: string, x: number, y: number) =>
-  window.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y }));
+// A move during a drag holds the primary button, as a real one does.
+const mouse = (type: string, x: number, y: number, buttons = type === 'mousemove' ? 1 : 0) =>
+  window.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, buttons }));
 
 afterEach(() => {
   document.body.style.cursor = '';
@@ -39,5 +40,23 @@ describe('trackDrag', () => {
     expect(onMove).not.toHaveBeenCalled();
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(document.body.style.cursor).toBe('');
+  });
+
+  it('ends when the button was released outside the webview', () => {
+    const onMove = vi.fn();
+    const onEnd = vi.fn();
+    trackDrag(new MouseEvent('mousedown'), onMove, { cursor: 'col-resize', onEnd });
+    // No mouseup arrives; the mouse comes back with no button held.
+    mouse('mousemove', 30, 30, 0);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(document.body.style.cursor).toBe('');
+  });
+
+  it('ends when the webview loses focus', () => {
+    const onEnd = vi.fn();
+    trackDrag(new MouseEvent('mousedown'), () => {}, { onEnd });
+    window.dispatchEvent(new Event('blur'));
+    expect(onEnd).toHaveBeenCalledTimes(1);
   });
 });

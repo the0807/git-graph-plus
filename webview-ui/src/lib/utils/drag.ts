@@ -17,12 +17,19 @@ export function trackDrag(
     body.cursor = options.cursor;
   }
   let active = true;
-  const move = (e: MouseEvent) => onMove(e.clientX - x0, e.clientY - y0);
+  // A button released outside the webview sends no mouseup here: the next
+  // move comes back with no button held, so the drag ends there instead of
+  // following the mouse.
+  const move = (e: MouseEvent) => {
+    if (e.buttons === 0) { end(); return; }
+    onMove(e.clientX - x0, e.clientY - y0);
+  };
   const end = () => {
     if (!active) return;
     active = false;
     window.removeEventListener('mousemove', move);
     window.removeEventListener('mouseup', end);
+    window.removeEventListener('blur', end);
     if (options.cursor) {
       body.userSelect = '';
       body.cursor = '';
@@ -31,5 +38,7 @@ export function trackDrag(
   };
   window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', end);
+  // Focus leaving the webview (the release landed in another part of VS Code).
+  window.addEventListener('blur', end);
   return end;
 }
