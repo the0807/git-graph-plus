@@ -1448,11 +1448,10 @@ describe('GitService', () => {
       expect(diffCalls).toEqual([]);
     });
 
-    it('reads a stash, or every commit when the batch call fails, one by one', async () => {
+    it('reads every commit one by one when the batch call fails', async () => {
       const svc = new GitService('/tmp/test-repo');
       const perCommit: string[] = [];
       mockExec(svc, async (args: string[]) => {
-        if (args[0] === 'stash') return 's1 stash@{0}\0WIP\0';
         if (args[0] === 'log' && args.includes('--stdin')) throw new GitError('unknown option', 129, args);
         if (args.includes('--format=%P')) return 'p\n';
         if (args[0] === 'diff' && args.includes('--name-status')) { perCommit.push(args[args.length - 1]); return 'M\0a.txt\0'; }
@@ -1461,6 +1460,27 @@ describe('GitService', () => {
       const files = await svc.multiCommitFiles(['c2', 'c1']);
       expect(perCommit.sort()).toEqual(['c1^..c1', 'c2^..c2']);
       expect(files[0].commits.map(c => c.commit)).toEqual(['c2', 'c1']);
+    });
+
+    it('leaves a stash out of the batch and reads it against its base', async () => {
+      const svc = new GitService('/tmp/test-repo');
+      let batchStdin: string | Buffer | undefined;
+      const stashReads: string[] = [];
+      mockExec(svc, async (args: string[], options?: { stdin?: string | Buffer }) => {
+        // `stash list --format=%gd%x00%gs%x00%aI%x00%P%x00%H`
+        if (args[0] === 'stash') return 'stash@{0}\0WIP\0d\0base idx\0s1\n';
+        if (args[0] === 'log' && args.includes('--stdin')) {
+          batchStdin = options?.stdin;
+          return '\x01c1\0\nM\0a.txt\0';
+        }
+        if (args.includes('--format=%P')) return 'base idx\n';
+        if (args[0] === 'diff' && args.includes('--name-status')) { stashReads.push(args[args.length - 1]); return 'M\0b.txt\0'; }
+        return '';
+      });
+      const files = await svc.multiCommitFiles(['s1', 'c1']);
+      expect(batchStdin).toBe('c1\n');
+      expect(stashReads).toContain('base..s1');
+      expect(files.find(f => f.path === 'b.txt')!.commits).toEqual([{ commit: 's1' }]);
     });
 
     it("reads an opened file's diff per commit, keeping a rename paired, when the batch log fails", async () => {
