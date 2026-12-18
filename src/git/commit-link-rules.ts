@@ -51,7 +51,10 @@ export function parseRemoteHost(url: string): RemoteInfo | null {
 export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null): string | null {
   if (!remoteUrl) return null;
   const info = parseRemoteHost(remoteUrl);
-  if (!info) return null;
+  return info ? repositoryWebUrl(info) : null;
+}
+
+function repositoryWebUrl(info: RemoteInfo): string {
   return `${info.webOrigin}/${info.owner}/${info.repo}`;
 }
 
@@ -94,8 +97,7 @@ export function buildBuiltinRules(
   if (!remoteUrl) return [];
   const info = parseRemoteHost(remoteUrl);
   if (!info) return [];
-  const base = remoteUrlToRepositoryWebUrl(remoteUrl);
-  if (!base) return [];
+  const base = repositoryWebUrl(info);
   const forge = detectForge(info.host, forgeHosts);
   const rules: LinkRule[] = forge === 'github'
     ? []

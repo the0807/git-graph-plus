@@ -78,7 +78,7 @@ export function expandableMerges(raw: readonly Commit[]): Set<string> {
   return expandableIn(raw, inWindow, childrenOf(raw, inWindow));
 }
 
-export function applyGraphFilters(raw: readonly Commit[], opts: GraphFilterOptions): GraphFilterResult {
+export function applyGraphFilters(raw: Commit[], opts: GraphFilterOptions): GraphFilterResult {
   const inWindow = new Set(raw.map(c => c.hash));
   const byHash = new Map(raw.map(c => [c.hash, c] as const));
   const children = childrenOf(raw, inWindow);
@@ -158,7 +158,7 @@ export function applyGraphFilters(raw: readonly Commit[], opts: GraphFilterOptio
   }
 
   if (hiddenBy.size === 0 && !opts.simplify) {
-    return { commits: raw as Commit[], simplifiedCount, foldState, collapsedCount, hiddenBy };
+    return { commits: raw, simplifiedCount, foldState, collapsedCount, hiddenBy };
   }
   return { commits: visible, simplifiedCount, foldState, collapsedCount, hiddenBy };
 }
