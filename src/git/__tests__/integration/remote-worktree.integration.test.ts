@@ -22,6 +22,22 @@ describe('GitService integration — remote operations (local bare)', () => {
     bareRepo.cleanup();
   });
 
+  /** Commits on main in a second clone and pushes it to the bare remote, as
+   *  another user would; returns the pushed commit. */
+  function pushFromOtherClone(subject: string, files: Record<string, string>): string {
+    const otherRepo = createTempRepo();
+    try {
+      runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
+      runGit(otherRepo.path, ['fetch', 'origin']);
+      runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
+      const tip = commit(otherRepo.path, subject, files);
+      runGit(otherRepo.path, ['push', 'origin', 'main']);
+      return tip;
+    } finally {
+      otherRepo.cleanup();
+    }
+  }
+
   describe('push / fetch / pull round-trip', () => {
     it('push uploads commits to bare and sets upstream', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
@@ -46,24 +62,14 @@ describe('GitService integration — remote operations (local bare)', () => {
       await svc.push('origin', 'main', { setUpstream: true });
 
       // Set up a second clone, commit there, push back to bare
-      const otherRepo = createTempRepo();
-      try {
-        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
-        runGit(otherRepo.path, ['fetch', 'origin']);
-        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
-        commit(otherRepo.path, 'from other', { 'b.txt': 'b\n' });
-        const otherHead = head(otherRepo.path);
-        runGit(otherRepo.path, ['push', 'origin', 'main']);
+      const otherHead = pushFromOtherClone('from other', { 'b.txt': 'b\n' });
 
-        // Now fetch from our service
-        await svc.fetch('origin');
+      // Now fetch from our service
+      await svc.fetch('origin');
 
-        // origin/main should now reference the new commit
-        const refSha = runGit(workRepo.path, ['rev-parse', 'refs/remotes/origin/main']).trim();
-        expect(refSha).toBe(otherHead);
-      } finally {
-        otherRepo.cleanup();
-      }
+      // origin/main should now reference the new commit
+      const refSha = runGit(workRepo.path, ['rev-parse', 'refs/remotes/origin/main']).trim();
+      expect(refSha).toBe(otherHead);
     });
 
     it('fetch with prune removes remote-tracking refs deleted on the remote', async () => {
@@ -85,52 +91,34 @@ describe('GitService integration — remote operations (local bare)', () => {
       await svc.push('origin', 'main', { setUpstream: true });
 
       // Make a divergent commit elsewhere and push it to bare
-      const otherRepo = createTempRepo();
-      try {
-        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
-        runGit(otherRepo.path, ['fetch', 'origin']);
-        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
-        commit(otherRepo.path, 'upstream change', { 'upstream.txt': 'u\n' });
-        runGit(otherRepo.path, ['push', 'origin', 'main']);
+      pushFromOtherClone('upstream change', { 'upstream.txt': 'u\n' });
 
-        // Local-only commit
-        commit(workRepo.path, 'local change', { 'local.txt': 'l\n' });
+      // Local-only commit
+      commit(workRepo.path, 'local change', { 'local.txt': 'l\n' });
 
-        await svc.pull('origin', 'main', { rebase: true });
+      await svc.pull('origin', 'main', { rebase: true });
 
-        // Both files should now be present on local, in a linear history
-        expect(existsSync(join(workRepo.path, 'upstream.txt'))).toBe(true);
-        expect(existsSync(join(workRepo.path, 'local.txt'))).toBe(true);
-        const parents = runGit(workRepo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/);
-        expect(parents.length).toBe(1); // linear, no merge commit
-      } finally {
-        otherRepo.cleanup();
-      }
+      // Both files should now be present on local, in a linear history
+      expect(existsSync(join(workRepo.path, 'upstream.txt'))).toBe(true);
+      expect(existsSync(join(workRepo.path, 'local.txt'))).toBe(true);
+      const parents = runGit(workRepo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/);
+      expect(parents.length).toBe(1); // linear, no merge commit
     });
     it('pull --autostash holds local changes until a conflict is resolved, as git does', async () => {
       commit(workRepo.path, 'shared', { 'c.txt': 'base\n', 'd.txt': 'd\n' });
       await svc.push('origin', 'main', { setUpstream: true });
-      const otherRepo = createTempRepo();
-      try {
-        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
-        runGit(otherRepo.path, ['fetch', 'origin']);
-        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
-        commit(otherRepo.path, 'theirs', { 'c.txt': 'theirs\n' });
-        runGit(otherRepo.path, ['push', 'origin', 'main']);
-        commit(workRepo.path, 'ours', { 'c.txt': 'ours\n' });
-        writeFileSync(join(workRepo.path, 'd.txt'), 'local edit\n');
+      pushFromOtherClone('theirs', { 'c.txt': 'theirs\n' });
+      commit(workRepo.path, 'ours', { 'c.txt': 'ours\n' });
+      writeFileSync(join(workRepo.path, 'd.txt'), 'local edit\n');
 
-        await expect(svc.pull('origin', 'main', { rebase: true, autostash: true })).rejects.toThrow();
-        // Stopped at the conflict: the uncommitted edit is set aside, not popped onto it.
-        expect(readFileSync(join(workRepo.path, 'd.txt'), 'utf8')).toBe('d\n');
+      await expect(svc.pull('origin', 'main', { rebase: true, autostash: true })).rejects.toThrow();
+      // Stopped at the conflict: the uncommitted edit is set aside, not popped onto it.
+      expect(readFileSync(join(workRepo.path, 'd.txt'), 'utf8')).toBe('d\n');
 
-        writeFileSync(join(workRepo.path, 'c.txt'), 'resolved\n');
-        runGit(workRepo.path, ['add', 'c.txt']);
-        runGit(workRepo.path, ['-c', 'core.editor=true', 'rebase', '--continue']);
-        expect(readFileSync(join(workRepo.path, 'd.txt'), 'utf8')).toBe('local edit\n');
-      } finally {
-        otherRepo.cleanup();
-      }
+      writeFileSync(join(workRepo.path, 'c.txt'), 'resolved\n');
+      runGit(workRepo.path, ['add', 'c.txt']);
+      runGit(workRepo.path, ['-c', 'core.editor=true', 'rebase', '--continue']);
+      expect(readFileSync(join(workRepo.path, 'd.txt'), 'utf8')).toBe('local edit\n');
     });
 
     it('pull without autostash refuses a dirty tree even when rebase.autoStash is configured', async () => {
@@ -139,40 +127,22 @@ describe('GitService integration — remote operations (local bare)', () => {
       runGit(workRepo.path, ['config', 'rebase.autoStash', 'true']);
       writeFileSync(join(workRepo.path, 'd.txt'), 'local edit\n');
       runGit(workRepo.path, ['commit', '--allow-empty', '-m', 'local']);
-      const otherRepo = createTempRepo();
-      try {
-        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
-        runGit(otherRepo.path, ['fetch', 'origin']);
-        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
-        commit(otherRepo.path, 'theirs', { 'e.txt': 'e\n' });
-        runGit(otherRepo.path, ['push', 'origin', 'main']);
+      pushFromOtherClone('theirs', { 'e.txt': 'e\n' });
 
-        await expect(svc.pull('origin', 'main', { rebase: true, autostash: false })).rejects.toThrow();
-        expect(runGit(workRepo.path, ['stash', 'list']).trim()).toBe('');
-      } finally {
-        otherRepo.cleanup();
-      }
+      await expect(svc.pull('origin', 'main', { rebase: true, autostash: false })).rejects.toThrow();
+      expect(runGit(workRepo.path, ['stash', 'list']).trim()).toBe('');
     });
 
     it('pull without rebase merges even when pull.rebase=true is configured', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
-      const otherRepo = createTempRepo();
-      try {
-        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
-        runGit(otherRepo.path, ['fetch', 'origin']);
-        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
-        commit(otherRepo.path, 'upstream change', { 'upstream.txt': 'u\n' });
-        runGit(otherRepo.path, ['push', 'origin', 'main']);
-        commit(workRepo.path, 'local change', { 'local.txt': 'l\n' });
-        runGit(workRepo.path, ['config', 'pull.rebase', 'true']);
+      pushFromOtherClone('upstream change', { 'upstream.txt': 'u\n' });
+      commit(workRepo.path, 'local change', { 'local.txt': 'l\n' });
+      runGit(workRepo.path, ['config', 'pull.rebase', 'true']);
 
-        await svc.pull('origin', 'main', { rebase: false });
+      await svc.pull('origin', 'main', { rebase: false });
 
-        const parents = runGit(workRepo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/);
-        expect(parents.length).toBe(2); // the "Merge" choice made a merge commit
-      } finally {
-        otherRepo.cleanup();
-      }
+      const parents = runGit(workRepo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/);
+      expect(parents.length).toBe(2); // the "Merge" choice made a merge commit
     });
   });
 
@@ -403,23 +373,14 @@ describe('GitService integration — remote operations (local bare)', () => {
     it('excludes remote-only commits with the "local" filter but includes them for the remote', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
       // A second clone advances origin/main with a commit that is NOT local.
-      const otherRepo = createTempRepo();
-      try {
-        runGit(otherRepo.path, ['remote', 'add', 'origin', bareRepo.path]);
-        runGit(otherRepo.path, ['fetch', 'origin']);
-        runGit(otherRepo.path, ['checkout', '-b', 'main', 'origin/main']);
-        commit(otherRepo.path, 'remote-only', { 'r.txt': 'r\n' });
-        runGit(otherRepo.path, ['push', 'origin', 'main']);
-        await svc.fetch('origin'); // origin/main now ahead of local main
+      pushFromOtherClone('remote-only', { 'r.txt': 'r\n' });
+      await svc.fetch('origin'); // origin/main now ahead of local main
 
-        const localOnly = (await svc.log({ remoteFilter: ['local'] })).map(c => c.subject);
-        expect(localOnly).not.toContain('remote-only');
+      const localOnly = (await svc.log({ remoteFilter: ['local'] })).map(c => c.subject);
+      expect(localOnly).not.toContain('remote-only');
 
-        const withRemote = (await svc.log({ remoteFilter: ['origin'] })).map(c => c.subject);
-        expect(withRemote).toContain('remote-only');
-      } finally {
-        otherRepo.cleanup();
-      }
+      const withRemote = (await svc.log({ remoteFilter: ['origin'] })).map(c => c.subject);
+      expect(withRemote).toContain('remote-only');
     });
   });
 });

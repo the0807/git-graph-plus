@@ -129,13 +129,6 @@ describe('GitService git-flow', () => {
     const flowConfigResponses: Record<string, string> = {
       [FLOW_CONFIG_READ]: FLOW_CONFIG,
     };
-    beforeEach(() => {
-      (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () => [
-        branch('main', { upstream: 'origin/main' }),
-        branch('develop', { upstream: 'origin/develop' }),
-      ];
-    });
-
     it('creates develop branch from production when develop is missing', async () => {
       const calls: string[][] = [];
       let developCreated = false;
@@ -365,8 +358,6 @@ describe('GitService.getFlowBranches', () => {
   });
 
   it('groups local branches by configured prefixes, leaving out remote-tracking ones', async () => {
-    // Its own repo path, so no remote list another test cached applies.
-    service = new GitService('/tmp/flow-groups-repo');
     // `for-each-ref --format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)`.
     // A remote named `feature` makes `feature/remote` look like a feature
     // branch by name: only its being remote-tracking keeps it out.

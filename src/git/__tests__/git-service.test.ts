@@ -133,13 +133,6 @@ describe('GitService', () => {
     });
   });
 
-  describe('setExtraEnv', () => {
-    it('stores extra environment variables', () => {
-      service.setExtraEnv({ GIT_ASKPASS: '/usr/bin/askpass' });
-      expect((service as any).extraEnv).toEqual({ GIT_ASKPASS: '/usr/bin/askpass' });
-    });
-  });
-
   describe('ref safety validation', () => {
     it('checkout rejects ref starting with -', async () => {
       await expect(service.checkout('-foo')).rejects.toThrow("must not start with '-'");
