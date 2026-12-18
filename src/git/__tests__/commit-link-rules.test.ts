@@ -69,9 +69,8 @@ describe('remoteUrlToRepositoryWebUrl', () => {
 });
 
 describe('buildBuiltinRules', () => {
-  it('builds github issue rule plus the always-on MR rule', () => {
+  it('builds only the github issue rule: GitHub has no merge requests to link !N to', () => {
     expect(buildBuiltinRules('git@github.com:owner/repo.git')).toEqual<LinkRule[]>([
-      { pattern: '!(\\d+)', url: 'https://github.com/owner/repo/-/merge_requests/$1' },
       { pattern: '#(\\d+)', url: 'https://github.com/owner/repo/issues/$1' },
     ]);
   });
@@ -124,7 +123,6 @@ describe('resolveCommitLinkRules', () => {
     const rules = resolveCommitLinkRules(custom, true, 'git@github.com:o/r.git');
     expect(rules).toEqual<LinkRule[]>([
       { pattern: '([A-Z]+-\\d+)', url: 'https://jira/browse/$1' },
-      { pattern: '!(\\d+)', url: 'https://github.com/o/r/-/merge_requests/$1' },
       { pattern: '#(\\d+)', url: 'https://github.com/o/r/issues/$1' },
     ]);
   });

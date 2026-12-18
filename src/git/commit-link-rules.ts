@@ -82,7 +82,8 @@ function detectForge(host: string, forgeHosts: Map<string, ForgeType>): ForgeTyp
  * Built-in auto-link rules derived from the repo's remote.
  *
  * `!N` (merge request) is GitLab-only syntax, so an `!N` rule is generated for
- * ANY host (including self-hosted GitLab). `#N` (issue) has a forge-specific
+ * any host that may be GitLab (an unknown host may be a self-hosted one), but
+ * not for a known GitHub host, which has no merge requests. `#N` (issue) has a forge-specific
  * path, so it is only generated when the forge is known: github.com, a host
  * whose name contains "gitlab", or a host listed in `repoLinkHosts`.
  */
@@ -95,11 +96,10 @@ export function buildBuiltinRules(
   if (!info) return [];
   const base = remoteUrlToRepositoryWebUrl(remoteUrl);
   if (!base) return [];
-  const rules: LinkRule[] = [
-    // `!N` is GitLab-only — safe to link on any host.
-    { pattern: '!(\\d+)', url: `${base}/-/merge_requests/$1` },
-  ];
   const forge = detectForge(info.host, forgeHosts);
+  const rules: LinkRule[] = forge === 'github'
+    ? []
+    : [{ pattern: '!(\\d+)', url: `${base}/-/merge_requests/$1` }];
   if (forge === 'github') {
     // GitHub redirects /issues/N to the PR when N is a PR, so one rule covers both.
     rules.push({ pattern: '#(\\d+)', url: `${base}/issues/$1` });
