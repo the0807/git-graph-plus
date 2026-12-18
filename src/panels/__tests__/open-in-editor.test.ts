@@ -85,6 +85,13 @@ describe('openCompareDiffInEditor', () => {
     expect(title).toBe('here.ts (abc1234 ↔ Working Tree)');
   });
 
+  it('resolves a multi-selection\'s `<commit>^` base, which a root commit lacks, as a commit diff\'s', async () => {
+    git.resolveDiffBaseRef.mockResolvedValueOnce(EMPTY_TREE);
+    await openCompareDiffInEditor(host, 'here.ts', 'root000^', 'abc1234');
+    expect(git.resolveDiffBaseRef).toHaveBeenCalledWith('root000');
+    expect(refOf(lastCall('vscode.diff')![1])).toBe(EMPTY_TREE);
+  });
+
   it('shows a file deleted from the working tree as empty instead of failing to open it', async () => {
     await openCompareDiffInEditor(host, 'gone.ts', 'working', 'abc1234');
     const right = lastCall('vscode.diff')![2];

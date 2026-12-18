@@ -12,6 +12,7 @@ import { modalStore } from '../../../lib/stores/modals.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit, CommitGraphData } from '../../../lib/types';
 import { postFromHost } from '../../../__tests__/host-reply';
+import { UNCOMMITTED_HASH } from '../../../../../src/git/uncommitted';
 
 function makeCommit(hash: string, subject: string, parents: string[] = []): Commit {
   return {
@@ -1659,6 +1660,14 @@ describe('CommitGraph row clicks and double-click checkout (#134)', () => {
     expect(checkedOut()).toBe(true);
   });
 
+  it('Enter on a badge that checks out stops there, so its row is not selected too', async () => {
+    const { badge } = await renderGraph();
+    uiStore.selectedCommitHash = null;
+    await fireEvent.keyDown(badge, { key: 'Enter' });
+    expect(checkedOut()).toBe(true);
+    expect(uiStore.selectedCommitHash).toBeNull();
+  });
+
   it('with ref-badge double-click checkout off, Enter on a badge checks nothing out either', async () => {
     uiStore.dblClickCheckoutRefBadge = false;
     const { badge } = await renderGraph();
@@ -1811,5 +1820,50 @@ describe('CommitGraph keyboard focus', () => {
     expect(document.activeElement).toBe(outside);
     outside.remove();
     uiStore.selectedCommitHash = null;
+  });
+});
+
+describe('CommitGraph Esc during a bisect', () => {
+  afterEach(() => { cleanup(); });
+
+  it('spends the Esc that resets a found bisect, so the app does not also close the panel', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one')]));
+    render(CommitGraph, { bisectActive: true, bisectCulpritHash: 'h1' });
+    await tick();
+    globalThis.__postedMessages = [];
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    window.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toContain('bisectReset');
+  });
+});
+
+describe('CommitGraph jump path', () => {
+  afterEach(() => { cleanup(); uiStore.selectedCommitHash = null; });
+
+  // X and the merge M both have P1 as first parent; M also merges P2.
+  function data(uncommittedSubject: string) {
+    return [
+      makeCommit(UNCOMMITTED_HASH, uncommittedSubject),
+      makeCommit('x0000000', 'x', ['p1000000']),
+      makeCommit('m0000000', 'merge', ['p1000000', 'p2000000']),
+      makeCommit('p2000000', 'p2', ['p1000000']),
+      makeCommit('p1000000', 'p1'),
+    ];
+  }
+
+  it('survives an uncommitted-row update: Ctrl+Up still retraces to where the jump came from', async () => {
+    commitStore.setData(makeGraphData(data('1 file')));
+    render(CommitGraph, {});
+    await tick();
+    uiStore.selectedCommitHash = 'm0000000';
+    await tick();
+    await fireEvent.keyDown(window, { key: 'ArrowDown', ctrlKey: true });
+    expect(uiStore.selectedCommitHash).toBe('p1000000');
+    // Saving a file replaces only the uncommitted row.
+    commitStore.replaceUncommittedRow(makeCommit(UNCOMMITTED_HASH, '2 files'));
+    await tick();
+    await fireEvent.keyDown(window, { key: 'ArrowUp', ctrlKey: true });
+    expect(uiStore.selectedCommitHash).toBe('m0000000');
   });
 });

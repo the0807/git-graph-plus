@@ -251,10 +251,16 @@
   });
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
-  // reference commits that are no longer present.
+  // reference commits that are no longer present. Keyed on the commits
+  // themselves, not the array: saving a file replaces only the uncommitted
+  // row (a new array), which must not end the jump exploration.
+  const commitSetKey = $derived.by(() => {
+    const list = commitStore.commits;
+    const first = list[0]?.hash === UNCOMMITTED_HASH ? 1 : 0;
+    return `${uiStore.activeRepo}\0${list.length - first}\0${list[first]?.hash ?? ''}\0${list.at(-1)?.hash ?? ''}`;
+  });
   $effect(() => {
-    void commitStore.commits;
-    void uiStore.activeRepo;
+    void commitSetKey;
     navPath = [];
   });
 
@@ -543,10 +549,14 @@
     if (!uiStore.dblClickCheckoutRefBadge || !checkoutRefBadge(ref)) handleRowDblClick(commit, false);
   }
 
-  // Enter on a badge is its double-click: with badge checkout off it checks
-  // nothing out and the key reaches the row, which selects the commit.
+  // Enter on a badge is its double-click. A checkout stops the key there; with
+  // badge checkout off (or a badge with nothing to check out) the key reaches
+  // the row, which selects the commit.
   function handleRefBadgeKeydown(e: KeyboardEvent, ref: Ref) {
-    if (e.key === 'Enter' && uiStore.dblClickCheckoutRefBadge) checkoutRefBadge(ref);
+    if (e.key === 'Enter' && uiStore.dblClickCheckoutRefBadge && checkoutRefBadge(ref)) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
   }
 
   // Derive the hovered row from the pointer's Y position over the whole scroll
@@ -893,8 +903,9 @@
     // its dropdowns) is spent: it must not also reset a bisect or leave the
     // multi-selection.
     if (e.defaultPrevented || modalStore.anyOpen || contextMenu) return;
-    if (bisectBadCommit) { bisectBadCommit = null; }
-    else if (bisectCulpritHash) { vscode.postMessage({ type: 'bisectReset' }); }
+    // Spent here too, so the app's Esc doesn't also close the details panel.
+    if (bisectBadCommit) { e.preventDefault(); bisectBadCommit = null; }
+    else if (bisectCulpritHash) { e.preventDefault(); vscode.postMessage({ type: 'bisectReset' }); }
     // 1st Esc closes the open bottom panel; 2nd Esc clears the selection.
     else if (uiStore.multiSelectArmed && uiStore.showBottomPanel) { uiStore.showBottomPanel = false; }
     else if (uiStore.multiSelectArmed) { uiStore.exitMultiSelect(); }

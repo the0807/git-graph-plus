@@ -84,6 +84,16 @@ describe('BranchDrag', () => {
     expect(onDrop).not.toHaveBeenCalled();
   });
 
+  it('ends when the window loses focus, as on a release outside the webview', () => {
+    drag.pointerDown(down(source, 10, 10), 'feature');
+    underCursor = target;
+    pointer('pointermove', 60, 40);
+    window.dispatchEvent(new Event('blur'));
+    expect(drag.source).toBeNull();
+    expect(document.body.classList.contains('branch-dragging')).toBe(false);
+    expect(document.querySelectorAll('.ref-badge')).toHaveLength(2);
+  });
+
   it('ignores a modified or non-primary press', () => {
     drag.pointerDown(down(source, 10, 10, { shiftKey: true }), 'feature');
     drag.pointerDown(down(source, 10, 10, { button: 2 }), 'feature');

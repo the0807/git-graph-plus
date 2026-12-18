@@ -101,9 +101,13 @@ export async function openCompareDiffInEditor(host: EditorHost, file: string, re
   // before being embedded in the diff editor and the content-provider URI.
   const fullPath = host.resolveRepoRelativePath(file, 'openCompareDiff');
   const left = oldSide(host, file, oldPath, 'openCompareDiff');
+  // A multi-selection compares from its oldest commit's parent, written
+  // `<commit>^`: resolved as a commit diff's base, so a root commit's (which
+  // has none) is the empty tree instead of a ref git can't read.
+  const base = ref1.endsWith('^') ? await host.gitService.resolveDiffBaseRef(ref1.slice(0, -1)) : ref1;
   // ref1 = 'working' means compare ref2 against working tree
-  if (ref1 === 'working' || ref2 === 'working') {
-    const commitRef = ref1 === 'working' ? ref2 : ref1;
+  if (base === 'working' || ref2 === 'working') {
+    const commitRef = base === 'working' ? ref2 : base;
     const [commitUri, workingUri, label] = await Promise.all([
       toGitDiffUri(host.gitService, left.fullPath, left.file, commitRef),
       workingTreeDiffUri(host.gitService, fullPath),
@@ -112,9 +116,9 @@ export async function openCompareDiffInEditor(host: EditorHost, file: string, re
     await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, t('diffAgainstWorkingTree', file, label));
   } else {
     const [leftUri, rightUri, label1, label2] = await Promise.all([
-      toGitDiffUri(host.gitService, left.fullPath, left.file, ref1),
+      toGitDiffUri(host.gitService, left.fullPath, left.file, base),
       toGitDiffUri(host.gitService, fullPath, file, ref2),
-      host.abbrev(ref1),
+      host.abbrev(base),
       host.abbrev(ref2),
     ]);
     await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (${label1} ↔ ${label2})`);

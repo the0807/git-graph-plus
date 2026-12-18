@@ -39,6 +39,10 @@ export class BranchDrag {
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', this.end);
     window.addEventListener('keydown', this.onKey, true);
+    // Released outside the webview (over the editor or VS Code's sidebar), the
+    // pointerup never comes here; the window losing focus ends the drag
+    // instead of leaving the ghost and the edge auto-scroll running.
+    window.addEventListener('blur', this.end);
   };
 
   /** Resolve the drop target from the point under the cursor. Also call it
@@ -56,6 +60,7 @@ export class BranchDrag {
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.end);
     window.removeEventListener('keydown', this.onKey, true);
+    window.removeEventListener('blur', this.end);
     if (this.autoScrollRaf !== null) cancelAnimationFrame(this.autoScrollRaf);
     this.autoScrollRaf = null;
     this.ghost?.remove();
