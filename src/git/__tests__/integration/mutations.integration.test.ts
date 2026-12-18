@@ -466,6 +466,17 @@ describe('GitService integration — state mutations', () => {
     });
   });
 
+  describe('a file whose name starts with -', () => {
+    it('can be diffed in its commit and staged', async () => {
+      const tip = commit(repo.path, 'adds -config.yml', { '-config.yml': 'a: 1\n' });
+      const diffs = await svc.showCommitDiff(tip, '-config.yml');
+      expect(diffs.map(d => d.file)).toEqual(['-config.yml']);
+      writeFileSync(join(repo.path, '-config.yml'), 'a: 2\n');
+      await svc.stageFile('-config.yml');
+      expect(runGit(repo.path, ['diff', '--cached', '--name-only']).trim()).toBe('-config.yml');
+    });
+  });
+
   describe('a file named like the ref', () => {
     // Without `--` git refuses such a ref as "ambiguous argument".
     it('reset, checkout, the rebase list and the pinned log still read it as a ref', async () => {

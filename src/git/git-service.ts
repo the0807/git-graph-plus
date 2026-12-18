@@ -238,10 +238,14 @@ export class GitService {
     assertPlainArg(ref, 'ref', context, reason => new GitError(reason, null, []));
   }
 
-  /** Reject paths that escape the repo (absolute, parent traversal) or that git
-   * could misinterpret as a flag. Paired with `--` in the actual command. */
+  /** Reject a repo file path that escapes the repo (absolute, parent
+   * traversal). A leading `-` is allowed: every caller passes the path after
+   * `--`, as `:(literal)`, or inside `ref:path`, so git can't read it as an
+   * option, and `-config.yml` is an ordinary file to diff, stage or restore. */
   private assertSafePath(filePath: string, context: string): void {
-    this.assertSafeArgPath(filePath, context);
+    if (typeof filePath !== 'string' || filePath.length === 0) {
+      throw new GitError(`Invalid path for ${context}`, null, []);
+    }
     // Reject absolute paths (POSIX `/...` and Windows `C:\...` / `C:/...`) and
     // any `..` traversal so a path can't escape the repo root.
     if (filePath.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(filePath) || filePath.split(/[\\/]/).includes('..')) {

@@ -178,7 +178,7 @@ describe('GitService.openExternalDiff', () => {
   it('rejects unsafe refs and paths before spawning', async () => {
     await expect(service.openExternalDiff('--upload-pack=evil', 'file.bin')).rejects.toThrow();
     await expect(service.openExternalDiff('abc123', '../escape.bin')).rejects.toThrow();
-    await expect(service.openExternalDiff('abc123', '-f')).rejects.toThrow();
+    await expect(service.openExternalDiff('abc123', '')).rejects.toThrow();
     expect(spawnMock).not.toHaveBeenCalled();
   });
 });

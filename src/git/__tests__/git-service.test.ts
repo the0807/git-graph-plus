@@ -748,11 +748,17 @@ describe('GitService', () => {
       expect(calls[0]).toContain('--ff-only');
     });
 
-    it('merge passes --squash then commits via separate exec', async () => {
-      await service.merge('feature', { squash: true });
-      // First call: merge --squash; second call: commit --no-edit
+    it('merge passes --squash, checks something is staged, then commits via separate exec', async () => {
+      mockExec(service, async (args) => {
+        calls.push(args);
+        // `diff --cached --quiet` exits 1 when the squash staged changes.
+        if (args[0] === 'diff') throw new GitError('', 1, args);
+        return '';
+      });
+      await expect(service.merge('feature', { squash: true })).resolves.toBe('merged');
       expect(calls[0]).toContain('--squash');
-      expect(calls[1]).toEqual(['commit', '--no-edit']);
+      expect(calls[1]).toEqual(['diff', '--cached', '--quiet']);
+      expect(calls[2]).toEqual(['commit', '--no-edit']);
     });
 
     it('commitFixup runs commit --fixup <hash>', async () => {
@@ -1271,8 +1277,11 @@ describe('GitService', () => {
       expect(calls[0]).toEqual(['add', '--', ':(literal)src/foo.ts']);
     });
 
-    it('rejects path starting with -', async () => {
-      await expect(service.stageFile('-A')).rejects.toThrow("must not start with '-'");
+    it('stages a file whose name starts with - after -- and as a literal path', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      await service.stageFile('-A');
+      expect(calls[0]).toEqual(['add', '--', ':(literal)-A']);
     });
 
     it('rejects absolute path', async () => {
