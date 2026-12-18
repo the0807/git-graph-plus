@@ -96,6 +96,16 @@ interface BodyLine {
  *  the canonical form rather than echoing the (whitespace-identical) original. */
 const NO_NEWLINE_MARKER = '\\ No newline at end of file';
 
+/** The `from` file line (`+++ b/x`, or git's quoted `+++ "b/x\ty"`) rewritten
+ *  as the `to` line for the same path, keeping the quoting. */
+function otherSide(header: string[], from: string, fromPrefix: string, to: string, toPrefix: string): string | null {
+  for (const l of header) {
+    if (l.startsWith(from + fromPrefix)) return to + toPrefix + l.slice((from + fromPrefix).length);
+    if (l.startsWith(from + '"' + fromPrefix)) return to + '"' + toPrefix + l.slice((from + '"' + fromPrefix).length);
+  }
+  return null;
+}
+
 /**
  * A whole-file add/delete diff carries a `new file mode`/`deleted file mode`
  * line and a `/dev/null` side. That header reverses cleanly only while one side
@@ -125,11 +135,9 @@ function normalizeWholeFileHeader(header: string[], oldCount: number, newCount: 
     const modeMatch = line.match(/^(?:new|deleted) file mode (\d+)$/);
     if (modeMatch) { mode = modeMatch[1]; continue; }
     if (rewriteOld && line === '--- /dev/null') {
-      const plus = header.find((l) => l.startsWith('+++ b/'));
-      out.push(plus ? '--- a/' + plus.slice('+++ b/'.length) : line);
+      out.push(otherSide(header, '+++ ', 'b/', '--- ', 'a/') ?? line);
     } else if (rewriteNew && line === '+++ /dev/null') {
-      const minus = header.find((l) => l.startsWith('--- a/'));
-      out.push(minus ? '+++ b/' + minus.slice('--- a/'.length) : line);
+      out.push(otherSide(header, '--- ', 'a/', '+++ ', 'b/') ?? line);
     } else {
       out.push(line);
     }

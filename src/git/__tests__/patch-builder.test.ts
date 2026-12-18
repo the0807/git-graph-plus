@@ -249,6 +249,20 @@ index 83db48f..0000000
     );
   });
 
+  it('keeps git quoting when rewriting the whole-file-add header of a quoted path', () => {
+    const quoted = ADDED.replace('diff --git a/new.txt b/new.txt', 'diff --git "a/n\\tw.txt" "b/n\\tw.txt"')
+      .replace('+++ b/new.txt', '+++ "b/n\\tw.txt"');
+    const hunk = parseDiff(quoted)[0].hunks[0];
+    const idx = hunk.lines.findIndex((l) => l.type === 'add' && l.content === 'line2');
+    const patch = buildReversePatch(quoted, 0, [idx]);
+    expect(patch.split('\n').slice(0, 4)).toEqual([
+      'diff --git "a/n\\tw.txt" "b/n\\tw.txt"',
+      'index 0000000..83db48f 100644',
+      '--- "a/n\\tw.txt"',
+      '+++ "b/n\\tw.txt"',
+    ]);
+  });
+
   it('keeps the whole-file-delete header for both whole and partial reverses', () => {
     // Deletions never land on the new side, so it stays empty and the
     // `deleted file mode` + `/dev/null` header keeps reverse-applying to a create.
