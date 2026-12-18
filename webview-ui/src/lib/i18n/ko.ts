@@ -341,8 +341,8 @@ export const ko: Record<I18nKey, string> = {
   // Checkout and Fast-forward modal
   'fastForward.title': 'Checkout 후 Fast-forward',
   'fastForward.titleNoCheckout': 'Fast-forward',
-  'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward 합니다.',
-  'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward 합니다.',
+  'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward합니다.',
+  'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward합니다.',
   'fastForward.noCheckout': 'Checkout 없이 fast-forward',
 
   // Checkout branch modal (pull after checkout)

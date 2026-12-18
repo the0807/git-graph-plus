@@ -74,7 +74,7 @@
   "config.branchBadgeBarThickness": "Thickness of the colored accent bar on the left of branch badges in the graph",
   "config.branchBadgeBarThickness.enum.thin": "Thin colored bar (4px)",
   "config.branchBadgeBarThickness.enum.medium": "Medium colored bar (6px)",
-  "config.branchBadgeBarThickness.enum.thick": "Thick colored bar (8px) — easier to tell branches apart, helpful for color vision deficiency",
+  "config.branchBadgeBarThickness.enum.thick": "Thick colored bar (8px) - easier to tell branches apart, helpful for color vision deficiency",
   "config.avatars": "Author/committer avatars in the graph, hover cards, commit details, and stats view.",
   "config.avatars.enum.online": "Fetch each author's Gravatar (or GitHub avatar for GitHub noreply emails) and cache it locally; authors without one get the generated avatar",
   "config.avatars.enum.local": "Generate a pixel avatar from each email locally; nothing is sent over the network",
