@@ -11,7 +11,7 @@ import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit, CommitGraphData } from '../../../lib/types';
-import { postFromHost, settle } from '../../../__tests__/host-reply';
+import { postFromHost, settle, answerDirty } from '../../../__tests__/host-reply';
 import { UNCOMMITTED_HASH } from '../../../../../src/git/uncommitted';
 
 function makeCommit(hash: string, subject: string, parents: string[] = []): Commit {
@@ -1043,17 +1043,6 @@ describe('Checkout Commit context menu (#75)', () => {
     expect(item).toBeTruthy();
     globalThis.__postedMessages = [];
     await fireEvent.click(item!);
-    await tick();
-  }
-
-  async function answerDirty(dirty: boolean) {
-    const req = globalThis.__postedMessages
-      .map(m => m.data as { type?: string; payload?: { requestId?: string } })
-      .filter(m => m.type === 'checkDirty');
-    for (const r of req) {
-      postFromHost('dirtyState', { requestId: r.payload!.requestId, dirty });
-    }
-    await tick();
     await tick();
   }
 

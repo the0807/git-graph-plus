@@ -1,3 +1,13 @@
+<script lang="ts" module>
+  // Cap how many diff lines we render to the DOM at once. A very large diff
+  // (lockfiles, generated files, mass deletions) would otherwise create tens of
+  // thousands of nodes on open and freeze the panel. Past the cap we render the
+  // first N lines and offer a "show full diff" button — same opt-in philosophy
+  // as MAX_HIGHLIGHT_LINES. Side-by-side roughly doubles the node count, so the
+  // cap is deliberately below the highlight cap.
+  export const MAX_RENDER_LINES = 3000;
+</script>
+
 <script lang="ts">
   import { changedLineIndices, hunkLineRange, rangeSet, selectedLinesText } from '../../lib/diff-hunk-lines';
   import { pairSideBySide, sideSegments } from '../../lib/utils/sideBySide';
@@ -204,13 +214,6 @@
     }
   }
 
-  // Cap how many diff lines we render to the DOM at once. A very large diff
-  // (lockfiles, generated files, mass deletions) would otherwise create tens of
-  // thousands of nodes on open and freeze the panel. Past the cap we render the
-  // first N lines and offer a "show full diff" button — same opt-in philosophy
-  // as MAX_HIGHLIGHT_LINES. Side-by-side roughly doubles the node count, so the
-  // cap is deliberately below the highlight cap.
-  const MAX_RENDER_LINES = 3000;
   let showFullDiff = $state(false);
 
   // Reset the toggle whenever the diff prop changes, so opening a new large

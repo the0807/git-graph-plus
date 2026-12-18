@@ -12,6 +12,7 @@ import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
 import { waitUntil } from './wait-until';
 import type { Commit } from '../lib/types';
+import { makeCommit } from './commit-fixture';
 
 
 // setup.ts resets every store to its defaults; App's tests start with
@@ -664,12 +665,7 @@ describe('App — view mode rendering', () => {
 });
 
 describe('App — reflog Show in Graph', () => {
-  function commitRow(hash: string) {
-    return {
-      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [], refs: [],
-      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
-    };
-  }
+  const commitRow = (hash: string) => makeCommit(hash);
 
   function deliverReflog(hash: string) {
     replyToLatest('getReflog', 'reflogData', {
@@ -883,7 +879,7 @@ describe('App — fullRefresh and tagDetails', () => {
     // Now open the FlowFinish modal — it should render (depends on flowConfig)
     modalStore.openFlowFinish('feature', 'feature/x');
     await waitFor(() => {
-      expect(document.body.textContent ?? '').toMatch(/feature\/x|finish/i);
+      expect(document.querySelector('.modal')?.textContent ?? '').toContain('feature/x');
     });
   });
 });
@@ -1057,10 +1053,7 @@ describe('App — modal callback payloads', () => {
   });
 
   it('squash modal posts the interactive rebase with its base and squash count', async () => {
-    const mk = (hash: string, subject: string, parents: string[]) => ({
-      hash, abbreviatedHash: hash, subject, body: '', parents, refs: [],
-      author: { name: 'A', email: 'a@x', date: '' }, committer: { name: 'A', email: 'a@x', date: '' },
-    });
+    const mk = (hash: string, subject: string, parents: string[]) => makeCommit(hash, { subject, parents });
     const chain = [mk('a', 'first', ['r']), mk('b', 'second', ['a'])];
     render(App);
     modalStore.openSquash(chain, false);
@@ -1863,12 +1856,7 @@ describe('App — visibility-driven conflict refresh', () => {
 });
 
 describe('App — search result highlighting', () => {
-  function commitRow(hash: string, subject: string) {
-    return {
-      hash, abbreviatedHash: hash.slice(0, 7), subject, body: '', parents: [], refs: [],
-      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
-    };
-  }
+  const commitRow = (hash: string, subject: string) => makeCommit(hash, { subject });
 
   it('highlights matched rows and navigates to the first match on search', async () => {
     const { container } = render(App);
@@ -1909,12 +1897,7 @@ describe('App — search result highlighting', () => {
 });
 
 describe('App — revealCommit from the extension (sidebar stash click)', () => {
-  function row(hash: string) {
-    return {
-      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [], refs: [],
-      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
-    };
-  }
+  const row = (hash: string) => makeCommit(hash);
 
   it('selects a loaded commit, switches to the graph, and requests the Changes tab', async () => {
     render(App);
@@ -2012,13 +1995,7 @@ describe('App — setTreeSettings', () => {
 
 // A rebase or reset asks the refresh to reveal HEAD (revealHead on fullRefresh).
 describe('App — following HEAD after a rebase or reset', () => {
-  function row(hash: string, head = false) {
-    return {
-      hash, abbreviatedHash: hash.slice(0, 7), subject: 's', body: '', parents: [],
-      refs: head ? [{ type: 'head' as const, name: 'main' }] : [],
-      author: { name: '', email: '', date: '' }, committer: { name: '', email: '', date: '' },
-    };
-  }
+  const row = (hash: string, head = false) => makeCommit(hash, { refs: head ? [{ type: 'head', name: 'main' }] : [] });
   const branchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } };
   function refresh(commits: Commit[], revealHead?: boolean) {
     postFromHost('fullRefresh', {

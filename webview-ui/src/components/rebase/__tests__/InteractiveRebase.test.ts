@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
+import { replyToLatest, settle, postFromHost, answerDirty } from '../../../__tests__/host-reply';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import type { Commit } from '../../../lib/types';
@@ -28,18 +27,6 @@ async function deliverCommits(commits: Commit[]) {
 
 /** Answers every pending `checkDirty` request (the editor checks on mount,
  *  on each `logData`, and on Start). */
-async function answerDirty(dirty: boolean) {
-  const reqs = globalThis.__postedMessages
-    .map(m => m.data as { type?: string; payload?: { requestId?: string } })
-    .filter(m => m.type === 'checkDirty');
-  for (const r of reqs) {
-    postFromHost('dirtyState', { requestId: r.payload!.requestId, dirty });
-  }
-  // Let the replies travel through requestDirtyState's promise chain.
-  await settle();
-  await tick();
-}
-
 function rebaseRequest() {
   return globalThis.__postedMessages.find(
     (m) => (m.data as { type?: string }).type === 'interactiveRebase'

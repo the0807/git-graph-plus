@@ -2,6 +2,7 @@
 // test payload can't miss a field the webview relies on (a branchData without
 // its head once threw in the Toolbar after the tests had passed).
 import type { ExtensionMessage, WebviewMessage } from '../lib/vscode-api';
+import { tick } from 'svelte';
 
 type HostType = ExtensionMessage['type'];
 
@@ -39,3 +40,13 @@ export function replyToLatest<T extends HostType>(requestType: WebviewMessage['t
 
 /** Let a reply travel through the request's promise into component state. */
 export const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+/** Answer every dirty-tree check posted so far, and let the answers land. */
+export async function answerDirty(dirty: boolean): Promise<void> {
+  const requests = globalThis.__postedMessages
+    .map(m => m.data as Posted)
+    .filter(m => m.type === 'checkDirty');
+  for (const r of requests) postFromHost('dirtyState', { requestId: r.payload?.requestId, dirty });
+  await settle();
+  await tick();
+}

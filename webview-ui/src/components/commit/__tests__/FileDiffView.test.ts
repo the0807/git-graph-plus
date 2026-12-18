@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
-import FileDiffView from '../FileDiffView.svelte';
+import FileDiffView, { MAX_RENDER_LINES } from '../FileDiffView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
@@ -41,7 +41,7 @@ function sampleDiff(): DiffData {
   };
 }
 
-// A diff whose single hunk exceeds MAX_RENDER_LINES (3000), so it renders
+// A diff whose single hunk exceeds MAX_RENDER_LINES, so it renders
 // truncated. Reversing must be disabled for the partially-shown hunk to avoid
 // silently undoing the unseen tail.
 function hugeDiff(): DiffData {
@@ -659,7 +659,6 @@ describe('FileDiffView diff mode', () => {
 });
 
 describe('FileDiffView large diff render cap', () => {
-  const MAX_RENDER_LINES = 3000;
 
   function bigDiff(lineCount: number): DiffData {
     const lines = Array.from({ length: lineCount }, (_, i) => ({

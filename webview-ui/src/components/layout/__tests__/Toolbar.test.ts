@@ -463,7 +463,7 @@ describe('Toolbar — flow dropdown', () => {
     postFromHost('flowBranches', { features: [], releases: [], hotfixes: [] });
     await waitFor(() => {
       const text = container.querySelector('.flow-dropdown')?.textContent ?? '';
-      expect(text.toLowerCase()).toMatch(/feature|release|hotfix/);
+      for (const kind of ['feature', 'release', 'hotfix']) expect(text.toLowerCase()).toContain(kind);
     });
   });
 
