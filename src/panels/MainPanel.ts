@@ -80,6 +80,9 @@ export class MainPanel {
   /** Layout of the unfiltered rawLog, reused when every view filter is off. */
   private fullGraphCache: LayoutCache | null = null;
   private repoGeneration = 0;
+  /** Changes on every repo switch: a read that started under another value
+   *  is the old repo's and must not show. */
+  get repoToken(): number { return this.repoGeneration; }
   /** One stale-response guard per kind of request (see SequenceGuard).
    *  Selecting a commit (its file list) and selecting a file (that file's
    *  diff) are separate axes, so a file request must not invalidate a pending

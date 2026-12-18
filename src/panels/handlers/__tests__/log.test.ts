@@ -25,4 +25,20 @@ describe('log handlers', () => {
     expect(h.posted.filter(m => m.type === 'logData')).toEqual([]);
     expect(h.git.logPinnedCommit).toBeUndefined();
   });
+
+  it('getBranches drops refs a repo switch made stale but still shows a queued modal and reveal', async () => {
+    const ctx = h.ctxMocks as unknown as Record<string, unknown>;
+    ctx.repoToken = 1;
+    ctx.readBisectState = vi.fn(async () => null);
+    ctx.processPendingModal = vi.fn();
+    ctx.processPendingReveal = vi.fn();
+    // The switch lands while the refs are read.
+    ctx.fetchBranchData = vi.fn(async () => { ctx.repoToken = 2; return { branches: [] }; });
+
+    await send({ type: 'getBranches' });
+
+    expect(h.posted.filter(m => m.type === 'branchData' || m.type === 'bisectState')).toEqual([]);
+    expect(ctx.processPendingModal).toHaveBeenCalled();
+    expect(ctx.processPendingReveal).toHaveBeenCalled();
+  });
 });

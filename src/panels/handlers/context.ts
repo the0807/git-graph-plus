@@ -28,6 +28,7 @@ export type PanelContext = Pick<MainPanel,
   | 'postGrammar'
   | 'postInitialSettings'
   | 'postLfsData'
+  | 'repoToken'
   | 'postOperationComplete'
   | 'postShowModal'
   | 'processPendingModal'

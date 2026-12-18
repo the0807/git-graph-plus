@@ -106,15 +106,18 @@ export const logHandlers = {
   getBranches: async (ctx) => {
     // Follow the repository's own bisect state so a bisect started or
     // reset in a terminal shows/clears the banner like a UI-driven one.
-    const repoPath = ctx.repoPath;
+    const repoToken = ctx.repoToken;
     const [branchData, bisect] = await Promise.all([
       ctx.fetchBranchData(),
       ctx.readBisectState(),
     ]);
-    // A repo switch during the read already posted the new repo's refs.
-    if (ctx.repoPath !== repoPath) return;
-    ctx.post({ type: 'branchData', payload: branchData });
-    ctx.post({ type: 'bisectState', payload: { state: bisect } });
+    // A repo switch during the read already posted the new repo's refs. A
+    // queued modal or reveal still shows: the webview asks for branches only
+    // when it mounts, so this is its one chance.
+    if (ctx.repoToken === repoToken) {
+      ctx.post({ type: 'branchData', payload: branchData });
+      ctx.post({ type: 'bisectState', payload: { state: bisect } });
+    }
     ctx.processPendingModal();
     ctx.processPendingReveal();
   },
