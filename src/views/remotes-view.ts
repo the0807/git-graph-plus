@@ -33,9 +33,8 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
         // A repo switch while reading: these are the old repo's branches.
         if (git !== this.gitService) return [];
         // b.remote is resolved against the configured remotes, so `a/b/x` on
-        // remote `a/b` is not also listed under a remote named `a`. The
-        // symbolic `<remote>/HEAD` shows up named just `<remote>`; skip it.
-        const remoteBranches = branches.filter(b => b.remote === remoteName && b.name !== remoteName);
+        // remote `a/b` is not also listed under a remote named `a`.
+        const remoteBranches = branches.filter(b => b.remote === remoteName);
         const items = buildRemoteBranchTree(remoteBranches);
         this.branchCache.set(remoteName, items);
         return items;

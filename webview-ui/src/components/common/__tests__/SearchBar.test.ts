@@ -334,16 +334,15 @@ describe('SearchBar — branch filter', () => {
     { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
     { name: 'feature/login', current: false, ahead: 0, behind: 0, hash: 'h' },
     { name: 'origin/main', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
-    { name: 'origin/HEAD', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
   ];
 
-  it('lists local and remote branches grouped, skipping origin/HEAD', async () => {
+  it('lists local and remote branches grouped', async () => {
     const { container } = render(SearchBar, { ...baseProps, branches, remotes: ['origin'] });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
     const items = Array.from(container.querySelectorAll('.dd-item')).map(el => el.textContent?.trim());
     expect(items.some(t => t?.includes('main'))).toBe(true);
     expect(items.some(t => t?.includes('feature/login'))).toBe(true);
-    expect(items.some(t => t === 'origin/HEAD')).toBe(false);
+    expect(items.some(t => t?.includes('origin/main'))).toBe(true);
   });
 
   it('clicking a branch fires onBranchFilterChange', async () => {

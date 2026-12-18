@@ -25,8 +25,8 @@
   const remoteBranchesForRemote = $derived(
     branchStore.remoteBranches
       // b.remote, not a name prefix: `a/b/x` on remote `a/b` is not a branch
-      // `b/x` of a remote `a`. The symbolic <remote>/HEAD is named just <remote>.
-      .filter(b => b.remote === selectedRemote && b.name !== selectedRemote)
+      // `b/x` of a remote `a`.
+      .filter(b => b.remote === selectedRemote)
       .map(b => b.name.substring(selectedRemote.length + 1))
   );
 

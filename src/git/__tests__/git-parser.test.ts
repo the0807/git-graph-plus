@@ -1061,8 +1061,8 @@ describe('parseBranches remote resolution', () => {
     expect(parseBranches(raw, ['origin', 'team/fork'])[0].remote).toBe('team/fork');
   });
 
-  it("names the symbolic <remote>/HEAD just '<remote>', as git does, and attributes it to its remote", () => {
-    const raw = ' refs/remotes/origin/HEAD\x00abc1234\x00\x00';
-    expect(parseBranches(raw, ['origin'])[0]).toMatchObject({ name: 'origin', remote: 'origin' });
+  it('leaves out the symbolic <remote>/HEAD, which is not a branch', () => {
+    const raw = ' refs/remotes/origin/HEAD\x00abc1234\x00\x00\n refs/remotes/origin/main\x00abc1234\x00\x00';
+    expect(parseBranches(raw, ['origin']).map(b => b.name)).toEqual(['origin/main']);
   });
 });

@@ -79,7 +79,7 @@
     const groups = new Map<string, BranchInfo[]>();
     for (const b of branches) {
       const remote = b.remote;
-      if (!remote || b.name === `${remote}/HEAD` || b.name === remote) continue;
+      if (!remote) continue;
       if (remoteFilter.length === 0 || remoteFilter.includes(remote)) {
         const group = groups.get(remote);
         if (group) group.push(b);
