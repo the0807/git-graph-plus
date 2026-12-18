@@ -1,14 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import RebaseBranchModal from '../RebaseBranchModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 import { postFromHost } from '../../../__tests__/host-reply';
 
 beforeEach(() => { i18n.setLocale('en'); });
-afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
 
 describe('RebaseBranchModal', () => {
   it('on mount, posts predictConflicts with mode=rebase and ours=HEAD (the checked-out branch, detached or not), theirs=onto', () => {

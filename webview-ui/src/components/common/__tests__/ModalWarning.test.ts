@@ -1,8 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/svelte';
+import { describe, it, expect } from 'vitest';
+import { render } from '@testing-library/svelte';
 import ModalWarning from '../ModalWarning.svelte';
 
-afterEach(() => cleanup());
 
 describe('ModalWarning', () => {
   it('renders markup from html, as an alert with a warning icon', () => {

@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import Toolbar from '../Toolbar.svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
@@ -48,7 +48,6 @@ beforeEach(() => {
   render(ModalHost, { flowConfig: null });
 });
 
-afterEach(() => cleanup());
 
 describe('Toolbar — view tabs', () => {
   it('renders the three view-mode tabs and graph is active by default', () => {

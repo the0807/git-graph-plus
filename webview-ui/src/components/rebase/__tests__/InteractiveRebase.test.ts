@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import InteractiveRebase from '../InteractiveRebase.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
@@ -60,7 +60,6 @@ beforeEach(() => {
 
 // Unmount between tests so a prior modal's window 'message' listener doesn't
 // also handle the next test's deliverCommits (which corrupts shared state).
-afterEach(() => cleanup());
 
 describe('InteractiveRebase — initial flow', () => {
   it('requests rebase commits on mount with the base', () => {

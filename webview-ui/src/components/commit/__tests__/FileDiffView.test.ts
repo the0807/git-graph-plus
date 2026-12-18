@@ -70,7 +70,6 @@ function rightClick(el: Element): MouseEvent {
 
 beforeEach(() => i18n.setLocale('en'));
 afterEach(() => {
-  cleanup();
   vi.restoreAllMocks();
 });
 
@@ -616,7 +615,7 @@ describe('FileDiffView inner changes', () => {
 // Toggling the mode writes the shared uiPrefs store: start each test inline.
 describe('FileDiffView diff mode', () => {
   beforeEach(() => { uiPrefs.reset(); });
-  afterEach(() => { uiPrefs.reset(); cleanup(); });
+  
 
   const modified = (): DiffData => ({
     file: 'a.ts', isBinary: false, isImage: false,
@@ -660,7 +659,6 @@ describe('FileDiffView diff mode', () => {
 });
 
 describe('FileDiffView large diff render cap', () => {
-  afterEach(() => { cleanup(); });
   const MAX_RENDER_LINES = 3000;
 
   function bigDiff(lineCount: number): DiffData {

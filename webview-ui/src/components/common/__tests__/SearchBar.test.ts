@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/svelte';
+import { render, fireEvent } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
@@ -506,8 +506,6 @@ describe('SearchBar — simplify toggle in a pinned view (#95)', () => {
 describe('SearchBar — haystacks', () => {
   it('builds none while nobody searches, however often the commit list changes', () => {
     const build = vi.mocked(commitSearch.buildSearchHaystacks);
-    // Earlier tests' search bars, still searching, would build their own.
-    cleanup();
     render(SearchBar, baseProps);
     build.mockClear();
     setCommits([commit({ hash: 'h1' })]);

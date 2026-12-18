@@ -1,10 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/svelte';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render } from '@testing-library/svelte';
 import StagedStatus from '../StagedStatus.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 
 beforeEach(() => i18n.setLocale('en'));
-afterEach(() => cleanup());
 
 function status(container: HTMLElement): HTMLElement {
   return container.querySelector<HTMLElement>('.modal-status')!;

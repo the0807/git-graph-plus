@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { CONFLICT_PREDICTION_TIMEOUT_MS } from '../../../lib/utils/conflict-prediction';
 import CherryPickModal from '../CherryPickModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 import { postFromHost } from '../../../__tests__/host-reply';
 
 const ONE = [{ hash: 'abc1234def', abbreviatedHash: 'abc1234', subject: 'Fix login redirect' }];
@@ -15,7 +14,6 @@ const TWO = [
 ];
 
 beforeEach(() => { i18n.setLocale('en'); });
-afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
 
 describe('CherryPickModal', () => {
   it('on mount, asks for a sequential cherry-pick conflict prediction', () => {

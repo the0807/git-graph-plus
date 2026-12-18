@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -70,10 +70,6 @@ beforeEach(() => {
   uiStore.comparing = false;
   uiStore.showBottomPanel = true;
   uiStore.commitFileSelected = false;
-});
-
-afterEach(() => {
-  cleanup();
 });
 
 describe('CommitDetails — request flow', () => {

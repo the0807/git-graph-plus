@@ -96,7 +96,6 @@ beforeEach(() => {
   render(ModalHost, { flowConfig: null });
 });
 
-afterEach(() => cleanup());
 
 // A real double-click: the browser sends two clicks (detail 1, then 2) before
 // the dblclick event.
@@ -1833,7 +1832,6 @@ describe('CommitGraph keyboard focus', () => {
 });
 
 describe('CommitGraph Esc during a bisect', () => {
-  afterEach(() => { cleanup(); });
 
   it('spends the Esc that resets a found bisect, so the app does not also close the panel', async () => {
     commitStore.setData(makeGraphData([makeCommit('h1', 'one')]));

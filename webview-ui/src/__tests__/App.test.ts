@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { replyToLatest, postFromHost } from './host-reply';
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { tick } from 'svelte';
 import { i18n, t } from '../lib/i18n/index.svelte';
@@ -24,14 +24,6 @@ beforeEach(() => {
   i18n.setLocale('en');
   resetStores();
   globalThis.__postedMessages = [];
-});
-
-// App's onMount registers window-level listeners (message, keydown, etc.)
-// that only get torn down on component unmount. Without explicit cleanup,
-// leftover listeners from previous tests fire on dispatched messages and
-// mutate state for the current test. cleanup() removes all mounted trees.
-afterEach(() => {
-  cleanup();
 });
 
 describe('App — initial requests', () => {

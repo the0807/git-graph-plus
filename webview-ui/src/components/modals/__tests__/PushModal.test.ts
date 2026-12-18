@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import PushModal from '../PushModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 
 const baseProps = {
   branchName: 'main',
@@ -32,14 +31,10 @@ describe('PushModal — push up to a commit', () => {
 
   it('never asks for -u or all tags, even when the saved defaults do', async () => {
     defaultsStore.current.push = { force: 'none', setUpstream: true, allTags: true };
-    try {
-      const onPush = vi.fn();
-      const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit, onPush });
-      await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-      expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ setUpstream: false, allTags: false }));
-    } finally {
-      defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS);
-    }
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit, onPush });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ setUpstream: false, allTags: false }));
   });
 });
 
@@ -160,10 +155,6 @@ describe('PushModal — force mode XOR', () => {
 });
 
 describe('PushModal — initializes from defaultsStore', () => {
-  afterEach(() => {
-    defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS);
-  });
-
   it('force-with-lease checkbox is checked when store sets force=with-lease', () => {
     defaultsStore.current.push = { force: 'with-lease', setUpstream: true, allTags: false };
     const { container } = render(PushModal, { ...baseProps });

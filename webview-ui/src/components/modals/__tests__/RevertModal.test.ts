@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import RevertModal from '../RevertModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import { DEFAULT_MODAL_DEFAULTS } from '../../../lib/defaults-shape';
 import { postFromHost } from '../../../__tests__/host-reply';
 
 const baseProps = {
@@ -16,7 +15,6 @@ const baseProps = {
 beforeEach(() => {
   i18n.setLocale('en');
 });
-afterEach(() => { defaultsStore.current = structuredClone(DEFAULT_MODAL_DEFAULTS); });
 
 describe('RevertModal — payload', () => {
   it('default click sends noCommit=false, pushAfter=false', async () => {

@@ -39,10 +39,7 @@ beforeEach(() => {
   render(ModalHost, { flowConfig: null });
 });
 
-import { afterEach as _afterEach } from 'vitest';
-import { cleanup as _cleanup } from '@testing-library/svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
-_afterEach(() => { _cleanup(); });
 
 describe('Reflog — action colours', () => {
   it('takes each action\'s colour from the theme, not a fixed hex', async () => {

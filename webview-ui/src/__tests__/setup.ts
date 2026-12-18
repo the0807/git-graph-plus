@@ -56,7 +56,8 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'func
 // helper survives the cross-file boundary vitest puts between tests.
 // The stores are module singletons shared by every test in a file, so each
 // test starts from their defaults instead of resetting fields by hand.
-import { beforeEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
+import { cleanup } from '@testing-library/svelte';
 import { uiPrefs } from '../lib/stores/uiPrefs.svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
@@ -76,5 +77,11 @@ beforeEach(() => {
   fileIconStore.set(null, 'dark');
   dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });
 });
+
+// testing-library unmounts what a test rendered only by itself when vitest
+// runs with `globals`, which this project doesn't. Without this, every
+// component a file renders stays mounted, keeps its listeners and effects,
+// and answers to the next tests' messages and keys.
+afterEach(() => { cleanup(); });
 
 export {};
