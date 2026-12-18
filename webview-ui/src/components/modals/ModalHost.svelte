@@ -523,13 +523,14 @@
 {#if modalStore.checkoutCommit.show}
   {@const m = modalStore.checkoutCommit}
   {@const commitForHash = commitStore.getCommit(m.hash)}
-  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'branch' || r.type === 'head').map(r => r.name) : []}
+  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'branch' || (r.type === 'head' && r.name !== 'HEAD')).map(r => r.name) : []}
   {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter((r): r is RemoteBranchRef => r.type === 'remote-branch' && !isRemoteHead(r)).map(r => ({ remote: r.remote, name: r.name })) : []}
   <CheckoutCommitModal
     hash={m.hash}
     {linkedBranches}
     {linkedRemoteBranches}
     currentBranch={branchStore.currentBranch?.name}
+    preferredBranch={m.preferred}
     onCheckout={(ref, dirty) => {
       const remote = linkedRemoteBranches.find(rb => remoteBranchName(rb) === ref);
       // The commit itself: the modal already asked about local changes.

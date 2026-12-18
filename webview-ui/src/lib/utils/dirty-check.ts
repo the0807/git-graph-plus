@@ -13,14 +13,16 @@ export function requestDirtyState(): Promise<boolean> {
 }
 
 /**
- * Asks once whether the working tree is dirty and reports a dirty tree to
- * `onDirty`, for a modal that shows its local-changes options only then.
- * Returns the function that stops waiting (call it when the modal closes).
+ * Asks once whether the working tree is dirty and reports the answer to
+ * `onAnswer`, for a modal that shows its local-changes options only on a
+ * dirty tree and confirms only once it knows. Returns the function that stops
+ * waiting (call it when the modal closes).
  */
-export function watchDirtyState(onDirty: () => void): () => void {
+export function watchDirtyState(onAnswer: (dirty: boolean) => void): () => void {
   const req = requestFromHost('dirtyState', requestId => ({ type: 'checkDirty', payload: { requestId } }), REQUEST_TIMEOUT_MS);
-  req.promise.then(p => { if (p.dirty) onDirty(); }, () => {
-    // No reply: the options stay hidden, as for a clean tree.
+  req.promise.then(p => onAnswer(Boolean(p.dirty)), () => {
+    // No reply: never answered, so the modal can't confirm, as the checkout
+    // flows do nothing rather than check out blind.
   });
   return req.cancel;
 }

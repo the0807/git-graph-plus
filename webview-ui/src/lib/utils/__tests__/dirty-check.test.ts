@@ -97,21 +97,21 @@ describe('watchDirtyState', () => {
     vi.useRealTimers();
   });
 
-  it('reports a dirty tree', async () => {
-    const onDirty = vi.fn();
-    watchDirtyState(onDirty);
+  it('reports a dirty or a clean tree', async () => {
+    const onAnswer = vi.fn();
+    watchDirtyState(onAnswer);
     reply(lastRequestId(), true);
+    watchDirtyState(onAnswer);
+    reply(lastRequestId(), false);
     await vi.runAllTimersAsync();
-    expect(onDirty).toHaveBeenCalledOnce();
+    expect(onAnswer.mock.calls).toEqual([[true], [false]]);
   });
 
-  it('stays quiet for a clean tree and on timeout', async () => {
-    const onDirty = vi.fn();
-    watchDirtyState(onDirty);
-    reply(lastRequestId(), false);
-    watchDirtyState(onDirty);
+  it('never answers on timeout, so a modal cannot confirm blind', async () => {
+    const onAnswer = vi.fn();
+    watchDirtyState(onAnswer);
     await vi.runAllTimersAsync();
-    expect(onDirty).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it('ignores a reply after it is stopped', async () => {

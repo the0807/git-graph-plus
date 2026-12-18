@@ -180,3 +180,46 @@ describe('CheckoutCommitModal — dirty payload', () => {
     expect(onCheckout).toHaveBeenCalledWith('feature/x', {});
   });
 });
+
+describe('CheckoutCommitModal — what the user asked for', () => {
+  it('preselects the branch the user asked to check out, not the commit\'s first one', async () => {
+    const onCheckout = vi.fn();
+    const { container } = render(CheckoutCommitModal, {
+      hash: 'abc1234', linkedBranches: ['a', 'b'], currentBranch: 'main', preferredBranch: 'b',
+      onCheckout, onClose: vi.fn(),
+    });
+    await respondToDirtyCheck(false);
+    await tick();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onCheckout).toHaveBeenCalledWith('b', {});
+  });
+
+  it('lets the user pick one of several remote branches', async () => {
+    const onCheckout = vi.fn();
+    const { container } = render(CheckoutCommitModal, {
+      hash: 'abc1234',
+      linkedRemoteBranches: [{ remote: 'origin', name: 'x' }, { remote: 'fork', name: 'y' }],
+      onCheckout, onClose: vi.fn(),
+    });
+    await respondToDirtyCheck(false);
+    await tick();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    const fork = Array.from(container.querySelectorAll<HTMLButtonElement>('.color-select-option'))
+      .find(o => o.textContent?.includes('fork/y'))!;
+    await fireEvent.click(fork);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onCheckout).toHaveBeenCalledWith('fork/y', {});
+  });
+
+  it('cannot confirm before the host says whether the tree is dirty', async () => {
+    const onCheckout = vi.fn();
+    const { container } = render(CheckoutCommitModal, {
+      hash: 'abc1234', linkedBranches: ['feature'], currentBranch: 'main', onCheckout, onClose: vi.fn(),
+    });
+    await tick();
+    const button = container.querySelector<HTMLButtonElement>('button.primary')!;
+    expect(button.disabled).toBe(true);
+    await fireEvent.click(button);
+    expect(onCheckout).not.toHaveBeenCalled();
+  });
+});

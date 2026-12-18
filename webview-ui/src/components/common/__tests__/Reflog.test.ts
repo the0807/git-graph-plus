@@ -501,7 +501,7 @@ describe('Reflog — modal action callbacks', () => {
     if (dirtyReq) {
       postFromHost('dirtyState', { requestId: dirtyReq.payload!.requestId, dirty: false });
     }
-    await waitUntil(() => document.querySelector('.modal button.primary'));
+    await waitUntil(() => document.querySelector('.modal button.primary:not([disabled])'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
     const req = globalThis.__postedMessages.find(

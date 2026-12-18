@@ -22,33 +22,40 @@
     linkedBranches?: string[];
     linkedRemoteBranches?: { remote: string; name: string }[];
     currentBranch?: string;
+    /** The branch the user asked for, preselected when it is one of them. */
+    preferredBranch?: string;
     onCheckout: (ref: string, dirty: DirtyPayload) => void;
     onClose: () => void;
   }
 
-  let { hash, linkedBranches = [], linkedRemoteBranches = [], currentBranch = '', onCheckout, onClose }: Props = $props();
+  let { hash, linkedBranches = [], linkedRemoteBranches = [], currentBranch = '', preferredBranch = '', onCheckout, onClose }: Props = $props();
 
   const selectableBranches = untrack(() => linkedBranches.filter(b => b !== currentBranch));
-  let selectedBranch = $state(selectableBranches[0] ?? '');
+  let selectedBranch = $state(untrack(() =>
+    selectableBranches.includes(preferredBranch) ? preferredBranch : selectableBranches[0] ?? ''));
+  const remoteNames = untrack(() => linkedRemoteBranches.map(remoteBranchName));
+  let selectedRemote = $state(remoteNames[0] ?? '');
   // The detached case (no branch to pick) shows the commit as a CommitList row.
   const commitItem = $derived(
     selectableBranches.length === 0 && linkedRemoteBranches.length === 0 ? commitListItem(hash) : null,
   );
 
-  let dirty = $state(false);
+  // null until the host says whether the tree is dirty: confirming before
+  // that would check out without handling local changes.
+  let dirty = $state<boolean | null>(null);
   let dirtyOption = $state<LocalChangesChoice>(defaultsStore.current.checkout.dirty);
 
   onMount(() => {
-    return watchDirtyState(() => { dirty = true; });
+    return watchDirtyState(d => { dirty = d; });
   });
 
   function confirm() {
+    if (dirty === null) return;
     const payload = dirtyPayload(dirtyOption, dirty);
     if (selectableBranches.length > 0) {
       onCheckout(selectedBranch, payload);
-    } else if (linkedRemoteBranches.length > 0) {
-      const rb = linkedRemoteBranches[0];
-      onCheckout(remoteBranchName(rb), payload);
+    } else if (remoteNames.length > 0) {
+      onCheckout(selectedRemote, payload);
     } else {
       onCheckout(hash, payload);
     }
@@ -87,12 +94,21 @@
       {/if}
       <span use:tooltip={selectableBranches[0]} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectableBranches[0]}</span></span>
     </div>
-  {:else if linkedRemoteBranches.length > 0}
+  {:else if remoteNames.length > 0}
     <div class="modal-context-card">
-      {#each linkedRemoteBranches as rb}
-        <span use:tooltip={remoteBranchName(rb)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remoteBranchName(rb)}</span></span>
-      {/each}
+      <span use:tooltip={selectedRemote} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}</span></span>
     </div>
+    {#if remoteNames.length > 1}
+      <div class="modal-form-group">
+        <div class="modal-field-label">{t('checkoutCommit.selectBranch')}</div>
+        <ColorSelect
+          showDot={false}
+          options={remoteNames.map(name => ({ value: name, label: name, color: '', icon: 'codicon-cloud' }))}
+          value={selectedRemote}
+          onChange={(v) => { selectedRemote = v; }}
+        />
+      </div>
+    {/if}
   {:else}
     {@const isHash = isCommitHash(hash)}
     {@const tag = tagNameOf(hash)}
@@ -112,12 +128,11 @@
 
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    {#if selectableBranches.length > 0}
-      <button class="primary" onclick={confirm}>{t('checkoutCommit.checkout')}</button>
-    {:else if linkedRemoteBranches.length > 0}
-      <button class="primary" onclick={confirm}>{t('checkoutCommit.checkoutRemote', { name: linkedRemoteBranches[0].name })}</button>
+    {#if selectableBranches.length === 0 && remoteNames.length > 0}
+      {@const rb = linkedRemoteBranches[remoteNames.indexOf(selectedRemote)]}
+      <button class="primary" disabled={dirty === null} onclick={confirm}>{t('checkoutCommit.checkoutRemote', { name: rb.name })}</button>
     {:else}
-      <button class="primary" onclick={confirm}>{t('checkoutCommit.checkout')}</button>
+      <button class="primary" disabled={dirty === null} onclick={confirm}>{t('checkoutCommit.checkout')}</button>
     {/if}
   </div>
 </Modal>

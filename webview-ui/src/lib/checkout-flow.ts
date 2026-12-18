@@ -53,7 +53,7 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
       const branchCommit = commitStore.commits.find(c =>
         c.refs.some(r => r.name === ref && (r.type === 'branch' || r.type === 'head')),
       );
-      modalStore.openCheckoutCommit(branchCommit?.hash ?? ref);
+      modalStore.openCheckoutCommit(branchCommit?.hash ?? ref, false, ref);
     } else {
       getVsCodeApi().postMessage({ type: 'checkout', payload: { ref, pullAfter } });
     }

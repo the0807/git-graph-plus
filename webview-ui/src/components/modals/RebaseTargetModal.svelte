@@ -1,6 +1,6 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import DirtyChoice from '../common/DirtyChoice.svelte';
@@ -25,16 +25,21 @@
   let selectedBranch = $state(untrack(() => branches[0] ?? ''));
   const isShared = $derived(branches.length > 1);
 
-  let dirty = $state(false);
+  // null until the host says whether the tree is dirty (see CheckoutCommitModal).
+  let dirty = $state<boolean | null>(null);
   let option = $state<LocalChangesChoice>(defaultsStore.current.checkout.dirty === 'discard' ? 'discard' : 'stash');
   let confirmBtn: HTMLButtonElement | undefined = $state();
 
   onMount(() => {
-    confirmBtn?.focus();
-    return watchDirtyState(() => { dirty = true; });
+    return watchDirtyState(d => {
+      dirty = d;
+      // Focus once the button is enabled; a disabled one can't take it.
+      tick().then(() => confirmBtn?.focus()).catch(() => { /* tick doesn't reject; nothing to undo */ });
+    });
   });
 
   function confirm() {
+    if (dirty === null) return;
     onConfirm(selectedBranch, dirtyPayload(option, dirty));
     onClose();
   }
@@ -72,6 +77,6 @@
 
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" bind:this={confirmBtn} onclick={confirm}>{t('rebaseTarget.checkout')}</button>
+    <button class="primary" bind:this={confirmBtn} disabled={dirty === null} onclick={confirm}>{t('rebaseTarget.checkout')}</button>
   </div>
 </Modal>

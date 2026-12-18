@@ -1257,6 +1257,33 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect(req).toBeDefined();
   });
 
+  it('CheckoutCommitModal on a detached HEAD offers the branch, not "HEAD"', async () => {
+    branchStore.branches = [{ name: 'feature', current: false, ahead: 0, behind: 0, hash: 'h1' }];
+    commitStore.commits = [{
+      hash: 'h1', abbreviatedHash: 'h1',
+      author: { name: 'A', email: 'a@x.com', date: '' },
+      committer: { name: 'A', email: 'a@x.com', date: '' },
+      subject: 'fix', body: '', parents: [],
+      refs: [{ type: 'head', name: 'HEAD' }, { type: 'branch', name: 'feature' }],
+    }];
+    render(App);
+    modalStore.openCheckoutCommit('h1');
+    await waitUntil(() => document.querySelector('.modal'));
+    const req = (globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>)
+      .findLast(p => p.type === 'checkDirty')!;
+    postFromHost('dirtyState', { requestId: req.payload!.requestId, dirty: false });
+    await waitUntil(() => document.querySelector('.modal button.primary:not([disabled])'));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    // A clean tree carries no local-changes choice, so the branch checkout asks again.
+    const again = await waitUntil(() => (globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>)
+      .find(p => p.type === 'checkDirty'));
+    postFromHost('dirtyState', { requestId: again.payload!.requestId, dirty: false });
+    const checkout = await waitUntil(() => (globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { ref?: string } }>)
+      .find(p => p.type === 'checkout'));
+    expect(checkout.payload?.ref).toBe('feature');
+  });
+
   it('PushTagModal — onPush posts pushTag', async () => {
     commonBranchState();
     render(App);

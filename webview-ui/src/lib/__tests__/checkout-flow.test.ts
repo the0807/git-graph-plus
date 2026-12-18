@@ -44,7 +44,8 @@ describe('checkoutBranch', () => {
     dirty.request.mockResolvedValue(true);
     checkoutBranch('feature');
     await flush();
-    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'c1', detached: false });
+    // The branch asked for is preselected, not the commit's first one.
+    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'c1', detached: false, preferred: 'feature' });
     expect(posted()).toEqual([]);
   });
 
@@ -133,7 +134,7 @@ describe('checkoutTag', () => {
     expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'refs/tags/v1', pullAfter: false } }]);
     checkoutTag('v2');
     await flush();
-    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'refs/tags/v2', detached: true });
+    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'refs/tags/v2', detached: true, preferred: '' });
   });
 });
 
@@ -145,6 +146,6 @@ describe('checkoutDetached', () => {
     expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'abc', pullAfter: false } }]);
     checkoutDetached('def');
     await flush();
-    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'def', detached: true });
+    expect(modalStore.checkoutCommit).toEqual({ show: true, hash: 'def', detached: true, preferred: '' });
   });
 });
