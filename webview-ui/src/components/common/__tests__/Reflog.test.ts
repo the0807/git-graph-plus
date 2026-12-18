@@ -607,6 +607,28 @@ describe('Reflog — New Branch', () => {
   });
 });
 
+describe('Reflog — keyboard', () => {
+  it('lets Tab reach one row, the arrows move between rows, and Enter show it in the graph', async () => {
+    const onShowInGraph = vi.fn();
+    const { container } = render(Reflog, { active: true, onShowInGraph });
+    await deliverReflog([
+      entry({ selector: 'HEAD@{0}', hash: 'aaaa0000' }),
+      entry({ selector: 'HEAD@{1}', hash: 'bbbb1111' }),
+    ]);
+    await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
+    const rows = () => [...container.querySelectorAll<HTMLElement>('.reflog-row')];
+    expect(rows().map(r => r.tabIndex)).toEqual([0, -1]);
+    rows()[0].focus();
+    await fireEvent.keyDown(rows()[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rows()[1]);
+    await waitFor(() => expect(rows().map(r => r.tabIndex)).toEqual([-1, 0]));
+    await fireEvent.keyDown(rows()[1], { key: 'Enter' });
+    expect(onShowInGraph).toHaveBeenCalledWith('bbbb1111');
+    await fireEvent.keyDown(rows()[1], { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(rows()[0]);
+  });
+});
+
 describe('Reflog — Show in Graph', () => {
   it('context menu contains "Show in Graph" and invokes onShowInGraph with the entry hash', async () => {
     const onShowInGraph = vi.fn();

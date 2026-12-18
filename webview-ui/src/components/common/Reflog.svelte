@@ -190,6 +190,30 @@
 
   // ── Context menu ────────────────────────────────────────
 
+  // One row takes Tab focus at a time (the last one focused, else the first);
+  // the arrow keys move between rows, Enter shows the entry in the graph, and
+  // the Menu key or Shift+F10 opens its context menu (the browser sends a
+  // contextmenu event to the focused row).
+  let focusSelector = $state<string | null>(null);
+  const tabSelector = $derived(
+    filteredEntries.some(e => e.selector === focusSelector) ? focusSelector : filteredEntries[0]?.selector ?? null,
+  );
+  function handleRowKeydown(e: KeyboardEvent, entry: ReflogEntry) {
+    const row = e.currentTarget as HTMLElement;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onShowInGraph(entry.hash);
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    let next = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+    while (next && !next.classList.contains('reflog-row')) {
+      next = e.key === 'ArrowDown' ? next.nextElementSibling : next.previousElementSibling;
+    }
+    (next as HTMLElement | null)?.focus();
+  }
+
   function openContextMenu(e: MouseEvent, entry: ReflogEntry) {
     e.preventDefault();
     e.stopPropagation();
@@ -298,7 +322,7 @@
     <!-- Older entries may match the filter: they must stay reachable. -->
     {@render moreRow()}
   {:else}
-    <div class="reflog-list" role="list">
+    <div class="reflog-list" role="listbox" aria-label={t('toolbar.log')}>
       <div class="reflog-header">
         <div class="col-idx">#</div>
         <div class="col-action">{t('reflog.action')}</div>
@@ -316,7 +340,11 @@
           class="reflog-row"
           class:dangling={entry.dangling}
           oncontextmenu={(e) => openContextMenu(e, entry)}
-          role="listitem"
+          onkeydown={(e) => handleRowKeydown(e, entry)}
+          onfocus={() => { focusSelector = entry.selector; }}
+          role="option"
+          aria-selected={entry.selector === focusSelector}
+          tabindex={entry.selector === tabSelector ? 0 : -1}
         >
           <div class="col-idx">{idxLabel}</div>
           <div class="col-action">
@@ -480,6 +508,10 @@
   }
 
   .reflog-row:hover { background: var(--bg-hover); }
+  .reflog-row:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+  }
 
   .reflog-row.dangling {
     background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #ff9800) 8%, transparent);
