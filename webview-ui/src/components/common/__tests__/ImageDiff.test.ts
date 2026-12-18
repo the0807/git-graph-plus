@@ -103,6 +103,22 @@ describe('ImageDiff — image rendering', () => {
 });
 
 describe('ImageDiff — swipe interaction', () => {
+  it('moves the divider from the keyboard, as a slider', async () => {
+    const { container } = await renderLoaded();
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.image-diff-toolbar button')[1]);
+    const divider = container.querySelector<HTMLDivElement>('.swipe-divider')!;
+    expect(divider.tabIndex).toBe(0);
+    expect(divider.getAttribute('aria-valuenow')).toBe('50');
+    await fireEvent.keyDown(divider, { key: 'ArrowRight' });
+    expect(divider.getAttribute('aria-valuenow')).toBe('55');
+    await fireEvent.keyDown(divider, { key: 'ArrowLeft', shiftKey: true });
+    expect(divider.getAttribute('aria-valuenow')).toBe('54');
+    await fireEvent.keyDown(divider, { key: 'End' });
+    expect(divider.style.left).toBe('100%');
+    await fireEvent.keyDown(divider, { key: 'ArrowRight' });
+    expect(divider.getAttribute('aria-valuenow')).toBe('100');
+  });
+
   it('mousedown on divider then mousemove updates clip position', async () => {
     const { container } = await renderLoaded();
     // switch to swipe mode

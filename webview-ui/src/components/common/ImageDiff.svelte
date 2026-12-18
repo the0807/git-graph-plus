@@ -100,6 +100,20 @@
   function handleSwipeEnd() {
     dragging = false;
   }
+
+  // The divider as a slider: the arrow keys move it 5% (1% with Shift),
+  // Home and End to the edges.
+  function handleSwipeKeydown(e: KeyboardEvent) {
+    const step = e.shiftKey ? 1 : 5;
+    const next = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? swipePosition - step
+      : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? swipePosition + step
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? 100
+      : null;
+    if (next === null) return;
+    e.preventDefault();
+    swipePosition = Math.max(0, Math.min(100, next));
+  }
 </script>
 
 <svelte:window onmouseup={handleSwipeEnd} onmousemove={handleSwipeMove} />
@@ -156,12 +170,17 @@
               <img src={oldImage} alt={t('imageDiff.before')} class="swipe-image" />
             {/if}
           </div>
-          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <div
             class="swipe-divider"
             style="left: {swipePosition}%;"
             onmousedown={handleSwipeStart}
-            role="separator"
+            onkeydown={handleSwipeKeydown}
+            role="slider"
+            tabindex="0"
+            aria-label={t('imageDiff.swipe')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(swipePosition)}
           >
             <div class="swipe-handle"></div>
           </div>
