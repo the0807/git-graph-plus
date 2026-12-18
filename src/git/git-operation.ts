@@ -4,6 +4,7 @@ import { join } from 'path';
 import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
 import type { OperationType } from './types';
+import { parseBatchCheck } from './cat-file';
 
 /** Refs git keeps while a merge, cherry-pick or revert waits to be finished. */
 const OPERATION_HEADS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'] as const;
@@ -49,10 +50,7 @@ export class GitOperation {
     const out = await this.git.exec(['cat-file', '--batch-check'], {
       stdin: OPERATION_HEADS.join('\n') + '\n',
     }).catch(() => '');
-    const [merge, cherryPick, revert] = OPERATION_HEADS.map((_, i) => {
-      const line = out.split('\n')[i] ?? '';
-      return line !== '' && !line.endsWith(' missing');
-    });
+    const [merge, cherryPick, revert] = parseBatchCheck(out, OPERATION_HEADS.length).map(found => found !== null);
     // Don't rely on REBASE_HEAD: git leaves it behind after `rebase --continue`
     // succeeds, which would falsely report a rebase as still in progress. The
     // canonical marker is the rebase state directory. Checked before

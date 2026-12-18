@@ -7,6 +7,7 @@ import { parseDiff } from './git-parser';
 import { buildReversePatch } from './patch-builder';
 import { decodeContent } from './text-decoding';
 import type { ChangedFile, DiffData, MultiCommitFile, MultiCommitFileCommit, StashEntry } from './types';
+import { CAT_FILE_FOUND_RE, parseBatchCheck } from './cat-file';
 
 /** Largest file side whose full text rides along with a diff (for whole-file
  *  syntax highlighting). The webview stops highlighting whole files at a few
@@ -31,8 +32,6 @@ export const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv'
 /** Room per blob in `cat-file --batch` output beyond its spec and content:
  *  the type, size and separators of its header line, and the trailing newline. */
 const BLOB_HEADER_SLACK = 64;
-/** `cat-file --batch(-check)`'s line for a found object: `<oid> <type> <size>`. */
-const BLOB_HEADER_RE = /^[0-9a-f]+ (\S+) (\d+)$/;
 
 /** Max working-tree reads (or `git show` fallbacks) for one diff at a time. */
 const DIFF_CONTENT_CONCURRENCY = 8;
@@ -169,7 +168,7 @@ export class GitDiff {
       // A found object is `<oid> <type> <size>`. Anything else (`<spec> missing`,
       // `<spec> ambiguous`) has no body, and its spec may hold spaces, so it is
       // told apart by shape rather than by counting fields.
-      const header = BLOB_HEADER_RE.exec(raw.slice(pos, eol));
+      const header = CAT_FILE_FOUND_RE.exec(raw.slice(pos, eol));
       pos = eol + 1;
       if (!header) { blobs.set(spec, ''); continue; }
       const size = Number(header[2]);
@@ -187,12 +186,12 @@ export class GitDiff {
    *  for an oversized blob, '' for a missing object or a non-blob). */
   private async blobsWithinCap(batch: string[], blobs: Map<string, string | null>): Promise<string[]> {
     const raw = await this.git.exec(['cat-file', '--batch-check'], { stdin: batch.join('\n') + '\n' });
-    const lines = raw.split('\n');
+    const found = parseBatchCheck(raw, batch.length);
     const small: string[] = [];
     batch.forEach((spec, i) => {
-      const header = BLOB_HEADER_RE.exec(lines[i] ?? '');
-      if (!header || header[1] !== 'blob') blobs.set(spec, '');
-      else if (Number(header[2]) > MAX_DIFF_CONTENT_BYTES) blobs.set(spec, null);
+      const object = found[i];
+      if (!object || object.type !== 'blob') blobs.set(spec, '');
+      else if (object.size > MAX_DIFF_CONTENT_BYTES) blobs.set(spec, null);
       else small.push(spec);
     });
     return small;

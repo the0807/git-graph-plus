@@ -1,4 +1,5 @@
 import { assertPlainArg } from './arg-safety';
+import { parseBatchCheck } from './cat-file';
 import { isHashLike } from './commit-hash';
 import { resolveFallbackEncoding } from './text-decoding';
 import { resolveGitDirs } from './git-dirs';
@@ -297,11 +298,8 @@ export class GitService {
     const names = refs.filter(r => typeof r === 'string' && r.length > 0 && !/[\r\n]/.test(r));
     if (names.length === 0) return [];
     const out = await this.exec(['cat-file', '--batch-check'], { stdin: names.join('\n') + '\n' });
-    const lines = out.split('\n');
-    return names.filter((_, i) => {
-      const line = lines[i] ?? '';
-      return line !== '' && !line.endsWith(' missing') && !line.endsWith(' ambiguous');
-    });
+    const found = parseBatchCheck(out, names.length);
+    return names.filter((_, i) => found[i] !== null);
   }
 
   private invalidateRemoteNames(): void {
