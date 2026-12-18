@@ -72,26 +72,9 @@ function renderedPathDs(container: HTMLElement): string[] {
 
 beforeEach(() => {
   i18n.setLocale('en');
-  // Reset shared singletons between tests.
-  commitStore.commits = [];
-  commitStore.paths = [];
-  commitStore.links = [];
-  commitStore.dots = [];
-  commitStore.commitLeftMargin = [];
-  commitStore.loading = false;
-  commitStore.loadingMore = false;
-  commitStore.hasMore = false;
-  commitStore.currentLimit = 0;
-  commitStore.notGitRepo = false;
-  branchStore.branches = [];
-  branchStore.worktrees = [];
-  uiStore.selectedCommitHash = null;
-  uiStore.graphStyle = 'rounded';
+  // The shared setup resets the stores; only what differs from their defaults
+  // is set here (a scroll test turns auto-load back on).
   uiStore.autoLoadHistory = false;
-  uiStore.loadMoreCount = 50;
-  uiStore.dblClickCheckoutCommitRow = true;
-  uiStore.dblClickCheckoutRefBadge = true;
-  modalStore.closeAll();
   // The modals the graph opens render in ModalHost, as in the app.
   render(ModalHost, { flowConfig: null });
 });
@@ -622,7 +605,6 @@ describe('CommitGraph graph line style', () => {
 
 describe('CommitGraph signature icon', () => {
   beforeEach(() => {
-    signatureStore.clear();
     uiStore.showSignatureStatus = true;
   });
 
@@ -1464,10 +1446,6 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
 });
 
 describe('CommitGraph avatars', () => {
-  afterEach(() => {
-    avatarStore.setMode('online');
-  });
-
   it('renders the author avatar by default', async () => {
     commitStore.setData(makeGraphData([makeCommit('h1', 'first')]));
     const { container } = render(CommitGraph, {});

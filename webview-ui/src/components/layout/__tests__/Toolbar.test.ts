@@ -23,25 +23,8 @@ const getStash = (c: HTMLElement) => iconBtn(c, 'archive');
 const getFlow = (c: HTMLElement) =>
   c.querySelector<HTMLButtonElement>('.flow-wrapper .split-chevron')!;
 
-function resetStores() {
-  branchStore.head = { detached: false, hash: '' };
-  branchStore.branches = [];
-  branchStore.tags = [];
-  branchStore.remotes = [];
-  branchStore.stashes = [];
-  branchStore.worktrees = [];
-  uiStore.viewMode = 'graph';
-  uiStore.operating = null;
-  uiStore.repos = [];
-  uiStore.activeRepo = '';
-  modalStore.closeFetch?.();
-  modalStore.closePull?.();
-  modalStore.closePush?.();
-}
-
 beforeEach(() => {
   i18n.setLocale('en');
-  resetStores();
   modalStore.closeAll();
   globalThis.__postedMessages = [];
   // The modals the toolbar opens render in ModalHost, as in the app.

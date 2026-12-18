@@ -56,7 +56,7 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'func
 // helper survives the cross-file boundary vitest puts between tests.
 // The stores are module singletons shared by every test in a file, so each
 // test starts from their defaults instead of resetting fields by hand.
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/svelte';
 import { uiPrefs } from '../lib/stores/uiPrefs.svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
@@ -66,6 +66,11 @@ import { modalStore } from '../lib/stores/modals.svelte';
 import { defaultsStore } from '../lib/stores/defaults.svelte';
 import { fileIconStore } from '../lib/stores/fileIcons.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
+import { signatureStore } from '../lib/stores/signatures.svelte';
+import { avatarStore } from '../lib/stores/avatars.svelte';
+import { commitLinkRulesStore } from '../lib/stores/commit-link-rules.svelte';
+import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
+import { syntaxStore } from '../lib/stores/syntax.svelte';
 beforeEach(() => {
   globalThis.__postedMessages = [];
   uiPrefs.reset();
@@ -76,12 +81,25 @@ beforeEach(() => {
   defaultsStore.set(undefined);
   fileIconStore.set(null, 'dark');
   dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });
+  // Their caches and pending batches outlive a test otherwise: a hash asked
+  // for once is never asked for again, and a flush timer fires mid-next-test.
+  signatureStore.clear();
+  avatarStore.setMode('online');
+  commitLinkRulesStore.set([]);
+  graphColorsStore.set([]);
+  syntaxStore.set(null, null);
 });
 
 // testing-library unmounts what a test rendered only by itself when vitest
 // runs with `globals`, which this project doesn't. Without this, every
 // component a file renders stays mounted, keeps its listeners and effects,
 // and answers to the next tests' messages and keys.
-afterEach(() => { cleanup(); });
+// A spy on a store singleton or fake timers left by a test that failed
+// before undoing them would carry into every later test of the file.
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 export {};

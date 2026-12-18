@@ -16,14 +16,10 @@ import type { Commit } from '../lib/types';
 
 // setup.ts resets every store to its defaults; App's tests start with
 // auto-loading off so a render doesn't ask for more history by itself.
-function resetStores() {
-  uiStore.autoLoadHistory = false;
-}
-
 beforeEach(() => {
   i18n.setLocale('en');
-  resetStores();
-  globalThis.__postedMessages = [];
+  // On by default; App tests that scroll would otherwise load more.
+  uiStore.autoLoadHistory = false;
 });
 
 describe('App — initial requests', () => {

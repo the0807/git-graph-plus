@@ -28,13 +28,6 @@ async function deliverReflog(entries: ReflogEntry[], hasMore = false) {
 
 beforeEach(() => {
   i18n.setLocale('en');
-  branchStore.branches = [];
-  branchStore.remotes = [];
-  branchStore.tags = [];
-  branchStore.stashes = [];
-  branchStore.worktrees = [];
-  globalThis.__postedMessages = [];
-  modalStore.closeAll();
   // The modals the reflog opens render in ModalHost, as in the app.
   render(ModalHost, { flowConfig: null });
 });

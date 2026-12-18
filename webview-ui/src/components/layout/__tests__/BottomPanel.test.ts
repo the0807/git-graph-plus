@@ -22,11 +22,6 @@ function commit(over: Partial<Commit> = {}): Commit {
 
 beforeEach(() => {
   i18n.setLocale('en');
-  uiStore.selectedCommitHash = null;
-  uiStore.selectedCommitHashes = [];
-  uiStore.comparing = false;
-  uiStore.multiSelectArmed = false;
-  commitStore.commits = [];
 });
 
 describe('BottomPanel', () => {

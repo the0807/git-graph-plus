@@ -30,7 +30,10 @@ export function replyToLatest<T extends HostType>(requestType: WebviewMessage['t
     .reverse()
     .map(m => m.data as Posted)
     .find(m => m.type === requestType);
-  const requestId = request?.payload?.requestId;
+  // Without the request the reply would carry no requestId and be dropped,
+  // and the test would time out somewhere unrelated instead of failing here.
+  if (!request) throw new Error(`replyToLatest: no '${requestType}' request was posted`);
+  const requestId = request.payload?.requestId;
   window.dispatchEvent(new MessageEvent('message', { data: { type: replyType, payload: { requestId, ...payload } } }));
 }
 

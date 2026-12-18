@@ -63,13 +63,6 @@ async function openChangesTab(container: HTMLElement): Promise<HTMLButtonElement
 
 beforeEach(() => {
   i18n.setLocale('en');
-  globalThis.__postedMessages = [];
-  commitStore.commits = [];
-  uiStore.selectedCommitHash = null;
-  uiStore.commitDetailFullscreen = false;
-  uiStore.comparing = false;
-  uiStore.showBottomPanel = true;
-  uiStore.commitFileSelected = false;
 });
 
 describe('CommitDetails — request flow', () => {
@@ -1715,10 +1708,6 @@ describe('CommitDetails — tree indentation and guides', () => {
 });
 
 describe('CommitDetails — avatars', () => {
-  afterEach(() => {
-    avatarStore.setMode('online');
-  });
-
   it('renders author and committer avatars by default', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
