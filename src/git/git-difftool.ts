@@ -6,6 +6,10 @@ import { GitError } from './git-error';
 import { gitArgs } from './git-process';
 import { logWarning } from '../utils/log';
 
+/** Difftools that need a terminal (`git difftool --tool-help` lists them as
+ *  vim/neovim/emacs variants): with no TTY they wait forever, unseen. */
+const TERMINAL_TOOLS = /^(n?vimdiff[123]?|emerge)$/;
+
 /** The git access GitDifftool needs, provided by GitService. */
 export interface DifftoolGitHost {
   readonly repoPath: string;
@@ -28,22 +32,25 @@ export class GitDifftool {
    * same one the built-in diff uses ({@link resolveDiffBaseRef}: first parent,
    * empty tree for a root commit).
    *
-   * Resolves `false` without launching anything when no difftool is configured
-   * (none of diff.tool / merge.tool / diff.guitool / merge.guitool): git would
-   * otherwise guess a tool, typically a terminal one like vimdiff, which hangs
-   * invisibly with no TTY in a detached, stdio-less process.
+   * Resolves `'none'` without launching anything when no difftool is
+   * configured (none of diff.tool / merge.tool / diff.guitool / merge.guitool):
+   * git would otherwise guess a tool, typically a terminal one like vimdiff,
+   * which hangs invisibly with no TTY in a detached, stdio-less process. For
+   * the same reason it resolves `'terminal'` when the only tool configured is
+   * a known terminal one.
    *
    * `git difftool` opens a GUI and stays alive until the user closes it, so
-   * the process is spawned detached and this method resolves `true` as soon
+   * the process is spawned detached and this method resolves `'launched'` as soon
    * as the launch succeeds - callers must not wait for the tool to exit.
    * Spawn failures reject so the caller can report them.
    */
-  async openExternalDiff(hash: string, file: string): Promise<boolean> {
+  async openExternalDiff(hash: string, file: string): Promise<'launched' | 'none' | 'terminal'> {
     this.git.assertSafeRef(hash, 'openExternalDiff');
     this.git.assertSafePath(file, 'openExternalDiff');
 
     const tools = await this.getConfiguredDiffTools();
-    if (!tools.tool && !tools.guiTool) return false;
+    if (!tools.tool && !tools.guiTool) return 'none';
+    if (!tools.guiTool && tools.tool && TERMINAL_TOOLS.test(tools.tool)) return 'terminal';
 
     const base = await this.git.resolveDiffBaseRef(hash);
     this.git.assertSafeRef(base, 'openExternalDiff');
@@ -76,7 +83,7 @@ export class GitDifftool {
       if (code) logWarning(`external difftool exited with code ${code}`);
     });
     proc.unref();
-    return true;
+    return 'launched';
   }
 
   /**

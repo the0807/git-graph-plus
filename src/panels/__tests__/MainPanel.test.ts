@@ -27,7 +27,7 @@ const H = vi.hoisted(() => {
     stashPop: vi.fn(async () => {}),
     showCommitDiff: vi.fn(async () => []),
     showCommitFiles: vi.fn(async () => []),
-    openExternalDiff: vi.fn(async () => true),
+    openExternalDiff: vi.fn(async () => 'launched'),
     resolveDiffBaseRef: vi.fn(async () => 'parentsha'),
     getEmptyTreeRef: vi.fn(async () => '4b825dc642cb6eb9a060e54bf8d69288fbee4904'),
     fileExistsAtRef: vi.fn(async () => true),
@@ -222,7 +222,7 @@ beforeEach(() => {
   H.git.getReflog.mockResolvedValue({ entries: [], hasMore: false });
   H.git.stats.mockResolvedValue({ byAuthor: [], byWeekdayHour: [] });
   H.git.showCommitDiff.mockResolvedValue([]);
-  H.git.openExternalDiff.mockResolvedValue(true);
+  H.git.openExternalDiff.mockResolvedValue('launched');
   H.git.fileExistsAtRef.mockResolvedValue(true);
   H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
   H.git.lfsLsFiles.mockResolvedValue([]);
@@ -560,12 +560,19 @@ it('getLog fetches log + branches and posts logData', async () => {
 
   it('openExternalDiff warns with setup guidance when no difftool is configured', async () => {
     const vscode = await import('vscode');
-    H.git.openExternalDiff.mockResolvedValueOnce(false);
+    H.git.openExternalDiff.mockResolvedValueOnce('none');
 
     await dispatch({ type: 'openExternalDiff', payload: { hash: 'h1', file: 'logo.bin' } });
 
     expect(vscode.window.showWarningMessage).toHaveBeenCalledWith('externalDiffToolNotConfigured');
     expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+  });
+
+  it('openExternalDiff says a terminal-only difftool cannot open from here', async () => {
+    const vscode = await import('vscode');
+    H.git.openExternalDiff.mockResolvedValueOnce('terminal');
+    await dispatch({ type: 'openExternalDiff', payload: { hash: 'h1', file: 'logo.bin' } });
+    expect(vscode.window.showWarningMessage).toHaveBeenCalledWith('externalDiffToolTerminalOnly');
   });
 
   it('openExternalDiff shows an error notification when the launch fails', async () => {

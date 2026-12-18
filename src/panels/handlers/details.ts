@@ -76,13 +76,15 @@ export const detailsHandlers = {
     // Hand one changed file to git's configured difftool (#83) - binary
     // files in particular can't be shown in VS Code's text diff. The
     // service spawns the GUI detached and returns once it has launched;
-    // with no difftool configured it launches nothing and returns false.
+    // with no difftool configured, or only a terminal one, it launches nothing.
     try {
       const file = ctx.assertSafeArgPath(message.payload.file, 'openExternalDiff');
       ctx.resolveRepoRelativePath(file, 'openExternalDiff');
-      const launched = await ctx.gitService.openExternalDiff(message.payload.hash, file);
-      if (!launched) {
+      const outcome = await ctx.gitService.openExternalDiff(message.payload.hash, file);
+      if (outcome === 'none') {
         void vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
+      } else if (outcome === 'terminal') {
+        void vscode.window.showWarningMessage(t('externalDiffToolTerminalOnly'));
       }
     } catch (err) {
       void vscode.window.showErrorMessage(

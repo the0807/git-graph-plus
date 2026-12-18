@@ -82,7 +82,7 @@ describe('details handlers', () => {
   });
 
   it('openExternalDiff warns when no difftool is configured and reports a bad path', async () => {
-    gitReturns('openExternalDiff', false);
+    gitReturns('openExternalDiff', 'none');
     await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: 'a.bin' } });
     expect(V.showWarningMessage).toHaveBeenCalled();
 

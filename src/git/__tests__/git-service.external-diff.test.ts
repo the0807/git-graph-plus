@@ -78,7 +78,7 @@ describe('GitService.openExternalDiff', () => {
       throw new Error(`unexpected git call: ${args.join(' ')}`);
     });
 
-    await expect(service.openExternalDiff('abc123', 'assets/logo.bin')).resolves.toBe(true);
+    await expect(service.openExternalDiff('abc123', 'assets/logo.bin')).resolves.toBe('launched');
 
     expect(spawnArgs).toEqual([
       '-c', 'core.quotePath=false', '-c', 'log.showSignature=false',
@@ -96,24 +96,35 @@ describe('GitService.openExternalDiff', () => {
     stubGit({ 'diff.tool': 'bc' });
 
     // No 'close' is ever emitted by the mock, yet the call must resolve.
-    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe(true);
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe('launched');
     expect(proc.unref).toHaveBeenCalledTimes(1);
   });
 
-  it('launches nothing and resolves false when no difftool is configured', async () => {
+  it('launches nothing and resolves none when no difftool is configured', async () => {
     const exec = stubGit({});
 
-    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe(false);
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe('none');
 
     expect(spawnMock).not.toHaveBeenCalled();
     const keys = exec.mock.calls.filter(([a]) => a[0] === 'config').map(([a]) => a[2]).sort();
     expect(keys).toEqual(['diff.guitool', 'diff.tool', 'merge.guitool', 'merge.tool']);
   });
 
+  it('launches nothing for a terminal-only tool such as vimdiff, which would hang unseen', async () => {
+    stubGit({ 'diff.tool': 'vimdiff' });
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe('terminal');
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+
+  it('launches the GUI tool even when the plain tool is a terminal one', async () => {
+    stubGit({ 'diff.tool': 'vimdiff', 'diff.guitool': 'meld' });
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe('launched');
+  });
+
   it('accepts merge.tool as the fallback git difftool uses', async () => {
     stubGit({ 'merge.tool': 'meld' });
 
-    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe(true);
+    await expect(service.openExternalDiff('abc123', 'file.bin')).resolves.toBe('launched');
     expect(spawnArgs).not.toContain('--gui');
   });
 
@@ -145,8 +156,11 @@ describe('GitService.openExternalDiff', () => {
     const warnings: string[] = [];
     service.setWarningHandler((m) => warnings.push(m));
 
+    logged.length = 0;
+
     await service.openExternalDiff('abc123', 'file.bin');
     proc.emit('exit', 0);
+    expect(logged).toEqual([]);
     expect(warnings).toEqual([]);
   });
 
