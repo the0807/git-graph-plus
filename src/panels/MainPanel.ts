@@ -220,8 +220,13 @@ export class MainPanel {
   }
 
   private async postCommitLinkRules(): Promise<void> {
-    this.linkRulesConfigMtime = await this.configMtime();
+    const repoGeneration = this.repoGeneration;
+    const mtime = await this.configMtime();
     const rules = await this.getCommitLinkRules();
+    // A repo switch during the reads: the old origin's rules must not land
+    // after the new repo's.
+    if (this.repoGeneration !== repoGeneration) return;
+    this.linkRulesConfigMtime = mtime;
     this.post({ type: 'setCommitLinkRules', payload: { rules } });
   }
 
@@ -447,6 +452,9 @@ export class MainPanel {
   }
 
   private static pendingModal: ShowModalPayload | null = null;
+  /** Whether the webview has mounted (its first getBranches came in); until
+   *  then a message posted to it is lost. */
+  private webviewMounted = false;
 
   /** Show a modal in the graph of `repoPath` (the repo the sidebar shows),
    *  opening the panel there, or moving it there, first. */
@@ -467,6 +475,13 @@ export class MainPanel {
     extensionUri: vscode.Uri, repoPath: string, deliver: (panel: MainPanel) => unknown, pend: () => void,
   ): void {
     const current = MainPanel.currentPanel;
+    if (current && !current.webviewMounted) {
+      // The webview script isn't listening yet and would drop the message:
+      // queue it for the getBranches its mount sends.
+      pend();
+      if (!samePath(current.repoPath, repoPath)) runInBackground(current.switchRepo(repoPath), 'repo switch');
+      return;
+    }
     if (current && samePath(current.repoPath, repoPath)) {
       runInBackground(Promise.resolve(deliver(current)), 'panel request');
       return;
@@ -634,6 +649,7 @@ export class MainPanel {
   }
 
   public processPendingModal(): void {
+    this.webviewMounted = true;
     if (MainPanel.pendingModal) {
       const payload = MainPanel.pendingModal;
       MainPanel.pendingModal = null;
@@ -715,8 +731,12 @@ export class MainPanel {
       return;
     }
 
-    // Check if this is a merge/rebase conflict
-    const opState = await this.postConflicts();
+    // Check if this is a merge/rebase conflict. When even that check fails
+    // (a timeout, say), the original error is still the one to report.
+    const opState = await this.postConflicts().catch((checkErr: unknown) => {
+      logWarning('conflict check after a failed operation failed', checkErr);
+      return null;
+    });
     if (opState) {
       // Only a command that stopped at a conflict it just hit is explained by
       // the conflict UI. Any other failure while one is unresolved (a checkout
@@ -767,6 +787,8 @@ export class MainPanel {
   }
 
   private readonly refreshQueue = new RefreshQueue();
+  /** Settles when the pass queued behind the running refresh has run. */
+  private queuedPassDone: { promise: Promise<void>; resolve: () => void } | null = null;
 
   restoreGraphState(): void {
     if (this.graphStateRestored) return;
@@ -826,7 +848,17 @@ export class MainPanel {
    *   sidebar refresh — and sends a logData message that leaves branchData as-is.
    */
   async refreshAll(scope: RefreshScope = 'full', options: { fromWatcher?: boolean; revealHead?: boolean } = {}): Promise<void> {
-    if (!this.refreshQueue.tryStart(scope, options.revealHead === true)) return;
+    if (!this.refreshQueue.tryStart(scope, options.revealHead === true)) {
+      // Merged into the pass queued behind the running one: settle when that
+      // pass has posted, so a caller's follow-up (a reveal after a repo
+      // switch) sees the data it asked for, not the running pass's.
+      if (!this.queuedPassDone) {
+        let resolve!: () => void;
+        const promise = new Promise<void>(r => { resolve = r; });
+        this.queuedPassDone = { promise, resolve };
+      }
+      return this.queuedPassDone.promise;
+    }
     const repoGeneration = this.repoGeneration;
     // Watcher events caused by the same git operation that triggered this refresh
     // would arrive ~immediately after; absorb them so they don't fire a second pass.
@@ -910,10 +942,17 @@ export class MainPanel {
       }
     } finally {
       const next = this.refreshQueue.finish();
+      const waiting = this.queuedPassDone;
+      this.queuedPassDone = null;
       if (next) {
         // Whatever asked for it, a queued pass absorbs nothing: an operation's
         // refresh already ran, and dropping changes here could lose a real one.
-        runInBackground(this.refreshAll(next.scope, { fromWatcher: true, revealHead: next.revealHead }), 'refresh');
+        runInBackground(
+          this.refreshAll(next.scope, { fromWatcher: true, revealHead: next.revealHead }).finally(() => waiting?.resolve()),
+          'refresh',
+        );
+      } else {
+        waiting?.resolve();
       }
     }
   }
@@ -1081,6 +1120,7 @@ export class MainPanel {
     // for an unrelated reason should not surface a stale modal.
     MainPanel.pendingModal = null;
     MainPanel.pendingConflicts = false;
+    MainPanel.pendingReveal = null;
     MainPanel.currentPanel = undefined;
     for (const abort of this.predictionAborts.values()) abort.abort();
     this.panel.dispose();

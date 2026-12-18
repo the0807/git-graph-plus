@@ -926,6 +926,7 @@ describe('MainPanel error handling', () => {
   it('showConflictsWithPanel opens the conflict UI for a conflict hit outside the panel', async () => {
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
     H.git.getOperationState.mockResolvedValue({ type: null });
+    await dispatch({ type: 'getBranches' }); // the webview has mounted
     MainPanel.showConflictsWithPanel(extUri, '/repo');
     await vi.waitFor(() => expect(postedOfType('conflictData')).toHaveLength(1));
     expect(postedOfType('conflictData')[0].payload!.operation).toBe('merge');
@@ -1167,10 +1168,16 @@ describe('MainPanel orchestration logic', () => {
       .mockResolvedValue([commit('aaaaaaa1')]);
     const panel = MainPanel.currentPanel as unknown as { refreshAll(scope?: string, options?: { revealHead?: boolean }): Promise<void> };
     const first = panel.refreshAll();
-    await panel.refreshAll('full', { revealHead: true }); // queued behind the first
+    let queuedSettled = false;
+    const queuedCall = panel.refreshAll('full', { revealHead: true }).then(() => { queuedSettled = true; }); // queued behind the first
+    await Promise.resolve();
+    expect(queuedSettled).toBe(false);
     resolveFirst([commit('aaaaaaa1')]);
     await first;
-    await vi.waitFor(() => expect(postedOfType('fullRefresh')).toHaveLength(2));
+    // The queued caller settles once its own pass has posted, so a reveal
+    // after a repo switch lands on the new graph.
+    await queuedCall;
+    expect(postedOfType('fullRefresh')).toHaveLength(2);
     const [ran, queued] = postedOfType('fullRefresh').map(m => (m.payload as { revealHead?: boolean }).revealHead);
     expect(ran).toBeUndefined();
     expect(queued).toBe(true);
@@ -1360,7 +1367,8 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
 });
 
 describe('MainPanel.revealInGraph (sidebar stash click)', () => {
-  it('posts revealCommit with the Changes tab to an open panel on the same repo', () => {
+  it('posts revealCommit with the Changes tab to an open panel on the same repo', async () => {
+    await dispatch({ type: 'getBranches' }); // the webview has mounted
     MainPanel.revealInGraph(extUri, '/repo', 'abc123');
     expect(postedOfType('revealCommit').at(-1)).toEqual({
       type: 'revealCommit', payload: { hash: 'abc123', detailsTab: 'changes' },
@@ -1376,6 +1384,42 @@ describe('MainPanel.revealInGraph (sidebar stash click)', () => {
 
     await dispatch({ type: 'getBranches' });
     expect(postedOfType('revealCommit').at(-1)!.payload).toEqual({ hash: 'abc123', detailsTab: 'changes' });
+  });
+});
+
+describe('MainPanel stale answers and leftovers', () => {
+  it("drops the old repo's link rules when a repo switch lands while they are read", async () => {
+    H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
+    let answerOld!: (url: string) => void;
+    H.git.getRemoteWebSourceUrl.mockImplementationOnce(() => new Promise<string>(r => { answerOld = r; }));
+    await dispatch({ type: 'webviewReady' });
+    await vi.waitFor(() => expect(answerOld).toBeDefined());
+
+    await MainPanel.currentPanel!.switchRepo('/other');
+    await vi.waitFor(() => expect(postedOfType('setCommitLinkRules').length).toBeGreaterThan(0));
+    answerOld('git@github.com:old/repo.git');
+    await new Promise(r => setTimeout(r, 0));
+
+    expect(postedOfType('setCommitLinkRules').at(-1)!.payload).toEqual({ rules: [] });
+  });
+
+  it('forgets a reveal queued for a panel closed before its webview mounted', async () => {
+    (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+    MainPanel.revealInGraph(extUri, '/repo', 'abc123');
+    (MainPanel.currentPanel as unknown as { dispose: () => void }).dispose();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+
+    MainPanel.createOrShow(extUri, '/repo');
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('revealCommit')).toHaveLength(0);
+  });
+
+  it("reports the operation's own error when the conflict check after it fails too", async () => {
+    H.git.merge.mockRejectedValueOnce(new GitError('fatal: refusing to merge unrelated histories\n', 128, ['merge']));
+    H.git.getConflictFiles.mockRejectedValueOnce(new GitError('timed out', null, ['diff']));
+    await dispatch({ type: 'merge', payload: { branch: 'x' } });
+    expect(postedOfType('error').at(-1)!.payload).toMatchObject({ source: 'merge' });
   });
 });
 
@@ -1395,8 +1439,17 @@ describe('MainPanel.showModalWithPanel (sidebar commands)', () => {
     expect(postedOfType('showModal').at(-1)!.payload).toEqual({ modal: 'createBranch' });
   });
 
+  it('holds a modal for a panel whose webview has not mounted yet, since the post would be dropped', async () => {
+    MainPanel.showModalWithPanel(extUri, '/repo', { modal: 'createTag' });
+    expect(postedOfType('showModal')).toHaveLength(0);
+
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('showModal').at(-1)!.payload).toEqual({ modal: 'createTag' });
+  });
+
   it('moves an open panel to the sidebar repo before showing the modal', async () => {
     H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
+    await dispatch({ type: 'getBranches' }); // the webview has mounted
     MainPanel.showModalWithPanel(extUri, '/other', { modal: 'stashSave' });
     await vi.waitFor(() => expect(postedOfType('showModal')).toHaveLength(1));
     expect(MainPanel.currentPanel!.repoPath).toBe('/other');
