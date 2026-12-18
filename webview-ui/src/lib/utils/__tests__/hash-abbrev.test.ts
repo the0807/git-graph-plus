@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setAbbrevLength, shortHash } from '../hash-abbrev.svelte';
 import { shortenRef } from '../git-ref';
 import { commitStore } from '../../stores/commits.svelte';
-import type { Commit, CommitGraphData } from '../../types';
+import type { Commit } from '../../types';
 
 const FULL = '0123456789abcdef0123456789abcdef01234567';
 
@@ -14,8 +14,10 @@ function commitWith(abbreviatedHash: string): Commit {
 describe('hash abbreviation', () => {
   beforeEach(() => setAbbrevLength(7));
 
-  it("defaults to git's 7 characters", () => {
-    expect(shortHash(FULL)).toBe('0123456');
+  it("defaults to git's 7 characters", async () => {
+    vi.resetModules();
+    const fresh = await import('../hash-abbrev.svelte');
+    expect(fresh.shortHash(FULL)).toBe('0123456');
     expect(shortenRef(FULL)).toBe('0123456');
   });
 
@@ -25,7 +27,7 @@ describe('hash abbreviation', () => {
   });
 
   it('follows the shortest %h in the loaded log (core.abbrev / auto length)', () => {
-    commitStore.setData({ commits: [commitWith('0123456789a'), commitWith('0123456789')] } as unknown as CommitGraphData);
+    commitStore.setData({ commits: [commitWith('0123456789a'), commitWith('0123456789')] });
     expect(shortHash(FULL)).toBe('0123456789');
     expect(shortenRef(FULL)).toBe('0123456789');
     expect(shortenRef('feature/login')).toBe('feature/login');

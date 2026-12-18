@@ -7,7 +7,7 @@ beforeEach(() => {
     { name: 'main', current: true, ahead: 0, behind: 0, hash: 'a1' },
     { name: 'dev', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'a2' },
   ];
-  branchStore.tags = [{ name: 'v1.0', hash: 'a1' } as never];
+  branchStore.tags = [{ name: 'v1.0', hash: 'a1', isAnnotated: false }];
 });
 
 describe('newBranchNameError', () => {

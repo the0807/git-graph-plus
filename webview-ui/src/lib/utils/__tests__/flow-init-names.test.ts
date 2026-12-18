@@ -1,10 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { flowInitNamesError } from '../flow-init-names';
 
+import { branchStore } from '../../stores/branches.svelte';
+
 const defaults = { productionBranch: 'main', developBranch: 'develop', featurePrefix: 'feature/', releasePrefix: 'release/', hotfixPrefix: 'hotfix/', versionTagPrefix: '' };
 
 describe('flowInitNamesError', () => {
   it('accepts the defaults, existing branch names included', () => {
+    // git-flow reuses existing branches, so a name that is taken is fine.
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'a' },
+      { name: 'develop', current: false, ahead: 0, behind: 0, hash: 'b' },
+    ];
     expect(flowInitNamesError(defaults)).toBeNull();
   });
 

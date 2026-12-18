@@ -1,5 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { dismissOutside } from '../dismiss-outside';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { dismissOutside as dismissAction } from '../dismiss-outside';
+
+// Destroyed after each test, so window listeners don't pile up across tests.
+const actions: Array<{ destroy(): void }> = [];
+function dismissOutside(...args: Parameters<typeof dismissAction>) {
+  const action = dismissAction(...args);
+  actions.push(action);
+  return action;
+}
 
 function setup() {
   document.body.innerHTML = '';
@@ -14,6 +22,7 @@ function setup() {
 describe('dismissOutside action', () => {
   let els: ReturnType<typeof setup>;
   beforeEach(() => { els = setup(); });
+  afterEach(() => { for (const a of actions.splice(0)) a.destroy(); });
 
   it('closes on a mousedown outside and lets the event through', () => {
     const close = vi.fn();

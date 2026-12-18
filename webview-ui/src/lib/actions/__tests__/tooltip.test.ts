@@ -1,5 +1,20 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { tooltip, suppressTooltips } from '../tooltip';
+import { tooltip as tooltipAction, suppressTooltips as suppressAction } from '../tooltip';
+
+// Every action and suppression a test makes is undone after it, even when an
+// assertion failed first: the module keeps its open tooltips and suppression
+// depth across tests otherwise.
+const undo: Array<() => void> = [];
+function tooltip(...args: Parameters<typeof tooltipAction>) {
+  const action = tooltipAction(...args);
+  undo.push(() => action.destroy());
+  return action;
+}
+function suppressTooltips() {
+  const release = suppressAction();
+  undo.push(release);
+  return release;
+}
 
 function makeNode(): HTMLButtonElement {
   const btn = document.createElement('button');
@@ -22,6 +37,11 @@ function getTooltipEl(): HTMLElement | null {
 }
 
 describe('tooltip action', () => {
+  const realSize = {
+    innerWidth: Object.getOwnPropertyDescriptor(window, 'innerWidth'),
+    innerHeight: Object.getOwnPropertyDescriptor(window, 'innerHeight'),
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     document.body.innerHTML = '';
@@ -30,6 +50,8 @@ describe('tooltip action', () => {
   });
 
   afterEach(() => {
+    for (const fn of undo.splice(0)) fn();
+    for (const [key, d] of Object.entries(realSize)) if (d) Object.defineProperty(window, key, d);
     vi.useRealTimers();
     document.body.innerHTML = '';
   });

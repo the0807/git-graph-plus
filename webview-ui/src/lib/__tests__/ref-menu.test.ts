@@ -82,21 +82,21 @@ describe('buildRefMenuItems', () => {
   });
 
   it('reads the stash index from its name', () => {
-    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Pop (Apply & Drop)').action();
     expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
   });
 
   it('names the stash by its message in Apply and Pop, as in Drop and Create Branch', () => {
-    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Apply').action();
     expect(modalStore.stashApply).toEqual({ show: true, index: 2, message: 'wip', drop: false });
   });
 
   it('asks before dropping a stash instead of dropping it at once', () => {
-    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const post = vi.spyOn(getVsCodeApi(), 'postMessage');
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Drop').action();
@@ -110,7 +110,7 @@ describe('buildRefMenuItems', () => {
   });
 
   it('opens Create Branch from Stash with the stash\'s message', () => {
-    branchStore.stashes = [{ index: 2, message: 'wip', hash: 'c1' } as never];
+    branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Create Branch from Stash').action();
     expect(modalStore.stashBranch).toEqual({ show: true, index: 2, message: 'wip' });
@@ -155,7 +155,7 @@ describe('tag submenu', () => {
     menuAction(children(c), 'Checkout').action();
     expect(c.checkoutTag).toHaveBeenCalledWith('v1');
 
-    branchStore.remotes = [{ name: 'upstream' } as never];
+    branchStore.remotes = [{ name: 'upstream', fetchUrl: '', pushUrl: '' }];
     menuAction(children(), "Push 'v1' to 'upstream'").action();
     expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
     const remoteDelete = menuAction(children(), 'Delete Tag from Remote');

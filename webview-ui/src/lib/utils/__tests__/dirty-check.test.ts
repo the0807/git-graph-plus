@@ -36,9 +36,12 @@ describe('requestDirtyState', () => {
   });
 
   it('coerces a truthy/falsy payload to a strict boolean', async () => {
-    const promise = requestDirtyState();
+    const falsy = requestDirtyState();
     reply(lastRequestId(), 0);
-    await expect(promise).resolves.toBe(false);
+    await expect(falsy).resolves.toBe(false);
+    const truthy = requestDirtyState();
+    reply(lastRequestId(), 1);
+    await expect(truthy).resolves.toBe(true);
   });
 
   it('ignores replies whose requestId does not match', async () => {

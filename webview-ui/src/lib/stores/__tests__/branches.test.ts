@@ -42,7 +42,7 @@ describe('branchStore.setData', () => {
     expect(branchStore.head).toEqual({ detached: true, hash: 'abc' });
   });
 
-  it('setData defaults head when payload omits it', () => {
+  it('setData replaces the previous head', () => {
     branchStore.setData({ ...emptyData, head: { detached: true, hash: 'abc' } });
     branchStore.setData(emptyData);
     expect(branchStore.head).toEqual({ detached: false, hash: '' });

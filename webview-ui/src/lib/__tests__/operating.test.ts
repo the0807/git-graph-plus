@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { endsOperating } from '../operating';
 import type { ExtensionMessage } from '../vscode-api';
 
-const complete = (operation: string) => ({ type: 'operationComplete', payload: { operation } }) as ExtensionMessage;
-const error = (source?: string) => ({ type: 'error', payload: { message: 'x', source } }) as ExtensionMessage;
+type CompletedOperation = Extract<ExtensionMessage, { type: 'operationComplete' }>['payload']['operation'];
+type ErrorSource = Extract<ExtensionMessage, { type: 'error' }>['payload']['source'];
+// Typed, so a misspelled operation or request name doesn't compile.
+const complete = (operation: CompletedOperation): ExtensionMessage => ({ type: 'operationComplete', payload: { operation } });
+const error = (source?: ErrorSource): ExtensionMessage => ({ type: 'error', payload: { message: 'x', source } });
 
 describe('endsOperating', () => {
   it('ends a refresh with the fullRefresh of a watcher refresh that superseded it', () => {
@@ -20,7 +23,7 @@ describe('endsOperating', () => {
   it('ends on its own failure, not on an error from another request', () => {
     expect(endsOperating('push', error('push'))).toBe(true);
     expect(endsOperating('push', error())).toBe(true);
-    expect(endsOperating('push', error('getDiff'))).toBe(false);
+    expect(endsOperating('push', error('getCommitDiff'))).toBe(false);
     expect(endsOperating('refresh', error('getLog'))).toBe(true);
   });
 

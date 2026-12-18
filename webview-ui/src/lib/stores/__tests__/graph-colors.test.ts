@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { graphColorsStore } from '../graph-colors.svelte';
 import { DEFAULT_GRAPH_COLORS, resolveGraphColor } from '../../utils/graph-color';
 
@@ -7,8 +7,11 @@ describe('graphColorsStore', () => {
     graphColorsStore.set([...DEFAULT_GRAPH_COLORS]);
   });
 
-  it('starts with the default palette', () => {
-    expect(graphColorsStore.palette).toEqual(DEFAULT_GRAPH_COLORS);
+  it('starts with the default palette', async () => {
+    // A freshly loaded module, not the instance the beforeEach just set.
+    vi.resetModules();
+    const fresh = await import('../graph-colors.svelte');
+    expect(fresh.graphColorsStore.palette).toEqual(DEFAULT_GRAPH_COLORS);
   });
 
   it('updates the palette and changes the resolved color', () => {

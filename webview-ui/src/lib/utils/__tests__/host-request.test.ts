@@ -34,10 +34,13 @@ describe('requestFromHost', () => {
   });
 
   it('gives each request its own id', () => {
-    requestFromHost('dirtyState', requestId => ({ type: 'checkDirty', payload: { requestId } }), 1000);
+    const a = requestFromHost('dirtyState', requestId => ({ type: 'checkDirty', payload: { requestId } }), 1000);
     const first = lastRequestId();
-    requestFromHost('dirtyState', requestId => ({ type: 'checkDirty', payload: { requestId } }), 1000);
+    const b = requestFromHost('dirtyState', requestId => ({ type: 'checkDirty', payload: { requestId } }), 1000);
     expect(lastRequestId()).not.toBe(first);
+    // Cancelled, so neither leaves its message listener and timer behind.
+    a.cancel();
+    b.cancel();
   });
 
   it('rejects with HostRequestTimeout when no reply arrives in time', async () => {

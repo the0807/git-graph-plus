@@ -74,11 +74,11 @@ describe('signatureStore', () => {
     expect(signatureStore.status('b')).toBeUndefined();
   });
 
-  it('splits nothing itself but posts a plain array (cloneable)', () => {
+  it('posts a plain array, which the host can clone', () => {
+    // The setup's postMessage stub clones what it is given, as the host does,
+    // so a reactive proxy would have thrown before it was recorded.
     signatureStore.status('a');
     vi.advanceTimersByTime(100);
-    const hashes = requests()[0];
-    expect(Array.isArray(hashes)).toBe(true);
-    expect(() => structuredClone(hashes)).not.toThrow();
+    expect(requests()).toEqual([['a']]);
   });
 });

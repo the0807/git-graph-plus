@@ -231,10 +231,10 @@ describe('modalStore.closeAll', () => {
     expect(modalStore.flowFinish.show).toBe(false);
   });
 
-  it('closeAll covers every modal anyOpen tracks', () => {
-    // Open one representative for each modal, then assert closeAll clears them
-    // all. Because anyOpen is derived from MODAL_KEYS, a modal that closeAll
-    // forgets (the failure mode this guards against) leaves anyOpen true here.
+  it('closeAll closes the modals it is given open, and anyOpen follows', () => {
+    // closeAll reaching every key is checked by the compiler (it calls each
+    // key's close method); this checks the closing and anyOpen at run time
+    // for a broad sample.
     modalStore.openDeleteBranch('b');
     modalStore.openDeleteTag('t');
     modalStore.openCreateBranch('main');

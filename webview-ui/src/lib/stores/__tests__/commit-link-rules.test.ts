@@ -1,11 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { commitLinkRulesStore } from '../commit-link-rules.svelte';
 
 describe('commitLinkRulesStore', () => {
   beforeEach(() => commitLinkRulesStore.set([]));
 
-  it('defaults to an empty list', () => {
-    expect(commitLinkRulesStore.rules).toEqual([]);
+  it('defaults to an empty list', async () => {
+    vi.resetModules();
+    const fresh = await import('../commit-link-rules.svelte');
+    expect(fresh.commitLinkRulesStore.rules).toEqual([]);
   });
 
   it('stores rules pushed from the extension', () => {

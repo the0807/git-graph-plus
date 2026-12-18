@@ -24,6 +24,6 @@ describe('applyStoreMessage', () => {
 
   it('leaves messages that touch view state to App', () => {
     expect(applyStoreMessage({ type: 'notGitRepo' })).toBe(false);
-    expect(applyStoreMessage({ type: 'bisectState', payload: { state: null } } as never)).toBe(false);
+    expect(applyStoreMessage({ type: 'bisectState', payload: { state: null } })).toBe(false);
   });
 });

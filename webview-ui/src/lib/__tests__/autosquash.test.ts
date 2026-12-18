@@ -139,6 +139,12 @@ describe('applyAutosquash', () => {
     expect(result[0].action).toBe('pick');
   });
 
+  it('turns a first todo that already arrives as fixup back into pick', () => {
+    // Exercises the guard itself: nothing above it to fold into.
+    const result = applyAutosquash([{ ...pick('a', 'Add feature'), action: 'fixup' }, pick('b', 'Other')]);
+    expect(view(result)).toEqual(['pick:a', 'pick:b']);
+  });
+
   it('folds an amend! commit in as fixup carrying its body as the amend message', () => {
     const todos = [
       pick('a', 'Add feature'),
