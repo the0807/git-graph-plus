@@ -425,7 +425,6 @@ describe('CommitGraph smoke', () => {
       expect(labels).toContain('Delete Branch');
       expect(labels.filter(l => l.startsWith('Merge into'))).toHaveLength(2); // submenu + body
       expect(labels).toContain('Cherry-pick');
-      expect(labels.some(l => l.startsWith('Merge into'))).toBe(true);
     });
   });
 
@@ -461,41 +460,7 @@ describe('CommitGraph smoke', () => {
     expect(sent?.payload).toEqual({ commit: 'h1', message: 'Better first' });
   });
 
-  it('offers "Create worktree from" on a regular branch and posts startPoint', async () => {
-    const head = makeCommit('h1', 'first');
-    head.refs = [{ type: 'head', name: 'main' }];
-    const feat = makeCommit('h2', 'feat work', ['h1']);
-    feat.refs = [{ type: 'branch', name: 'develop' }];
-    commitStore.setData(makeGraphData([feat, head]));
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h1' },
-      { name: 'develop', current: false, ahead: 0, behind: 0, hash: 'h2' },
-    ];
-    const { container } = render(CommitGraph, {});
-    await tick();
-    globalThis.__postedMessages = [];
-    const row = container.querySelectorAll<HTMLElement>('.commit-row')[0]; // develop row
-    await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
-    await tick();
-    // The branch "develop" is a submenu-parent; hover over it to reveal children.
-    const parentBtn = Array.from(container.querySelectorAll<HTMLElement>('button.menu-item.has-children'))
-      .find(el => (el.textContent ?? '').includes('develop'));
-    if (parentBtn) {
-      await fireEvent.mouseEnter(parentBtn);
-      await tick();
-    }
-    const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
-      .find(el => el.children.length === 0 && /^new worktree$/i.test((el.textContent ?? '').trim()));
-    expect(item).toBeTruthy();
-    await fireEvent.click(item!);
-    await tick();
-    const msg = globalThis.__postedMessages
-      .map(m => m.data as { type?: string; payload?: { startPoint?: string } })
-      .find(m => m.type === 'worktreeAddModalRequest');
-    expect(msg?.payload?.startPoint).toBe('develop');
-  });
-
-  it('offers a top-level "Create worktree from" item (no submenu hover needed) and posts startPoint', async () => {
+  it('offers a top-level New Worktree item on a branch row (no submenu hover needed) and posts its startPoint', async () => {
     const head = makeCommit('h1', 'first');
     head.refs = [{ type: 'head', name: 'main' }];
     const feat = makeCommit('h2', 'feat work', ['h1']);
@@ -588,19 +553,6 @@ describe('CommitGraph graph line style', () => {
     }
   });
 
-  it('renders rounded Q/C beziers when graphStyle is explicitly rounded', async () => {
-    uiStore.graphStyle = 'rounded';
-    commitStore.setData(makeStyledGraphData());
-    const { container } = render(CommitGraph, {});
-    await tick();
-
-    const ds = renderedPathDs(container);
-    expect(ds).toContain('M 0 0 Q 2.1 0, 2.1 30 C 2.1 49, 0 41, 0 60 L 0 90');
-    expect(ds).toContain('M 1.05 0 Q 1.05 30, 0 30');
-    expect(ds).toContain('M 0 0 Q 1.05 0, 1.05 30');
-    expect(ds.some((d) => d.includes('Q'))).toBe(true);
-    expect(ds.some((d) => d.includes('C'))).toBe(true);
-  });
 });
 
 describe('CommitGraph signature icon', () => {

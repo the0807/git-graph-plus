@@ -18,7 +18,22 @@ describe('DirtyActionModal', () => {
     expect(getByText('Rebase')).toBeTruthy();
   });
 
+  it('starts on discard when that is the saved default, and confirms with it', async () => {
+    defaultsStore.current.checkout.dirty = 'discard';
+    const onConfirm = vi.fn();
+    const { container } = render(DirtyActionModal, {
+      title: 'Interactive Rebase', confirmLabel: 'Rebase',
+      onConfirm, onClose: vi.fn(),
+    });
+    await tick();
+    expect(container.querySelector<HTMLInputElement>('input[value="discard"]')!.checked).toBe(true);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.form-actions .danger-btn')!);
+    expect(onConfirm).toHaveBeenCalledWith({ localChanges: 'discard' });
+  });
+
   it('confirms with the stash payload when stash is selected', async () => {
+    // From discard, so choosing stash actually changes the choice.
+    defaultsStore.current.checkout.dirty = 'discard';
     const onConfirm = vi.fn();
     const { container, getByText } = render(DirtyActionModal, {
       title: 'Interactive Rebase', confirmLabel: 'Rebase',

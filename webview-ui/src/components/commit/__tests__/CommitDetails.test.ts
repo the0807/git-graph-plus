@@ -782,7 +782,7 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     });
   });
 
-  it('clicking the hover card navigates and clears the preview', async () => {
+  it('leaving the hover card closes the preview', async () => {
     vi.useFakeTimers();
     commitStore.commits = [commit({ hash: 'parent1', subject: 'parent commit' })];
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parent1'] }) });
@@ -793,10 +793,6 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     vi.advanceTimersByTime(400);
     vi.useRealTimers();
     await waitUntil(() => container.querySelector('.commit-hover-card'));
-    // CommitHoverCard exposes an onNavigate handler that the parent uses to
-    // jump to the previewed commit; clicking the card surface triggers it.
-    // Simulate the navigate path via clicking the card body — this exercises
-    // App's parent-link onclick contract via mouseleave path instead.
     await fireEvent.mouseLeave(container.querySelector('.commit-hover-card')!);
     await waitFor(() => {
       expect(container.querySelector('.commit-hover-card')).toBeNull();

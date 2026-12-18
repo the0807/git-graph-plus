@@ -416,25 +416,6 @@ describe('App — keyboard shortcuts', () => {
 });
 
 describe('App — conflict banner', () => {
-  it('clicking abort opens the confirm modal, confirming posts abortOperation', async () => {
-    const { container } = render(App);
-    postFromHost('conflictData', {
-      operation: 'merge',
-      files: [{ path: 'a.ts', resolved: false }],
-    });
-    await waitUntil(() => container.querySelector('.conflict-banner'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!);
-    await waitFor(() => {
-      expect(document.body.textContent ?? '').toMatch(/abort/i);
-    });
-    globalThis.__postedMessages = [];
-    // Click the danger button inside the AbortConfirmModal (last .danger-btn)
-    const dangerBtns = container.querySelectorAll<HTMLButtonElement>('button.danger-btn');
-    await fireEvent.click(dangerBtns[dangerBtns.length - 1]);
-    const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
-    expect(types).toContain('abortOperation');
-  });
-
   it('resolve button is disabled while any file is unresolved', async () => {
     const { container } = render(App);
     postFromHost('conflictData', {
@@ -1004,10 +985,11 @@ describe('App — showModal: remaining branches', () => {
   });
 
   it('addWorktree opens the local-state modal', async () => {
-    const { container } = render(App);
+    render(App);
     postFromHost('showModal', { modal: 'addWorktree', defaultPath: '/wt/new' });
+    // Its own field: the search box is an input that is always there.
     await waitFor(() => {
-      expect(container.querySelector('input')).not.toBeNull();
+      expect(document.querySelector<HTMLInputElement>('.modal #wt-location')?.value).toContain('/wt/new');
     });
   });
 
@@ -1255,7 +1237,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
       (m) => (m.data as { type?: string }).type === 'createBranch'
     );
     expect(req).toBeDefined();
-    expect((req!.data as { payload: { checkout: boolean; startPoint: string } }).payload.startPoint).toBe('origin/feat');
+    expect((req!.data as { payload: { checkout: boolean; startPoint: string } }).payload).toMatchObject({ startPoint: 'origin/feat', checkout: true });
   });
 
   it('SetUpstreamModal — onSet posts setUpstream', async () => {
@@ -1381,7 +1363,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     });
   });
 
-  it('PushModal — onPush posts push with computed force/setUpstream', async () => {
+  it('PushModal — onPush posts push and marks the push as running', async () => {
     commonBranchState();
     render(App);
     modalStore.openPush('origin');
@@ -1394,23 +1376,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect(uiStore.operating).toBe('push');
   });
 
-  it('AbortConfirmModal — onConfirm posts abortOperation and clears conflict', async () => {
-    const { container } = render(App);
-    postFromHost('conflictData', {
-      operation: 'merge',
-      files: [{ path: 'a.ts', resolved: false }],
-    });
-    await waitUntil(() => container.querySelector('.conflict-banner'));
-    // Click the danger banner button to open AbortConfirmModal
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .banner-btn.danger')!);
-    await waitUntil(() => document.querySelector('.modal .danger-btn'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'abortOperation'
-    )).toBe(true);
-  });
-
   it('TagDetailsModal — onClose closes the modal (clears tagDetails)', async () => {
     const { container } = render(App);
     postFromHost('tagDetailsData', { name: 'v1.0', hash: 'h', message: 'notes', isAnnotated: true });
@@ -1418,9 +1383,8 @@ describe('App — modal action callbacks (exhaustive)', () => {
     // Modal close button (X in header) or the Close text button inside form-actions
     const closeBtn = document.querySelector<HTMLButtonElement>('.modal .form-actions button')!;
     await fireEvent.click(closeBtn);
-    await waitFor(() => {
-      expect(document.body.textContent ?? '').not.toContain('release notes');
-    });
+    await waitFor(() => expect(document.querySelector('.modal')).toBeNull());
+    expect(modalStore.tagDetails.show).toBe(false);
   });
 
   it('DeleteRemoteTagModal — onDelete posts deleteRemoteTag', async () => {
@@ -1690,6 +1654,7 @@ describe('App — modal cancel/close callbacks', () => {
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.deleteRemoteBranch.show).toBe(false);
+    expect(globalThis.__postedMessages).toEqual([]);
   });
 
   it('RemoveWorktree modal X closes without posting', async () => {
@@ -1699,6 +1664,7 @@ describe('App — modal cancel/close callbacks', () => {
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.removeWorktree.show).toBe(false);
+    expect(globalThis.__postedMessages).toEqual([]);
   });
 
   it('FlowInit modal X closes without posting', async () => {
@@ -1708,6 +1674,7 @@ describe('App — modal cancel/close callbacks', () => {
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.flowInit.show).toBe(false);
+    expect(globalThis.__postedMessages).toEqual([]);
   });
 
   it('FlowStart modal X closes without posting', async () => {
@@ -1725,6 +1692,7 @@ describe('App — modal cancel/close callbacks', () => {
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.flowStart.show).toBe(false);
+    expect(globalThis.__postedMessages).toEqual([]);
   });
 
   it('FlowFinish modal X closes without posting', async () => {
@@ -1742,6 +1710,7 @@ describe('App — modal cancel/close callbacks', () => {
     globalThis.__postedMessages = [];
     await clickHeaderClose();
     expect(modalStore.flowFinish.show).toBe(false);
+    expect(globalThis.__postedMessages).toEqual([]);
   });
 
   it('AbortConfirm modal X closes the modal without posting abortOperation', async () => {

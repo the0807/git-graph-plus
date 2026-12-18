@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import RevertModal from '../RevertModal.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
@@ -105,7 +106,8 @@ describe('RevertModal — conflict prediction', () => {
   it('ignores messages with a mismatching requestId', async () => {
     const { container } = render(RevertModal, baseProps);
     postFromHost('conflictPrediction', { hasConflict: true, files: ['x'], requestId: 'unrelated' });
-    // Still spinning
+    // Let a (wrongly) accepted reply render before checking.
+    await tick();
     expect(container.querySelector('.spinner')).not.toBeNull();
   });
 });

@@ -398,10 +398,7 @@ describe('Reflog — context menu', () => {
   async function openContextMenu(container: HTMLElement) {
     const row = container.querySelector('.reflog-row')!;
     await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
-    await waitFor(() => {
-      const text = document.body.textContent ?? '';
-      expect(text).toMatch(/reset|checkout|sha/i);
-    });
+    await waitUntil(() => document.querySelector('.context-menu'));
   }
 
   it('right-click opens a context menu with copy/checkout/reset actions', async () => {
@@ -409,6 +406,10 @@ describe('Reflog — context menu', () => {
     await deliverReflog([entry()]);
     await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenu(container);
+    const labels = [...document.querySelectorAll('.context-menu [role="menuitem"]')].map(b => b.textContent ?? '');
+    expect(labels.some(l => /copy/i.test(l))).toBe(true);
+    expect(labels.some(l => /checkout/i.test(l))).toBe(true);
+    expect(labels.some(l => /reset/i.test(l))).toBe(true);
   });
 
   it('"Reset to..." action opens the ResetModal', async () => {
@@ -420,11 +421,9 @@ describe('Reflog — context menu', () => {
       .find(b => /reset/i.test(b.textContent ?? ''))!;
     expect(resetItem).not.toBeUndefined();
     await fireEvent.click(resetItem);
-    await waitFor(() => {
-      // ResetModal renders a "Reset Type" label and the soft/mixed/hard select
-      const text = document.body.textContent ?? '';
-      expect(text.toLowerCase()).toMatch(/reset/i);
-    });
+    // The menu item itself says Reset: wait for the modal, not the word.
+    await waitUntil(() => document.querySelector('.modal'));
+    expect(modalStore.reset.show).toBe(true);
   });
 
   it('"Checkout commit" action opens the CheckoutCommitModal', async () => {
@@ -436,10 +435,9 @@ describe('Reflog — context menu', () => {
       .find(b => /checkout/i.test(b.textContent ?? ''))!;
     expect(checkoutItem).not.toBeUndefined();
     await fireEvent.click(checkoutItem);
-    await waitFor(() => {
-      // CheckoutCommitModal shows the commit hash somewhere
-      expect(document.body.textContent ?? '').toContain('aaaaaaa');
-    });
+    // The row already shows the hash: wait for the modal itself.
+    await waitUntil(() => document.querySelector('.modal'));
+    expect(modalStore.checkoutCommit.show).toBe(true);
   });
 
   it('"Copy SHA" action posts copyToClipboard with the commit hash', async () => {
@@ -462,9 +460,7 @@ describe('Reflog — modal action callbacks', () => {
   async function openContextMenuAndClick(container: HTMLElement, label: RegExp) {
     const row = container.querySelector('.reflog-row')!;
     await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
-    await waitFor(() => {
-      expect(document.body.textContent ?? '').toMatch(/reset|checkout|sha/i);
-    });
+    await waitUntil(() => document.querySelector('.context-menu'));
     const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
       .find(b => label.test(b.textContent ?? ''))!;
     await fireEvent.click(item);
@@ -495,6 +491,7 @@ describe('Reflog — modal action callbacks', () => {
     await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .modal-close')!);
+    await waitFor(() => expect(document.querySelector('.modal')).toBeNull());
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'reset'
     )).toBe(false);
@@ -506,12 +503,8 @@ describe('Reflog — modal action callbacks', () => {
     await waitUntil(() => container.querySelector('.reflog-row'));
     await openContextMenuAndClick(container, /checkout/i);
     await waitUntil(() => document.querySelector('.modal'));
-    // CheckoutCommitModal fires checkDirty on mount; respond to it.
-    const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
-    const dirtyReq = posted.find(p => p.type === 'checkDirty');
-    if (dirtyReq) {
-      postFromHost('dirtyState', { requestId: dirtyReq.payload!.requestId, dirty: false });
-    }
+    // CheckoutCommitModal asks whether the tree is dirty on mount.
+    replyToLatest('checkDirty', 'dirtyState', { dirty: false });
     await waitUntil(() => document.querySelector('.modal button.primary:not([disabled])'));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
