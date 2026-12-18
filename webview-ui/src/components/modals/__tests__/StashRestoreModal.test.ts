@@ -32,7 +32,7 @@ describe('StashRestoreModal', () => {
   it('calls onRestore when the restore button is clicked', async () => {
     const onRestore = vi.fn();
     const { container } = render(StashRestoreModal, { ...base, onRestore });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onRestore).toHaveBeenCalledOnce();
   });
 

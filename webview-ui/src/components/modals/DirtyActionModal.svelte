@@ -21,7 +21,8 @@
   let option = $state<LocalChangesChoice>(defaultsStore.current.checkout.dirty === 'discard' ? 'discard' : 'stash');
   let confirmBtn: HTMLButtonElement | undefined = $state();
 
-  onMount(() => { confirmBtn?.focus(); });
+  // A discard button isn't focused, so Enter can't throw the changes away.
+  onMount(() => { if (option !== 'discard') confirmBtn?.focus(); });
 
   function confirm() {
     onConfirm(dirtyPayload(option, true));
@@ -33,6 +34,7 @@
   <DirtyChoice value={option} onChange={(v) => { option = v; }} name="dirty-action" />
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" bind:this={confirmBtn} onclick={confirm}>{confirmLabel}</button>
+    <!-- Discarding local changes can't be undone: a danger button, which Enter doesn't press (not .primary) and which isn't focused. -->
+    <button class={option === 'discard' ? 'danger-btn' : 'primary'} bind:this={confirmBtn} onclick={confirm}>{confirmLabel}</button>
   </div>
 </Modal>

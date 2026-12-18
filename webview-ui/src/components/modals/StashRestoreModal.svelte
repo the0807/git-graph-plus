@@ -29,7 +29,8 @@
   </ul>
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={onRestore}>{t('stashRestore.restore')}</button>
+    <!-- Overwrites working-tree files: a danger button, which Enter doesn't press. -->
+    <button class="danger-btn" onclick={onRestore}>{t('stashRestore.restore')}</button>
   </div>
 </Modal>
 

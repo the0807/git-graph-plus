@@ -33,7 +33,9 @@
   onMount(() => {
     return watchDirtyState(d => {
       dirty = d;
-      // Focus once the button is enabled; a disabled one can't take it.
+      // Focus once the button is enabled (a disabled one can't take it), and
+      // never a discard button, so Enter can't throw the changes away.
+      if (d && option === 'discard') return;
       tick().then(() => confirmBtn?.focus()).catch(() => { /* tick doesn't reject; nothing to undo */ });
     });
   });
@@ -77,6 +79,6 @@
 
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" bind:this={confirmBtn} disabled={dirty === null} onclick={confirm}>{t('rebaseTarget.checkout')}</button>
+    <button class={dirty && option === 'discard' ? 'danger-btn' : 'primary'} bind:this={confirmBtn} disabled={dirty === null} onclick={confirm}>{t('rebaseTarget.checkout')}</button>
   </div>
 </Modal>

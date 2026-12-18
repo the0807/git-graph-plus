@@ -119,6 +119,18 @@ describe('PushModal — force mode XOR', () => {
     expect(onPush.mock.calls[0][0].forceMode).toBe('with-lease');
   });
 
+  it('--force makes push a danger button that Enter does not press', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...baseProps, onPush });
+    const { force } = findForceBoxes(container);
+    await fireEvent.click(force!);
+    expect(container.querySelector('button.primary')).toBeNull();
+    await fireEvent.keyDown(container.querySelector<HTMLElement>('[role="dialog"]')!, { key: 'Enter' });
+    expect(onPush).not.toHaveBeenCalled();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
+    expect(onPush.mock.calls[0][0].forceMode).toBe('force');
+  });
+
   it('clicking the same force option twice clears it (toggle off)', async () => {
     const onPush = vi.fn();
     const { container } = render(PushModal, { ...baseProps, onPush });

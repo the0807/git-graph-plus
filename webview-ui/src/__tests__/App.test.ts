@@ -1859,7 +1859,8 @@ describe('App — checkout-remote dirty options', () => {
     await waitUntil(() => document.querySelector('.modal button.primary'));
     await fireEvent.click(document.querySelector<HTMLInputElement>(`input[type="radio"][value="${option}"]`)!);
     globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    // Discarding turns the confirm button into a danger button.
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary, .modal button.danger-btn')!);
   }
 
   it('stash option posts createBranch with localChanges: stash', async () => {

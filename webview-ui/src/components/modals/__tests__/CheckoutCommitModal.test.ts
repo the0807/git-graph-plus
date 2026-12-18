@@ -143,7 +143,7 @@ describe('CheckoutCommitModal — dirty payload', () => {
     await fireEvent.click(discard);
     await tick();
     expect(container.querySelector('.modal-warning')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onCheckout).toHaveBeenCalledWith('feature/x', { localChanges: 'discard' });
   });
 

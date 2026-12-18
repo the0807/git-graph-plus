@@ -157,7 +157,8 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={() => onPush({ forceMode, setUpstream: !commit && !toUpstream && setUpstream, remote: selectedRemote, allTags: !commit && allTags, toUpstream })}>{t('push.push')}</button>
+    <!-- --force can drop others' commits from the remote: a danger button, which Enter doesn't press. -->
+    <button class={forceMode === 'force' ? 'danger-btn' : 'primary'} onclick={() => onPush({ forceMode, setUpstream: !commit && !toUpstream && setUpstream, remote: selectedRemote, allTags: !commit && allTags, toUpstream })}>{t('push.push')}</button>
   </div>
 </Modal>
 

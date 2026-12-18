@@ -48,7 +48,7 @@
       type="text"
       bind:this={nameInput}
       bind:value={localName}
-      onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
+      onkeydown={(e) => { if (isSubmitEnter(e) && !(dirty && dirtyOption === 'discard')) handleSubmit(); }}
     />
   </div>
   {#if nameError}
@@ -59,6 +59,7 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!localName.trim() || !!nameError}>{t('checkoutRemote.checkout')}</button>
+    <!-- Discarding can't be undone: a danger button, which Enter doesn't press. -->
+    <button class={dirty && dirtyOption === 'discard' ? 'danger-btn' : 'primary'} onclick={handleSubmit} disabled={!localName.trim() || !!nameError}>{t('checkoutRemote.checkout')}</button>
   </div>
 </Modal>

@@ -48,6 +48,8 @@
   onMount(() => {
     return watchDirtyState(d => { dirty = d; });
   });
+  // Discarding can't be undone: a danger button, which Enter doesn't press.
+  const discards = $derived(!!dirty && dirtyOption === 'discard');
 
   function confirm() {
     if (dirty === null) return;
@@ -130,9 +132,9 @@
     <button onclick={onClose}>{t('common.cancel')}</button>
     {#if selectableBranches.length === 0 && remoteNames.length > 0}
       {@const rb = linkedRemoteBranches[remoteNames.indexOf(selectedRemote)]}
-      <button class="primary" disabled={dirty === null} onclick={confirm}>{t('checkoutCommit.checkoutRemote', { name: rb.name })}</button>
+      <button class={discards ? 'danger-btn' : 'primary'} disabled={dirty === null} onclick={confirm}>{t('checkoutCommit.checkoutRemote', { name: rb.name })}</button>
     {:else}
-      <button class="primary" disabled={dirty === null} onclick={confirm}>{t('checkoutCommit.checkout')}</button>
+      <button class={discards ? 'danger-btn' : 'primary'} disabled={dirty === null} onclick={confirm}>{t('checkoutCommit.checkout')}</button>
     {/if}
   </div>
 </Modal>
