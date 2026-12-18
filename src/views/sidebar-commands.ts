@@ -3,6 +3,7 @@ import { MainPanel } from '../panels/MainPanel';
 import type { GitService } from '../git/git-service';
 import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
+import type { ShowModalPayload } from '../utils/message-bus';
 import { stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { openRemoteInBrowser } from '../utils/open-remote';
@@ -59,6 +60,9 @@ export interface SidebarCommandDeps {
 export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Disposable[] {
   const git = deps.gitService;
 
+  /** A modal in the graph of the repo the sidebar shows. */
+  const showModal = (payload: ShowModalPayload) => MainPanel.showModalWithPanel(deps.extensionUri, deps.repoPath(), payload);
+
   /** Run a git operation started from the sidebar: refresh the sidebar and
    *  the graph after it, show `success` if given, and report a failure. A
    *  failure that left conflicts (a stash apply) opens the conflict UI. */
@@ -71,7 +75,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       showOpError(err);
       // A failed check only leaves the error above as the whole report.
       const conflicts = await git().getConflictFiles().catch(() => []);
-      if (conflicts.length > 0) MainPanel.showConflictsWithPanel(deps.extensionUri);
+      if (conflicts.length > 0) MainPanel.showConflictsWithPanel(deps.extensionUri, deps.repoPath());
     });
   }
 
@@ -81,16 +85,16 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
     }),
     vscode.commands.registerCommand('gitGraphPlus.fetch', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'fetch' });
+      showModal({ modal: 'fetch' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.pull', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'pull' });
+      showModal({ modal: 'pull' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.push', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'push' });
+      showModal({ modal: 'push' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'push' });
+      showModal({ modal: 'push' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: BranchArg) => {
       const ref = item?.branch?.name;
@@ -110,21 +114,21 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       if (branchItem?.branch) {
         const ref = branchItem.branch.name; // e.g. origin/main
         const localName = remoteBranchParts(branchItem.branch).branch;
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'checkoutRemote', remoteName: ref, localName });
+        showModal({ modal: 'checkoutRemote', remoteName: ref, localName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranch', (branchItem: BranchArg) => {
       const branch = branchItem?.branch;
       if (branch?.name) {
         const { remote, branch: name } = remoteBranchParts(branch);
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'deleteRemoteBranch', remote, name });
+        showModal({ modal: 'deleteRemoteBranch', remote, name });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.mergeBranch', (item: { branch?: BranchInfo; tag?: TagInfo } | undefined) => {
       // A local or remote branch, or a tag, merged into the current branch.
       const branchName = item?.branch?.name ?? item?.tag?.name;
       if (branchName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'mergeBranch', branchName });
+        showModal({ modal: 'mergeBranch', branchName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashApply', (stashItem: StashArg) => {
@@ -137,34 +141,34 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
       if (typeof stash?.index !== 'number') return;
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashPop', index: stash.index, message: stashLabel(stash) });
+      showModal({ modal: 'stashPop', index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.createBranch', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'createBranch' });
+      showModal({ modal: 'createBranch' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashSave', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashSave' });
+      showModal({ modal: 'stashSave' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.createTag', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'createTag' });
+      showModal({ modal: 'createTag' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.pushTag', (tagItem: TagArg) => {
       // Through the graph's modal, which lets the user pick the remote.
       const tagName = tagItem?.tag?.name;
       if (tagName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'pushTag', tagName });
+        showModal({ modal: 'pushTag', tagName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.showTagDetails', (tagItem: TagArg) => {
       const tagName = tagItem?.tag?.name;
       if (tagName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'tagDetails', tagName });
+        showModal({ modal: 'tagDetails', tagName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.setUpstream', (branchItem: BranchArg) => {
       const branch = branchItem?.branch;
       if (branch?.name) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'setUpstream', branchName: branch.name, upstream: branch.upstream });
+        showModal({ modal: 'setUpstream', branchName: branch.name, upstream: branch.upstream });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.copyBranchName', async (branchItem: BranchArg) => {
@@ -178,50 +182,50 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     }),
     vscode.commands.registerCommand('gitGraphPlus.pushAllTags', () => {
       // Through the graph's modal, which lets the user pick the remote.
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'pushAllTags' });
+      showModal({ modal: 'pushAllTags' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteRemoteTag', (tagItem: TagArg) => {
       const tagName = tagItem?.tag?.name;
       if (tagName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'deleteRemoteTag', tagName });
+        showModal({ modal: 'deleteRemoteTag', tagName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteBranch', (branchItem: BranchArg) => {
       const branchName = branchItem?.branch?.name;
       if (branchName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'deleteBranch', branchName });
+        showModal({ modal: 'deleteBranch', branchName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.renameBranch', (branchItem: BranchArg) => {
       const oldName = branchItem?.branch?.name;
       if (oldName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'renameBranch', branchName: oldName });
+        showModal({ modal: 'renameBranch', branchName: oldName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteTag', (tagItem: TagArg) => {
       const tagName = tagItem?.tag?.name;
       if (tagName) {
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'deleteTag', tagName });
+        showModal({ modal: 'deleteTag', tagName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashDrop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
       if (typeof stash?.index !== 'number') return;
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashDrop', index: stash.index, message: stashLabel(stash) });
+      showModal({ modal: 'stashDrop', index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashBranch', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
       if (typeof stash?.index !== 'number') return;
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'stashBranch', index: stash.index, message: stashLabel(stash) });
+      showModal({ modal: 'stashBranch', index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.addWorktree', async (branchItem: BranchArg) => {
       // From a branch's menu the new worktree starts on that branch.
       const startPoint = branchItem?.branch?.name;
       const defaultPath = await resolveDefaultWorktreePath(git(), deps.repoPath());
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'addWorktree', defaultPath, ...(startPoint ? { startPoint } : {}) });
+      showModal({ modal: 'addWorktree', defaultPath, ...(startPoint ? { startPoint } : {}) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
-      MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'manageRemotes' });
+      showModal({ modal: 'manageRemotes' });
     }),
     vscode.commands.registerCommand('gitGraphPlus.openRemoteInBrowser', async (remoteItem: RemoteArg) => {
       const name = remoteItem?.remote?.name;
@@ -278,13 +282,13 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranchExplicit', (branch: BranchInfo | undefined) => {
       if (branch) {
         const localName = remoteBranchParts(branch).branch;
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'checkoutRemote', remoteName: branch.name, localName });
+        showModal({ modal: 'checkoutRemote', remoteName: branch.name, localName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranchExplicit', (branch: BranchInfo | undefined) => {
       if (branch) {
         const { remote, branch: branchName } = remoteBranchParts(branch);
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'deleteRemoteBranch', remote, name: branchName });
+        showModal({ modal: 'deleteRemoteBranch', remote, name: branchName });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktree', (wtItem: WorktreeArg) => {
@@ -301,7 +305,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       if (wtItem?.worktree) {
         const wtPath = wtItem.worktree.path;
         const wtBranch = wtItem.worktree.branch;
-        MainPanel.showModalWithPanel(deps.extensionUri, { modal: 'removeWorktree', path: wtPath, branch: wtBranch });
+        showModal({ modal: 'removeWorktree', path: wtPath, branch: wtBranch });
       }
     }),
   ];

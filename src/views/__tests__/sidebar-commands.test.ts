@@ -85,7 +85,7 @@ beforeEach(() => {
 describe('sidebar commands', () => {
   it('splits a remote branch by its known remote, even when the branch has slashes', async () => {
     await run('gitGraphPlus.deleteRemoteBranch', { branch: { name: 'my/fork/feat/x', remote: 'my/fork' } });
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'deleteRemoteBranch', remote: 'my/fork', name: 'feat/x' });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', { modal: 'deleteRemoteBranch', remote: 'my/fork', name: 'feat/x' });
   });
 
   it('checks out a tag by its full ref so a same-named branch cannot win', async () => {
@@ -105,7 +105,7 @@ describe('sidebar commands', () => {
     git.stashApply.mockRejectedValueOnce(new GitError('CONFLICT (content): Merge conflict in a.ts\n', 1, ['stash']));
     git.getConflictFiles.mockResolvedValueOnce(['a.ts']);
     await run('gitGraphPlus.stashApply', { stash: { index: 0 } });
-    expect(H.showConflictsWithPanel).toHaveBeenCalledWith(extensionUri);
+    expect(H.showConflictsWithPanel).toHaveBeenCalledWith(extensionUri, '/repo');
   });
 
   it('reports a failed operation with the cleaned-up git error and skips the refresh', async () => {
@@ -175,7 +175,7 @@ describe('sidebar commands that open a modal', () => {
       { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
   ])('%s opens its modal with the item\'s details', async (id, arg, payload) => {
     await run(id, arg);
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, payload);
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', payload);
   });
 
   it.each([
@@ -191,20 +191,20 @@ describe('sidebar commands that open a modal', () => {
 
   it('names an unlabeled stash by its ref in the pop and drop modals', async () => {
     await run('gitGraphPlus.stashPop', { stash: { index: 3, message: '' } });
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'stashPop', index: 3, message: 'stash@{3}' });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', { modal: 'stashPop', index: 3, message: 'stash@{3}' });
     await run('gitGraphPlus.stashDrop', { stash: { index: 0, message: '' } });
-    expect(H.showModalWithPanel).toHaveBeenLastCalledWith(extensionUri, { modal: 'stashDrop', index: 0, message: 'stash@{0}' });
+    expect(H.showModalWithPanel).toHaveBeenLastCalledWith(extensionUri, '/repo', { modal: 'stashDrop', index: 0, message: 'stash@{0}' });
   });
 
   it('prefills the add-worktree modal with the default path for the active repo', async () => {
     await run('gitGraphPlus.addWorktree');
     expect(H.resolveDefaultWorktreePath).toHaveBeenCalledWith(git, '/repo');
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'addWorktree', defaultPath: '/repo-wt' });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', { modal: 'addWorktree', defaultPath: '/repo-wt' });
   });
 
   it('starts the new worktree on the branch it was opened from', async () => {
     await run('gitGraphPlus.addWorktree', { branch: { name: 'dev' } });
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, { modal: 'addWorktree', defaultPath: '/repo-wt', startPoint: 'dev' });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', { modal: 'addWorktree', defaultPath: '/repo-wt', startPoint: 'dev' });
   });
 });
 

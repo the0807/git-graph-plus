@@ -908,7 +908,7 @@ describe('MainPanel error handling', () => {
   it('showConflictsWithPanel opens the conflict UI for a conflict hit outside the panel', async () => {
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
     H.git.getOperationState.mockResolvedValue({ type: null });
-    MainPanel.showConflictsWithPanel(extUri);
+    MainPanel.showConflictsWithPanel(extUri, '/repo');
     await vi.waitFor(() => expect(postedOfType('conflictData')).toHaveLength(1));
     expect(postedOfType('conflictData')[0].payload!.operation).toBe('merge');
   });
@@ -1358,6 +1358,30 @@ describe('MainPanel.revealInGraph (sidebar stash click)', () => {
 
     await dispatch({ type: 'getBranches' });
     expect(postedOfType('revealCommit').at(-1)!.payload).toEqual({ hash: 'abc123', detailsTab: 'changes' });
+  });
+});
+
+describe('MainPanel.showModalWithPanel (sidebar commands)', () => {
+  const closePanel = () => {
+    (MainPanel.currentPanel as unknown as { dispose?: () => void } | undefined)?.dispose?.();
+    (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+  };
+
+  it("opens a closed panel on the sidebar's repo, not the active editor's folder, and shows the modal there", async () => {
+    closePanel();
+    H.repos = [{ path: '/ws/a', name: 'a', type: 'root' }, { path: '/ws/b', name: 'b', type: 'root' }];
+    MainPanel.showModalWithPanel(extUri, '/ws/b', { modal: 'createBranch' });
+    expect(MainPanel.currentPanel!.repoPath).toBe('/ws/b');
+
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('showModal').at(-1)!.payload).toEqual({ modal: 'createBranch' });
+  });
+
+  it('moves an open panel to the sidebar repo before showing the modal', async () => {
+    H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
+    MainPanel.showModalWithPanel(extUri, '/other', { modal: 'stashSave' });
+    await vi.waitFor(() => expect(postedOfType('showModal')).toHaveLength(1));
+    expect(MainPanel.currentPanel!.repoPath).toBe('/other');
   });
 });
 

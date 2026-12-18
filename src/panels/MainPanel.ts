@@ -444,13 +444,36 @@ export class MainPanel {
 
   private static pendingModal: ShowModalPayload | null = null;
 
-  public static showModalWithPanel(extensionUri: vscode.Uri, payload: ShowModalPayload): void {
-    if (MainPanel.currentPanel) {
-      MainPanel.currentPanel.postShowModal(payload);
-    } else {
+  /** Show a modal in the graph of `repoPath` (the repo the sidebar shows),
+   *  opening the panel there, or moving it there, first. */
+  public static showModalWithPanel(extensionUri: vscode.Uri, repoPath: string, payload: ShowModalPayload): void {
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postShowModal(payload), () => {
       MainPanel.pendingModal = payload;
-      MainPanel.createOrShow(extensionUri);
+    });
+  }
+
+  /**
+   * Run `deliver` on the panel once it shows `repoPath`: right away when it
+   * does, after a repo switch when it shows another, or, with no panel,
+   * `pend` keeps it for the panel opened on `repoPath` to pick up when its
+   * webview is ready. Opening without the repo would land on the active
+   * editor's folder instead of the repo the sidebar shows.
+   */
+  private static deliverToPanel(
+    extensionUri: vscode.Uri, repoPath: string, deliver: (panel: MainPanel) => unknown, pend: () => void,
+  ): void {
+    const current = MainPanel.currentPanel;
+    if (current && samePath(current.repoPath, repoPath)) {
+      runInBackground(Promise.resolve(deliver(current)), 'panel request');
+      return;
     }
+    if (current) {
+      current.panel.reveal();
+      runInBackground(current.switchRepo(repoPath).then(() => deliver(current)), 'repo switch');
+      return;
+    }
+    pend();
+    MainPanel.createOrShow(extensionUri, repoPath);
   }
 
   private static baseResourceRoots(extensionUri: vscode.Uri): vscode.Uri[] {
@@ -474,19 +497,10 @@ export class MainPanel {
    * loaded, so the reveal can find the commit in the normal graph first.
    */
   public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string): void {
-    const current = MainPanel.currentPanel;
-    if (current && samePath(current.repoPath, repoPath)) {
-      current.panel.reveal();
-      current.postRevealCommit(hash);
-      return;
-    }
-    if (current) {
-      current.panel.reveal();
-      runInBackground(current.switchRepo(repoPath).then(() => current.postRevealCommit(hash)), 'repo switch');
-      return;
-    }
-    MainPanel.pendingReveal = hash;
-    MainPanel.createOrShow(extensionUri, repoPath);
+    MainPanel.currentPanel?.panel.reveal();
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postRevealCommit(hash), () => {
+      MainPanel.pendingReveal = hash;
+    });
   }
 
   /**
@@ -742,13 +756,10 @@ export class MainPanel {
   /** Show the conflict UI for an operation run outside the panel (a sidebar
    *  stash apply): the file watcher can't see a stash conflict, which leaves
    *  no operation state behind. Opens the panel if needed. */
-  public static showConflictsWithPanel(extensionUri: vscode.Uri): void {
-    if (MainPanel.currentPanel) {
-      runInBackground(MainPanel.currentPanel.postConflicts(), 'conflict check');
-    } else {
+  public static showConflictsWithPanel(extensionUri: vscode.Uri, repoPath: string): void {
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postConflicts(), () => {
       MainPanel.pendingConflicts = true;
-      MainPanel.createOrShow(extensionUri);
-    }
+    });
   }
 
   private readonly refreshQueue = new RefreshQueue();
