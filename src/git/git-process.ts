@@ -16,7 +16,7 @@ import { decodeContent } from './text-decoding';
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
 /** One git run: ExecOptions plus what GitService supplies. */
-export interface RunOptions extends Omit<ExecOptions, 'timeout' | 'env'> {
+interface RunOptions extends Omit<ExecOptions, 'timeout' | 'env'> {
   cwd: string;
   env: NodeJS.ProcessEnv;
   timeoutMs: number;

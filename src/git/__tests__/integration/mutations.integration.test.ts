@@ -373,11 +373,11 @@ describe('GitService integration — state mutations', () => {
       expect(files[0].status).toBe('A');
     });
 
-    it('showCommitDiff on an untracked-only stash returns just the stashed file', async () => {
+    it('showCommitDiff on an untracked-only stash reads the file from the untracked snapshot', async () => {
       writeFileSync(join(repo.path, 'b.txt'), 'b\n');
       await svc.stashSave('untracked only', true); // -u
 
-      const diffs = await svc.showCommitDiff(await stashHash());
+      const diffs = await svc.showCommitDiff(await stashHash(), 'b.txt');
 
       expect(diffs.map(d => d.file)).toEqual(['b.txt']);
     });

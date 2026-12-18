@@ -9,12 +9,12 @@ import { logWarning } from '../utils/log';
  *  number v2 data was handled, and 2.37.2 fixed upgrading generation data from
  *  v1 to v2, which could write wrong generation numbers (and so wrong commit
  *  order) into the file. Older git is left alone. */
-export const MIN_COMMIT_GRAPH_GIT: GitVersion = [2, 37, 2];
+const MIN_COMMIT_GRAPH_GIT: GitVersion = [2, 37, 2];
 
 /** A commit-graph file older than this is rewritten so it covers new commits. */
-export const COMMIT_GRAPH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const COMMIT_GRAPH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-export type CommitGraphResult =
+type CommitGraphResult =
   | 'written'
   | 'up-to-date'
   | 'old-git'

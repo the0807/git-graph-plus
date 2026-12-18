@@ -1,11 +1,11 @@
 import { HEX_COLOR } from './graph-colors';
 
-export interface BranchColorRule {
+interface BranchColorRule {
   pattern: string;
   color: string;
 }
 
-export interface CompiledBranchColorRule {
+interface CompiledBranchColorRule {
   regex: RegExp;
   color: string;
 }

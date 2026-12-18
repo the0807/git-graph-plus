@@ -15,12 +15,12 @@ export type { FoldState };
 /** hiddenBy value for commits hidden by Simplify (not by a collapsed merge). */
 export const SIMPLIFIED = '__simplified__';
 
-export interface GraphFilterOptions {
+interface GraphFilterOptions {
   collapsed: ReadonlySet<string>;
   simplify: boolean;
 }
 
-export interface GraphFilterResult {
+interface GraphFilterResult {
   /** Visible commits in input order; parents rewired across hidden commits. */
   commits: Commit[];
   /** Kept commit -> number of Simplify-hidden commits directly beneath it. */

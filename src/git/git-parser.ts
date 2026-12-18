@@ -144,7 +144,7 @@ export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
 
 /** One entry of `git status --porcelain -z`: index (x) and work-tree (y)
  *  state letters, the path, and for renames/copies the original path. */
-export interface StatusEntry { x: string; y: string; path: string; origPath?: string }
+interface StatusEntry { x: string; y: string; path: string; origPath?: string }
 
 /**
  * Parse `git status --porcelain -z`. NUL-separated records keep every path
@@ -293,7 +293,7 @@ export function parseRemotes(raw: string): RemoteInfo[] {
   return Array.from(remoteMap.values());
 }
 
-export function parseDiff(raw: string, file?: string): DiffData[] {
+export function parseDiff(raw: string): DiffData[] {
   if (!raw.trim()) {
     return [];
   }
@@ -340,7 +340,7 @@ export function parseDiff(raw: string, file?: string): DiffData[] {
           newFile = headerMatch[2];
           filePath = newFile;
         } else {
-          filePath = file ?? 'unknown';
+          filePath = 'unknown';
           oldFile = filePath;
           newFile = filePath;
         }

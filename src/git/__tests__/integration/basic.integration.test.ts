@@ -37,7 +37,7 @@ describe('GitService integration — basic queries', () => {
       commit(repo.path, 'base', { 'z.txt': 'old\n' });
       const tip = commit(repo.path, 'change', { 'a b.txt': 'new\n', 'z.txt': 'changed\n' });
 
-      const diffs = await svc.showCommitDiff(tip);
+      const diffs = await svc.diffCommits(`${tip}^`, tip);
       expect(diffs.find(d => d.file === 'a b.txt')?.content).toMatchObject({ oldText: '', newText: 'new\n' });
       expect(diffs.find(d => d.file === 'z.txt')?.content).toMatchObject({ oldText: 'old\n', newText: 'changed\n' });
     });
@@ -50,7 +50,7 @@ describe('GitService integration — basic queries', () => {
       commit(repo.path, 'small', { 'big.txt': 'start\n', 'small.txt': 'a\n' });
       const tip = commit(repo.path, 'grow', { 'big.txt': big.repeat(lines), 'small.txt': 'b\n' });
 
-      const diffs = await svc.showCommitDiff(tip);
+      const diffs = await svc.diffCommits(`${tip}^`, tip);
       const bigDiff = diffs.find(d => d.file === 'big.txt');
       const smallDiff = diffs.find(d => d.file === 'small.txt');
       expect(bigDiff).toBeDefined();
@@ -80,7 +80,7 @@ describe('GitService integration — basic queries', () => {
         return p;
       };
 
-      const diffs = await svc.showCommitDiff(tip);
+      const diffs = await svc.diffCommits(`${tip}^`, tip);
       const bigDiff = diffs.find(d => d.file === 'big.txt')!;
       expect(bigDiff.hunks.length).toBeGreaterThan(0);
       expect(bigDiff.content).toBeUndefined();
@@ -633,7 +633,7 @@ describe('GitService integration — basic queries', () => {
       commit(repo.path, 'init', { 'a.txt': 'one\n' });
       const target = commit(repo.path, 'modify', { 'a.txt': 'two\n' });
 
-      const diffs = await svc.showCommitDiff(target);
+      const diffs = await svc.showCommitDiff(target, 'a.txt');
       expect(diffs.length).toBeGreaterThan(0);
       const aDiff = diffs.find(d => d.file === 'a.txt');
       expect(aDiff).toBeDefined();
@@ -643,7 +643,7 @@ describe('GitService integration — basic queries', () => {
       // Same fallback motivation as showCommitFiles above — `hash^..hash`
       // requires a parent. The git-show form handles the root case.
       const root = commit(repo.path, 'genesis', { 'a.txt': 'one\n' });
-      const diffs = await svc.showCommitDiff(root);
+      const diffs = await svc.showCommitDiff(root, 'a.txt');
       expect(diffs.length).toBeGreaterThan(0);
       expect(diffs[0].file).toBe('a.txt');
     });
@@ -701,7 +701,7 @@ describe('GitService integration — basic queries', () => {
       runGit(repo.path, ['commit', '-m', 'add binary']);
       const target = head(repo.path);
 
-      const diff = (await svc.showCommitDiff(target)).find(d => d.file === 'blob.bin');
+      const diff = (await svc.showCommitDiff(target, 'blob.bin')).find(d => d.file === 'blob.bin');
       expect(diff).toBeDefined();
       expect(diff!.isBinary).toBe(true);
       expect(diff!.hunks).toHaveLength(0);

@@ -27,7 +27,7 @@ export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
  *   and `diff.noprefix` change the path prefixes the parser strips and that
  *   `git apply -p1` expects.
  */
-export const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/'];
+const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/'];
 
 /** Room per blob in `cat-file --batch` output beyond its spec and content:
  *  the type, size and separators of its header line, and the trailing newline. */
@@ -418,11 +418,11 @@ export class GitDiff {
     return entries;
   }
 
-  /** One file's diff in a commit, or the whole commit's. Pass a renamed
-   *  file's `oldPath` too, so git still pairs the two sides as a rename. */
-  async showCommitDiff(hash: string, file?: string, oldPath?: string): Promise<DiffData[]> {
+  /** One file's diff in a commit. Pass a renamed file's `oldPath` too, so
+   *  git still pairs the two sides as a rename. */
+  async showCommitDiff(hash: string, file: string, oldPath?: string): Promise<DiffData[]> {
     this.git.assertSafeRef(hash, 'show');
-    const paths = file ? renamePaths(file, oldPath) : [];
+    const paths = renamePaths(file, oldPath);
     for (const p of paths) this.git.assertSafePath(p, 'show');
 
     const firstParent = this.firstParentDiff(hash, ['diff', ...DIFF_OUTPUT_FLAGS], paths);
@@ -430,7 +430,6 @@ export class GitDiff {
     if (stash) {
       return this.showStashDiff(hash, parents, paths);
     }
-    // One file, or the whole commit (the overview).
     const result = await this.commitFileDiff(hash, paths, 'content', { parents, firstParent });
     return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
   }
@@ -514,8 +513,7 @@ export class GitDiff {
    */
   private async showStashDiff(hash: string, parents: string[], paths: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(parents[0], 'diff');
-    const trackedArgs = ['diff', ...DIFF_OUTPUT_FLAGS, `${parents[0]}..${hash}`];
-    if (paths.length > 0) trackedArgs.push('--', ...literalPaths(paths));
+    const trackedArgs = ['diff', ...DIFF_OUTPUT_FLAGS, `${parents[0]}..${hash}`, '--', ...literalPaths(paths)];
     const tracked = await this.attachDiffContent(
       parseDiff(await this.git.exec(trackedArgs, { decode: 'content' })),
       { kind: 'ref', ref: parents[0] },
@@ -523,13 +521,12 @@ export class GitDiff {
     );
 
     // A requested file that lives in the tracked diff needs no untracked lookup.
-    if (paths.length > 0 && tracked.length > 0) return tracked;
+    if (tracked.length > 0) return tracked;
 
     let untracked: DiffData[] = [];
     if (parents.length >= 3) {
       this.git.assertSafeRef(parents[2], 'diff');
-      const untrackedArgs = ['show', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2]];
-      if (paths.length > 0) untrackedArgs.push('--', ...literalPaths(paths));
+      const untrackedArgs = ['show', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2], '--', ...literalPaths(paths)];
       untracked = await this.attachDiffContent(
         parseDiff(await this.git.exec(untrackedArgs, { decode: 'content' })),
         { kind: 'empty' },
@@ -537,8 +534,7 @@ export class GitDiff {
       );
     }
 
-    if (paths.length > 0) return untracked;
-    return [...tracked, ...untracked];
+    return untracked;
   }
 
   /**

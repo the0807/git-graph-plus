@@ -13,7 +13,7 @@ import { REMOTES_PREFIX, stashRef } from './ref-names';
  *  it lazily via getSignatureStatuses(). Names/emails use the
  *  `.mailmap`-aware %aN/%aE/%cN/%cE, as `git log`'s own output does
  *  (log.mailmap) and as `shortlog` in the stats view does. */
-export const BASE_LOG_FORMAT =
+const BASE_LOG_FORMAT =
   '%x01%x02%x03%H%x00%h%x00%aN%x00%aE%x00%aI%x00%cN%x00%cE%x00%cI%x00%s%x00%P%x00%D%x00%b';
 
 /** Where the whole history starts: every branch, remote branch and tag,

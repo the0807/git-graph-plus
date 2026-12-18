@@ -10,7 +10,7 @@ const PALETTE_SIZE = DEFAULT_GRAPH_COLORS.length;
 
 // ── SourceGit-faithful data structures ──
 
-export interface BuildGraphOptions {
+interface BuildGraphOptions {
   foldState?: ReadonlyMap<string, FoldState>;
 }
 

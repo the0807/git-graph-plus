@@ -14,7 +14,7 @@ interface RemoteInfo {
 }
 
 /** Which forge a self-hosted host runs, from `gitGraphPlus.repoLinkHosts`. */
-export type ForgeType = 'github' | 'gitlab';
+type ForgeType = 'github' | 'gitlab';
 
 /**
  * Parse a git remote URL (ssh shorthand, ssh:// or https://) into host + owner + repo.
