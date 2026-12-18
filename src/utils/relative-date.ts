@@ -16,6 +16,19 @@ const WEEK = 7 * DAY;
 const MONTH = 30.4375 * DAY;
 const YEAR = 365.25 * DAY;
 
+// The webview re-formats every visible row's date each tick; building a
+// formatter is far costlier than using one, so keep one per locale and style.
+const formatters = new Map<string, Intl.RelativeTimeFormat>();
+function relativeFormatter(locale: string | undefined, style: Intl.RelativeTimeFormatStyle): Intl.RelativeTimeFormat {
+  const key = `${locale ?? ''}\0${style}`;
+  let rtf = formatters.get(key);
+  if (!rtf) {
+    rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
+    formatters.set(key, rtf);
+  }
+  return rtf;
+}
+
 /** Relative phrase such as `5 minutes ago`, `yesterday`, `2 weeks ago`
  *  (`narrow` style gives compact forms like `5m ago` where the locale has them). */
 export function formatRelativeDate(
@@ -28,7 +41,7 @@ export function formatRelativeDate(
   if (!d) return dateStr;
   const diff = d.getTime() - now; // negative for the past
   const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
+  const rtf = relativeFormatter(locale, style);
   const value = (unit: number) => Math.trunc(diff / unit);
   if (abs < MINUTE) return rtf.format(value(SECOND), 'second');
   if (abs < HOUR) return rtf.format(value(MINUTE), 'minute');
