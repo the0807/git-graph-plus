@@ -357,6 +357,15 @@ describe('App — keyboard shortcuts', () => {
     expect(uiStore.operating).toBe('refresh');
   });
 
+  it('Ctrl+R leaves a running push alone, as the disabled toolbar button does', async () => {
+    render(App);
+    uiStore.operating = 'push';
+    globalThis.__postedMessages = [];
+    await fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
+    expect(uiStore.operating).toBe('push');
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).not.toContain('getLog');
+  });
+
   it('Ctrl shortcuts do nothing while a modal is open', async () => {
     render(App);
     uiStore.viewMode = 'graph';
@@ -646,6 +655,23 @@ describe('App — error bar', () => {
     expect(uiStore.errorMessage).toBe('boom');
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.error-dismiss')!);
     expect(uiStore.errorMessage).toBeNull();
+  });
+});
+
+describe('App — a failed log read', () => {
+  it('ends Load more, so it can be tried again', async () => {
+    render(App);
+    commitStore.setLoadingMore(true);
+    postFromHost('error', { message: 'git log failed', source: 'getLog' });
+    await waitFor(() => expect(commitStore.loadingMore).toBe(false));
+  });
+
+  it('is the only error that ends the graph\'s loading', async () => {
+    render(App);
+    commitStore.setLoading(true);
+    postFromHost('error', { message: 'fetch failed', source: 'fetch' });
+    await waitFor(() => expect(uiStore.errorMessage).toBe('fetch failed'));
+    expect(commitStore.loading).toBe(true);
   });
 });
 
@@ -1904,6 +1930,23 @@ describe('App — search result highlighting', () => {
     expect(container.querySelector('.commit-row.search-current')).not.toBeNull();
     // The non-matching row is dimmed.
     expect(container.querySelector('.commit-row.search-dim')).not.toBeNull();
+  });
+
+  it('drops the results when the search box goes away with another tab', async () => {
+    const { container } = render(App);
+    postFromHost('logData', {
+      commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
+      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
+    });
+    const input = await waitUntil(() => container.querySelector<HTMLInputElement>('.search-input')!);
+    await fireEvent.input(input, { target: { value: 'findme' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitUntil(() => container.querySelector('.commit-row.search-dim'));
+    uiStore.viewMode = 'stats';
+    await tick();
+    uiStore.viewMode = 'graph';
+    await waitUntil(() => container.querySelector('.commit-row'));
+    expect(container.querySelector('.commit-row.search-dim')).toBeNull();
   });
 });
 

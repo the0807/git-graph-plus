@@ -218,7 +218,12 @@
           break;
         case 'error':
           uiStore.setError(msg.payload.message);
-          commitStore.setLoading(false);
+          // Only a failed log read ends the graph's loading (or Load more's);
+          // a fetch or stats failure meanwhile leaves it running.
+          if (msg.payload.source === 'getLog') {
+            commitStore.setLoading(false);
+            commitStore.setLoadingMore(false);
+          }
           if (msg.payload.source === 'continueOperation' || msg.payload.source === 'abortOperation') pendingOp = null;
           // Close only the modal that originated the failing operation. An
           // unrelated background failure (e.g. a getStats refresh) used to
@@ -324,7 +329,9 @@
 
     if (ctrl && isShortcutKey(e, 'r')) {
       e.preventDefault();
-      manualRefresh();
+      // As the toolbar's Refresh button: not while a fetch, pull or push runs,
+      // whose spinner and disabled buttons the refresh would take over.
+      if (!uiStore.operating) manualRefresh();
     }
 
     // A file selected in the commit-details panel takes the first Esc: deselect

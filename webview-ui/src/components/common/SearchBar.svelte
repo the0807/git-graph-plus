@@ -213,6 +213,9 @@
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
+    // Hidden (another tab, a bisect): its results must not keep dimming the
+    // graph and hiding Load more while no search box shows them.
+    onResults(null);
   });
 
   function toggleFilter(value: string) {
