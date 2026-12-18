@@ -13,6 +13,8 @@ const H = vi.hoisted(() => ({
   gitAvailable: true,
   prefetches: 0,
   serializer: null as null | { deserializeWebviewPanel(panel: unknown, state: unknown): Promise<void> },
+  watcherOnChange: null as null | (() => void),
+  sidebarRefreshes: 0,
   onFoldersChanged: null as null | ((e: { added: unknown[]; removed: Array<{ uri: { fsPath: string } }> }) => void),
 }));
 
@@ -69,10 +71,10 @@ vi.mock('../panels/MainPanel', () => ({
     static onRepoChange: unknown = null;
   },
 }));
-vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} get rootPath() { return '/repo'; } } }));
-vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; suppress() {} dispose() {} } }));
+vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} invalidateReads() {} get rootPath() { return '/repo'; } } }));
+vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; constructor(_repo: string, onChange: () => void) { H.watcherOnChange = onChange; } suppress() {} dispose() {} } }));
 const viewStub = () => ({ ViewProvider: undefined });
-vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { H.prefetches++; return Promise.resolve(); } getCurrentItem() { return null; } } }));
+vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() { H.sidebarRefreshes++; return Promise.resolve(); } dispose() {} setGitService() {} prefetch() { H.prefetches++; return Promise.resolve(); } getCurrentItem() { return null; } } }));
 vi.mock('../views/remotes-view', () => ({ RemotesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
 vi.mock('../views/tags-view', () => ({ TagsViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
 vi.mock('../views/stashes-view', () => ({ StashesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
@@ -277,6 +279,28 @@ describe('graph tab restore (webview panel serializer)', () => {
       await H.serializer!.deserializeWebviewPanel(panel, undefined);
       expect(MainPanel.revive).toHaveBeenLastCalledWith(panel, expect.anything(), '/b');
     });
+  });
+
+  it("leaves a ref change to the graph panel open on the same repo, which hands the sidebar the refs it reads", async () => {
+    vi.useFakeTimers();
+    try {
+      H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+      activate(makeContext());
+      const { MainPanel } = await import('../panels/MainPanel');
+      const refreshesAfterOpen = H.sidebarRefreshes;
+
+      (MainPanel as unknown as { currentPanel: unknown }).currentPanel = { repoPath: '/repo' };
+      H.watcherOnChange!();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(H.sidebarRefreshes).toBe(refreshesAfterOpen);
+
+      (MainPanel as unknown as { currentPanel: unknown }).currentPanel = undefined;
+      H.watcherOnChange!();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('closes a restored graph tab when git is missing', async () => {

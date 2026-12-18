@@ -178,8 +178,16 @@ export function activate(context: vscode.ExtensionContext) {
   // read, through onSidebarRefresh, so no second set of git calls runs.)
   // The sidebar shows refs only, so it skips the working tree and index:
   // a save used to re-list branches, tags, remotes and stashes.
+  // The graph panel open on the same repo refreshes on the same change, and
+  // its full refresh hands the sidebar the refs it read: reading them here too
+  // would run every ref read twice.
+  const refreshSidebarUnlessPanelWill = (): void => {
+    const panel = MainPanel.currentPanel;
+    if (panel && samePath(panel.repoPath, activeRepoPath)) return;
+    sidebar.scheduleRefresh();
+  };
   const createFileWatcher = (repoPath: string): FileWatcher => {
-    const watcher = new FileWatcher(repoPath, sidebar.scheduleRefresh, { refsOnly: true });
+    const watcher = new FileWatcher(repoPath, refreshSidebarUnlessPanelWill, { refsOnly: true });
     watcher.enabled = readAutoRefresh();
     return watcher;
   };
@@ -286,7 +294,7 @@ export function activate(context: vscode.ExtensionContext) {
       extensionUri: context.extensionUri,
       gitService: () => activeGitService,
       repoPath: () => activeRepoPath,
-      refreshSidebar: sidebar.scheduleRefresh,
+      refreshSidebar: refreshSidebarUnlessPanelWill,
     }),
   );
 }
