@@ -216,17 +216,17 @@ describe('App — message handling', () => {
     });
   });
 
-  it('error message surfaces via uiStore and closes only the originating modal', async () => {
-    // Two modals open: deleteBranch (matches the error source) and
-    // createBranch (unrelated — its in-progress form data must survive).
+  it('error message surfaces via uiStore and closes only the modal still waiting on it', async () => {
+    // User details stays open while it saves; a Delete Branch modal open now
+    // is a new one (the failed one closed when it posted) and must survive.
+    modalStore.openUserDetails();
     modalStore.openDeleteBranch('feat');
-    modalStore.openCreateBranch('main');
     render(App);
-    postFromHost('error', { message: 'boom', source: 'deleteBranch' });
+    postFromHost('error', { message: 'boom', source: 'setUserDetails' });
     await waitFor(() => {
       expect(uiStore.errorMessage).toBe('boom');
-      expect(modalStore.deleteBranch.show).toBe(false);
-      expect(modalStore.createBranch.show).toBe(true);
+      expect(modalStore.userDetails.show).toBe(false);
+      expect(modalStore.deleteBranch.show).toBe(true);
     });
   });
 

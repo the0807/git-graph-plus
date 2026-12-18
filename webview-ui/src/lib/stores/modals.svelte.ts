@@ -280,44 +280,13 @@ class ModalStore {
     return this.dragAction !== null || ModalStore.MODAL_KEYS.some(k => (this[k] as { show: boolean }).show);
   }
 
-  /** Map of WebviewMessage type → close fn. When the extension reports an
-   *  error tagged with `source`, only the modal that originated the failing
-   *  operation is closed — unrelated modals (e.g. CreateBranch being filled
-   *  out while a background getStats errors) stay open. */
+  /** Close the modal whose request failed, for the one modal that stays open
+   *  while its request runs (user details: save and remove). Every other modal
+   *  closes before it posts, so an error for its request must leave alone the
+   *  same modal opened again meanwhile (a second Fetch while the first still
+   *  runs), and any other modal the user is filling in. */
   closeForSource(source: WebviewMessage['type'] | undefined): void {
-    if (!source) return;
-    const map: Partial<Record<WebviewMessage['type'], () => void>> = {
-      deleteBranch: () => this.closeDeleteBranch(),
-      deleteTag: () => this.closeDeleteTag(),
-      deleteRemoteTag: () => { this.closeDeleteTag(); this.closeDeleteRemoteTag(); },
-      createBranch: () => this.closeCreateBranch(),
-      createTag: () => this.closeCreateTag(),
-      merge: () => this.closeMerge(),
-      checkout: () => this.closeCheckoutRemote(),
-      renameBranch: () => this.closeRenameBranch(),
-      deleteRemoteBranch: () => this.closeDeleteRemoteBranch(),
-      worktreeAdd: () => this.closeAddWorktree(),
-      worktreeRemove: () => this.closeRemoveWorktree(),
-      stashApply: () => this.closeStashApply(),
-      stashDrop: () => { this.closeStashApply(); this.closeStashDrop(); },
-      stashSave: () => this.closeStashSave(),
-      amendCommit: () => this.closeAmend(),
-      setUpstream: () => this.closeSetUpstream(),
-      fetch: () => this.closeFetch(),
-      pull: () => this.closePull(),
-      push: () => this.closePush(),
-      flowInit: () => this.closeFlowInit(),
-      // The Flow start and finish modals both send 'flowAction': close both,
-      // only the open one is affected.
-      flowAction: () => { this.closeFlowStart(); this.closeFlowFinish(); },
-      pushTag: () => this.closePushTag(),
-      pushAllTags: () => this.closePushTag(),
-      dragRebase: () => this.closeDragAction(),
-      dragMerge: () => this.closeDragAction(),
-      setUserDetails: () => this.closeUserDetails(),
-      removeUserDetails: () => this.closeUserDetails(),
-    };
-    map[source]?.();
+    if (source === 'setUserDetails' || source === 'removeUserDetails') this.closeUserDetails();
   }
 
   /** Close every open modal: each of MODAL_KEYS through its own close

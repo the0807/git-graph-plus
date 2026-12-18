@@ -155,55 +155,35 @@ describe('modalStore.openStashRestore', () => {
 
 describe('modalStore.closeForSource', () => {
   it('is a no-op when the source is undefined', () => {
-    modalStore.openMerge('x', 'y');
+    modalStore.openUserDetails();
     modalStore.closeForSource(undefined);
-    expect(modalStore.merge.show).toBe(true); // left untouched
+    expect(modalStore.userDetails.show).toBe(true);
   });
 
-  it('is a no-op for a request no modal sends', () => {
-    modalStore.openMerge('x', 'y');
-    modalStore.closeForSource('getLog');
-    expect(modalStore.merge.show).toBe(true);
+  it('closes the user details modal, which stays open while it saves', () => {
+    modalStore.openUserDetails();
+    modalStore.closeForSource('setUserDetails');
+    expect(modalStore.userDetails.show).toBe(false);
+    modalStore.openUserDetails();
+    modalStore.closeForSource('removeUserDetails');
+    expect(modalStore.userDetails.show).toBe(false);
   });
 
-  it('closes only the modal that originated the failing operation', () => {
-    modalStore.openMerge('x', 'y');
-    modalStore.openCreateBranch('main');
-    modalStore.closeForSource('merge');
-    expect(modalStore.merge.show).toBe(false);
-    expect(modalStore.createBranch.show).toBe(true); // unrelated, stays open
-  });
-
-  it('maps the deleteRemoteTag source onto the deleteTag modal', () => {
-    modalStore.openDeleteTag('v1.0');
-    modalStore.closeForSource('deleteRemoteTag');
-    expect(modalStore.deleteTag.show).toBe(false);
-  });
-
-  it('maps the checkout source onto the checkoutRemote modal', () => {
+  it('leaves the same modal opened again while the failed request ran', () => {
+    // The first Fetch modal closed when it posted; this one is a new one.
+    modalStore.openFetch('origin');
+    modalStore.closeForSource('fetch');
+    expect(modalStore.fetch.show).toBe(true);
     modalStore.openCheckoutRemote('origin/feature', 'feature');
     modalStore.closeForSource('checkout');
-    expect(modalStore.checkoutRemote.show).toBe(false);
+    expect(modalStore.checkoutRemote.show).toBe(true);
   });
 
-  it('maps stashApply (a pop too) and stashDrop onto the stashApply modal', () => {
-    modalStore.openStashApply(0, 'wip', true);
-    modalStore.closeForSource('stashApply');
-    expect(modalStore.stashApply.show).toBe(false);
-
-    modalStore.openStashApply(0, 'wip', true);
-    modalStore.closeForSource('stashDrop');
-    expect(modalStore.stashApply.show).toBe(false);
+  it('leaves an unrelated modal alone', () => {
+    modalStore.openCreateBranch('main');
+    modalStore.closeForSource('merge');
+    expect(modalStore.createBranch.show).toBe(true);
   });
-
-  it('flowAction closes both flow modals', () => {
-    modalStore.openFlowStart('feature');
-    modalStore.openFlowFinish('feature', 'feature/x');
-    modalStore.closeForSource('flowAction');
-    expect(modalStore.flowStart.show).toBe(false);
-    expect(modalStore.flowFinish.show).toBe(false);
-  });
-
 });
 
 describe('modalStore.runDrag', () => {
