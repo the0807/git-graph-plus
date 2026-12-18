@@ -399,6 +399,8 @@ export class MainPanel {
   swapRepo(newPath: string): void {
     this.repoGeneration++;
     for (const guard of Object.values(this.sequences)) guard.invalidate();
+    // A modal's merge-tree prediction for the old repo: stop the git work too.
+    for (const abort of this.predictionAborts.values()) abort.abort();
 
     this.repoPath = newPath;
     this.gitService = this.createGitService(newPath);
@@ -848,6 +850,13 @@ export class MainPanel {
    *   sidebar refresh — and sends a logData message that leaves branchData as-is.
    */
   async refreshAll(scope: RefreshScope = 'full', options: { fromWatcher?: boolean; revealHead?: boolean } = {}): Promise<void> {
+    // Watcher events caused by the same git operation that triggered this refresh
+    // would arrive ~immediately after; absorb them so they don't fire a second pass.
+    // Also when this refresh only joins the queued pass: that pass reads the
+    // refs after the operation wrote them. Not for a refresh the watcher
+    // started: the change it saw may still be going on (a fetch writing ref
+    // after ref), and the watcher holds events during its own cooldown instead.
+    if (!options.fromWatcher) this.fileWatcher.suppress();
     if (!this.refreshQueue.tryStart(scope, options.revealHead === true)) {
       // Merged into the pass queued behind the running one: settle when that
       // pass has posted, so a caller's follow-up (a reveal after a repo
@@ -860,12 +869,6 @@ export class MainPanel {
       return this.queuedPassDone.promise;
     }
     const repoGeneration = this.repoGeneration;
-    // Watcher events caused by the same git operation that triggered this refresh
-    // would arrive ~immediately after; absorb them so they don't fire a second pass.
-    // Not for a refresh the watcher started: the change it saw may still be
-    // going on (a fetch writing ref after ref), and the watcher holds events
-    // during its own cooldown instead.
-    if (!options.fromWatcher) this.fileWatcher.suppress();
     // Whatever this refresh reacts to may have happened while a ref read was
     // running (the sidebar's, mid-rebase): read afresh instead of joining it.
     this.gitService.invalidateReads();

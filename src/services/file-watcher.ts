@@ -62,8 +62,12 @@ export class FileWatcher implements vscode.Disposable {
     //   for linked worktrees, and in `.git` for regular repos (gitDir==commonDir).
     this.addWatcher(new vscode.RelativePattern(this.gitDir, 'HEAD'));
     if (!options.refsOnly) this.addWatcher(new vscode.RelativePattern(this.gitDir, 'index'));
-    this.addWatcher(new vscode.RelativePattern(this.gitDir, 'MERGE_HEAD'));
-    this.addWatcher(new vscode.RelativePattern(this.gitDir, 'REBASE_HEAD'));
+    // The sidebar (refsOnly) shows refs alone: a merge or rebase starting or
+    // ending changes nothing it shows until a ref moves.
+    if (!options.refsOnly) {
+      this.addWatcher(new vscode.RelativePattern(this.gitDir, 'MERGE_HEAD'));
+      this.addWatcher(new vscode.RelativePattern(this.gitDir, 'REBASE_HEAD'));
+    }
 
     // Shared paths (commonDir):
     //   refs/, packed-refs, config, worktrees/ are shared across all worktrees

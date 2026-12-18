@@ -307,6 +307,9 @@ describe('FileWatcher refsOnly (sidebar)', () => {
     expect(patterns).toContain('HEAD');
     expect(patterns).not.toContain('**');
     expect(patterns).not.toContain('index');
+    // A merge or rebase starting or ending moves no ref the sidebar shows.
+    expect(patterns).not.toContain('MERGE_HEAD');
+    expect(patterns).not.toContain('REBASE_HEAD');
     expect(h.scm.onChange).toBeNull();
 
     fireOn('refs/**', `${REPO}/.git/refs/heads/main`);

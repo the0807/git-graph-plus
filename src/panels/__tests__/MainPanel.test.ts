@@ -747,6 +747,24 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(postedOfType('conflictPrediction')).toHaveLength(before);
   });
 
+  it("stops the old repo's conflict prediction on a repo switch", async () => {
+    H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
+    let signal: AbortSignal | undefined;
+    let finish = () => {};
+    H.git.predictCherryPickConflicts.mockImplementationOnce((_commits: string[], opts?: { signal?: AbortSignal }) => {
+      signal = opts?.signal;
+      return new Promise(resolve => { finish = () => resolve({ hasConflict: true, files: ['a.ts'] }); });
+    });
+    const before = postedOfType('conflictPrediction').length;
+    const pending = dispatch({ type: 'predictCherryPickConflicts', payload: { commits: ['a1'], requestId: 'r3' } });
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    await MainPanel.currentPanel!.switchRepo('/other');
+    expect(signal!.aborted).toBe(true);
+    finish();
+    await pending;
+    expect(postedOfType('conflictPrediction')).toHaveLength(before);
+  });
+
   it('checkout with stash stashes before checking out', async () => {
     await dispatch({ type: 'checkout', payload: { ref: 'main', localChanges: 'stash' } });
     expect(H.git.stashSave).toHaveBeenCalled();
@@ -1262,6 +1280,22 @@ describe('MainPanel refresh inputs', () => {
     H.watcherOnChange!('refs');
     await vi.waitFor(() => expect(H.git.log).toHaveBeenCalled());
     expect(H.watcherSuppress).not.toHaveBeenCalled();
+  });
+
+  it("absorbs an operation's watcher events even when its refresh joins the one queued behind a running refresh", async () => {
+    await settle();
+    let finishFirst!: (v: unknown) => void;
+    H.git.log.mockImplementationOnce(() => new Promise(r => { finishFirst = r; }));
+    const panel = MainPanel.currentPanel as unknown as { refreshAll(): Promise<void> };
+    const first = panel.refreshAll();
+    await vi.waitFor(() => expect(finishFirst).toBeDefined());
+    H.watcherSuppress.mockClear();
+
+    const queued = panel.refreshAll(); // the refresh after an operation, queued
+    expect(H.watcherSuppress).toHaveBeenCalledTimes(1);
+    finishFirst([]);
+    await first;
+    await queued;
   });
 
   it('re-reads commit link rules after a ref change only when the git config changed', async () => {
