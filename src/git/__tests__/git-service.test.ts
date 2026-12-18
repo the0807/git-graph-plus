@@ -1512,16 +1512,23 @@ describe('GitService.stashRestoreFiles', () => {
     ]);
   });
 
-  it('splits a long path list over several restores (Windows command-line limit)', async () => {
+  it('splits a long path list over several ls-tree and restore runs (Windows command-line limit)', async () => {
     const paths = Array.from({ length: 400 }, (_, i) => `src/some/fairly/deep/folder/file-${String(i).padStart(4, '0')}.ts`);
     const restores: string[][] = [];
+    const listings: string[][] = [];
     mockExec(svc, async (args) => {
       if (args[0] === 'rev-parse') throw new Error('no untracked snapshot');
-      if (args[0] === 'ls-tree') return paths.join('\0') + '\0';
+      if (args[0] === 'ls-tree') {
+        const batch = args.slice(args.indexOf('--') + 1);
+        listings.push(batch);
+        return batch.join('\0') + '\0';
+      }
       if (args[0] === 'restore') restores.push(args.slice(args.indexOf('--') + 1));
       return '';
     });
     await svc.stashRestoreFiles(0, paths);
+    expect(listings.length).toBeGreaterThan(1);
+    expect(listings.flat()).toEqual(paths);
     expect(restores.length).toBeGreaterThan(1);
     expect(restores.flat()).toEqual(paths.map(p => `:(literal)${p}`));
     for (const batch of restores) expect(batch.join(' ').length).toBeLessThan(10_000);

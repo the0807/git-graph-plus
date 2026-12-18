@@ -78,9 +78,16 @@ export class GitStash {
     // --include-untracked live in its third parent, so each path is restored
     // from whichever of the two holds it (a folder may need both).
     const untrackedRef = `${ref}^3`;
-    const filesIn = async (treeish: string): Promise<string[]> =>
-      (await this.git.exec(['ls-tree', '-r', '-z', '--name-only', treeish, '--', ...paths]))
-        .split('\0').filter(Boolean);
+    // In batches, like the restores below: many selected paths can pass
+    // Windows' command-line limit.
+    const filesIn = async (treeish: string): Promise<string[]> => {
+      const files: string[] = [];
+      for (const batch of pathBatches(paths)) {
+        const out = await this.git.exec(['ls-tree', '-r', '-z', '--name-only', treeish, '--', ...batch]);
+        files.push(...out.split('\0').filter(Boolean));
+      }
+      return files;
+    };
     const hasUntracked = await this.git.exec(['rev-parse', '-q', '--verify', untrackedRef])
       .then(() => true, () => false);
     const [tracked, untracked] = await Promise.all([filesIn(ref), hasUntracked ? filesIn(untrackedRef) : Promise.resolve([])]);
