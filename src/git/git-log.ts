@@ -96,13 +96,21 @@ export class GitLog {
         insertions.push({ idx: parentIdx, order: stash.index, commit: sc });
       }
     }
-    // Sort descending so earlier splices don't shift later indices. Stashes on
-    // the same base each splice in on top of the last, so the oldest goes in
-    // first and stash@{0}, the newest, ends up on top as in `git log`.
-    insertions.sort((a, b) => b.idx - a.idx || b.order - a.order);
-    for (const { idx, commit } of insertions) {
-      commits.splice(idx, 0, commit);
+    // One pass, not a splice per stash (each shifting the whole list): the
+    // rows above each base, in list order; stashes on the same base newest
+    // (stash@{0}) on top, as in `git log`.
+    if (insertions.length === 0) return;
+    insertions.sort((a, b) => a.idx - b.idx || a.order - b.order);
+    const merged: Commit[] = [];
+    let next = 0;
+    for (let i = 0; i < commits.length; i++) {
+      while (next < insertions.length && insertions[next].idx === i) merged.push(insertions[next++].commit);
+      merged.push(commits[i]);
     }
+    // In place (callers hold this array); no spread, which a 100k-row list
+    // would overflow as call arguments.
+    commits.length = 0;
+    for (const c of merged) commits.push(c);
   }
 
   /** Unset falls back to topological, matching the `gitGraphPlus.graphSortOrder`
