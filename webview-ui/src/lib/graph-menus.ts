@@ -48,7 +48,15 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
     // the full hash. Resolve each local branch tip to its full hash so the
     // first-parent walk can start, falling back to the abbreviated value
     // (no match) when the tip is outside the loaded commit range.
-    const fullByAbbrev = new Map(commitStore.commits.map(c => [c.abbreviatedHash, c.hash]));
+    // Only the tips are looked up, and the scan ends once all are found: tips
+    // are near the top, so this rarely walks the whole 100k-commit list.
+    const fullByAbbrev = new Map<string, string>();
+    const wanted = new Set(branchStore.localBranches.map(b => b.hash));
+    for (const c of commitStore.commits) {
+      if (!wanted.has(c.abbreviatedHash)) continue;
+      fullByAbbrev.set(c.abbreviatedHash, c.hash);
+      if (fullByAbbrev.size === wanted.size) break;
+    }
     const localBranchTips = branchStore.localBranches.map(b => ({
       name: b.name,
       hash: fullByAbbrev.get(b.hash) ?? b.hash,
