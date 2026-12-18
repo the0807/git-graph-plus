@@ -71,16 +71,16 @@
 
   let { diff, commitHash, compare, stacked = false, heading, onReverse, onReverseHunk, onReverseLines }: Props = $props();
 
-  // Whether this diff supports reversing (committed view). Drives both the
-  // right-click menu and the per-hunk header reverse affordance. Whole-file
-  // additions/deletions reverse too: reversing every line of an added file's
-  // hunk removes it, and of a deleted file's hunk restores it (the backend's
-  // patch-builder rewrites the whole-file header for partial selections).
   const imageSides = $derived(
     commitHash ? imageDiffSides({ kind: 'commit', hash: commitHash }, diff.file, diff.oldFile)
       : compare ? imageDiffSides({ kind: 'compare', ...compare }, diff.file, diff.oldFile)
         : null,
   );
+  // Whether this diff supports reversing (committed view). Drives both the
+  // right-click menu and the per-hunk header reverse affordance. Whole-file
+  // additions/deletions reverse too: reversing every line of an added file's
+  // hunk removes it, and of a deleted file's hunk restores it (the backend's
+  // patch-builder rewrites the whole-file header for partial selections).
   const canReverse = $derived(!!onReverse && !!commitHash);
 
   // A truncated diff renders only the first N lines of its final hunk (see

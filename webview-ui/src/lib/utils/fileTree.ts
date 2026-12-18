@@ -10,6 +10,9 @@ export interface FileTreeNode {
   status?: string;
 }
 
+// Shared, as in fileList.ts: localeCompare builds a collator per call.
+const collator = new Intl.Collator();
+
 /**
  * Builds the changed-file tree: folders before files, each sorted by name,
  * with single-child folder chains compacted into one `a/b/c` node.
@@ -48,7 +51,7 @@ export function buildFileTree(commitFiles: ReadonlyArray<{ path: string; status?
   function sortTree(nodes: FileTreeNode[]): FileTreeNode[] {
     nodes.sort((a, b) => {
       if (a.isFile !== b.isFile) return a.isFile ? 1 : -1;
-      return a.name.localeCompare(b.name);
+      return collator.compare(a.name, b.name);
     });
     for (const n of nodes) {
       if (!n.isFile) sortTree(n.children);

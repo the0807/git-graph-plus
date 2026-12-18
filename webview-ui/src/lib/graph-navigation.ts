@@ -96,6 +96,9 @@ export interface JumpResult {
   path: string[];
 }
 
+/** How many jumps the exploration path remembers. */
+export const MAX_JUMP_PATH = 100;
+
 /**
  * Modifier-jump navigation with path memory. `path` is the trail of commits visited
  * during the current uninterrupted run of Ctrl/Cmd jumps (last element = current
@@ -103,9 +106,6 @@ export interface JumpResult {
  * stateless default, so a parent's remembered child and a merge's origin parent are
  * preserved. Returns the next selection and the updated path.
  */
-/** How many jumps the exploration path remembers. */
-export const MAX_JUMP_PATH = 100;
-
 export function computeJumpTarget(
   commits: ReadonlyArray<NavCommit>,
   currentHash: string | null,

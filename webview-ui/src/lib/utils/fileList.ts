@@ -20,13 +20,17 @@ function statusRank(status?: string): number {
   return i === -1 ? STATUS_ORDER.length : i;
 }
 
+// One collator for every comparison: localeCompare builds its own each call,
+// which a sort of tens of thousands of paths repeats millions of times.
+const collator = new Intl.Collator();
+
 export function toFlatFileList(
   files: ReadonlyArray<{ path: string; status?: string }>,
   sortKey: FileSortKey = 'path',
 ): FlatFileEntry[] {
-  const byPath = (a: FlatFileEntry, b: FlatFileEntry) => a.path.localeCompare(b.path);
+  const byPath = (a: FlatFileEntry, b: FlatFileEntry) => collator.compare(a.path, b.path);
   const compare: (a: FlatFileEntry, b: FlatFileEntry) => number =
-    sortKey === 'name' ? (a, b) => a.name.localeCompare(b.name) || byPath(a, b)
+    sortKey === 'name' ? (a, b) => collator.compare(a.name, b.name) || byPath(a, b)
     : sortKey === 'status' ? (a, b) => statusRank(a.status) - statusRank(b.status) || byPath(a, b)
     : byPath;
   return files
