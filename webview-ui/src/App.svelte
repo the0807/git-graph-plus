@@ -251,8 +251,10 @@
           if (msg.payload.operation === 'continue' && pendingOp?.kind === 'continue') {
             vscode.postMessage({ type: 'showNotification', payload: { message: t('conflict.resolveSuccess', { operation: conflictOpLabel(pendingOp.operation) }) } });
           }
-          pendingOp = null;
+          // Only the continue/abort itself (or what ends the conflict) settles
+          // a pending one; a copied hash or a fetch meanwhile must not.
           if (endsConflict(msg.payload.operation)) {
+            pendingOp = null;
             rebasePaused = false;
             conflict = null;
           }

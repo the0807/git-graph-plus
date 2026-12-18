@@ -3,7 +3,7 @@ import { replyToLatest, postFromHost } from './host-reply';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { tick } from 'svelte';
-import { i18n } from '../lib/i18n/index.svelte';
+import { i18n, t } from '../lib/i18n/index.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
@@ -584,6 +584,24 @@ describe('App — conflict banner', () => {
 });
 
 describe('App — rebase pause banner', () => {
+  it('stays busy through an unrelated operationComplete and still reports the continue', async () => {
+    const { container } = render(App);
+    postFromHost('operationPaused', { operation: 'rebase' });
+    await waitUntil(() => container.querySelector('.rebase-pause-banner'));
+    const btns = () => container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
+    await fireEvent.click(btns()[0]); // continue
+    postFromHost('operationComplete', { operation: 'copied' });
+    await tick();
+    expect(btns()[0].disabled).toBe(true);
+    globalThis.__postedMessages = [];
+    postFromHost('operationComplete', { operation: 'continue' });
+    await tick();
+    expect(globalThis.__postedMessages.some(
+      (m) => (m.data as { type?: string; payload?: { message?: string } }).type === 'showNotification'
+        && (m.data as { payload: { message: string } }).payload.message !== t('copiedToClipboard'),
+    )).toBe(true);
+  });
+
   it('continue button posts continueOperation', async () => {
     const { container } = render(App);
     postFromHost('operationPaused', { operation: 'rebase' });
