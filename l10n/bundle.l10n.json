@@ -104,5 +104,6 @@
   "worktreeLocked": "Locked",
   "worktreePrunable": "Can be pruned",
   "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
-  "patchFiles": "Patch files"
+  "patchFiles": "Patch files",
+  "gitFailedSilently": "git {0} failed (exit code {1}) without printing a reason"
 }

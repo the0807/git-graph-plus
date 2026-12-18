@@ -2,6 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { mapLimit, createLimiter } from '../map-limit';
 
 describe('mapLimit', () => {
+  it('starts no more calls once one has failed', async () => {
+    const started: number[] = [];
+    await expect(mapLimit([0, 1, 2, 3, 4, 5], 2, async (n) => {
+      started.push(n);
+      await Promise.resolve();
+      if (n === 1) throw new Error('boom');
+      return n;
+    })).rejects.toThrow('boom');
+    await new Promise(r => setTimeout(r, 10));
+    expect(started.length).toBeLessThan(6);
+  });
+
   it('keeps input order', async () => {
     const out = await mapLimit([30, 10, 20], 2, async (ms, i) => {
       await new Promise(r => setTimeout(r, ms));

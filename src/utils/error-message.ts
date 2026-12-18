@@ -8,9 +8,14 @@ export function noPushRemoteText(reason: NoPushRemoteReason): string {
 }
 
 /** The message to show for a failed operation. A GitError shows its cleaned-up
- *  stderr rather than the full "git xxx failed (exit N): ..." text. */
+ *  stderr rather than the full "git xxx failed (exit N): ..." text; one that
+ *  printed nothing (a hook that exits 1 silently) says which command failed. */
 export function errorMessageOf(err: unknown): string {
-  if (err instanceof GitError) return formatGitError(err.stderr);
+  if (err instanceof GitError) {
+    const message = formatGitError(err.stderr);
+    if (message) return message;
+    return t('gitFailedSilently', err.args[0] ?? 'git', String(err.exitCode ?? '?'));
+  }
   if (err instanceof NoPushRemoteError) return noPushRemoteText(err.reason);
   return err instanceof Error ? err.message : String(err);
 }

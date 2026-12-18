@@ -104,5 +104,6 @@
   "worktreeLocked": "已锁定",
   "worktreePrunable": "可 prune",
   "diffAgainstWorkingTree": "{0} ({1} ↔ 工作区)",
-  "patchFiles": "Patch 文件"
+  "patchFiles": "Patch 文件",
+  "gitFailedSilently": "git {0} 失败（退出码 {1}），未输出原因"
 }

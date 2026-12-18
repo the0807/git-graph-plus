@@ -10,14 +10,21 @@ function cfg(scope?: vscode.ConfigurationScope): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration('gitGraphPlus', scope);
 }
 
+/** The longest timer Node keeps (2^31-1 ms, about 24.8 days); a longer one
+ *  fires after 1ms instead, which would fail every git command at once. */
+const MAX_TIMER_MS = 2_147_483_647;
+
 /**
  * Reads the `gitGraphPlus.timeout` setting (in seconds) and returns the
  * equivalent in milliseconds for `GitService.setDefaultTimeout`. Falls back to
- * the 60s default when the value is missing or non-positive.
+ * the 60s default when the value is missing or non-positive, and caps a huge
+ * value (meant as "no limit") at the longest timer Node keeps.
  */
 export function readTimeoutMs(): number {
   const seconds = cfg().get<number>('timeout', 60);
-  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60000;
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
+    ? Math.min(seconds * 1000, MAX_TIMER_MS)
+    : 60000;
 }
 
 /** Default number of commits loaded on the first graph render / refresh. */

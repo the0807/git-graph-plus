@@ -33,6 +33,11 @@ describe('readTimeoutMs', () => {
     expect(readTimeoutMs()).toBe(30_000);
   });
 
+  it("caps a huge value at Node's longest timer, which would otherwise fire at once", () => {
+    setTimeout(9_999_999);
+    expect(readTimeoutMs()).toBe(2_147_483_647);
+  });
+
   it('falls back to 60s when the setting is unset (uses the default of 60)', () => {
     setTimeout(undefined);
     expect(readTimeoutMs()).toBe(60_000);

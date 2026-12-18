@@ -104,5 +104,6 @@
   "worktreeLocked": "잠김",
   "worktreePrunable": "Prune 가능",
   "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
-  "patchFiles": "Patch 파일"
+  "patchFiles": "Patch 파일",
+  "gitFailedSilently": "git {0}이(가) 이유를 출력하지 않고 실패했습니다 (exit code {1})"
 }
