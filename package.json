@@ -308,6 +308,54 @@
     "menus": {
       "commandPalette": [
         {
+          "command": "gitGraphPlus.refresh",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.fetch",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.pull",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.push",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.publishBranch",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.createBranch",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.stashSave",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.createTag",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.pushAllTags",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.addWorktree",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.pruneWorktrees",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "gitGraphPlus.manageRemotes",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
           "command": "gitGraphPlus.checkoutBranch",
           "when": "false"
         },
@@ -1252,6 +1300,7 @@
     "dev": "concurrently \"npm:watch:*\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "vscode:prepublish": "npm run build",
     "package": "vsce package",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"

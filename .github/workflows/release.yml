@@ -71,7 +71,8 @@ jobs:
       - name: Extract changelog
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          awk "/^## $VERSION/{p=1; next} /^## [0-9]/{if(p) exit} p" CHANGELOG.md > release_notes.txt
+          # Compare the heading as text: in a regex the dots would also match "## 0.9.30".
+          awk -v v="$VERSION" 'index($0, "## " v " ") == 1 || $0 == "## " v {p=1; next} /^## [0-9]/{if(p) exit} p' CHANGELOG.md > release_notes.txt
           if [ ! -s release_notes.txt ]; then
             echo "::error::CHANGELOG.md has no '## $VERSION' section."
             exit 1

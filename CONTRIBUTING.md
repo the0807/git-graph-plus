@@ -79,7 +79,7 @@ Common prefixes: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`, `ci
 ## Pull requests
 
 1. Keep a pull request focused on one change.
-2. Fill in the pull request template (English or Korean).
+2. Fill in the pull request template. The English one opens by default; for Korean, add `?template=korean.md` to the compare URL.
 3. For UI changes, attach before/after screenshots and check both dark and light themes.
 4. Make sure CI passes.
 

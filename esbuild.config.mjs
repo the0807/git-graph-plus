@@ -10,6 +10,8 @@ const ctx = await esbuild.context({
   format: 'cjs',
   platform: 'node',
   sourcemap: true,
+  // The shipped bundle is parsed on every activation; keep watch builds readable.
+  minify: !isWatch,
   target: 'node18',
   // Prefer ESM builds: jsonc-parser's UMD entry loads its modules with runtime
   // require('./impl/...') calls that esbuild can't bundle.

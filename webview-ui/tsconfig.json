@@ -13,7 +13,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    // Without a list TypeScript also loads the root's @types (node, vscode),
+    // which would let webview code use Node or VS Code APIs unnoticed.
+    "types": ["vite/client"]
   },
   "include": ["src/**/*", "src/**/*.svelte"]
 }
