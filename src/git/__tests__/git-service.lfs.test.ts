@@ -16,9 +16,21 @@ describe('GitService.LFS', () => {
     expect(result[0]).toEqual({ oid: '7fa22a8f5f', path: 'banner.png' });
   });
 
-  it('lfsLsFiles returns [] when git-lfs is not installed (exitCode null)', async () => {
-    mockExec(service, async (args) => { throw new GitError('command not found', null, args); });
+  it('lfsLsFiles returns [] without a warning when git-lfs is not installed', async () => {
+    const warn = vi.fn();
+    service.setWarningHandler(warn);
+    // What git prints, with exit 1, for a subcommand it doesn't have.
+    mockExec(service, async (args) => { throw new GitError("git: 'lfs' is not a git command. See 'git --help'.", 1, args); });
     expect(await service.lfsLsFiles()).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('lfsLsFiles returns [] without a warning when git itself fails to start (exitCode null)', async () => {
+    const warn = vi.fn();
+    service.setWarningHandler(warn);
+    mockExec(service, async (args) => { throw new GitError('spawn git ENOENT', null, args); });
+    expect(await service.lfsLsFiles()).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('lfsLsFiles swallows expected configuration errors silently', async () => {

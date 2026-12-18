@@ -44,8 +44,8 @@ export class GitLfs {
       const raw = await this.git.exec(['lfs', 'ls-files']);
       return parseLfsFiles(raw);
     } catch (err) {
-      // Stay silent when git-lfs is just not installed (exitCode null = spawn
-      // ENOENT) or when the failure is a known configuration limit. Only
+      // Stay silent when git-lfs is just not installed, git didn't start at
+      // all (exitCode null), or the failure is a known configuration limit. Only
       // surface unexpected failures so the warning channel stays signal.
       if (err instanceof GitError && err.exitCode !== null && !this.isExpectedFailure(err.stderr)) {
         this.git.warn(`LFS ls-files failed: ${err.stderr || err.message}`);

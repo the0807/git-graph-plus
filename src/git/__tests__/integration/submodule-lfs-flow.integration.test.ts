@@ -154,8 +154,7 @@ describe.skipIf(!hasLfs)('GitService integration — Git LFS', () => {
   it('lfsLocks returns [] when no locks set (server-less mode)', async () => {
     // Without a remote LFS server, `lfs locks` returns empty / errors out;
     // either way our wrapper resolves to [].
-    const locks = await svc.lfsLocks();
-    expect(Array.isArray(locks)).toBe(true);
+    expect(await svc.lfsLocks()).toEqual([]);
   });
 });
 
