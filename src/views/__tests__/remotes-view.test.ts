@@ -65,4 +65,19 @@ describe('RemotesViewProvider', () => {
     // branches() called once for the first expansion, then served from cache.
     expect(svc.branches).toHaveBeenCalledTimes(1);
   });
+
+  it("lists an expanded remote's branches from what the graph panel read, without asking git again", async () => {
+    const svc = mockSvc({ remotes: [], branches: [] });
+    const p = new RemotesViewProvider(svc);
+    const remote = { name: 'origin', fetchUrl: 'f', pushUrl: 'p' };
+    p.show({
+      head: { detached: false, hash: 'h' },
+      branches: [branch('main'), branch('origin/dev', { remote: 'origin' })],
+      remotes: [remote], tags: [], stashes: [], worktrees: [],
+    });
+
+    const [origin] = await p.getChildren();
+    expect((await p.getChildren(origin)).map(b => b.label)).toEqual(['dev']);
+    expect(svc.branches).not.toHaveBeenCalled();
+  });
 });

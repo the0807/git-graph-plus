@@ -19,6 +19,15 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
   protected apply(remotes: RemoteInfo[]): void { this.roots = remotes.map(r => new RemoteItem(r)); }
   protected clearDetails(): void { this.branchCache.clear(); }
 
+  /** Also fill each remote's branches from what the panel read, so an
+   *  expanded remote doesn't run `git branches` again on every refresh. */
+  override show(data: BranchData): void {
+    super.show(data);
+    for (const remote of data.remotes) {
+      this.branchCache.set(remote.name, remoteBranchItems(data.branches, remote.name));
+    }
+  }
+
   async getChildren(element?: RemoteTreeItem): Promise<RemoteTreeItem[]> {
     if (!element) return this.rootItems();
 
@@ -32,10 +41,7 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
         const branches = await git.branches();
         // A repo switch while reading: these are the old repo's branches.
         if (git !== this.gitService) return [];
-        // b.remote is resolved against the configured remotes, so `a/b/x` on
-        // remote `a/b` is not also listed under a remote named `a`.
-        const remoteBranches = branches.filter(b => b.remote === remoteName);
-        const items = buildRemoteBranchTree(remoteBranches);
+        const items = remoteBranchItems(branches, remoteName);
         this.branchCache.set(remoteName, items);
         return items;
       } catch (err) {
@@ -48,6 +54,13 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
 
     return [];
   }
+}
+
+/** The tree of `remoteName`'s branches. b.remote is resolved against the
+ *  configured remotes, so `a/b/x` on remote `a/b` is not also listed under a
+ *  remote named `a`. */
+function remoteBranchItems(branches: BranchInfo[], remoteName: string): RemoteTreeItem[] {
+  return buildRemoteBranchTree(branches.filter(b => b.remote === remoteName));
 }
 
 /** A remote's branches as a folder tree, like the Branches view:
