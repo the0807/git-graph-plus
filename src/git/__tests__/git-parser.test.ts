@@ -771,8 +771,7 @@ Binary files a/Logo.PNG and b/Logo.PNG differ`;
       expect(result[0].hunks[0].newStart).toBe(10);
     });
 
-    it('hunk header missing whole new range falls back to defaults', () => {
-      // Malformed: should still bail out (no hunkMatch) — produces empty hunks
+    it('ignores lines before the first hunk header, so a file without one has no hunks', () => {
       const raw = `diff --git a/f.ts b/f.ts
 not a hunk
 +line`;

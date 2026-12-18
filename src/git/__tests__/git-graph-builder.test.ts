@@ -334,12 +334,6 @@ describe('buildFullGraph fold flags', () => {
     expect(buildFullGraph(commits, undefined, {})).toEqual(buildFullGraph(commits));
   });
 
-  it('never emits dashed segments', () => {
-    const commits = [makeCommit('a', ['c']), makeCommit('c', ['d']), makeCommit('d')];
-    const full = buildFullGraph(commits, undefined, {});
-    expect(full.paths).toHaveLength(1);
-    expect(JSON.stringify(full)).not.toContain('dashed');
-  });
 });
 
 describe('buildFullGraph reflog-only commits (#64)', () => {

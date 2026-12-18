@@ -56,12 +56,20 @@ describe('GitService integration — search & stats', () => {
       expect(alice?.email).toBe('a@x.com');
     });
 
-    it('counts authors deterministically across multiple commits', async () => {
-      runGit(repo.path, ['commit', '--allow-empty', '-m', 'solo', '--author=Charlie <c@x.com>']);
+    it('orders authors by commit count, then a tie by name and email, whatever the log order', async () => {
+      runGit(repo.path, ['commit', '--allow-empty', '-m', '1', '--author=Zed <z@x.com>']);
+      runGit(repo.path, ['commit', '--allow-empty', '-m', '2', '--author=Charlie <c2@x.com>']);
+      runGit(repo.path, ['commit', '--allow-empty', '-m', '3', '--author=Charlie <c1@x.com>']);
+      runGit(repo.path, ['commit', '--allow-empty', '-m', '4', '--author=Amy <a@x.com>']);
+      runGit(repo.path, ['commit', '--allow-empty', '-m', '5', '--author=Zed <z@x.com>']);
+
       const stats = (await svc.stats()).byAuthor;
-      expect(stats.length).toBe(1);
-      expect(stats[0].author).toBe('Charlie');
-      expect(stats[0].count).toBe(1);
+      expect(stats.map(s => `${s.author} ${s.email} ${s.count}`)).toEqual([
+        'Zed z@x.com 2',
+        'Amy a@x.com 1',
+        'Charlie c1@x.com 1',
+        'Charlie c2@x.com 1',
+      ]);
     });
   });
 

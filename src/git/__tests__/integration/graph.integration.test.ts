@@ -74,15 +74,13 @@ describe('Graph pipeline integration', () => {
     }
   });
 
-  it('marks HEAD-tip dot as head and remote-only commits accordingly', async () => {
-    // No remote, so we only test the head marker here.
+  it("marks only the HEAD tip's dot as head", async () => {
     commit(repo.path, 'c1');
     commit(repo.path, 'c2');
     const commits = await svc.log();
     const g = buildFullGraph(commits);
 
-    // Newest commit should be the head.
-    expect(g.dots[0].type).toBe('head');
+    expect(g.dots.map(d => d.type === 'head')).toEqual([true, false]);
   });
 
   it('handles diamond topology (two branches that re-converge)', async () => {
@@ -97,14 +95,13 @@ describe('Graph pipeline integration', () => {
 
     const commits = await svc.log();
     const g = buildFullGraph(commits);
+    const x = (subject: string) => g.dots[commits.findIndex(c => c.subject === subject)].center.x;
 
-    // Two merge commits expected
-    const merges = commits.filter(c => c.parents.length === 2);
-    expect(merges.length).toBe(2);
-
-    // commitLeftMargin should be monotonically reasonable (no negative values)
-    for (const m of g.commitLeftMargin) {
-      expect(m).toBeGreaterThan(0);
-    }
+    // The merges and the shared base stay on the first rail; each side
+    // branch gets a rail of its own beside it.
+    expect(x('M-left')).toBe(x('A'));
+    expect(x('M-right')).toBe(x('A'));
+    expect(x('L')).toBeGreaterThan(x('A'));
+    expect(x('R')).toBeGreaterThan(x('A'));
   });
 });

@@ -83,11 +83,11 @@ describe('applyGraphFilters', () => {
     expect(parentsOf(r.commits, 'M')).toEqual(['m1', 'zz']);
   });
 
-  it('does not report ref names hidden under a fold', () => {
+  it('counts the commits hidden under a fold, a tagged one included', () => {
     const raw = [c('M', ['m1', 'f2']), c('f2', ['f1']), c('f1', ['m1'], [tag('v1')]), c('m1')];
     const r = applyGraphFilters(raw, { collapsed: new Set(['M']), simplify: false });
     expect(r.collapsedCount.get('M')).toBe(2);
-    expect('hiddenRefs' in r).toBe(false);
+    expect(hashes(r.commits)).toEqual(['M', 'm1']);
   });
 
   it('stash rows and UNCOMMITTED are never hidden or expandable', () => {

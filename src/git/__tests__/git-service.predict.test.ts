@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'events';
-import { GitService } from '../git-service';
+import { GitService, GitError } from '../git-service';
+import { mockExec } from './git-service.helpers';
 import { PREDICTION_BUDGET_MS } from '../conflict-predictor';
 
 // predictConflicts / predictRebaseConflicts run `git merge-tree` through
@@ -190,30 +191,29 @@ describe('predictRebaseConflicts fallbacks', () => {
     expect(spawnArgs).toHaveLength(0);
   });
 
-  it('falls back to a single merge-tree check when no merge base exists', async () => {
+  it('falls back to a single merge-tree check, allowing unrelated histories, when no merge base exists', async () => {
     const service = new GitService('/tmp/repo');
-    // mergeTreeCheck now runs through exec too, so drive everything via the exec
-    // mock: no merge base, and a single clean merge-tree probe.
-    const execMock = vi.fn(async (args: string[]) => {
-      if (args[0] === 'merge-base') throw new Error('no merge base');
+    const calls: string[][] = [];
+    mockExec(service, async (args: string[]) => {
+      calls.push(args);
+      if (args[0] === 'merge-base') throw new GitError('', 1, args); // no merge base
       return ''; // merge-tree: clean (exit 0, no conflict output)
     });
-    (service as never as { exec: (a: string[]) => Promise<string> }).exec = execMock;
     const result = await service.predictRebaseConflicts('branch', 'onto');
     expect(result).toEqual({ hasConflict: false, files: [] });
-    const mergeTreeCalls = execMock.mock.calls.filter(c => (c[0] as string[])[0] === 'merge-tree');
-    expect(mergeTreeCalls).toHaveLength(1);
+    expect(calls.filter(c => c[0] === 'merge-tree')).toEqual([
+      ['merge-tree', '--write-tree', '--allow-unrelated-histories', 'onto', 'branch'],
+    ]);
   });
 
   it('reports unknown when there is no merge base and the single check errors out', async () => {
     const service = new GitService('/tmp/repo');
-    (service as never as { exec: (a: string[]) => Promise<string> }).exec = vi.fn(async (args: string[]) => {
-      if (args[0] === 'merge-base') throw new Error('no merge base');
-      throw Object.assign(new Error('merge-tree failed'), { stdout: '', stderr: 'fatal: bad object', exitCode: 128 });
+    mockExec(service, async (args: string[]) => {
+      if (args[0] === 'merge-base') throw new GitError('', 1, args);
+      throw new GitError('fatal: bad object', 128, args);
     });
     const result = await service.predictRebaseConflicts('branch', 'onto');
-    expect(result.unknown).toBe(true);
-    expect(result.hasConflict).toBe(false);
+    expect(result).toEqual({ hasConflict: false, files: [], unknown: true });
   });
 });
 

@@ -57,15 +57,20 @@ describe('GitService integration — state mutations', () => {
       expect(upstream).toBe('origin/main');
     });
 
-    it('createAndCheckoutBranch with merge=true passes --merge', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'one\n' });
-      // Dirty the tree so --merge would matter (forces 3-way merge during checkout).
-      writeFileSync(`${repo.path}/a.txt`, 'two\n');
+    it('createAndCheckoutBranch with merge=true carries a change to a file the start point also changed', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\ntwo\nthree\n' });
+      runGit(repo.path, ['branch', 'other']);
+      commit(repo.path, 'later', { 'a.txt': 'one\ntwo\nTHREE\n' });
+      runGit(repo.path, ['checkout', '-q', 'other']);
+      // Uncommitted, on a file that differs between here and main (another line).
+      writeFileSync(`${repo.path}/a.txt`, 'ONE\ntwo\nthree\n');
 
-      // Without --merge, plain checkout -b would refuse with conflicting changes.
-      // With --merge, git carries the working-tree changes onto the new branch.
-      await svc.createAndCheckoutBranch('topic', undefined, { merge: true });
+      // A plain `checkout -b plain main` refuses: the change would be overwritten.
+      await expect(svc.createAndCheckoutBranch('plain', 'main')).rejects.toThrow();
+      // --merge does a 3-way merge of the change onto the new branch instead.
+      await svc.createAndCheckoutBranch('topic', 'main', { merge: true });
       expect(currentBranch(repo.path)).toBe('topic');
+      expect(readFileSync(`${repo.path}/a.txt`, 'utf8')).toBe('ONE\ntwo\nTHREE\n');
     });
 
     it('renameBranch updates the name', async () => {
