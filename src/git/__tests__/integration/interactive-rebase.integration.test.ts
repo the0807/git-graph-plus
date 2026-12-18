@@ -229,12 +229,11 @@ describe('GitService integration — interactive rebase', () => {
       runGit(repo.path, ['checkout', 'main']);
       commit(repo.path, 'main', { 'm.txt': 'm\n' });
       runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
-      const tip = head(repo.path);
-      const merge = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+      const merge = head(repo.path);
 
       await expect(svc.interactiveRebase(base, [{ action: 'pick', hash: merge, subject: 'merge side' }])).rejects.toThrow();
       expect((await svc.getOperationState()).type).toBeNull();
-      expect(head(repo.path)).toBe(tip);
+      expect(head(repo.path)).toBe(merge);
     });
   });
 

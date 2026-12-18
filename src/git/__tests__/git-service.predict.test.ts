@@ -5,10 +5,10 @@ import { mockExec } from './git-service.helpers';
 import { PREDICTION_BUDGET_MS } from '../conflict-predictor';
 
 // predictConflicts / predictRebaseConflicts run `git merge-tree` through
-// exec (mergeTreeCheck), whose spawn is mocked here. The happy paths run against real git in the
-// integration suite; here we mock spawn to exercise the fallbacks that real
-// git on the CI box won't reproduce: old git (<2.40) rejecting --merge-base,
-// transient errors, and empty replay ranges.
+// exec (mergeTreeCheck). The happy paths run against real git in the
+// integration suite; here spawn or exec is mocked to exercise the fallbacks
+// that real git on the CI box won't reproduce: old git (<2.40) rejecting
+// --merge-base, transient errors, and empty replay ranges.
 import * as childProcess from 'child_process';
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
 

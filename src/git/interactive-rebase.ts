@@ -47,10 +47,11 @@ export class GitInteractiveRebase {
     try {
       await writeFile(todoFile, todoContent, 'utf-8');
 
-      // Use cp/copy to overlay the rebase-todo with our prebuilt one. The path
-      // is passed via env var rather than spliced into the command string so
-      // that cmd.exe / sh expansion handles repo paths containing &, |, (, ),
-      // ^, etc. safely without manual escaping.
+      // Overlay the rebase-todo with our prebuilt one. git runs the sequence
+      // editor through sh on every platform (Git for Windows ships its own),
+      // so `cp` works everywhere; the path goes in an env var rather than the
+      // command string, so a repo path with &, |, (, ), spaces or quotes needs
+      // no escaping.
       try {
         await this.git.exec(rebaseArgs, {
           env: { GHG_TODO_FILE: todoFile, GIT_SEQUENCE_EDITOR: `cp -- "$GHG_TODO_FILE"` },

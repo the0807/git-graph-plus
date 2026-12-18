@@ -234,6 +234,46 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
+  describe('log() — stash insertion', () => {
+    it('inserts stash entries into the commit list near their base commit', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const beforeStash = head(repo.path);
+      // Dirty the tree and stash
+      writeFileSync(`${repo.path}/a.txt`, 'two\n');
+      await svc.stashSave('wip-stash-1');
+
+      const commits = await svc.log();
+      const stashRow = commits.find(c => c.refs.some(r => r.type === 'stash'));
+      expect(stashRow).toBeDefined();
+      // Stash's first parent should be the commit it was based on.
+      expect(stashRow?.parents).toEqual([beforeStash]);
+      // The subject is overridden to the stash message.
+      expect(stashRow?.subject).toContain('wip-stash-1');
+    });
+
+    it('keeps a stash attached to the tree when its base branch was deleted (#52)', async () => {
+      // Shared root on main; feature branches off and adds its own commit.
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      const featureTip = commit(repo.path, 'feature work', { 'f.txt': 'f\n' });
+      // Stash on top of feature, then abandon feature so the stash base is no
+      // longer reachable from any branch/tag — only the stash ref points at it.
+      writeFileSync(`${repo.path}/f.txt`, 'dirty\n');
+      await svc.stashSave('wip-on-feature');
+      runGit(repo.path, ['checkout', 'main']);
+      runGit(repo.path, ['branch', '-D', 'feature']);
+
+      const commits = await svc.log();
+      const hashes = new Set(commits.map(c => c.hash));
+      const stashRow = commits.find(c => c.refs.some(r => r.type === 'stash'));
+      expect(stashRow).toBeDefined();
+      // The stash must connect to the tree: its base commit (first parent) has
+      // to be present in the graph, otherwise the badge floats orphaned (#52).
+      expect(stashRow?.parents[0]).toBe(featureTip);
+      expect(hashes.has(featureTip)).toBe(true);
+    });
+  });
+
   describe('branches', () => {
     it('does not list a pseudo-branch when HEAD is detached', async () => {
       const base = commit(repo.path, 'base');

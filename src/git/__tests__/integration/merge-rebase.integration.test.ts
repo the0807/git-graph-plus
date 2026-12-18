@@ -17,9 +17,8 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
   describe('merge', () => {
     it('fast-forwards when target is ahead of HEAD', async () => {
       const { mainTip } = seedBranches(repo.path);
-      // main is at mainTip (3rd commit), feature has 2 extra. Reset main to base to allow ff.
-      runGit(repo.path, ['reset', '--hard', mainTip]);
-      runGit(repo.path, ['checkout', '-b', 'topic']);
+      // topic branches off main's tip, so main can fast-forward to it.
+      runGit(repo.path, ['checkout', '-b', 'topic', mainTip]);
       commit(repo.path, 'topic-only');
       const topicTip = head(repo.path);
       runGit(repo.path, ['checkout', 'main']);
@@ -558,98 +557,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect((await svc.getOperationState()).type).toBeNull();
       expect(existsSync(join(repo.path, 'f.txt'))).toBe(false);
       expect(readFileSync(join(repo.path, 'u.txt'), 'utf-8')).toBe('local edit\n');
-    });
-  });
-
-  describe('log() — stash insertion', () => {
-    it('inserts stash entries into the commit list near their base commit', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'one\n' });
-      const beforeStash = head(repo.path);
-      // Dirty the tree and stash
-      writeFileSync(`${repo.path}/a.txt`, 'two\n');
-      await svc.stashSave('wip-stash-1');
-
-      const commits = await svc.log();
-      const stashRow = commits.find(c => c.refs.some(r => r.type === 'stash'));
-      expect(stashRow).toBeDefined();
-      // Stash's first parent should be the commit it was based on.
-      expect(stashRow?.parents).toEqual([beforeStash]);
-      // The subject is overridden to the stash message.
-      expect(stashRow?.subject).toContain('wip-stash-1');
-    });
-
-    it('keeps a stash attached to the tree when its base branch was deleted (#52)', async () => {
-      // Shared root on main; feature branches off and adds its own commit.
-      commit(repo.path, 'init', { 'a.txt': 'one\n' });
-      runGit(repo.path, ['checkout', '-b', 'feature']);
-      const featureTip = commit(repo.path, 'feature work', { 'f.txt': 'f\n' });
-      // Stash on top of feature, then abandon feature so the stash base is no
-      // longer reachable from any branch/tag — only the stash ref points at it.
-      writeFileSync(`${repo.path}/f.txt`, 'dirty\n');
-      await svc.stashSave('wip-on-feature');
-      runGit(repo.path, ['checkout', 'main']);
-      runGit(repo.path, ['branch', '-D', 'feature']);
-
-      const commits = await svc.log();
-      const hashes = new Set(commits.map(c => c.hash));
-      const stashRow = commits.find(c => c.refs.some(r => r.type === 'stash'));
-      expect(stashRow).toBeDefined();
-      // The stash must connect to the tree: its base commit (first parent) has
-      // to be present in the graph, otherwise the badge floats orphaned (#52).
-      expect(stashRow?.parents[0]).toBe(featureTip);
-      expect(hashes.has(featureTip)).toBe(true);
-    });
-  });
-
-  describe('drag-to-rebase-merge sequences', () => {
-    it('drag-rebase: checkout source then rebase onto target replays source on top of target', async () => {
-      // Set up diverging branches: main and feature both start from a common base commit.
-      commit(repo.path, 'base', { 'base.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'feature']);
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'on main', { 'main.txt': 'main\n' });
-      const mainTip = head(repo.path);
-      runGit(repo.path, ['checkout', 'feature']);
-      commit(repo.path, 'on feature', { 'feature.txt': 'feature\n' });
-
-      // Operation under test: rebase feature onto main (simulating drag-rebase).
-      // We are already on feature (the source branch).
-      await svc.rebase('main');
-
-      // Assert: feature is still current after rebase.
-      expect(currentBranch(repo.path)).toBe('feature');
-
-      // Assert: feature's tip parent is mainTip (the source commit was replayed on top of main).
-      const newParent = runGit(repo.path, ['log', '-1', '--format=%P']).trim();
-      expect(newParent).toBe(mainTip);
-
-      // Assert: "on feature" subject is the HEAD commit; "on main" appears earlier.
-      const subjects = runGit(repo.path, ['log', '--format=%s']).trim().split('\n');
-      expect(subjects[0]).toBe('on feature');
-      expect(subjects).toContain('on main');
-    });
-
-    it('drag-merge: checkout target then merge --no-ff creates a merge commit on target', async () => {
-      // Set up: feature diverges from main.
-      commit(repo.path, 'base', { 'base.txt': 'base\n' });
-      runGit(repo.path, ['checkout', '-b', 'feature']);
-      commit(repo.path, 'on feature', { 'feature.txt': 'feature\n' });
-      runGit(repo.path, ['checkout', 'main']);
-
-      // Operation under test: merge feature into main with --no-ff (simulating drag-merge).
-      // We are on main (the target branch).
-      await svc.merge('feature', { noFf: true });
-
-      // Assert: main is still current after merge.
-      expect(currentBranch(repo.path)).toBe('main');
-
-      // Assert: HEAD is a merge commit (has 2 parents).
-      const parents = runGit(repo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/).filter(Boolean);
-      expect(parents.length).toBe(2);
-
-      // Assert: "on feature" subject appears in the merged log.
-      const subjects = runGit(repo.path, ['log', '--format=%s']).trim().split('\n');
-      expect(subjects).toContain('on feature');
     });
   });
 

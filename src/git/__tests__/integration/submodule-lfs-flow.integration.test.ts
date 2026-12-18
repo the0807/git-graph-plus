@@ -84,9 +84,9 @@ describe('GitService integration — submodule', () => {
 
     it('detects the paused rebase state when a submodule replay conflicts', async () => {
       const base = runGit(subPath, ['rev-parse', 'HEAD']).trim();
-      // Two commits touching the same line; reordering them makes git stop with
-      // a conflict, leaving rebase-merge in the submodule's real gitdir.
-      writeFileSync(join(subPath, 'conflict.txt'), '1\n');
+      // c1 adds conflict.txt and c2 edits it; picking c2 first makes git stop
+      // with a modify/delete conflict, leaving rebase-merge in the submodule's
+      // real gitdir.
       const c1 = commit(subPath, 'set to 2', { 'conflict.txt': '2\n' });
       const c2 = commit(subPath, 'set to 3', { 'conflict.txt': '3\n' });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildFullGraph } from '../git-graph-builder';
+import { DEFAULT_GRAPH_COLORS } from '../graph-colors';
 import type { Commit } from '../types';
 import { commit as makeCommit } from './commit-fixture';
 
@@ -132,11 +133,10 @@ describe('buildFullGraph merge-parent path reuse', () => {
 
 describe('buildFullGraph color palette exhaustion', () => {
   it('recycles colors deterministically when palette is exhausted', () => {
-    // The palette has 12 colors. An octopus merge with 14 parents forces
-    // pickColor to fall through its loop and return 0. The test just needs
-    // to confirm: (a) all assigned colors stay within palette bounds, and
-    // (b) at least one color repeats once the palette is exhausted.
-    const parents = Array.from({ length: 14 }, (_, i) => `p${i + 1}`);
+    // An octopus merge with more parents than palette colors runs pickColor
+    // out of free colors. Every assigned color stays within the palette, and
+    // at least one repeats once it is exhausted.
+    const parents = Array.from({ length: DEFAULT_GRAPH_COLORS.length + 2 }, (_, i) => `p${i + 1}`);
     const commits = [
       makeCommit('M', parents),
       ...parents.map(p => makeCommit(p, [])),
@@ -144,7 +144,7 @@ describe('buildFullGraph color palette exhaustion', () => {
     const graph = buildFullGraph(commits);
     for (const path of graph.paths) {
       expect(path.color).toBeGreaterThanOrEqual(0);
-      expect(path.color).toBeLessThan(12);
+      expect(path.color).toBeLessThan(DEFAULT_GRAPH_COLORS.length);
     }
     const colors = graph.paths.map(p => p.color);
     expect(new Set(colors).size).toBeLessThan(colors.length);
