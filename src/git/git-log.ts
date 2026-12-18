@@ -19,8 +19,10 @@ export const BASE_LOG_FORMAT =
 /** Where the whole history starts: every branch, remote branch and tag,
  *  plus HEAD itself, which a detached HEAD leaves on no branch (issue #63).
  *  Not `--all`: that also walks refs/stash (each stash's WIP, index and
- *  untracked commits) and refs/notes, which aren't history. */
-export const HISTORY_REFS = ['--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD'];
+ *  untracked commits) and refs/notes, which aren't history.
+ *  `--ignore-missing` skips an unborn HEAD (a new repo, `checkout --orphan`),
+ *  which git would otherwise reject as a bad revision. */
+export const HISTORY_REFS = ['--ignore-missing', '--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD'];
 
 /** The git access GitLog needs, provided by GitService. */
 export interface LogGitHost {

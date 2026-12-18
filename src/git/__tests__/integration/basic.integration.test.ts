@@ -3,6 +3,7 @@ import { existsSync, writeFileSync, statSync, utimesSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { MAX_DIFF_CONTENT_BYTES } from '../../git-diff';
+import { UNCOMMITTED_HASH } from '../../uncommitted';
 import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch, head } from './helpers';
 
 describe('GitService integration — basic queries', () => {
@@ -251,6 +252,20 @@ describe('GitService integration — basic queries', () => {
 
     it('head() on an unborn repo returns an empty hash', async () => {
       expect(await svc.head()).toEqual({ detached: false, hash: '' });
+    });
+
+    it('log() and stats() on an orphan branch still show the other branches', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['checkout', '--orphan', 'pages']);
+      const commits = await svc.log();
+      expect(commits.map(c => c.subject)).toContain('init');
+      const stats = await svc.stats();
+      expect(stats.byAuthor.length).toBe(1);
+    });
+
+    it('log() on a repo with no commits is empty, not an error', async () => {
+      const commits = await svc.log();
+      expect(commits.filter(c => c.hash !== UNCOMMITTED_HASH)).toEqual([]);
     });
 
     it('reports the initial branch with HEAD marker', async () => {
