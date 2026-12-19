@@ -259,7 +259,8 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | 설치형 호스트를 `github`/`gitlab`으로 지정해 `#123`도 자동 링크, 예: `{ "lab.company.com": "gitlab" }` |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | 브랜치 배지 색상 바 두께 (`thin`, `medium`, `thick`)  |
 | `gitGraphPlus.branchColors`            | `[]`          | 이름 패턴별 고정 브랜치 색 (정규식 → hex)             |
-| `gitGraphPlus.graphColors`             | 12색          | 그래프 레일에 자동 할당되는 색 팔레트 (hex 문자열)    |
+| `gitGraphPlus.graphColorScheme`        | `default`     | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 색: `default`, `highContrast`, `colorblind` |
+| `gitGraphPlus.graphColors`             | `[]`          | 사용자 지정 레일 팔레트 (hex 문자열), 색 구성 대신 사용 |
 
 ### 작업 기본값
 

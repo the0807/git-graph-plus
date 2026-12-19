@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.4 (2026-12-19)
+
+### New Features
+- **Graph Color Schemes** - `gitGraphPlus.graphColorScheme` picks the colors of graph rails, modal pills and tag/worktree badges: the default palette, a high-contrast one, or a colorblind-friendly one that reads in both light and dark themes. `gitGraphPlus.graphColors` still replaces the rail palette with your own.
+
+### Improvements
+- **Accessibility** - Reflog entries can be reached and opened from the keyboard, modal dropdowns open and move with the arrow keys and are announced as listboxes, the image swipe divider works as a slider, and the predicted-conflict list opens with Enter or Space.
+- **Safer Destructive Actions** - Discarding local changes, a `--force` push and an overwriting stash restore use danger buttons that Enter doesn't press, as deletes and `reset --hard` do.
+- **Branch and Tag Name Checks** - Add Worktree, Checkout Remote and Rename check new branch names as Create Branch does, and a name that differs from an existing branch or tag only in case, or clashes with one as a folder, is refused.
+- **Commit Details** - Larger author and committer avatars, emails and dates sized to sit closer to the rows below, and ref badge icons aligned as in the graph.
+- **Translations** - Korean and Chinese wording made consistent for stash, worktree, remote, reset and conflict messages.
+
+### Performance
+- **Faster Multi-Commit Diffs** - A file opened across a multi-commit selection is read with one `git log -p` instead of several git calls per commit.
+- **Fewer Ref Reads** - The sidebar reuses the refs the graph panel just read instead of reading every ref again, and repo discovery is cached per set of folders.
+- **Lighter Graph Rendering** - Scrolling, search, selection, the branch filter, the file tree and date formatting do less work per row and per event in large repositories.
+- **Large Diffs** - UTF-8 detection no longer throws once per line on a large legacy-encoded diff.
+
+### Bug Fixes
+- **Filters Kept on Load More** - Loading more commits keeps the branch and remote filters (#136).
+- **Conflicts from the Terminal** - A merge or rebase stopped at conflicts in the terminal shows its conflict banner when the panel opens, refreshes or switches repository, and the previous repository's banner is dropped.
+- **New Repositories and Orphan Branches** - A repository with an unborn HEAD shows its other branches instead of failing with "bad revision 'HEAD'".
+- **Squash Merge with Nothing to Bring In** - An already merged branch no longer fails on an empty commit; it says so and still deletes the source if asked.
+- **Fast-Forward with Stashed Changes** - When the fast-forward fails, the changes are popped back on the branch they were made on.
+- **Checkout** - The checkout modal opens on the branch asked for, never offers a detached `HEAD`, lets one of several remote branches be picked, and offers a fast-forward only after local changes are settled.
+- **Fetch from the Sidebar** - Fetching from the sidebar or the command palette behaves like the toolbar instead of opening the modal on a made-up `origin`.
+- **Repository Switching** - The sidebar's repository is kept during a workspace scan, a removed folder's repository is dropped, and sidebar commands open their modal or conflicts on the sidebar's repository.
+- **Unusual Paths** - Paths with tabs, quotes, backslashes, a leading `-` or ` b/` in their name, and branches named like files, are handled in diffs, reverse patches, predicted conflicts and restores.
+- **Conflict Prediction** - A rebase of unrelated histories is predicted instead of always coming back unknown.
+- **Diff Tool** - A terminal-only diff tool (vimdiff, nvimdiff, emerge) is no longer launched where it would wait forever; set `diff.guitool` instead.
+- **Windows** - A timed-out git command kills its whole process tree, a stash restore of many paths stays under the command-line limit, and worktree names drop Windows-invalid characters.
+- **Links** - `!N` is no longer linked to a GitLab merge request on GitHub hosts.
+- **Graph and Keyboard** - The Esc that ends a bisect no longer also closes the details panel, a resize or branch drag released outside the webview ends, a commit the graph no longer shows leaves a compare, and Load more ends when its log read fails.
+- **Smaller Fixes** - Errors name the git command that failed when it printed no reason, `gitGraphPlus.timeout` is capped at Node's longest timer, the remote `HEAD` ref is left out of branch lists, Markdown no longer reads globs as italics, a stash without a message shows as `stash@{n}`, tag names nested with another tag are refused, and a continue or abort stays pending until it completes.
+
 ## 0.9.3 (2026-12-18)
 
 ### New Features
