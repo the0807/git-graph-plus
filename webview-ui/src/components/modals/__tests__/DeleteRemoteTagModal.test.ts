@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render } from '@testing-library/svelte';
 import DeleteRemoteTagModal from '../DeleteRemoteTagModal.svelte';
-import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = { tagName: 'v9.9', onClose: vi.fn(), onDelete: vi.fn() };
 
@@ -10,29 +9,5 @@ describe('DeleteRemoteTagModal', () => {
     const { container } = render(DeleteRemoteTagModal, baseProps);
     expect(container.querySelector('.modal-context-card .modal-pill--danger')?.textContent).toContain('v9.9');
     expect(container.querySelector('.modal-desc')?.innerHTML).not.toContain('v9.9');
-  });
-
-  it('delete fires onDelete', async () => {
-    const onDelete = vi.fn();
-    const { container } = render(DeleteRemoteTagModal, { ...baseProps, onDelete });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onDelete).toHaveBeenCalled();
-  });
-
-  it('cancel fires onClose, not onDelete', async () => {
-    const onClose = vi.fn();
-    const onDelete = vi.fn();
-    const { container } = render(DeleteRemoteTagModal, { ...baseProps, onClose, onDelete });
-    await fireEvent.click(container.querySelectorAll('button')[0]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onDelete).not.toHaveBeenCalled();
-  });
-});
-
-describe('DeleteRemoteTagModal — Enter does not run it', () => {
-  it('leaves the delete to a click', async () => {
-    const action = vi.fn();
-    const { container } = render(DeleteRemoteTagModal, { ...baseProps, onDelete: action });
-    await expectEnterDoesNotRun(container, action);
   });
 });

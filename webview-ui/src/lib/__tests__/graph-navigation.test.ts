@@ -16,61 +16,31 @@ const commits = [
 ];
 
 describe('computeNavigationTarget', () => {
-  it('moves down one row', () => {
+  it('steps one row, stopping at either end', () => {
     expect(computeNavigationTarget(commits, 'a', 'down', false)).toBe('b');
-  });
-
-  it('moves up one row', () => {
     expect(computeNavigationTarget(commits, 'b', 'up', false)).toBe('a');
-  });
-
-  it('no-ops at the bottom edge moving down', () => {
     expect(computeNavigationTarget(commits, 'e', 'down', false)).toBeNull();
-  });
-
-  it('no-ops at the top edge moving up', () => {
     expect(computeNavigationTarget(commits, 'a', 'up', false)).toBeNull();
   });
 
-  it('selects the top row when nothing is selected (down)', () => {
+  it('selects the top row when nothing shown is selected', () => {
     expect(computeNavigationTarget(commits, null, 'down', false)).toBe('a');
-  });
-
-  it('selects the top row when nothing is selected (up)', () => {
     expect(computeNavigationTarget(commits, null, 'up', false)).toBe('a');
-  });
-
-  it('selects the top row when current hash is not found', () => {
     expect(computeNavigationTarget(commits, 'zzz', 'down', false)).toBe('a');
+    expect(computeNavigationTarget([], 'a', 'down', false)).toBeNull();
   });
 
-  it('jumps to the first parent on jump+down', () => {
+  it('jumps down to the first parent, of a merge too, and nowhere without one', () => {
     expect(computeNavigationTarget(commits, 'a', 'down', true)).toBe('b');
-  });
-
-  it('jump+down on a merge commit follows the first parent only', () => {
     expect(computeNavigationTarget(commits, 'b', 'down', true)).toBe('c');
-  });
-
-  it('jump+down no-ops when the first parent is not loaded', () => {
     expect(computeNavigationTarget(commits, 'e', 'down', true)).toBeNull();
   });
 
-  it('jumps to the newest child on jump+up', () => {
+  it('jumps up to the newest child, and nowhere without one', () => {
     expect(computeNavigationTarget(commits, 'b', 'up', true)).toBe('a');
-  });
-
-  it('jump+up picks the newest child when there are multiple', () => {
     // both c and d have parent e; c (index 2) is newer than d (index 3)
     expect(computeNavigationTarget(commits, 'e', 'up', true)).toBe('c');
-  });
-
-  it('jump+up no-ops when there is no loaded child', () => {
     expect(computeNavigationTarget(commits, 'a', 'up', true)).toBeNull();
-  });
-
-  it('returns null for an empty list', () => {
-    expect(computeNavigationTarget([], 'a', 'down', false)).toBeNull();
   });
 });
 
@@ -78,25 +48,16 @@ describe('computeNavigationTarget', () => {
 // (row 9 occupies y 270..300, exactly the bottom edge).
 describe('computeScrollTop', () => {
   describe("align 'edge' (keyboard step navigation)", () => {
-    it('returns null when the row is already fully visible', () => {
+    it('returns null for a fully visible row, the one at the bottom edge included', () => {
       expect(computeScrollTop(5, 30, 0, 300, 'edge')).toBeNull();
-    });
-
-    it('returns null for the row sitting exactly at the bottom edge', () => {
       expect(computeScrollTop(9, 30, 0, 300, 'edge')).toBeNull();
     });
 
-    it('scrolls down by a single row when stepping past the bottom edge', () => {
-      // row 10 is just below the fold; bring it to the bottom edge (minimal move).
+    it('moves as little as it takes to show a row outside the viewport', () => {
+      // row 10 is just below the fold; bring it to the bottom edge.
       expect(computeScrollTop(10, 30, 0, 300, 'edge')).toBe(30);
-    });
-
-    it('scrolls up to the top edge when stepping above the top', () => {
-      // viewport showing rows 1..10 (scrollTop 30); selecting row 0 brings it to the top.
+      // viewport showing rows 1..10 (scrollTop 30); row 0 comes to the top edge.
       expect(computeScrollTop(0, 30, 30, 300, 'edge')).toBe(0);
-    });
-
-    it('scrolls up by a single row (minimal move) past the top edge', () => {
       expect(computeScrollTop(1, 30, 60, 300, 'edge')).toBe(30);
     });
   });
@@ -128,18 +89,12 @@ describe('computeScrollTop', () => {
   });
 
   describe("align 'center' (search navigation)", () => {
-    it('returns null when the row is already visible', () => {
-      expect(computeScrollTop(5, 30, 0, 300, 'center')).toBeNull();
-    });
-
-    it('centers a row far below the viewport', () => {
+    it('centers a row outside the viewport, and leaves a visible one', () => {
       // targetY 600 - 150 + 15 = 465
       expect(computeScrollTop(20, 30, 0, 300, 'center')).toBe(465);
-    });
-
-    it('centers a row above the viewport', () => {
       // targetY 0 - 150 + 15 = -135 (browser clamps to 0 on assignment)
       expect(computeScrollTop(0, 30, 300, 300, 'center')).toBe(-135);
+      expect(computeScrollTop(5, 30, 0, 300, 'center')).toBeNull();
     });
   });
 });
@@ -228,27 +183,15 @@ describe('computeJumpTarget', () => {
 });
 
 describe('isRowOffscreen', () => {
-  it('row above the viewport is offscreen', () => {
+  it('is true only for a row wholly above or below the viewport', () => {
     // row 0 spans 0..30px; viewport is 300..900
     expect(isRowOffscreen(0, 30, 300, 600)).toBe(true);
-  });
-
-  it('row below the viewport is offscreen', () => {
     // row 40 spans 1200..1230px; viewport is 0..600
     expect(isRowOffscreen(40, 30, 0, 600)).toBe(true);
-  });
-
-  it('row inside the viewport is on-screen', () => {
-    // row 10 spans 300..330px; viewport is 0..600
     expect(isRowOffscreen(10, 30, 0, 600)).toBe(false);
-  });
-
-  it('a partially visible row counts as on-screen', () => {
     // row 20 spans 600..630px; viewport is 0..610 (overlaps 600..610)
     expect(isRowOffscreen(20, 30, 0, 610)).toBe(false);
-  });
-
-  it('a negative index (no HEAD) is never offscreen', () => {
+    // no HEAD
     expect(isRowOffscreen(-1, 30, 0, 600)).toBe(false);
   });
 });
@@ -278,4 +221,3 @@ describe('navigation with a position map', () => {
     expect(computeNavigationTarget(noScan, 'zzz', 'down', false, positions)).toBe('a');
   });
 });
-

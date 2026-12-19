@@ -62,16 +62,6 @@ describe('StashSaveModal', () => {
     expect(onSave).toHaveBeenCalledWith('', true, true);
   });
 
-  it('cancel fires onClose, not onSave', async () => {
-    const onClose = vi.fn();
-    const onSave = vi.fn();
-    const { container } = render(StashSaveModal, { ...baseProps, onClose, onSave });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
   it('initializes includeUntracked and keepIndex from defaultsStore', () => {
     defaultsStore.current.stashSave = { includeUntracked: false, keepIndex: true };
     const { container } = render(StashSaveModal, baseProps);

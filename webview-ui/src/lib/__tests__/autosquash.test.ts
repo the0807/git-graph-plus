@@ -10,20 +10,12 @@ function pick(hash: string, subject: string, body = ''): AutosquashTodo {
 const view = (todos: AutosquashTodo[]) => todos.map(t => `${t.action}:${t.hash}`);
 
 describe('hasAutosquashTargets', () => {
-  it('is false when no fixup!/squash! commits are present', () => {
-    expect(hasAutosquashTargets([pick('a', 'Add feature'), pick('b', 'Add tests')])).toBe(false);
-  });
-
-  it('is true when a fixup! commit is present', () => {
-    expect(hasAutosquashTargets([pick('a', 'Add feature'), pick('b', 'fixup! Add feature')])).toBe(true);
-  });
-
-  it('is true when a squash! commit is present', () => {
-    expect(hasAutosquashTargets([pick('a', 'Add feature'), pick('b', 'squash! Add feature')])).toBe(true);
-  });
-
-  it('is true when an amend! commit is present', () => {
-    expect(hasAutosquashTargets([pick('a', 'Add feature'), pick('b', 'amend! Add feature')])).toBe(true);
+  it('is true only with a fixup!, squash! or amend! commit', () => {
+    const has = (subject: string) => hasAutosquashTargets([pick('a', 'Add feature'), pick('b', subject)]);
+    expect(has('Add tests')).toBe(false);
+    expect(has('fixup! Add feature')).toBe(true);
+    expect(has('squash! Add feature')).toBe(true);
+    expect(has('amend! Add feature')).toBe(true);
   });
 });
 

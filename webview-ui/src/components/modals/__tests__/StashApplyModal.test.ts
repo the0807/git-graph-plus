@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import StashApplyModal from '../StashApplyModal.svelte';
 
 const baseProps = {
@@ -31,23 +32,12 @@ describe('StashApplyModal', () => {
     expect(popTitle).not.toBe(applyTitle);
   });
 
-  it('falls back to stash@{index} when message is empty', () => {
-    const { container } = render(StashApplyModal, { ...baseProps, message: '' });
-    expect(container.querySelector('.modal-context-card')?.textContent).toContain('stash@{0}');
-  });
-
-  it('uses the message when provided', () => {
-    const { container } = render(StashApplyModal, baseProps);
-    expect(container.querySelector('.modal-context-card')?.textContent).toContain('WIP on main');
-  });
-
-  it('cancel fires onClose, not onApply', async () => {
-    const onClose = vi.fn();
-    const onApply = vi.fn();
-    const { container } = render(StashApplyModal, { ...baseProps, onClose, onApply });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onApply).not.toHaveBeenCalled();
+  it('names the stash by its message, or stash@{n} without one', () => {
+    const { container, rerender } = render(StashApplyModal, baseProps);
+    const card = () => container.querySelector('.modal-context-card')?.textContent;
+    expect(card()).toContain(baseProps.message);
+    rerender({ message: '' });
+    flushSync();
+    expect(card()).toContain('stash@{0}');
   });
 });

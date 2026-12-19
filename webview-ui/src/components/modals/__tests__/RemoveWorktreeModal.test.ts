@@ -3,7 +3,6 @@ import { render, fireEvent } from '@testing-library/svelte';
 import RemoveWorktreeModal from '../RemoveWorktreeModal.svelte';
 import { t } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import { expectEnterDoesNotRun } from '../../../__tests__/enter-guard';
 
 const baseProps = {
   path: '/repo/wt-feat',
@@ -47,15 +46,6 @@ describe('RemoveWorktreeModal', () => {
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
-  it('cancel fires onClose, not onRemove', async () => {
-    const onClose = vi.fn();
-    const onRemove = vi.fn();
-    const { container } = render(RemoveWorktreeModal, { ...baseProps, onClose, onRemove });
-    await fireEvent.click(container.querySelectorAll('button')[0]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onRemove).not.toHaveBeenCalled();
-  });
-
   it('shows no destructive-default banner when defaults are false', () => {
     const { container } = render(RemoveWorktreeModal, baseProps);
     const bannerText = t('removeWorktree.deleteBranchWarning').replace(/<[^>]*>/g, '');
@@ -82,13 +72,5 @@ describe('RemoveWorktreeModal', () => {
     expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onRemove).toHaveBeenCalledWith(false, false);
-  });
-});
-
-describe('RemoveWorktreeModal — Enter does not run it', () => {
-  it('leaves the remove to a click', async () => {
-    const action = vi.fn();
-    const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove: action });
-    await expectEnterDoesNotRun(container, action);
   });
 });

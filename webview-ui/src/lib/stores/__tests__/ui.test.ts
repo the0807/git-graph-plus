@@ -59,18 +59,6 @@ describe('uiStore.selectCommit', () => {
   });
 });
 
-describe('uiStore.setViewMode', () => {
-  it('switches to log view', () => {
-    uiStore.setViewMode('log');
-    expect(uiStore.viewMode).toBe('log');
-  });
-
-  it('switches to stats view', () => {
-    uiStore.setViewMode('stats');
-    expect(uiStore.viewMode).toBe('stats');
-  });
-});
-
 const multiOrder = ['c4', 'c3', 'c2', 'c1']; // newest → oldest
 /** Arm multi-select with one commit, as a Ctrl/Cmd-click on it does. */
 const arm = (hash: string) => { uiStore.selectCommit(null); uiStore.modifierSelect(hash, { range: false, orderedHashes: multiOrder }); };

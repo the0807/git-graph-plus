@@ -9,37 +9,19 @@ import {
 } from '../commit-link-rules';
 
 describe('parseRemoteHost', () => {
-  it('parses ssh shorthand', () => {
-    expect(parseRemoteHost('git@github.com:owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
-    });
-  });
-  it('parses https with .git', () => {
-    expect(parseRemoteHost('https://github.com/owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
-    });
-  });
-  it('parses https without .git', () => {
-    expect(parseRemoteHost('https://gitlab.com/grp/proj')).toEqual({
-      host: 'gitlab.com', owner: 'grp', repo: 'proj', webOrigin: 'https://gitlab.com',
-    });
-  });
-  it('parses ssh:// url form', () => {
-    expect(parseRemoteHost('ssh://git@github.com/owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
-    });
+  it('reads every URL form of a remote, with or without .git and a user', () => {
+    for (const url of [
+      'git@github.com:owner/repo.git', 'github.com:owner/repo.git', 'ssh://git@github.com/owner/repo.git',
+      'https://github.com/owner/repo.git', 'https://github.com/owner/repo',
+    ]) {
+      expect(parseRemoteHost(url), url).toEqual({ host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com' });
+    }
   });
   it('does not mistake an ssh:// port for a path segment', () => {
     expect(parseRemoteHost('ssh://git@gitlab.example.com:2222/group/proj.git')).toEqual({
       host: 'gitlab.example.com', owner: 'group', repo: 'proj', webOrigin: 'https://gitlab.example.com',
     });
   });
-  it('parses scp shorthand without a user', () => {
-    expect(parseRemoteHost('github.com:owner/repo.git')).toEqual({
-      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
-    });
-  });
-
   it('takes neither a Windows path nor an insteadOf shorthand for a host', () => {
     for (const url of ['C:/Users/me/repo.git', 'C:\\repos\\x/y', './a.b:c/d', '/srv/a.b:c/d', 'gh:owner/repo']) {
       expect(parseRemoteHost(url)).toBeNull();

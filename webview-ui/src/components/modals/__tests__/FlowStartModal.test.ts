@@ -70,13 +70,4 @@ describe('FlowStartModal', () => {
     const targetPill = container.querySelector('.modal-pill--target')?.textContent ?? '';
     expect(targetPill).toContain('feature/...');
   });
-
-  it('cancel fires onClose, not onStart', async () => {
-    const onClose = vi.fn();
-    const onStart = vi.fn();
-    const { container } = render(FlowStartModal, { ...baseProps, onClose, onStart });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.form-actions button')!);
-    expect(onClose).toHaveBeenCalled();
-    expect(onStart).not.toHaveBeenCalled();
-  });
 });

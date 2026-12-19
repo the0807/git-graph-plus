@@ -43,17 +43,6 @@ describe('PullModal — payload composition', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onPull.mock.calls[0][0].stash).toBe(true);
   });
-
-  it('cancel button fires onClose, not onPull', async () => {
-    const onClose = vi.fn();
-    const onPull = vi.fn();
-    const { container } = render(PullModal, { ...baseProps, onClose, onPull });
-    const buttons = container.querySelectorAll('button');
-    // cancel is the first button in form-actions; primary is second
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onPull).not.toHaveBeenCalled();
-  });
 });
 
 describe('PullModal — initializes from defaultsStore', () => {

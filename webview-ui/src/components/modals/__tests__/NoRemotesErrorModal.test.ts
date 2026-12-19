@@ -11,13 +11,4 @@ describe('NoRemotesErrorModal', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onAddRemote).toHaveBeenCalled();
   });
-
-  it('cancel fires onClose, not onAddRemote', async () => {
-    const onClose = vi.fn();
-    const onAddRemote = vi.fn();
-    const { container } = render(NoRemotesErrorModal, { ...baseProps, onClose, onAddRemote });
-    await fireEvent.click(container.querySelectorAll('button')[0]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onAddRemote).not.toHaveBeenCalled();
-  });
 });

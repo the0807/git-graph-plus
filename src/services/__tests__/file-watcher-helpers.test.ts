@@ -8,17 +8,22 @@ describe('classifyPath', () => {
   const gitDir = '/repo/.git';
   const commonDir = '/repo/.git';
 
-  it('classifies HEAD as refs', () => {
-    expect(classifyPath('/repo/.git/HEAD', gitDir, commonDir)).toBe('refs');
-  });
-
-  it('classifies refs/** as refs', () => {
-    expect(classifyPath('/repo/.git/refs/heads/main', gitDir, commonDir)).toBe('refs');
-    expect(classifyPath('/repo/.git/refs/tags/v1.0', gitDir, commonDir)).toBe('refs');
-  });
-
-  it('classifies packed-refs as refs', () => {
-    expect(classifyPath('/repo/.git/packed-refs', gitDir, commonDir)).toBe('refs');
+  it('sorts the files of a gitdir into refs, status, operation and unknown', () => {
+    const expected = {
+      HEAD: 'refs',
+      'refs/heads/main': 'refs',
+      'refs/tags/v1.0': 'refs',
+      'packed-refs': 'refs',
+      config: 'refs', // adding or removing a remote changes which refs show
+      'worktrees/feat/HEAD': 'refs',
+      index: 'status',
+      MERGE_HEAD: 'operation',
+      REBASE_HEAD: 'operation',
+      'objects/aa/bb': 'unknown',
+      'hooks/pre-commit': 'unknown',
+    };
+    expect(Object.fromEntries(Object.keys(expected).map(name => [name, classifyPath(`${gitDir}/${name}`, gitDir, commonDir)])))
+      .toEqual(expected);
   });
 
   it('classifies the reftable list as refs, in the main gitdir and a linked worktree', () => {
@@ -29,33 +34,11 @@ describe('classifyPath', () => {
     expect(classifyPath('/repo/.git/reftable/tables.list.lock', gitDir, commonDir)).toBe('ignore');
   });
 
-  it('classifies config as refs (remote add/remove affects ref-display)', () => {
-    expect(classifyPath('/repo/.git/config', gitDir, commonDir)).toBe('refs');
-  });
-
-  it('classifies worktrees/** as refs', () => {
-    expect(classifyPath('/repo/.git/worktrees/feat/HEAD', gitDir, commonDir)).toBe('refs');
-  });
-
-  it('classifies index as status', () => {
-    expect(classifyPath('/repo/.git/index', gitDir, commonDir)).toBe('status');
-  });
-
-  it('classifies MERGE_HEAD / REBASE_HEAD as operation', () => {
-    expect(classifyPath('/repo/.git/MERGE_HEAD', gitDir, commonDir)).toBe('operation');
-    expect(classifyPath('/repo/.git/REBASE_HEAD', gitDir, commonDir)).toBe('operation');
-  });
-
   it('ignores git lockfiles (the rename to the real file fires its own event)', () => {
     // A no-op `git fetch` still creates and deletes refs/remotes/<r>/HEAD.lock,
     // which used to force a full refresh on every autofetch.
     expect(classifyPath('/repo/.git/refs/remotes/origin/HEAD.lock', gitDir, commonDir)).toBe('ignore');
     expect(classifyPath('/repo/.git/refs/heads/main.lock', gitDir, commonDir)).toBe('ignore');
-  });
-
-  it('classifies anything else as unknown', () => {
-    expect(classifyPath('/repo/.git/objects/aa/bb', gitDir, commonDir)).toBe('unknown');
-    expect(classifyPath('/repo/.git/hooks/pre-commit', gitDir, commonDir)).toBe('unknown');
   });
 
   it('does not match siblings that merely share a prefix with refs/worktrees', () => {
@@ -77,21 +60,11 @@ describe('classifyPath', () => {
 });
 
 describe('shouldRefreshGraph', () => {
-  it('refreshes on refs changes (HEAD / branches / tags moved)', () => {
+  it('refreshes on every change but an operation one, which the conflict probe handles', () => {
     expect(shouldRefreshGraph('refs')).toBe(true);
-  });
-
-  it('refreshes on status changes so the uncommitted summary stays current', () => {
-    // Regression guard: index / working-tree edits used to be ignored, leaving
-    // the "Uncommitted changes (N)" row stale until the next refs change.
+    // Edits of the index or working tree move the "Uncommitted changes (N)" row.
     expect(shouldRefreshGraph('status')).toBe(true);
-  });
-
-  it('refreshes on unknown changes to stay safe', () => {
     expect(shouldRefreshGraph('unknown')).toBe(true);
-  });
-
-  it('does NOT refresh on operation changes (handled by the conflict probe)', () => {
     expect(shouldRefreshGraph('operation')).toBe(false);
   });
 });

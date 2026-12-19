@@ -15,20 +15,19 @@ describe('git-binary', () => {
     expect(getGitBinaryPath()).toBe('git');
   });
 
-  it('stores an explicit path', () => {
-    setGitBinaryPath('/usr/local/bin/git');
-    expect(getGitBinaryPath()).toBe('/usr/local/bin/git');
+  it('stores an explicit path verbatim, a Windows one too', () => {
+    for (const path of ['/usr/local/bin/git', 'D:/app/msys64/mingw64/bin/git.exe']) {
+      setGitBinaryPath(path);
+      expect(getGitBinaryPath()).toBe(path);
+    }
   });
 
-  it('keeps a Windows-style path verbatim', () => {
-    setGitBinaryPath('D:/app/msys64/mingw64/bin/git.exe');
-    expect(getGitBinaryPath()).toBe('D:/app/msys64/mingw64/bin/git.exe');
-  });
-
-  it.each([undefined, null, '', '   '])('resets to "git" for %p', (value) => {
-    setGitBinaryPath('/custom/git');
-    setGitBinaryPath(value as string | undefined | null);
-    expect(getGitBinaryPath()).toBe('git');
+  it('resets to "git" for an unset or blank path', () => {
+    for (const value of [undefined, null, '', '   ']) {
+      setGitBinaryPath('/custom/git');
+      setGitBinaryPath(value);
+      expect(getGitBinaryPath()).toBe('git');
+    }
   });
 
   it('isGitAvailable is true for the git on PATH', async () => {

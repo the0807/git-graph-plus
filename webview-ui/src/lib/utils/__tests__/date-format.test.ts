@@ -53,17 +53,18 @@ describe('formatRelativeDate', () => {
   const HOUR = 60 * MIN;
   const DAY = 24 * HOUR;
 
-  it.each([
-    [10_000, '10 seconds ago'],
-    [5 * MIN, '5 minutes ago'],
-    [3 * HOUR, '3 hours ago'],
-    [DAY, 'yesterday'],
-    [3 * DAY, '3 days ago'],
-    [14 * DAY, '2 weeks ago'],
-    [100 * DAY, '3 months ago'],
-    [800 * DAY, '2 years ago'],
-  ])('%i ms ago -> %s', (ms, expected) => {
-    expect(formatRelativeDate(ago(ms), 'en', now)).toBe(expected);
+  it('picks the largest unit that fits', () => {
+    const cases: Array<[number, string]> = [
+      [10_000, '10 seconds ago'],
+      [5 * MIN, '5 minutes ago'],
+      [3 * HOUR, '3 hours ago'],
+      [DAY, 'yesterday'],
+      [3 * DAY, '3 days ago'],
+      [14 * DAY, '2 weeks ago'],
+      [100 * DAY, '3 months ago'],
+      [800 * DAY, '2 years ago'],
+    ];
+    expect(cases.map(([ms]) => formatRelativeDate(ago(ms), 'en', now))).toEqual(cases.map(([, text]) => text));
   });
 
   it('narrow style is compact', () => {

@@ -1,25 +1,41 @@
 import { describe, it, expect } from 'vitest';
+import type { ShowModalPayload } from '../../../../src/utils/message-bus';
 import { openHostModal } from '../host-modal';
 import { modalStore } from '../stores/modals.svelte';
 import { branchStore } from '../stores/branches.svelte';
 
 describe('openHostModal', () => {
   it('opens the named modal with its fields', () => {
-    openHostModal({ modal: 'deleteBranch', branchName: 'feature' });
-    expect(modalStore.deleteBranch).toEqual({ show: true, name: 'feature' });
-    openHostModal({ modal: 'deleteRemoteBranch', remote: 'origin', name: 'old' });
-    expect(modalStore.deleteRemoteBranch).toEqual({ show: true, remote: 'origin', name: 'old' });
-  });
-
-  it('opens set upstream with the branch\'s current upstream', () => {
-    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }], stashes: [], worktrees: [] });
-    openHostModal({ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' });
-    expect(modalStore.setUpstream).toEqual({ show: true, branchName: 'dev', currentUpstream: 'origin/dev' });
-  });
-
-  it('opens stash pop as an apply that drops the stash', () => {
-    openHostModal({ modal: 'stashPop', index: 2, message: 'wip' });
-    expect(modalStore.stashApply).toEqual({ show: true, index: 2, message: 'wip', drop: true });
+    branchStore.setData({
+      head: { detached: false, hash: 'abc' }, tags: [], stashes: [], worktrees: [],
+      branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'abc', upstream: 'origin/main' }],
+      remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
+    });
+    const cases: Array<[ShowModalPayload, () => unknown, object]> = [
+      [{ modal: 'deleteBranch', branchName: 'feature' }, () => modalStore.deleteBranch, { name: 'feature' }],
+      [{ modal: 'deleteRemoteBranch', remote: 'origin', name: 'old' }, () => modalStore.deleteRemoteBranch, { remote: 'origin', name: 'old' }],
+      [{ modal: 'renameBranch', branchName: 'old' }, () => modalStore.renameBranch, { oldName: 'old' }],
+      [{ modal: 'createBranch' }, () => modalStore.createBranch, { startPoint: 'HEAD' }],
+      [{ modal: 'mergeBranch', branchName: 'feat' }, () => modalStore.merge, { source: 'feat', target: 'main' }],
+      [{ modal: 'checkoutRemote', remoteName: 'origin/feat', localName: 'feat' }, () => modalStore.checkoutRemote, {}],
+      [{ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }, () => modalStore.setUpstream, { branchName: 'dev', currentUpstream: 'origin/dev' }],
+      [{ modal: 'createTag' }, () => modalStore.createTag, { ref: 'HEAD' }],
+      [{ modal: 'deleteTag', tagName: 'v1' }, () => modalStore.deleteTag, { name: 'v1' }],
+      [{ modal: 'deleteRemoteTag', tagName: 'v9' }, () => modalStore.deleteRemoteTag, { tagName: 'v9' }],
+      [{ modal: 'stashSave' }, () => modalStore.stashSave, {}],
+      [{ modal: 'stashPop', index: 2, message: 'wip' }, () => modalStore.stashApply, { index: 2, message: 'wip', drop: true }],
+      [{ modal: 'stashDrop', index: 1, message: 'wip' }, () => modalStore.stashDrop, { index: 1, message: 'wip' }],
+      [{ modal: 'stashBranch', index: 1, message: 'wip' }, () => modalStore.stashBranch, { index: 1, message: 'wip' }],
+      [{ modal: 'addWorktree', defaultPath: '/wt/new' }, () => modalStore.addWorktree, { defaultPath: '/wt/new' }],
+      [{ modal: 'removeWorktree', path: '/wt', branch: 'feat' }, () => modalStore.removeWorktree, { path: '/wt', branch: 'feat' }],
+      [{ modal: 'manageRemotes' }, () => modalStore.manageRemotes, {}],
+      [{ modal: 'push' }, () => modalStore.push, { remote: 'origin' }],
+    ];
+    for (const [payload, read, fields] of cases) {
+      openHostModal(payload);
+      expect(read(), payload.modal).toMatchObject({ show: true, ...fields });
+      modalStore.closeAll();
+    }
   });
 
   it('labels the merge target as the graph menus do: the branch, or "current branch" when detached', () => {

@@ -304,4 +304,4 @@ class ModalStore {
 
 export const modalStore = new ModalStore();
 
-type ModalKey = typeof ModalStore['MODAL_KEYS'][number];
+export type ModalKey = typeof ModalStore['MODAL_KEYS'][number];

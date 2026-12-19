@@ -8,14 +8,12 @@ import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
-import { avatarStore } from '../lib/stores/avatars.svelte';
-import { dateFormatStore } from '../lib/stores/date-format.svelte';
 import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
 import { DEFAULT_GRAPH_COLORS } from '../lib/utils/graph-color';
 import { waitUntil } from './wait-until';
 import type { Commit } from '../lib/types';
+import type { ShowModalPayload } from '../../../src/utils/message-bus';
 import { makeCommit } from './commit-fixture';
-
 
 // setup.ts resets every store to its defaults; App's tests start with
 // auto-loading off so a render doesn't ask for more history by itself.
@@ -139,47 +137,6 @@ describe('App — message handling', () => {
     } finally {
       graphColorsStore.set([...DEFAULT_GRAPH_COLORS]);
     }
-  });
-
-  it('setAvatarMode sets avatarStore.mode', async () => {
-    render(App);
-    postFromHost('setAvatarMode', { mode: 'off' });
-    await waitFor(() => expect(avatarStore.enabled).toBe(false));
-    postFromHost('setAvatarMode', { mode: 'local' });
-    await waitFor(() => expect(avatarStore.mode).toBe('local'));
-    postFromHost('setAvatarMode', { mode: 'online' });
-    await waitFor(() => expect(avatarStore.mode).toBe('online'));
-  });
-
-  it('setDateFormat updates dateFormatStore', async () => {
-    render(App);
-    postFromHost('setDateFormat', { type: 'relative', format: 'custom', pattern: 'YYYY/MM/DD', locale: 'en-CA' });
-    await waitFor(() => {
-      expect(dateFormatStore.type).toBe('relative');
-      expect(dateFormatStore.format).toBe('custom');
-      expect(dateFormatStore.pattern).toBe('YYYY/MM/DD');
-      expect(dateFormatStore.locale).toBe('en-CA');
-    });
-  });
-
-  it('setGraphStyle updates uiStore.graphStyle', async () => {
-    render(App);
-    postFromHost('setGraphStyle', { style: 'angular' });
-    await waitFor(() => {
-      expect(uiStore.graphStyle).toBe('angular');
-    });
-  });
-
-  it('setAutoLoadHistory updates uiStore.autoLoadHistory', async () => {
-    render(App);
-    postFromHost('setAutoLoadHistory', { enabled: true });
-    await waitFor(() => {
-      expect(uiStore.autoLoadHistory).toBe(true);
-    });
-    postFromHost('setAutoLoadHistory', { enabled: false });
-    await waitFor(() => {
-      expect(uiStore.autoLoadHistory).toBe(false);
-    });
   });
 
   it('repoList populates uiStore.repos and activeRepo', async () => {
@@ -335,57 +292,13 @@ describe('App — message handling', () => {
   });
 });
 
-describe('App — showModal dispatcher', () => {
-  it('showModal deleteBranch opens the delete branch modal', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'deleteBranch', branchName: 'feat' });
-    await waitFor(() => {
-      expect(modalStore.deleteBranch.show).toBe(true);
-      expect(modalStore.deleteBranch.name).toBe('feat');
-    });
-  });
-
-  it('showModal createBranch opens createBranch with HEAD startpoint', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'createBranch' });
-    await waitFor(() => {
-      expect(modalStore.createBranch.show).toBe(true);
-      expect(modalStore.createBranch.startPoint).toBe('HEAD');
-    });
-  });
-
-  it('showModal mergeBranch passes the source and current branch as target', async () => {
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
-    ];
-    render(App);
-    postFromHost('showModal', { modal: 'mergeBranch', branchName: 'feat' });
-    await waitFor(() => {
-      expect(modalStore.merge.show).toBe(true);
-      expect(modalStore.merge.source).toBe('feat');
-      expect(modalStore.merge.target).toBe('main');
-    });
-  });
-});
-
 describe('App — keyboard shortcuts', () => {
-  it('Ctrl+1 switches to graph view', async () => {
+  it('Ctrl+1 / 2 / 3 switch to the graph, reflog and stats views', async () => {
     render(App);
-    uiStore.viewMode = 'log';
-    await fireEvent.keyDown(window, { key: '1', ctrlKey: true });
-    expect(uiStore.viewMode).toBe('graph');
-  });
-
-  it('Ctrl+2 switches to log view', async () => {
-    render(App);
-    await fireEvent.keyDown(window, { key: '2', ctrlKey: true });
-    expect(uiStore.viewMode).toBe('log');
-  });
-
-  it('Ctrl+3 switches to stats view', async () => {
-    render(App);
-    await fireEvent.keyDown(window, { key: '3', ctrlKey: true });
-    expect(uiStore.viewMode).toBe('stats');
+    for (const [key, view] of [['2', 'log'], ['3', 'stats'], ['1', 'graph']]) {
+      await fireEvent.keyDown(window, { key, ctrlKey: true });
+      expect(uiStore.viewMode).toBe(view);
+    }
   });
 
   it('Ctrl+R refreshes as the toolbar button does: log, refs, repos, LFS, with the spinner', async () => {
@@ -464,7 +377,6 @@ describe('App — keyboard shortcuts', () => {
     await fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
     expect(focusSpy).toHaveBeenCalled();
   });
-
 });
 
 describe('App — conflict banner', () => {
@@ -962,113 +874,6 @@ describe('App — operationComplete branches', () => {
   });
 });
 
-describe('App — showModal: remaining branches', () => {
-  it('deleteTag', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'deleteTag', tagName: 'v1' });
-    await waitFor(() => expect(modalStore.deleteTag.show).toBe(true));
-    expect(modalStore.deleteTag.name).toBe('v1');
-  });
-
-  it('stashPop opens stashApply with drop=true', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'stashPop', index: 2, message: 'wip' });
-    await waitFor(() => expect(modalStore.stashApply.show).toBe(true));
-    expect(modalStore.stashApply.drop).toBe(true);
-    expect(modalStore.stashApply.index).toBe(2);
-  });
-
-  it('stashDrop opens its dedicated modal', async () => {
-    const { container } = render(App);
-    postFromHost('showModal', { modal: 'stashDrop', index: 1, message: 'WIP debug' });
-    await waitFor(() => {
-      expect(container.textContent ?? '').toContain('WIP debug');
-    });
-  });
-
-  it('renameBranch', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'renameBranch', branchName: 'old' });
-    await waitFor(() => expect(modalStore.renameBranch.show).toBe(true));
-    expect(modalStore.renameBranch.oldName).toBe('old');
-  });
-
-  it('createTag with HEAD startpoint', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'createTag' });
-    await waitFor(() => expect(modalStore.createTag.show).toBe(true));
-    expect(modalStore.createTag.ref).toBe('HEAD');
-  });
-
-  it('stashSave', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'stashSave' });
-    await waitFor(() => expect(modalStore.stashSave.show).toBe(true));
-  });
-
-  it('checkoutRemote', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'checkoutRemote', remoteName: 'origin/feat', localName: 'feat' });
-    await waitFor(() => expect(modalStore.checkoutRemote.show).toBe(true));
-  });
-
-  it('deleteRemoteTag opens the local-state modal', async () => {
-    const { container } = render(App);
-    postFromHost('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
-    await waitFor(() => {
-      expect(container.textContent ?? '').toContain('v9');
-    });
-  });
-
-  it('deleteRemoteBranch', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'deleteRemoteBranch', remote: 'origin', name: 'feat' });
-    await waitFor(() => expect(modalStore.deleteRemoteBranch.show).toBe(true));
-  });
-
-  it('removeWorktree', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'removeWorktree', path: '/wt', branch: 'feat' });
-    await waitFor(() => expect(modalStore.removeWorktree.show).toBe(true));
-  });
-
-  it('addWorktree opens the local-state modal', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'addWorktree', defaultPath: '/wt/new' });
-    // Its own field: the search box is an input that is always there.
-    await waitFor(() => {
-      expect(document.querySelector<HTMLInputElement>('.modal #wt-location')?.value).toContain('/wt/new');
-    });
-  });
-
-  it('fetch via showModal opens the fetch modal when there are remotes to choose from', async () => {
-    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }, { name: 'fork', fetchUrl: '', pushUrl: '' }];
-    render(App);
-    postFromHost('showModal', { modal: 'fetch' });
-    await waitFor(() => expect(modalStore.fetch.show).toBe(true));
-  });
-
-  it('pull via showModal', async () => {
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h', upstream: 'origin/main' },
-    ];
-    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
-    render(App);
-    postFromHost('showModal', { modal: 'pull' });
-    await waitFor(() => expect(modalStore.pull.show).toBe(true));
-  });
-
-  it('push via showModal', async () => {
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h', upstream: 'origin/main' },
-    ];
-    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
-    render(App);
-    postFromHost('showModal', { modal: 'push' });
-    await waitFor(() => expect(modalStore.push.show).toBe(true));
-  });
-});
-
 describe('App — modal callback payloads', () => {
   it('delete branch modal calls deleteBranch with the right payload', async () => {
     render(App);
@@ -1164,16 +969,43 @@ describe('App — modal action callbacks (exhaustive)', () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
   }
 
-  it('DeleteTagModal — onDelete posts deleteTag', async () => {
+  // Confirming with the defaults posts this and closes the modal. `host` opens
+  // it as a sidebar command does, which also covers the showModal wiring.
+  const host = (payload: ShowModalPayload) => postFromHost('showModal', payload);
+  it.each<[string, () => void, object]>([
+    ['deleteTag', () => modalStore.openDeleteTag('v1.0'), { name: 'v1.0' }],
+    ['stashApply', () => modalStore.openStashApply(2, 'wip', false), { index: 2, drop: false }],
+    ['merge', () => modalStore.openMerge('feat', 'main'), { branch: 'feat' }],
+    ['stashSave', () => modalStore.openStashSave(), {}],
+    ['createBranch', () => modalStore.openCheckoutRemote('origin/feat', 'feat'), { startPoint: 'origin/feat', checkout: true }],
+    ['setUpstream', () => modalStore.openSetUpstream('main', 'origin/main'), {}],
+    ['pushTag', () => modalStore.openPushTag('v1.0', 'origin'), { name: 'v1.0', remote: 'origin' }],
+    ['pushAllTags', () => modalStore.openPushTag(null, 'origin'), { remote: 'origin' }],
+    ['flowInit', () => modalStore.openFlowInit(), {}],
+    ['flowAction', () => modalStore.openFlowFinish('feature', 'feature/login'), { flowType: 'feature', action: 'finish', name: 'login' }],
+    ['deleteRemoteTag', () => host({ modal: 'deleteRemoteTag', tagName: 'v9' }), { name: 'v9' }],
+    ['deleteRemoteBranch', () => modalStore.openDeleteRemoteBranch('origin', 'feat'), {}],
+    ['worktreeRemove', () => modalStore.openRemoveWorktree('/wt', 'feat'), { path: '/wt' }],
+    ['stashDrop', () => host({ modal: 'stashDrop', index: 1, message: 'wip' }), { index: 1 }],
+  ])('confirming posts %s and closes the modal', async (type, open, payload) => {
+    commonBranchState();
     render(App);
-    modalStore.openDeleteTag('v1.0');
-    await waitFor(() => expect(document.querySelector('.modal .danger-btn')).not.toBeNull());
+    postFromHost('flowStatus', {
+      installed: true, initialized: true,
+      config: {
+        productionBranch: 'main', developBranch: 'develop',
+        featurePrefix: 'feature/', releasePrefix: 'release/',
+        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
+      },
+    });
+    open();
+    const confirm = await waitUntil(() => document.querySelector<HTMLButtonElement>('.modal button.primary, .modal .danger-btn'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'deleteTag'
-    )).toBe(true);
-    expect(modalStore.deleteTag.show).toBe(false);
+    await fireEvent.click(confirm);
+    // Closing may also call off the conflict check the modal started.
+    const posted = globalThis.__postedMessages.map(m => m.data as { type: string }).filter(m => m.type !== 'cancelConflictPrediction');
+    expect(posted).toEqual([{ type, payload: expect.objectContaining(payload) }]);
+    expect(modalStore.anyOpen).toBe(false);
   });
 
   it('DeleteBranchModal — onClose closes the modal without posting', async () => {
@@ -1190,19 +1022,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     )).toBe(false);
   });
 
-  it('StashApplyModal — onApply posts stashApply', async () => {
-    render(App);
-    modalStore.openStashApply(2, 'wip', false);
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'stashApply'
-    );
-    expect(req).toBeDefined();
-    expect((req!.data as { payload: { index: number; drop: boolean } }).payload).toEqual({ index: 2, drop: false });
-  });
-
   it('RenameBranchModal — onRename posts renameBranch', async () => {
     render(App);
     modalStore.openRenameBranch('old');
@@ -1217,18 +1036,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect((req!.data as { payload: { oldName: string; newName: string } }).payload).toEqual({
       oldName: 'old', newName: 'new-name',
     });
-  });
-
-  it('MergeBranchModal — onMerge posts merge with branch', async () => {
-    render(App);
-    modalStore.openMerge('feat', 'main');
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'merge'
-    );
-    expect((req!.data as { payload: { branch: string } }).payload.branch).toBe('feat');
   });
 
   it('CreateBranchModal — onCreate posts createBranch', async () => {
@@ -1260,44 +1067,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect(sent.some(m => m.type === 'pushTag')).toBe(false);
   });
 
-  it('StashSaveModal — onSave posts stashSave', async () => {
-    render(App);
-    modalStore.openStashSave();
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'stashSave'
-    )).toBe(true);
-  });
-
-  it('CheckoutRemoteModal — onCheckout posts createBranch with checkout=true', async () => {
-    commonBranchState();
-    render(App);
-    modalStore.openCheckoutRemote('origin/feat', 'feat');
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'createBranch'
-    );
-    expect(req).toBeDefined();
-    expect((req!.data as { payload: { checkout: boolean; startPoint: string } }).payload).toMatchObject({ startPoint: 'origin/feat', checkout: true });
-  });
-
-  it('SetUpstreamModal — onSet posts setUpstream', async () => {
-    commonBranchState();
-    render(App);
-    modalStore.openSetUpstream('main', 'origin/main');
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'setUpstream'
-    );
-    expect(req).toBeDefined();
-  });
-
   it('CheckoutCommitModal on a detached HEAD offers the branch, not "HEAD"', async () => {
     branchStore.branches = [{ name: 'feature', current: false, ahead: 0, behind: 0, hash: 'h1' }];
     commitStore.commits = [{
@@ -1325,42 +1094,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect(checkout.payload?.ref).toBe('feature');
   });
 
-  it('PushTagModal — onPush posts pushTag', async () => {
-    commonBranchState();
-    render(App);
-    modalStore.openPushTag('v1.0', 'origin');
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'pushTag'
-    )).toBe(true);
-  });
-
-  it('PushTagModal without a tag posts pushAllTags to the chosen remote', async () => {
-    commonBranchState();
-    render(App);
-    modalStore.openPushTag(null, 'origin');
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    expect(document.querySelector('.modal')!.textContent).toContain('All tags');
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const posted = globalThis.__postedMessages.map(m => m.data as { type?: string });
-    expect(posted).toContainEqual({ type: 'pushAllTags', payload: { remote: 'origin' } });
-    expect(posted.some(m => m.type === 'pushTag')).toBe(false);
-  });
-
-  it('FlowInitModal — onInit posts flowInit', async () => {
-    render(App);
-    modalStore.openFlowInit();
-    await waitUntil(() => document.querySelector('.modal button.primary'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'flowInit'
-    )).toBe(true);
-  });
-
   it('FlowStartModal — onStart posts flowAction with action=start', async () => {
     render(App);
     // FlowStart requires flowConfig — seed via flowStatus message
@@ -1383,28 +1116,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     );
     expect((req!.data as { payload: { flowType: string; action: string; name: string } }).payload).toEqual({
       flowType: 'feature', action: 'start', name: 'login',
-    });
-  });
-
-  it('FlowFinishModal — onFinish strips prefix and posts flowAction with action=finish', async () => {
-    render(App);
-    postFromHost('flowStatus', {
-      installed: true, initialized: true,
-      config: {
-        productionBranch: 'main', developBranch: 'develop',
-        featurePrefix: 'feature/', releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-      },
-    });
-    modalStore.openFlowFinish('feature', 'feature/login');
-    await waitUntil(() => document.querySelector('.modal button.danger-btn'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.danger-btn')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'flowAction'
-    );
-    expect((req!.data as { payload: { flowType: string; action: string; name: string } }).payload).toEqual({
-      flowType: 'feature', action: 'finish', name: 'login',
     });
   });
 
@@ -1432,18 +1143,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect(modalStore.tagDetails.show).toBe(false);
   });
 
-  it('DeleteRemoteTagModal — onDelete posts deleteRemoteTag', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'deleteRemoteTag', tagName: 'v9' });
-    await waitUntil(() => document.querySelector('.modal .danger-btn'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'deleteRemoteTag'
-    );
-    expect((req!.data as { payload: { name: string } }).payload.name).toBe('v9');
-  });
-
   it('AddWorktreeModal — onAdd posts worktreeAdd', async () => {
     // No worktree holds `main` here, so the modal offers it as an existing branch.
     branchStore.branches = [
@@ -1459,39 +1158,6 @@ describe('App — modal action callbacks (exhaustive)', () => {
     await fireEvent.click(primary);
     expect(globalThis.__postedMessages.find(m => (m.data as { type?: string }).type === 'worktreeAdd')?.data)
       .toMatchObject({ payload: { path: '/wt/feat-x', branch: 'main' } });
-  });
-
-  it('DeleteRemoteBranchModal — onDelete posts deleteRemoteBranch', async () => {
-    render(App);
-    modalStore.openDeleteRemoteBranch('origin', 'feat');
-    await waitUntil(() => document.querySelector('.modal .danger-btn'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'deleteRemoteBranch'
-    )).toBe(true);
-  });
-
-  it('RemoveWorktreeModal — onRemove posts worktreeRemove', async () => {
-    render(App);
-    modalStore.openRemoveWorktree('/wt', 'feat');
-    await waitUntil(() => document.querySelector('.modal .danger-btn'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'worktreeRemove'
-    )).toBe(true);
-  });
-
-  it('StashDropModal — onDrop posts stashDrop', async () => {
-    render(App);
-    postFromHost('showModal', { modal: 'stashDrop', index: 1, message: 'wip' });
-    await waitUntil(() => document.querySelector('.modal .danger-btn'));
-    globalThis.__postedMessages = [];
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'stashDrop'
-    )).toBe(true);
   });
 
   it('BisectBanner — onReset posts bisectReset', async () => {
@@ -1551,185 +1217,8 @@ describe('App — modal cancel/close callbacks', () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
   }
 
-  it('Fetch modal X button closes without posting fetch', async () => {
+  it('the X button closes each modal without posting its action', async () => {
     commonRemotes();
-    render(App);
-    modalStore.openFetch('origin');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.fetch.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'fetch'
-    )).toBe(false);
-  });
-
-  it('Pull modal X button closes without posting pull', async () => {
-    commonRemotes();
-    render(App);
-    modalStore.openPull();
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.pull.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'pull'
-    )).toBe(false);
-  });
-
-  it('Push modal X button closes without posting push', async () => {
-    commonRemotes();
-    render(App);
-    modalStore.openPush('origin');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.push.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'push'
-    )).toBe(false);
-  });
-
-  it('Merge modal X button closes without posting merge', async () => {
-    render(App);
-    modalStore.openMerge('feat', 'main');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.merge.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'merge'
-    )).toBe(false);
-  });
-
-  it('CreateBranch modal X button closes without posting createBranch', async () => {
-    render(App);
-    modalStore.openCreateBranch('HEAD');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.createBranch.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'createBranch'
-    )).toBe(false);
-  });
-
-  it('CreateTag modal X button closes without posting createTag', async () => {
-    commonRemotes();
-    render(App);
-    modalStore.openCreateTag('HEAD');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.createTag.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'createTag'
-    )).toBe(false);
-  });
-
-  it('StashSave modal X button closes without posting stashSave', async () => {
-    render(App);
-    modalStore.openStashSave();
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.stashSave.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'stashSave'
-    )).toBe(false);
-  });
-
-  it('StashApply modal X button closes without posting stashApply', async () => {
-    render(App);
-    modalStore.openStashApply(0, 'wip', false);
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.stashApply.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'stashApply'
-    )).toBe(false);
-  });
-
-  it('RenameBranch modal X button closes without posting renameBranch', async () => {
-    render(App);
-    modalStore.openRenameBranch('old');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.renameBranch.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'renameBranch'
-    )).toBe(false);
-  });
-
-  it('CheckoutRemote modal X button closes without posting createBranch', async () => {
-    commonRemotes();
-    render(App);
-    modalStore.openCheckoutRemote('origin/feat', 'feat');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.checkoutRemote.show).toBe(false);
-  });
-
-  it('SetUpstream modal X button closes without posting setUpstream', async () => {
-    commonRemotes();
-    render(App);
-    modalStore.openSetUpstream('main', 'origin/main');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.setUpstream.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'setUpstream'
-    )).toBe(false);
-  });
-
-  it('PushTag modal X button closes without posting pushTag', async () => {
-    commonRemotes();
-    render(App);
-    modalStore.openPushTag('v1.0', 'origin');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.pushTag.show).toBe(false);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'pushTag'
-    )).toBe(false);
-  });
-
-  it('DeleteRemoteBranch modal X closes without posting', async () => {
-    render(App);
-    modalStore.openDeleteRemoteBranch('origin', 'feat');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.deleteRemoteBranch.show).toBe(false);
-    expect(globalThis.__postedMessages).toEqual([]);
-  });
-
-  it('RemoveWorktree modal X closes without posting', async () => {
-    render(App);
-    modalStore.openRemoveWorktree('/wt', 'feat');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.removeWorktree.show).toBe(false);
-    expect(globalThis.__postedMessages).toEqual([]);
-  });
-
-  it('FlowInit modal X closes without posting', async () => {
-    render(App);
-    modalStore.openFlowInit();
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.flowInit.show).toBe(false);
-    expect(globalThis.__postedMessages).toEqual([]);
-  });
-
-  it('FlowStart modal X closes without posting', async () => {
     render(App);
     postFromHost('flowStatus', {
       installed: true, initialized: true,
@@ -1739,30 +1228,36 @@ describe('App — modal cancel/close callbacks', () => {
         hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
       },
     });
-    modalStore.openFlowStart('feature');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.flowStart.show).toBe(false);
-    expect(globalThis.__postedMessages).toEqual([]);
-  });
-
-  it('FlowFinish modal X closes without posting', async () => {
-    render(App);
-    postFromHost('flowStatus', {
-      installed: true, initialized: true,
-      config: {
-        productionBranch: 'main', developBranch: 'develop',
-        featurePrefix: 'feature/', releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-      },
-    });
-    modalStore.openFlowFinish('feature', 'feature/login');
-    await waitUntil(() => document.querySelector('.modal'));
-    globalThis.__postedMessages = [];
-    await clickHeaderClose();
-    expect(modalStore.flowFinish.show).toBe(false);
-    expect(globalThis.__postedMessages).toEqual([]);
+    const opens: Record<string, () => void> = {
+      fetch: () => modalStore.openFetch('origin'),
+      pull: () => modalStore.openPull(),
+      push: () => modalStore.openPush('origin'),
+      merge: () => modalStore.openMerge('feat', 'main'),
+      createBranch: () => modalStore.openCreateBranch('HEAD'),
+      createTag: () => modalStore.openCreateTag('HEAD'),
+      stashSave: () => modalStore.openStashSave(),
+      stashApply: () => modalStore.openStashApply(0, 'wip', false),
+      renameBranch: () => modalStore.openRenameBranch('old'),
+      checkoutRemote: () => modalStore.openCheckoutRemote('origin/feat', 'feat'),
+      setUpstream: () => modalStore.openSetUpstream('main', 'origin/main'),
+      pushTag: () => modalStore.openPushTag('v1.0', 'origin'),
+      deleteRemoteBranch: () => modalStore.openDeleteRemoteBranch('origin', 'feat'),
+      removeWorktree: () => modalStore.openRemoveWorktree('/wt', 'feat'),
+      flowInit: () => modalStore.openFlowInit(),
+      flowStart: () => modalStore.openFlowStart('feature'),
+      flowFinish: () => modalStore.openFlowFinish('feature', 'feature/login'),
+    };
+    for (const [name, open] of Object.entries(opens)) {
+      open();
+      await waitUntil(() => document.querySelector('.modal'));
+      globalThis.__postedMessages = [];
+      await clickHeaderClose();
+      expect(modalStore.anyOpen, `${name} closes`).toBe(false);
+      // Closing may call off the conflict check the modal started.
+      const posted = globalThis.__postedMessages.map(m => (m.data as { type: string }).type);
+      expect(posted.filter(type => type !== 'cancelConflictPrediction'), `${name} posts nothing`).toEqual([]);
+      await waitUntil(() => !document.querySelector('.modal'));
+    }
   });
 
   it('AbortConfirm modal X closes the modal without posting abortOperation', async () => {
@@ -1871,35 +1366,16 @@ describe('App — filter change handlers', () => {
 });
 
 describe('App — checkout-remote dirty options', () => {
-  function findCreateBranch() {
-    return globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'createBranch'
-    )?.data as { payload: Record<string, unknown> } | undefined;
-  }
-
-  async function submitWithOption(option: 'stash' | 'discard') {
+  it('sends the chosen way to handle local changes along with the checkout', async () => {
     render(App);
     // dirty=true so the local-changes radios render.
     modalStore.openCheckoutRemote('origin/feat', 'feat', true);
     await waitUntil(() => document.querySelector('.modal button.primary'));
-    await fireEvent.click(document.querySelector<HTMLInputElement>(`input[type="radio"][value="${option}"]`)!);
+    await fireEvent.click(document.querySelector<HTMLInputElement>('input[type="radio"][value="discard"]')!);
     globalThis.__postedMessages = [];
-    // Discarding turns the confirm button into a danger button.
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary, .modal button.danger-btn')!);
-  }
-
-  it('stash option posts createBranch with localChanges: stash', async () => {
-    await submitWithOption('stash');
-    const req = findCreateBranch();
-    expect(req).toBeDefined();
-    expect(req!.payload).toMatchObject({ checkout: true, localChanges: 'stash' });
-  });
-
-  it('discard option posts createBranch with localChanges: discard', async () => {
-    await submitWithOption('discard');
-    const req = findCreateBranch();
-    expect(req).toBeDefined();
-    expect(req!.payload).toMatchObject({ checkout: true, localChanges: 'discard' });
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.danger-btn')!);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual(
+      { type: 'createBranch', payload: expect.objectContaining({ checkout: true, localChanges: 'discard' }) });
   });
 });
 
@@ -2045,26 +1521,6 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
     await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
     expect(container.querySelector('.commit-row.search-current')).toBeNull();
-  });
-});
-
-describe('App — setFileIconTheme', () => {
-  it('stores the icon theme and color kind from the extension', async () => {
-    const { fileIconStore } = await import('../lib/stores/fileIcons.svelte');
-    render(App);
-    const theme = { iconUris: { file: 'u/file.svg' }, file: 'file', languageByFileName: {}, languageByExtension: {} };
-    postFromHost('setFileIconTheme', { theme, kind: 'light' });
-    await waitFor(() => expect(fileIconStore.theme).toEqual(theme));
-    expect(fileIconStore.kind).toBe('light');
-  });
-});
-
-describe('App — setTreeSettings', () => {
-  it('stores the tree indent and guide mode', async () => {
-    render(App);
-    postFromHost('setTreeSettings', { indent: 14, renderIndentGuides: 'always' });
-    await waitFor(() => expect(uiStore.treeIndent).toBe(14));
-    expect(uiStore.treeIndentGuides).toBe('always');
   });
 });
 

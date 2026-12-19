@@ -45,11 +45,4 @@ describe('StashBranchModal', () => {
     await fireEvent.keyDown(nameInput(container), { key: 'Enter' });
     expect(onCreate).not.toHaveBeenCalled();
   });
-
-  it('cancel fires onClose', async () => {
-    const onClose = vi.fn();
-    const { container } = render(StashBranchModal, { ...baseProps, onClose });
-    await fireEvent.click(Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Cancel')!);
-    expect(onClose).toHaveBeenCalled();
-  });
 });

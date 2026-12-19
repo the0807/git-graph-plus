@@ -45,15 +45,6 @@ describe('AddRemoteModal', () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
-  it('cancel fires onClose, not onAdd', async () => {
-    const onClose = vi.fn();
-    const onAdd = vi.fn();
-    const { container } = render(AddRemoteModal, { ...baseProps, onClose, onAdd });
-    await fireEvent.click(container.querySelectorAll('button')[0]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onAdd).not.toHaveBeenCalled();
-  });
-
   it('blocks a name that is taken or that git would refuse, saying why', async () => {
     const onAdd = vi.fn();
     const { container } = render(AddRemoteModal, { ...baseProps, onAdd });

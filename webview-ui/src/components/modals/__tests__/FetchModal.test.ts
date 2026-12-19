@@ -48,14 +48,4 @@ describe('FetchModal — payload', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onFetch).toHaveBeenCalledWith('upstream');
   });
-
-  it('cancel button fires onClose, not onFetch', async () => {
-    const onClose = vi.fn();
-    const onFetch = vi.fn();
-    const { container } = render(FetchModal, { ...baseProps, onClose, onFetch });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onFetch).not.toHaveBeenCalled();
-  });
 });

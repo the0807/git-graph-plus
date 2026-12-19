@@ -50,13 +50,4 @@ describe('FlowInitModal', () => {
     const primary = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(primary.disabled).toBe(true);
   });
-
-  it('cancel fires onClose, not onInit', async () => {
-    const onClose = vi.fn();
-    const onInit = vi.fn();
-    const { container } = render(FlowInitModal, { ...baseProps, onClose, onInit });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.form-actions button')!);
-    expect(onClose).toHaveBeenCalled();
-    expect(onInit).not.toHaveBeenCalled();
-  });
 });

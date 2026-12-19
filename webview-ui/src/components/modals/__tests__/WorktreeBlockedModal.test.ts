@@ -17,17 +17,6 @@ describe('WorktreeBlockedModal', () => {
     expect(onOpenInNewWindow).toHaveBeenCalled();
   });
 
-  it('close (secondary) button fires onClose only', async () => {
-    const onClose = vi.fn();
-    const onOpenInNewWindow = vi.fn();
-    const { container } = render(WorktreeBlockedModal, { ...baseProps, onClose, onOpenInNewWindow });
-    // Modal adds an X header button; in-body order is: [close text button, primary].
-    const closeBtn = container.querySelectorAll<HTMLButtonElement>('.form-actions button')[0];
-    await fireEvent.click(closeBtn);
-    expect(onClose).toHaveBeenCalled();
-    expect(onOpenInNewWindow).not.toHaveBeenCalled();
-  });
-
   it('renders branch ref and worktree path', () => {
     const { container } = render(WorktreeBlockedModal, baseProps);
     const text = container.textContent ?? '';

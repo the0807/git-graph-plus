@@ -20,187 +20,56 @@ vi.mock('vscode', () => ({
 
 import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readEditorTabSize, readModalDefaults } from '../config';
 
-describe('readTimeoutMs', () => {
-  // Back-compat alias so the existing timeout cases below read naturally.
-  const setTimeout = (v: unknown) => { h.values.timeout = v; };
+beforeEach(() => { h.values = {}; h.scopes = {}; });
 
-  beforeEach(() => {
-    h.values = {};
+/** What `read` returns for each raw value of the setting `key`. */
+function readEach<T>(key: string, read: () => T, values: unknown[]): T[] {
+  return values.map(value => { h.values[key] = value; return read(); });
+}
+
+describe('number settings', () => {
+  it('readTimeoutMs gives milliseconds, and 60s for an unset or unusable value', () => {
+    expect(readEach('timeout', readTimeoutMs, [30, undefined, 0, -5, Infinity, NaN, 'soon']))
+      .toEqual([30_000, 60_000, 60_000, 60_000, 60_000, 60_000, 60_000]);
   });
 
-  it('converts a positive seconds value to milliseconds', () => {
-    setTimeout(30);
-    expect(readTimeoutMs()).toBe(30_000);
+  it("readTimeoutMs caps a huge value at Node's longest timer, which would otherwise fire at once", () => {
+    expect(readEach('timeout', readTimeoutMs, [9_999_999])).toEqual([2_147_483_647]);
   });
 
-  it("caps a huge value at Node's longest timer, which would otherwise fire at once", () => {
-    setTimeout(9_999_999);
-    expect(readTimeoutMs()).toBe(2_147_483_647);
+  it('the commit counts are whole numbers, and their default for an unset or unusable value', () => {
+    expect(readEach('initialCommitCount', readInitialCommitCount, [undefined, 500, 99.9, 0, -10, 'lots', Infinity]))
+      .toEqual([200, 500, 99, 200, 200, 200, 200]);
+    expect(readEach('loadMoreCommitCount', readLoadMoreCommitCount, [undefined, 25, 0, -1, 'lots', Infinity]))
+      .toEqual([50, 25, 50, 50, 50, 50]);
   });
 
-  it('falls back to 60s when the setting is unset (uses the default of 60)', () => {
-    setTimeout(undefined);
-    expect(readTimeoutMs()).toBe(60_000);
-  });
-
-  it('falls back to 60s for a zero or negative value', () => {
-    setTimeout(0);
-    expect(readTimeoutMs()).toBe(60_000);
-    setTimeout(-5);
-    expect(readTimeoutMs()).toBe(60_000);
-  });
-
-  it('falls back to 60s for a non-finite value', () => {
-    setTimeout(Infinity);
-    expect(readTimeoutMs()).toBe(60_000);
-    setTimeout(NaN);
-    expect(readTimeoutMs()).toBe(60_000);
-  });
-
-  it('falls back to 60s for a non-number value', () => {
-    setTimeout('soon');
-    expect(readTimeoutMs()).toBe(60_000);
+  it("readEditorTabSize reads VS Code's tab size, and 4 for an unset or unusable one", () => {
+    expect(readEach('tabSize', readEditorTabSize, [undefined, 2, 0])).toEqual([4, 2, 4]);
   });
 });
 
-describe('readInitialCommitCount', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('defaults to 200 when unset', () => {
-    expect(readInitialCommitCount()).toBe(200);
+describe('choice and on/off settings', () => {
+  it('take an allowed value, and their default for an unset or unknown one', () => {
+    expect(readEach('graphStyle', readGraphStyle, [undefined, 'angular', 'rounded', 'zigzag', 42, null]))
+      .toEqual(['rounded', 'angular', 'rounded', 'rounded', 'rounded', 'rounded']);
+    expect(readEach('commitDetails.defaultTab', readCommitDetailsDefaultTab, [undefined, 'changes', 'diff']))
+      .toEqual(['commit', 'changes', 'commit']);
+    expect(readEach('commitDetails.layout', readCommitDetailsLayout, [undefined, 'combined', 'split']))
+      .toEqual(['tabs', 'combined', 'tabs']);
+    expect(readEach('graphSortOrder', readGraphSortOrder, [undefined, 'date', 'author-date', 'bogus']))
+      .toEqual(['topological', 'date', 'author-date', 'topological']);
+    expect(readEach('autoLoadHistory', readAutoLoadHistory, [undefined, true, false, 'no']))
+      .toEqual([true, true, false, true]);
+    expect(readEach('autoRefresh', readAutoRefresh, [undefined, false])).toEqual([true, false]);
   });
 
-  it('returns a positive integer value as-is', () => {
-    h.values.initialCommitCount = 500;
-    expect(readInitialCommitCount()).toBe(500);
-  });
-
-  it('floors a fractional value', () => {
-    h.values.initialCommitCount = 99.9;
-    expect(readInitialCommitCount()).toBe(99);
-  });
-
-  it('falls back to 200 for zero, negative, or non-number values', () => {
-    h.values.initialCommitCount = 0;
-    expect(readInitialCommitCount()).toBe(200);
-    h.values.initialCommitCount = -10;
-    expect(readInitialCommitCount()).toBe(200);
-    h.values.initialCommitCount = 'lots';
-    expect(readInitialCommitCount()).toBe(200);
-  });
-});
-
-describe('readLoadMoreCommitCount', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('defaults to 50 when unset', () => {
-    expect(readLoadMoreCommitCount()).toBe(50);
-  });
-
-  it('returns a positive integer value as-is', () => {
-    h.values.loadMoreCommitCount = 25;
-    expect(readLoadMoreCommitCount()).toBe(25);
-  });
-
-  it('falls back to 50 for zero, negative, or non-finite values', () => {
-    h.values.loadMoreCommitCount = 0;
-    expect(readLoadMoreCommitCount()).toBe(50);
-    h.values.loadMoreCommitCount = -1;
-    expect(readLoadMoreCommitCount()).toBe(50);
-    h.values.loadMoreCommitCount = Infinity;
-    expect(readLoadMoreCommitCount()).toBe(50);
-  });
-});
-
-describe('readGraphStyle', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('defaults to rounded when unset', () => {
-    expect(readGraphStyle()).toBe('rounded');
-  });
-
-  it('returns angular when configured', () => {
-    h.values.graphStyle = 'angular';
-    expect(readGraphStyle()).toBe('angular');
-  });
-
-  it('returns rounded when explicitly configured', () => {
-    h.values.graphStyle = 'rounded';
-    expect(readGraphStyle()).toBe('rounded');
-  });
-
-  it('falls back to rounded for unknown or non-string values', () => {
-    h.values.graphStyle = 'zigzag';
-    expect(readGraphStyle()).toBe('rounded');
-    h.values.graphStyle = 42;
-    expect(readGraphStyle()).toBe('rounded');
-    h.values.graphStyle = null;
-    expect(readGraphStyle()).toBe('rounded');
-  });
-});
-
-describe('readAutoLoadHistory', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('defaults to true when unset', () => {
-    expect(readAutoLoadHistory()).toBe(true);
-  });
-
-  it('returns true when explicitly enabled', () => {
-    h.values.autoLoadHistory = true;
-    expect(readAutoLoadHistory()).toBe(true);
-  });
-
-  it('returns false when explicitly disabled', () => {
-    h.values.autoLoadHistory = false;
-    expect(readAutoLoadHistory()).toBe(false);
-  });
-
-  it('falls back to the default (true) for a non-boolean value', () => {
-    h.values.autoLoadHistory = 'no';
-    expect(readAutoLoadHistory()).toBe(true);
-  });
-});
-
-describe('readCommitDetailsDefaultTab', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('defaults to commit when unset', () => {
-    expect(readCommitDetailsDefaultTab()).toBe('commit');
-  });
-
-  it('returns changes when configured', () => {
-    h.values['commitDetails.defaultTab'] = 'changes';
-    expect(readCommitDetailsDefaultTab()).toBe('changes');
-  });
-
-  it('falls back to commit for an unknown value', () => {
-    h.values['commitDetails.defaultTab'] = 'diff';
-    expect(readCommitDetailsDefaultTab()).toBe('commit');
-  });
-});
-
-describe('readCommitDetailsLayout', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('defaults to tabs when unset', () => {
-    expect(readCommitDetailsLayout()).toBe('tabs');
-  });
-
-  it('returns combined when configured', () => {
-    h.values['commitDetails.layout'] = 'combined';
-    expect(readCommitDetailsLayout()).toBe('combined');
-  });
-
-  it('falls back to tabs for an unknown value', () => {
-    h.values['commitDetails.layout'] = 'split';
-    expect(readCommitDetailsLayout()).toBe('tabs');
+  it('readBranchBadgeBarWidth maps the thickness to a width in px', () => {
+    expect(readEach('branchBadgeBarThickness', readBranchBadgeBarWidth, [undefined, 'medium', 'thick'])).toEqual([4, 6, 8]);
   });
 });
 
 describe('readAvatarMode', () => {
-  beforeEach(() => { h.values = {}; h.scopes = {}; });
-
   it('defaults to online when unset', () => {
     expect(readAvatarMode()).toBe('online');
   });
@@ -238,8 +107,6 @@ describe('readAvatarMode', () => {
 });
 
 describe('readDateFormat', () => {
-  beforeEach(() => { h.values = {}; });
-
   it('defaults to absolute + default format with empty pattern and locale', () => {
     expect(readDateFormat()).toEqual({ type: 'absolute', format: 'default', pattern: '', locale: '' });
   });
@@ -266,49 +133,7 @@ describe('readDateFormat', () => {
   });
 });
 
-describe('readAutoRefresh / readGraphSortOrder / readBranchBadgeBarWidth', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it('auto-refresh defaults on and follows the setting', () => {
-    expect(readAutoRefresh()).toBe(true);
-    h.values.autoRefresh = false;
-    expect(readAutoRefresh()).toBe(false);
-  });
-
-  it('sort order accepts known values and falls back to topological', () => {
-    expect(readGraphSortOrder()).toBe('topological');
-    h.values.graphSortOrder = 'date';
-    expect(readGraphSortOrder()).toBe('date');
-    h.values.graphSortOrder = 'author-date';
-    expect(readGraphSortOrder()).toBe('author-date');
-    h.values.graphSortOrder = 'bogus';
-    expect(readGraphSortOrder()).toBe('topological');
-  });
-
-  it('maps badge bar thickness to a width in px', () => {
-    expect(readBranchBadgeBarWidth()).toBe(4);
-    h.values.branchBadgeBarThickness = 'medium';
-    expect(readBranchBadgeBarWidth()).toBe(6);
-    h.values.branchBadgeBarThickness = 'thick';
-    expect(readBranchBadgeBarWidth()).toBe(8);
-  });
-});
-
-describe('readEditorTabSize', () => {
-  beforeEach(() => { h.values = {}; });
-
-  it("reads VS Code's tab size, and 4 for an unset or unusable one", () => {
-    expect(readEditorTabSize()).toBe(4);
-    h.values.tabSize = 2;
-    expect(readEditorTabSize()).toBe(2);
-    h.values.tabSize = 0;
-    expect(readEditorTabSize()).toBe(4);
-  });
-});
-
 describe('readModalDefaults', () => {
-  beforeEach(() => { h.values = {}; });
-
   it('falls back for a value the setting does not allow, as the webview does', () => {
     h.values = { 'defaults.reset.mode': 'nuke', 'defaults.pull.rebase': 'yes', 'defaults.push.force': 'force' };
     const out = readModalDefaults();

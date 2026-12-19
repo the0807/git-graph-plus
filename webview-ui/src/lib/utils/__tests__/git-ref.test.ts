@@ -17,11 +17,8 @@ describe('isCommitHash', () => {
 });
 
 describe('shortenRef', () => {
-  it('abbreviates a full 40-char hash to 7 chars', () => {
-    const full = '0123456789abcdef0123456789abcdef01234567';
-    expect(shortenRef(full)).toBe('0123456');
-  });
-  it('abbreviates a full SHA-256 hash too', () => {
+  it('abbreviates a full SHA-1 or SHA-256 hash to 7 chars', () => {
+    expect(shortenRef('0123456789abcdef0123456789abcdef01234567')).toBe('0123456');
     expect(shortenRef('0123456789abcdef'.repeat(4))).toBe('0123456');
   });
   it('leaves branch names and short refs untouched', () => {
@@ -31,70 +28,24 @@ describe('shortenRef', () => {
 });
 
 describe('validateGitRefName', () => {
-  it('accepts normal branch names', () => {
-    expect(validateGitRefName('main')).toBeNull();
-    expect(validateGitRefName('feature/login')).toBeNull();
-    expect(validateGitRefName('release-2024.01')).toBeNull();
-    expect(validateGitRefName('user/jane/wip')).toBeNull();
+  it('accepts normal branch names, with dots and slashes', () => {
+    for (const name of ['main', 'feature/login', 'release-2024.01', 'user/jane/wip', 'v1.2.3', 'feature/v1.0.0']) {
+      expect(validateGitRefName(name), name).toBeNull();
+    }
   });
 
-  it('rejects empty input', () => {
-    expect(validateGitRefName('')).toBe('gitRef.empty');
-  });
-
-  it('rejects exactly "@"', () => {
-    expect(validateGitRefName('@')).toBe('gitRef.atOnly');
-  });
-
-  it('rejects whitespace and control characters', () => {
-    expect(validateGitRefName('foo bar')).toBe('gitRef.whitespaceOrControl');
-    expect(validateGitRefName('foo\tbar')).toBe('gitRef.whitespaceOrControl');
-    expect(validateGitRefName('foo\nbar')).toBe('gitRef.whitespaceOrControl');
-    expect(validateGitRefName('foo\x00bar')).toBe('gitRef.whitespaceOrControl');
-    expect(validateGitRefName('foo\x7fbar')).toBe('gitRef.whitespaceOrControl');
-  });
-
-  it('rejects forbidden characters ^ ~ : ? * [ \\', () => {
-    expect(validateGitRefName('foo^bar')).toBe('gitRef.forbiddenChars');
-    expect(validateGitRefName('foo~bar')).toBe('gitRef.forbiddenChars');
-    expect(validateGitRefName('foo:bar')).toBe('gitRef.forbiddenChars');
-    expect(validateGitRefName('foo?bar')).toBe('gitRef.forbiddenChars');
-    expect(validateGitRefName('foo*bar')).toBe('gitRef.forbiddenChars');
-    expect(validateGitRefName('foo[bar')).toBe('gitRef.forbiddenChars');
-    expect(validateGitRefName('foo\\bar')).toBe('gitRef.forbiddenChars');
-  });
-
-  it('rejects the .. and @{ sequences', () => {
-    expect(validateGitRefName('foo..bar')).toBe('gitRef.forbiddenSequence');
-    expect(validateGitRefName('foo@{bar')).toBe('gitRef.forbiddenSequence');
-  });
-
-  it('rejects leading - . /', () => {
-    expect(validateGitRefName('-foo')).toBe('gitRef.badStart');
-    expect(validateGitRefName('.foo')).toBe('gitRef.badStart');
-    expect(validateGitRefName('/foo')).toBe('gitRef.badStart');
-  });
-
-  it('rejects trailing . / .lock', () => {
-    expect(validateGitRefName('foo.')).toBe('gitRef.badEnd');
-    expect(validateGitRefName('foo/')).toBe('gitRef.badEnd');
-    expect(validateGitRefName('foo.lock')).toBe('gitRef.badEnd');
-  });
-
-  it('rejects empty components (consecutive slashes)', () => {
-    expect(validateGitRefName('foo//bar')).toBe('gitRef.badEnd');
-  });
-
-  it('rejects component starting with .', () => {
-    expect(validateGitRefName('foo/.bar')).toBe('gitRef.badStart');
-  });
-
-  it('rejects component ending with .lock', () => {
-    expect(validateGitRefName('foo.lock/bar')).toBe('gitRef.badEnd');
-  });
-
-  it('accepts dots inside a component', () => {
-    expect(validateGitRefName('v1.2.3')).toBeNull();
-    expect(validateGitRefName('feature/v1.0.0')).toBeNull();
+  it('refuses what git refuses, saying why', () => {
+    const refused = {
+      'gitRef.empty': [''],
+      'gitRef.atOnly': ['@'],
+      'gitRef.whitespaceOrControl': ['foo bar', 'foo\tbar', 'foo\nbar', 'foo\x00bar', 'foo\x7fbar'],
+      'gitRef.forbiddenChars': ['foo^bar', 'foo~bar', 'foo:bar', 'foo?bar', 'foo*bar', 'foo[bar', 'foo\\bar'],
+      'gitRef.forbiddenSequence': ['foo..bar', 'foo@{bar'],
+      'gitRef.badStart': ['-foo', '.foo', '/foo', 'foo/.bar'],
+      'gitRef.badEnd': ['foo.', 'foo/', 'foo.lock', 'foo//bar', 'foo.lock/bar'],
+    };
+    for (const [reason, names] of Object.entries(refused)) {
+      for (const name of names) expect(validateGitRefName(name), JSON.stringify(name)).toBe(reason);
+    }
   });
 });

@@ -48,14 +48,4 @@ describe('PushTagModal', () => {
     const { container } = render(PushTagModal, baseProps);
     expect(container.querySelector('.modal-context-card')?.textContent).toContain('v1.0.0');
   });
-
-  it('cancel fires onClose, not onPush', async () => {
-    const onClose = vi.fn();
-    const onPush = vi.fn();
-    const { container } = render(PushTagModal, { ...baseProps, onClose, onPush });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onPush).not.toHaveBeenCalled();
-  });
 });

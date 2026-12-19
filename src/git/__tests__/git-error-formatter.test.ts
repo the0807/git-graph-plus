@@ -199,25 +199,29 @@ describe('formatGitError', () => {
 });
 
 describe('isAuthFailure', () => {
-  it.each([
-    'fatal: Authentication failed for \'https://github.com/x/y.git/\'',
-    'fatal: could not read Username for \'https://github.com\': terminal prompts disabled',
-    'git@github.com: Permission denied (publickey).',
-    'Host key verification failed.',
-    'fatal: Could not read from remote repository.',
-    'remote: Invalid username or password.',
-    'remote: HTTP Basic: Access denied',
-    'fatal: Authentication required',
-  ])('flags credential/auth failures: %s', (stderr) => {
-    expect(isAuthFailure(stderr)).toBe(true);
+  it('flags credential/auth failures', () => {
+    for (const stderr of [
+      'fatal: Authentication failed for \'https://github.com/x/y.git/\'',
+      'fatal: could not read Username for \'https://github.com\': terminal prompts disabled',
+      'git@github.com: Permission denied (publickey).',
+      'Host key verification failed.',
+      'fatal: Could not read from remote repository.',
+      'remote: Invalid username or password.',
+      'remote: HTTP Basic: Access denied',
+      'fatal: Authentication required',
+    ]) {
+      expect(isAuthFailure(stderr), stderr).toBe(true);
+    }
   });
 
-  it.each([
-    'fatal: not a git repository',
-    'error: failed to push some refs',
-    'CONFLICT (content): Merge conflict in a.txt',
-  ])('does not flag unrelated errors: %s', (stderr) => {
-    expect(isAuthFailure(stderr)).toBe(false);
+  it('does not flag unrelated errors', () => {
+    for (const stderr of [
+      'fatal: not a git repository',
+      'error: failed to push some refs',
+      'CONFLICT (content): Merge conflict in a.txt',
+    ]) {
+      expect(isAuthFailure(stderr), stderr).toBe(false);
+    }
   });
 });
 

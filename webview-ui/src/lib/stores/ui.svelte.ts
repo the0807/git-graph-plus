@@ -200,10 +200,6 @@ class UiStore {
     this.compareRef2 = null;
   }
 
-  setViewMode(mode: 'graph' | 'log' | 'stats') {
-    this.viewMode = mode;
-  }
-
   setError(message: string | null) {
     // Clear existing timer
     if (this.errorTimer) {

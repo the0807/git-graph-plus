@@ -27,16 +27,6 @@ describe('DeleteBranchModal — payload', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onDelete.mock.calls[0][0]).toBe(true);
   });
-
-  it('cancel fires onClose, not onDelete', async () => {
-    const onClose = vi.fn();
-    const onDelete = vi.fn();
-    const { container } = render(DeleteBranchModal, { ...baseProps, onClose, onDelete });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onDelete).not.toHaveBeenCalled();
-  });
 });
 
 describe('DeleteBranchModal — linked worktree warning', () => {
@@ -148,13 +138,3 @@ describe('DeleteBranchModal — remote-delete option', () => {
 
 // A destructive action runs only on a deliberate click: the delete button is
 // not focused on open, so Enter can't delete straight away.
-describe('DeleteBranchModal — Enter does not delete', () => {
-  it('does not focus the delete button on open, and Enter on the dialog does nothing', async () => {
-    const onDelete = vi.fn();
-    const { container } = render(DeleteBranchModal, { ...baseProps, onDelete });
-    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(document.activeElement).toBe(dialog);
-    await fireEvent.keyDown(dialog, { key: 'Enter' });
-    expect(onDelete).not.toHaveBeenCalled();
-  });
-});

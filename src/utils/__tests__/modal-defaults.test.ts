@@ -25,12 +25,8 @@ describe('DEFAULT_MODAL_DEFAULTS', () => {
   const flat = Object.entries(DEFAULT_MODAL_DEFAULTS).flatMap(([section, fields]) =>
     Object.entries(fields as Record<string, unknown>).map(([k, v]) => [`${section}.${k}`, v] as const));
 
-  it('covers exactly the gitGraphPlus.defaults.* settings', () => {
-    expect(flat.map(([k]) => k).sort()).toEqual([...declared.keys()].sort());
-  });
-
-  it.each(flat)('%s matches the default declared in package.json', (key, value) => {
-    expect(value).toEqual(declared.get(key));
+  it('matches the gitGraphPlus.defaults.* settings package.json declares, and their defaults', () => {
+    expect(Object.fromEntries(flat)).toEqual(Object.fromEntries(declared));
   });
 });
 

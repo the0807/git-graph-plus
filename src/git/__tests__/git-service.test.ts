@@ -17,20 +17,12 @@ describe('GitService', () => {
   });
 
   describe('stash index validation', () => {
-    it('stashApply rejects negative index', async () => {
-      await expect(service.stashApply(-1)).rejects.toThrow('Invalid stash index');
-    });
-
-    it('stashPop rejects negative index', async () => {
-      await expect(service.stashPop(-1)).rejects.toThrow('Invalid stash index');
-    });
-
-    it('stashDrop rejects negative index', async () => {
-      await expect(service.stashDrop(-1)).rejects.toThrow('Invalid stash index');
-    });
-
-    it('stashApply rejects non-integer', async () => {
-      await expect(service.stashApply(1.5)).rejects.toThrow('Invalid stash index');
+    it('rejects a negative or fractional index', async () => {
+      for (const index of [-1, 1.5]) {
+        await expect(service.stashApply(index)).rejects.toThrow('Invalid stash index');
+        await expect(service.stashPop(index)).rejects.toThrow('Invalid stash index');
+        await expect(service.stashDrop(index)).rejects.toThrow('Invalid stash index');
+      }
     });
 
     it('stashApply accepts valid index', async () => {
@@ -139,104 +131,62 @@ describe('GitService', () => {
   });
 
   describe('ref safety validation', () => {
-    it('checkout rejects ref starting with -', async () => {
-      await expect(service.checkout('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('merge rejects ref starting with --', async () => {
-      await expect(service.merge('--hack')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('rebase rejects ref starting with -', async () => {
-      await expect(service.rebase('-upload-pack=attacker')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('cherryPick rejects hash starting with -', async () => {
-      await expect(service.cherryPick('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('revert rejects hash starting with -', async () => {
-      await expect(service.revert('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('commitFixup rejects hash starting with -', async () => {
-      await expect(service.commitFixup('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('commitSquash rejects hash starting with -', async () => {
-      await expect(service.commitSquash('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('commitAmendFixup rejects hash starting with -', async () => {
-      await expect(service.commitAmendFixup('-foo', 'msg')).rejects.toThrow("must not start with '-'");
+    it('refuses a ref, remote, path or URL starting with -, which git would take as an option', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      const attempts: Record<string, () => Promise<unknown>> = {
+        checkout: () => service.checkout('-foo'),
+        merge: () => service.merge('--hack'),
+        rebase: () => service.rebase('-upload-pack=attacker'),
+        cherryPick: () => service.cherryPick('-foo'),
+        revert: () => service.revert('-foo'),
+        commitFixup: () => service.commitFixup('-foo'),
+        commitSquash: () => service.commitSquash('-foo'),
+        commitAmendFixup: () => service.commitAmendFixup('-foo', 'msg'),
+        reset: () => service.reset('-foo', 'hard'),
+        interactiveRebase: () => service.interactiveRebase('--hack', []),
+        'fetch remote': () => service.fetch('--upload-pack=x'),
+        'pull remote': () => service.pull('-o', 'main'),
+        'pull branch': () => service.pull('origin', '--rebase=x'),
+        'push remote': () => service.push('--receive-pack=x', 'main'),
+        'push branch': () => service.push('origin', '-f'),
+        'worktreeAdd path': () => service.worktreeAdd('--lock', 'main'),
+        'worktreeAdd branch': () => service.worktreeAdd('/tmp/wt', '-foo'),
+        'worktreeAdd newBranch': () => service.worktreeAdd('/tmp/wt', undefined, '-foo'),
+        worktreeRemove: () => service.worktreeRemove('-f'),
+        'log branches': () => service.log({ branches: ['-foo'] }),
+        diffCommits: () => service.diffCommits('-foo', 'HEAD'),
+        'addRemote url': () => service.addRemote('origin', '--upload-pack=attacker'),
+        'setRemoteUrl name': () => service.setRemoteUrl('-x', 'https://example.com/r.git'),
+        'setRemoteUrl url': () => service.setRemoteUrl('origin', '--upload-pack=attacker'),
+        'setUpstream remote': () => service.setUpstream('main', '-foo', 'main'),
+        bisectStart: () => service.bisectStart('-foo'),
+        bisectGood: () => service.bisectGood('-foo'),
+        deleteRemoteBranch: () => service.deleteRemoteBranch('-foo'),
+        'pushTag remote': () => service.pushTag('v1.0', '-foo'),
+      };
+      for (const [name, attempt] of Object.entries(attempts)) {
+        await expect(attempt(), name).rejects.toThrow("must not start with '-'");
+      }
+      expect(calls).toEqual([]);
     });
 
     it('commitAmendFixup rejects an empty message', async () => {
       await expect(service.commitAmendFixup('abc1234', '  \n ')).rejects.toThrow('must not be empty');
     });
 
-    it('reset rejects ref starting with -', async () => {
-      await expect(service.reset('-foo', 'hard')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('interactiveRebase rejects base starting with -', async () => {
-      await expect(service.interactiveRebase('-foo', [])).rejects.toThrow("must not start with '-'");
-    });
-
-    it('interactiveRebase rejects base of --hack', async () => {
-      await expect(service.interactiveRebase('--hack', [])).rejects.toThrow("must not start with '-'");
-    });
-
-    it('fetch, pull and push reject a remote or branch starting with -', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await expect(service.fetch('--upload-pack=x')).rejects.toThrow("must not start with '-'");
-      await expect(service.pull('-o', 'main')).rejects.toThrow("must not start with '-'");
-      await expect(service.pull('origin', '--rebase=x')).rejects.toThrow("must not start with '-'");
-      await expect(service.push('--receive-pack=x', 'main')).rejects.toThrow("must not start with '-'");
-      await expect(service.push('origin', '-f')).rejects.toThrow("must not start with '-'");
-      expect(calls).toEqual([]);
-    });
-
-    it('worktreeAdd and worktreeRemove reject a path starting with -', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await expect(service.worktreeAdd('--lock', 'main')).rejects.toThrow("must not start with '-'");
-      await expect(service.worktreeRemove('-f')).rejects.toThrow("must not start with '-'");
-      expect(calls).toEqual([]);
-    });
-
     it('checkout rejects empty ref', async () => {
       await expect(service.checkout('')).rejects.toThrow('Invalid ref');
     });
 
-    it('checkout accepts normal branch name', async () => {
-      mockExec(service, async () => '');
-      await expect(service.checkout('main')).resolves.toBeUndefined();
-    });
-
-    it('checkout passes --merge when merge option set', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.checkout('main', { merge: true });
-      expect(calls[0]).toContain('--merge');
-      expect(calls[0]).toContain('main');
-    });
-
-    it('checkout passes --force when force option set', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.checkout('main', { force: true });
-      expect(calls[0]).toContain('--force');
-      expect(calls[0]).not.toContain('--merge');
-    });
-
-    it('checkout uses plain form by default', async () => {
+    it('checkout passes --merge or --force only when asked to', async () => {
       const calls: string[][] = [];
       mockExec(service, async (args) => { calls.push(args); return ''; });
       await service.checkout('main');
-      expect(calls[0]).not.toContain('--force');
-      expect(calls[0]).not.toContain('--merge');
+      await service.checkout('main', { merge: true });
+      await service.checkout('main', { force: true });
+      expect(calls.map(args => args.filter(a => a === '--merge' || a === '--force' || a === 'main')))
+        .toEqual([['main'], ['--merge', 'main'], ['--force', 'main']]);
     });
 
     it('interactiveRebase accepts normal base', async () => {
@@ -247,60 +197,24 @@ describe('GitService', () => {
         .rejects.toThrow('Invalid rebase action');
     });
 
-    it('log rejects options.branches starting with -', async () => {
-      await expect(service.log({ branches: ['-foo'] })).rejects.toThrow("must not start with '-'");
+    it('refuses a file path outside the repo, or an empty one', async () => {
+      const readers: Record<string, (path: string) => Promise<unknown>> = {
+        getImageBase64: path => service.getImageBase64('main', path),
+        fileExistsAtRef: path => service.fileExistsAtRef('HEAD', path),
+        stageFile: path => service.stageFile(path),
+      };
+      for (const [name, read] of Object.entries(readers)) {
+        for (const path of ['/etc/passwd', 'C:\\secret.png', '../outside', 'src/../../../etc']) {
+          await expect(read(path), `${name} ${path}`).rejects.toThrow('Unsafe path');
+        }
+        await expect(read(''), `${name}, empty`).rejects.toThrow('Invalid path');
+      }
     });
 
-    it('diffCommits rejects ref1 starting with -', async () => {
-      await expect(service.diffCommits('-foo', 'HEAD')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('addRemote rejects url starting with -', async () => {
-      await expect(service.addRemote('origin', '--upload-pack=attacker')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('setUpstream rejects remote starting with -', async () => {
-      await expect(service.setUpstream('main', '-foo', 'main')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('worktreeAdd rejects branch starting with -', async () => {
-      await expect(service.worktreeAdd('/tmp/wt', '-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('worktreeAdd rejects newBranch starting with -', async () => {
-      await expect(service.worktreeAdd('/tmp/wt', undefined, '-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('bisectStart rejects bad starting with -', async () => {
-      await expect(service.bisectStart('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('bisectGood rejects ref starting with -', async () => {
-      await expect(service.bisectGood('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('deleteRemoteBranch rejects name starting with -', async () => {
-      await expect(service.deleteRemoteBranch('-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('pushTag rejects remote starting with -', async () => {
-      await expect(service.pushTag('v1.0', '-foo')).rejects.toThrow("must not start with '-'");
-    });
-
-    it('getImageBase64 rejects absolute filePath', async () => {
-      await expect(service.getImageBase64('main', '/etc/passwd')).rejects.toThrow('Unsafe path');
-    });
-
-    it('getImageBase64 rejects parent traversal in filePath', async () => {
-      await expect(service.getImageBase64('main', '../secret')).rejects.toThrow('Unsafe path');
-    });
-
-    it('getImageBase64 rejects a Windows absolute filePath', async () => {
-      await expect(service.getImageBase64('main', 'C:\\secret.png')).rejects.toThrow('Unsafe path');
-    });
-
-    it('getImageBase64 rejects empty filePath', async () => {
-      await expect(service.getImageBase64('main', '')).rejects.toThrow('Invalid path');
+    it('accepts a normal relative path, dots in its name included', async () => {
+      mockExec(service, async () => '');
+      await expect(service.fileExistsAtRef('HEAD', 'src/app.ts')).resolves.toBe(true);
+      await expect(service.fileExistsAtRef('HEAD', 'src/file.name.ts')).resolves.toBe(true);
     });
   });
 
@@ -1276,14 +1190,6 @@ describe('GitService', () => {
       await service.stageFile('-A');
       expect(calls[0]).toEqual(['add', '--', ':(literal)-A']);
     });
-
-    it('rejects absolute path', async () => {
-      await expect(service.stageFile('/etc/passwd')).rejects.toThrow('Unsafe path');
-    });
-
-    it('rejects path with parent traversal', async () => {
-      await expect(service.stageFile('../outside')).rejects.toThrow('Unsafe path');
-    });
   });
 
   describe('setRemoteUrl', () => {
@@ -1295,101 +1201,35 @@ describe('GitService', () => {
     });
 
     it('rejects an unsafe url', async () => {
-      await expect(service.setRemoteUrl('origin', '--upload-pack=attacker')).rejects.toThrow("must not start with '-'");
       await expect(service.setRemoteUrl('origin', 'ext::sh -c id')).rejects.toThrow('Unsupported remote URL');
-    });
-
-    it('rejects a name starting with -', async () => {
-      await expect(service.setRemoteUrl('-x', 'https://example.com/r.git')).rejects.toThrow();
     });
   });
 
   describe('addRemote URL validation', () => {
-    it('accepts https URL', async () => {
+    it('accepts every URL form git accepts', async () => {
       const calls: string[][] = [];
       mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.addRemote('origin', 'https://github.com/foo/bar.git');
-      expect(calls[0]).toEqual(['remote', 'add', 'origin', 'https://github.com/foo/bar.git']);
+      const urls = [
+        'https://github.com/foo/bar.git', 'git@github.com:foo/bar.git', 'ssh://user@host/path/repo.git',
+        'file:///srv/git/repo.git', '/srv/git/repo.git', '../sibling-repo', 'C:\\repos\\repo.git', 'github-work:foo/bar.git',
+      ];
+      for (const url of urls) await service.addRemote('origin', url);
+      expect(calls).toEqual(urls.map(url => ['remote', 'add', 'origin', url]));
     });
 
-    it('accepts ssh shorthand', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.addRemote('origin', 'git@github.com:foo/bar.git');
-      expect(calls[0][3]).toBe('git@github.com:foo/bar.git');
-    });
-
-    it('accepts ssh://', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => { calls.push(args); return ''; });
-      await service.addRemote('origin', 'ssh://user@host/path/repo.git');
-      expect(calls[0][3]).toBe('ssh://user@host/path/repo.git');
-    });
-
-    it('rejects URL with newline (control char)', async () => {
-      await expect(service.addRemote('origin', 'https://x\nbad')).rejects.toThrow();
-    });
-
-    it('rejects the <transport>::<address> remote-helper syntax', async () => {
-      // `ext::` runs an arbitrary command when git talks to the remote.
-      await expect(service.addRemote('origin', 'ext::sh -c id')).rejects.toThrow('Unsupported remote URL transport');
-    });
-
-    it('rejects a scheme:// git would hand to a remote helper', async () => {
-      await expect(service.addRemote('origin', 'evil://host/repo')).rejects.toThrow('Unsupported remote URL scheme');
-    });
-
-    it('rejects empty URL', async () => {
-      await expect(service.addRemote('origin', '')).rejects.toThrow('Invalid remote URL');
-    });
-
-    it('rejects URL with control characters', async () => {
-      await expect(service.addRemote('origin', 'https://x.com/\x00evil'))
-        .rejects.toThrow('control characters');
-    });
-
-    it.each([
-      'file:///srv/git/repo.git',
-      '/srv/git/repo.git',
-      '../sibling-repo',
-      'C:\\repos\\repo.git',
-      'github-work:foo/bar.git',
-    ])('accepts a URL form git accepts: %s', async (url) => {
-      mockExec(service, async () => '');
-      await expect(service.addRemote('origin', url)).resolves.toBeUndefined();
-    });
-
-    it('rejects a blank URL', async () => {
-      await expect(service.addRemote('origin', '   ')).rejects.toThrow('Invalid remote URL');
-    });
-  });
-
-  describe('path safety validation', () => {
-    it('stageFile rejects empty filePath', async () => {
-      await expect(service.stageFile('')).rejects.toThrow('Invalid path');
-    });
-
-    it('assertSafePath rejects absolute paths', async () => {
-      await expect(service.fileExistsAtRef('HEAD', '/etc/passwd')).rejects.toThrow(/Unsafe path/);
-    });
-
-    it('assertSafePath rejects parent-traversal paths', async () => {
-      await expect(service.fileExistsAtRef('HEAD', '../../../etc/passwd')).rejects.toThrow(/Unsafe path/);
-      await expect(service.fileExistsAtRef('HEAD', 'src/../../../etc')).rejects.toThrow(/Unsafe path/);
-    });
-
-    it('assertSafePath rejects empty paths', async () => {
-      await expect(service.fileExistsAtRef('HEAD', '')).rejects.toThrow();
-    });
-
-    it('assertSafePath accepts normal relative paths', async () => {
-      mockExec(service, async () => '');
-      await expect(service.fileExistsAtRef('HEAD', 'src/app.ts')).resolves.toBe(true);
-    });
-
-    it('assertSafePath accepts paths with dots that are not traversal', async () => {
-      mockExec(service, async () => '');
-      await expect(service.fileExistsAtRef('HEAD', 'src/file.name.ts')).resolves.toBe(true);
+    it('rejects an empty URL, control characters, and what git hands to a remote helper', async () => {
+      const rejected: Record<string, string> = {
+        '': 'Invalid remote URL',
+        '   ': 'Invalid remote URL',
+        'https://x\nbad': 'control characters',
+        'https://x.com/\x00evil': 'control characters',
+        // `ext::` runs an arbitrary command when git talks to the remote.
+        'ext::sh -c id': 'Unsupported remote URL transport',
+        'evil://host/repo': 'Unsupported remote URL scheme',
+      };
+      for (const [url, error] of Object.entries(rejected)) {
+        await expect(service.addRemote('origin', url), JSON.stringify(url)).rejects.toThrow(error);
+      }
     });
   });
 
@@ -1548,19 +1388,10 @@ describe('GitService.stashRestoreFiles', () => {
     for (const batch of restores) expect(batch.join(' ').length).toBeLessThan(10_000);
   });
 
-  it('rejects a negative index', async () => {
+  it('rejects a bad index, no paths, or a path outside the repo', async () => {
     await expect(svc.stashRestoreFiles(-1, ['a.ts'])).rejects.toThrow('Invalid stash index');
-  });
-
-  it('rejects a non-integer index', async () => {
     await expect(svc.stashRestoreFiles(1.5, ['a.ts'])).rejects.toThrow('Invalid stash index');
-  });
-
-  it('rejects an empty paths array', async () => {
     await expect(svc.stashRestoreFiles(0, [])).rejects.toThrow('No paths');
-  });
-
-  it('rejects an unsafe path', async () => {
     await expect(svc.stashRestoreFiles(0, ['../escape'])).rejects.toThrow('Unsafe path');
   });
 });
@@ -1607,4 +1438,3 @@ describe('GitService.shortHash', () => {
     expect(calls).toBe(0);
   });
 });
-

@@ -375,60 +375,15 @@ describe('Reflog — elapsed column', () => {
 });
 
 describe('Reflog — relativeTime branches', () => {
-  function entryAt(date: Date) {
-    return entry({ date: date.toISOString() });
-  }
-  async function deliverAt(date: Date) {
-    await deliverReflog([entryAt(date)]);
-  }
-
-  it('formats minutes-old entries with the minute key', async () => {
+  it('shows how old each entry is, and an unreadable date as it is', async () => {
     const { container } = render(Reflog, { active: true });
-    await deliverAt(new Date(Date.now() - 5 * 60 * 1000));
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const day = 24 * 60;
+    await deliverReflog([ago(5), ago(3 * 60), ago(5 * day), ago(100 * day), ago(800 * day), 'not a real date', '']
+      .map((date, i) => entry({ date, selector: `HEAD@{${i}}` })));
     await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/5m/i);
-  });
-
-  it('formats hours-old entries with "hour" key', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverAt(new Date(Date.now() - 3 * 60 * 60 * 1000));
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/hour|h/i);
-  });
-
-  it('formats days-old entries with "day" key', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverAt(new Date(Date.now() - 5 * 24 * 60 * 60 * 1000));
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/day|d/i);
-  });
-
-  it('formats months-old entries with "month" key', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverAt(new Date(Date.now() - 100 * 24 * 60 * 60 * 1000));
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/month|mo/i);
-  });
-
-  it('formats years-old entries with "year" key', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverAt(new Date(Date.now() - 400 * 24 * 60 * 60 * 1000));
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent ?? '').toMatch(/year|y/i);
-  });
-
-  it('returns the raw date string when the date is invalid', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry({ date: 'not a real date' })]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent).toContain('not a real date');
-  });
-
-  it('returns empty string when date is empty', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry({ date: '' })]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    expect(container.querySelector('.reflog-row .col-date')?.textContent?.trim()).toBe('');
+    expect(Array.from(container.querySelectorAll('.reflog-row .col-date'), el => el.textContent?.trim()))
+      .toEqual(['5m ago', '3h ago', '5d ago', '3mo ago', '2y ago', 'not a real date', '']);
   });
 
   it('Escape with nothing open and empty query blurs the input', async () => {

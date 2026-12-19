@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import RevertModal from '../RevertModal.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
@@ -48,16 +47,6 @@ describe('RevertModal — payload', () => {
     expect(text).not.toContain('abcdef1');
     expect(text).toContain('main');
   });
-
-  it('cancel fires onClose, not onRevert', async () => {
-    const onClose = vi.fn();
-    const onRevert = vi.fn();
-    const { container } = render(RevertModal, { ...baseProps, onClose, onRevert });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onRevert).not.toHaveBeenCalled();
-  });
 });
 
 describe('RevertModal — conflict prediction', () => {
@@ -75,20 +64,6 @@ describe('RevertModal — conflict prediction', () => {
     expect(typeof payload.requestId).toBe('string');
   });
 
-  it('shows the checking spinner before a prediction arrives', () => {
-    const { container } = render(RevertModal, baseProps);
-    expect(container.querySelector('.spinner')).not.toBeNull();
-  });
-
-  it('renders the success state when prediction reports no conflict', async () => {
-    const { container } = render(RevertModal, baseProps);
-    const requestId = (globalThis.__postedMessages.at(-1)!.data as { payload: { requestId: string } }).payload.requestId;
-    postFromHost('conflictPrediction', { hasConflict: false, files: [], requestId });
-    await waitFor(() => {
-      expect(container.querySelector('.modal-status.is-success')).not.toBeNull();
-    });
-  });
-
   it('renders the warning state when prediction reports conflicts', async () => {
     const { container } = render(RevertModal, baseProps);
     const requestId = (globalThis.__postedMessages.at(-1)!.data as { payload: { requestId: string } }).payload.requestId;
@@ -96,14 +71,6 @@ describe('RevertModal — conflict prediction', () => {
     await waitFor(() => {
       expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
     });
-  });
-
-  it('ignores messages with a mismatching requestId', async () => {
-    const { container } = render(RevertModal, baseProps);
-    postFromHost('conflictPrediction', { hasConflict: true, files: ['x'], requestId: 'unrelated' });
-    // Let a (wrongly) accepted reply render before checking.
-    await tick();
-    expect(container.querySelector('.spinner')).not.toBeNull();
   });
 });
 

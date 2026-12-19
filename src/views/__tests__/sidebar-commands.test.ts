@@ -51,6 +51,7 @@ vi.mock('../../utils/stash-multi-diff', () => ({ openStashInMultiDiff: H.openSta
 
 import { registerSidebarCommands } from '../sidebar-commands';
 import { GitError } from '../../git/git-error';
+import type { ShowModalPayload } from '../../utils/message-bus';
 import { initL10n } from '../../utils/l10n';
 
 initL10n(path.resolve(__dirname, '../../..'));
@@ -139,49 +140,55 @@ describe('sidebar commands that open a modal', () => {
   const remoteBranch = { name: 'origin/feat/x', remote: 'origin' };
   const stash = { index: 1, message: 'WIP on main', hash: 'aaa' };
 
-  it.each([
-    ['gitGraphPlus.fetch', undefined, { modal: 'fetch' }],
-    ['gitGraphPlus.pull', undefined, { modal: 'pull' }],
-    ['gitGraphPlus.push', undefined, { modal: 'push' }],
-    ['gitGraphPlus.publishBranch', undefined, { modal: 'push' }],
-    ['gitGraphPlus.createBranch', undefined, { modal: 'createBranch' }],
-    ['gitGraphPlus.stashSave', undefined, { modal: 'stashSave' }],
-    ['gitGraphPlus.createTag', undefined, { modal: 'createTag' }],
-    ['gitGraphPlus.manageRemotes', undefined, { modal: 'manageRemotes' }],
-    ['gitGraphPlus.checkoutRemoteBranch', { branch: remoteBranch },
-      { modal: 'checkoutRemote', remoteName: 'origin/feat/x', localName: 'feat/x' }],
-    ['gitGraphPlus.mergeBranch', { branch: { name: 'dev' } }, { modal: 'mergeBranch', branchName: 'dev' }],
-    ['gitGraphPlus.mergeBranch', { tag: { name: 'v1' } }, { modal: 'mergeBranch', branchName: 'v1' }],
-    ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, { modal: 'pushTag', tagName: 'v1' }],
-    ['gitGraphPlus.pushAllTags', undefined, { modal: 'pushAllTags' }],
-    ['gitGraphPlus.showTagDetails', { tag: { name: 'v1' } }, { modal: 'tagDetails', tagName: 'v1' }],
-    ['gitGraphPlus.mergeBranch', { branch: remoteBranch }, { modal: 'mergeBranch', branchName: 'origin/feat/x' }],
-    ['gitGraphPlus.setUpstream', { branch: { name: 'dev', upstream: 'origin/dev' } },
-      { modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }],
-    ['gitGraphPlus.removeWorktree', { branch: { name: 'dev' }, worktree: { path: '/wt', branch: 'dev' } },
-      { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
-    ['gitGraphPlus.deleteBranch', { branch: { name: 'dev' } }, { modal: 'deleteBranch', branchName: 'dev' }],
-    ['gitGraphPlus.renameBranch', { branch: { name: 'dev' } }, { modal: 'renameBranch', branchName: 'dev' }],
-    ['gitGraphPlus.deleteTag', { tag: { name: 'v1' } }, { modal: 'deleteTag', tagName: 'v1' }],
-    ['gitGraphPlus.deleteRemoteTag', { tag: { name: 'v1' } }, { modal: 'deleteRemoteTag', tagName: 'v1' }],
-    ['gitGraphPlus.stashPop', { stash }, { modal: 'stashPop', index: 1, message: 'WIP on main' }],
-    ['gitGraphPlus.stashDrop', { stash }, { modal: 'stashDrop', index: 1, message: 'WIP on main' }],
-    ['gitGraphPlus.stashBranch', { stash }, { modal: 'stashBranch', index: 1, message: 'WIP on main' }],
-    ['gitGraphPlus.removeWorktree', { worktree: { path: '/wt', branch: 'dev' } },
-      { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
-  ])('%s opens its modal with the item\'s details', async (id, arg, payload) => {
-    await run(id, arg);
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', payload);
+  it("each opens its modal with the item's details", async () => {
+    const cases: Array<[string, unknown, ShowModalPayload]> = [
+      ['gitGraphPlus.fetch', undefined, { modal: 'fetch' }],
+      ['gitGraphPlus.pull', undefined, { modal: 'pull' }],
+      ['gitGraphPlus.push', undefined, { modal: 'push' }],
+      ['gitGraphPlus.publishBranch', undefined, { modal: 'push' }],
+      ['gitGraphPlus.createBranch', undefined, { modal: 'createBranch' }],
+      ['gitGraphPlus.stashSave', undefined, { modal: 'stashSave' }],
+      ['gitGraphPlus.createTag', undefined, { modal: 'createTag' }],
+      ['gitGraphPlus.manageRemotes', undefined, { modal: 'manageRemotes' }],
+      ['gitGraphPlus.checkoutRemoteBranch', { branch: remoteBranch },
+        { modal: 'checkoutRemote', remoteName: 'origin/feat/x', localName: 'feat/x' }],
+      ['gitGraphPlus.mergeBranch', { branch: { name: 'dev' } }, { modal: 'mergeBranch', branchName: 'dev' }],
+      ['gitGraphPlus.mergeBranch', { tag: { name: 'v1' } }, { modal: 'mergeBranch', branchName: 'v1' }],
+      ['gitGraphPlus.pushTag', { tag: { name: 'v1' } }, { modal: 'pushTag', tagName: 'v1' }],
+      ['gitGraphPlus.pushAllTags', undefined, { modal: 'pushAllTags' }],
+      ['gitGraphPlus.showTagDetails', { tag: { name: 'v1' } }, { modal: 'tagDetails', tagName: 'v1' }],
+      ['gitGraphPlus.mergeBranch', { branch: remoteBranch }, { modal: 'mergeBranch', branchName: 'origin/feat/x' }],
+      ['gitGraphPlus.setUpstream', { branch: { name: 'dev', upstream: 'origin/dev' } },
+        { modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }],
+      ['gitGraphPlus.removeWorktree', { branch: { name: 'dev' }, worktree: { path: '/wt', branch: 'dev' } },
+        { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
+      ['gitGraphPlus.deleteBranch', { branch: { name: 'dev' } }, { modal: 'deleteBranch', branchName: 'dev' }],
+      ['gitGraphPlus.renameBranch', { branch: { name: 'dev' } }, { modal: 'renameBranch', branchName: 'dev' }],
+      ['gitGraphPlus.deleteTag', { tag: { name: 'v1' } }, { modal: 'deleteTag', tagName: 'v1' }],
+      ['gitGraphPlus.deleteRemoteTag', { tag: { name: 'v1' } }, { modal: 'deleteRemoteTag', tagName: 'v1' }],
+      ['gitGraphPlus.stashPop', { stash }, { modal: 'stashPop', index: 1, message: 'WIP on main' }],
+      ['gitGraphPlus.stashDrop', { stash }, { modal: 'stashDrop', index: 1, message: 'WIP on main' }],
+      ['gitGraphPlus.stashBranch', { stash }, { modal: 'stashBranch', index: 1, message: 'WIP on main' }],
+      ['gitGraphPlus.removeWorktree', { worktree: { path: '/wt', branch: 'dev' } },
+        { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
+    ];
+    for (const [id, arg, payload] of cases) {
+      H.showModalWithPanel.mockClear();
+      await run(id, arg);
+      expect(H.showModalWithPanel.mock.calls, id).toEqual([[extensionUri, '/repo', payload]]);
+    }
   });
 
-  it.each([
-    'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch',
-    'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
-    'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
-    'gitGraphPlus.removeWorktree', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
-  ])('%s does nothing without a sidebar item (command palette)', async (id) => {
-    await run(id, undefined);
-    expect(H.showModalWithPanel).not.toHaveBeenCalled();
+  it('do nothing without a sidebar item (command palette)', async () => {
+    for (const id of [
+      'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch',
+      'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
+      'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
+      'gitGraphPlus.removeWorktree', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
+    ]) {
+      await run(id, undefined);
+      expect(H.showModalWithPanel, id).not.toHaveBeenCalled();
+    }
   });
 
   it('names an unlabeled stash by its ref in the pop and drop modals', async () => {
@@ -212,15 +219,13 @@ describe('sidebar commands that run git directly', () => {
     expect(postRefresh).toHaveBeenCalled();
   });
 
-  it.each([
-    ['gitGraphPlus.pruneWorktrees', undefined, () => expect(git.worktreePrune).toHaveBeenCalled(), 'Pruned stale worktrees'],
-  ])('%s runs git, refreshes the graph and confirms', async (id, arg, ran, message) => {
+  it('pruneWorktrees runs git, refreshes the graph and confirms', async () => {
     const postRefresh = vi.fn(async () => {});
     H.currentPanel = { postRefresh };
-    await run(id, arg);
+    await run('gitGraphPlus.pruneWorktrees');
     // The success message comes after the operation and both refreshes.
-    await vi.waitFor(() => expect(H.showInformationMessage).toHaveBeenCalledWith(message));
-    ran();
+    await vi.waitFor(() => expect(H.showInformationMessage).toHaveBeenCalledWith('Pruned stale worktrees'));
+    expect(git.worktreePrune).toHaveBeenCalled();
     expect(refreshSidebar).toHaveBeenCalled();
     expect(postRefresh).toHaveBeenCalled();
   });

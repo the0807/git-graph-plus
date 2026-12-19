@@ -25,16 +25,6 @@ describe('FastForwardModal', () => {
     expect(text).toContain('origin/main');
   });
 
-  it('cancel fires onClose, not onConfirm', async () => {
-    const onClose = vi.fn();
-    const onConfirm = vi.fn();
-    const { container } = render(FastForwardModal, { ...baseProps, onClose, onConfirm });
-    const buttons = container.querySelectorAll('button');
-    await fireEvent.click(buttons[buttons.length - 2]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onConfirm).not.toHaveBeenCalled();
-  });
-
   it('current branch: no "without checkout" checkbox, confirms with checkout', async () => {
     const onConfirm = vi.fn();
     const { container } = render(FastForwardModal, { ...baseProps, isCurrentBranch: true, onConfirm });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 
-import { modalStore } from '../modals.svelte';
+import { modalStore, type ModalKey } from '../modals.svelte';
 
 const posted = () => globalThis.__postedMessages.map(m => m.data);
 
@@ -44,48 +44,65 @@ describe('modalStore.open/close', () => {
 });
 
 describe('modalStore.anyOpen', () => {
-  // These four used to live as App.svelte locals, outside anyOpen, so ↑/↓
-  // moved the graph selection and Esc cleared it behind the open modal.
-  it.each([
-    ['stash drop', () => modalStore.openStashDrop(1, 'wip')],
-    ['delete remote tag', () => modalStore.openDeleteRemoteTag('v1')],
-    ['add worktree', () => modalStore.openAddWorktree('/tmp/wt', 'main')],
-    ['tag details', () => modalStore.openTagDetails('v1', 'note')],
-  ])('counts the %s modal as open, and closeAll closes it', (_name, open) => {
-    open();
-    expect(modalStore.anyOpen).toBe(true);
-    modalStore.closeAll();
+  // Every one has to count: a modal kept outside the store, or left out of
+  // anyOpen (amend once was), let ↑/↓ and Esc act on the graph behind it.
+  it('counts each modal as open until it is closed, by its own close or by closeAll', () => {
+    // A new modal without a row here doesn't compile.
+    const opens: Record<ModalKey, () => void> = {
+      stashDrop: () => modalStore.openStashDrop(1, 'wip'),
+      stashBranch: () => modalStore.openStashBranch(1, 'wip'),
+      stashApply: () => modalStore.openStashApply(0, 'm', false),
+      stashSave: () => modalStore.openStashSave(),
+      stashRestore: () => modalStore.openStashRestore(0, 'm', ['a']),
+      deleteBranch: () => modalStore.openDeleteBranch('b'),
+      deleteTag: () => modalStore.openDeleteTag('t'),
+      deleteRemoteTag: () => modalStore.openDeleteRemoteTag('v1'),
+      deleteRemoteBranch: () => modalStore.openDeleteRemoteBranch('origin', 'x'),
+      createBranch: () => modalStore.openCreateBranch('main'),
+      createTag: () => modalStore.openCreateTag('main'),
+      renameBranch: () => modalStore.openRenameBranch('x'),
+      checkoutRemote: () => modalStore.openCheckoutRemote('origin/x', 'x'),
+      checkoutCommit: () => modalStore.openCheckoutCommit('abc'),
+      addWorktree: () => modalStore.openAddWorktree('/tmp/wt', 'main'),
+      removeWorktree: () => modalStore.openRemoveWorktree('/p', 'x'),
+      worktreeBlocked: () => modalStore.openWorktreeBlocked('main', '/wt', '~/wt'),
+      tagDetails: () => modalStore.openTagDetails('v1', 'note'),
+      merge: () => modalStore.openMerge('a', 'b'),
+      rebase: () => modalStore.openRebase('abc'),
+      interactiveRebase: () => modalStore.openInteractiveRebase(null),
+      rebaseTarget: () => modalStore.openRebaseTarget(['main'], 'abc'),
+      reset: () => modalStore.openReset('abc'),
+      cherryPick: () => modalStore.openCherryPick(['abc']),
+      revert: () => modalStore.openRevert('abc'),
+      amend: () => modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false }),
+      autosquash: () => modalStore.openAutosquash({ hash: 'abc', subject: 's', message: 'm', mode: 'fixup' }),
+      squash: () => modalStore.openSquash([], false),
+      fastForward: () => modalStore.openFastForward('main', 'origin/main'),
+      abortConfirm: () => modalStore.openAbortConfirm('merge'),
+      addRemote: () => modalStore.openAddRemote(),
+      manageRemotes: () => modalStore.openManageRemotes(),
+      noRemotesError: () => modalStore.openNoRemotesError(),
+      setUpstream: () => modalStore.openSetUpstream('x'),
+      userDetails: () => modalStore.openUserDetails(),
+      fetch: () => modalStore.openFetch('origin'),
+      pull: () => modalStore.openPull(),
+      push: () => modalStore.openPush('origin'),
+      pushTag: () => modalStore.openPushTag('v1', 'origin'),
+      flowInit: () => modalStore.openFlowInit(),
+      flowStart: () => modalStore.openFlowStart('feature'),
+      flowFinish: () => modalStore.openFlowFinish('feature', 'feature/x'),
+    };
+    const modals = Object.entries(opens) as Array<[ModalKey, () => void]>;
     expect(modalStore.anyOpen).toBe(false);
-  });
-
-  it('returns false when nothing is open', () => {
-    expect(modalStore.anyOpen).toBe(false);
-  });
-
-  it('returns true when any modal is open', () => {
-    modalStore.openDeleteBranch('x');
-    expect(modalStore.anyOpen).toBe(true);
-  });
-
-  it.each([
-    ['interactive rebase', () => modalStore.openInteractiveRebase(null)],
-    ['rebase target', () => modalStore.openRebaseTarget(['main'], 'abc')],
-    ['reset', () => modalStore.openReset('abc')],
-    ['rebase', () => modalStore.openRebase('abc')],
-    ['cherry-pick', () => modalStore.openCherryPick(['abc'])],
-    ['revert', () => modalStore.openRevert('abc')],
-    ['autosquash', () => modalStore.openAutosquash({ hash: 'abc', subject: 's', message: 'm', mode: 'fixup' })],
-    ['squash', () => modalStore.openSquash([], false)],
-    ['checkout commit', () => modalStore.openCheckoutCommit('abc')],
-    ['fast-forward', () => modalStore.openFastForward('main', 'origin/main')],
-    ['worktree blocked', () => modalStore.openWorktreeBlocked('main', '/wt', '~/wt')],
-    ['abort confirm', () => modalStore.openAbortConfirm('merge')],
-    ['add remote', () => modalStore.openAddRemote()],
-    ['no remotes', () => modalStore.openNoRemotesError()],
-  ])('counts the %s modal as open (so ↑/↓ stands down), and closeAll closes it', (_name, open) => {
-    open();
-    expect(modalStore.anyOpen).toBe(true);
+    for (const [key, open] of modals) {
+      open();
+      expect(modalStore.anyOpen, key).toBe(true);
+      modalStore[`close${key[0].toUpperCase()}${key.slice(1)}` as `close${Capitalize<ModalKey>}`]();
+      expect(modalStore.anyOpen, key).toBe(false);
+    }
+    for (const [, open] of modals) open();
     modalStore.closeAll();
+    expect(modals.filter(([key]) => modalStore[key].show)).toEqual([]);
     expect(modalStore.anyOpen).toBe(false);
   });
 
@@ -100,27 +117,6 @@ describe('modalStore.anyOpen', () => {
     modalStore.openRebaseTarget(['feature'], 'base1');
     modalStore.closeRebaseTarget();
     expect(modalStore.rebaseAfterCheckout).toBe('base1');
-  });
-
-  it('returns true for each modal individually', () => {
-    // Spot-check several different modals to confirm the getter actually
-    // ORs across all the show flags it claims to.
-    const checks: Array<[() => void, () => void]> = [
-      // amend was historically omitted from anyOpen, so Esc on the Amend
-      // modal leaked through to the global handler and cleared the selection.
-      [() => modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false }), () => modalStore.closeAmend()],
-      [() => modalStore.openCreateBranch('main'), () => modalStore.closeCreateBranch()],
-      [() => modalStore.openMerge('a', 'b'), () => modalStore.closeMerge()],
-      [() => modalStore.openFetch('origin'), () => modalStore.closeFetch()],
-      [() => modalStore.openPush('origin'), () => modalStore.closePush()],
-      [() => modalStore.openFlowInit(), () => modalStore.closeFlowInit()],
-    ];
-    for (const [open, close] of checks) {
-      open();
-      expect(modalStore.anyOpen).toBe(true);
-      close();
-      expect(modalStore.anyOpen).toBe(false);
-    }
   });
 });
 
@@ -211,54 +207,5 @@ describe('modalStore.runDrag', () => {
     expect(posted()).toEqual([]);
     expect(modalStore.dragAction).toEqual({ op: 'rebase', source: 'feat', target: 'main' });
     expect(modalStore.anyOpen).toBe(true);
-  });
-});
-
-describe('modalStore.closeAll', () => {
-  it('closes every open modal in one call (used on extension error)', () => {
-    modalStore.openCreateBranch('main');
-    modalStore.openMerge('x', 'y');
-    modalStore.openPush('origin');
-    modalStore.openFlowFinish('feature', 'feature/x');
-    expect(modalStore.anyOpen).toBe(true);
-
-    modalStore.closeAll();
-
-    expect(modalStore.anyOpen).toBe(false);
-    expect(modalStore.createBranch.show).toBe(false);
-    expect(modalStore.merge.show).toBe(false);
-    expect(modalStore.push.show).toBe(false);
-    expect(modalStore.flowFinish.show).toBe(false);
-  });
-
-  it('closeAll closes the modals it is given open, and anyOpen follows', () => {
-    // closeAll reaching every key is checked by the compiler (it calls each
-    // key's close method); this checks the closing and anyOpen at run time
-    // for a broad sample.
-    modalStore.openDeleteBranch('b');
-    modalStore.openDeleteTag('t');
-    modalStore.openCreateBranch('main');
-    modalStore.openCreateTag('main');
-    modalStore.openMerge('x', 'y');
-    modalStore.openCheckoutRemote('origin/x', 'x');
-    modalStore.openRenameBranch('x');
-    modalStore.openDeleteRemoteBranch('origin', 'x');
-    modalStore.openRemoveWorktree('/p', 'x');
-    modalStore.openStashApply(0, 'm', false);
-    modalStore.openStashSave();
-    modalStore.openStashRestore(0, 'm', ['a']);
-    modalStore.openAmend({ hash: 'h', message: 'm', isPushed: false });
-    modalStore.openSetUpstream('x');
-    modalStore.openFetch('origin');
-    modalStore.openPull();
-    modalStore.openPush('origin');
-    modalStore.openFlowInit();
-    modalStore.openFlowStart('feature');
-    modalStore.openFlowFinish('feature', 'feature/x');
-    modalStore.openPushTag('v1', 'origin');
-    expect(modalStore.anyOpen).toBe(true);
-
-    modalStore.closeAll();
-    expect(modalStore.anyOpen).toBe(false);
   });
 });

@@ -287,6 +287,17 @@ describe('AddWorktreeModal — opened on a ref', () => {
     expect(onAdd).toHaveBeenCalledWith('/wt/feat', 'main', 'feat');
   });
 
+  it('starts from HEAD in a repo without branches', async () => {
+    setBranches([]);
+    const onAdd = vi.fn();
+    const { container } = render(AddWorktreeModal, { defaultPath: '/wt', onClose: vi.fn(), onAdd });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.choice-card[data-value="new"]')!);
+    await fireEvent.input(container.querySelector<HTMLInputElement>('#wt-branch')!, { target: { value: 'feat' } });
+    await tick();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onAdd).toHaveBeenCalledWith('/wt/feat', 'HEAD', 'feat');
+  });
+
   it('keeps a commit start point instead of swapping it for the first branch', async () => {
     const hash = 'a'.repeat(40);
     const onAdd = vi.fn();

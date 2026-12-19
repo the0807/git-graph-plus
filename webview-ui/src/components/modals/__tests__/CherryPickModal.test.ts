@@ -27,39 +27,23 @@ describe('CherryPickModal', () => {
     expect(typeof predict!.payload!.requestId).toBe('string');
   });
 
-  it('shows the checking-conflicts spinner before a response arrives', () => {
-    const { container } = render(CherryPickModal, {
-      commits: ONE, branch: 'main',
-      onClose: vi.fn(), onCherryPick: vi.fn(),
-    });
-    expect(container.querySelector('.spinner')).not.toBeNull();
-  });
-
   it('updates the banner when a matching conflictPrediction response arrives', async () => {
     const { container } = render(CherryPickModal, {
       commits: ONE, branch: 'main',
       onClose: vi.fn(), onCherryPick: vi.fn(),
     });
+    // Checking until its own answer arrives: another request's changes nothing.
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['x'], requestId: 'stale-id' });
+    await tick();
+    expect(container.querySelector('.spinner')).not.toBeNull();
+
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>;
     const requestId = posted.find(p => p.type === 'predictCherryPickConflicts')!.payload!.requestId;
-
     postFromHost('conflictPrediction', { hasConflict: true, files: ['a.ts', 'b.ts'], requestId });
     await tick();
 
     expect(container.querySelector('.spinner')).toBeNull();
     expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
-  });
-
-  it('ignores responses with a non-matching requestId (stale from prior mount)', async () => {
-    const { container } = render(CherryPickModal, {
-      commits: ONE, branch: 'main',
-      onClose: vi.fn(), onCherryPick: vi.fn(),
-    });
-
-    postFromHost('conflictPrediction', { hasConflict: true, files: ['x'], requestId: 'stale-id' });
-    await tick();
-    // Spinner should still be visible because the response was rejected.
-    expect(container.querySelector('.spinner')).not.toBeNull();
   });
 
   it('keeps checking past 5s, then says it could not check (never "no conflict")', async () => {
@@ -104,6 +88,7 @@ describe('CherryPickModal', () => {
     });
     const checkbox = container.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]')!;
     await fireEvent.click(checkbox); // noCommit = true
+    expect(container.querySelectorAll('.modal-checkbox input[type="checkbox"]')).toHaveLength(1);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onCherryPick).toHaveBeenCalledWith({ noCommit: true, pushAfter: false });
   });
@@ -120,17 +105,6 @@ describe('CherryPickModal', () => {
     await fireEvent.click(boxes[1]!); // pushAfter
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onCherryPick).toHaveBeenCalledWith({ noCommit: false, pushAfter: true });
-  });
-
-  it('hides the pushAfter checkbox when noCommit is checked', async () => {
-    const { container } = render(CherryPickModal, {
-      commits: ONE, branch: 'main',
-      onClose: vi.fn(), onCherryPick: vi.fn(),
-    });
-    const noCommit = container.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]')!;
-    await fireEvent.click(noCommit);
-    await tick();
-    expect(container.querySelectorAll('.modal-checkbox input[type="checkbox"]')).toHaveLength(1);
   });
 
   it('initializes pushAfter checkbox from defaultsStore', () => {

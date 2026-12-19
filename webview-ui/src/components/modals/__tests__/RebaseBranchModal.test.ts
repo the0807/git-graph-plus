@@ -19,14 +19,6 @@ describe('RebaseBranchModal', () => {
     expect(predict!.payload!.mode).toBe('rebase');
   });
 
-  it('shows spinner before conflict response arrives', () => {
-    const { container } = render(RebaseBranchModal, {
-      branch: 'topic', onto: 'main',
-      onClose: vi.fn(), onRebase: vi.fn(),
-    });
-    expect(container.querySelector('.spinner')).not.toBeNull();
-  });
-
   it('switches to success class when prediction reports no conflict', async () => {
     const { container } = render(RebaseBranchModal, {
       branch: 'topic', onto: 'main',

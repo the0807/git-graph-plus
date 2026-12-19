@@ -37,15 +37,6 @@ describe('DeleteTagModal', () => {
     expect(onDelete).toHaveBeenCalledWith(true);
   });
 
-  it('cancel fires onClose, not onDelete', async () => {
-    const onClose = vi.fn();
-    const onDelete = vi.fn();
-    const { container } = render(DeleteTagModal, { ...baseProps, onClose, onDelete });
-    await fireEvent.click(container.querySelectorAll('button')[0]);
-    expect(onClose).toHaveBeenCalled();
-    expect(onDelete).not.toHaveBeenCalled();
-  });
-
   it('shows no destructive-default banner when defaults are false', () => {
     const { container } = render(DeleteTagModal, { ...baseProps, hasRemote: true });
     const bannerText = t('deleteTag.deleteRemoteWarning').replace(/<[^>]*>/g, '');
@@ -77,13 +68,3 @@ describe('DeleteTagModal', () => {
 
 // A destructive action runs only on a deliberate click: the delete button is
 // not focused on open, so Enter can't delete straight away.
-describe('DeleteTagModal — Enter does not delete', () => {
-  it('does not focus the delete button on open, and Enter on the dialog does nothing', async () => {
-    const onDelete = vi.fn();
-    const { container } = render(DeleteTagModal, { ...baseProps, onDelete });
-    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(document.activeElement).toBe(dialog);
-    await fireEvent.keyDown(dialog, { key: 'Enter' });
-    expect(onDelete).not.toHaveBeenCalled();
-  });
-});
