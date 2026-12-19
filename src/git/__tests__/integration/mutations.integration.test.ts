@@ -215,6 +215,13 @@ describe('GitService integration — state mutations', () => {
       expect(names).toContain('v1.0');
     });
 
+    it('createTag (lightweight) stays lightweight under tag.gpgSign', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['config', 'tag.gpgSign', 'true']);
+      await svc.createTag('v1.0');
+      expect((await svc.tags()).find(t => t.name === 'v1.0')?.isAnnotated).toBe(false);
+    });
+
     it('createTag (annotated) with message', async () => {
       commit(repo.path, 'init');
       await svc.createTag('v1.1', undefined, 'first release');

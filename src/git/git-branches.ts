@@ -154,7 +154,9 @@ export class GitBranches {
     if (message) {
       args.push('-a', name, '-m', message);
     } else {
-      args.push(name);
+      // --no-sign: tag.gpgSign would turn this into a signed, annotated tag,
+      // which needs a message and fails without one.
+      args.push('--no-sign', name);
     }
     if (ref) {
       args.push(ref);
