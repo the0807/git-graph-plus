@@ -82,8 +82,10 @@ export class GitOperation {
     }
     const state = await this.state();
     switch (state.type) {
-      case 'merge': await this.git.exec(['commit', '--no-edit']); break;
-      case 'squash': await this.git.exec(['commit', '--no-edit']); break;
+      case 'merge': await this.git.exec(['merge', '--continue']); break;
+      // Not --no-edit: that skips the comment cleanup, and git's `# Conflicts:`
+      // list would stay in the message. The editor is a no-op (gitEnv).
+      case 'squash': await this.git.exec(['commit']); break;
       case 'rebase': await this.git.exec(['rebase', '--continue']); break;
       case 'am': await this.git.exec(['am', '--continue']); break;
       case 'cherry-pick': await this.git.exec(['cherry-pick', '--continue']); break;

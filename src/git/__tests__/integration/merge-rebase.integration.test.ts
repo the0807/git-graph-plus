@@ -509,6 +509,24 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(parents.length).toBe(1);
     });
 
+    it.each(['merge', 'squash'] as const)("leaves git's conflict comments out of the %s commit's message", async (kind) => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'left']);
+      commit(repo.path, 'left', { 'a.txt': 'left\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'right', { 'a.txt': 'right\n' });
+
+      expect(() => runGit(repo.path, ['merge', ...(kind === 'squash' ? ['--squash'] : []), 'left'])).toThrow();
+      expect((await svc.getOperationState()).type).toBe(kind);
+      writeFileSync(join(repo.path, 'a.txt'), 'merged\n');
+      await svc.continueOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+      const message = runGit(repo.path, ['log', '-1', '--format=%B']);
+      expect(message).toContain(kind === 'squash' ? 'Squashed commit of the following' : "Merge branch 'left'");
+      expect(message).not.toContain('#');
+    });
+
     it('stages only the conflicted files, not unrelated untracked ones', async () => {
       commit(repo.path, 'init', { 'a.txt': 'base\n' });
       runGit(repo.path, ['checkout', '-b', 'left']);
