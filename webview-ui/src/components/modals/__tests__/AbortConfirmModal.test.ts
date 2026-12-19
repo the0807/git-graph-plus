@@ -23,8 +23,8 @@ describe('AbortConfirmModal', () => {
   });
 
   it('renders the operation name into the body', () => {
-    const { container } = render(AbortConfirmModal, { ...baseProps, operation: 'merge' });
-    expect(container.querySelector('.modal-desc')?.innerHTML).toContain('merge');
+    const { container } = render(AbortConfirmModal, { ...baseProps, operation: 'am' });
+    expect(container.querySelector('.modal-desc')?.textContent).toContain('git am');
   });
 });
 

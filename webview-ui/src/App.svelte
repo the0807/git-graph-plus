@@ -11,7 +11,8 @@
   import { commitStore } from './lib/stores/commits.svelte';
   import { branchStore } from './lib/stores/branches.svelte';
   import { uiStore, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
-  import { t, type I18nKey } from './lib/i18n/index.svelte';
+  import { t } from './lib/i18n/index.svelte';
+  import { conflictOpLabel } from './lib/conflict-op-label';
   import CommitGraph from './components/graph/CommitGraph.svelte';
   import BottomPanel from './components/layout/BottomPanel.svelte';
   import Toolbar from './components/layout/Toolbar.svelte';
@@ -55,20 +56,6 @@
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict
   // or an error) instead of assuming success on click.
-  const CONFLICT_OP_KEYS: Record<OperationType, I18nKey> = {
-    merge: 'conflict.op.merge',
-    rebase: 'conflict.op.rebase',
-    am: 'conflict.op.am',
-    revert: 'conflict.op.revert',
-    'cherry-pick': 'conflict.op.cherryPick',
-    squash: 'conflict.op.squash',
-  };
-
-  /** The localized name of a paused operation. */
-  function conflictOpLabel(operation: OperationType): string {
-    return t(CONFLICT_OP_KEYS[operation]);
-  }
-
   let pendingOp = $state<{ kind: 'continue' | 'abort'; operation: OperationType } | null>(null);
 
   function runOperation(kind: 'continue' | 'abort', operation: OperationType) {
