@@ -83,13 +83,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # git-flow is required for the Git Flow integration tests
-      # (submodule-lfs-flow.integration.test.ts). Without it those tests
-      # auto-skip via describe.skipIf — installing it on Ubuntu ensures
-      # full coverage of the flow* methods on CI.
-      - name: Install git-flow
-        if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends git-flow
+      # The Git Flow tests (git-flow.integration.test.ts) skip themselves
+      # without git-flow-next. A pinned release, the same on every platform.
+      - name: Install git-flow-next
+        shell: bash
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) ASSET=linux-amd64.tar.gz SHA=e335b5818f2b2f820c17844c194030d0db78f3cdfa9bb999fcb9ce092ba9ecd2 ;;
+            macOS-ARM64) ASSET=darwin-arm64.tar.gz SHA=50267d0a64e9e86aef5e936fc39a84eb3e135f841b433d5e2aac713afad8b7f3 ;;
+            Windows-X64) ASSET=windows-amd64.zip SHA=9bfbc2746ea647fe664e0a5be375f7d7e144412d5031064f60efb1f8fbe1b656 ;;
+            *) echo "No git-flow-next build for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          mkdir git-flow-next-bin && cd git-flow-next-bin
+          curl -fsSL --retry 3 -o "$ASSET" "https://github.com/gittower/git-flow-next/releases/download/v2.1.0/git-flow-next-v2.1.0-$ASSET"
+          [ "$(openssl dgst -sha256 -r "$ASSET" | cut -d' ' -f1)" = "$SHA" ] || { echo "Checksum mismatch"; exit 1; }
+          case "$ASSET" in *.zip) unzip -q "$ASSET" ;; *) tar xzf "$ASSET" ;; esac
+          if [ "$RUNNER_OS" = Windows ]; then DIR=$(pwd -W); else DIR=$PWD; fi
+          echo "$DIR" >> "$GITHUB_PATH"
+          PATH="$PWD:$PATH" git flow version | grep git-flow-next
+        working-directory: ${{ runner.temp }}
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
