@@ -9,7 +9,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import LoadMoreButton from './LoadMoreButton.svelte';
 
-  import type { AuthorStat, HourStat } from '../../../../src/git/git-stats';
+  import { statsStore } from '../../lib/stores/stats.svelte';
 
   // Short weekday names in the UI language, Sunday first (index = git's
   // weekday). 2023-01-01 was a Sunday.
@@ -33,9 +33,10 @@
   const AUTHOR_LIMIT = 500;
   let showAllAuthors = $state(false);
 
-  let byAuthor = $state<AuthorStat[]>([]);
-  let byWeekdayHour = $state<HourStat[]>([]);
-  let loading = $state(true);
+  const byAuthor = $derived(statsStore.stats?.byAuthor ?? []);
+  const byWeekdayHour = $derived(statsStore.stats?.byWeekdayHour ?? []);
+  // Nothing to show until the first answer.
+  let loading = $state(statsStore.stats === null);
   // The statistics couldn't be read (git failed or the host didn't answer).
   let loadFailed = $state(false);
   let maxHeatCount = $derived(Math.max(1, ...byWeekdayHour.map(s => s.count)));
@@ -46,14 +47,10 @@
   // A ref change that came in while a reload was running: read once more after it.
   let reloadAgain = false;
 
-  /** Read the stats. `fresh` (first load, another repo) clears what is shown
-   *  and spins; a reload for a ref change keeps the numbers up meanwhile. */
-  function load(fresh = true) {
-    if (fresh) {
-      byAuthor = [];
-      byWeekdayHour = [];
-      loading = true;
-    }
+  /** Read the stats. Numbers already shown (a ref change, or the tab opened
+   *  again) stay up meanwhile; without any it spins. */
+  function load() {
+    loading = statsStore.stats === null;
     loadFailed = false;
     reloadAgain = false;
     request?.cancel();
@@ -61,13 +58,12 @@
     request = req;
     const done = () => {
       request = null;
-      if (reloadAgain) load(false);
+      if (reloadAgain) load();
     };
     req.promise.then(({ stats }) => {
       loading = false;
       if (stats) {
-        byAuthor = stats.byAuthor;
-        byWeekdayHour = stats.byWeekdayHour;
+        statsStore.stats = stats;
       } else {
         loadFailed = true;
       }
@@ -80,12 +76,14 @@
       if (msg.type !== 'repoChanged') return;
       const { what } = msg.payload;
       if (what === 'repo') {
+        // Another repo: its numbers replace these, so don't show them meanwhile.
+        statsStore.clear();
         load();
       } else if (what === 'refs' || what === 'unknown') {
         // Each reload walks all history, and a fetch or an autofetch moves
         // refs often: one reload at a time, the latest change read after it.
         if (request) reloadAgain = true;
-        else load(false);
+        else load();
       }
       // A save ('status') or an operation's state can't change the commits.
     }

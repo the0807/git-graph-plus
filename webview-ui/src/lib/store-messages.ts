@@ -10,6 +10,7 @@ import { signatureStore } from './stores/signatures.svelte';
 import { uiPrefs } from './stores/uiPrefs.svelte';
 import { fileIconStore } from './stores/fileIcons.svelte';
 import { syntaxStore } from './stores/syntax.svelte';
+import { statsStore } from './stores/stats.svelte';
 import { commitStore } from './stores/commits.svelte';
 
 /**
@@ -94,6 +95,10 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setUiPrefs':
       uiPrefs.hydrate(msg.payload);
       return true;
+    case 'repoChanged':
+      if (msg.payload.what === 'repo') statsStore.clear();
+      // The open view reloads itself on this message too.
+      return false;
     default:
       return false;
   }

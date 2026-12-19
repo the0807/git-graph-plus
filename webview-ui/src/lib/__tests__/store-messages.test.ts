@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { applyStoreMessage } from '../store-messages';
 import { uiStore } from '../stores/ui.svelte';
+import { statsStore } from '../stores/stats.svelte';
 import { commitStore } from '../stores/commits.svelte';
 
 describe('applyStoreMessage', () => {
@@ -20,6 +21,15 @@ describe('applyStoreMessage', () => {
     commitStore.setData({ commits: [{ ...row, subject: 'Uncommitted changes (1)' }] });
     expect(applyStoreMessage({ type: 'uncommittedRow', payload: { row } })).toBe(true);
     expect(commitStore.commits[0].subject).toBe('Uncommitted changes (3)');
+  });
+
+  it('drops the last statistics on a repo switch, not on a ref change', () => {
+    const stats = { byAuthor: [], byWeekdayHour: [] };
+    statsStore.stats = stats;
+    expect(applyStoreMessage({ type: 'repoChanged', payload: { what: 'refs' } })).toBe(false);
+    expect(statsStore.stats).toBe(stats);
+    expect(applyStoreMessage({ type: 'repoChanged', payload: { what: 'repo' } })).toBe(false);
+    expect(statsStore.stats).toBeNull();
   });
 
   it('leaves messages that touch view state to App', () => {

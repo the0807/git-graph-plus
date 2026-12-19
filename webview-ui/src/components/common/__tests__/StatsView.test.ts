@@ -136,6 +136,20 @@ describe('StatsView', () => {
     expect(asked()).toBe(2);
   });
 
+  it('opened again, shows the last numbers at once and reads them anew', async () => {
+    const first = render(StatsView);
+    await deliverStats([{ author: 'Before', email: 'b@example.com', count: 3 }]);
+    first.unmount();
+    globalThis.__postedMessages = [];
+
+    const { container } = render(StatsView);
+    expect(container.textContent).toContain('Before');
+    expect(container.querySelector('.spinner')).toBeNull();
+    await deliverStats([{ author: 'After', email: 'a@example.com', count: 5 }]);
+    expect(container.textContent).toContain('After');
+    expect(container.textContent).not.toContain('Before');
+  });
+
   it('an operation starting or ending does not walk history again', async () => {
     render(StatsView);
     await deliverStats([{ author: 'Kept', email: 'k@example.com', count: 3 }]);
