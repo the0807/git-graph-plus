@@ -13,6 +13,7 @@
   import { branchStore } from './lib/stores/branches.svelte';
   import { uiStore, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
   import { t } from './lib/i18n/index.svelte';
+  import { separatorKeyValue } from './lib/separator-keys';
   import { conflictOpLabel } from './lib/conflict-op-label';
   import CommitGraph from './components/graph/CommitGraph.svelte';
   import BottomPanel from './components/layout/BottomPanel.svelte';
@@ -446,6 +447,13 @@
     });
   }
 
+  function handleResizeKey(e: KeyboardEvent) {
+    const next = separatorKeyValue(e, {
+      value: uiStore.bottomPanelRatio, min: BOTTOM_PANEL_MIN_RATIO, max: BOTTOM_PANEL_MAX_RATIO, step: 0.05, increase: 'ArrowUp',
+    });
+    if (next !== null) uiStore.bottomPanelRatio = next;
+  }
+
   onDestroy(() => { resizeCleanup?.(); });
 
   /** What the toolbar's Refresh and Ctrl+R both do: reload the graph and the
@@ -534,7 +542,7 @@
   {/if}
 
   {#if uiStore.errorMessage}
-    <div class="error-bar banner-card" transition:slide={{ duration: bannerSlideMs }}>
+    <div class="error-bar banner-card" role="alert" transition:slide={{ duration: bannerSlideMs }}>
       <i class="codicon codicon-error error-icon"></i>
       <span class="error-text">{uiStore.errorMessage ?? ''}</span>
       <button class="error-dismiss" onclick={() => uiStore.setError(null)} title={t('common.dismiss')}>
@@ -585,11 +593,18 @@
       {/if}
       {#if detailPanelOpen}
         {#if !uiStore.commitDetailFullscreen}
-          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
           <div
             class="resize-handle-h"
             role="separator"
+            tabindex="0"
+            aria-orientation="horizontal"
+            aria-label={t('details.resizePanel')}
+            aria-valuenow={Math.round(uiStore.bottomPanelRatio * 100)}
+            aria-valuemin={Math.round(BOTTOM_PANEL_MIN_RATIO * 100)}
+            aria-valuemax={Math.round(BOTTOM_PANEL_MAX_RATIO * 100)}
             onmousedown={startResize}
+            onkeydown={handleResizeKey}
           >
             <div class="resize-handle-line"></div>
           </div>
@@ -919,6 +934,8 @@
     transition: background 0.15s, width 0.15s;
   }
 
+  .resize-handle-h:focus-visible { outline: none; }
+  .resize-handle-h:focus-visible .resize-handle-line,
   .resize-handle-h:hover .resize-handle-line {
     background: var(--vscode-focusBorder, #007fd4);
     width: 120px;

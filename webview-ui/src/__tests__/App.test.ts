@@ -673,6 +673,7 @@ describe('App — error bar', () => {
     const { container } = render(App);
     postFromHost('error', { message: 'boom' });
     await waitUntil(() => container.querySelector('.error-bar'));
+    expect(container.querySelector('.error-bar')!.getAttribute('role')).toBe('alert');
     expect(uiStore.errorMessage).toBe('boom');
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.error-dismiss')!);
     expect(uiStore.errorMessage).toBeNull();
@@ -1522,6 +1523,13 @@ describe('App — bottom panel resize handle', () => {
     await fireEvent.mouseMove(window, { clientY: 400, buttons: 1 });
     expect(uiStore.bottomPanelRatio).toBeGreaterThan(startRatio);
     await fireEvent.mouseUp(window);
+
+    // The keyboard moves it too, and the graph's selection stays.
+    const dragged = uiStore.bottomPanelRatio;
+    await fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    expect(uiStore.bottomPanelRatio).toBeLessThan(dragged);
+    expect(handle.getAttribute('aria-valuenow')).toBe(String(Math.round(uiStore.bottomPanelRatio * 100)));
+    expect(uiStore.selectedCommitHash).toBe('h1');
   });
 });
 

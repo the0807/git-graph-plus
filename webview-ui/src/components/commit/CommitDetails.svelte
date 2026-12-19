@@ -9,6 +9,7 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
+  import { separatorKeyValue } from '../../lib/separator-keys';
   import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import FileDiffView from './FileDiffView.svelte';
@@ -128,6 +129,8 @@
   // passed to FileDiffView and the tree's "Reverse File" action.
   const canReverseInThisView = $derived(!!commit && stashIndex === null);
 
+  const FILES_PANEL_MIN = 120;
+  const FILES_PANEL_MAX = 480;
   let filesPanelWidth = $state(300);
   // Ends the files-panel resize drag; set while one is in progress.
   let endResize = $state<(() => void) | null>(null);
@@ -154,8 +157,15 @@
     const startWidth = filesPanelWidth;
     const sign = combined ? -1 : 1;
     endResize = trackDrag(e, (dx) => {
-      filesPanelWidth = Math.min(480, Math.max(120, startWidth + sign * dx));
+      filesPanelWidth = Math.min(FILES_PANEL_MAX, Math.max(FILES_PANEL_MIN, startWidth + sign * dx));
     }, { cursor: 'col-resize', onEnd: () => { endResize = null; } });
+  }
+
+  function handleResizeKey(e: KeyboardEvent) {
+    const next = separatorKeyValue(e, {
+      value: filesPanelWidth, min: FILES_PANEL_MIN, max: FILES_PANEL_MAX, step: 20, increase: combined ? 'ArrowLeft' : 'ArrowRight',
+    });
+    if (next !== null) filesPanelWidth = next;
   }
 
   // A click on the already-open file collapses its inline diff, but the first
@@ -771,12 +781,20 @@
   </div>
 
   {#snippet resizeHandle()}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
     <div
       class="resize-handle"
       class:handle-left={combined}
       class:resizing={endResize !== null}
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      aria-label={t('details.resizeFiles')}
+      aria-valuenow={filesPanelWidth}
+      aria-valuemin={FILES_PANEL_MIN}
+      aria-valuemax={FILES_PANEL_MAX}
       onmousedown={startResize}
+      onkeydown={handleResizeKey}
     ></div>
   {/snippet}
 
@@ -1019,6 +1037,8 @@
     border-left: 1px solid var(--border-color);
   }
 
+  .resize-handle:focus-visible { outline: none; }
+  .resize-handle:focus-visible,
   .resize-handle:hover,
   .resize-handle.resizing {
     background: var(--vscode-sash-hoverBorder, rgba(128, 128, 128, 0.4));

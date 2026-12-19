@@ -260,6 +260,8 @@ export const zh: Record<I18nKey, string> = {
   'details.viewMarkdown': 'Markdown',
   'details.viewPlain': '纯文本',
   'details.binaryFile': '二进制文件',
+  'details.resizePanel': '调整详情面板大小',
+  'details.resizeFiles': '调整文件列表大小',
   'details.noNewline': '文件末尾没有换行符',
   'details.diffTruncated': '大型差异：显示 {total} 行中的 {shown} 行',
   'details.showFullDiff': '显示完整差异',
