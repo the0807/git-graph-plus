@@ -103,6 +103,19 @@ describe('buildCommitMenuGroups', () => {
     expect(l.some(label => label.startsWith('Interactively Rebase'))).toBe(false);
   });
 
+  it('gives a reflog-only commit only the items that work on a commit no branch reaches', () => {
+    // Recover it (branch, tag, worktree, checkout, reset, cherry-pick), rebase
+    // onto it, or read it; nothing that needs it in the current branch's history.
+    expect(labels(commit({ unreachable: true }), ctx())).toEqual([
+      'New Branch', 'New Tag', 'New Worktree',
+      'Checkout', 'Cherry-pick',
+      "Rebase 'main' to Here",
+      "Reset 'main' to Here",
+      'Compare to Local Changes',
+      'Save as Patch', 'Copy Commit SHA', 'Copy Short SHA', 'Copy Commit Info',
+    ]);
+  });
+
   it('offers merge folding only when unpinned', () => {
     const x = ctx({ fold: 'collapsed', mergeFoldState: { anyExpanded: true, anyCollapsed: false } });
     expect(labels(commit(), x)).toEqual(expect.arrayContaining(['Expand Merge', 'Collapse All Merges']));
