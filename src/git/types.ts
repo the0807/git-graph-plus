@@ -257,6 +257,8 @@ export interface DiffLine {
   content: string;
   oldLineNumber?: number;
   newLineNumber?: number;
+  /** The file's last line, not ended by a newline (git's `\ No newline at end of file`). */
+  noNewline?: true;
 }
 
 export interface HeadInfo {

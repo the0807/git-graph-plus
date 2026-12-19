@@ -367,6 +367,9 @@
   }
 </script>
 
+<!-- Two lines can differ only in this, and would look the same without it. -->
+{#snippet noNewlineMark()}<span class="no-newline">{t('details.noNewline')}</span>{/snippet}
+
 <div class="diff-wrapper" class:stacked>
   <div class="diff-toolbar">
     {#if heading}<div class="diff-commit-label" title={heading}>{heading}</div>{/if}
@@ -440,7 +443,7 @@
                   <span class="line-prefix">{line.type === 'add' ? '+' : line.type === 'delete' ? '-' : ' '}</span>
                 </span>
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <span class="line-content" onmousedown={(e) => { if (e.button === 0) lineSel = null; }}>{@html lineHtml(hunkIdx, lineIndex, line, line.type === 'delete' ? 'old' : 'new')}</span>
+                <span class="line-content" onmousedown={(e) => { if (e.button === 0) lineSel = null; }}>{@html lineHtml(hunkIdx, lineIndex, line, line.type === 'delete' ? 'old' : 'new')}{#if line.noNewline}{@render noNewlineMark()}{/if}</span>
               </div>
             {/each}
           </div>
@@ -486,7 +489,7 @@
                         <span class="line-num">{line.oldLineNumber ?? ''}</span>
                         <span class="line-prefix">{line.type === 'delete' ? '-' : ' '}</span>
                       </span>
-                      <span class="line-content">{@html lineHtml(hunkIdx, lineIndex, line, 'old')}</span>
+                      <span class="line-content">{@html lineHtml(hunkIdx, lineIndex, line, 'old')}{#if line.noNewline}{@render noNewlineMark()}{/if}</span>
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
@@ -520,7 +523,7 @@
                         <span class="line-num">{line.newLineNumber ?? ''}</span>
                         <span class="line-prefix">{line.type === 'add' ? '+' : ' '}</span>
                       </span>
-                      <span class="line-content">{@html lineHtml(hunkIdx, lineIndex, line, 'new')}</span>
+                      <span class="line-content">{@html lineHtml(hunkIdx, lineIndex, line, 'new')}{#if line.noNewline}{@render noNewlineMark()}{/if}</span>
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
@@ -836,6 +839,15 @@
     white-space: pre;
     padding-left: 4px;
     padding-right: 24px;
+  }
+
+  /* A note about the line, not part of it: left out of copied text. */
+  .no-newline {
+    margin-left: 12px;
+    font-style: italic;
+    font-size: 0.9em;
+    color: var(--text-secondary);
+    user-select: none;
   }
 
   .diff-empty {

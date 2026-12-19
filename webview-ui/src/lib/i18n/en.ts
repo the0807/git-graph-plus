@@ -258,6 +258,7 @@ export const en = {
   'details.viewMarkdown': 'Markdown',
   'details.viewPlain': 'Plain Text',
   'details.binaryFile': 'Binary file',
+  'details.noNewline': 'No newline at end of file',
   'details.diffTruncated': 'Large diff: showing {shown} of {total} lines',
   'details.showFullDiff': 'Show full diff',
   'details.statusAdded': 'Added',

@@ -430,6 +430,10 @@ export function parseDiff(raw: string): DiffData[] {
         });
         oldLineNum++;
         newLineNum++;
+      } else if (line.startsWith('\\')) {
+        // "\ No newline at end of file", about the line before it.
+        const last = currentHunk.lines.at(-1);
+        if (last) last.noNewline = true;
       }
     }
 

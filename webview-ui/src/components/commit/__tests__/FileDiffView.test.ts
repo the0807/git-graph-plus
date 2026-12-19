@@ -685,3 +685,23 @@ describe('FileDiffView large diff render cap', () => {
     expect(container.querySelector('.diff-truncated-banner')).toBeNull();
   });
 });
+
+describe('FileDiffView missing final newline', () => {
+  const diff = (): DiffData => ({
+    file: 'a.txt', isBinary: false, isImage: false,
+    hunks: [{
+      header: '', oldStart: 1, oldLines: 1, newStart: 1, newLines: 1,
+      lines: [
+        { type: 'delete', content: 'last', oldLineNumber: 1, noNewline: true },
+        { type: 'add', content: 'last', newLineNumber: 1 },
+      ],
+    }],
+  });
+
+  it.each(['inline', 'side-by-side'] as const)('marks only the line without it (%s)', (mode) => {
+    uiPrefs.setDiffMode(mode);
+    const { container } = render(FileDiffView, { diff: diff(), commitHash: 'h1' });
+    expect(container.querySelectorAll('.no-newline')).toHaveLength(1);
+    expect(container.querySelector('.diff-delete .no-newline')).not.toBeNull();
+  });
+});

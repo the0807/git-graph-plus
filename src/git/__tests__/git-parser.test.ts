@@ -549,6 +549,15 @@ describe('parseDiff', () => {
     expect(parseDiff('')).toEqual([]);
   });
 
+  it('marks the line a missing final newline belongs to', () => {
+    const raw = 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n x\n-last\n\\ No newline at end of file\n+last\n';
+    expect(parseDiff(raw)[0].hunks[0].lines).toEqual([
+      { type: 'context', content: 'x', oldLineNumber: 1, newLineNumber: 1 },
+      { type: 'delete', content: 'last', oldLineNumber: 2, noNewline: true },
+      { type: 'add', content: 'last', newLineNumber: 2 },
+    ]);
+  });
+
   it('should parse a simple diff', () => {
     const raw = `diff --git a/src/app.ts b/src/app.ts
 index abc123..def456 100644

@@ -260,6 +260,7 @@ export const ko: Record<I18nKey, string> = {
   'details.viewMarkdown': 'Markdown',
   'details.viewPlain': '일반 텍스트',
   'details.binaryFile': '바이너리 파일',
+  'details.noNewline': '파일 끝에 줄 바꿈 없음',
   'details.diffTruncated': '큰 diff: 전체 {total}줄 중 {shown}줄 표시',
   'details.showFullDiff': '전체 diff 보기',
   'details.statusAdded': '추가됨',
