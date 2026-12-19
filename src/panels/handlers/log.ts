@@ -157,7 +157,7 @@ export const logHandlers = {
   // --- Statistics ---
   getStats: async (ctx, message) => {
     const seq = ctx.sequences.stats.issue();
-    const stats = await ctx.gitService.stats().catch((err: unknown) => {
+    const stats = await ctx.gitService.stats(message.payload.period).catch((err: unknown) => {
       logWarning('reading the statistics failed', err);
       return null;
     });

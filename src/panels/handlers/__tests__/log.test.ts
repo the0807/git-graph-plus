@@ -9,7 +9,8 @@ const { h, send, gitReturns } = useHandlerHarness();
 describe('log handlers', () => {
   it('getStats answers a failed read with null instead of no reply, so the webview stops waiting', async () => {
     (h.gitProxy as Record<string, Mock>).stats.mockRejectedValueOnce(new Error('boom'));
-    await send({ type: 'getStats', payload: { requestId: 's1' } });
+    await send({ type: 'getStats', payload: { requestId: 's1', period: 'year' } });
+    expect((h.gitProxy as Record<string, Mock>).stats).toHaveBeenCalledWith('year');
     expect(h.posted.find(m => m.type === 'statsData')?.payload).toEqual({ requestId: 's1', stats: null });
   });
 

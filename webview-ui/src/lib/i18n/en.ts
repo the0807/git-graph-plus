@@ -318,6 +318,10 @@ export const en = {
   'reflog.amend': 'amend',
 
   // Stats
+  'stats.period': 'Period',
+  'stats.periodMonth': 'Past month',
+  'stats.periodYear': 'Past year',
+  'stats.periodAll': 'All time',
   'stats.contributors': 'Contributors ({count})',
   'stats.showAllContributors': 'Show all {count}',
   'stats.commitsByDayHour': 'Commits by Day & Hour ({count} total)',

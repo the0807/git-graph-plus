@@ -1,16 +1,29 @@
-import type { RepoStats } from '../../../../src/git/git-stats';
+import { SvelteMap } from 'svelte/reactivity';
+import type { RepoStats, StatsPeriod } from '../../../../src/git/git-stats';
 
 /**
- * The last statistics read for the active repo. The Stats view goes away with
+ * The last statistics read for the active repo, per period, and the period
+ * picked. The Stats view goes away with
  * its tab; coming back shows these at once while it reads them again, as
  * walking all history can take a while. Dropped on a repo switch, also one
  * made while another tab is open (see `applyStoreMessage`).
  */
 class StatsStore {
-  stats = $state.raw<RepoStats | null>(null);
+  period = $state<StatsPeriod>('all');
+  private byPeriod = new SvelteMap<StatsPeriod, RepoStats>();
 
+  /** The numbers of the picked period, or null when none were read yet. */
+  get current(): RepoStats | null {
+    return this.byPeriod.get(this.period) ?? null;
+  }
+
+  set(period: StatsPeriod, stats: RepoStats): void {
+    this.byPeriod.set(period, stats);
+  }
+
+  /** Drop the numbers; the picked period stays. */
   clear(): void {
-    this.stats = null;
+    this.byPeriod.clear();
   }
 }
 

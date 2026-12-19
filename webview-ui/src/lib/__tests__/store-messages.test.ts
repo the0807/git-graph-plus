@@ -25,11 +25,11 @@ describe('applyStoreMessage', () => {
 
   it('drops the last statistics on a repo switch, not on a ref change', () => {
     const stats = { byAuthor: [], byWeekdayHour: [] };
-    statsStore.stats = stats;
+    statsStore.set('all', stats);
     expect(applyStoreMessage({ type: 'repoChanged', payload: { what: 'refs' } })).toBe(false);
-    expect(statsStore.stats).toBe(stats);
+    expect(statsStore.current).toBe(stats);
     expect(applyStoreMessage({ type: 'repoChanged', payload: { what: 'repo' } })).toBe(false);
-    expect(statsStore.stats).toBeNull();
+    expect(statsStore.current).toBeNull();
   });
 
   it('leaves messages that touch view state to App', () => {

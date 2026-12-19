@@ -1,6 +1,6 @@
 import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
-import type { RepoStats } from '../git/git-stats';
+import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
@@ -134,7 +134,7 @@ export type WebviewMessage =
   | { type: 'bisectBad'; payload: { ref?: string } }
   | { type: 'bisectSkip' }
   | { type: 'bisectReset' }
-  | { type: 'getStats'; payload: { requestId: string } }
+  | { type: 'getStats'; payload: { requestId: string; period: StatsPeriod } }
   | { type: 'checkFlowStatus' }
   | { type: 'flowInit'; payload: FlowConfig }
   | { type: 'flowAction'; payload: { flowType: FlowType; action: 'start' | 'finish'; name: string } }

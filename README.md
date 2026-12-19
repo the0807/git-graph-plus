@@ -170,7 +170,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Git Bisect** | Visual bisect UI - start, mark good/bad, skip, and reset                                                                                                                                     |
 | **Git LFS**    | LFS badges on tracked files, with lock, unlock, and force-unlock                                                                                                                             |
 | **Submodules** | Discover submodules and switch the graph to them from the repository dropdown                                                                                                                |
-| **Statistics** | Commits by author (with avatars) and a day-by-hour activity heatmap                                                                                                                          |
+| **Statistics** | Commits by author (with avatars) and a day-by-hour activity heatmap, for all time or the past year or month                                                                                                                          |
 | **Reflog**     | Browse the full git reference log with semantic color-coded sub-actions (amend, squash, etc.), search, action filters, and per-branch view; show any entry's commit in the graph. Includes dangling commit detection and recovery. |
 
 ### Multi-Repository & Submodules

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
-import { render, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import StatsView from '../StatsView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
@@ -148,6 +148,35 @@ describe('StatsView', () => {
     await deliverStats([{ author: 'After', email: 'a@example.com', count: 5 }]);
     expect(container.textContent).toContain('After');
     expect(container.textContent).not.toContain('Before');
+  });
+
+  it('reads the picked period, and shows one read before at once', async () => {
+    const { container } = render(StatsView);
+    const asked = () => globalThis.__postedMessages
+      .map(m => m.data as { type?: string; payload?: { period?: string } })
+      .filter(m => m.type === 'getStats').map(m => m.payload!.period);
+    const pick = (label: string) =>
+      fireEvent.click([...container.querySelectorAll<HTMLButtonElement>('.stats-period button')].find(b => b.textContent!.trim() === label)!);
+    await deliverStats([{ author: 'Everyone', email: 'e@example.com', count: 9 }]);
+
+    await pick('Past year');
+    // Another period's numbers must not stand under this one's name.
+    expect(container.textContent).not.toContain('Everyone');
+    expect(container.querySelector('.spinner')).not.toBeNull();
+    await deliverStats([{ author: 'Recent', email: 'r@example.com', count: 2 }]);
+    expect(container.textContent).toContain('Recent');
+
+    await pick('All time');
+    expect(container.textContent).toContain('Everyone');
+    expect(container.querySelector('.spinner')).toBeNull();
+    expect(asked()).toEqual(['all', 'year', 'all']);
+  });
+
+  it('keeps the period buttons when the period has no commits', async () => {
+    const { container } = render(StatsView);
+    await deliverStats([]);
+    expect(container.querySelector('.empty-state')).not.toBeNull();
+    expect(container.querySelectorAll('.stats-period button')).toHaveLength(3);
   });
 
   it('an operation starting or ending does not walk history again', async () => {

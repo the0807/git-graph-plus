@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
+import type { StatsPeriod } from '../../git-stats';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
@@ -22,6 +23,20 @@ describe('GitService integration — search & stats', () => {
 
     const stats = await svc.stats();
     expect(stats.byAuthor.reduce((n, a) => n + a.count, 0)).toBe(1);
+  });
+
+  it('stats count only the commits of the period', async () => {
+    const DAY = 24 * 60 * 60;
+    const now = Math.floor(Date.now() / 1000);
+    // fast-import, to date the commits without touching the environment.
+    const at = (author: string, daysAgo: number) =>
+      `commit refs/heads/main\ncommitter ${author} <${author}@x.com> ${now - daysAgo * DAY} +0000\ndata 1\nx\n`;
+    runGit(repo.path, ['fast-import', '--quiet'], at('old', 800) + at('thisyear', 100) + at('recent', 2));
+
+    const authors = async (period: StatsPeriod) => (await svc.stats(period)).byAuthor.map(a => a.author);
+    expect(await authors('all')).toEqual(['old', 'recent', 'thisyear']);
+    expect(await authors('year')).toEqual(['recent', 'thisyear']);
+    expect(await authors('month')).toEqual(['recent']);
   });
 
   describe('searchByHash', () => {

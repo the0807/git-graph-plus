@@ -1,5 +1,15 @@
 export interface AuthorStat { author: string; email: string; count: number }
 export interface HourStat { weekday: number; hour: number; count: number }
+/** How far back the statistics look. */
+export const STATS_PERIODS = ['month', 'year', 'all'] as const;
+export type StatsPeriod = typeof STATS_PERIODS[number];
+
+/** The `git log` argument that limits a walk to `period`, if it has a limit.
+ *  Git goes by the committer date here, so it can stop at older history. */
+export function periodArgs(period: StatsPeriod): string[] {
+  return period === 'all' ? [] : [`--since=1.${period}.ago`];
+}
+
 export interface RepoStats { byAuthor: AuthorStat[]; byWeekdayHour: HourStat[] }
 
 /**

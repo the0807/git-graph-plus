@@ -9,6 +9,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import LoadMoreButton from './LoadMoreButton.svelte';
 
+  import { STATS_PERIODS, type StatsPeriod } from '../../../../src/git/git-stats';
   import { statsStore } from '../../lib/stores/stats.svelte';
 
   // Short weekday names in the UI language, Sunday first (index = git's
@@ -33,10 +34,10 @@
   const AUTHOR_LIMIT = 500;
   let showAllAuthors = $state(false);
 
-  const byAuthor = $derived(statsStore.stats?.byAuthor ?? []);
-  const byWeekdayHour = $derived(statsStore.stats?.byWeekdayHour ?? []);
+  const byAuthor = $derived(statsStore.current?.byAuthor ?? []);
+  const byWeekdayHour = $derived(statsStore.current?.byWeekdayHour ?? []);
   // Nothing to show until the first answer.
-  let loading = $state(statsStore.stats === null);
+  let loading = $state(statsStore.current === null);
   // The statistics couldn't be read (git failed or the host didn't answer).
   let loadFailed = $state(false);
   let maxHeatCount = $derived(Math.max(1, ...byWeekdayHour.map(s => s.count)));
@@ -50,11 +51,12 @@
   /** Read the stats. Numbers already shown (a ref change, or the tab opened
    *  again) stay up meanwhile; without any it spins. */
   function load() {
-    loading = statsStore.stats === null;
+    loading = statsStore.current === null;
     loadFailed = false;
     reloadAgain = false;
     request?.cancel();
-    const req = requestFromHost('statsData', requestId => ({ type: 'getStats', payload: { requestId } }), STATS_TIMEOUT_MS);
+    const period = statsStore.period;
+    const req = requestFromHost('statsData', requestId => ({ type: 'getStats', payload: { requestId, period } }), STATS_TIMEOUT_MS);
     request = req;
     const done = () => {
       request = null;
@@ -63,12 +65,24 @@
     req.promise.then(({ stats }) => {
       loading = false;
       if (stats) {
-        statsStore.stats = stats;
+        statsStore.set(period, stats);
       } else {
         loadFailed = true;
       }
       done();
     }, () => { loading = false; loadFailed = true; done(); });
+  }
+
+  const PERIOD_LABELS = {
+    month: 'stats.periodMonth',
+    year: 'stats.periodYear',
+    all: 'stats.periodAll',
+  } as const satisfies Record<StatsPeriod, string>;
+
+  function pickPeriod(period: StatsPeriod) {
+    if (period === statsStore.period) return;
+    statsStore.period = period;
+    load();
   }
 
   onMount(() => {
@@ -114,6 +128,13 @@
 </script>
 
 <div class="stats-view">
+  <div class="segmented stats-period" role="group" aria-label={t('stats.period')}>
+    {#each STATS_PERIODS as period (period)}
+      <button class:active={statsStore.period === period} aria-pressed={statsStore.period === period} onclick={() => pickPeriod(period)}>
+        {t(PERIOD_LABELS[period])}
+      </button>
+    {/each}
+  </div>
   {#if loading}
     <div class="empty-state"><span class="spinner"></span> {t('stats.loading')}</div>
   {:else if loadFailed}
@@ -200,9 +221,17 @@
 
 <style>
   .stats-view {
+    display: flex;
+    flex-direction: column;
     height: 100%;
     overflow-y: auto;
     padding: 20px;
+  }
+
+  .stats-period {
+    align-self: flex-end;
+    flex-shrink: 0;
+    font-size: 11px;
   }
 
   /* Side by side when each section gets at least 480px, stacked otherwise.

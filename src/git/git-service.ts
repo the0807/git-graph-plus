@@ -31,7 +31,7 @@ import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
-import { aggregateStats, type RepoStats } from './git-stats';
+import { aggregateStats, periodArgs, type RepoStats, type StatsPeriod } from './git-stats';
 
 export { GitError, NoPushRemoteError };
 export type { NoPushRemoteReason };
@@ -463,8 +463,8 @@ export class GitService {
   /** Commits per author and per author-local weekday/hour, from one walk of
    *  all refs. Merges are left out (`git shortlog` would count them), as
    *  contributor counts usually do: a merge rarely carries work of its own. */
-  async stats(): Promise<RepoStats> {
-    return aggregateStats(await this.exec(['log', ...HISTORY_REFS, '--no-merges', '--format=%aN%x00%aE%x00%aI', '--']));
+  async stats(period: StatsPeriod = 'all'): Promise<RepoStats> {
+    return aggregateStats(await this.exec(['log', ...HISTORY_REFS, '--no-merges', ...periodArgs(period), '--format=%aN%x00%aE%x00%aI', '--']));
   }
 
   /**

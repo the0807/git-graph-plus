@@ -115,11 +115,11 @@ describe('MainPanel orchestration logic', () => {
       .mockResolvedValue({ byAuthor: [{ author: 'New', email: 'new@example.com', count: 1 }], byWeekdayHour: [{ weekday: 1, hour: 9, count: 1 }] });
 
     const pOldReflog = dispatch({ type: 'getReflog', payload: { requestId: 'r1' } });
-    const pOldStats = dispatch({ type: 'getStats', payload: { requestId: 's1' } });
+    const pOldStats = dispatch({ type: 'getStats', payload: { requestId: 's1', period: 'all' } });
 
     await dispatch({ type: 'switchRepo', payload: { path: '/repo-b' } });
     await dispatch({ type: 'getReflog', payload: { requestId: 'r2' } });
-    await dispatch({ type: 'getStats', payload: { requestId: 's2' } });
+    await dispatch({ type: 'getStats', payload: { requestId: 's2', period: 'all' } });
 
     resolveOldReflog({ entries: [{ hash: 'aaaaaaa1', shortHash: 'aaaaaaa', selector: 'HEAD@{0}', message: 'commit: old', date: '', dangling: false }], hasMore: false });
     resolveOldStats({ byAuthor: [{ author: 'Old', email: 'old@example.com', count: 1 }], byWeekdayHour: [{ weekday: 0, hour: 0, count: 1 }] });

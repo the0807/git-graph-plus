@@ -449,6 +449,28 @@ body.vscode-high-contrast .ref-badge {
   border-color: var(--vscode-focusBorder, #007fd4);
 }
 
+/* A row of buttons of which one is picked (diff mode, stats period). */
+.segmented {
+  display: flex;
+  gap: 2px;
+  background: rgba(128, 128, 128, 0.15);
+  border-radius: 3px;
+  padding: 1px;
+}
+
+.segmented button {
+  padding: 2px 8px;
+  font-size: inherit;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.segmented button.active {
+  background: var(--button-bg);
+  color: var(--button-fg);
+}
+
 /* A 30px outlined icon button beside a search field (graph search, reflog). */
 .square-btn {
   display: flex;

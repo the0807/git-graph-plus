@@ -92,6 +92,7 @@ beforeEach(() => {
   graphColorsStore.set([]);
   syntaxStore.set(null, null);
   statsStore.clear();
+  statsStore.period = 'all';
   i18n.setLocale('en');
   setAbbrevLength(7);
 });

@@ -320,6 +320,10 @@ export const ko: Record<I18nKey, string> = {
   'reflog.amend': 'amend',
 
   // Stats
+  'stats.period': '기간',
+  'stats.periodMonth': '최근 1개월',
+  'stats.periodYear': '최근 1년',
+  'stats.periodAll': '전체',
   'stats.contributors': '기여자 ({count})',
   'stats.showAllContributors': '{count}명 모두 보기',
   'stats.commitsByDayHour': '요일·시간별 Commit (총 {count}개)',

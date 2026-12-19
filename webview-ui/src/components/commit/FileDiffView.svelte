@@ -377,7 +377,7 @@
         {/if}
         <span class="diff-base">{getFileName(diff.file)}</span>
       </span>
-      <div class="diff-mode-toggle">
+      <div class="segmented diff-mode-toggle">
         <button
           class:active={diffMode === 'inline'}
           aria-pressed={diffMode === 'inline'}
@@ -598,25 +598,8 @@
     font-weight: 600;
   }
 
-  .diff-mode-toggle {
-    display: flex;
-    gap: 2px;
-    background: rgba(128, 128, 128, 0.15);
-    border-radius: 3px;
-    padding: 1px;
-  }
-
   .diff-mode-toggle button {
-    padding: 2px 8px;
     font-size: 0.75em;
-    border-radius: 2px;
-    background: transparent;
-    color: var(--text-secondary);
-  }
-
-  .diff-mode-toggle button.active {
-    background: var(--button-bg);
-    color: var(--button-fg);
   }
 
   .diff-content {

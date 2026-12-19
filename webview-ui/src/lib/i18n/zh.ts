@@ -320,6 +320,10 @@ export const zh: Record<I18nKey, string> = {
   'reflog.amend': 'amend',
 
   // Stats
+  'stats.period': '时间范围',
+  'stats.periodMonth': '最近 1 个月',
+  'stats.periodYear': '最近 1 年',
+  'stats.periodAll': '全部',
   'stats.contributors': '贡献者（{count}）',
   'stats.showAllContributors': '显示全部 {count} 位',
   'stats.commitsByDayHour': '按天/小时统计 commit（共 {count}）',
