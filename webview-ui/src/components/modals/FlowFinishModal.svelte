@@ -2,52 +2,44 @@
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import type { FlowConfig, FlowType } from '../../lib/types';
+  import type { FlowConfig, FlowTopic, FlowType } from '../../lib/types';
+  import { flowFinishSteps, type FlowFinishStep } from '../../lib/utils/flow-finish-steps';
   import { flowShortName } from '../../../../src/git/flow-name';
 
   interface Props {
     flowType: FlowType;
     branchName: string;
     config: FlowConfig;
+    topic: FlowTopic;
     onClose: () => void;
     onFinish: () => void;
   }
 
-  let { flowType, branchName, config, onClose, onFinish }: Props = $props();
+  let { flowType, branchName, config, topic, onClose, onFinish }: Props = $props();
 
   const titleKey = $derived(`flow.finish.${flowType}.title` as const);
+  const steps = $derived(flowFinishSteps(config, topic, flowShortName(branchName, topic)));
+  // Git Flow finishes locally; the workflows without releases are built
+  // around pull or merge requests.
+  const usesRequests = $derived(!config.topics.release);
 
-  const tagName = $derived(flowShortName(branchName, config, flowType));
+  const ICONS: Record<FlowFinishStep['kind'], string> = {
+    merge: 'codicon-git-merge',
+    tag: 'codicon-tag',
+    sync: 'codicon-git-merge',
+    delete: 'codicon-trash',
+    checkout: 'codicon-arrow-swap',
+  };
 
-  interface StepInfo { icon: string; text: string }
-
-  const steps: StepInfo[] = $derived.by(() => {
-    const dev = config.developBranch;
-    const prod = config.productionBranch;
-    const tag = config.versionTagPrefix + tagName;
-
-    if (flowType === 'feature') {
-      return [
-        { icon: 'codicon-git-merge', text: tHtml('flow.finish.feature.step1', { name: branchName, developBranch: dev }) },
-        { icon: 'codicon-trash', text: tHtml('flow.finish.feature.step2', { name: branchName }) },
-        { icon: 'codicon-arrow-swap', text: tHtml('flow.finish.feature.step3', { developBranch: dev }) },
-      ];
-    } else if (flowType === 'release') {
-      return [
-        { icon: 'codicon-git-merge', text: tHtml('flow.finish.release.step1', { name: branchName, productionBranch: prod }) },
-        { icon: 'codicon-tag', text: tHtml('flow.finish.release.step2', { tag }) },
-        { icon: 'codicon-git-merge', text: tHtml('flow.finish.release.step3', { productionBranch: prod, developBranch: dev }) },
-        { icon: 'codicon-trash', text: tHtml('flow.finish.release.step4', { name: branchName }) },
-      ];
-    } else {
-      return [
-        { icon: 'codicon-git-merge', text: tHtml('flow.finish.hotfix.step1', { name: branchName, productionBranch: prod }) },
-        { icon: 'codicon-tag', text: tHtml('flow.finish.hotfix.step2', { tag }) },
-        { icon: 'codicon-git-merge', text: tHtml('flow.finish.hotfix.step3', { productionBranch: prod, developBranch: dev }) },
-        { icon: 'codicon-trash', text: tHtml('flow.finish.hotfix.step4', { name: branchName }) },
-      ];
+  function stepHtml(step: FlowFinishStep): string {
+    switch (step.kind) {
+      case 'merge': return tHtml('flow.finish.step.merge', { name: branchName, target: step.target });
+      case 'tag': return tHtml('flow.finish.step.tag', { tag: step.tag });
+      case 'sync': return tHtml('flow.finish.step.sync', { target: step.target, child: step.child });
+      case 'delete': return tHtml('flow.finish.step.delete', { name: branchName });
+      case 'checkout': return tHtml('flow.finish.step.checkout', { target: step.target });
     }
-  });
+  }
 </script>
 
 <Modal title={t(titleKey)} {onClose}>
@@ -61,11 +53,15 @@
     {#each steps as step, i}
       <div class="flow-step">
         <span class="flow-step-num">{i + 1}</span>
-        <i class="codicon {step.icon}"></i>
-        <span class="flow-step-content">{@html step.text}</span>
+        <i class="codicon {ICONS[step.kind]}"></i>
+        <span class="flow-step-content">{@html stepHtml(step)}</span>
       </div>
     {/each}
   </div>
+
+  {#if usesRequests}
+    <p class="modal-desc">{t('flow.finish.requestHint')}</p>
+  {/if}
 
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>

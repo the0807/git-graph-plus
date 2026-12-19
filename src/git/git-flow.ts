@@ -1,8 +1,8 @@
 import { GitError } from './git-error';
-import type { BranchInfo, FlowBranches, FlowCli, FlowConfig, FlowStatus, FlowType } from './types';
+import type { BranchInfo, FlowBranches, FlowBase, FlowCli, FlowConfig, FlowInitOptions, FlowStatus, FlowTopic, FlowType } from './types';
 import { logWarning } from '../utils/log';
 import { headRef } from './ref-names';
-import { flowPrefix } from './flow-name';
+import { FLOW_TYPES, FLOW_WORKFLOWS, isFlowWorkflow } from './flow-workflows';
 
 /** The git access GitFlow needs, provided by GitService. */
 export interface FlowGitHost {
@@ -11,28 +11,18 @@ export interface FlowGitHost {
   branches(): Promise<BranchInfo[]>;
 }
 
-/** The branch prefix of each flow type, and whether its finish tags. */
-const FLOW_TYPES: Record<FlowType, {
-  prefix: (c: FlowConfig) => string;
-  /** Release and hotfix finishes tag; `-m` keeps git from opening an editor for the tag message. */
-  tagged: boolean;
-}> = {
-  feature: { prefix: c => flowPrefix(c, 'feature'), tagged: false },
-  release: { prefix: c => flowPrefix(c, 'release'), tagged: true },
-  hotfix: { prefix: c => flowPrefix(c, 'hotfix'), tagged: true },
-};
-
 /** Whether `value` names a flow type; a webview message carries it as a plain string. */
 export function isFlowType(value: string): value is FlowType {
-  return Object.hasOwn(FLOW_TYPES, value);
+  return (FLOW_TYPES as readonly string[]).includes(value);
 }
 
 /**
  * Git Flow through the `git flow` CLI of git-flow-next (https://git-flow.sh):
- * init, start/finish of feature, release and hotfix branches, and reading its
- * config. A repository set up by the older git-flow (AVH) keeps working: its
- * config is read here as git-flow-next itself reads it. A start checks that
- * git-flow really created the branch.
+ * init, start/finish of feature, release and hotfix branches, and reading the
+ * workflow from its config: Git Flow, GitHub Flow, GitLab Flow or one of the
+ * repository's own. A repository set up by the older git-flow (AVH) keeps
+ * working: its config is read here as git-flow-next itself reads it. A start
+ * checks that git-flow really created the branch.
  */
 export class GitFlow {
   constructor(private readonly git: FlowGitHost) {}
@@ -70,11 +60,8 @@ export class GitFlow {
     try {
       const config = known === undefined ? await this.config() : known;
       if (!config) return false;
-      const [productionExists, developExists] = await Promise.all([
-        this.localBranchExists(config.productionBranch),
-        this.localBranchExists(config.developBranch),
-      ]);
-      return productionExists && developExists;
+      const exist = await Promise.all(config.bases.map(base => this.localBranchExists(base.name)));
+      return exist.every(Boolean);
     } catch (err) {
       // config() and the branch checks read their own failures as "not set";
       // what lands here is a configured branch name that can't be a ref.
@@ -83,84 +70,98 @@ export class GitFlow {
     }
   }
 
-  async init(options: FlowConfig): Promise<string> {
-    if (options.productionBranch === options.developBranch) {
-      throw new GitError('Git Flow production and develop branches must be different.', 1, ['flow', 'init']);
+  async init(options: FlowInitOptions): Promise<string> {
+    const fail = (message: string) => new GitError(message, 1, ['flow', 'init']);
+    if (!isFlowWorkflow(options.workflow)) throw fail(`Unknown workflow: ${String(options.workflow)}`);
+    const workflow = FLOW_WORKFLOWS[options.workflow];
+    const branches = workflow.branches.map(({ role, name }) => ({ role, preset: name, name: options.branches[role] ?? '' }));
+    const names = branches.map(b => b.name);
+    for (const name of names) this.git.assertSafeRef(name, 'flow init');
+    if (new Set(names).size < names.length) throw fail(`The ${workflow.title} branches must be different.`);
+
+    const source = branches.find(b => b.role === workflow.source)!.name;
+    if (!(await this.localBranchExists(source))) {
+      throw fail(`Branch '${source}' does not exist. Create it first or ensure at least one commit exists.`);
     }
 
-    if (!(await this.localBranchExists(options.productionBranch))) {
-      throw new GitError(
-        `Branch '${options.productionBranch}' does not exist. Create the production branch first or ensure at least one commit exists.`,
-        1,
-        ['flow', 'init']
-      );
+    const before = await this.configValues();
+    if (before.has('gitflow.version') && !flowConfigOf(before)) {
+      throw fail('This repository already has a git-flow setup that Git Graph+ cannot read. Initializing would overwrite it.');
     }
 
-    const values = await this.configValues();
-    if (values.has('gitflow.version') && !flowConfigOf(values)) {
-      throw new GitError(
-        'This repository already has a git-flow-next setup other than classic Git Flow. Initializing would overwrite it.',
-        1,
-        ['flow', 'init']
-      );
+    // Created here: git-flow would start a missing branch from its parent even
+    // when the remote has one.
+    for (const name of names) {
+      if (await this.localBranchExists(name)) continue;
+      const remote = `origin/${name}`;
+      await this.git.exec(['branch', name, await this.refExists(`refs/remotes/${remote}`) ? remote : source]);
     }
 
-    // git-flow would start a missing develop from production even when the
-    // remote has one.
-    if (!(await this.localBranchExists(options.developBranch))) {
-      const remote = `origin/${options.developBranch}`;
-      const start = await this.refExists(`refs/remotes/${remote}`) ? remote : options.productionBranch;
-      await this.git.exec(['branch', options.developBranch, start]);
+    // A re-init would keep what an earlier workflow had and this one doesn't.
+    await this.removeBranchSections(branchSections(before));
+    await this.git.exec(['flow', 'init', '-f', `--preset=${options.workflow}`, '--no-create-branches']);
+    await this.renameBases(new Map(branches.filter(b => b.name !== b.preset).map(b => [b.preset, b.name])));
+    for (const type of workflow.types) {
+      await this.setConfig(`gitflow.branch.${type}.prefix`, options.prefixes[type] ?? '');
+      if (workflow.tags && type !== 'feature') {
+        await this.setConfig(`gitflow.branch.${type}.tagprefix`, options.versionTagPrefix);
+      }
     }
 
-    // A re-init keeps the base branches it had before under their old names.
-    for (const name of baseBranches(values)) {
-      if (name === options.productionBranch || name === options.developBranch) continue;
+    const saved = await this.config();
+    const asAsked = saved && names.every(name => saved.bases.some(base => base.name === name))
+      && workflow.types.every(type => saved.topics[type]?.prefix === (options.prefixes[type] ?? ''));
+    if (!asAsked) throw fail('Git Flow initialization did not persist the requested configuration.');
+    return 'Git Flow initialized';
+  }
+
+  private async setConfig(key: string, value: string): Promise<void> {
+    await this.git.exec(['config', '--local', '--replace-all', key, value]);
+  }
+
+  private async removeBranchSections(names: string[]): Promise<void> {
+    for (const name of names) {
       await this.git.exec(['config', '--local', '--remove-section', `gitflow.branch.${name}`]).catch((err: unknown) => {
         // Set in the user's global config instead: not ours to remove.
-        logWarning('removing an old flow branch failed', err);
+        logWarning('removing a flow branch setting failed', err);
       });
     }
-    await this.git.exec([
-      'flow', 'init', '-f', `--main=${options.productionBranch}`, `--develop=${options.developBranch}`,
-    ]);
+  }
 
-    // Not as options of init, which ignores an empty one.
-    const prefixes: [string, string][] = [
-      ['feature.prefix', options.featurePrefix],
-      ['release.prefix', options.releasePrefix],
-      ['hotfix.prefix', options.hotfixPrefix],
-      ['release.tagprefix', options.versionTagPrefix],
-      ['hotfix.tagprefix', options.versionTagPrefix],
-    ];
-    for (const [key, value] of prefixes) {
-      await this.git.exec(['config', '--local', '--replace-all', `gitflow.branch.${key}`, value]);
+  /** Give the branches a preset set up other names (old -> new). init's own
+   *  name options can't: they know only main and develop. */
+  private async renameBases(renames: Map<string, string>): Promise<void> {
+    if (!renames.size) return;
+    const values = await this.configValues();
+    // All removed before any is written: a new name can be another's old one.
+    await this.removeBranchSections([...renames.keys()]);
+    for (const [key, value] of values) {
+      const [, section, name] = BRANCH_KEY.exec(key) ?? [];
+      if (!section) continue;
+      const isRef = name === 'parent' || name === 'startpoint';
+      const newValue = isRef ? renames.get(value) ?? value : value;
+      const newSection = renames.get(section) ?? section;
+      if (newSection !== section || newValue !== value) {
+        await this.setConfig(`gitflow.branch.${newSection}.${name}`, newValue);
+      }
     }
-
-    const persisted = await this.config();
-    if (!persisted || !configMatches(persisted, options)) {
-      throw new GitError('Git Flow initialization did not persist the requested configuration.', 1, ['flow', 'init']);
-    }
-
-    return 'Git Flow initialized';
   }
 
   /** `git flow <type> start <name>`: feature name, or release/hotfix version. */
   async start(type: FlowType, name: string): Promise<string> {
     this.git.assertSafeRef(name, `flow ${type} start`);
-    const config = await this.requireConfig();
-    const spec = FLOW_TYPES[type];
+    const { prefix } = topicOf(await this.config(), type);
     const result = await this.git.exec(['flow', type, 'start', name]);
-    await this.assertLocalBranchExists(`${spec.prefix(config)}${name}`, `Git Flow ${type} start`);
+    await this.assertLocalBranchExists(`${prefix}${name}`, `Git Flow ${type} start`);
     return result;
   }
 
-  /** `git flow <type> finish <name>`, tagging releases and hotfixes. What the
+  /** `git flow <type> finish <name>`, with a tag message if it tags. What the
    *  config says about fetching and merging goes before the defaults here. */
   async finish(type: FlowType, name: string): Promise<string> {
     this.git.assertSafeRef(name, `flow ${type} finish`);
     const values = await this.configValues();
-    if (!flowConfigOf(values)) throw notInitialized();
+    const topic = topicOf(flowConfigOf(values), type);
     const args = ['flow', type, 'finish'];
     const isSet = (...keys: string[]) => keys.some(key => values.has(`gitflow.${type}.finish.${key}`));
     // git-flow-next fetches first, and stops when that fails. Fetching is the
@@ -169,7 +170,7 @@ export class GitFlow {
     // It also fast-forwards, which would leave no trace of the branch.
     const merges = (values.get(`gitflow.branch.${type}.upstreamstrategy`) ?? 'merge') === 'merge';
     if (merges && !isSet('no-ff', 'ff', 'ff-only', 'rebase', 'squash')) args.push('--no-ff');
-    if (FLOW_TYPES[type].tagged) args.push('-m', name);
+    if (topic.tagPrefix !== null) args.push('-m', name);
     return this.git.exec([...args, name]);
   }
 
@@ -202,20 +203,18 @@ export class GitFlow {
         (err: unknown) => ({ err }),
       ),
     ]);
-    if (!config) return { features: [], releases: [], hotfixes: [] };
+    if (!config) return { feature: [], release: [], hotfix: [] };
     if ('err' in list) throw list.err;
     const { names } = list;
     // An empty prefix would claim every branch, main and develop included:
     // such a type lists none rather than the whole repo.
-    const under = (prefix: string) => (prefix
-      ? names.filter(b => b.startsWith(prefix) && b !== config.productionBranch && b !== config.developBranch)
-      : []);
-
-    return {
-      features: under(config.featurePrefix),
-      releases: under(config.releasePrefix),
-      hotfixes: under(config.hotfixPrefix),
+    const under = (type: FlowType) => {
+      const prefix = config.topics[type]?.prefix;
+      return prefix
+        ? names.filter(b => b.startsWith(prefix) && !config.bases.some(base => base.name === b))
+        : [];
     };
+    return { feature: under('feature'), release: under('release'), hotfix: under('hotfix') };
   }
 
   private async localBranchExists(name: string): Promise<boolean> {
@@ -236,25 +235,24 @@ export class GitFlow {
     if (await this.localBranchExists(name)) return;
     throw new GitError(`${operation} reported success, but branch '${name}' was not created.`, 1, []);
   }
-
-  private async requireConfig(): Promise<FlowConfig> {
-    const config = await this.config();
-    if (!config) throw notInitialized();
-    return config;
-  }
 }
 
-function notInitialized(): GitError {
-  return new GitError('Git Flow is not initialized for this repository.', 1, ['flow']);
+/** How the repository handles `type`, refusing one it isn't set up for rather
+ *  than leaving git-flow to answer with a usage error. */
+function topicOf(config: FlowConfig | null, type: FlowType): FlowTopic {
+  if (!config) throw new GitError('Git Flow is not initialized for this repository.', 1, ['flow', type]);
+  const topic = config.topics[type];
+  if (!topic) throw new GitError(`This repository's workflow has no ${type} branches.`, 1, ['flow', type]);
+  return topic;
 }
 
-function configMatches(config: FlowConfig, options: FlowConfig): boolean {
-  return config.productionBranch === options.productionBranch
-    && config.developBranch === options.developBranch
-    && config.featurePrefix === options.featurePrefix
-    && config.releasePrefix === options.releasePrefix
-    && config.hotfixPrefix === options.hotfixPrefix
-    && config.versionTagPrefix === options.versionTagPrefix;
+/** A git-flow-next setting of one branch or branch type: its name, and the
+ *  setting's. A branch name may hold dots. */
+const BRANCH_KEY = /^gitflow\.branch\.(.+)\.([^.]+)$/;
+
+function branchSections(values: Map<string, string>): string[] {
+  const names = [...values.keys()].map(key => BRANCH_KEY.exec(key)?.[1]);
+  return [...new Set(names.filter(name => name !== undefined))];
 }
 
 /** `git config -z --get-regexp` output (`<key>\n<value>\0` per entry). The last
@@ -269,38 +267,54 @@ export function parseConfigValues(raw: string): Map<string, string> {
   return values;
 }
 
-/** The long-lived branches of a git-flow-next config. */
-function baseBranches(values: Map<string, string>): string[] {
-  const names: string[] = [];
-  for (const [key, value] of values) {
-    const name = /^gitflow\.branch\.(.+)\.type$/.exec(key)?.[1];
-    if (name && value === 'base') names.push(name);
-  }
-  return names;
-}
-
 /**
- * The classic Git Flow setup in the gitflow keys: git-flow-next's own, else
- * the one git-flow AVH wrote, which git-flow-next goes by until it is
- * initialized itself. Null when there is none, or it is another workflow.
+ * The workflow in the gitflow keys: git-flow-next's own, else the one git-flow
+ * AVH wrote, which git-flow-next goes by until it is initialized itself. Null
+ * when there is none, or it has no branch type we know.
  */
 export function flowConfigOf(values: Map<string, string>): FlowConfig | null {
-  const own = values.has('gitflow.version');
-  const prefix = (type: FlowType) =>
-    values.get(own ? `gitflow.branch.${type}.prefix` : `gitflow.prefix.${type}`);
-  const bases = baseBranches(values);
-  const parentOf = (name: string) => values.get(`gitflow.branch.${name}.parent`);
-  const productionBranch = own ? bases.find(b => !parentOf(b)) : values.get('gitflow.branch.master');
-  const developBranch = own
-    ? bases.find(b => parentOf(b) === productionBranch)
-    : values.get('gitflow.branch.develop');
-  const featurePrefix = prefix('feature');
-  const releasePrefix = prefix('release');
-  const hotfixPrefix = prefix('hotfix');
-  if (!productionBranch || !developBranch || featurePrefix === undefined
-    || releasePrefix === undefined || hotfixPrefix === undefined) return null;
+  const config = values.has('gitflow.version') ? nextConfig(values) : avhConfig(values);
+  return config?.bases.length && Object.keys(config.topics).length ? config : null;
+}
+
+function nextConfig(values: Map<string, string>): FlowConfig {
+  const bases: FlowBase[] = [];
+  const topics: FlowConfig['topics'] = {};
+  for (const name of branchSections(values)) {
+    const get = (key: string) => values.get(`gitflow.branch.${name}.${key}`);
+    const parent = get('parent');
+    if (get('type') === 'base') {
+      bases.push({ name, parent: parent || null, autoUpdate: get('autoupdate') === 'true' });
+    } else if (get('type') === 'topic' && parent && isFlowType(name)) {
+      topics[name] = {
+        prefix: get('prefix') ?? '',
+        startPoint: get('startpoint') || parent,
+        parent,
+        tagPrefix: get('tag') === 'true' ? get('tagprefix') ?? '' : null,
+      };
+    }
+  }
+  return { bases, topics };
+}
+
+/** Git Flow as AVH knows it: its settings name only the branches and prefixes. */
+function avhConfig(values: Map<string, string>): FlowConfig | null {
+  const production = values.get('gitflow.branch.master');
+  const develop = values.get('gitflow.branch.develop');
+  const feature = values.get('gitflow.prefix.feature');
+  const release = values.get('gitflow.prefix.release');
+  const hotfix = values.get('gitflow.prefix.hotfix');
+  if (!production || !develop || feature === undefined || release === undefined || hotfix === undefined) return null;
+  const tagPrefix = values.get('gitflow.prefix.versiontag') ?? '';
   return {
-    productionBranch, developBranch, featurePrefix, releasePrefix, hotfixPrefix,
-    versionTagPrefix: values.get(own ? 'gitflow.branch.release.tagprefix' : 'gitflow.prefix.versiontag') ?? '',
+    bases: [
+      { name: production, parent: null, autoUpdate: false },
+      { name: develop, parent: production, autoUpdate: true },
+    ],
+    topics: {
+      feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null },
+      release: { prefix: release, startPoint: develop, parent: production, tagPrefix },
+      hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix },
+    },
   };
 }

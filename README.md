@@ -166,7 +166,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 | Feature        | Description                                                                                                                                                                                  |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Git Flow**   | Initialize and manage feature, release, and hotfix branches (needs [git-flow-next](https://git-flow.sh), which the menu can install) |
+| **Git Flow**   | Initialize and manage feature, release, and hotfix branches in Git Flow, GitHub Flow, or GitLab Flow (needs [git-flow-next](https://git-flow.sh), which the menu can install) |
 | **Git Bisect** | Visual bisect UI - start, mark good/bad, skip, and reset                                                                                                                                     |
 | **Git LFS**    | LFS badges on tracked files, with lock, unlock, and force-unlock                                                                                                                             |
 | **Submodules** | Discover submodules and switch the graph to them from the repository dropdown                                                                                                                |

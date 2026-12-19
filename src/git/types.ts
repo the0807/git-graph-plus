@@ -338,12 +338,43 @@ export type GraphStyle = 'rounded' | 'angular';
 /** How interactive rebase runs (`gitGraphPlus.interactiveRebaseMode`). */
 export type InteractiveRebaseMode = 'ui' | 'classic';
 
+export type FlowType = 'feature' | 'release' | 'hotfix';
+
+/** A long-lived branch of the workflow. */
+export interface FlowBase {
+  name: string;
+  /** The branch its work moves on to, or null for the last one (production). */
+  parent: string | null;
+  /** Whether a finish into the parent is merged back into this branch. */
+  autoUpdate: boolean;
+}
+
+/** How branches of one flow type are made and finished. */
+export interface FlowTopic {
+  prefix: string;
+  startPoint: string;
+  /** The branch a finish merges into. */
+  parent: string;
+  /** What a finish puts before the name in its tag, or null when it doesn't tag. */
+  tagPrefix: string | null;
+}
+
+/** The repository's workflow. A type it doesn't use is left out. */
 export interface FlowConfig {
-  productionBranch: string;
-  developBranch: string;
-  featurePrefix: string;
-  releasePrefix: string;
-  hotfixPrefix: string;
+  bases: FlowBase[];
+  topics: Partial<Record<FlowType, FlowTopic>>;
+}
+
+/** A workflow git-flow-next has a preset for, by that preset's name. */
+export type FlowWorkflow = 'classic' | 'github' | 'gitlab';
+
+export type FlowBranchRole = 'production' | 'develop' | 'staging' | 'main';
+
+/** What to set up, with a name for each branch and type the workflow has. */
+export interface FlowInitOptions {
+  workflow: FlowWorkflow;
+  branches: Partial<Record<FlowBranchRole, string>>;
+  prefixes: Partial<Record<FlowType, string>>;
   versionTagPrefix: string;
 }
 
@@ -358,13 +389,8 @@ export interface FlowStatus {
   config: FlowConfig | null;
 }
 
-export interface FlowBranches {
-  features: string[];
-  releases: string[];
-  hotfixes: string[];
-}
-
-export type FlowType = 'feature' | 'release' | 'hotfix';
+/** The local branches of each flow type. */
+export type FlowBranches = Record<FlowType, string[]>;
 
 /** Whether an operation (merge, rebase, cherry-pick, revert) would conflict. */
 export interface ConflictPrediction {

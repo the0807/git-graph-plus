@@ -10,12 +10,32 @@ describe('FlowInitModal', () => {
     const { container } = render(FlowInitModal, { ...baseProps, onInit });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onInit).toHaveBeenCalledWith({
-      productionBranch: 'main',
-      developBranch: 'develop',
-      featurePrefix: 'feature/',
-      releasePrefix: 'release/',
-      hotfixPrefix: 'hotfix/',
+      workflow: 'classic',
+      branches: { production: 'main', develop: 'develop' },
+      prefixes: { feature: 'feature/', release: 'release/', hotfix: 'hotfix/' },
       versionTagPrefix: '',
+    });
+  });
+
+  it('asks and sends only what the chosen workflow has', async () => {
+    const onInit = vi.fn();
+    const { container } = render(FlowInitModal, { ...baseProps, onInit });
+    await fireEvent.input(container.querySelector('#flow-versiontag')!, { target: { value: 'v' } });
+    await fireEvent.click(container.querySelector('[data-value="gitlab"]')!);
+    expect([...container.querySelectorAll('input')].map(i => i.id))
+      .toEqual(['flow-production', 'flow-staging', 'flow-main', 'flow-feature', 'flow-hotfix']);
+    await fireEvent.click(container.querySelector('button.primary')!);
+    expect(onInit).toHaveBeenLastCalledWith({
+      workflow: 'gitlab',
+      branches: { production: 'production', staging: 'staging', main: 'main' },
+      prefixes: { feature: 'feature/', hotfix: 'hotfix/' },
+      versionTagPrefix: '',
+    });
+
+    await fireEvent.click(container.querySelector('[data-value="github"]')!);
+    await fireEvent.click(container.querySelector('button.primary')!);
+    expect(onInit).toHaveBeenLastCalledWith({
+      workflow: 'github', branches: { main: 'main' }, prefixes: { feature: 'feature/' }, versionTagPrefix: '',
     });
   });
 
@@ -38,8 +58,8 @@ describe('FlowInitModal', () => {
     await fireEvent.input(inputs[5], { target: { value: 'v' } });      // version tag prefix
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     const arg = onInit.mock.calls[0][0];
-    expect(arg.productionBranch).toBe('master');
-    expect(arg.developBranch).toBe('dev');
+    expect(arg.branches.production).toBe('master');
+    expect(arg.branches.develop).toBe('dev');
     expect(arg.versionTagPrefix).toBe('v');
   });
 

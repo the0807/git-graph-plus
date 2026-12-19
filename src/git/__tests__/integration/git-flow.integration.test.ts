@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
+import type { FlowConfig, FlowInitOptions } from '../../types';
 import { commit, createTempRepo, runGit, type TempRepo } from './helpers';
 
 /** The older git-flow editions answer to the same command. */
@@ -13,14 +14,29 @@ const hasFlowNext = (() => {
   }
 })();
 
-const FLOW_CONFIG = {
-  productionBranch: 'main',
-  developBranch: 'develop',
-  featurePrefix: 'feature/',
-  releasePrefix: 'release/',
-  hotfixPrefix: 'hotfix/',
+const CLASSIC: FlowInitOptions = {
+  workflow: 'classic',
+  branches: { production: 'main', develop: 'develop' },
+  prefixes: { feature: 'feature/', release: 'release/', hotfix: 'hotfix/' },
   versionTagPrefix: 'v',
 };
+
+/** What flowStatus reports for a classic setup with these names. */
+const classicConfig = (production: string, develop: string, [feature, release, hotfix]: string[], tagPrefix: string): FlowConfig => ({
+  bases: [
+    { name: production, parent: null, autoUpdate: false },
+    { name: develop, parent: production, autoUpdate: true },
+  ],
+  topics: {
+    feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null },
+    release: { prefix: release, startPoint: develop, parent: production, tagPrefix },
+    hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix },
+  },
+});
+
+/** Branches in a fixed order: git config lists them as they were written. */
+const sorted = (config: FlowConfig | null) =>
+  config && { ...config, bases: [...config.bases].sort((a, b) => a.name.localeCompare(b.name)) };
 
 const localBranches = (path: string) =>
   runGit(path, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']).trim().split('\n').sort();
@@ -40,8 +56,10 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
 
   it('flowInit sets the branches and prefixes flowStatus then reports', async () => {
     expect(await svc.flowStatus()).toEqual({ cli: 'next', initialized: false, config: null });
-    await svc.flowInit(FLOW_CONFIG);
-    expect(await svc.flowStatus()).toEqual({ cli: 'next', initialized: true, config: FLOW_CONFIG });
+    await svc.flowInit(CLASSIC);
+    const status = await svc.flowStatus();
+    expect(status).toMatchObject({ cli: 'next', initialized: true });
+    expect(sorted(status.config)).toEqual(sorted(classicConfig('main', 'develop', ['feature/', 'release/', 'hotfix/'], 'v')));
   });
 
   it('flowInit fails clearly when production branch is missing', async () => {
@@ -49,35 +67,87 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     try {
       const emptySvc = new GitService(empty.path);
       // No commits yet → `main` doesn't exist.
-      await expect(emptySvc.flowInit(FLOW_CONFIG)).rejects.toThrow(/does not exist/);
+      await expect(emptySvc.flowInit(CLASSIC)).rejects.toThrow(/does not exist/);
     } finally {
       empty.cleanup();
     }
   });
 
-  it('flowInit takes the names as given, creating no other branch, and a second init replaces them', async () => {
+  it('flowInit takes the names as given, creating no other branch, and a second init replaces the setup', async () => {
     runGit(repo.path, ['branch', '-m', 'main', 'prod']);
-    const custom = { productionBranch: 'prod', developBranch: 'Dev.1', featurePrefix: 'f/', releasePrefix: 'r/', hotfixPrefix: 'h/', versionTagPrefix: 'v' };
+    const custom: FlowInitOptions = {
+      workflow: 'classic', branches: { production: 'prod', develop: 'Dev.1' },
+      prefixes: { feature: 'f/', release: 'r/', hotfix: 'h/' }, versionTagPrefix: 'v',
+    };
     await svc.flowInit(custom);
-    expect((await svc.flowStatus()).config).toEqual(custom);
+    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'Dev.1', ['f/', 'r/', 'h/'], 'v')));
     expect(localBranches(repo.path)).toEqual(['Dev.1', 'prod']);
 
-    const renamed = { ...custom, developBranch: 'dev2', versionTagPrefix: '' };
-    await svc.flowInit(renamed);
-    expect((await svc.flowStatus()).config).toEqual(renamed);
+    await svc.flowInit({ ...custom, branches: { production: 'prod', develop: 'dev2' }, versionTagPrefix: '' });
+    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'dev2', ['f/', 'r/', 'h/'], '')));
+
+    await svc.flowInit({ workflow: 'github', branches: { main: 'prod' }, prefixes: { feature: 'feat/' }, versionTagPrefix: '' });
+    expect((await svc.flowStatus()).config).toEqual({
+      bases: [{ name: 'prod', parent: null, autoUpdate: false }],
+      topics: { feature: { prefix: 'feat/', startPoint: 'prod', parent: 'prod', tagPrefix: null } },
+    });
+  });
+
+  it('GitHub Flow: a feature goes from main back into main', async () => {
+    await svc.flowInit({ workflow: 'github', branches: { main: 'main' }, prefixes: { feature: 'feature/' }, versionTagPrefix: '' });
+    expect(localBranches(repo.path)).toEqual(['main']);
+    await svc.flowStart('feature', 'x');
+    commit(repo.path, 'feature work', { 'x.ts': 'x\n' });
+    await svc.flowFinish('feature', 'x');
+    expect(localBranches(repo.path)).toEqual(['main']);
+    expect(runGit(repo.path, ['log', '--format=%s', 'main'])).toContain('feature work');
+  });
+
+  it('GitLab Flow: a feature goes into main and a hotfix into production, even when their names are swapped', async () => {
+    // `main` as the production name and `production` as the main one: each is
+    // the other's name in the preset.
+    runGit(repo.path, ['branch', 'production']);
+    await svc.flowInit({
+      workflow: 'gitlab', branches: { production: 'main', staging: 'pre', main: 'production' },
+      prefixes: { feature: 'feature/', hotfix: 'fix/' }, versionTagPrefix: '',
+    });
+    expect(localBranches(repo.path)).toEqual(['main', 'pre', 'production']);
+    expect(sorted((await svc.flowStatus()).config)).toEqual({
+      bases: [
+        { name: 'main', parent: null, autoUpdate: false },
+        { name: 'pre', parent: 'main', autoUpdate: false },
+        { name: 'production', parent: 'pre', autoUpdate: false },
+      ],
+      topics: {
+        feature: { prefix: 'feature/', startPoint: 'production', parent: 'production', tagPrefix: null },
+        hotfix: { prefix: 'fix/', startPoint: 'main', parent: 'main', tagPrefix: null },
+      },
+    });
+
+    await svc.flowStart('feature', 'x');
+    commit(repo.path, 'feature work', { 'x.ts': 'x\n' });
+    await svc.flowFinish('feature', 'x');
+    await svc.flowStart('hotfix', 'y');
+    commit(repo.path, 'hotfix work', { 'y.ts': 'y\n' });
+    await svc.flowFinish('hotfix', 'y');
+    const merged = (branch: string) => runGit(repo.path, ['log', '--no-merges', '--format=%s', branch]).trim().split('\n').sort();
+    expect(merged('production')).toEqual(['feature work', 'init']);
+    expect(merged('main')).toEqual(['hotfix work', 'init']);
+    expect(runGit(repo.path, ['tag', '-l'])).toBe('');
   });
 
   it('flowInit starts develop from the remote one when only the remote has it', async () => {
     const hash = runGit(repo.path, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'remote work']).trim();
     runGit(repo.path, ['update-ref', 'refs/remotes/origin/develop', hash]);
-    await svc.flowInit(FLOW_CONFIG);
+    await svc.flowInit(CLASSIC);
     expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
   });
 
-  it('flowInit refuses to overwrite another git-flow-next workflow', async () => {
+  it('flowInit refuses to overwrite a workflow it cannot read', async () => {
     runGit(repo.path, ['flow', 'init', '--preset=github']);
+    runGit(repo.path, ['flow', 'config', 'rename', 'topic', 'feature', 'task']);
     const before = runGit(repo.path, ['config', '--local', '--list']);
-    await expect(svc.flowInit(FLOW_CONFIG)).rejects.toThrow(/other than classic Git Flow/);
+    await expect(svc.flowInit(CLASSIC)).rejects.toThrow(/cannot read/);
     expect(runGit(repo.path, ['config', '--local', '--list'])).toBe(before);
   });
 
@@ -87,10 +157,12 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
       ['branch.master', 'main'], ['branch.develop', 'develop'], ['prefix.feature', 'ft/'],
       ['prefix.release', 'release/'], ['prefix.hotfix', 'hotfix/'], ['prefix.versiontag', 'v'],
     ]) runGit(repo.path, ['config', `gitflow.${key}`, value]);
-    expect(await svc.flowStatus()).toEqual({ cli: 'next', initialized: true, config: { ...FLOW_CONFIG, featurePrefix: 'ft/' } });
+    expect(await svc.flowStatus()).toEqual({
+      cli: 'next', initialized: true, config: classicConfig('main', 'develop', ['ft/', 'release/', 'hotfix/'], 'v'),
+    });
 
     await svc.flowStart('feature', 'old');
-    expect((await svc.getFlowBranches()).features).toEqual(['ft/old']);
+    expect((await svc.getFlowBranches()).feature).toEqual(['ft/old']);
     commit(repo.path, 'old work', { 'old.ts': 'x\n' });
     await svc.flowFinish('feature', 'old');
     await svc.flowStart('release', '1.0');
@@ -101,12 +173,12 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
 
   describe('flow lifecycle (after init)', () => {
     beforeEach(async () => {
-      await svc.flowInit(FLOW_CONFIG);
+      await svc.flowInit(CLASSIC);
     });
 
     it('flowStart feature adds the prefix; flowFinish feature merges the feature into develop and deletes the branch', async () => {
       await svc.flowStart('feature', 'login');
-      expect((await svc.getFlowBranches()).features).toContain('feature/login');
+      expect((await svc.getFlowBranches()).feature).toContain('feature/login');
       // Make at least one commit so the merge has content (git-flow tolerates
       // empty merges, but a real commit exercises the merge path properly).
       commit(repo.path, 'feature work', { 'login.ts': 'x\n' });
@@ -114,7 +186,7 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
       await svc.flowFinish('feature', 'login');
 
       const branches = await svc.getFlowBranches();
-      expect(branches.features).not.toContain('feature/login');
+      expect(branches.feature).not.toContain('feature/login');
       // Develop should now contain the feature work.
       runGit(repo.path, ['checkout', 'develop']);
       const log = runGit(repo.path, ['log', '--format=%s', '-n', '5']);
@@ -131,13 +203,13 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
 
       await expect(svc.flowFinish('feature', 'clash')).rejects.toThrow();
       expect((await svc.getOperationState()).type).toBe('merge');
-      expect((await svc.getFlowBranches()).features).toEqual(['feature/clash']);
+      expect((await svc.getFlowBranches()).feature).toEqual(['feature/clash']);
 
       writeFileSync(join(repo.path, 'a.txt'), 'both\n');
       runGit(repo.path, ['add', 'a.txt']);
       runGit(repo.path, ['commit', '-q', '--no-edit']);
       await svc.flowFinish('feature', 'clash');
-      expect((await svc.getFlowBranches()).features).toEqual([]);
+      expect((await svc.getFlowBranches()).feature).toEqual([]);
     });
 
     it('flowStart release + flowFinish release tags the version and merges back', async () => {
@@ -147,12 +219,12 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
 
       await svc.flowStart('release', '1.0.0');
       const branches1 = await svc.getFlowBranches();
-      expect(branches1.releases).toContain('release/1.0.0');
+      expect(branches1.release).toContain('release/1.0.0');
 
       await svc.flowFinish('release', '1.0.0');
       // After finish, release branch should be gone and tag should exist.
       const branchesAfter = await svc.getFlowBranches();
-      expect(branchesAfter.releases).not.toContain('release/1.0.0');
+      expect(branchesAfter.release).not.toContain('release/1.0.0');
       const tags = runGit(repo.path, ['tag', '-l']);
       expect(tags).toContain('v1.0.0');
     });
@@ -160,14 +232,14 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     it('flowStart hotfix + flowFinish hotfix tags from main and merges back', async () => {
       await svc.flowStart('hotfix', '1.0.1');
       const branches1 = await svc.getFlowBranches();
-      expect(branches1.hotfixes).toContain('hotfix/1.0.1');
+      expect(branches1.hotfix).toContain('hotfix/1.0.1');
 
       // git-flow requires at least one commit on the hotfix branch before finish.
       commit(repo.path, 'hotfix patch', { 'patch.ts': 'p\n' });
 
       await svc.flowFinish('hotfix', '1.0.1');
       const branchesAfter = await svc.getFlowBranches();
-      expect(branchesAfter.hotfixes).not.toContain('hotfix/1.0.1');
+      expect(branchesAfter.hotfix).not.toContain('hotfix/1.0.1');
       const tags = runGit(repo.path, ['tag', '-l']);
       expect(tags).toContain('v1.0.1');
     });

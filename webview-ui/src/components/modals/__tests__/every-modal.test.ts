@@ -24,15 +24,12 @@ import StashRestoreModal from '../StashRestoreModal.svelte';
 import StashSaveModal from '../StashSaveModal.svelte';
 import WorktreeBlockedModal from '../WorktreeBlockedModal.svelte';
 import TagDetailsModal from '../TagDetailsModal.svelte';
+import { CLASSIC_FLOW } from '../../../__tests__/flow-config';
 
 // What every modal shares, checked once for all of them: a new modal gets a
 // row here instead of its own copy of these tests.
 
 const remotes = [{ name: 'origin' }, { name: 'upstream' }];
-const flowConfig = {
-  productionBranch: 'main', developBranch: 'develop',
-  featurePrefix: 'feature/', releasePrefix: 'release/', hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-};
 
 type Mount = (onClose: Mock, action: Mock) => { container: HTMLElement };
 
@@ -59,7 +56,7 @@ const DESTRUCTIVE: Record<string, Mount> = {
   DeleteRemoteBranch: (onClose, action) => render(DeleteRemoteBranchModal, { remote: 'origin', branchName: 'feat', onClose, onDelete: action }),
   DeleteRemoteTag: (onClose, action) => render(DeleteRemoteTagModal, { tagName: 'v1', onClose, onDelete: action }),
   DeleteTag: (onClose, action) => render(DeleteTagModal, { tagName: 'v1', onClose, onDelete: action }),
-  FlowFinish: (onClose, action) => render(FlowFinishModal, { flowType: 'feature', branchName: 'feature/login', config: flowConfig, onClose, onFinish: action }),
+  FlowFinish: (onClose, action) => render(FlowFinishModal, { flowType: 'feature', branchName: 'feature/login', config: CLASSIC_FLOW, topic: CLASSIC_FLOW.topics.feature!, onClose, onFinish: action }),
   RemoveWorktree: (onClose, action) => render(RemoveWorktreeModal, { path: '/repo/wt-feat', branch: 'feat/x', onClose, onRemove: action }),
   Reset: (onClose, action) => render(ResetModal, { hash: 'abcdef1234567890', branchName: 'main', defaultMode: 'hard', onClose, onConfirm: action }),
   StashDrop: (onClose, action) => render(StashDropModal, { index: 0, message: 'WIP', onClose, onDrop: action }),

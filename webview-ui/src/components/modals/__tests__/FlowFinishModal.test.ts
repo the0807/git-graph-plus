@@ -1,40 +1,27 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import FlowFinishModal from '../FlowFinishModal.svelte';
-import type { FlowConfig } from '../../../lib/types';
+import { CLASSIC_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
 
-const config: FlowConfig = {
-  productionBranch: 'main',
-  developBranch: 'develop',
-  featurePrefix: 'feature/',
-  releasePrefix: 'release/',
-  hotfixPrefix: 'hotfix/',
-  versionTagPrefix: 'v',
-};
-
-const baseProps = {
-  flowType: 'feature' as const,
-  branchName: 'feature/login',
-  config,
-  onClose: vi.fn(),
-  onFinish: vi.fn(),
-};
+const handlers = { onClose: vi.fn(), onFinish: vi.fn() };
 
 describe('FlowFinishModal', () => {
-  it('lists 3 steps for a feature, and a tag step more for a release or hotfix', () => {
-    for (const [flowType, branchName, steps] of [
-      ['feature', 'feature/login', 3], ['release', 'release/1.0', 4], ['hotfix', 'hotfix/2.1', 4],
-    ] as const) {
-      const { container, unmount } = render(FlowFinishModal, { ...baseProps, flowType, branchName });
-      const shown = container.querySelectorAll('.flow-step');
-      expect(shown.length, flowType).toBe(steps);
-      expect(shown[1].querySelector('.codicon-tag') !== null, flowType).toBe(steps === 4);
-      unmount();
-    }
+  it('lists the steps with their branches and the tag without the branch prefix', () => {
+    const { container } = render(FlowFinishModal, {
+      ...handlers, flowType: 'release', branchName: 'release/1.0', config: CLASSIC_FLOW, topic: CLASSIC_FLOW.topics.release!,
+    });
+    const pills = [...container.querySelectorAll('.flow-step')]
+      .map(step => [...step.querySelectorAll('.modal-pill-text')].map(p => p.textContent));
+    expect(pills).toEqual([['release/1.0', 'main'], ['v1.0'], ['main', 'develop'], ['release/1.0']]);
   });
 
-  it('renders the branch pill', () => {
-    const { container } = render(FlowFinishModal, baseProps);
-    expect(container.querySelector('.modal-pill--danger')?.textContent).toContain('feature/login');
+  it('points to pull requests only in a workflow built around them', () => {
+    for (const [config, hinted] of [[CLASSIC_FLOW, false], [GITHUB_FLOW, true]] as const) {
+      const { container, unmount } = render(FlowFinishModal, {
+        ...handlers, flowType: 'feature', branchName: 'feature/x', config, topic: config.topics.feature!,
+      });
+      expect(/pull or merge requests/.test(container.textContent ?? '')).toBe(hinted);
+      unmount();
+    }
   });
 });

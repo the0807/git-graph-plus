@@ -18,6 +18,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { samePath } from '../../../../src/utils/path';
   import { repoEntry } from '../../../../src/utils/repo-list';
+  import { FLOW_TYPES } from '../../../../src/git/flow-workflows';
   import type { FlowStatus, FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
@@ -32,7 +33,7 @@
   let showSettingsDropdown = $state(false);
   let defaultBranch = $state<string | null>(null);
   let flowStatus = $state<FlowStatus | null>(null);
-  let flowBranches = $state<FlowBranches>({ features: [], releases: [], hotfixes: [] });
+  let flowBranches = $state<FlowBranches>({ feature: [], release: [], hotfix: [] });
 
 
   function switchToGraph() {
@@ -53,7 +54,7 @@
       // Asked again on every open; until the answers come, show loading rather
       // than what the last open read (perhaps for another repository).
       flowStatus = null;
-      flowBranches = { features: [], releases: [], hotfixes: [] };
+      flowBranches = { feature: [], release: [], hotfix: [] };
       defaultBranch = null;
       vscode.postMessage({ type: 'checkFlowStatus' });
       vscode.postMessage({ type: 'getFlowBranches' });
@@ -401,53 +402,25 @@
                   {t('flow.initialize')}
                 </button>
               {:else}
-                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart('feature'); }}>
-                  {t('flow.start.feature.title')}
-                </button>
-                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart('release'); }}>
-                  {t('flow.start.release.title')}
-                </button>
-                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart('hotfix'); }}>
-                  {t('flow.start.hotfix.title')}
-                </button>
-                {#if flowBranches.features.length || flowBranches.releases.length || flowBranches.hotfixes.length}
+                {#each FLOW_TYPES.filter(type => flowStatus?.config?.topics[type]) as type (type)}
+                  <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(type); }}>
+                    {t(`flow.start.${type}.title`)}
+                  </button>
+                {/each}
+                {#if FLOW_TYPES.some(type => flowBranches[type].length)}
                   <div class="flow-dropdown-separator"></div>
-                  {#if flowBranches.features.length}
+                  {#each FLOW_TYPES.filter(type => flowBranches[type].length) as type (type)}
                     <div class="flow-submenu-wrapper">
                       <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t('flow.finish.feature.title')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                        {t(`flow.finish.${type}.title`)}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
-                        {#each flowBranches.features as branch}
-                          <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish('feature', branch); }}>{branch}</button>
+                        {#each flowBranches[type] as branch}
+                          <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish(type, branch); }}>{branch}</button>
                         {/each}
                       </div>
                     </div>
-                  {/if}
-                  {#if flowBranches.releases.length}
-                    <div class="flow-submenu-wrapper">
-                      <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t('flow.finish.release.title')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
-                      </button>
-                      <div class="flow-submenu">
-                        {#each flowBranches.releases as branch}
-                          <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish('release', branch); }}>{branch}</button>
-                        {/each}
-                      </div>
-                    </div>
-                  {/if}
-                  {#if flowBranches.hotfixes.length}
-                    <div class="flow-submenu-wrapper">
-                      <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t('flow.finish.hotfix.title')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
-                      </button>
-                      <div class="flow-submenu">
-                        {#each flowBranches.hotfixes as branch}
-                          <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish('hotfix', branch); }}>{branch}</button>
-                        {/each}
-                      </div>
-                    </div>
-                  {/if}
+                  {/each}
                 {/if}
               {/if}
             </div>

@@ -35,7 +35,7 @@
 </script>
 
 <Modal title={t(titleKey)} {onClose}>
-  <p class="modal-desc">{t(descKey, { developBranch: baseBranch, productionBranch: baseBranch })}</p>
+  <p class="modal-desc">{t(descKey, { base: baseBranch })}</p>
 
   <div class="modal-context-card">
     <span use:tooltip={baseBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{baseBranch}</span></span>

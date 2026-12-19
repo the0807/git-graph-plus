@@ -295,14 +295,13 @@
   />
 {/if}
 
-{#if modalStore.flowStart.show && flowConfig}
+{#if modalStore.flowStart.show && flowConfig?.topics[modalStore.flowStart.flowType]}
   {@const flowType = modalStore.flowStart.flowType}
-  {@const prefix = flowType === 'feature' ? flowConfig.featurePrefix : flowType === 'release' ? flowConfig.releasePrefix : flowConfig.hotfixPrefix}
-  {@const baseBranch = flowType === 'hotfix' ? flowConfig.productionBranch : flowConfig.developBranch}
+  {@const topic = flowConfig.topics[flowType]!}
   <FlowStartModal
     {flowType}
-    {prefix}
-    {baseBranch}
+    prefix={topic.prefix}
+    baseBranch={topic.startPoint}
     onClose={() => { modalStore.closeFlowStart(); }}
     onStart={(name) => {
       const ft = flowType;
@@ -389,16 +388,18 @@
   />
 {/if}
 
-{#if modalStore.flowFinish.show && flowConfig}
+{#if modalStore.flowFinish.show && flowConfig?.topics[modalStore.flowFinish.flowType]}
+  {@const topic = flowConfig.topics[modalStore.flowFinish.flowType]!}
   <FlowFinishModal
     flowType={modalStore.flowFinish.flowType}
     branchName={modalStore.flowFinish.branchName}
     config={flowConfig}
+    {topic}
     onClose={() => { modalStore.closeFlowFinish(); }}
     onFinish={() => {
       const ft = modalStore.flowFinish.flowType;
       const bn = modalStore.flowFinish.branchName;
-      const name = flowShortName(bn, flowConfig!, ft);
+      const name = flowShortName(bn, topic);
       modalStore.closeFlowFinish();
       vscode.postMessage({ type: 'flowAction', payload: { flowType: ft, action: 'finish', name } });
     }}

@@ -74,7 +74,7 @@ describe('i18n key parity', () => {
       'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull', 'revert.revert', 'merge.merge',
       'rebaseBranch.rebase', 'reset.resetBtn',
       'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick', 'conflict.op.squash',
-      'flow.group', 'flow.finish.feature.step3', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
+      'flow.group', 'flow.finish.step.checkout', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
       'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls', 'stashPop.pop',
     ],
   };

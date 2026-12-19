@@ -7,6 +7,7 @@ import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
 import { postFromHost } from '../../../__tests__/host-reply';
+import { CLASSIC_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
 
 // Toolbar buttons are located by their codicon (or wrapper) instead of by
 // position, so reordering the toolbar doesn't break these tests.
@@ -384,7 +385,7 @@ describe('Toolbar — flow dropdown', () => {
   it('reopening shows loading until the new answers come, not the last open\'s Flow state', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { cli: 'next', initialized: true, config: null });
+    postFromHost('flowStatus', { cli: 'next', initialized: true, config: CLASSIC_FLOW });
     await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
     await fireEvent.click(getFlow(container)); // close
     await fireEvent.click(getFlow(container)); // reopen, e.g. after switching repositories
@@ -429,8 +430,8 @@ describe('Toolbar — flow buttons', () => {
 
     async function clickItem(matcher: (text: string) => boolean) {
       await fireEvent.click(getFlow(container)); // open dropdown
-      postFromHost('flowStatus', { cli: 'next', initialized: true, config: null });
-      postFromHost('flowBranches', { features: [], releases: [], hotfixes: [] });
+      postFromHost('flowStatus', { cli: 'next', initialized: true, config: CLASSIC_FLOW });
+      postFromHost('flowBranches', { feature: [], release: [], hotfix: [] });
       await waitFor(() => {
         expect(container.querySelectorAll('.flow-dropdown-item').length).toBeGreaterThan(0);
       });
@@ -448,17 +449,25 @@ describe('Toolbar — flow buttons', () => {
     expect(openFlowStart).toHaveBeenLastCalledWith('hotfix');
   });
 
+  it('offers only the branch types the repository uses', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(getFlow(container));
+    postFromHost('flowStatus', { cli: 'next', initialized: true, config: GITHUB_FLOW });
+    await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).toContain('Start Feature'));
+    expect(container.querySelector('.flow-submenu')?.textContent).not.toMatch(/Release|Hotfix/);
+  });
+
   it('FlowFinish submenu items open the FlowFinish modal with branch name', async () => {
     const openFlowFinish = vi.spyOn(modalStore, 'openFlowFinish');
     const { container } = render(Toolbar);
 
     async function clickBranchItem(branchName: string) {
       await fireEvent.click(getFlow(container));
-      postFromHost('flowStatus', { cli: 'next', initialized: true, config: null });
+      postFromHost('flowStatus', { cli: 'next', initialized: true, config: CLASSIC_FLOW });
       postFromHost('flowBranches', {
-          features: ['feature/login'],
-          releases: ['release/1.0'],
-          hotfixes: ['hotfix/2.1'],
+          feature: ['feature/login'],
+          release: ['release/1.0'],
+          hotfix: ['hotfix/2.1'],
         });
       await waitFor(() => {
         expect(container.querySelector('.flow-dropdown')?.textContent ?? '').toContain(branchName);

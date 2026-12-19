@@ -14,6 +14,7 @@ import { waitUntil } from './wait-until';
 import type { Commit } from '../lib/types';
 import type { ShowModalPayload } from '../../../src/utils/message-bus';
 import { makeCommit } from './commit-fixture';
+import { CLASSIC_FLOW } from './flow-config';
 
 // setup.ts resets every store to its defaults; App's tests start with
 // auto-loading off so a render doesn't ask for more history by itself.
@@ -834,11 +835,7 @@ describe('App — fullRefresh and tagDetails', () => {
     render(App);
     postFromHost('flowStatus', {
       cli: 'next', initialized: true,
-      config: {
-        productionBranch: 'main', developBranch: 'develop',
-        featurePrefix: 'feature/', releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-      },
+      config: CLASSIC_FLOW,
     });
     // Now open the FlowFinish modal — it should render (depends on flowConfig)
     modalStore.openFlowFinish('feature', 'feature/x');
@@ -992,11 +989,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     render(App);
     postFromHost('flowStatus', {
       cli: 'next', initialized: true,
-      config: {
-        productionBranch: 'main', developBranch: 'develop',
-        featurePrefix: 'feature/', releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-      },
+      config: CLASSIC_FLOW,
     });
     open();
     const confirm = await waitUntil(() => document.querySelector<HTMLButtonElement>('.modal button.primary, .modal .danger-btn'));
@@ -1099,11 +1092,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     // FlowStart requires flowConfig — seed via flowStatus message
     postFromHost('flowStatus', {
       cli: 'next', initialized: true,
-      config: {
-        productionBranch: 'main', developBranch: 'develop',
-        featurePrefix: 'feature/', releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-      },
+      config: CLASSIC_FLOW,
     });
     modalStore.openFlowStart('feature');
     await waitUntil(() => document.querySelector('.modal input'));
@@ -1222,11 +1211,7 @@ describe('App — modal cancel/close callbacks', () => {
     render(App);
     postFromHost('flowStatus', {
       cli: 'next', initialized: true,
-      config: {
-        productionBranch: 'main', developBranch: 'develop',
-        featurePrefix: 'feature/', releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
-      },
+      config: CLASSIC_FLOW,
     });
     const opens: Record<string, () => void> = {
       fetch: () => modalStore.openFetch('origin'),

@@ -26,7 +26,7 @@ import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, splitStatus, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationState, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
+import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationState, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
@@ -627,7 +627,7 @@ export class GitService {
   lfsLocks(): Promise<LfsLock[]> { return this.lfs.locks(); }
 
   // --- Git Flow (see GitFlow) ---
-  flowInit(options: FlowConfig): Promise<string> { return this.flow.init(options); }
+  flowInit(options: FlowInitOptions): Promise<string> { return this.flow.init(options); }
   /** Start a flow branch: a feature name, or a release/hotfix version. */
   flowStart(type: FlowType, name: string): Promise<string> { return this.flow.start(type, name); }
   flowFinish(type: FlowType, name: string): Promise<string> { return this.flow.finish(type, name); }

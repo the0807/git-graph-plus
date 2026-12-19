@@ -3,7 +3,7 @@ import { flowInitNamesError } from '../flow-init-names';
 
 import { branchStore } from '../../stores/branches.svelte';
 
-const defaults = { productionBranch: 'main', developBranch: 'develop', featurePrefix: 'feature/', releasePrefix: 'release/', hotfixPrefix: 'hotfix/', versionTagPrefix: '' };
+const defaults = { branches: { production: 'main', develop: 'develop' }, prefixes: { feature: 'feature/', release: 'release/' }, versionTagPrefix: '' };
 
 describe('flowInitNamesError', () => {
   it('accepts the defaults, existing branch names included', () => {
@@ -16,8 +16,8 @@ describe('flowInitNamesError', () => {
   });
 
   it('rejects a branch name or prefix git would refuse', () => {
-    expect(flowInitNamesError({ ...defaults, developBranch: 'dev elop' })).not.toBeNull();
-    expect(flowInitNamesError({ ...defaults, featurePrefix: 'feat..' })).not.toBeNull();
+    expect(flowInitNamesError({ ...defaults, branches: { production: 'main', develop: 'dev elop' } })).not.toBeNull();
+    expect(flowInitNamesError({ ...defaults, prefixes: { feature: 'feat..' } })).not.toBeNull();
     expect(flowInitNamesError({ ...defaults, versionTagPrefix: '-v' })).not.toBeNull();
   });
 });

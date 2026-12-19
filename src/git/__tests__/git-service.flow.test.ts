@@ -12,10 +12,23 @@ const FLOW_CONFIG = flowConfig({
   'gitflow.branch.main.type': 'base',
   'gitflow.branch.develop.type': 'base',
   'gitflow.branch.develop.parent': 'main',
+  'gitflow.branch.develop.autoupdate': 'true',
+  'gitflow.branch.feature.type': 'topic',
+  'gitflow.branch.feature.parent': 'develop',
   'gitflow.branch.feature.prefix': 'feature/',
+  'gitflow.branch.release.type': 'topic',
+  'gitflow.branch.release.parent': 'main',
+  'gitflow.branch.release.startpoint': 'develop',
   'gitflow.branch.release.prefix': 'release/',
-  'gitflow.branch.hotfix.prefix': 'hotfix/',
+  'gitflow.branch.release.tag': 'true',
   'gitflow.branch.release.tagprefix': 'v',
+  'gitflow.branch.hotfix.type': 'topic',
+  'gitflow.branch.hotfix.parent': 'main',
+  'gitflow.branch.hotfix.prefix': 'hotfix/',
+  'gitflow.branch.hotfix.tag': 'true',
+  'gitflow.branch.support.type': 'topic',
+  'gitflow.branch.support.parent': 'main',
+  'gitflow.branch.support.prefix': 'support/',
 });
 
 describe('GitService git-flow', () => {
@@ -98,8 +111,15 @@ describe('GitService git-flow', () => {
         cli: 'next',
         initialized: true,
         config: {
-          productionBranch: 'main', developBranch: 'develop', featurePrefix: 'feature/',
-          releasePrefix: 'release/', hotfixPrefix: 'hotfix/', versionTagPrefix: 'v',
+          bases: [
+            { name: 'main', parent: null, autoUpdate: false },
+            { name: 'develop', parent: 'main', autoUpdate: true },
+          ],
+          topics: {
+            feature: { prefix: 'feature/', startPoint: 'develop', parent: 'develop', tagPrefix: null },
+            release: { prefix: 'release/', startPoint: 'develop', parent: 'main', tagPrefix: 'v' },
+            hotfix: { prefix: 'hotfix/', startPoint: 'main', parent: 'main', tagPrefix: '' },
+          },
         },
       });
       expect(calls.filter(c => c[0] === 'config')).toHaveLength(1);
@@ -114,7 +134,7 @@ describe('GitService git-flow', () => {
         : ''));
       (service as unknown as { branches: () => Promise<BranchInfo[]> }).branches = async () =>
         ['main', 'develop', 'release/1.0', 'topic'].map(n => branch(n));
-      expect(await service.getFlowBranches()).toEqual({ features: [], releases: ['release/1.0'], hotfixes: [] });
+      expect(await service.getFlowBranches()).toEqual({ feature: [], release: ['release/1.0'], hotfix: [] });
     });
 
     it('flowStatus: not initialized when a required key is missing', async () => {
@@ -127,11 +147,9 @@ describe('GitService git-flow', () => {
 
   describe('flowInit checks', () => {
     const flowOpts = {
-      productionBranch: 'main',
-      developBranch: 'develop',
-      featurePrefix: 'feature/',
-      releasePrefix: 'release/',
-      hotfixPrefix: 'hotfix/',
+      workflow: 'classic' as const,
+      branches: { production: 'main', develop: 'develop' },
+      prefixes: { feature: 'feature/', release: 'release/', hotfix: 'hotfix/' },
       versionTagPrefix: 'v',
     };
     it('throws a helpful error when production branch is missing', async () => {
@@ -146,9 +164,15 @@ describe('GitService git-flow', () => {
         .rejects.toThrow("Branch 'main' does not exist");
     });
 
-    it('rejects using the same production and develop branch', async () => {
-      await expect(service.flowInit({ ...flowOpts, developBranch: 'main' }))
-        .rejects.toThrow('production and develop branches must be different');
+    it('refuses names it cannot use before touching the repository', async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => { calls.push(args); return ''; });
+      const init = (options: object) => service.flowInit({ ...flowOpts, ...options });
+      await expect(init({ branches: { production: 'main', develop: 'main' } })).rejects.toThrow('must be different');
+      await expect(init({ branches: { production: 'main' } })).rejects.toThrow();
+      await expect(init({ branches: { production: 'main', develop: '--force' } })).rejects.toThrow();
+      await expect(init({ workflow: 'toString' })).rejects.toThrow('Unknown workflow');
+      expect(calls).toEqual([]);
     });
   });
 });
@@ -276,6 +300,22 @@ describe('GitService.git-flow shortcuts', () => {
     expect(calls).toContainEqual(['flow', 'release', 'finish', '--no-fetch', '--no-ff', '-m', '1.0', '1.0']);
   });
 
+  it('refuses a branch type the workflow does not have', async () => {
+    const calls: string[][] = [];
+    mockExec(service, async (args) => {
+      calls.push(args);
+      return args.join(' ') === FLOW_CONFIG_READ
+        ? flowConfig({
+          'gitflow.version': '1.0', 'gitflow.branch.main.type': 'base',
+          'gitflow.branch.feature.type': 'topic', 'gitflow.branch.feature.parent': 'main', 'gitflow.branch.feature.prefix': 'feature/',
+        })
+        : '';
+    });
+    await expect(service.flowStart('release', '1.0')).rejects.toThrow('has no release branches');
+    await expect(service.flowFinish('hotfix', '1.0')).rejects.toThrow('has no hotfix branches');
+    expect(calls.filter(c => c[0] === 'flow')).toEqual([]);
+  });
+
   it('rejects flow names that start with "-" (CLI option injection)', async () => {
     const calls: string[][] = [];
     mockExec(service, async (args) => { calls.push(args); return ''; });
@@ -305,7 +345,7 @@ describe('GitService.getFlowBranches', () => {
   it('returns empty groups when flow config is not set', async () => {
     mockExec(service, async () => { throw new GitError('not set', 1, []); });
     const result = await service.getFlowBranches();
-    expect(result).toEqual({ features: [], releases: [], hotfixes: [] });
+    expect(result).toEqual({ feature: [], release: [], hotfix: [] });
   });
 
   it('groups local branches by configured prefixes, leaving out remote-tracking ones', async () => {
@@ -322,8 +362,8 @@ describe('GitService.getFlowBranches', () => {
       return '';
     });
     const result = await service.getFlowBranches();
-    expect(result.features).toEqual(['feature/login', 'feature/signup']);
-    expect(result.releases).toEqual(['release/1.0']);
-    expect(result.hotfixes).toEqual(['hotfix/1.0.1']);
+    expect(result.feature).toEqual(['feature/login', 'feature/signup']);
+    expect(result.release).toEqual(['release/1.0']);
+    expect(result.hotfix).toEqual(['hotfix/1.0.1']);
   });
 });
