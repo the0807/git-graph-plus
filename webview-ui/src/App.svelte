@@ -380,14 +380,20 @@
     reloadLog();
   }
 
-  /** Reload the graph under the current filters, keeping the loaded window size. */
-  function reloadLog() {
-    commitStore.setLoading(true);
+  /** Ask for the log up to `limit` commits under the current filters. Every getLog
+   *  after the first carries them: the host reads a missing filter as none (#136). */
+  function requestLog(limit: number | undefined) {
     vscode.postMessage({ type: 'getLog', payload: {
-      limit: commitStore.currentLimit || undefined,
+      limit,
       branches: branchFilter.length > 0 ? branchFilter : undefined,
       remoteFilter: remoteFilter.length > 0 ? remoteFilter : undefined,
     }});
+  }
+
+  /** Reload the graph under the current filters, keeping the loaded window size. */
+  function reloadLog() {
+    commitStore.setLoading(true);
+    requestLog(commitStore.currentLimit || undefined);
   }
 
   // Search-bar toggle (#95): the extension re-renders the loaded log, no git call.
@@ -580,7 +586,7 @@
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisect !== null} bisectCulpritHash={bisect?.phase === 'found' ? bisect.culprit : null} {remoteFilter} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={bisect !== null} bisectCulpritHash={bisect?.phase === 'found' ? bisect.culprit : null} {remoteFilter} onLoadMore={requestLog} />
         </div>
       {/if}
       {#if detailPanelOpen}

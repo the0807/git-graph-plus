@@ -1817,6 +1817,22 @@ describe('App — filter change handlers', () => {
     expect(lastGetLog()!.branches).toBeUndefined();
     expect((lastGetLog()!.remoteFilter as string[])).toContain('origin');
   });
+
+  // #136: the host reads a getLog without filters as "no filter", so Load more
+  // must carry them or the next page shows every branch.
+  it('Load more keeps the branch and remote filters', async () => {
+    const { container } = render(App);
+    postFromHost('logData', {
+      commits: [makeCommit('h1')], hasMore: true, currentLimit: 100,
+      branches: ['feature'], remoteFilter: ['origin'],
+    });
+    await waitUntil(() => container.querySelector('.load-more-btn'));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.load-more-btn')!);
+    expect(lastGetLog()).toEqual({
+      limit: 100 + uiStore.loadMoreCount, branches: ['feature'], remoteFilter: ['origin'],
+    });
+  });
 });
 
 describe('App — checkout-remote dirty options', () => {

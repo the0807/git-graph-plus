@@ -53,11 +53,13 @@
     bisectActive?: boolean;
     bisectCulpritHash?: string | null;
     remoteFilter?: string[];
+    /** Ask for the log up to `limit` commits under the graph's current filters (#136). */
+    onLoadMore: (limit: number) => void;
     headJumpNonce?: number;
     onHeadOffscreenChange?: (offscreen: boolean) => void;
   }
 
-  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
+  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], onLoadMore, headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
 
@@ -419,7 +421,7 @@
   function loadMore() {
     if (!commitStore.hasMore || commitStore.loadingMore) return;
     commitStore.setLoadingMore(true);
-    vscode.postMessage({ type: 'getLog', payload: { limit: commitStore.currentLimit + uiStore.loadMoreCount } });
+    onLoadMore(commitStore.currentLimit + uiStore.loadMoreCount);
   }
 
   // Issue #61: with the opt-in setting on, fetch the next chunk as soon as the
