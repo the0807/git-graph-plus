@@ -34,6 +34,18 @@ describe('parseRemoteHost', () => {
       host: 'gitlab.example.com', owner: 'group', repo: 'proj', webOrigin: 'https://gitlab.example.com',
     });
   });
+  it('parses scp shorthand without a user', () => {
+    expect(parseRemoteHost('github.com:owner/repo.git')).toEqual({
+      host: 'github.com', owner: 'owner', repo: 'repo', webOrigin: 'https://github.com',
+    });
+  });
+
+  it('takes neither a Windows path nor an insteadOf shorthand for a host', () => {
+    for (const url of ['C:/Users/me/repo.git', 'C:\\repos\\x/y', './a.b:c/d', '/srv/a.b:c/d', 'gh:owner/repo']) {
+      expect(parseRemoteHost(url)).toBeNull();
+    }
+  });
+
   it('returns null for malformed url', () => {
     expect(parseRemoteHost('not a url')).toBeNull();
     expect(parseRemoteHost('')).toBeNull();

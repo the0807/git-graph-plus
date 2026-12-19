@@ -38,8 +38,11 @@ export function parseRemoteHost(url: string): RemoteInfo | null {
     return { host, owner: proto[4], repo: proto[5], webOrigin };
   }
 
-  // ssh shorthand: git@host:owner/repo(.git)
-  const ssh = trimmed.match(/^[^@\s/]+@([^:/\s]+):(.+?)\/([^/\s]+?)(?:\.git)?\/?$/);
+  // ssh shorthand: [user@]host:owner/repo(.git). Without a user, only a name
+  // with a dot is taken for a host: `C:/repos/x` is a Windows path, and a bare
+  // word is an ssh alias or an insteadOf shorthand (`gh:owner/repo`), not a
+  // web server's name.
+  const ssh = trimmed.match(/^(?:[^@\s/]+@(?=[^:/\s]+:)|(?=[^:/\s@\\]+\.[^:/\s@\\]+:))([^:/\s]+):(.+?)\/([^/\s]+?)(?:\.git)?\/?$/);
   if (ssh) return { host: ssh[1], owner: ssh[2], repo: ssh[3], webOrigin: `https://${ssh[1]}` };
 
   return null;
