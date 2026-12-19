@@ -52,12 +52,12 @@
     <table class="md-table">
       <thead>
         <tr>
-          {#each table.header as cell}<th><Self tokens={cell.tokens} /></th>{/each}
+          {#each table.header as cell, i}<th style:text-align={table.align[i]}><Self tokens={cell.tokens} /></th>{/each}
         </tr>
       </thead>
       <tbody>
         {#each table.rows as row}
-          <tr>{#each row as cell}<td><Self tokens={cell.tokens} /></td>{/each}</tr>
+          <tr>{#each row as cell, i}<td style:text-align={table.align[i]}><Self tokens={cell.tokens} /></td>{/each}</tr>
         {/each}
       </tbody>
     </table>

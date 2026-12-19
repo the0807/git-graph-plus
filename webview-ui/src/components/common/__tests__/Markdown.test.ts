@@ -22,6 +22,13 @@ describe('Markdown', () => {
     expect(container.querySelector('del')?.textContent).toBe('s');
   });
 
+  it('aligns table columns as their delimiter row says', () => {
+    const { container } = render(Markdown, { props: { text: '| a | b | c |\n|---|:-:|--:|\n| 1 | 2 | 3 |' } });
+    const aligns = (tag: string) => [...container.querySelectorAll<HTMLElement>(tag)].map(c => c.style.textAlign);
+    expect(aligns('th')).toEqual(['', 'center', 'right']);
+    expect(aligns('td')).toEqual(['', 'center', 'right']);
+  });
+
   it('renders inline and fenced code', () => {
     const { container } = render(Markdown, { props: { text: 'use `x`\n\n```\ncode\n```' } });
     expect(container.querySelector('code')?.textContent).toBe('x');
