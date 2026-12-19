@@ -399,7 +399,8 @@ export class GitService {
   async tags(): Promise<TagInfo[]> {
     return this.dedupe('tags', async () => {
       const raw = await this.exec([
-        'tag', '-l', '--sort=-creatordate',
+        // --no-column: column.ui=always would lay the records out side by side.
+        'tag', '-l', '--no-column', '--sort=-creatordate',
         // lstrip, not :short: a tag sharing its name with a branch would read `tags/v1`.
         '--format=%(refname:lstrip=2)%00%(if)%(*objectname:short)%(then)%(*objectname:short)%(else)%(objectname:short)%(end)%00%(objecttype)%00%(contents:subject)%00%(contents:body)%01%02%03',
       ]);

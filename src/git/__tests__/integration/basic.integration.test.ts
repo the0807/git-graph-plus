@@ -368,6 +368,14 @@ describe('GitService integration — basic queries', () => {
       expect(names).toContain('v1.1.0');
     });
 
+    it('lists every tag under column.ui=always', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['tag', 'a1']);
+      runGit(repo.path, ['tag', 'a2']);
+      runGit(repo.path, ['config', 'column.ui', 'always']);
+      expect((await svc.tags()).map(t => t.name).sort()).toEqual(['a1', 'a2']);
+    });
+
     it('returns empty array when no tags', async () => {
       commit(repo.path, 'init');
       const tags = await svc.tags();
