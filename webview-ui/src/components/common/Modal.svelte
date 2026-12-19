@@ -76,8 +76,17 @@
     };
   });
 
+  // A drag between the dialog and the overlay (selecting an input's text past
+  // the edge) ends in a click on their common parent, the overlay: not a click
+  // outside, so the modal stays.
+  let pressTouchedDialog = false;
+  function trackPress(e: MouseEvent) {
+    const inDialog = e.target !== e.currentTarget;
+    pressTouchedDialog = e.type === 'mousedown' ? inDialog : pressTouchedDialog || inDialog;
+  }
+
   function handleOverlayClick() {
-    if (ready) { onClose(); }
+    if (ready && !pressTouchedDialog) { onClose(); }
   }
 
   // Fallback Enter handler: if focus is still on the dialog (e.g. the primary button
@@ -97,7 +106,7 @@
   }
 </script>
 
-<div class="modal-overlay" onclick={handleOverlayClick} role="presentation">
+<div class="modal-overlay" onmousedown={trackPress} onmouseup={trackPress} onclick={handleOverlayClick} role="presentation">
   <div
     class="modal"
     bind:this={dialogEl}

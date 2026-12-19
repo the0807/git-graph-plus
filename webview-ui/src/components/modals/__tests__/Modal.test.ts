@@ -56,6 +56,23 @@ describe('Modal (close behavior, exercised via CreateBranchModal)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('stays open when a text selection is dragged from the dialog onto the overlay', async () => {
+    const onClose = vi.fn();
+    const { container } = render(CreateBranchModal, { startPoint: 'main', onClose, onCreate: vi.fn() });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const overlay = container.querySelector<HTMLDivElement>('.modal-overlay')!;
+    await fireEvent.mouseDown(container.querySelector('input.modal-input')!);
+    await fireEvent.mouseUp(overlay);
+    await fireEvent.click(overlay);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // A press that starts and ends on the overlay still closes it.
+    await fireEvent.mouseDown(overlay);
+    await fireEvent.mouseUp(overlay);
+    await fireEvent.click(overlay);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('Enter on the dialog clicks the first non-disabled .primary button', async () => {
     const onCreate = vi.fn();
     const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate });
