@@ -120,75 +120,77 @@
   {:else if loadFailed}
     <div class="empty-state">{t('common.loadFailed')}</div>
   {:else}
-    <!-- Contributors -->
-    <div class="stats-section">
-      <div class="section-header">
-        <h3 class="stats-title">{t('stats.contributors', { count: byAuthor.length })}</h3>
-        <span class="stats-subtitle">{t('stats.totalCommits', { count: fmtCount(totalCommits) })}</span>
-      </div>
-      <div class="author-list">
-        {#each showAllAuthors ? byAuthor : byAuthor.slice(0, AUTHOR_LIMIT) as author, i}
-          <div class="author-row">
-            <span class="author-rank">#{i + 1}</span>
-            {#if avatarStore.enabled}
-              {#if i < AVATAR_AUTHORS}
-                <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
-              {:else}
-                <span class="author-avatar"></span>
+    <div class="stats-sections">
+      <!-- Contributors -->
+      <div class="stats-section">
+        <div class="section-header">
+          <h3 class="stats-title">{t('stats.contributors', { count: byAuthor.length })}</h3>
+          <span class="stats-subtitle">{t('stats.totalCommits', { count: fmtCount(totalCommits) })}</span>
+        </div>
+        <div class="author-list">
+          {#each showAllAuthors ? byAuthor : byAuthor.slice(0, AUTHOR_LIMIT) as author, i}
+            <div class="author-row">
+              <span class="author-rank">#{i + 1}</span>
+              {#if avatarStore.enabled}
+                {#if i < AVATAR_AUTHORS}
+                  <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
+                {:else}
+                  <span class="author-avatar"></span>
+                {/if}
               {/if}
-            {/if}
-            <div class="author-info">
-              <span class="author-name truncate">{displayName(author.author, author.email)}</span>
-              <div class="author-bar-container">
-                <div class="author-bar" style="width: {(author.count / maxCount) * 100}%"></div>
+              <div class="author-info">
+                <span class="author-name truncate">{displayName(author.author, author.email)}</span>
+                <div class="author-bar-container">
+                  <div class="author-bar" style="width: {(author.count / maxCount) * 100}%"></div>
+                </div>
               </div>
-            </div>
-            <span class="author-count">{fmtCount(author.count)}</span>
-            <span class="author-percent">{((author.count / totalCommits) * 100).toFixed(0)}%</span>
-          </div>
-        {/each}
-      </div>
-      {#if !showAllAuthors && byAuthor.length > AUTHOR_LIMIT}
-        <LoadMoreButton label={t('stats.showAllContributors', { count: fmtCount(byAuthor.length) })} loading={false} onclick={() => { showAllAuthors = true; }} />
-      {/if}
-    </div>
-
-    <!-- Heatmap -->
-    <div class="stats-section">
-      <div class="section-header">
-        <h3 class="stats-title">{t('stats.commitsByDayHour', { count: fmtCount(totalCommits) })}</h3>
-        <!-- What the numbers cover: `git log --all --no-merges`, binned by the
-             hour in each author's own timezone. -->
-        <span class="stats-subtitle">{t('stats.scope')}</span>
-      </div>
-      <div class="heatmap-container">
-        <div class="heatmap">
-          <div class="heatmap-header">
-            <div class="heatmap-label"></div>
-            {#each Array(24) as _, h}
-              <div class="heatmap-hour" class:minor={h % 3 !== 0}>{hh(h)}</div>
-            {/each}
-          </div>
-          {#each Array(7) as _, d}
-            <div class="heatmap-row">
-              <div class="heatmap-label">{WEEKDAYS[d]}</div>
-              {#each Array(24) as _, h}
-                {@const count = getHeatCount(d, h)}
-                <div
-                  class="heatmap-cell"
-                  style="background: {getHeatColor(count)}"
-                  use:tooltip={t('stats.heatCell', { day: WEEKDAYS[d], hour: hh(h), count: fmtCount(count) })}
-                ></div>
-              {/each}
+              <span class="author-count">{fmtCount(author.count)}</span>
+              <span class="author-percent">{((author.count / totalCommits) * 100).toFixed(0)}%</span>
             </div>
           {/each}
         </div>
-        <div class="heatmap-legend">
-          <span class="heatmap-legend-label">{t('stats.less')}</span>
-          {#each [0, 0.25, 0.5, 0.75, 1] as intensity}
-            <div class="heatmap-legend-cell" style="background: {intensity === 0 ? 'rgba(128,128,128,0.08)' : heatFill(intensity)}"></div>
-          {/each}
-          <span class="heatmap-legend-label">{t('stats.more')}</span>
+        {#if !showAllAuthors && byAuthor.length > AUTHOR_LIMIT}
+          <LoadMoreButton label={t('stats.showAllContributors', { count: fmtCount(byAuthor.length) })} loading={false} onclick={() => { showAllAuthors = true; }} />
+        {/if}
+      </div>
+
+      <!-- Heatmap -->
+      <div class="stats-section">
+        <div class="section-header">
+          <h3 class="stats-title">{t('stats.commitsByDayHour', { count: fmtCount(totalCommits) })}</h3>
+          <!-- What the numbers cover: `git log --all --no-merges`, binned by the
+               hour in each author's own timezone. -->
+          <span class="stats-subtitle">{t('stats.scope')}</span>
+        </div>
+        <div class="heatmap-container">
+          <div class="heatmap">
+            <div class="heatmap-header">
+              <div class="heatmap-label"></div>
+              {#each Array(24) as _, h}
+                <div class="heatmap-hour" class:minor={h % 3 !== 0}>{hh(h)}</div>
+              {/each}
+            </div>
+            {#each Array(7) as _, d}
+              <div class="heatmap-row">
+                <div class="heatmap-label">{WEEKDAYS[d]}</div>
+                {#each Array(24) as _, h}
+                  {@const count = getHeatCount(d, h)}
+                  <div
+                    class="heatmap-cell"
+                    style="background: {getHeatColor(count)}"
+                    use:tooltip={t('stats.heatCell', { day: WEEKDAYS[d], hour: hh(h), count: fmtCount(count) })}
+                  ></div>
+                {/each}
+              </div>
+            {/each}
+          </div>
+          <div class="heatmap-legend">
+            <span class="heatmap-legend-label">{t('stats.less')}</span>
+            {#each [0, 0.25, 0.5, 0.75, 1] as intensity}
+              <div class="heatmap-legend-cell" style="background: {intensity === 0 ? 'rgba(128,128,128,0.08)' : heatFill(intensity)}"></div>
+            {/each}
+            <span class="heatmap-legend-label">{t('stats.more')}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -202,8 +204,18 @@
     padding: 20px;
   }
 
+  /* Side by side when each section gets at least 480px, stacked otherwise.
+     Both fill the panel, and the heatmap's square cells don't grow huge in a
+     wide one. */
+  .stats-sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+    gap: 28px 32px;
+    align-items: start;
+  }
+
   .stats-section {
-    margin-bottom: 28px;
+    min-width: 0;
   }
 
   .section-header {
@@ -311,9 +323,9 @@
   }
 
   /* ---- Heatmap ---- */
-  /* Cells flex with the panel (square, up to 22px) instead of a fixed 22px
-     grid: a fixed ~620px grid centered in a narrower panel overflowed on both
-     sides, and the left half (weekday labels) couldn't be scrolled to. */
+  /* Square cells flex with the section instead of having a fixed width: a
+     fixed grid centered in a narrower panel overflowed on both sides, and the
+     left half (weekday labels) couldn't be scrolled to. */
   .heatmap-container {
     display: flex;
     flex-direction: column;
@@ -327,7 +339,6 @@
     flex-direction: column;
     gap: 2px;
     width: 100%;
-    max-width: calc(40px + 24 * 24px);
   }
 
   .heatmap-header, .heatmap-row {
