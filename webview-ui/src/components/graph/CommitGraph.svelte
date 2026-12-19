@@ -314,6 +314,15 @@
     focusRingHash = lastInputKeyboard ? hash : null;
   }
 
+  // A badge's ring, decided as the row's is (see focusRingHash).
+  function handleBadgeFocus(e: FocusEvent) {
+    (e.currentTarget as HTMLElement).toggleAttribute('data-focus-ring', lastInputKeyboard);
+  }
+
+  function handleBadgeBlur(e: FocusEvent) {
+    (e.currentTarget as HTMLElement).removeAttribute('data-focus-ring');
+  }
+
   function handleRowBlur(hash: string) {
     if (focusRingHash === hash) focusRingHash = null;
   }
@@ -535,11 +544,11 @@
     if (!uiStore.dblClickCheckoutRefBadge || !checkoutRefBadge(ref)) handleRowDblClick(commit, false);
   }
 
-  // Enter on a badge is its double-click. A checkout stops the key there; with
-  // badge checkout off (or a badge with nothing to check out) the key reaches
-  // the row, which selects the commit.
+  // Enter or Space on a badge is its double-click. A checkout stops the key
+  // there; with badge checkout off (or a badge with nothing to check out) the
+  // key reaches the row, which selects the commit.
   function handleRefBadgeKeydown(e: KeyboardEvent, ref: Ref) {
-    if (e.key === 'Enter' && uiStore.dblClickCheckoutRefBadge && checkoutRefBadge(ref)) {
+    if ((e.key === 'Enter' || e.key === ' ') && uiStore.dblClickCheckoutRefBadge && checkoutRefBadge(ref)) {
       e.stopPropagation();
       e.preventDefault();
     }
@@ -591,7 +600,8 @@
   }
 
   function handleRowKeydown(e: KeyboardEvent, commit: typeof displayCommits[0]) {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.key === ' ') e.preventDefault(); // it would scroll the graph
     if (commit.hash === UNCOMMITTED_HASH) {
       openUncommitted();
     } else {
@@ -914,7 +924,7 @@
     <!-- Author / hash / date cells, shared by the in-row meta (normal mode) and the
          pinned overlay (horizontal-scroll mode). -->
     {#snippet metaCells(commit: typeof displayCommits[0])}
-      <div class="col-author">
+      <div class="col-author" role="gridcell">
         {#if commit.hash !== UNCOMMITTED_HASH}
           <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
             {#if avatarStore.enabled}
@@ -931,8 +941,8 @@
           {/if}
         {/if}
       </div>
-      <div class="col-hash" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? commit.hash : ''}>{commit.hash !== UNCOMMITTED_HASH ? commit.abbreviatedHash : ''}</div>
-      <div class="col-date" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.short(commit.author.date) : ''}</div>
+      <div class="col-hash" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? commit.hash : ''}>{commit.hash !== UNCOMMITTED_HASH ? commit.abbreviatedHash : ''}</div>
+      <div class="col-date" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.short(commit.author.date) : ''}</div>
     {/snippet}
 
     <!-- Column headers -->
@@ -987,7 +997,10 @@
       <div
         class="visible-rows"
         style="position: absolute; top: {startIndex * ROW_HEIGHT}px; width: 100%;"
-        role="rowgroup"
+        role="grid"
+        aria-label={t('toolbar.history')}
+        aria-rowcount={displayCommits.length}
+        aria-multiselectable="true"
       >
         {#each visibleCommits as { commit, index } (commit.hash)}
           {@const dot = displayDots[index]}
@@ -1001,12 +1014,15 @@
             oncontextmenu={(e) => handleRowContextMenu(e, commit)}
             use:tooltip={commit.hash === UNCOMMITTED_HASH ? t('graph.clickToOpenScm') : ''}
             role="row"
+            aria-rowindex={index + 1}
+            aria-selected={rowStateClasses(commit, rowState).selected}
+            aria-owns={horizontalScroll ? `meta-${commit.hash}` : undefined}
             tabindex={tabStopHash === commit.hash ? 0 : -1}
             onfocus={() => handleRowFocus(commit.hash)}
             onblur={() => handleRowBlur(commit.hash)}
             onkeydown={(e) => handleRowKeydown(e, commit)}
           >
-            <div class="col-message" style="padding-left: {(displayLeftMargin[index] ?? 0) * X_SCALE + 4}px;">
+            <div class="col-message" role="gridcell" style="padding-left: {(displayLeftMargin[index] ?? 0) * X_SCALE + 4}px;">
               {#if currentBranchLocalOnly.has(commit.hash)}
                 <span class="local-dot" use:tooltip={t('graph.notPushed')}></span>
               {:else if currentBranchRemoteAhead.has(commit.hash)}
@@ -1027,7 +1043,7 @@
                       ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
                       role="button"
                       tabindex={tabStopHash === commit.hash ? 0 : -1}
-                      onkeydown={(e) => handleRefBadgeKeydown(e, ref)}
+                      onkeydown={(e) => handleRefBadgeKeydown(e, ref)} onfocus={handleBadgeFocus} onblur={handleBadgeBlur}
                     >
                       <i class="codicon codicon-cloud ref-icon"></i>
                     </span>
@@ -1046,7 +1062,7 @@
                     ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
                     role="button"
                     tabindex={tabStopHash === commit.hash ? 0 : -1}
-                    onkeydown={(e) => handleRefBadgeKeydown(e, ref)}
+                    onkeydown={(e) => handleRefBadgeKeydown(e, ref)} onfocus={handleBadgeFocus} onblur={handleBadgeBlur}
                   >
                     {#if ref.type === 'head'}
                       <i class="codicon codicon-check ref-icon"></i>
@@ -1097,10 +1113,12 @@
           style="height: {totalHeight}px; width: {RIGHT_COLS_WIDTH}px;"
         >
           {#each visibleCommits as { commit, index } (commit.hash)}
+            <!-- Not a row of its own: the commit's row owns these cells (aria-owns). -->
+            <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
             <div
+              id="meta-{commit.hash}"
               class={['meta-row', rowStateClasses(commit, rowState)]}
               style="top: {index * ROW_HEIGHT}px; height: {ROW_HEIGHT}px;"
-              role="row"
               tabindex={-1}
               onclick={(e) => handleRowClick(commit, e)}
               ondblclick={() => handleRowDblClick(commit)}
@@ -1580,9 +1598,14 @@
     transition: box-shadow 0.1s;
   }
 
-  /* No focus ring on click/keyboard focus. Otherwise clicking a badge and then
+  /* No ring from :focus-visible, only from the keyboard (data-focus-ring).
+     Otherwise clicking a badge and then
      pressing Esc flips it into :focus-visible, drawing an unwanted outline. */
   .ref-badge:focus-visible { outline: none; }
+  .ref-badge:global([data-focus-ring]) {
+    outline: 1px solid var(--vscode-focusBorder, #007fd4);
+    outline-offset: -1px;
+  }
 
   /* Only the current-branch check mark gets a heavier stroke for emphasis.
      Other icons (cloud/worktree/tag/…) keep their normal weight — a text-stroke

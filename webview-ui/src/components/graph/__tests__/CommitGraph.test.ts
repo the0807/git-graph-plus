@@ -1594,6 +1594,36 @@ describe('CommitGraph row clicks and double-click checkout (#134)', () => {
     expect(uiStore.selectedCommitHash).toBeNull();
   });
 
+  it('Space on a badge checks out, as on any button', async () => {
+    const { badge } = await renderGraph();
+    await fireEvent.keyDown(badge, { key: ' ' });
+    expect(checkedOut()).toBe(true);
+  });
+
+  it('a badge shows its focus ring for the keyboard, not for a click', async () => {
+    const { badge } = await renderGraph();
+    await fireEvent.keyDown(window, { key: 'Tab' });
+    await fireEvent.focus(badge);
+    expect(badge.hasAttribute('data-focus-ring')).toBe(true);
+    await fireEvent.blur(badge);
+    expect(badge.hasAttribute('data-focus-ring')).toBe(false);
+    await fireEvent.pointerDown(badge);
+    await fireEvent.focus(badge);
+    expect(badge.hasAttribute('data-focus-ring')).toBe(false);
+  });
+
+  it('is a grid whose rows tell their position and selection', async () => {
+    const { rows } = await renderGraph();
+    const grid = rows[0].parentElement!;
+    expect(grid.getAttribute('role')).toBe('grid');
+    expect(grid.getAttribute('aria-rowcount')).toBe(String(rows.length));
+    expect(grid.getAttribute('aria-label')).toBeTruthy();
+    await fireEvent.keyDown(rows[1], { key: ' ' });
+    expect(Array.from(rows, r => r.getAttribute('aria-selected'))).toEqual(Array.from(rows, (_, i) => String(i === 1)));
+    expect(rows[1].getAttribute('aria-rowindex')).toBe('2');
+    expect(rows[1].querySelectorAll('[role="gridcell"]')).toHaveLength(4);
+  });
+
   it('with ref-badge double-click checkout off, Enter on a badge checks nothing out either', async () => {
     uiStore.dblClickCheckoutRefBadge = false;
     const { badge } = await renderGraph();
