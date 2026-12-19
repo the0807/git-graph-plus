@@ -225,6 +225,12 @@
     (next as HTMLElement | null)?.focus();
   }
 
+  // The mouse's Enter. A double-click on a link in the message is the link's.
+  function handleRowDblClick(e: MouseEvent, entry: ReflogEntry) {
+    if ((e.target as Element).closest('a, button')) return;
+    onShowInGraph(entry.hash);
+  }
+
   function openContextMenu(e: MouseEvent, entry: ReflogEntry) {
     e.preventDefault();
     e.stopPropagation();
@@ -352,6 +358,7 @@
           class="reflog-row"
           class:dangling={entry.dangling}
           oncontextmenu={(e) => openContextMenu(e, entry)}
+          ondblclick={(e) => handleRowDblClick(e, entry)}
           onkeydown={(e) => handleRowKeydown(e, entry)}
           onfocus={() => { focusSelector = entry.selector; }}
           role="option"

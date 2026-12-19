@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import Reflog from '../Reflog.svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
+import { commitLinkRulesStore } from '../../../lib/stores/commit-link-rules.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 
 import type { ReflogEntry } from '../../../lib/types';
@@ -292,6 +293,25 @@ describe('Reflog — search and filter', () => {
     );
     expect(req).toBeDefined();
     expect((req!.data as { payload: { ref: string; limit: number } }).payload).toMatchObject({ ref: 'feat', limit: 200 });
+  });
+});
+
+describe('Reflog — double-click', () => {
+  it('shows the entry in the graph, as Enter does', async () => {
+    const onShowInGraph = vi.fn();
+    const { container } = render(Reflog, { active: true, onShowInGraph });
+    await deliverReflog([entry({ hash: 'cafe1234' })]);
+    await fireEvent.dblClick(container.querySelector('.reflog-row .reflog-msg')!);
+    expect(onShowInGraph).toHaveBeenCalledExactlyOnceWith('cafe1234');
+  });
+
+  it('leaves a double-click on a link in the message to the link', async () => {
+    commitLinkRulesStore.set([{ pattern: '#(\\d+)', url: 'https://gh/issues/$1' }]);
+    const onShowInGraph = vi.fn();
+    const { container } = render(Reflog, { active: true, onShowInGraph });
+    await deliverReflog([entry({ message: 'commit: fix #12' })]);
+    await fireEvent.dblClick(container.querySelector('.reflog-msg a')!);
+    expect(onShowInGraph).not.toHaveBeenCalled();
   });
 });
 
