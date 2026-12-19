@@ -21,6 +21,14 @@ describe('classifyPath', () => {
     expect(classifyPath('/repo/.git/packed-refs', gitDir, commonDir)).toBe('refs');
   });
 
+  it('classifies the reftable list as refs, in the main gitdir and a linked worktree', () => {
+    expect(classifyPath('/repo/.git/reftable/tables.list', gitDir, commonDir)).toBe('refs');
+    const wtGitDir = '/repo/.git/worktrees/feat';
+    expect(classifyPath(`${wtGitDir}/reftable/tables.list`, wtGitDir, commonDir)).toBe('refs');
+    expect(classifyPath('/repo/.git/reftable/tables.list', wtGitDir, commonDir)).toBe('refs');
+    expect(classifyPath('/repo/.git/reftable/tables.list.lock', gitDir, commonDir)).toBe('ignore');
+  });
+
   it('classifies config as refs (remote add/remove affects ref-display)', () => {
     expect(classifyPath('/repo/.git/config', gitDir, commonDir)).toBe('refs');
   });

@@ -95,6 +95,28 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     expect(onChange).toHaveBeenCalledWith('refs');
   });
 
+  it('reports a ref change in a reftable repo, where only tables.list moves', () => {
+    fireOn('reftable/tables.list', `${REPO}/.git/reftable/tables.list`);
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('refs');
+  });
+
+  it('reports a linked worktree switching branch in a reftable repo', () => {
+    fireOn('worktrees/*/reftable/tables.list', `${REPO}/.git/worktrees/feat/reftable/tables.list`);
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('refs');
+  });
+
+  it('watches the reftable files for the sidebar too', () => {
+    h.watchers.length = 0;
+    const sidebar = new FileWatcher(REPO, vi.fn(), { refsOnly: true });
+    const patterns = h.watchers.map(w => w.pattern.pattern);
+    sidebar.dispose();
+    expect(patterns).toContain('reftable/tables.list');
+    expect(patterns).toContain('worktrees/*/reftable/tables.list');
+  });
+
   it('ignores ref lockfiles from a fetch that moved nothing', () => {
     fireOn('refs/**', `${REPO}/.git/refs/remotes/origin/HEAD.lock`, 'create');
     fireOn('refs/**', `${REPO}/.git/refs/remotes/origin/HEAD.lock`, 'delete');

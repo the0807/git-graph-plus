@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { isFullHash } from '../../commit-hash';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
@@ -20,7 +21,7 @@ describe('GitService integration — resolveDiffBaseRef', () => {
 
     // A plain object name — no `~1` shorthand — that markdown-diff tools accept.
     expect(base).toBe(first);
-    expect(base).toMatch(/^[0-9a-f]{40}$/);
+    expect(isFullHash(base)).toBe(true);
   });
 
   it('resolves a root commit (no parent) to the empty tree object', async () => {

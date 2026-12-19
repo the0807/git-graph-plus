@@ -25,6 +25,11 @@ const NOISY_ENV_OVERRIDES = {
   GIT_COMMITTER_EMAIL: 'committer@example.com',
   GIT_AUTHOR_DATE: '2024-01-01T00:00:00+00:00',
   GIT_COMMITTER_DATE: '2024-01-01T00:00:00+00:00',
+  // Tests read bare remotes by running git inside them, which Git 3.0 refuses
+  // by default. Only runGit gets this: GitService runs with git's own default.
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'safe.bareRepository',
+  GIT_CONFIG_VALUE_0: 'all',
   // `LC_ALL=C` makes porcelain output deterministic across locales.
   LC_ALL: 'C',
 };

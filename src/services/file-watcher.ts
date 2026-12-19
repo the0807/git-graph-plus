@@ -74,6 +74,10 @@ export class FileWatcher implements vscode.Disposable {
     //   so we watch them at the main gitdir.
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'refs/**'));
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'packed-refs'));
+    // With the reftable backend (the default for repos created by Git 3.0) refs
+    // and HEAD live in tables, and no file above changes. Every ref update
+    // rewrites tables.list, so the table files themselves need no watching.
+    this.addWatcher(new vscode.RelativePattern(this.commonDir, 'reftable/tables.list'));
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'config'));
     // Only the registry entries `git worktree list` reports: the admin dir
     // appearing/disappearing (gitdir), where each worktree points (HEAD), and
@@ -84,6 +88,8 @@ export class FileWatcher implements vscode.Disposable {
     // that also restarted any in-flight history search. For a main repo it
     // meant every git command in a sibling worktree forced a full refresh.
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'worktrees/*/{HEAD,gitdir,locked}'));
+    // Where a worktree points, in the reftable backend.
+    this.addWatcher(new vscode.RelativePattern(this.commonDir, 'worktrees/*/reftable/tables.list'));
 
     if (options.refsOnly) return;
 
