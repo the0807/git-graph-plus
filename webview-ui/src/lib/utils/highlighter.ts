@@ -281,13 +281,32 @@ export function activeShikiTheme(): 'dark-plus' | 'light-plus' {
     : 'dark-plus';
 }
 
+// Bits of a token's fontStyle (vscode-textmate's FontStyle; -1 is "not set").
+const ITALIC = 1;
+const BOLD = 2;
+const UNDERLINE = 4;
+const STRIKETHROUGH = 8;
+
+/** The CSS of a token: its theme color and font style, as in the editor. */
+function tokenCss({ color, fontStyle = 0 }: ThemedToken): string {
+  const css: string[] = [];
+  if (color) css.push(`color:${color}`);
+  if (fontStyle > 0) {
+    if (fontStyle & ITALIC) css.push('font-style:italic');
+    if (fontStyle & BOLD) css.push('font-weight:bold');
+    const lines = [fontStyle & UNDERLINE && 'underline', fontStyle & STRIKETHROUGH && 'line-through'].filter(Boolean);
+    if (lines.length > 0) css.push(`text-decoration:${lines.join(' ')}`);
+  }
+  return css.join(';');
+}
+
 function tokensToHtml(tokens: ThemedToken[] | undefined, fallback: string): string {
   if (!tokens) return escapeHtml(fallback);
   return tokens
     .map((token: ThemedToken) => {
-      const color = token.color;
+      const css = tokenCss(token);
       const escaped = escapeHtml(token.content);
-      return color ? `<span style="color:${color}">${escaped}</span>` : escaped;
+      return css ? `<span style="${css}">${escaped}</span>` : escaped;
     })
     .join('');
 }

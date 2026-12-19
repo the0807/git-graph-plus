@@ -109,6 +109,29 @@ describe('ensureSyntaxTheme', () => {
   });
 });
 
+describe('font styles', () => {
+  it('applies the bold, italic, underline and strikethrough of the theme, also combined', async () => {
+    const h = await getHighlighter();
+    await h.loadLanguage({
+      name: 'styled', scopeName: 'source.styled', repository: {},
+      patterns: ['bold', 'italic', 'both', 'plain'].map(w => ({ match: `\\b${w}\\b`, name: `x.${w}` })),
+    } as LanguageRegistration);
+    const theme = await ensureSyntaxTheme(h, {
+      name: 'styles', type: 'dark', colors: { 'editor.foreground': '#ffffff' },
+      tokenColors: [
+        { scope: 'x.bold', settings: { fontStyle: 'bold', foreground: '#111111' } },
+        { scope: 'x.italic', settings: { fontStyle: 'italic' } },
+        { scope: 'x.both', settings: { fontStyle: 'underline strikethrough' } },
+      ],
+    });
+    const html = highlightLineSync(h, 'bold italic both plain', 'styled', theme);
+    expect(html).toContain('<span style="color:#111111;font-weight:bold">bold</span>');
+    expect(html).toContain('font-style:italic">italic</span>');
+    expect(html).toContain('text-decoration:underline line-through">both</span>');
+    expect(html).toMatch(/<span style="color:#ffffff"> ?plain<\/span>$/i);
+  });
+});
+
 describe('highlightFileLines', () => {
   // A block comment spanning a chunk boundary (line 100): its tail must still
   // colour as a comment, which needs the grammar state carried across chunks.
