@@ -55,4 +55,25 @@ describe('GitService integration — diffs under user diff config', () => {
     await svc.reverseCommitChanges(hash, 'f.txt');
     expect(readFileSync(join(repo.path, 'f.txt'), 'utf-8')).toBe('one\ntwo\n');
   });
+
+  it.each(['log', 'diff'])('shows a submodule bump as its pointer change under diff.submodule=%s', async (value) => {
+    const sub = createTempRepo();
+    try {
+      const before = commit(sub.path, 'one', { 's.txt': '1\n' });
+      runGit(repo.path, ['-c', 'protocol.file.allow=always', 'submodule', 'add', sub.path, 'mod']);
+      commit(repo.path, 'add submodule');
+      const mod = join(repo.path, 'mod');
+      writeFile(mod, 's.txt', '2\n');
+      runGit(mod, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-am', 'two']);
+      const after = runGit(mod, ['rev-parse', 'HEAD']).trim();
+      const bump = commit(repo.path, 'bump', {});
+      runGit(repo.path, ['config', 'diff.submodule', value]);
+
+      const diffs = await svc.showCommitDiff(bump, 'mod');
+      expect(diffs.map(d => d.file)).toEqual(['mod']);
+      expect(diffs[0].hunks[0].lines.map(l => l.content)).toEqual([`Subproject commit ${before}`, `Subproject commit ${after}`]);
+    } finally {
+      sub.cleanup();
+    }
+  });
 });

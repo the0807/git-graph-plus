@@ -25,9 +25,11 @@ export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
  *   is applied to;
  * - `--src-prefix`/`--dst-prefix`: `diff.mnemonicPrefix` (`i/`, `w/`, `c/`)
  *   and `diff.noprefix` change the path prefixes the parser strips and that
- *   `git apply -p1` expects.
+ *   `git apply -p1` expects;
+ * - `--submodule=short`: `diff.submodule` = `log` or `diff` prints a commit
+ *   list or the submodule's own diff instead of the pointer change.
  */
-const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/'];
+const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'];
 
 /** Room per blob in `cat-file --batch` output beyond its spec and content:
  *  the type, size and separators of its header line, and the trailing newline. */
