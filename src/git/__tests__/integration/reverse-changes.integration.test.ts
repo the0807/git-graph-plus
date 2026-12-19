@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, head, runGit, writeFile } from './helpers';
@@ -41,6 +41,23 @@ describe('GitService integration — reverseCommitChanges', () => {
     const status = runGit(repo.path, ['status', '--porcelain', 'f.txt']);
     expect(status.trim()).toBe('M f.txt');
     expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(hash);
+  });
+
+  it('undoes a change to a binary file, an added one and a deleted one', async () => {
+    const bytes = (...b: number[]) => Buffer.from([0x89, 0x50, 0x00, 0xff, ...b]);
+    const path = (f: string) => join(repo.path, f);
+    writeFileSync(path('edit.bin'), bytes(1));
+    writeFileSync(path('gone.bin'), bytes(2));
+    commit(repo.path, 'binaries', {});
+    writeFileSync(path('edit.bin'), bytes(3));
+    writeFileSync(path('new.bin'), bytes(4));
+    rmSync(path('gone.bin'));
+    const change = commit(repo.path, 'change binaries', {});
+
+    for (const f of ['edit.bin', 'gone.bin', 'new.bin']) await svc.reverseCommitChanges(change, f);
+    expect(readFileSync(path('edit.bin')).equals(bytes(1))).toBe(true);
+    expect(readFileSync(path('gone.bin')).equals(bytes(2))).toBe(true);
+    expect(existsSync(path('new.bin'))).toBe(false);
   });
 
   it('reverses a single hunk, leaving the other hunk intact', async () => {

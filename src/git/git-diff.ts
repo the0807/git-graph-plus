@@ -457,19 +457,22 @@ export class GitDiff {
     this.git.assertSafeRef(hash, 'diff');
     for (const p of paths) this.git.assertSafePath(p, 'diff');
     const pathspec = paths.length > 0 ? ['--', ...literalPaths(paths)] : [];
-    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', ...DIFF_OUTPUT_FLAGS], paths, decode);
+    // Raw bytes are for `git apply`, which needs a binary file's content in the
+    // patch; the parsed diff only needs to know that it is binary.
+    const flags = decode === 'binary' ? [...DIFF_OUTPUT_FLAGS, '--binary'] : DIFF_OUTPUT_FLAGS;
+    const firstParent = known?.firstParent ?? this.firstParentDiff(hash, ['diff', ...flags], paths, decode);
     const parents = known?.parents ?? await this.git.commitParents(hash);
 
     if (parents.length === 0) {
       // Root commit: diff against the empty tree.
-      const raw = await this.git.exec(['show', ...DIFF_OUTPUT_FLAGS, '--format=', hash, ...pathspec], { decode });
+      const raw = await this.git.exec(['show', ...flags, '--format=', hash, ...pathspec], { decode });
       return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
     // Merge commits use the first parent too, matching showCommitFiles and the
     // whole-commit overview, so the file list, its diffs and the reverse patch
     // all describe the same change (#98).
-    const raw = await firstParent ?? await this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, `${hash}^..${hash}`, ...pathspec], { decode });
+    const raw = await firstParent ?? await this.git.exec(['diff', ...flags, `${hash}^..${hash}`, ...pathspec], { decode });
     return { raw, parsed: parseDiff(raw), oldSource: { kind: 'ref', ref: parents[0] }, newSource: { kind: 'ref', ref: hash } };
   }
 
