@@ -206,6 +206,40 @@ describe('GitService integration — remote operations (local bare)', () => {
     });
   });
 
+  // Fork workflow: the branch tracks the upstream repo, pushes go to the fork.
+  describe('a push remote other than the upstream', () => {
+    let fork: TempRepo;
+    let forked: string;
+
+    beforeEach(async () => {
+      fork = createTempRepo({ bare: true });
+      await svc.push('origin', 'main', { setUpstream: true });
+      forked = runGit(bareRepo.path, ['rev-parse', 'refs/heads/main']).trim();
+      runGit(workRepo.path, ['remote', 'add', 'fork', fork.path]);
+      runGit(workRepo.path, ['config', 'push.default', 'simple']);
+      runGit(workRepo.path, ['checkout', '-b', 'feature', '--track', 'origin/main']);
+      commit(workRepo.path, 'work', { 'w.txt': 'w\n' });
+    });
+    afterEach(() => fork.cleanup());
+
+    it.each(['remote.pushDefault', 'branch.feature.pushRemote'])('pushCurrentBranch and pushCommit go to the one %s names, under the own name', async (key) => {
+      runGit(workRepo.path, ['config', key, 'fork']);
+      svc = new GitService(workRepo.path);
+      expect((await svc.branches()).find(b => b.current)?.pushRemote).toBe('fork');
+
+      await svc.pushCurrentBranch();
+      expect(runGit(fork.path, ['rev-parse', 'refs/heads/feature']).trim()).toBe(head(workRepo.path));
+      const next = commit(workRepo.path, 'next', { 'n.txt': 'n\n' });
+      svc.invalidateReads();
+      await svc.pushCommit(next);
+      expect(runGit(fork.path, ['rev-parse', 'refs/heads/feature']).trim()).toBe(next);
+
+      // The upstream repo got nothing and is still what the branch tracks.
+      expect(runGit(bareRepo.path, ['for-each-ref', '--format=%(refname) %(objectname)']).trim()).toBe(`refs/heads/main ${forked}`);
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('origin/main');
+    });
+  });
+
   describe('tag push / delete', () => {
     it('pushTag uploads a tag to the remote', async () => {
       await svc.push('origin', 'main', { setUpstream: true });

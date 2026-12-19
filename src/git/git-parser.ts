@@ -222,6 +222,7 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     const hash = fields[1]?.trim() ?? '';
     const upstream = shortBranchName(fields[2]?.trim() ?? '') || undefined;
     const trackStr = fields[3]?.trim() ?? '';
+    const pushRemote = remoteNames?.find(name => name === fields[4]?.trim());
 
     let ahead = 0;
     let behind = 0;
@@ -240,7 +241,7 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     const remote = isRemote ? splitUpstreamRef(fullRefname.slice(REMOTES_PREFIX.length), remoteNames).remote : undefined;
     const name = shortBranchName(fullRefname);
 
-    return { name, current, remote, upstream, upstreamGone, ahead, behind, hash };
+    return { name, current, remote, upstream, upstreamGone, pushRemote, ahead, behind, hash };
   }).filter((b): b is BranchInfo => b !== null && b.name.length > 0);
 }
 

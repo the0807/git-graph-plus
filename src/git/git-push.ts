@@ -109,6 +109,8 @@ export class GitPush {
    * upstream's remote so the caller can publish under the local name instead.
    * Returns null when a bare push is fine:
    * - the upstream ref has the same name, or the upstream is a local branch;
+   * - the branch is pushed to another remote than its upstream's (a fork, see
+   *   remote.pushDefault): git then pushes it there under its own name;
    * - `push.default` is anything but `simple` (or unset): `upstream`/`tracking`
    *   push to the differently named upstream on purpose, and the rest
    *   (`current`/`matching`/`nothing`) never check the upstream name.
@@ -119,17 +121,19 @@ export class GitPush {
     const pushDefault = await readConfigValue(this.git, 'push.default');
     if (pushDefault && pushDefault !== 'simple') return null;
     const up = await this.upstreamOf(branch);
-    if (!up || up.remote === '.') return null;
+    if (!up || up.remote === '.' || up.pushRemote !== up.remote) return null;
     return up.remoteRef === headRef(branch) ? null : up.remote;
   }
 
-  /** The upstream remote and ref of a local branch, or null when it has none. */
-  private async upstreamOf(branch: string): Promise<{ remote: string; remoteRef: string } | null> {
+  /** The upstream remote and ref of a local branch, and the remote git pushes
+   *  the branch to (the same one unless config says otherwise), or null when
+   *  it has no upstream. */
+  private async upstreamOf(branch: string): Promise<{ remote: string; remoteRef: string; pushRemote: string } | null> {
     const out = (await this.git.exec(
-      ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)', headRef(branch)],
+      ['for-each-ref', '--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(push:remotename)', headRef(branch)],
     ).catch(() => '')).trim();
-    const [remote, remoteRef] = out.split('\0');
-    return remote && remoteRef ? { remote, remoteRef } : null;
+    const [remote, remoteRef, pushRemote] = out.split('\0');
+    return remote && remoteRef ? { remote, remoteRef, pushRemote: pushRemote || remote } : null;
   }
 
   /**
@@ -137,8 +141,8 @@ export class GitPush {
    * the later commits local: `git push <remote> <hash>:<ref>`.
    * With `remote` the target is `<remote>/<current branch>`. Without it the
    * target is the upstream, the way a plain push of the branch would resolve it
-   * (a renamed branch goes to its own name, see renamedUpstreamRemote), or the
-   * default remote when there is no upstream.
+   * (a renamed branch goes to its own name, see renamedUpstreamRemote, and so
+   * does one pushed to another remote than its upstream's), or the default remote when there is no upstream.
    * A commit source can't set an upstream, so there is no -u here.
    */
   async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode }): Promise<PushOutcome> {
@@ -152,8 +156,8 @@ export class GitPush {
     if (!targetRemote && current.upstream) {
       const up = await this.upstreamOf(current.name);
       if (up) {
-        targetRemote = up.remote;
-        if (!(await this.renamedUpstreamRemote(current.name))) targetRef = up.remoteRef;
+        targetRemote = up.pushRemote;
+        if (up.pushRemote === up.remote && !(await this.renamedUpstreamRemote(current.name))) targetRef = up.remoteRef;
       }
     }
     if (!targetRemote) {

@@ -21,13 +21,15 @@
      *  an update of an existing remote branch from a brand-new one. */
     remoteBranches?: string[];
     initialRemote: string;
+    /** The remote git pushes this branch to by its config, if it names one. */
+    pushRemote?: string;
     /** "Push up to here": push only up to this commit; later commits stay local. */
     commit?: { hash: string; abbreviatedHash: string; subject: string } | null;
     onClose: () => void;
     onPush: (options: { forceMode: PushForceChoice; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
-  let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, commit = null, onClose, onPush }: Props = $props();
+  let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, pushRemote, commit = null, onClose, onPush }: Props = $props();
 
   /** The remote part of `upstream`; remote names may contain '/'. */
   const upstreamRemoteOf = (up: string, list: Array<{ name: string }>) =>
@@ -36,6 +38,7 @@
   const upstreamRemote = $derived(hasUpstream ? upstreamRemoteOf(upstream, remotes) : '');
 
   let selectedRemote = $state(untrack(() => {
+    if (pushRemote) return pushRemote;
     if (hasUpstream) {
       const up = upstreamRemoteOf(upstream, remotes);
       if (up) return up;
@@ -51,8 +54,11 @@
   let allTags = $state(defaultsStore.current.push.allTags);
 
   // Pushing to the tracked upstream stays a bare `git push`; any other remote
-  // is an explicit `git push <remote> refs/heads/<branch>` (#68).
-  const toUpstream = $derived(hasUpstream && !!upstreamRemote && selectedRemote === upstreamRemote);
+  // is an explicit `git push <remote> refs/heads/<branch>` (#68). So is the
+  // upstream's remote when config pushes elsewhere (remote.pushDefault): a
+  // bare push would go there instead.
+  const toUpstream = $derived(hasUpstream && !!upstreamRemote && selectedRemote === upstreamRemote
+    && (!pushRemote || pushRemote === upstreamRemote));
   const pushTarget = $derived(toUpstream ? upstream : `${selectedRemote}/${branchName}`);
   // Renamed since the upstream was set (#97): the backend publishes under the
   // new name and retargets the upstream, so show that target, not the old one.

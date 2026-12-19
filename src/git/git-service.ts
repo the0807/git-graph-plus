@@ -346,7 +346,7 @@ export class GitService {
       const [raw, remoteNames] = await Promise.all([
         this.exec([
           'for-each-ref',
-          '--format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)',
+          '--format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)%00%(push:remotename)',
           'refs/heads', 'refs/remotes',
         ]),
         this.getRemoteNames(),

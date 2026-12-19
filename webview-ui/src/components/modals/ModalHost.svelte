@@ -348,6 +348,7 @@
     remotes={branchStore.remotes}
     remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
+    pushRemote={branchStore.currentBranch.pushRemote}
     commit={modalStore.push.commit}
     onClose={() => { modalStore.closePush(); }}
     onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {

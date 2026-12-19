@@ -314,3 +314,27 @@ describe('PushModal — upstream tag', () => {
     expect(targetText(container)).toBe('origin/main (upstream)');
   });
 });
+
+describe('PushModal — a push remote other than the upstream (remote.pushDefault)', () => {
+  const fork = {
+    ...baseProps, branchName: 'feature', upstream: 'origin/main',
+    remotes: [{ name: 'origin' }, { name: 'fork' }], pushRemote: 'fork',
+  };
+
+  it('targets it under the own name and leaves the upstream alone', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...fork, onPush });
+    expect(container.querySelector('.modal-pill--target')!.textContent).toContain('fork/feature');
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ remote: 'fork', toUpstream: false, setUpstream: false }));
+  });
+
+  it("names the upstream's remote when that is picked, since a bare push goes to the fork", async () => {
+    const onPush = vi.fn();
+    const { container, findByRole } = render(PushModal, { ...fork, onPush });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+    await fireEvent.click(await findByRole('option', { name: /origin/ }));
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ remote: 'origin', toUpstream: false }));
+  });
+});
