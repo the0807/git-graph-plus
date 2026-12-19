@@ -120,6 +120,8 @@
     <div class="empty-state"><span class="spinner"></span> {t('stats.loading')}</div>
   {:else if loadFailed}
     <div class="empty-state">{t('common.loadFailed')}</div>
+  {:else if totalCommits === 0}
+    <div class="empty-state">{t('graph.noCommits')}</div>
   {:else}
     <div class="stats-sections">
       <!-- Contributors -->

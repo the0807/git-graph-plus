@@ -46,6 +46,13 @@ describe('StatsView', () => {
     expect(text).toContain('Bob');
   });
 
+  it('says there are no commits instead of drawing empty charts', async () => {
+    const { container } = render(StatsView);
+    await deliverStats([]);
+    expect(container.querySelector('.empty-state')!.textContent).toBe('No commits found');
+    expect(container.querySelector('.stats-section')).toBeNull();
+  });
+
   it('shows a tiny share as <1%, not 0%', async () => {
     const { container } = render(StatsView);
     await deliverStats([
