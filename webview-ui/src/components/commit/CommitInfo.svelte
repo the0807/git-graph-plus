@@ -205,6 +205,7 @@
   .info-columns {
     display: flex;
     gap: 20px;
+    margin-bottom: 4px;
   }
 
   .info-column {
@@ -229,8 +230,8 @@
   }
 
   .avatar-lg {
-    width: 2.4em;
-    height: 2.4em;
+    width: 2.8em;
+    height: 2.8em;
     border-radius: 50%;
     flex-shrink: 0;
     border: 1px solid var(--border-color);
@@ -241,7 +242,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    height: 2.4em;
+    height: 2.8em;
   }
 
   .person-name {
