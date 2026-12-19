@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
   import FilterDropdown from './FilterDropdown.svelte';
   import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
@@ -75,7 +76,7 @@
   const hasHead = $derived(commitStore.headHash !== null || commitStore.hiddenHashes.has(branchStore.head.hash));
 
   const localBranches = $derived(
-    (remoteFilter.length === 0 || remoteFilter.includes('local'))
+    (remoteFilter.length === 0 || remoteFilter.includes(LOCAL_SOURCE))
       ? branches.filter(b => !b.remote)
       : []
   );
@@ -305,7 +306,7 @@
       {t('search.allBranches')}
     </FilterOption>
     <div class="dd-sep"></div>
-    <FilterOption checked={remoteFilter.includes('local')} onclick={() => toggleFilter('local')}>
+    <FilterOption checked={remoteFilter.includes(LOCAL_SOURCE)} onclick={() => toggleFilter(LOCAL_SOURCE)}>
       {t('search.local')}
     </FilterOption>
     {#if remotes.length > 0}

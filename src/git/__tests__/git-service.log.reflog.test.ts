@@ -1,3 +1,4 @@
+import { LOCAL_SOURCE } from '../source-filter';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GitService } from '../git-service';
 import { mockExec, seedRemoteNames } from './git-service.helpers';
@@ -86,7 +87,7 @@ describe('GitService.log with includeReflog (issue #64)', () => {
   it('ignores the reflog when a branch or remote filter is active', async () => {
     mock(`${DANGLING}\n`);
     await service.log({ limit: 10, includeReflog: true, branches: ['main'] });
-    await service.log({ limit: 10, includeReflog: true, remoteFilter: ['local'] });
+    await service.log({ limit: 10, includeReflog: true, remoteFilter: [LOCAL_SOURCE] });
     expect(calls.some(c => c.args.includes('-g'))).toBe(false);
   });
 

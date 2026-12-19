@@ -1,3 +1,4 @@
+import { LOCAL_SOURCE } from './source-filter';
 import { GitError } from './git-error';
 import { parseLog, parseStatusPorcelainZ, splitStatus } from './git-parser';
 import { markUnreachable } from './reachability';
@@ -141,7 +142,7 @@ export class GitLog {
       args.push(...HISTORY_REFS);
     } else {
       for (const source of options.remoteFilter) {
-        if (source === 'local') {
+        if (source === LOCAL_SOURCE) {
           args.push('--glob=refs/heads');
         } else {
           args.push(`--glob=${REMOTES_PREFIX}${source}`);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCAL_SOURCE } from '../../src/git/source-filter';
   import ModalHost from './components/modals/ModalHost.svelte';
   import { onHostMessage } from './lib/utils/host-request';
   import type { ExtensionMessage } from './lib/vscode-api';
@@ -414,7 +415,7 @@
       branchFilter = branchFilter.filter(name => {
         const b = branchStore.branches.find(b => b.name === name);
         if (!b) return false;
-        return b.remote ? filter.includes(b.remote) : filter.includes('local');
+        return b.remote ? filter.includes(b.remote) : filter.includes(LOCAL_SOURCE);
       });
     }
     reloadLog();

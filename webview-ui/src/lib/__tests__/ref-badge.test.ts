@@ -1,3 +1,4 @@
+import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
 import { describe, it, expect } from 'vitest';
 import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refLabel } from '../ref-badge';
 import type { Ref } from '../types';
@@ -73,8 +74,8 @@ describe('graphRefBadges', () => {
   });
 
   it('shows the cloud mark only when the upstream remote is in the source filter', () => {
-    expect(badges([local, tracked], ['local', 'origin'])).toEqual(['main (origin/main)']);
-    expect(badges([local, tracked], ['local'])).toEqual(['main']);
+    expect(badges([local, tracked], [LOCAL_SOURCE, 'origin'])).toEqual(['main (origin/main)']);
+    expect(badges([local, tracked], [LOCAL_SOURCE])).toEqual(['main']);
   });
 
   it('hides local badges, and shows the remote one in full, when local is filtered out', () => {

@@ -290,7 +290,7 @@ export interface LogOptions {
   branches?: string[];
   limit?: number;
   sortOrder?: 'author-date' | 'date' | 'topological';
-  remoteFilter?: string[]; // undefined = all; ['local'] = local only; ['origin'] = origin only; etc.
+  remoteFilter?: string[]; // undefined = all; [LOCAL_SOURCE] = local only; ['origin'] = origin only; etc.
   /** When true (and the log is unfiltered), also walk from every commit in
    *  the HEAD and local-branch reflogs, so otherwise-unreachable commits
    *  (e.g. pre-rebase copies) appear in the graph, flagged `unreachable`. */

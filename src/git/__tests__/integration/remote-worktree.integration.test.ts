@@ -1,3 +1,4 @@
+import { LOCAL_SOURCE } from '../../source-filter';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -410,7 +411,7 @@ describe('GitService integration — remote operations (local bare)', () => {
       pushFromOtherClone('remote-only', { 'r.txt': 'r\n' });
       await svc.fetch('origin'); // origin/main now ahead of local main
 
-      const localOnly = (await svc.log({ remoteFilter: ['local'] })).map(c => c.subject);
+      const localOnly = (await svc.log({ remoteFilter: [LOCAL_SOURCE] })).map(c => c.subject);
       expect(localOnly).not.toContain('remote-only');
 
       const withRemote = (await svc.log({ remoteFilter: ['origin'] })).map(c => c.subject);

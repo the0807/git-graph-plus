@@ -1,3 +1,4 @@
+import { LOCAL_SOURCE } from '../source-filter';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GitService, GitError } from '../git-service';
 import { mockExec, seedRemoteNames } from './git-service.helpers';
@@ -27,8 +28,15 @@ describe('GitService.log', () => {
       expect(logCall).toContain('--glob=refs/tags');
     });
 
-    it('omits remotes and tags when remoteFilter is ["local"]', async () => {
+    it('takes a remote named "local" for that remote, not for the local branches', async () => {
       await service.log({ remoteFilter: ['local'] });
+      const args = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
+      expect(args).toContain('--glob=refs/remotes/local');
+      expect(args).not.toContain('--glob=refs/heads');
+    });
+
+    it('omits remotes and tags when remoteFilter is ["local"]', async () => {
+      await service.log({ remoteFilter: [LOCAL_SOURCE] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('--glob=refs/heads');
       expect(logCall).not.toContain('--glob=refs/remotes');
@@ -45,7 +53,7 @@ describe('GitService.log', () => {
     });
 
     it('combines local and specific remote and omits tags when remoteFilter is ["local", "origin"]', async () => {
-      await service.log({ remoteFilter: ['local', 'origin'] });
+      await service.log({ remoteFilter: [LOCAL_SOURCE, 'origin'] });
       const logCall = calls.find(c => c[0] === 'log' && !c.includes('--no-walk'));
       expect(logCall).toContain('--glob=refs/heads');
       expect(logCall).toContain('--glob=refs/remotes/origin');

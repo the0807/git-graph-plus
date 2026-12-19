@@ -1,3 +1,4 @@
+import { LOCAL_SOURCE } from '../../../src/git/source-filter';
 import type { Ref } from './types';
 
 /** Badge accent colors shared by the graph, the details panel and the hover
@@ -65,7 +66,7 @@ export interface GraphRefBadge {
 
 /**
  * The badges a graph row shows, in order (HEAD, branches, remote branches,
- * tags, stashes), under the source filter (`remoteFilter`: 'local' and/or
+ * tags, stashes), under the source filter (`remoteFilter`: LOCAL_SOURCE and/or
  * remote names, empty for all). A remote branch that a local branch on the
  * same commit tracks becomes that local badge's cloud mark, while local
  * badges are shown. `upstreamOf` names a local branch's upstream.
@@ -76,7 +77,7 @@ export function graphRefBadges(
   upstreamOf: (localBranch: string) => string | undefined,
 ): GraphRefBadge[] {
   const showAll = remoteFilter.length === 0;
-  const showLocal = showAll || remoteFilter.includes('local');
+  const showLocal = showAll || remoteFilter.includes(LOCAL_SOURCE);
   const isLocal = (r: Ref) => r.type === 'branch' || r.type === 'head';
   const remoteRefOn = (upstream: string) => refs.find((r): r is Extract<Ref, { type: 'remote-branch' }> => r.type === 'remote-branch' && refLabel(r) === upstream);
   const trackedHere = new Set<string>();
