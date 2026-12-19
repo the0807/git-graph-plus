@@ -32,7 +32,7 @@ Describe what actually happened.
 
 Attach any screenshots or log output that may help diagnose the issue.
 
-> You can view executed Git command logs in the Activity Log tab.
+> The extension logs warnings to the "Git Graph+" channel of the Output panel (View > Output).
 
 ## 6. Environment
 

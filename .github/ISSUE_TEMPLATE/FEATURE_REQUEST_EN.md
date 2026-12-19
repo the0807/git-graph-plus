@@ -25,7 +25,6 @@ Check all that apply.
 - [ ] Context menu
 - [ ] Search
 - [ ] Statistics view (Stats)
-- [ ] Activity Log
 - [ ] i18n (localization)
 - [ ] Git operations (new Git command support)
 - [ ] Other
