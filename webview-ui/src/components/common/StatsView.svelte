@@ -181,8 +181,8 @@
         <div class="section-header">
           <h3 class="stats-title">{t('stats.commitsByDayHour', { count: fmtCount(totalCommits) })}</h3>
           <!-- What the numbers cover: `git log --all --no-merges`, binned by the
-               hour in each author's own timezone. -->
-          <span class="stats-subtitle">{t('stats.scope')}</span>
+               hour in each author's own timezone (said in the tooltip). -->
+          <span class="stats-subtitle" use:tooltip={t('stats.scopeTooltip')}>{t('stats.scope')}</span>
         </div>
         <div class="heatmap-container">
           <div class="heatmap">

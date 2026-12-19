@@ -331,7 +331,8 @@ export const zh: Record<I18nKey, string> = {
   'stats.less': '少',
   'stats.more': '多',
   'stats.totalCommits': '{count} 个 commit',
-  'stats.scope': '所有分支 · 不含 merge · 作者本地时间',
+  'stats.scope': '所有分支 · 不含 merge',
+  'stats.scopeTooltip': '时间以每位作者的本地时间为准',
   'stats.heatCell': '{day} {hour}:00 - {count} 个 commit',
 
   // Checkout remote branch modal

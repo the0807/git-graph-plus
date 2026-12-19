@@ -329,7 +329,8 @@ export const en = {
   'stats.less': 'Less',
   'stats.more': 'More',
   'stats.totalCommits': '{count} commits',
-  'stats.scope': 'All branches · merges excluded · author\'s local time',
+  'stats.scope': 'All branches · merges excluded',
+  'stats.scopeTooltip': 'Hours are in each author\'s local time',
   'stats.heatCell': '{day} {hour}:00 - {count} commits',
 
   // Checkout remote branch modal

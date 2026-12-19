@@ -331,7 +331,8 @@ export const ko: Record<I18nKey, string> = {
   'stats.less': '적음',
   'stats.more': '많음',
   'stats.totalCommits': 'Commit {count}개',
-  'stats.scope': '모든 브랜치 · merge 제외 · 작성자 현지 시간',
+  'stats.scope': '모든 브랜치 · merge 제외',
+  'stats.scopeTooltip': '시간은 각 작성자의 현지 시간 기준입니다',
   'stats.heatCell': '{day} {hour}:00 - Commit {count}개',
 
   // Checkout remote branch modal

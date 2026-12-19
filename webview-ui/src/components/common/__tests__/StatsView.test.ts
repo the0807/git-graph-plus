@@ -217,7 +217,7 @@ describe('StatsView localization and layout', () => {
     await waitUntil(() => container.querySelector('.stats-subtitle'));
     const subtitles = [...container.querySelectorAll('.stats-subtitle')].map(e => e.textContent);
     expect(subtitles[0]).toBe('Commit 1,234개');
-    expect(subtitles[1]).toContain('merge 제외');
+    expect(subtitles[1]).toBe('모든 브랜치 · merge 제외');
     expect(container.textContent).toContain('요일·시간별 Commit (총 1,234개)');
   });
 
