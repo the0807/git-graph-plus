@@ -50,12 +50,10 @@ export async function showAuthFailure(
   } catch { /* no such remote: the generic hint below still applies */ }
 
   const { message: msg, hint } = authFailureText(remoteUrl);
-  const detail = err.stderr.trim().split('\n')[0];
   post({ type: 'error', payload: { message: msg } });
 
   const action = await vscode.window.showErrorMessage(
     `${msg}${hint ? `\n→ ${hint}` : ''}`,
-    { detail, modal: false },
     t('openTerminal'),
     t('showError'),
   );

@@ -56,5 +56,15 @@ describe('showAuthFailure', () => {
     expect(show).toHaveBeenCalledTimes(1);
     expect(W.createTerminal).not.toHaveBeenCalled();
   });
-});
 
+  it("passes no detail, which VS Code shows only in a modal, and gives git's output on request", async () => {
+    W.showErrorMessage.mockClear();
+    W.showErrorMessage.mockResolvedValueOnce('showError');
+    const g = { ...git([], ['origin']), getRemoteUrl: vi.fn(async () => 'git@github.com:a/b.git') };
+    await showAuthFailure(g, '/repo', vi.fn(), new GitError('Permission denied (publickey).', 128, ['fetch']), fetchMsg('origin'));
+    expect(W.showErrorMessage.mock.calls).toEqual([
+      ['authFailedSsh\n→ authHintSsh', 'openTerminal', 'showError'],
+      ['Permission denied (publickey).'],
+    ]);
+  });
+});
