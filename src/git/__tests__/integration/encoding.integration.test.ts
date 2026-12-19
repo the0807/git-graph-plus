@@ -72,3 +72,16 @@ describe('GitService integration — non-UTF-8 file content (#101)', () => {
     expect(readFileSync(join(repo.path, 'legacy.txt')).equals(euckr('a\n안녕\n'))).toBe(true);
   });
 });
+
+describe('GitService integration — commit text under user encoding config', () => {
+  let repo: TempRepo;
+  beforeEach(() => { repo = createTempRepo(); });
+  afterEach(() => repo.cleanup());
+
+  it.each(['i18n.logOutputEncoding', 'i18n.commitEncoding'])('reads messages as UTF-8 under %s=euc-kr', async (key) => {
+    runGit(repo.path, ['commit', '--allow-empty', '-m', '한글 메시지']);
+    runGit(repo.path, ['config', key, 'euc-kr']);
+    const [commit] = await new GitService(repo.path).log();
+    expect(commit.subject).toBe('한글 메시지');
+  });
+});

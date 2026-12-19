@@ -59,9 +59,12 @@ export function gitEnv(extraEnv: Record<string, string>, extra?: Record<string, 
  * record, which broke parsing (a phantom graph row, "Good" read as a parent
  * hash) and verified every commit in the graph (#73). Signatures are read
  * explicitly through `%G?` instead.
+ *
+ * And pins `i18n.logOutputEncoding`: git re-encodes commit messages and names
+ * to it (or to `i18n.commitEncoding`), while all output is read as UTF-8.
  */
 export function gitArgs(args: string[]): string[] {
-  return ['-c', 'core.quotePath=false', '-c', 'log.showSignature=false', ...args];
+  return ['-c', 'core.quotePath=false', '-c', 'log.showSignature=false', '-c', 'i18n.logOutputEncoding=UTF-8', ...args];
 }
 
 /**
