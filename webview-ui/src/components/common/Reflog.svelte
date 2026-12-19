@@ -217,6 +217,11 @@
   // the Menu key or Shift+F10 opens its context menu (the browser sends a
   // contextmenu event to the focused row).
   let focusSelector = $state<string | null>(null);
+  // The entry clicked or stepped to, highlighted like the graph's selected
+  // row. By hash too: a new entry shifts every selector, and HEAD@{1} then
+  // names another commit.
+  let selected = $state<{ selector: string; hash: string } | null>(null);
+  const isSelected = (entry: ReflogEntry) => entry.selector === selected?.selector && entry.hash === selected.hash;
   const tabSelector = $derived(
     filteredEntries.some(e => e.selector === focusSelector) ? focusSelector : filteredEntries[0]?.selector ?? null,
   );
@@ -370,12 +375,13 @@
         <div
           class="reflog-row"
           class:dangling={entry.dangling}
+          class:selected={isSelected(entry)}
           oncontextmenu={(e) => openContextMenu(e, entry)}
           ondblclick={(e) => handleRowDblClick(e, entry)}
           onkeydown={(e) => handleRowKeydown(e, entry)}
-          onfocus={() => { focusSelector = entry.selector; }}
+          onfocus={() => { focusSelector = entry.selector; selected = { selector: entry.selector, hash: entry.hash }; }}
           role="option"
-          aria-selected={entry.selector === focusSelector}
+          aria-selected={isSelected(entry)}
           tabindex={entry.selector === tabSelector ? 0 : -1}
         >
           <div class="col-idx">{idxLabel}</div>
@@ -531,7 +537,7 @@
     height: 28px;
     border-bottom: 1px solid var(--border-color);
     position: relative;
-    cursor: default;
+    cursor: pointer;
     user-select: none;
     transition: background 0.08s;
     /* Load more keeps every entry in the DOM: rows off screen skip layout and
@@ -562,6 +568,16 @@
 
   .reflog-row.dangling:hover {
     background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #ff9800) 14%, transparent);
+  }
+
+  .reflog-row.selected,
+  .reflog-row.selected:hover {
+    background: var(--bg-selected);
+    color: var(--text-selected);
+  }
+
+  .reflog-row.selected :is(.col-idx, .action-type, .col-hash, .col-date) {
+    color: var(--text-selected);
   }
 
   .dangling-icon {

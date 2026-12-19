@@ -323,6 +323,27 @@ describe('Reflog — ref menu search', () => {
   });
 });
 
+describe('Reflog — selected entry', () => {
+  it('highlights the clicked entry until another commit takes its place', async () => {
+    const { container } = render(Reflog, { active: true });
+    const a = entry({ selector: 'HEAD@{0}', hash: 'aaaa0000' });
+    const b = entry({ selector: 'HEAD@{1}', hash: 'bbbb1111' });
+    await deliverReflog([a, b]);
+    const selected = () => [...container.querySelectorAll('.reflog-row')].map(r => r.classList.contains('selected'));
+    expect(selected()).toEqual([false, false]);
+
+    // What a click does to a focusable row.
+    container.querySelectorAll<HTMLElement>('.reflog-row')[1].focus();
+    await settle();
+    expect(selected()).toEqual([false, true]);
+
+    // A new entry shifts the selectors: HEAD@{1} is now another commit.
+    postFromHost('repoChanged', { what: 'refs' });
+    await deliverReflog([entry({ selector: 'HEAD@{0}', hash: 'cccc2222' }), { ...a, selector: 'HEAD@{1}' }, { ...b, selector: 'HEAD@{2}' }]);
+    expect(selected()).toEqual([false, false, false]);
+  });
+});
+
 describe('Reflog — double-click', () => {
   it('shows the entry in the graph, as Enter does', async () => {
     const onShowInGraph = vi.fn();
