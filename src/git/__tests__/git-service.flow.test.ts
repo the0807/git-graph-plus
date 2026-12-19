@@ -4,16 +4,18 @@ import type { BranchInfo } from '../types';
 import { mockExec, branch } from './git-service.helpers';
 
 /** `git config -z --get-regexp '^gitflow\.'`, as GitFlow reads its config. */
-const FLOW_CONFIG_READ = 'config --local -z --get-regexp ^gitflow\\.';
+const FLOW_CONFIG_READ = 'config -z --get-regexp ^gitflow\\.';
 const flowConfig = (values: Record<string, string>) =>
   Object.entries(values).map(([key, value]) => `${key}\n${value}`).join('\0') + '\0';
 const FLOW_CONFIG = flowConfig({
-  'gitflow.branch.master': 'main',
-  'gitflow.branch.develop': 'develop',
-  'gitflow.prefix.feature': 'feature/',
-  'gitflow.prefix.release': 'release/',
-  'gitflow.prefix.hotfix': 'hotfix/',
-  'gitflow.prefix.versiontag': 'v',
+  'gitflow.version': '1.0',
+  'gitflow.branch.main.type': 'base',
+  'gitflow.branch.develop.type': 'base',
+  'gitflow.branch.develop.parent': 'main',
+  'gitflow.branch.feature.prefix': 'feature/',
+  'gitflow.branch.release.prefix': 'release/',
+  'gitflow.branch.hotfix.prefix': 'hotfix/',
+  'gitflow.branch.release.tagprefix': 'v',
 });
 
 describe('GitService git-flow', () => {
@@ -33,7 +35,7 @@ describe('GitService git-flow', () => {
         if (args.join(' ') === FLOW_CONFIG_READ) return FLOW_CONFIG;
         return '';
       });
-      expect(await service.flowStatus()).toEqual({ installed: false, initialized: false, config: null });
+      expect(await service.flowStatus()).toEqual({ cli: 'missing', initialized: false, config: null });
     });
 
     it('flowStatus checks the install once it was found, but again after a miss', async () => {
@@ -43,28 +45,33 @@ describe('GitService git-flow', () => {
         if (args[0] === 'flow') {
           versionChecks++;
           if (missing) throw new GitError('git: flow is not a git command', 1, args);
-          return '1.12';
+          return '2.1.0 (git-flow-next)';
         }
         return '';
       });
-      expect((await service.flowStatus()).installed).toBe(false);
+      expect((await service.flowStatus()).cli).toBe('missing');
       missing = false;
-      expect((await service.flowStatus()).installed).toBe(true);
-      expect((await service.flowStatus()).installed).toBe(true);
+      expect((await service.flowStatus()).cli).toBe('next');
+      expect((await service.flowStatus()).cli).toBe('next');
       expect(versionChecks).toBe(2);
+    });
+
+    it('flowStatus tells an older git-flow from git-flow-next', async () => {
+      mockExec(service, async (args) => (args[0] === 'flow' ? '1.12.3 (AVH Edition)' : FLOW_CONFIG));
+      expect(await service.flowStatus()).toEqual({ cli: 'other', initialized: false, config: null });
     });
 
     it('flowStatus: not initialized when no gitflow key is set', async () => {
       mockExec(service, async (args) => {
         if (args.join(' ') === FLOW_CONFIG_READ) throw new GitError('', 1, args);
-        return '';
+        return args[0] === 'flow' ? '2.1.0 (git-flow-next)' : '';
       });
-      expect(await service.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
+      expect(await service.flowStatus()).toEqual({ cli: 'next', initialized: false, config: null });
     });
 
     it('flowStatus: not initialized when the saved config points to a missing develop branch', async () => {
       const responses: Record<string, string> = {
-        'flow version': '1.12',
+        'flow version': '2.1.0 (git-flow-next)',
         [FLOW_CONFIG_READ]: FLOW_CONFIG,
         'show-ref --verify --quiet refs/heads/main': '',
       };
@@ -80,6 +87,7 @@ describe('GitService git-flow', () => {
     it('flowStatus: initialized, with its config, from one config read', async () => {
       const calls: string[][] = [];
       const responses: Record<string, string> = {
+        'flow version': '2.1.0 (git-flow-next)',
         [FLOW_CONFIG_READ]: FLOW_CONFIG,
         'show-ref --verify --quiet refs/heads/main': '',
         'show-ref --verify --quiet refs/heads/develop': '',
@@ -87,7 +95,7 @@ describe('GitService git-flow', () => {
       mockExec(service, async (args) => { calls.push(args); return responses[args.join(' ')] ?? ''; });
 
       expect(await service.flowStatus()).toEqual({
-        installed: true,
+        cli: 'next',
         initialized: true,
         config: {
           productionBranch: 'main', developBranch: 'develop', featurePrefix: 'feature/',
@@ -112,12 +120,12 @@ describe('GitService git-flow', () => {
     it('flowStatus: not initialized when a required key is missing', async () => {
       mockExec(service, async (args) => (args.join(' ') === FLOW_CONFIG_READ
         ? flowConfig({ 'gitflow.branch.master': 'main', 'gitflow.prefix.feature': 'feature/' })
-        : ''));
-      expect(await service.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
+        : '2.1.0 (git-flow-next)'));
+      expect(await service.flowStatus()).toEqual({ cli: 'next', initialized: false, config: null });
     });
   });
 
-  describe('flowInit develop branch bootstrap', () => {
+  describe('flowInit checks', () => {
     const flowOpts = {
       productionBranch: 'main',
       developBranch: 'develop',
@@ -126,80 +134,6 @@ describe('GitService git-flow', () => {
       hotfixPrefix: 'hotfix/',
       versionTagPrefix: 'v',
     };
-    const flowConfigResponses: Record<string, string> = {
-      [FLOW_CONFIG_READ]: FLOW_CONFIG,
-    };
-    it('creates develop branch from production when develop is missing', async () => {
-      const calls: string[][] = [];
-      let developCreated = false;
-      mockExec(service, async (args) => {
-        calls.push(args);
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/main') return '';
-        if (key === 'show-ref --verify --quiet refs/heads/develop') {
-          if (developCreated) return '';
-          throw new GitError("unknown revision 'develop'", 1, args);
-        }
-        if (args[0] === 'branch') {
-          developCreated = true;
-          return '';
-        }
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      expect(calls).toContainEqual(['flow', 'init', '-f', '-d']);
-      const branchCreate = calls.find(c => c[0] === 'branch');
-      expect(branchCreate).toEqual(['branch', 'develop', 'main']);
-    });
-
-    it('clears stale flow branch config before forced git-flow init', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/main') return '';
-        if (key === 'show-ref --verify --quiet refs/heads/develop') return '';
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      const unsetMaster = calls.findIndex(c => c.join(' ') === 'config --local --unset-all gitflow.branch.master');
-      const unsetDevelop = calls.findIndex(c => c.join(' ') === 'config --local --unset-all gitflow.branch.develop');
-      const setMaster = calls.findIndex(c => c.join(' ') === 'config --local --replace-all gitflow.branch.master main');
-      const setDevelop = calls.findIndex(c => c.join(' ') === 'config --local --replace-all gitflow.branch.develop develop');
-      const init = calls.findIndex(c => c.join(' ') === 'flow init -f -d');
-      expect(unsetMaster).toBeGreaterThanOrEqual(0);
-      expect(unsetDevelop).toBeGreaterThanOrEqual(0);
-      expect(setMaster).toBeGreaterThanOrEqual(0);
-      expect(setDevelop).toBeGreaterThanOrEqual(0);
-      expect(init).toBeGreaterThan(unsetMaster);
-      expect(init).toBeGreaterThan(unsetDevelop);
-      expect(init).toBeGreaterThan(setMaster);
-      expect(init).toBeGreaterThan(setDevelop);
-    });
-
-    it('skips develop creation when develop already exists', async () => {
-      const calls: string[][] = [];
-      mockExec(service, async (args) => {
-        calls.push(args);
-        const key = args.join(' ');
-        if (key in flowConfigResponses) return flowConfigResponses[key];
-        if (key === 'show-ref --verify --quiet refs/heads/main') return '';
-        if (key === 'show-ref --verify --quiet refs/heads/develop') return '';
-        return '';
-      });
-
-      await service.flowInit(flowOpts);
-
-      const branchCreate = calls.find(c => c[0] === 'branch');
-      expect(branchCreate).toBeUndefined();
-    });
-
     it('throws a helpful error when production branch is missing', async () => {
       mockExec(service, async (args) => {
         if (args.join(' ') === 'show-ref --verify --quiet refs/heads/main') {
@@ -258,7 +192,24 @@ describe('GitService.git-flow shortcuts', () => {
       return '';
     });
     await service.flowFinish('feature', 'login');
-    expect(calls).toContainEqual(['flow', 'feature', 'finish', 'login']);
+    expect(calls).toContainEqual(['flow', 'feature', 'finish', '--no-fetch', '--no-ff', 'login']);
+  });
+
+  it("flowFinish leaves fetching and merging to the repository's own settings", async () => {
+    const finishWith = async (extra: Record<string, string>) => {
+      let finish: string[] = [];
+      mockExec(service, async (args) => {
+        if (args[0] === 'flow') finish = args;
+        return args.join(' ') === FLOW_CONFIG_READ ? FLOW_CONFIG + flowConfig(extra) : '';
+      });
+      await service.flowFinish('feature', 'x');
+      return finish.slice(3, -1);
+    };
+    expect(await finishWith({ 'gitflow.feature.finish.fetch': 'true' })).toEqual(['--no-ff']);
+    expect(await finishWith({ 'gitflow.feature.finish.squash': 'true' })).toEqual(['--no-fetch']);
+    expect(await finishWith({ 'gitflow.branch.feature.upstreamstrategy': 'rebase' })).toEqual(['--no-fetch']);
+    // Another type's setting doesn't count.
+    expect(await finishWith({ 'gitflow.release.finish.ff': 'true' })).toEqual(['--no-fetch', '--no-ff']);
   });
 
   it('flowStart release and flowFinish release include -m message for finish', async () => {
@@ -272,7 +223,7 @@ describe('GitService.git-flow shortcuts', () => {
     await service.flowStart('release', '1.0');
     await service.flowFinish('release', '1.0');
     expect(calls).toContainEqual(['flow', 'release', 'start', '1.0']);
-    expect(calls).toContainEqual(['flow', 'release', 'finish', '-m', '1.0', '1.0']);
+    expect(calls).toContainEqual(['flow', 'release', 'finish', '--no-fetch', '--no-ff', '-m', '1.0', '1.0']);
   });
 
   it('flowStart hotfix and flowFinish hotfix behave the same way', async () => {
@@ -286,7 +237,7 @@ describe('GitService.git-flow shortcuts', () => {
     await service.flowStart('hotfix', '1.0.1');
     await service.flowFinish('hotfix', '1.0.1');
     expect(calls).toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
-    expect(calls).toContainEqual(['flow', 'hotfix', 'finish', '-m', '1.0.1', '1.0.1']);
+    expect(calls).toContainEqual(['flow', 'hotfix', 'finish', '--no-fetch', '--no-ff', '-m', '1.0.1', '1.0.1']);
   });
 
   it('flowStart feature rejects when git-flow reports success but the branch is missing', async () => {
@@ -322,7 +273,7 @@ describe('GitService.git-flow shortcuts', () => {
 
     expect(calls.filter(a => a[0] === 'pull' || a[0] === 'checkout')).toEqual([]);
     expect(calls).toContainEqual(['flow', 'hotfix', 'start', '1.0.1']);
-    expect(calls).toContainEqual(['flow', 'release', 'finish', '-m', '1.0', '1.0']);
+    expect(calls).toContainEqual(['flow', 'release', 'finish', '--no-fetch', '--no-ff', '-m', '1.0', '1.0']);
   });
 
   it('rejects flow names that start with "-" (CLI option injection)', async () => {

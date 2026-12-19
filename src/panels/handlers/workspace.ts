@@ -7,6 +7,7 @@ import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
 import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
 import { isFlowType } from '../../git/git-flow';
+import { installGitFlow } from '../install-git-flow';
 import { stashIfDirty } from '../local-changes';
 
 /** Stashes, worktrees, Git LFS and Git Flow. */
@@ -108,6 +109,8 @@ export const workspaceHandlers = {
   checkFlowStatus: async (ctx) => {
     ctx.post({ type: 'flowStatus', payload: await ctx.gitService.flowStatus() });
   },
+
+  installGitFlow: ctx => installGitFlow(ctx.repoPath),
 
   flowInit: async (ctx, message) => {
     await ctx.gitService.flowInit(message.payload);

@@ -97,9 +97,9 @@ describe('workspace handlers', () => {
   });
 
   it('checkFlowStatus posts what git-flow reports', async () => {
-    gitReturns('flowStatus', { installed: false, initialized: false, config: null });
+    gitReturns('flowStatus', { cli: 'missing', initialized: false, config: null });
     await send({ type: 'checkFlowStatus' });
-    expect(h.posted).toContainEqual({ type: 'flowStatus', payload: { installed: false, initialized: false, config: null } });
+    expect(h.posted).toContainEqual({ type: 'flowStatus', payload: { cli: 'missing', initialized: false, config: null } });
   });
 
   it('getLfsFiles resets the lock backoff only when asked to recheck', async () => {

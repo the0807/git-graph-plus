@@ -391,8 +391,11 @@
             <div class="flow-submenu">
               {#if !flowStatus}
                 <div class="flow-dropdown-item disabled">{t('common.loading')}</div>
-              {:else if !flowStatus.installed}
-                <div class="flow-dropdown-item disabled">{t('flow.notInstalled')}</div>
+              {:else if flowStatus.cli !== 'next'}
+                <div class="flow-dropdown-item disabled">{t(flowStatus.cli === 'other' ? 'flow.oldInstalled' : 'flow.notInstalled')}</div>
+                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; vscode.postMessage({ type: 'installGitFlow' }); }}>
+                  {t('flow.install')}
+                </button>
               {:else if !flowStatus.initialized}
                 <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowInit(); }}>
                   {t('flow.initialize')}

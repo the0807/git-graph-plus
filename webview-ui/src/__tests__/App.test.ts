@@ -833,7 +833,7 @@ describe('App — fullRefresh and tagDetails', () => {
   it('flowStatus stores the flow config so FlowFinish can use it', async () => {
     render(App);
     postFromHost('flowStatus', {
-      installed: true, initialized: true,
+      cli: 'next', initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
         featurePrefix: 'feature/', releasePrefix: 'release/',
@@ -991,7 +991,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     commonBranchState();
     render(App);
     postFromHost('flowStatus', {
-      installed: true, initialized: true,
+      cli: 'next', initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
         featurePrefix: 'feature/', releasePrefix: 'release/',
@@ -1098,7 +1098,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     render(App);
     // FlowStart requires flowConfig — seed via flowStatus message
     postFromHost('flowStatus', {
-      installed: true, initialized: true,
+      cli: 'next', initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
         featurePrefix: 'feature/', releasePrefix: 'release/',
@@ -1221,7 +1221,7 @@ describe('App — modal cancel/close callbacks', () => {
     commonRemotes();
     render(App);
     postFromHost('flowStatus', {
-      installed: true, initialized: true,
+      cli: 'next', initialized: true,
       config: {
         productionBranch: 'main', developBranch: 'develop',
         featurePrefix: 'feature/', releasePrefix: 'release/',

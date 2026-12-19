@@ -105,5 +105,12 @@
   "worktreePrunable": "Prune 가능",
   "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
   "patchFiles": "Patch 파일",
-  "gitFailedSilently": "git {0}이(가) 이유를 출력하지 않고 실패했습니다 (exit code {1})"
+  "gitFailedSilently": "git {0}이(가) 이유를 출력하지 않고 실패했습니다 (exit code {1})",
+  "flowInstallTitle": "git-flow-next를 설치할까요?",
+  "flowInstallCommand": "터미널에서 다음 명령을 실행합니다:\n{0}",
+  "flowInstallReplaces": "설치되어 있는 '{0}'이(가) 같은 명령을 사용하므로 Homebrew에서 먼저 연결을 해제합니다. 파일은 지워지지 않습니다.",
+  "flowInstallRestart": "설치 후에도 Git Flow가 설치되지 않은 것으로 나오면 VS Code를 다시 시작하세요.",
+  "flowInstallManual": "지원하는 패키지 관리자를 찾지 못했습니다. git-flow-next를 내려받아 PATH에 있는 폴더에 넣으세요.",
+  "flowInstallRun": "설치",
+  "flowInstallDownload": "다운로드 페이지 열기"
 }

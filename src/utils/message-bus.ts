@@ -136,6 +136,7 @@ export type WebviewMessage =
   | { type: 'bisectReset' }
   | { type: 'getStats'; payload: { requestId: string; period: StatsPeriod } }
   | { type: 'checkFlowStatus' }
+  | { type: 'installGitFlow' }
   | { type: 'flowInit'; payload: FlowConfig }
   | { type: 'flowAction'; payload: { flowType: FlowType; action: 'start' | 'finish'; name: string } }
   | { type: 'getFlowBranches' }

@@ -105,5 +105,12 @@
   "worktreePrunable": "Can be pruned",
   "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
   "patchFiles": "Patch files",
-  "gitFailedSilently": "git {0} failed (exit code {1}) without printing a reason"
+  "gitFailedSilently": "git {0} failed (exit code {1}) without printing a reason",
+  "flowInstallTitle": "Install git-flow-next?",
+  "flowInstallCommand": "This runs in a terminal:\n{0}",
+  "flowInstallReplaces": "The installed '{0}' uses the same command, so Homebrew unlinks it first. It stays on disk.",
+  "flowInstallRestart": "Restart VS Code afterwards if Git Flow still shows as not installed.",
+  "flowInstallManual": "No supported package manager was found. Download git-flow-next and put it in a folder on your PATH.",
+  "flowInstallRun": "Install",
+  "flowInstallDownload": "Open Download Page"
 }

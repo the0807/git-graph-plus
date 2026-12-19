@@ -5,33 +5,15 @@ import { pathToFileURL } from 'url';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
-/**
- * Tools-dependent integrations: we run tests when the underlying CLI is
- * available, otherwise skip rather than fail — both git-lfs and git-flow
- * are optional system dependencies that ship the extension's features but
- * shouldn't gate the test suite on a developer's local install.
- */
-function isInstalled(subcommand: string): boolean {
+/** git-lfs is optional: without it its tests skip rather than fail. */
+const hasLfs = (() => {
   try {
-    runGit(process.cwd(), [subcommand, 'version']);
+    runGit(process.cwd(), ['lfs', 'version']);
     return true;
   } catch {
-    // git exits non-zero for an unknown subcommand: the tool isn't installed.
     return false;
   }
-}
-
-const hasLfs = isInstalled('lfs');
-const hasFlow = isInstalled('flow');
-
-const FLOW_CONFIG = {
-  productionBranch: 'main',
-  developBranch: 'develop',
-  featurePrefix: 'feature/',
-  releasePrefix: 'release/',
-  hotfixPrefix: 'hotfix/',
-  versionTagPrefix: 'v',
-};
+})();
 
 describe('GitService integration — submodule', () => {
   let parent: TempRepo;
@@ -156,91 +138,5 @@ describe.skipIf(!hasLfs)('GitService integration — Git LFS', () => {
     expect(bin).toBeDefined();
     expect(bin?.oid).toMatch(/^[0-9a-f]+$/);
     expect(await svc.lfsLocks()).toEqual([]);
-  });
-});
-
-describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
-  let repo: TempRepo;
-  let svc: GitService;
-
-  beforeEach(() => {
-    repo = createTempRepo();
-    svc = new GitService(repo.path);
-    // Need at least one commit on `main` (the production branch) so
-    // `flow init` has something to base develop on.
-    commit(repo.path, 'init', { 'README.md': 'r\n' });
-  });
-  afterEach(() => repo.cleanup());
-
-  it('flowInit sets the branches and prefixes flowStatus then reports', async () => {
-    expect(await svc.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
-    await svc.flowInit(FLOW_CONFIG);
-    expect(await svc.flowStatus()).toEqual({ installed: true, initialized: true, config: FLOW_CONFIG });
-  });
-
-  it('flowInit fails clearly when production branch is missing', async () => {
-    const empty = createTempRepo();
-    try {
-      const emptySvc = new GitService(empty.path);
-      // No commits yet → `main` doesn't exist.
-      await expect(emptySvc.flowInit(FLOW_CONFIG)).rejects.toThrow(/does not exist/);
-    } finally {
-      empty.cleanup();
-    }
-  });
-
-  describe('flow lifecycle (after init)', () => {
-    beforeEach(async () => {
-      await svc.flowInit(FLOW_CONFIG);
-    });
-
-    it('flowStart feature adds the prefix; flowFinish feature merges the feature into develop and deletes the branch', async () => {
-      await svc.flowStart('feature', 'login');
-      expect((await svc.getFlowBranches()).features).toContain('feature/login');
-      // Make at least one commit so the merge has content (git-flow tolerates
-      // empty merges, but a real commit exercises the merge path properly).
-      commit(repo.path, 'feature work', { 'login.ts': 'x\n' });
-
-      await svc.flowFinish('feature', 'login');
-
-      const branches = await svc.getFlowBranches();
-      expect(branches.features).not.toContain('feature/login');
-      // Develop should now contain the feature work.
-      runGit(repo.path, ['checkout', 'develop']);
-      const log = runGit(repo.path, ['log', '--format=%s', '-n', '5']);
-      expect(log).toContain('feature work');
-    });
-
-    it('flowStart release + flowFinish release tags the version and merges back', async () => {
-      // Need a develop commit so release start has something to base off of.
-      runGit(repo.path, ['checkout', 'develop']);
-      commit(repo.path, 'pre-release work', { 'feat.ts': 'x\n' });
-
-      await svc.flowStart('release', '1.0.0');
-      const branches1 = await svc.getFlowBranches();
-      expect(branches1.releases).toContain('release/1.0.0');
-
-      await svc.flowFinish('release', '1.0.0');
-      // After finish, release branch should be gone and tag should exist.
-      const branchesAfter = await svc.getFlowBranches();
-      expect(branchesAfter.releases).not.toContain('release/1.0.0');
-      const tags = runGit(repo.path, ['tag', '-l']);
-      expect(tags).toContain('v1.0.0');
-    });
-
-    it('flowStart hotfix + flowFinish hotfix tags from main and merges back', async () => {
-      await svc.flowStart('hotfix', '1.0.1');
-      const branches1 = await svc.getFlowBranches();
-      expect(branches1.hotfixes).toContain('hotfix/1.0.1');
-
-      // git-flow requires at least one commit on the hotfix branch before finish.
-      commit(repo.path, 'hotfix patch', { 'patch.ts': 'p\n' });
-
-      await svc.flowFinish('hotfix', '1.0.1');
-      const branchesAfter = await svc.getFlowBranches();
-      expect(branchesAfter.hotfixes).not.toContain('hotfix/1.0.1');
-      const tags = runGit(repo.path, ['tag', '-l']);
-      expect(tags).toContain('v1.0.1');
-    });
   });
 });

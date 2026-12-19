@@ -384,7 +384,7 @@ describe('Toolbar — flow dropdown', () => {
   it('reopening shows loading until the new answers come, not the last open\'s Flow state', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { installed: true, initialized: true, config: null });
+    postFromHost('flowStatus', { cli: 'next', initialized: true, config: null });
     await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
     await fireEvent.click(getFlow(container)); // close
     await fireEvent.click(getFlow(container)); // reopen, e.g. after switching repositories
@@ -393,11 +393,25 @@ describe('Toolbar — flow dropdown', () => {
 });
 
 describe('Toolbar — flow buttons', () => {
+  it('offers to install git-flow-next when it is missing or an older git-flow is there', async () => {
+    const { container } = render(Toolbar);
+    for (const [cli, text] of [['missing', 'is not installed'], ['other', 'older git-flow']] as const) {
+      await fireEvent.click(getFlow(container));
+      postFromHost('flowStatus', { cli, initialized: false, config: null });
+      await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent, cli).toContain(text));
+      globalThis.__postedMessages = [];
+      const install = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-submenu .flow-dropdown-item'))
+        .find(b => b.textContent?.includes('Install git-flow-next'))!;
+      await fireEvent.click(install);
+      expect(globalThis.__postedMessages.map(m => m.data), cli).toContainEqual({ type: 'installGitFlow' });
+    }
+  });
+
   it('"Initialize" button in flow dropdown opens FlowInit modal', async () => {
     const openFlowInit = vi.spyOn(modalStore, 'openFlowInit');
     const { container } = render(Toolbar);
     await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { installed: true, initialized: false, config: null });
+    postFromHost('flowStatus', { cli: 'next', initialized: false, config: null });
     await waitFor(() => {
       const init = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item'))
         .find(b => /initialize/i.test(b.textContent ?? ''));
@@ -415,7 +429,7 @@ describe('Toolbar — flow buttons', () => {
 
     async function clickItem(matcher: (text: string) => boolean) {
       await fireEvent.click(getFlow(container)); // open dropdown
-      postFromHost('flowStatus', { installed: true, initialized: true, config: null });
+      postFromHost('flowStatus', { cli: 'next', initialized: true, config: null });
       postFromHost('flowBranches', { features: [], releases: [], hotfixes: [] });
       await waitFor(() => {
         expect(container.querySelectorAll('.flow-dropdown-item').length).toBeGreaterThan(0);
@@ -440,7 +454,7 @@ describe('Toolbar — flow buttons', () => {
 
     async function clickBranchItem(branchName: string) {
       await fireEvent.click(getFlow(container));
-      postFromHost('flowStatus', { installed: true, initialized: true, config: null });
+      postFromHost('flowStatus', { cli: 'next', initialized: true, config: null });
       postFromHost('flowBranches', {
           features: ['feature/login'],
           releases: ['release/1.0'],

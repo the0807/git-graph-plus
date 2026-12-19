@@ -105,5 +105,12 @@
   "worktreePrunable": "可 prune",
   "diffAgainstWorkingTree": "{0} ({1} ↔ 工作区)",
   "patchFiles": "Patch 文件",
-  "gitFailedSilently": "git {0} 失败（退出码 {1}），未输出原因"
+  "gitFailedSilently": "git {0} 失败（退出码 {1}），未输出原因",
+  "flowInstallTitle": "安装 git-flow-next？",
+  "flowInstallCommand": "将在终端中运行：\n{0}",
+  "flowInstallReplaces": "已安装的“{0}”使用相同的命令，因此 Homebrew 会先取消其链接，文件仍会保留。",
+  "flowInstallRestart": "如果安装后 Git Flow 仍显示为未安装，请重启 VS Code。",
+  "flowInstallManual": "未找到受支持的包管理器。请下载 git-flow-next 并放入 PATH 中的文件夹。",
+  "flowInstallRun": "安装",
+  "flowInstallDownload": "打开下载页面"
 }

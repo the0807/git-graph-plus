@@ -347,9 +347,13 @@ export interface FlowConfig {
   versionTagPrefix: string;
 }
 
+/** The `git flow` command found: git-flow-next, an older edition the extension
+ *  can't use, or none. */
+export type FlowCli = 'next' | 'other' | 'missing';
+
 /** Whether git-flow can be used here, and its config once initialized. */
 export interface FlowStatus {
-  installed: boolean;
+  cli: FlowCli;
   initialized: boolean;
   config: FlowConfig | null;
 }
