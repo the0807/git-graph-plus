@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
 import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
-import { devNull, tmpdir } from 'os';
+import { tmpdir } from 'os';
 import { delimiter, dirname, join } from 'path';
 import { setGitBinaryPath } from '../../git-binary';
 
@@ -15,10 +15,13 @@ export interface TempRepo {
   cleanup(): void;
 }
 
+/** No config file, on every platform: Git for Windows maps this name itself, and can't open os.devNull. */
+export const NO_CONFIG = '/dev/null';
+
 const NOISY_ENV_OVERRIDES = {
   // Prevent CI / user config from interfering with deterministic repos.
-  GIT_CONFIG_GLOBAL: devNull,
-  GIT_CONFIG_SYSTEM: devNull,
+  GIT_CONFIG_GLOBAL: NO_CONFIG,
+  GIT_CONFIG_SYSTEM: NO_CONFIG,
   GIT_AUTHOR_NAME: 'Test Author',
   GIT_AUTHOR_EMAIL: 'author@example.com',
   GIT_COMMITTER_NAME: 'Test Committer',

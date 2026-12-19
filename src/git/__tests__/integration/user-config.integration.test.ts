@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { devNull, tmpdir } from 'os';
+import { tmpdir } from 'os';
 import { join } from 'path';
 import { GitService } from '../../git-service';
-import { createTempRepo, runGit, type TempRepo } from './helpers';
+import { NO_CONFIG, createTempRepo, runGit, type TempRepo } from './helpers';
 
 describe('GitService integration — user identity config', () => {
   let repo: TempRepo;
@@ -18,7 +18,7 @@ describe('GitService integration — user identity config', () => {
     const globalConfig = join(globalDir, 'gitconfig');
     writeFileSync(globalConfig, '');
     svc = new GitService(repo.path);
-    svc.setExtraEnv({ GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_SYSTEM: devNull });
+    svc.setExtraEnv({ GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_SYSTEM: NO_CONFIG });
   });
   afterEach(() => {
     repo.cleanup();

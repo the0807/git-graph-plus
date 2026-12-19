@@ -1,4 +1,3 @@
-import { devNull } from 'os';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
@@ -58,7 +57,9 @@ export default defineConfig({
           // it reads the developer's own ~/.gitconfig and system config
           // (pull.rebase, commit.gpgsign, aliases, ...). A test that needs a
           // global config points GitService at its own file (setExtraEnv).
-          env: { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_SYSTEM: devNull },
+          // '/dev/null' on Windows too, where git maps that name itself: it
+          // can't open os.devNull (`\\.\nul`).
+          env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
         },
       },
       {
