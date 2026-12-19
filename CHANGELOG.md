@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.5 (2026-12-19)
+
+### New Features
+- **Statistics Period** - The Stats view counts the past month, the past year or all time.
+- **Reflog Entries by Mouse** - Clicking a reflog entry selects and highlights it, and a double-click shows its commit in the graph, as Enter does.
+- **Reflog Branch Search** - The reflog's branch filter has a search box, and a long list is capped like the graph's.
+- **Font Styles in Diffs** - Diffs show the bold, italic, underline and strikethrough of your color theme, not only its colors.
+
+### Improvements
+- **Stats Layout** - The Stats view fills the panel, with contributors and the heatmap side by side when it is wide and stacked when it is narrow. The note about the author's local time is now a tooltip.
+
+### Performance
+- **Stats Tab** - Coming back to the Stats tab shows the last numbers at once and refreshes them in the background.
+
+### Bug Fixes
+- **Markdown Diffs** - Markdown after an HTML block such as `<p>...</p>` keeps its highlighting instead of turning plain to the end of the file.
+- **Reflog Times** - The elapsed column fits its text, so times like "10mo ago" are no longer cut off.
+- **Small Shares in Stats** - A contributor with a tiny share shows `<1%` instead of `0%`, and a repository without commits says so instead of drawing empty charts.
+
 ## 0.9.4 (2026-12-19)
 
 ### New Features
