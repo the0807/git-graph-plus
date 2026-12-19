@@ -30,6 +30,9 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setBadgeBarThickness':
       uiStore.badgeBarWidth = msg.payload.width;
       return true;
+    case 'setTabSize':
+      uiStore.tabSize = msg.payload.size;
+      return true;
     case 'setLoadMoreCount':
       uiStore.loadMoreCount = msg.payload.count;
       return true;

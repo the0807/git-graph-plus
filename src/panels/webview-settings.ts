@@ -1,6 +1,6 @@
 import {
   readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readCommitDetailsLayout,
-  readDateFormat, readDoubleClickCheckout, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode, readLoadMoreCommitCount,
+  readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode, readLoadMoreCommitCount,
   readModalDefaults, readRenderMarkdownInGraph, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
 import type { ExtensionMessage } from '../utils/message-bus';
@@ -20,6 +20,7 @@ export interface WebviewSetting {
 export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.defaults'], message: () => ({ type: 'setDefaults', payload: readModalDefaults() }) },
   { keys: ['gitGraphPlus.branchBadgeBarThickness'], message: () => ({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } }) },
+  { keys: ['editor.tabSize'], message: () => ({ type: 'setTabSize', payload: { size: readEditorTabSize() } }) },
   { keys: ['gitGraphPlus.graphColorScheme', 'gitGraphPlus.graphColors'], message: () => ({ type: 'setGraphColors', payload: readGraphColorSettings() }) },
   { keys: ['gitGraphPlus.loadMoreCommitCount'], message: () => ({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } }) },
   { keys: ['gitGraphPlus.graphStyle'], message: () => ({ type: 'setGraphStyle', payload: { style: readGraphStyle() } }) },

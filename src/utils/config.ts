@@ -228,6 +228,12 @@ export function readBranchBadgeBarWidth(): number {
   return level === 'thick' ? 8 : level === 'medium' ? 6 : 4;
 }
 
+/** VS Code's own `editor.tabSize`: how wide a tab is drawn in a diff. */
+export function readEditorTabSize(): number {
+  const size = vscode.workspace.getConfiguration('editor').get<unknown>('tabSize', 4);
+  return typeof size === 'number' && Number.isInteger(size) && size > 0 ? size : 4;
+}
+
 /** Raw gitGraphPlus.branchColors rules (validated by compileBranchColorRules). */
 export function readBranchColorsSetting(): unknown {
   return cfg().get('branchColors');

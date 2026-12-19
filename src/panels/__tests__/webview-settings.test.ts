@@ -22,9 +22,9 @@ const pkg = JSON.parse(readFileSync(path.resolve(__dirname, '../../../package.js
 const declared = new Set(pkg.contributes.configuration.flatMap(group => Object.keys(group.properties)));
 
 describe('WEBVIEW_SETTINGS', () => {
-  it('only listens to settings package.json declares', () => {
+  it('only listens to settings package.json or VS Code declares', () => {
     // `defaults` is an object setting whose sub-keys are declared one by one.
-    const isDeclared = (key: string) => declared.has(key) || [...declared].some(d => d.startsWith(`${key}.`));
+    const isDeclared = (key: string) => key === 'editor.tabSize' || declared.has(key) || [...declared].some(d => d.startsWith(`${key}.`));
     const undeclared = WEBVIEW_SETTINGS.flatMap(s => s.keys).filter(key => !isDeclared(key));
     expect(undeclared).toEqual([]);
   });

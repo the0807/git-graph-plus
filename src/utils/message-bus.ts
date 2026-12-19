@@ -231,6 +231,8 @@ export type ExtensionMessage =
   | { type: 'setAvatarMode'; payload: { mode: AvatarMode } }
   | { type: 'setDateFormat'; payload: DateFormatSettings }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }
+  /** VS Code's `editor.tabSize`, for the diff view. */
+  | { type: 'setTabSize'; payload: { size: number } }
   | { type: 'setGraphColors'; payload: GraphColorSettings }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }
   | { type: 'repoList'; payload: { repos: RepoInfo[]; active: string } }

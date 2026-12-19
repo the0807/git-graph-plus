@@ -22,6 +22,7 @@
   import { syntaxStore } from '../../lib/stores/syntax.svelte';
   import ImageDiff from '../common/ImageDiff.svelte';
   import { imageDiffSides } from '../../lib/image-diff-sides';
+  import { uiStore } from '../../lib/stores/ui.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
 
   // Right-click target on a diff line. The parent owns the context menu (it
@@ -370,7 +371,7 @@
 <!-- Two lines can differ only in this, and would look the same without it. -->
 {#snippet noNewlineMark()}<span class="no-newline">{t('details.noNewline')}</span>{/snippet}
 
-<div class="diff-wrapper" class:stacked>
+<div class="diff-wrapper" class:stacked style:tab-size={uiStore.tabSize}>
   <div class="diff-toolbar">
     {#if heading}<div class="diff-commit-label" title={heading}>{heading}</div>{/if}
     <div class="diff-toolbar-row">

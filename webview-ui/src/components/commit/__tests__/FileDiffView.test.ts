@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import FileDiffView, { MAX_RENDER_LINES } from '../FileDiffView.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
+import { uiStore } from '../../../lib/stores/ui.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
 import type { DiffData } from '../../../lib/types';
@@ -703,5 +704,13 @@ describe('FileDiffView missing final newline', () => {
     const { container } = render(FileDiffView, { diff: diff(), commitHash: 'h1' });
     expect(container.querySelectorAll('.no-newline')).toHaveLength(1);
     expect(container.querySelector('.diff-delete .no-newline')).not.toBeNull();
+  });
+});
+
+describe('FileDiffView tab width', () => {
+  it("follows the editor's tab size", () => {
+    uiStore.tabSize = 2;
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'h1' });
+    expect(container.querySelector<HTMLElement>('.diff-wrapper')!.style.getPropertyValue('tab-size')).toBe('2');
   });
 });

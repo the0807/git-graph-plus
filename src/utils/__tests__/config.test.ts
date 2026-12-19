@@ -18,7 +18,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readModalDefaults } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readEditorTabSize, readModalDefaults } from '../config';
 
 describe('readTimeoutMs', () => {
   // Back-compat alias so the existing timeout cases below read naturally.
@@ -291,6 +291,18 @@ describe('readAutoRefresh / readGraphSortOrder / readBranchBadgeBarWidth', () =>
     expect(readBranchBadgeBarWidth()).toBe(6);
     h.values.branchBadgeBarThickness = 'thick';
     expect(readBranchBadgeBarWidth()).toBe(8);
+  });
+});
+
+describe('readEditorTabSize', () => {
+  beforeEach(() => { h.values = {}; });
+
+  it("reads VS Code's tab size, and 4 for an unset or unusable one", () => {
+    expect(readEditorTabSize()).toBe(4);
+    h.values.tabSize = 2;
+    expect(readEditorTabSize()).toBe(2);
+    h.values.tabSize = 0;
+    expect(readEditorTabSize()).toBe(4);
   });
 });
 
