@@ -486,7 +486,7 @@ describe('MainPanel error handling', () => {
     await dispatch({ type: 'fetch', payload: { remote: 'origin' } });
     // The l10n mock returns message ids, so the hint shows as its id.
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(
-      'authFailedSsh\n→ authHintSsh', expect.anything(), 'openTerminal', 'showError',
+      'authFailedSsh\n→ authHintSsh', 'openTerminal', 'showError',
     );
   });
 
