@@ -80,31 +80,18 @@ describe('CherryPickModal', () => {
     expect(container.textContent).toContain("Couldn't check for conflicts");
   });
 
-  it('forwards the noCommit checkbox state to onCherryPick (hiding pushAfter)', async () => {
+  it('passes the pushAfter and noCommit choices; noCommit hides and drops the push', async () => {
     const onCherryPick = vi.fn();
-    const { container } = render(CherryPickModal, {
-      commits: ONE, branch: 'main',
-      onClose: vi.fn(), onCherryPick,
-    });
-    const checkbox = container.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]')!;
-    await fireEvent.click(checkbox); // noCommit = true
-    expect(container.querySelectorAll('.modal-checkbox input[type="checkbox"]')).toHaveLength(1);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onCherryPick).toHaveBeenCalledWith({ noCommit: true, pushAfter: false });
-  });
-
-  it('forwards pushAfter when noCommit is unchecked', async () => {
-    const onCherryPick = vi.fn();
-    const { container } = render(CherryPickModal, {
-      commits: ONE, branch: 'main',
-      onClose: vi.fn(), onCherryPick,
-    });
-    // noCommit is off by default, so the pushAfter checkbox is shown second.
-    const boxes = container.querySelectorAll<HTMLInputElement>('.modal-checkbox input[type="checkbox"]');
-    expect(boxes).toHaveLength(2);
-    await fireEvent.click(boxes[1]!); // pushAfter
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onCherryPick).toHaveBeenCalledWith({ noCommit: false, pushAfter: true });
+    const { container } = render(CherryPickModal, { commits: TWO, branch: 'main', onClose: vi.fn(), onCherryPick });
+    const boxes = () => container.querySelectorAll<HTMLInputElement>('.modal-checkbox input[type="checkbox"]');
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    expect(boxes()).toHaveLength(2);
+    await fireEvent.click(boxes()[1]!); // pushAfter
+    await fireEvent.click(submit);
+    await fireEvent.click(boxes()[0]!); // noCommit
+    expect(boxes()).toHaveLength(1);
+    await fireEvent.click(submit);
+    expect(onCherryPick.mock.calls.map(c => c[0])).toEqual([{ noCommit: false, pushAfter: true }, { noCommit: true, pushAfter: false }]);
   });
 
   it('initializes pushAfter checkbox from defaultsStore', () => {
@@ -136,13 +123,5 @@ describe('CherryPickModal', () => {
     expect(subjects).toEqual(['Test search', 'Add search']);
     const posted = globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: Record<string, unknown> }>;
     expect(posted.filter(p => p.type === 'predictCherryPickConflicts').at(-1)!.payload!.commits).toEqual(['aaaaaaa1', 'bbbbbbb2']);
-  });
-
-  it('multiple commits: forwards the checkbox options', async () => {
-    const onCherryPick = vi.fn();
-    const { container } = render(CherryPickModal, { commits: TWO, branch: 'main', onClose: vi.fn(), onCherryPick });
-    await fireEvent.click(container.querySelectorAll<HTMLInputElement>('.modal-checkbox input[type="checkbox"]')[1]!);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onCherryPick).toHaveBeenCalledWith({ noCommit: false, pushAfter: true });
   });
 });

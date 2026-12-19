@@ -40,12 +40,10 @@ describe('StagedStatus', () => {
     expect(el.querySelector('.codicon-edit')).not.toBeNull();
     expect(el.textContent).toContain('Message only');
     expect(el.textContent).not.toContain('No staged changes');
-  });
 
-  it('shows the note even while still counting', () => {
-    const { container } = render(StagedStatus, { stagedCount: null, note: { icon: 'info', text: 'Only the message' } });
-    const el = status(container);
-    expect(el.querySelector('.spinner')).toBeNull();
-    expect(el.querySelector('.codicon-info')).not.toBeNull();
+    // Also while still counting.
+    const counting = status(render(StagedStatus, { stagedCount: null, note: { icon: 'info', text: 'Only the message' } }).container);
+    expect(counting.querySelector('.spinner')).toBeNull();
+    expect(counting.querySelector('.codicon-info')).not.toBeNull();
   });
 });

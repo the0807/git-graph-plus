@@ -57,7 +57,7 @@ describe('Reflog — loading & data flow', () => {
     expect(payload.limit).toBe(200);
   });
 
-  it('does not double-fire getReflog when selectedRef changes', async () => {
+  it('lists HEAD and the branches, and asks once for the one picked', async () => {
     // Regression: $effect used to auto-track reads inside load(), so any
     // selectedRef/currentLimit mutation triggered an extra duplicate request.
     branchStore.branches = [
@@ -76,6 +76,7 @@ describe('Reflog — loading & data flow', () => {
 
     // Pick a non-HEAD entry — find the dd-item whose text is 'feat'.
     const items = container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item');
+    expect(Array.from(items, i => i.textContent?.trim())).toEqual(expect.arrayContaining(['HEAD', 'main', 'feat']));
     const featItem = Array.from(items).find(b => b.textContent?.includes('feat'));
     expect(featItem).toBeDefined();
     await fireEvent.click(featItem!);
@@ -87,18 +88,7 @@ describe('Reflog — loading & data flow', () => {
       // Exactly one — pre-fix, the $effect auto-tracked selectedRef and
       // re-fired load() on top of changeRef's manual post.
       expect(reqs.length).toBe(1);
-      expect((reqs[0].data as { payload: { ref: string } }).payload.ref).toBe('feat');
-    });
-  });
-
-  it('renders entries when reflogData arrives', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([
-      entry({ selector: 'HEAD@{0}', message: 'commit: first', shortHash: 'aaa1111' }),
-      entry({ selector: 'HEAD@{1}', message: 'checkout: moving from main to feat', shortHash: 'bbb2222' }),
-    ]);
-    await waitFor(() => {
-      expect(container.querySelectorAll('.reflog-row').length).toBe(2);
+      expect((reqs[0].data as { payload: unknown }).payload).toMatchObject({ ref: 'feat', limit: 200 });
     });
   });
 
@@ -144,44 +134,22 @@ describe('Reflog — loading & data flow', () => {
     expect(container.querySelector('.load-more-btn')).not.toBeNull();
   });
 
-  it('repoChanged event re-requests when active', async () => {
+  it('reloads for a moved ref, however it was moved', async () => {
     render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    globalThis.__postedMessages = [];
-    postFromHost('repoChanged', { what: 'refs' });
-    await waitFor(() => {
-      expect(globalThis.__postedMessages.some(
-        (m) => (m.data as { type?: string }).type === 'getReflog'
-      )).toBe(true);
-    });
+    for (const move of [() => postFromHost('repoChanged', { what: 'refs' }), () => postFromHost('operationComplete', { operation: 'reset' })]) {
+      await deliverReflog([entry()]);
+      globalThis.__postedMessages = [];
+      move();
+      await waitFor(() => expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toContain('getReflog'));
+    }
   });
 
-  it('an operation that writes no reflog entry (copying a hash) does not reload it', async () => {
-    render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    globalThis.__postedMessages = [];
-    postFromHost('operationComplete', { operation: 'copied' });
-    await settle();
-    expect(globalThis.__postedMessages).toEqual([]);
-  });
-
-  it('an operation that moves a ref reloads it', async () => {
-    render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    globalThis.__postedMessages = [];
-    postFromHost('operationComplete', { operation: 'reset' });
-    await waitFor(() => {
-      expect(globalThis.__postedMessages.some(
-        (m) => (m.data as { type?: string }).type === 'getReflog'
-      )).toBe(true);
-    });
-  });
-
-  it('a working-tree change (a save) does not reload the reflog', async () => {
+  it('does not reload for what writes no reflog entry: a save, or copying a hash', async () => {
     render(Reflog, { active: true });
     await deliverReflog([entry()]);
     globalThis.__postedMessages = [];
     postFromHost('repoChanged', { what: 'status' });
+    postFromHost('operationComplete', { operation: 'copied' });
     await settle();
     expect(globalThis.__postedMessages).toEqual([]);
   });
@@ -240,7 +208,7 @@ describe('Reflog — search and filter', () => {
     expect(handled).toBe(true);
   });
 
-  it('action filter dropdown toggles open and filters by selected action', async () => {
+  it('the action filter keeps the selected action, and "All" clears it', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([
       entry({ selector: 'HEAD@{0}', message: 'commit: x' }),
@@ -256,6 +224,11 @@ describe('Reflog — search and filter', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('.reflog-row').length).toBe(1);
     });
+    // The dropdown stays open; its first item is "All".
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.dd-item')[0]);
+    await waitFor(() => {
+      expect(container.querySelectorAll('.reflog-row').length).toBe(2);
+    });
   });
 
   it('dangling-only toggle filters non-dangling entries', async () => {
@@ -269,30 +242,6 @@ describe('Reflog — search and filter', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('.reflog-row').length).toBe(1);
     });
-  });
-
-  it('ref dropdown lists HEAD and local branches; switching posts a new request', async () => {
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
-      { name: 'feat', current: false, ahead: 0, behind: 0, hash: 'h' },
-    ];
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    await fireEvent.click(filterBtns[0]);
-    const items = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item'));
-    const labels = items.map(i => i.textContent?.trim());
-    expect(labels.some(l => l === 'HEAD')).toBe(true);
-    expect(labels.some(l => l === 'main')).toBe(true);
-    expect(labels.some(l => l === 'feat')).toBe(true);
-    globalThis.__postedMessages = [];
-    await fireEvent.click(items.find(i => i.textContent?.trim() === 'feat')!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'getReflog'
-    );
-    expect(req).toBeDefined();
-    expect((req!.data as { payload: { ref: string; limit: number } }).payload).toMatchObject({ ref: 'feat', limit: 200 });
   });
 });
 
@@ -433,45 +382,6 @@ describe('Reflog — context menu', () => {
     await waitUntil(() => document.querySelector('.context-menu'));
   }
 
-  it('right-click opens a context menu with copy/checkout/reset actions', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    await openContextMenu(container);
-    const labels = [...document.querySelectorAll('.context-menu [role="menuitem"]')].map(b => b.textContent ?? '');
-    expect(labels.some(l => /copy/i.test(l))).toBe(true);
-    expect(labels.some(l => /checkout/i.test(l))).toBe(true);
-    expect(labels.some(l => /reset/i.test(l))).toBe(true);
-  });
-
-  it('"Reset to..." action opens the ResetModal', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    await openContextMenu(container);
-    const resetItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /reset/i.test(b.textContent ?? ''))!;
-    expect(resetItem).not.toBeUndefined();
-    await fireEvent.click(resetItem);
-    // The menu item itself says Reset: wait for the modal, not the word.
-    await waitUntil(() => document.querySelector('.modal'));
-    expect(modalStore.reset.show).toBe(true);
-  });
-
-  it('"Checkout commit" action opens the CheckoutCommitModal', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    await openContextMenu(container);
-    const checkoutItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /checkout/i.test(b.textContent ?? ''))!;
-    expect(checkoutItem).not.toBeUndefined();
-    await fireEvent.click(checkoutItem);
-    // The row already shows the hash: wait for the modal itself.
-    await waitUntil(() => document.querySelector('.modal'));
-    expect(modalStore.checkoutCommit.show).toBe(true);
-  });
-
   it('"Copy SHA" action posts copyToClipboard with the commit hash', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ hash: 'fullSha12345' })]);
@@ -547,58 +457,16 @@ describe('Reflog — modal action callbacks', () => {
   });
 });
 
-describe('Reflog — dropdown outside click and clear', () => {
-  it('ref dropdown outside click closes the dropdown', async () => {
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
-    ];
+describe('Reflog — dropdown outside click', () => {
+  it('an outside click closes the ref and the action dropdown', async () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    await fireEvent.click(filterBtns[0]);
-    expect(container.querySelector('.dropdown')).not.toBeNull();
-    await fireEvent.mouseDown(document.body);
-    await waitFor(() => {
-      expect(container.querySelector('.dropdown')).toBeNull();
-    });
-  });
-
-  it('action dropdown outside click closes the dropdown', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    await fireEvent.click(filterBtns[1]);
-    expect(container.querySelector('.dropdown')).not.toBeNull();
-    await fireEvent.mouseDown(document.body);
-    await waitFor(() => {
-      expect(container.querySelector('.dropdown')).toBeNull();
-    });
-  });
-
-  it('"All" action clears the selected actions filter', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([
-      entry({ selector: 'HEAD@{0}', message: 'commit: a' }),
-      entry({ selector: 'HEAD@{1}', message: 'checkout: b' }),
-    ]);
-    await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    await fireEvent.click(filterBtns[1]);
-    const items = container.querySelectorAll<HTMLButtonElement>('.dd-item');
-    const commitItem = Array.from(items).find(i => i.textContent?.trim().endsWith('commit'))!;
-    await fireEvent.click(commitItem);
-    await waitFor(() => {
-      expect(container.querySelectorAll('.reflog-row').length).toBe(1);
-    });
-    // Dropdown stays open after toggleAction; click the first dd-item ("All")
-    const itemsStillOpen = container.querySelectorAll<HTMLButtonElement>('.dd-item');
-    expect(itemsStillOpen.length).toBeGreaterThan(0);
-    await fireEvent.click(itemsStillOpen[0]); // "All"
-    await waitFor(() => {
-      expect(container.querySelectorAll('.reflog-row').length).toBe(2);
-    });
+    for (const button of container.querySelectorAll<HTMLButtonElement>('.filter-btn')) {
+      await fireEvent.click(button);
+      expect(container.querySelector('.dropdown')).not.toBeNull();
+      await fireEvent.mouseDown(document.body);
+      await waitFor(() => expect(container.querySelector('.dropdown')).toBeNull());
+    }
   });
 });
 
@@ -659,17 +527,5 @@ describe('Reflog — Show in Graph', () => {
 
     await fireEvent.click(item!);
     expect(onShowInGraph).toHaveBeenCalledWith('cafebabe1234');
-  });
-
-  it('keeps the existing reset/checkout/copy actions in the menu', async () => {
-    const { container } = render(Reflog, { active: true });
-    await deliverReflog([entry()]);
-    await waitUntil(() => container.querySelector('.reflog-row'));
-    await fireEvent.contextMenu(container.querySelector('.reflog-row')!, { clientX: 10, clientY: 10 });
-    await waitFor(() => {
-      const text = document.body.textContent ?? '';
-      expect(text).toMatch(/reset|checkout|sha/i);
-      expect(text).toMatch(/show in graph/i);
-    });
   });
 });

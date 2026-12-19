@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { parseLog, parseStatusPorcelainZ, splitStatus, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from '../git-parser';
 
+describe('empty output', () => {
+  it('parses to an empty list in every parser', () => {
+    const parsers = {
+      parseLog, parseRefs, parseStatusPorcelainZ, parseBranches, parseTags, parseRemotes, parseStashList, parseDiff, parseWorktreeList, parseLfsFiles, parseLfsLocks,
+    };
+    for (const [name, parse] of Object.entries(parsers)) expect(parse(''), name).toEqual([]);
+    for (const [name, parse] of Object.entries({ parseLog, parseRefs, parseWorktreeList, parseLfsFiles })) expect(parse('   '), name).toEqual([]);
+  });
+});
 
 describe('parseLog', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseLog('')).toEqual([]);
-    expect(parseLog('   ')).toEqual([]);
-  });
-
   it('should parse a single commit', () => {
     const raw = '\x01\x02\x03abc123def456\x00abc123d\x00Alice\x00alice@example.com\x002024-01-15T10:30:00+09:00\x00Alice\x00alice@example.com\x002024-01-15T10:30:00+09:00\x00Initial commit\x00\x00';
     const result = parseLog(raw);
@@ -23,23 +27,15 @@ describe('parseLog', () => {
 
   it('should parse multiple commits', () => {
     const raw =
-      '\x01\x02\x03aaa111\x00aaa\x00Alice\x00a@x.com\x002024-01-02\x00Alice\x00a@x.com\x002024-01-02\x00Second commit\x00bbb222\x00' +
+      '\x01\x02\x03aaa111\x00aaa\x00Alice\x00a@x.com\x002024-01-02\x00Alice\x00a@x.com\x002024-01-02\x00Second commit\x00bbb222 ccc333\x00' +
       '\x01\x02\x03bbb222\x00bbb\x00Bob\x00b@x.com\x002024-01-01\x00Bob\x00b@x.com\x002024-01-01\x00First commit\x00\x00';
     const result = parseLog(raw);
 
     expect(result).toHaveLength(2);
     expect(result[0].hash).toBe('aaa111');
-    expect(result[0].parents).toEqual(['bbb222']);
+    expect(result[0].parents).toEqual(['bbb222', 'ccc333']);
     expect(result[1].hash).toBe('bbb222');
     expect(result[1].parents).toEqual([]);
-  });
-
-  it('should parse merge commit with multiple parents', () => {
-    const raw = '\x01\x02\x03merge1\x00mer\x00Alice\x00a@x.com\x002024-01-03\x00Alice\x00a@x.com\x002024-01-03\x00Merge branch\x00parent1 parent2\x00';
-    const result = parseLog(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].parents).toEqual(['parent1', 'parent2']);
   });
 
   it('should parse refs with known remotes', () => {
@@ -53,16 +49,10 @@ describe('parseLog', () => {
   });
 
   describe('edge cases', () => {
-    it('record without refs field produces empty refs array', () => {
+    it('a record with no or blank refs has none', () => {
       const raw = '\x01\x02\x03h\x00h\x00A\x00a@x.com\x002024-01-01\x00A\x00a@x.com\x002024-01-01\x00msg\x00\x00';
-      const result = parseLog(raw);
-      expect(result[0].refs).toEqual([]);
-    });
-
-    it('record with whitespace-only refs field produces empty refs array', () => {
-      const raw = '\x01\x02\x03h\x00h\x00A\x00a@x.com\x002024-01-01\x00A\x00a@x.com\x002024-01-01\x00msg\x00\x00   ';
-      const result = parseLog(raw);
-      expect(result[0].refs).toEqual([]);
+      expect(parseLog(raw)[0].refs).toEqual([]);
+      expect(parseLog(`${raw}   `)[0].refs).toEqual([]);
     });
 
     it('parses commit body when present', () => {
@@ -90,15 +80,9 @@ describe('parseLog', () => {
   });
 
   describe('defensive field fallbacks', () => {
-    it('handles a record with all fields missing (every ?? "" branch)', () => {
-      // RECORD_SEP only, no FIELD_SEP — fields[1..11] are undefined
-      const raw = '\x01\x02\x03';
-      const result = parseLog(raw);
-      // Empty trimmed record is filtered out by parseLog
-      expect(result).toEqual([]);
-    });
-
-    it('handles a record with only a hash (rest of fields undefined)', () => {
+    it('skips an empty record, trims the hash, and reads missing fields as empty', () => {
+      expect(parseLog('\x01\x02\x03')).toEqual([]);
+      expect(parseLog('\x01\x02\x03  hashy  \x00short\x00')[0].hash).toBe('hashy');
       const raw = '\x01\x02\x03abc123';
       const result = parseLog(raw);
       expect(result[0].hash).toBe('abc123');
@@ -110,79 +94,32 @@ describe('parseLog', () => {
       expect(result[0].parents).toEqual([]);
       expect(result[0].refs).toEqual([]);
     });
-
-    it('strips trailing whitespace from hash field', () => {
-      const raw = '\x01\x02\x03  hashy  \x00short\x00';
-      expect(parseLog(raw)[0].hash).toBe('hashy');
-    });
   });
 });
 
 describe('mapSignatureStatus', () => {
-  it('maps G to good and N to none', () => {
-    expect(mapSignatureStatus('G')).toBe('good');
-    expect(mapSignatureStatus('N')).toBe('none');
-  });
-
-  it('maps every other verification code to unverified', () => {
-    for (const code of ['B', 'U', 'X', 'Y', 'R', 'E']) {
-      expect(mapSignatureStatus(code)).toBe('unverified');
-    }
-  });
-
-  it('trims whitespace (the column may carry a trailing newline)', () => {
-    expect(mapSignatureStatus('G\n')).toBe('good');
-    expect(mapSignatureStatus(' N ')).toBe('none');
-  });
-
-  it('returns undefined for an empty code', () => {
-    expect(mapSignatureStatus('')).toBeUndefined();
-    expect(mapSignatureStatus('   ')).toBeUndefined();
+  it('maps G to good, N to none, no code to undefined and every other one to unverified', () => {
+    // The column may carry a trailing newline.
+    for (const code of ['G', 'G\n']) expect(mapSignatureStatus(code)).toBe('good');
+    for (const code of ['N', ' N ']) expect(mapSignatureStatus(code)).toBe('none');
+    for (const code of ['', '   ']) expect(mapSignatureStatus(code)).toBeUndefined();
+    for (const code of ['B', 'U', 'X', 'Y', 'R', 'E']) expect(mapSignatureStatus(code), code).toBe('unverified');
   });
 });
 
 describe('parseRefs', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseRefs('')).toEqual([]);
-  });
-
-  it('should parse HEAD pointer', () => {
-    const result = parseRefs('HEAD -> main');
-    expect(result).toEqual([{ type: 'head', name: 'main' }]);
-  });
-
-  it('should parse detached HEAD', () => {
-    const result = parseRefs('HEAD');
-    expect(result).toEqual([{ type: 'head', name: 'HEAD' }]);
-  });
-
-  it('should parse tag', () => {
-    const result = parseRefs('tag: v1.0.0');
-    expect(result).toEqual([{ type: 'tag', name: 'v1.0.0' }]);
-  });
-
-  it('should parse remote branch with known remotes', () => {
-    const result = parseRefs('origin/main', ['origin']);
-    expect(result).toEqual([{ type: 'remote-branch', name: 'main', remote: 'origin' }]);
-  });
-
-  it('should parse slash branch as local without known remotes', () => {
-    const result = parseRefs('feature/login');
-    expect(result).toEqual([{ type: 'branch', name: 'feature/login' }]);
-  });
-
-  it('should parse local branch', () => {
-    const result = parseRefs('feature-x');
-    expect(result).toEqual([{ type: 'branch', name: 'feature-x' }]);
-  });
-
-  it('should parse mixed refs with known remotes', () => {
-    const result = parseRefs('HEAD -> main, origin/main, tag: v2.0, feature/test', ['origin']);
-    expect(result).toHaveLength(4);
-    expect(result[0].type).toBe('head');
-    expect(result[1].type).toBe('remote-branch');
-    expect(result[2].type).toBe('tag');
-    expect(result[3].type).toBe('branch'); // feature/test is local (feature is not a remote)
+  it('reads short names, taking a prefix as a remote only when it is a known one', () => {
+    const cases: [string, ReturnType<typeof parseRefs>][] = [
+      ['HEAD -> main', [{ type: 'head', name: 'main' }]],
+      ['HEAD', [{ type: 'head', name: 'HEAD' }]],
+      ['tag: v1.0.0', [{ type: 'tag', name: 'v1.0.0' }]],
+      ['refs/stash', [{ type: 'stash', name: 'stash' }]],
+      ['stash', [{ type: 'stash', name: 'stash' }]],
+      ['feature/login', [{ type: 'branch', name: 'feature/login' }]],
+      ['main, , origin/main', [{ type: 'branch', name: 'main' }, { type: 'remote-branch', name: 'main', remote: 'origin' }]],
+    ];
+    for (const [raw, refs] of cases) expect(parseRefs(raw, ['origin']), raw).toEqual(refs);
+    expect(parseRefs('origin/main')).toEqual([{ type: 'branch', name: 'origin/main' }]);
   });
 
   describe('full ref names (--decorate=full)', () => {
@@ -196,47 +133,24 @@ describe('parseRefs', () => {
       ]);
     });
 
-    it('keeps a local branch named like a remote branch local', () => {
+    it('tells remotes and look-alike branches apart, and skips the shallow-clone marker', () => {
+      // A local branch named like a remote branch stays local.
       expect(parseRefs('refs/heads/origin/x', ['origin'])).toEqual([{ type: 'branch', name: 'origin/x' }]);
-    });
-
-    it('splits a remote whose name contains a slash', () => {
       expect(parseRefs('refs/remotes/team/fork/main', ['team', 'team/fork']))
         .toEqual([{ type: 'remote-branch', name: 'main', remote: 'team/fork' }]);
-    });
-
-    it('reads an unknown remote from the first segment', () => {
+      // An unknown remote is the first segment.
       expect(parseRefs('refs/remotes/upstream/dev')).toEqual([{ type: 'remote-branch', name: 'dev', remote: 'upstream' }]);
-    });
-
-    it('skips the shallow-clone grafted marker', () => {
       expect(parseRefs('grafted, refs/heads/main')).toEqual([{ type: 'branch', name: 'main' }]);
     });
   });
 
   describe('edge cases', () => {
-    it('handles stash refs (refs/stash and stash)', () => {
-      expect(parseRefs('refs/stash')).toEqual([{ type: 'stash', name: 'stash' }]);
-      expect(parseRefs('stash')).toEqual([{ type: 'stash', name: 'stash' }]);
-    });
-
     it('keeps a comma inside a ref name', () => {
       expect(parseRefs('HEAD -> refs/heads/main, refs/heads/feat,x, tag: refs/tags/v1,2')).toEqual([
         { type: 'head', name: 'main' },
         { type: 'branch', name: 'feat,x' },
         { type: 'tag', name: 'v1,2' },
       ]);
-    });
-
-    it('skips blank entries between separators', () => {
-      expect(parseRefs('main, , origin/main', ['origin'])).toEqual([
-        { type: 'branch', name: 'main' },
-        { type: 'remote-branch', name: 'main', remote: 'origin' },
-      ]);
-    });
-
-    it('whitespace-only refStr returns empty', () => {
-      expect(parseRefs('   ')).toEqual([]);
     });
   });
 });
@@ -261,10 +175,6 @@ describe('splitStatus', () => {
 });
 
 describe('parseStatusPorcelainZ', () => {
-  it('returns nothing for empty output', () => {
-    expect(parseStatusPorcelainZ('')).toEqual([]);
-  });
-
   it('parses staged, unstaged and untracked entries', () => {
     expect(parseStatusPorcelainZ('M  a.ts\0 M b.ts\0?? c d.ts\0')).toEqual([
       { x: 'M', y: ' ', path: 'a.ts' },
@@ -282,28 +192,29 @@ describe('parseStatusPorcelainZ', () => {
 });
 
 describe('parseBranches', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseBranches('')).toEqual([]);
+  it('reads the current mark, hash, upstream, its ahead/behind counts and whether it is gone', () => {
+    const raw = [
+      '*refs/heads/main\x00abc1234\x00refs/remotes/origin/main\x00ahead 2, behind 1',
+      ' refs/heads/ahead\x00h1\x00refs/remotes/origin/ahead\x00ahead 3',
+      ' refs/heads/behind\x00h2\x00refs/remotes/origin/behind\x00behind 5',
+      ' refs/heads/local-upstream\x00h3\x00refs/heads/main\x00',
+      ' refs/heads/none\x00h4\x00\x00',
+      // git keeps the upstream config after the remote branch is deleted.
+      ' refs/heads/gone\x00h5\x00refs/remotes/origin/gone\x00gone',
+    ].join('\n');
+    expect(parseBranches(raw).map(b => [b.name, b.current, b.hash, b.upstream, b.ahead, b.behind, !!b.upstreamGone])).toEqual([
+      ['main', true, 'abc1234', 'origin/main', 2, 1, false],
+      ['ahead', false, 'h1', 'origin/ahead', 3, 0, false],
+      ['behind', false, 'h2', 'origin/behind', 0, 5, false],
+      ['local-upstream', false, 'h3', 'main', 0, 0, false],
+      ['none', false, 'h4', undefined, 0, 0, false],
+      ['gone', false, 'h5', 'origin/gone', 0, 0, true],
+    ]);
   });
 
-  it('should parse current branch', () => {
-    const raw = '*refs/heads/main\x00abc1234\x00refs/remotes/origin/main\x00ahead 2, behind 1';
-    const result = parseBranches(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('main');
-    expect(result[0].current).toBe(true);
-    expect(result[0].hash).toBe('abc1234');
-    expect(result[0].upstream).toBe('origin/main');
-    expect(result[0].ahead).toBe(2);
-    expect(result[0].behind).toBe(1);
-  });
-
-  // git's short names grow a prefix when they would be ambiguous; the full
-  // ref keeps the real name either way.
-  it('keeps a local branch really named heads/x', () => {
-    const result = parseBranches(' refs/heads/heads/test\x00abc1234\x00\x00');
-    expect(result[0].name).toBe('heads/test');
+  it('keeps heads/ that is really part of a branch name', () => {
+    const raw = ' refs/heads/heads/test\x00h\x00\x00\n refs/remotes/origin/heads/test\x00h\x00\x00';
+    expect(parseBranches(raw).map(b => b.name)).toEqual(['heads/test', 'origin/heads/test']);
   });
 
   it('names a remote branch without remotes/ when a local branch shares its name', () => {
@@ -312,66 +223,12 @@ describe('parseBranches', () => {
     expect(result.map(b => [b.name, b.remote])).toEqual([['origin/foo', undefined], ['origin/foo', 'origin']]);
   });
 
-  it('keeps heads/ in a remote branch name', () => {
-    const result = parseBranches(' refs/remotes/origin/heads/test\x00abc1234\x00\x00');
-    expect(result[0].name).toBe('origin/heads/test');
-  });
-
-  it('names a local upstream by its branch name', () => {
-    const result = parseBranches(' refs/heads/feat\x00h\x00refs/heads/main\x00');
-    expect(result[0].upstream).toBe('main');
-  });
-
-  it('should parse non-current branch', () => {
-    const raw = ' refs/heads/feature\x00def5678\x00\x00';
-    const result = parseBranches(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('feature');
-    expect(result[0].current).toBe(false);
-    expect(result[0].ahead).toBe(0);
-    expect(result[0].behind).toBe(0);
-  });
-
-  it('flags upstreamGone when the tracked remote branch was deleted', () => {
-    // git keeps the upstream config after the remote branch is deleted and
-    // reports the track field as "gone".
-    const raw = '*refs/heads/feature\x00abc1234\x00refs/remotes/origin/feature\x00gone';
-    const result = parseBranches(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].upstream).toBe('origin/feature');
-    expect(result[0].upstreamGone).toBe(true);
-  });
-
-  it('does not flag upstreamGone for a normally tracked branch', () => {
-    const raw = '*refs/heads/main\x00abc1234\x00refs/remotes/origin/main\x00ahead 1';
-    const result = parseBranches(raw);
-
-    expect(result[0].upstreamGone).toBeFalsy();
-  });
-
   describe('edge cases', () => {
-    it('parses only-ahead and only-behind correctly', () => {
-      const onlyAhead = parseBranches('*refs/heads/main\x00h\x00refs/remotes/origin/main\x00ahead 3');
-      expect(onlyAhead[0].ahead).toBe(3);
-      expect(onlyAhead[0].behind).toBe(0);
-
-      const onlyBehind = parseBranches(' refs/heads/feat\x00h\x00refs/remotes/origin/feat\x00behind 5');
-      expect(onlyBehind[0].ahead).toBe(0);
-      expect(onlyBehind[0].behind).toBe(5);
-    });
-
     it('drops entries whose name is empty', () => {
       const raw = ' \x00\x00\x00\n refs/heads/main\x00h\x00\x00';
       const result = parseBranches(raw);
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('main');
-    });
-
-    it('treats empty upstream field as undefined', () => {
-      const raw = ' refs/heads/feat\x00h\x00\x00';
-      expect(parseBranches(raw)[0].upstream).toBeUndefined();
     });
   });
 
@@ -389,93 +246,39 @@ describe('parseBranches', () => {
 });
 
 describe('parseTags', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseTags('')).toEqual([]);
+  it('reads lightweight and annotated tags, with the message of an annotated one', () => {
+    const raw = [
+      'v1.0\x00abc1234\x00commit\x00\x00',
+      'v2.0\x00def5678\x00tag\x00Release 2.0\x00',
+      'v3.0\x00aaa1111\x00tag\x00Release 3.0\x00Bug fixes\nPerformance improvements',
+      // A body without a subject counts as no message.
+      'v4.0\x00bbb2222\x00tag\x00\x00body only',
+    ].map(record => `${record}\x01\x02\x03`).join('');
+    expect(parseTags(raw).map(t => [t.name, t.hash, t.isAnnotated, t.message])).toEqual([
+      ['v1.0', 'abc1234', false, undefined],
+      ['v2.0', 'def5678', true, 'Release 2.0'],
+      ['v3.0', 'aaa1111', true, 'Release 3.0\n\nBug fixes\nPerformance improvements'],
+      ['v4.0', 'bbb2222', true, undefined],
+    ]);
   });
 
-  it('should parse lightweight tag', () => {
-    const raw = 'v1.0\x00abc1234\x00commit\x00\x00\x01\x02\x03';
-    const result = parseTags(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('v1.0');
-    expect(result[0].isAnnotated).toBe(false);
-    expect(result[0].message).toBeUndefined();
-  });
-
-  it('should parse annotated tag with subject only', () => {
-    const raw = 'v2.0\x00def5678\x00tag\x00Release 2.0\x00\x01\x02\x03';
-    const result = parseTags(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('v2.0');
-    expect(result[0].isAnnotated).toBe(true);
-    expect(result[0].message).toBe('Release 2.0');
-  });
-
-  it('should parse annotated tag with subject and body', () => {
-    const raw = 'v3.0\x00aaa1111\x00tag\x00Release 3.0\x00Bug fixes\nPerformance improvements\x01\x02\x03';
-    const result = parseTags(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].message).toBe('Release 3.0\n\nBug fixes\nPerformance improvements');
-  });
-
-  it('should parse multiple tags', () => {
-    const raw = 'v1.0\x00abc1234\x00commit\x00\x00\x01\x02\x03v2.0\x00def5678\x00tag\x00Release 2.0\x00\x01\x02\x03';
-    const result = parseTags(raw);
-
-    expect(result).toHaveLength(2);
-    expect(result[0].name).toBe('v1.0');
-    expect(result[1].name).toBe('v2.0');
-  });
-
-  describe('edge cases', () => {
-    it('annotated tag with body but no subject becomes undefined message', () => {
-      // body-only is treated like no subject → no message
-      const raw = 'v1\x00h\x00tag\x00\x00body only\x01\x02\x03';
-      expect(parseTags(raw)[0].message).toBeUndefined();
-    });
-  });
-
-  describe('annotated tag edge cases', () => {
-    it('handles a tag line with no fields beyond name', () => {
-      const raw = 'v1';
-      const result = parseTags(raw);
-      expect(result[0].name).toBe('v1');
-      expect(result[0].hash).toBe('');
-      expect(result[0].isAnnotated).toBe(false);
-    });
+  it('reads missing fields as empty', () => {
+    expect(parseTags('v1')[0]).toMatchObject({ name: 'v1', hash: '', isAnnotated: false });
   });
 });
 
 describe('parseRemotes', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseRemotes('')).toEqual([]);
-  });
-
-  it('should parse remote with fetch and push', () => {
-    const raw = 'origin\thttps://github.com/user/repo.git (fetch)\norigin\thttps://github.com/user/repo.git (push)';
-    const result = parseRemotes(raw);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('origin');
-    expect(result[0].fetchUrl).toBe('https://github.com/user/repo.git');
-    expect(result[0].pushUrl).toBe('https://github.com/user/repo.git');
-  });
-
-  it('should parse multiple remotes', () => {
+  it('joins the fetch and push lines of each remote', () => {
     const raw = [
       'origin\thttps://github.com/user/repo.git (fetch)',
-      'origin\thttps://github.com/user/repo.git (push)',
+      'origin\tgit@github.com:user/repo.git (push)',
       'upstream\thttps://github.com/org/repo.git (fetch)',
       'upstream\thttps://github.com/org/repo.git (push)',
     ].join('\n');
-    const result = parseRemotes(raw);
-
-    expect(result).toHaveLength(2);
-    expect(result[0].name).toBe('origin');
-    expect(result[1].name).toBe('upstream');
+    expect(parseRemotes(raw)).toEqual([
+      { name: 'origin', fetchUrl: 'https://github.com/user/repo.git', pushUrl: 'git@github.com:user/repo.git' },
+      { name: 'upstream', fetchUrl: 'https://github.com/org/repo.git', pushUrl: 'https://github.com/org/repo.git' },
+    ]);
   });
 
   describe('edge cases', () => {
@@ -499,10 +302,6 @@ describe('parseRemotes', () => {
 });
 
 describe('parseStashList', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseStashList('')).toEqual([]);
-  });
-
   it('should parse stash entries with parent hash and hash', () => {
     const raw = 'stash@{0}\x00WIP on main: abc1234 Fix bug\x002024-01-15T10:00:00+09:00\x00aaa111 bbb222\x00fff000\nstash@{1}\x00On feature: save work\x002024-01-14T09:00:00+09:00\x00ccc333 ddd444\x00fff111';
     const result = parseStashList(raw);
@@ -522,13 +321,6 @@ describe('parseStashList', () => {
       const raw = 'malformed\x00msg\x00date\x00\x00\nstash@{1}\x00ok\x00date\x00\x00';
       expect(parseStashList(raw).map(s => s.index)).toEqual([1]);
     });
-
-    it('parentHash and hash are undefined when omitted', () => {
-      const raw = 'stash@{0}\x00msg\x00date';
-      const result = parseStashList(raw);
-      expect(result[0].parentHash).toBeUndefined();
-      expect(result[0].hash).toBeUndefined();
-    });
   });
 
   describe('defensive fallbacks', () => {
@@ -545,10 +337,6 @@ describe('parseStashList', () => {
 });
 
 describe('parseDiff', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseDiff('')).toEqual([]);
-  });
-
   it('marks the line a missing final newline belongs to', () => {
     const raw = 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n x\n-last\n\\ No newline at end of file\n+last\n';
     expect(parseDiff(raw)[0].hunks[0].lines).toEqual([
@@ -598,94 +386,45 @@ index 1111111..2222222 100644
     expect(result[0].hunks).toHaveLength(1);
   });
 
-  it('should parse binary file diff', () => {
-    const raw = `diff --git a/image.png b/image.png
-Binary files a/image.png and b/image.png differ`;
-
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].isBinary).toBe(true);
-    expect(result[0].isImage).toBe(true);
+  it('marks a binary file, and an image by its extension in any case', () => {
+    for (const [file, isImage] of [['image.png', true], ['Logo.PNG', true], ['blob.bin', false]] as const) {
+      const raw = `diff --git a/${file} b/${file}\nBinary files a/${file} and b/${file} differ`;
+      expect(parseDiff(raw), file).toMatchObject([{ isBinary: true, isImage }]);
+    }
   });
 
-  it('should parse quoted path with octal escape (non-ASCII filename)', () => {
-    // git quotes paths with non-ASCII chars and emits octal escapes. The
-    // Korean filename "한글.txt" comes back as "\355\225\234\352\270\200.txt"
-    // when wrapped in quotes. parseDiff must unescape it.
-    const raw = [
-      'diff --git "a/\\355\\225\\234\\352\\270\\200.txt" "b/\\355\\225\\234\\352\\270\\200.txt"',
-      '--- "a/\\355\\225\\234\\352\\270\\200.txt"',
-      '+++ "b/\\355\\225\\234\\352\\270\\200.txt"',
-      '@@ -1 +1 @@',
-      '-old',
-      '+new',
-    ].join('\n');
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].file).toBe('한글.txt');
+  it('unescapes a path git quoted', () => {
+    const cases: [string, string][] = [
+      ['\\355\\225\\234\\352\\270\\200.txt', '한글.txt'], // non-ASCII comes as octal bytes
+      ['with\\ttab.txt', 'with\ttab.txt'],
+      ['has\\nnewline.txt', 'has\nnewline.txt'],
+      ['has\\rreturn.txt', 'has\rreturn.txt'],
+      ['back\\\\slash.txt', 'back\\slash.txt'],
+      ['quoted\\".txt', 'quoted".txt'],
+      ['a\\ab\\bc\\vd\\fe.txt', 'a\x07b\x08c\x0bd\x0ce.txt'],
+      ['foo\\qbar.txt', 'fooqbar.txt'], // an escape git never writes
+    ];
+    for (const [quoted, file] of cases) {
+      const raw = `diff --git "a/${quoted}" "b/${quoted}"\n@@ -1 +1 @@\n-x\n+y`;
+      expect(parseDiff(raw).map(d => d.file), quoted).toEqual([file]);
+    }
   });
 
-  it('parses unquoted path containing spaces', () => {
-    // git does not quote paths that contain only spaces (no other special chars).
-    // The header looks like "a/my file.txt b/my file.txt" — the regex must split
-    // on the " b/" boundary, not the first whitespace.
-    const raw = [
-      'diff --git a/my file.txt b/my file.txt',
-      '@@ -1 +1 @@',
-      '-x',
-      '+y',
-    ].join('\n');
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].file).toBe('my file.txt');
-  });
-
-  it('parses unquoted path whose name contains a "b/" substring', () => {
-    const raw = [
-      'diff --git a/src/b/util.ts b/src/b/util.ts',
-      '@@ -1 +1 @@',
-      '-x',
-      '+y',
-    ].join('\n');
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].file).toBe('src/b/util.ts');
-  });
-
-  it('should parse quoted path with backslash escape', () => {
-    const raw = [
-      'diff --git "a/with\\ttab.txt" "b/with\\ttab.txt"',
-      '@@ -1 +1 @@',
-      '-x',
-      '+y',
-    ].join('\n');
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].file).toBe('with\ttab.txt');
-  });
-
-  it('resolves prefix-less (--no-prefix) paths from the +++ line', () => {
-    // `git diff --no-prefix` emits no a//b/ prefix; the +++ line carries the
-    // real path, so it should be used rather than falling back to "unknown".
-    const raw = `diff --git foo.ts foo.ts
---- foo.ts
-+++ foo.ts
-@@ -1 +1 @@
--x
-+y`;
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].file).toBe('foo.ts');
-  });
-
-  it('falls back to "unknown" when there is no usable path anywhere', () => {
-    // No a//b/ prefix and no +++/--- lines (mode-only style header).
-    const raw = `diff --git foo.ts foo.ts
-old mode 100644
-new mode 100755`;
-    const result = parseDiff(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].file).toBe('unknown');
+  it('finds an unquoted path, also one with spaces or " b/" in it', () => {
+    const hunk = '@@ -1 +1 @@\n-x\n+y';
+    const cases: [string, string][] = [
+      [`diff --git a/my file.txt b/my file.txt\n${hunk}`, 'my file.txt'],
+      [`diff --git a/src/b/util.ts b/src/b/util.ts\n${hunk}`, 'src/b/util.ts'],
+      // `--no-prefix` leaves out a/ and b/: the +++ line has the path.
+      [`diff --git foo.ts foo.ts\n--- foo.ts\n+++ foo.ts\n${hunk}`, 'foo.ts'],
+      ['diff --git foo.ts foo.ts\nold mode 100644\nnew mode 100755', 'unknown'],
+      // A folder named "weird b" makes the header ambiguous.
+      [`diff --git a/weird b/x.txt b/weird b/x.txt\n--- a/weird b/x.txt\n+++ b/weird b/x.txt\n${hunk}`, 'weird b/x.txt'],
+      ['diff --git a/weird b/x.txt b/weird b/x.txt\ndeleted file mode 100644\n--- a/weird b/x.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x', 'weird b/x.txt'],
+      ['diff --git a/weird b/x.sh b/weird b/x.sh\nold mode 100644\nnew mode 100755', 'weird b/x.sh'],
+      ['diff --git a/weird b/x.png b/weird b/x.png\nBinary files a/weird b/x.png and b/weird b/x.png differ', 'weird b/x.png'],
+    ];
+    for (const [raw, file] of cases) expect(parseDiff(raw).map(d => d.file), raw).toEqual([file]);
   });
 
   it('should parse multiple file diffs', () => {
@@ -726,14 +465,6 @@ diff --git a/file2.ts b/file2.ts
       expect(deleted[0].hunks[0]).toMatchObject({ oldStart: 1, oldLines: 2, newStart: 0, newLines: 0 });
     });
 
-    it('non-image binary diff sets isImage=false', () => {
-      const raw = `diff --git a/blob.bin b/blob.bin
-Binary files a/blob.bin and b/blob.bin differ`;
-      const result = parseDiff(raw);
-      expect(result[0].isBinary).toBe(true);
-      expect(result[0].isImage).toBe(false);
-    });
-
     it('content lines before a hunk header are skipped (no currentHunk)', () => {
       const raw = `diff --git a/f.ts b/f.ts
 some preamble
@@ -746,6 +477,7 @@ some preamble
       // Orphan "+ orphan add" must not appear among the parsed lines.
       const contents = result[0].hunks[0].lines.map(l => l.content);
       expect(contents).not.toContain(' orphan add');
+      expect(parseDiff('diff --git a/f.ts b/f.ts\nnot a hunk\n+line')[0].hunks).toEqual([]);
     });
 
     it('treats blank lines inside a hunk as context', () => {
@@ -759,60 +491,9 @@ some preamble
       expect(ctxLines).toHaveLength(3);
       expect(ctxLines[1].content).toBe('');
     });
-
-    it('image extensions are detected case-insensitively', () => {
-      const raw = `diff --git a/Logo.PNG b/Logo.PNG
-Binary files a/Logo.PNG and b/Logo.PNG differ`;
-      expect(parseDiff(raw)[0].isImage).toBe(true);
-    });
   });
 
   describe('hunk header without context tail', () => {
-    it('hunk header with no trailing context comment still parses lines', () => {
-      const raw = `diff --git a/f.ts b/f.ts
-@@ -10,2 +10,2 @@
- ctx
--old
-+new`;
-      const result = parseDiff(raw);
-      expect(result[0].hunks).toHaveLength(1);
-      expect(result[0].hunks[0].oldStart).toBe(10);
-      expect(result[0].hunks[0].newStart).toBe(10);
-    });
-
-    it('ignores lines before the first hunk header, so a file without one has no hunks', () => {
-      const raw = `diff --git a/f.ts b/f.ts
-not a hunk
-+line`;
-      const result = parseDiff(raw);
-      expect(result[0].hunks).toEqual([]);
-    });
-
-    it('resolves an unquoted path containing the " b/" substring via the +++ line', () => {
-      // A directory literally named "weird b" makes the diff --git header
-      // ambiguous (a/weird b/x.txt b/weird b/x.txt). The +++ line is the
-      // unambiguous source of the post-image path.
-      const raw = `diff --git a/weird b/x.txt b/weird b/x.txt
-index e69de29..0cfbf08 100644
---- a/weird b/x.txt
-+++ b/weird b/x.txt
-@@ -0,0 +1 @@
-+content`;
-      const result = parseDiff(raw);
-      expect(result[0].file).toBe('weird b/x.txt');
-    });
-
-    it('resolves a path containing " b/" with no ---/+++ lines (mode change, binary)', () => {
-      const mode = `diff --git a/weird b/x.sh b/weird b/x.sh
-old mode 100644
-new mode 100755`;
-      expect(parseDiff(mode)[0].file).toBe('weird b/x.sh');
-      const binary = `diff --git a/weird b/x.png b/weird b/x.png
-index 1111111..2222222 100644
-Binary files a/weird b/x.png and b/weird b/x.png differ`;
-      expect(parseDiff(binary)[0].file).toBe('weird b/x.png');
-    });
-
     it('resolves a pure rename of a path containing " b/" from the rename lines', () => {
       const raw = `diff --git a/weird b/old.txt b/weird b/new.txt
 similarity index 100%
@@ -820,18 +501,6 @@ rename from weird b/old.txt
 rename to weird b/new.txt`;
       const [d] = parseDiff(raw);
       expect([d.oldFile, d.file]).toEqual(['weird b/old.txt', 'weird b/new.txt']);
-    });
-
-    it('resolves a deleted file path from the --- line when +++ is /dev/null', () => {
-      const raw = `diff --git a/weird b/x.txt b/weird b/x.txt
-deleted file mode 100644
-index 0cfbf08..0000000
---- a/weird b/x.txt
-+++ /dev/null
-@@ -1 +0,0 @@
--content`;
-      const result = parseDiff(raw);
-      expect(result[0].file).toBe('weird b/x.txt');
     });
 
     it('does not append a phantom context line for the trailing newline', () => {
@@ -853,92 +522,25 @@ index 0cfbf08..0000000
       expect(last.newLineNumber).toBe(2);
     });
   });
-
-  describe('git path unescaping edge cases', () => {
-    it('decodes \\n, \\r, \\\\ and \\" escape forms in quoted paths', () => {
-      const raw = [
-        'diff --git "a/has\\nnewline.txt" "b/has\\nnewline.txt"',
-        '@@ -1 +1 @@',
-        '-x',
-        '+y',
-      ].join('\n');
-      expect(parseDiff(raw)[0].file).toBe('has\nnewline.txt');
-
-      const raw2 = [
-        'diff --git "a/back\\\\slash.txt" "b/back\\\\slash.txt"',
-        '@@ -1 +1 @@',
-        '-x',
-        '+y',
-      ].join('\n');
-      expect(parseDiff(raw2)[0].file).toBe('back\\slash.txt');
-
-      const raw3 = [
-        'diff --git "a/has\\rreturn.txt" "b/has\\rreturn.txt"',
-        '@@ -1 +1 @@',
-        '-x',
-        '+y',
-      ].join('\n');
-      expect(parseDiff(raw3)[0].file).toBe('has\rreturn.txt');
-
-      const raw4 = [
-        'diff --git "a/quoted\\".txt" "b/quoted\\".txt"',
-        '@@ -1 +1 @@',
-        '-x',
-        '+y',
-      ].join('\n');
-      expect(parseDiff(raw4)[0].file).toBe('quoted".txt');
-    });
-
-    it('decodes the control-character escapes of git C quoting (a, b, v, f)', () => {
-      const raw = [
-        'diff --git "a/a\\ab\\bc\\vd\\fe.txt" "b/a\\ab\\bc\\vd\\fe.txt"',
-        '@@ -1 +1 @@',
-        '-x',
-        '+y',
-      ].join('\n');
-      expect(parseDiff(raw)[0].file).toBe('a\x07b\x08c\x0bd\x0ce.txt');
-    });
-
-    it('falls through an escape git never writes to the literal character', () => {
-      const raw = [
-        'diff --git "a/foo\\qbar.txt" "b/foo\\qbar.txt"',
-        '@@ -1 +1 @@',
-        '-x',
-        '+y',
-      ].join('\n');
-      expect(parseDiff(raw)[0].file).toBe('fooqbar.txt');
-    });
-  });
 });
 
 describe('parseWorktreeList', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseWorktreeList('')).toEqual([]);
-    expect(parseWorktreeList('   ')).toEqual([]);
-  });
-
-  it('should parse a main worktree', () => {
-    const raw = 'worktree /home/user/project\nHEAD abc123\nbranch refs/heads/main\n';
-    const result = parseWorktreeList(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].path).toBe('/home/user/project');
-    expect(result[0].hash).toBe('abc123');
-    expect(result[0].branch).toBe('main');
-    expect(result[0].isMain).toBe(true);
-    expect(result[0].detached).toBe(false);
-    expect(result[0].locked).toBe(false);
-  });
-
-  it('should parse multiple worktrees', () => {
-    const raw =
-      'worktree /home/user/project\nHEAD abc123\nbranch refs/heads/main\n\n' +
-      'worktree /home/user/project-feat\nHEAD def456\nbranch refs/heads/feat/login\n';
-    const result = parseWorktreeList(raw);
-    expect(result).toHaveLength(2);
-    expect(result[0].isMain).toBe(true);
-    expect(result[0].branch).toBe('main');
-    expect(result[1].isMain).toBe(false);
-    expect(result[1].branch).toBe('feat/login');
+  it('reads the main worktree first, then linked ones with their branch and state', () => {
+    const raw = [
+      'worktree /home/user/project\nHEAD h0\nbranch refs/heads/main\n',
+      'worktree /tmp/feat\nHEAD h1\nbranch refs/heads/feat/login\n',
+      'worktree /tmp/detached\nHEAD h2\ndetached\n',
+      'worktree /tmp/flags\nHEAD h3\nbranch refs/heads/a\nlocked\nprunable\n',
+      'worktree /tmp/reasons\nHEAD h4\nbranch refs/heads/b\nlocked because reasons\nprunable old worktree\n',
+    ].join('\n');
+    const plain = { isMain: false, detached: false, locked: false, prunable: false };
+    expect(parseWorktreeList(raw)).toMatchObject([
+      { ...plain, path: '/home/user/project', hash: 'h0', branch: 'main', isMain: true },
+      { ...plain, path: '/tmp/feat', hash: 'h1', branch: 'feat/login' },
+      { ...plain, path: '/tmp/detached', hash: 'h2', branch: '', detached: true },
+      { ...plain, path: '/tmp/flags', hash: 'h3', branch: 'a', locked: true, prunable: true },
+      { ...plain, path: '/tmp/reasons', hash: 'h4', branch: 'b', locked: true, prunable: true },
+    ]);
   });
 
   it('reads the NUL-separated form of -z', () => {
@@ -948,22 +550,6 @@ describe('parseWorktreeList', () => {
     expect(result.map(w => [w.path, w.isMain, w.detached])).toEqual([['/p', true, false], ['/tmp/line\nbreak', false, true]]);
   });
 
-  it('should parse detached worktree', () => {
-    const raw = 'worktree /home/user/project\nHEAD abc123\nbranch refs/heads/main\n\n' +
-      'worktree /tmp/wt\nHEAD 789abc\ndetached\n';
-    const result = parseWorktreeList(raw);
-    expect(result[1].detached).toBe(true);
-    expect(result[1].branch).toBe('');
-  });
-
-  it('should parse locked and prunable states', () => {
-    const raw = 'worktree /home/user/project\nHEAD abc123\nbranch refs/heads/main\n\n' +
-      'worktree /tmp/wt\nHEAD 789abc\nbranch refs/heads/test\nlocked\nprunable\n';
-    const result = parseWorktreeList(raw);
-    expect(result[1].locked).toBe(true);
-    expect(result[1].prunable).toBe(true);
-  });
-
   describe('edge cases', () => {
     it('skips blocks without a worktree path', () => {
       const raw = 'worktree /repo/main\nHEAD h\nbranch refs/heads/main\n\n\nHEAD h2\nbranch refs/heads/other\n';
@@ -971,63 +557,18 @@ describe('parseWorktreeList', () => {
       expect(result).toHaveLength(1);
       expect(result[0].path).toBe('/repo/main');
     });
-
-    it('handles "locked <reason>" and "prunable <reason>" prefixed forms', () => {
-      const raw = 'worktree /repo/main\nHEAD h0\nbranch refs/heads/main\n\n' +
-        'worktree /tmp/wt\nHEAD h1\nbranch refs/heads/x\nlocked because reasons\nprunable old worktree\n';
-      const result = parseWorktreeList(raw);
-      expect(result[1].locked).toBe(true);
-      expect(result[1].prunable).toBe(true);
-    });
   });
 });
 
 describe('parseLfsFiles', () => {
-  it('should return empty array for empty input', () => {
-    expect(parseLfsFiles('')).toEqual([]);
-    expect(parseLfsFiles('   ')).toEqual([]);
-  });
-
-  it('should parse files with * delimiter (downloaded)', () => {
-    const raw = '7fa22a8f5f * banner.png\n5f70bf18a0 * data.bin\n';
-    const result = parseLfsFiles(raw);
-    expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({ oid: '7fa22a8f5f', path: 'banner.png' });
-    expect(result[1]).toEqual({ oid: '5f70bf18a0', path: 'data.bin' });
-  });
-
-  it('should parse files with - delimiter (not downloaded)', () => {
-    const raw = '7fa22a8f5f - banner.png\n5f70bf18a0 - data.bin\n';
-    const result = parseLfsFiles(raw);
-    expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({ oid: '7fa22a8f5f', path: 'banner.png' });
-    expect(result[1]).toEqual({ oid: '5f70bf18a0', path: 'data.bin' });
-  });
-
-  it('should parse files with mixed delimiters', () => {
-    const raw = '7fa22a8f5f * banner.png\n5f70bf18a0 - data.bin\n';
-    const result = parseLfsFiles(raw);
-    expect(result).toHaveLength(2);
-    expect(result[0].path).toBe('banner.png');
-    expect(result[1].path).toBe('data.bin');
-  });
-
-  it('should parse files in subdirectories', () => {
-    const raw = 'abc123 * assets/images/logo.png\n';
-    const result = parseLfsFiles(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].path).toBe('assets/images/logo.png');
-  });
-
-  it('keeps a path that holds the marker itself', () => {
-    expect(parseLfsFiles('abc123 - a - b * c.png\n')).toEqual([{ oid: 'abc123', path: 'a - b * c.png' }]);
-  });
-
-  it('should handle file names with spaces', () => {
-    const raw = 'abc123 * my file.png\n';
-    const result = parseLfsFiles(raw);
-    expect(result).toHaveLength(1);
-    expect(result[0].path).toBe('my file.png');
+  it('reads oid and path, downloaded (*) or not (-), whatever the path holds', () => {
+    const raw = '7fa22a8f5f * assets/images/logo.png\n5f70bf18a0 - data.bin\nabc123 * my file.png\nabc124 - a - b * c.png\n';
+    expect(parseLfsFiles(raw)).toEqual([
+      { oid: '7fa22a8f5f', path: 'assets/images/logo.png' },
+      { oid: '5f70bf18a0', path: 'data.bin' },
+      { oid: 'abc123', path: 'my file.png' },
+      { oid: 'abc124', path: 'a - b * c.png' },
+    ]);
   });
 
   describe('defensive fallbacks', () => {

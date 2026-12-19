@@ -29,7 +29,6 @@ beforeEach(() => {
   render(ModalHost, { flowConfig: null });
 });
 
-
 describe('Toolbar — view tabs', () => {
   it('renders the three view-mode tabs and graph is active by default', () => {
     const { container } = render(Toolbar);
@@ -53,12 +52,15 @@ describe('Toolbar — view tabs', () => {
 });
 
 describe('Toolbar — fetch / pull / push', () => {
-  it('fetch button with no remotes opens NoRemotesErrorModal', async () => {
+  it('fetch and push with no remotes open the no-remotes error, which cancel closes', async () => {
     const { container } = render(Toolbar);
-    await fireEvent.click(getFetch(container));
-    await waitFor(() => {
-      expect(document.body.textContent ?? '').toMatch(/no remotes|add remote/i);
-    });
+    for (const button of [getFetch, getPush]) {
+      await fireEvent.click(button(container));
+      await waitFor(() => expect(document.body.textContent ?? '').toMatch(/no remotes|add remote/i));
+      // The first button of the form is Cancel.
+      await fireEvent.click(document.querySelector<HTMLButtonElement>('.form-actions button')!);
+      await waitFor(() => expect(document.querySelector('button.primary')).toBeNull());
+    }
   });
 
   it('fetch button with multiple remotes opens the fetch modal via modalStore', async () => {
@@ -98,14 +100,6 @@ describe('Toolbar — fetch / pull / push', () => {
     expect(openPull).toHaveBeenCalled();
   });
 
-  it('push button with no remotes opens the no-remotes modal', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getPush(container));
-    await waitFor(() => {
-      expect(document.body.textContent ?? '').toMatch(/no remotes|add remote/i);
-    });
-  });
-
   it('push button with remotes calls modalStore.openPush', async () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     branchStore.branches = [{ name: 'main', current: true, upstream: 'origin/main', ahead: 0, behind: 0, hash: 'a1' }];
@@ -134,31 +128,18 @@ describe('Toolbar — refresh', () => {
     });
   });
 
-  it('logData message clears operating=refresh', async () => {
-    uiStore.operating = 'refresh';
+  it('its own answer clears the operating state of a fetch or refresh', async () => {
+    const logData = { commits: [], hasMore: false, currentLimit: 100 };
     render(Toolbar);
-    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
-    await waitFor(() => {
-      expect(uiStore.operating).toBeNull();
-    });
-  });
-
-  it('the fetch\'s own operationComplete clears its operating state', async () => {
-    uiStore.operating = 'fetch';
-    render(Toolbar);
-    postFromHost('operationComplete', { operation: 'fetch' });
-    await waitFor(() => {
-      expect(uiStore.operating).toBeNull();
-    });
-  });
-
-  it('a refresh superseded by a watcher refresh ends with its fullRefresh', async () => {
-    uiStore.operating = 'refresh';
-    render(Toolbar);
-    postFromHost('fullRefresh', { logData: { commits: [], hasMore: false, currentLimit: 100 }, branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } } });
-    await waitFor(() => {
-      expect(uiStore.operating).toBeNull();
-    });
+    const ends = async (operating: typeof uiStore.operating, post: () => void) => {
+      uiStore.operating = operating;
+      post();
+      await waitFor(() => expect(uiStore.operating).toBeNull());
+    };
+    await ends('fetch', () => postFromHost('operationComplete', { operation: 'fetch' }));
+    await ends('refresh', () => postFromHost('logData', logData));
+    // A refresh superseded by a watcher refresh ends with its fullRefresh.
+    await ends('refresh', () => postFromHost('fullRefresh', { logData, branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } } }));
   });
 });
 
@@ -172,15 +153,17 @@ describe('Toolbar — settings menu', () => {
     modalStore.closeUserDetails();
   });
 
-  it('gear stays enabled while operating and toggles the settings menu', async () => {
+  it('gear stays enabled while operating; an outside click or Escape closes its menu', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
     const gear = iconBtn(container, 'gear');
     expect(gear.disabled).toBe(false);
-    expect(container.querySelector('.settings-dropdown')).toBeNull();
-    await fireEvent.click(gear);
-    expect(container.querySelector('.settings-dropdown')).not.toBeNull();
-    await fireEvent.mouseDown(document.body);
+    for (const close of [() => fireEvent.mouseDown(document.body), () => fireEvent.keyDown(window, { key: 'Escape' })]) {
+      expect(container.querySelector('.settings-dropdown')).toBeNull();
+      await fireEvent.click(gear);
+      expect(container.querySelector('.settings-dropdown')).not.toBeNull();
+      await close();
+    }
     expect(container.querySelector('.settings-dropdown')).toBeNull();
   });
 
@@ -192,23 +175,16 @@ describe('Toolbar — settings menu', () => {
     expect(labels).toEqual(['Extension Settings', 'Manage Remotes', 'User Details']);
   });
 
-  it('Settings item posts openExtensionSettings and closes the menu', async () => {
+  it('its items open the extension settings and the modals, closing the menu', async () => {
     const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'gear'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(menuItem(container, 'Extension Settings'));
-    const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
-    expect(types).toContain('openExtensionSettings');
-    expect(container.querySelector('.settings-dropdown')).toBeNull();
-  });
-
-  it('Manage Remotes and User Details items open their modals', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'gear'));
-    await fireEvent.click(menuItem(container, 'Manage Remotes'));
+    for (const label of ['Extension Settings', 'Manage Remotes', 'User Details']) {
+      await fireEvent.click(iconBtn(container, 'gear'));
+      await fireEvent.click(menuItem(container, label));
+      expect(container.querySelector('.settings-dropdown')).toBeNull();
+    }
+    expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toContain('openExtensionSettings');
     expect(modalStore.manageRemotes.show).toBe(true);
-    await fireEvent.click(iconBtn(container, 'gear'));
-    await fireEvent.click(menuItem(container, 'User Details'));
     expect(modalStore.userDetails.show).toBe(true);
   });
 
@@ -220,29 +196,15 @@ describe('Toolbar — settings menu', () => {
     expect(menuItem(container, 'User Details').disabled).toBe(true);
     expect(menuItem(container, 'Extension Settings').disabled).toBe(false);
   });
-
-  it('Escape closes the settings menu', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'gear'));
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(container.querySelector('.settings-dropdown')).toBeNull();
-  });
 });
 
 describe('Toolbar — branch badges', () => {
-  it('pull badge shows the behind count when current branch is behind', () => {
+  it('badges show how far the current branch is behind and ahead', () => {
     branchStore.branches = [
-      { name: 'main', current: true, ahead: 0, behind: 3, hash: 'h', upstream: 'origin/main' },
+      { name: 'main', current: true, ahead: 5, behind: 3, hash: 'h', upstream: 'origin/main' },
     ];
     const { container } = render(Toolbar);
     expect(container.querySelector('.pull-badge')?.textContent).toBe('3');
-  });
-
-  it('push badge shows the ahead count when current branch is ahead', () => {
-    branchStore.branches = [
-      { name: 'main', current: true, ahead: 5, behind: 0, hash: 'h', upstream: 'origin/main' },
-    ];
-    const { container } = render(Toolbar);
     expect(container.querySelector('.push-badge')?.textContent).toBe('5');
   });
 
@@ -259,20 +221,14 @@ describe('Toolbar — branch badges', () => {
     expect(labels).toContain('Refresh');
   });
 
-  it('renders the unpublished icon when current branch has no upstream', () => {
-    branchStore.branches = [
-      { name: 'feat', current: true, ahead: 0, behind: 0, hash: 'h' },
-    ];
-    const { container } = render(Toolbar);
-    expect(container.querySelector('.unpublished-icon')).not.toBeNull();
-  });
-
-  it('renders the unpublished icon when the upstream is gone (remote branch deleted)', () => {
-    branchStore.branches = [
-      { name: 'feat', current: true, ahead: 0, behind: 0, hash: 'h', upstream: 'origin/feat', upstreamGone: true },
-    ];
-    const { container } = render(Toolbar);
-    expect(container.querySelector('.unpublished-icon')).not.toBeNull();
+  it('marks a branch without an upstream, or whose upstream is gone, as unpublished', () => {
+    const branch = { name: 'feat', current: true, ahead: 0, behind: 0, hash: 'h' };
+    for (const [over, shown] of [[{}, true], [{ upstream: 'origin/feat', upstreamGone: true }, true], [{ upstream: 'origin/feat' }, false]] as const) {
+      branchStore.branches = [{ ...branch, ...over }];
+      const { container, unmount } = render(Toolbar);
+      expect(container.querySelector('.unpublished-icon') !== null, JSON.stringify(over)).toBe(shown);
+      unmount();
+    }
   });
 
   it('shows only the short SHA with a commit icon when HEAD is detached', () => {
@@ -282,22 +238,19 @@ describe('Toolbar — branch badges', () => {
     const text = container.querySelector('.branch-name')?.textContent?.trim() ?? '';
     expect(text).toBe('abc1234');
     expect(container.querySelector('.branch-icon')?.classList).toContain('codicon-git-commit');
-  });
-
-  it('does not show the unpublished icon while HEAD is detached', () => {
-    branchStore.branches = [];
-    branchStore.head = { detached: true, hash: 'abc1234def567' };
-    const { container } = render(Toolbar);
     expect(container.querySelector('.unpublished-icon')).toBeNull();
   });
 });
 
 describe('Toolbar — repo dropdown', () => {
-  it('shows the active repo name', () => {
-    uiStore.repos = [{ path: '/repo/main', name: 'main-repo', type: 'root' }];
-    uiStore.activeRepo = '/repo/main';
-    const { container } = render(Toolbar);
-    expect(container.querySelector('.repo-name')?.textContent?.trim()).toBe('main-repo');
+  it('shows the active repo name, or the first repo before one is known', () => {
+    uiStore.repos = [{ path: '/repo/first', name: 'first-repo', type: 'root' }, { path: '/repo/main', name: 'main-repo', type: 'root' }];
+    for (const [active, name] of [['/repo/main', 'main-repo'], ['', 'first-repo']]) {
+      uiStore.activeRepo = active;
+      const { container, unmount } = render(Toolbar);
+      expect(container.querySelector('.repo-name')?.textContent?.trim()).toBe(name);
+      unmount();
+    }
   });
 
   it('shows the active repo even when it is missing from the repo list (issue #96)', () => {
@@ -310,40 +263,29 @@ describe('Toolbar — repo dropdown', () => {
     expect(container.querySelector('.repo-name')?.textContent?.trim()).toBe('beta');
   });
 
-  it('falls back to the first repo before an active repo is known', () => {
-    uiStore.repos = [{ path: '/repo/main', name: 'main-repo', type: 'root' }];
-    uiStore.activeRepo = '';
-    const { container } = render(Toolbar);
-    expect(container.querySelector('.repo-name')?.textContent?.trim()).toBe('main-repo');
-  });
+  it('with several repos a dropdown opens, closes on an outside click, and switches to the chosen one', async () => {
+    uiStore.repos = [{ path: '/r/a', name: 'a', type: 'root' }];
+    uiStore.activeRepo = '/r/a';
+    const single = render(Toolbar);
+    expect(single.container.querySelector('.repo-chevron')).toBeNull();
+    single.unmount();
 
-  it('chevron and dropdown appear only with multiple repos', async () => {
     uiStore.repos = [
       { path: '/r/a', name: 'a', type: 'root' },
       { path: '/r/b', name: 'b', type: 'submodule' },
     ];
-    uiStore.activeRepo = '/r/a';
     const { container } = render(Toolbar);
     expect(container.querySelector('.repo-chevron')).not.toBeNull();
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.repo-pill')!);
+    const pill = container.querySelector<HTMLButtonElement>('.repo-pill')!;
+    await fireEvent.click(pill);
     expect(container.querySelector('.repo-dropdown')).not.toBeNull();
-  });
+    await fireEvent.mouseDown(document.body);
+    expect(container.querySelector('.repo-dropdown')).toBeNull();
 
-  it('selecting a repo from the dropdown posts a switchRepo message', async () => {
-    uiStore.repos = [
-      { path: '/r/a', name: 'a', type: 'root' },
-      { path: '/r/b', name: 'b', type: 'submodule' },
-    ];
-    uiStore.activeRepo = '/r/a';
-    const { container } = render(Toolbar);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.repo-pill')!);
-    const items = container.querySelectorAll<HTMLButtonElement>('.repo-dropdown-item');
+    await fireEvent.click(pill);
     globalThis.__postedMessages = [];
-    await fireEvent.click(items[1]);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'switchRepo'
-    );
-    expect((req!.data as { payload: { path: string } }).payload.path).toBe('/r/b');
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.repo-dropdown-item')[1]);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'switchRepo', payload: { path: '/r/b' } });
   });
 });
 
@@ -365,17 +307,15 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     return (req?.data as { payload: { path: string } } | undefined)?.payload.path;
   };
 
-  it('hides the filter input for a short repo list', async () => {
+  it('shows a focused filter input for a long repo list only', async () => {
     uiStore.repos = manyRepos(3);
     uiStore.activeRepo = '/r/repo-00';
-    const { container } = render(Toolbar);
-    await openDropdown(container);
-    expect(container.querySelector('.repo-filter-wrap .menu-search-input')).toBeNull();
-  });
+    const short = render(Toolbar);
+    await openDropdown(short.container);
+    expect(short.container.querySelector('.repo-filter-wrap .menu-search-input')).toBeNull();
+    short.unmount();
 
-  it('shows a focused filter input for a long repo list', async () => {
     uiStore.repos = manyRepos(20);
-    uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
     await openDropdown(container);
     const input = container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input');
@@ -383,7 +323,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
 
-  it('filters repos by name, case-insensitively', async () => {
+  it('filters repos by name, case-insensitively, saying when nothing matches', async () => {
     uiStore.repos = manyRepos(20);
     uiStore.activeRepo = '/r/repo-00';
     const { container } = render(Toolbar);
@@ -393,14 +333,7 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
     expect(itemNames(container)).toEqual(
       Array.from({ length: 10 }, (_, i) => `repo-1${i}`)
     );
-  });
-
-  it('shows an empty-state message when nothing matches', async () => {
-    uiStore.repos = manyRepos(20);
-    uiStore.activeRepo = '/r/repo-00';
-    const { container } = render(Toolbar);
-    await openDropdown(container);
-    const input = container.querySelector<HTMLInputElement>('.repo-filter-wrap .menu-search-input')!;
+    expect(container.querySelector('.repo-dropdown-empty')).toBeNull();
     await fireEvent.input(input, { target: { value: 'zzz' } });
     expect(itemNames(container)).toEqual([]);
     expect(container.querySelector('.repo-dropdown-empty')).not.toBeNull();
@@ -436,33 +369,16 @@ describe('Toolbar — repo dropdown filter (issue #121)', () => {
 });
 
 describe('Toolbar — flow dropdown', () => {
-  it('opening the flow dropdown posts checkFlowStatus and getFlowBranches', async () => {
+  it('opening the flow dropdown asks for its state; an outside click closes it', async () => {
     const { container } = render(Toolbar);
     globalThis.__postedMessages = [];
     await fireEvent.click(getFlow(container));
     const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
     expect(types).toContain('checkFlowStatus');
     expect(types).toContain('getFlowBranches');
-  });
-
-  it('flow not initialized renders an "Initialize" button', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { installed: true, initialized: false, config: null });
-    await waitFor(() => {
-      expect(container.querySelector('.flow-dropdown')?.textContent?.toLowerCase()).toContain('initialize');
-    });
-  });
-
-  it('flow initialized renders feature/release/hotfix start buttons', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { installed: true, initialized: true, config: null });
-    postFromHost('flowBranches', { features: [], releases: [], hotfixes: [] });
-    await waitFor(() => {
-      const text = container.querySelector('.flow-dropdown')?.textContent ?? '';
-      for (const kind of ['feature', 'release', 'hotfix']) expect(text.toLowerCase()).toContain(kind);
-    });
+    expect(container.querySelector('.flow-dropdown')).not.toBeNull();
+    await fireEvent.mouseDown(document.body);
+    expect(container.querySelector('.flow-dropdown')).toBeNull();
   });
 
   it('reopening shows loading until the new answers come, not the last open\'s Flow state', async () => {
@@ -476,28 +392,7 @@ describe('Toolbar — flow dropdown', () => {
   });
 });
 
-describe('Toolbar — repo dropdown outside click and flow buttons', () => {
-  it('repo dropdown outside click closes the dropdown', async () => {
-    uiStore.repos = [
-      { path: '/r/a', name: 'a', type: 'root' },
-      { path: '/r/b', name: 'b', type: 'submodule' },
-    ];
-    uiStore.activeRepo = '/r/a';
-    const { container } = render(Toolbar);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.repo-pill')!);
-    expect(container.querySelector('.repo-dropdown')).not.toBeNull();
-    await fireEvent.mouseDown(document.body);
-    expect(container.querySelector('.repo-dropdown')).toBeNull();
-  });
-
-  it('flow dropdown outside click closes the dropdown', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getFlow(container)); // flow button
-    expect(container.querySelector('.flow-dropdown')).not.toBeNull();
-    await fireEvent.mouseDown(document.body);
-    expect(container.querySelector('.flow-dropdown')).toBeNull();
-  });
-
+describe('Toolbar — flow buttons', () => {
   it('"Initialize" button in flow dropdown opens FlowInit modal', async () => {
     const openFlowInit = vi.spyOn(modalStore, 'openFlowInit');
     const { container } = render(Toolbar);
@@ -568,39 +463,6 @@ describe('Toolbar — repo dropdown outside click and flow buttons', () => {
   });
 });
 
-describe('Toolbar — no-remotes error modal', () => {
-  it('Add Remote button in the error modal closes the error and opens AddRemoteModal', async () => {
-    const { container } = render(Toolbar);
-    // Fetch with no remotes opens the no-remotes error modal
-    await fireEvent.click(getFetch(container));
-    await waitFor(() => {
-      const text = document.body.textContent ?? '';
-      expect(text).toMatch(/add remote/i);
-    });
-    // Click the primary (Add Remote) button in the modal
-    const primary = document.querySelector<HTMLButtonElement>('button.primary');
-    expect(primary).not.toBeNull();
-    await fireEvent.click(primary!);
-    await waitFor(() => {
-      // AddRemoteModal renders inputs labelled "name" and "url"
-      const inputs = document.querySelectorAll('input.modal-input');
-      expect(inputs.length).toBeGreaterThanOrEqual(2);
-    });
-  });
-
-  it('cancel on the error modal closes it without opening AddRemote', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getFetch(container));
-    await waitUntil(() => document.querySelector('button.primary'));
-    // The first non-X button in the form-actions is cancel
-    const actionBtns = document.querySelectorAll<HTMLButtonElement>('.form-actions button');
-    await fireEvent.click(actionBtns[0]);
-    await waitFor(() => {
-      expect(document.querySelector('button.primary')).toBeNull();
-    });
-  });
-});
-
 describe('Toolbar — AddRemote modal flow', () => {
   it('submitting AddRemote modal closes it and posts addRemote', async () => {
     const { container } = render(Toolbar);
@@ -658,7 +520,7 @@ describe('Toolbar — stash', () => {
 });
 
 describe('Toolbar — repository dropdown path matching (issue #30)', () => {
-  it('shows the active repo when its path format differs from the list (Windows)', () => {
+  it('shows and marks the active repo when its path format differs from the list (Windows)', async () => {
     // List paths come from `git rev-parse --show-toplevel` (forward slashes);
     // the active path comes from VS Code fsPath (backslashes). They must still match.
     uiStore.repos = [
@@ -671,18 +533,7 @@ describe('Toolbar — repository dropdown path matching (issue #30)', () => {
     const name = container.querySelector('.repo-name')?.textContent?.trim();
     // Before the fix this fell back to repos[0] ('alpha').
     expect(name).toBe('projB');
-  });
-
-  it('marks the matching dropdown item active despite separator differences', async () => {
-    uiStore.repos = [
-      { path: 'c:/Users/me/alpha', name: 'alpha', type: 'root' },
-      { path: 'c:/Users/me/projB', name: 'projB', type: 'root' },
-    ];
-    uiStore.activeRepo = 'c:\\Users\\me\\projB';
-
-    const { container } = render(Toolbar);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.repo-pill')!);
-    const activeItem = container.querySelector('.repo-dropdown-item.active .repo-dropdown-item-name');
-    expect(activeItem?.textContent?.trim()).toBe('projB');
+    expect(container.querySelector('.repo-dropdown-item.active .repo-dropdown-item-name')?.textContent?.trim()).toBe('projB');
   });
 });

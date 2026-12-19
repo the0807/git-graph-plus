@@ -11,23 +11,12 @@ const baseProps = {
 };
 
 describe('PushTagModal', () => {
-  it('sends the initial remote when single-remote', async () => {
+  it('with a single remote, sends it without offering a choice', async () => {
     const onPush = vi.fn();
     const { container } = render(PushTagModal, { ...baseProps, onPush });
+    expect(container.querySelector('.color-select-btn')).toBeNull();
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onPush).toHaveBeenCalledWith('origin');
-  });
-
-  it('shows a dropdown when there are multiple remotes', () => {
-    const single = render(PushTagModal, baseProps);
-    expect(single.container.querySelector('.color-select-btn')).toBeNull();
-    single.unmount();
-
-    const multi = render(PushTagModal, {
-      ...baseProps,
-      remotes: [{ name: 'origin' }, { name: 'fork' }],
-    });
-    expect(multi.container.querySelector('.color-select-btn')).not.toBeNull();
   });
 
   it('switching the remote in the dropdown changes the payload', async () => {

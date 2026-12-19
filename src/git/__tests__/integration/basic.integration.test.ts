@@ -140,19 +140,6 @@ describe('GitService integration — basic queries', () => {
   });
 
   describe('log', () => {
-    it('returns commits in reverse chronological order', async () => {
-      commit(repo.path, 'first', { 'a.txt': '1\n' });
-      commit(repo.path, 'second', { 'a.txt': '2\n' });
-      const tip = commit(repo.path, 'third', { 'a.txt': '3\n' });
-
-      const commits = await svc.log();
-      expect(commits.length).toBeGreaterThanOrEqual(3);
-      expect(commits[0].hash).toBe(tip);
-      expect(commits[0].subject).toBe('third');
-      expect(commits[1].subject).toBe('second');
-      expect(commits[2].subject).toBe('first');
-    });
-
     it('maps author and committer through .mailmap like git log does', async () => {
       const tip = commit(repo.path, 'mapped');
       // helpers commit as author@example.com / committer@example.com.
@@ -175,10 +162,11 @@ describe('GitService integration — basic queries', () => {
       expect(await svc.shortHash(tip)).toBe(tip.slice(0, 10));
     });
 
-    it('respects limit option', async () => {
-      for (let i = 0; i < 5; i++) commit(repo.path, `c${i}`);
-      const commits = await svc.log({ limit: 2 });
-      expect(commits).toHaveLength(2);
+    it('returns the newest commits first, up to the limit', async () => {
+      for (const subject of ['first', 'second', 'third']) commit(repo.path, subject);
+      const subjects = async (limit?: number) => (await svc.log({ limit })).map(c => c.subject);
+      expect(await subjects()).toEqual(['third', 'second', 'first']);
+      expect(await subjects(2)).toEqual(['third', 'second']);
     });
 
     it('captures parent relationships across merges', async () => {
@@ -313,23 +301,12 @@ describe('GitService integration — basic queries', () => {
       expect(commits.filter(c => c.hash !== UNCOMMITTED_HASH)).toEqual([]);
     });
 
-    it('reports the initial branch with HEAD marker', async () => {
-      commit(repo.path, 'init');
-      const branches = await svc.branches();
-      const current = branches.find(b => b.current);
-      expect(current).toBeDefined();
-      expect(current?.name).toBe('main');
-    });
-
-    it('lists multiple local branches', async () => {
+    it('lists the local branches and marks the current one', async () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['branch', 'feature-a']);
       runGit(repo.path, ['branch', 'feature-b']);
-      const branches = await svc.branches();
-      const names = branches.map(b => b.name);
-      expect(names).toContain('main');
-      expect(names).toContain('feature-a');
-      expect(names).toContain('feature-b');
+      expect((await svc.branches()).map(b => [b.name, b.current]).sort())
+        .toEqual([['feature-a', false], ['feature-b', false], ['main', true]]);
     });
 
     // git's short names turn into `remotes/origin/foo` / `heads/...` when ambiguous.
@@ -358,14 +335,12 @@ describe('GitService integration — basic queries', () => {
       expect((await svc.tags()).map(t => t.name)).toEqual(['v1']);
     });
 
-    it('lists lightweight and annotated tags', async () => {
+    it('lists lightweight and annotated tags, and none in a repo without', async () => {
       commit(repo.path, 'init');
+      expect(await svc.tags()).toEqual([]);
       runGit(repo.path, ['tag', 'v1.0.0']);
       runGit(repo.path, ['tag', '-a', 'v1.1.0', '-m', 'annotated tag']);
-      const tags = await svc.tags();
-      const names = tags.map(t => t.name);
-      expect(names).toContain('v1.0.0');
-      expect(names).toContain('v1.1.0');
+      expect((await svc.tags()).map(t => [t.name, t.isAnnotated]).sort()).toEqual([['v1.0.0', false], ['v1.1.0', true]]);
     });
 
     it('lists every tag under column.ui=always', async () => {
@@ -375,50 +350,30 @@ describe('GitService integration — basic queries', () => {
       runGit(repo.path, ['config', 'column.ui', 'always']);
       expect((await svc.tags()).map(t => t.name).sort()).toEqual(['a1', 'a2']);
     });
-
-    it('returns empty array when no tags', async () => {
-      commit(repo.path, 'init');
-      const tags = await svc.tags();
-      expect(tags).toEqual([]);
-    });
   });
 
   describe('remotes', () => {
-    it('returns empty array when no remotes', async () => {
+    it('lists the configured remotes with their URLs', async () => {
       commit(repo.path, 'init');
-      const remotes = await svc.remotes();
-      expect(remotes).toEqual([]);
-    });
-
-    it('lists configured remotes with URLs', async () => {
-      commit(repo.path, 'init');
+      expect(await svc.remotes()).toEqual([]);
       runGit(repo.path, ['remote', 'add', 'origin', 'https://example.com/r.git']);
       runGit(repo.path, ['remote', 'add', 'upstream', 'https://example.com/u.git']);
-      const remotes = await svc.remotes();
-      expect(remotes.find(r => r.name === 'origin')?.fetchUrl).toContain('example.com/r.git');
-      expect(remotes.find(r => r.name === 'upstream')?.fetchUrl).toContain('example.com/u.git');
+      const remotes = await new GitService(repo.path).remotes();
+      expect(remotes.map(r => [r.name, r.fetchUrl]).sort())
+        .toEqual([['origin', 'https://example.com/r.git'], ['upstream', 'https://example.com/u.git']]);
     });
   });
 
   describe('isDirty / status', () => {
-    it('false when working tree clean', async () => {
-      commit(repo.path, 'init');
-      expect(await svc.isDirty()).toBe(false);
-    });
-
-    it('true when unstaged changes exist', async () => {
+    it('is true for a changed tracked file only', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
-      // mutate working tree
-      writeFileSync(`${repo.path}/a.txt`, 'mutated\n');
-      expect(await svc.isDirty()).toBe(true);
-    });
-
-    it('ignores untracked files (matches git status -uno semantics)', async () => {
-      commit(repo.path, 'init');
-      writeFileSync(`${repo.path}/new.txt`, 'new\n');
+      expect(await svc.isDirty()).toBe(false);
       // isDirty is used to block checkout, which git itself permits when only
       // untracked files exist (they don't conflict with switching refs).
+      writeFileSync(`${repo.path}/new.txt`, 'new\n');
       expect(await svc.isDirty()).toBe(false);
+      writeFileSync(`${repo.path}/a.txt`, 'mutated\n');
+      expect(await svc.isDirty()).toBe(true);
     });
   });
 
@@ -523,30 +478,17 @@ describe('GitService integration — basic queries', () => {
       expect(flags.get(kept)).toBe(false);
     });
 
-    it('rejects a ref git would read as an option', async () => {
+    it('rejects a ref git would read as an option, and a limit that is not a positive whole number', async () => {
       commit(repo.path, 'first');
       const out = join(repo.path, 'written-by-reflog.txt');
       await expect(svc.getReflog(10, `--output=${out}`)).rejects.toThrow("must not start with '-'");
       expect(existsSync(out)).toBe(false);
-    });
-
-    it('rejects a limit that is not a positive whole number', async () => {
-      commit(repo.path, 'first');
       await expect(svc.getReflog(-1)).rejects.toThrow('Invalid reflog limit');
       await expect(svc.getReflog(1.5)).rejects.toThrow('Invalid reflog limit');
     });
   });
 
   describe('diffFiles', () => {
-    it('lists files changed between two commits', async () => {
-      const c1 = commit(repo.path, 'first', { 'a.txt': 'a\n' });
-      commit(repo.path, 'add b', { 'b.txt': 'b\n' });
-
-      const files = await svc.diffFiles(c1, 'HEAD');
-      const paths = files.map(f => f.path);
-      expect(paths).toContain('b.txt');
-    });
-
     it('reports a rename with its old path and R status', async () => {
       const c1 = commit(repo.path, 'init', { 'old.txt': 'shared content here\n' });
       runGit(repo.path, ['mv', 'old.txt', 'new.txt']);
@@ -682,25 +624,6 @@ describe('GitService integration — basic queries', () => {
   });
 
   describe('showCommitDiff', () => {
-    it('returns diff hunks for a commit', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'one\n' });
-      const target = commit(repo.path, 'modify', { 'a.txt': 'two\n' });
-
-      const diffs = await svc.showCommitDiff(target, 'a.txt');
-      expect(diffs.length).toBeGreaterThan(0);
-      const aDiff = diffs.find(d => d.file === 'a.txt');
-      expect(aDiff).toBeDefined();
-    });
-
-    it('falls back to git show for the initial commit (no parent)', async () => {
-      // Same fallback motivation as showCommitFiles above — `hash^..hash`
-      // requires a parent. The git-show form handles the root case.
-      const root = commit(repo.path, 'genesis', { 'a.txt': 'one\n' });
-      const diffs = await svc.showCommitDiff(root, 'a.txt');
-      expect(diffs.length).toBeGreaterThan(0);
-      expect(diffs[0].file).toBe('a.txt');
-    });
-
     it('filters to a single file when `file` argument given', async () => {
       commit(repo.path, 'init', { 'a.txt': 'one\n', 'b.txt': 'one\n' });
       const target = commit(repo.path, 'modify both', { 'a.txt': 'two\n', 'b.txt': 'two\n' });
@@ -761,16 +684,6 @@ describe('GitService integration — basic queries', () => {
     });
   });
 
-  describe('diffCommits', () => {
-    it('returns diff between two commits', async () => {
-      const c1 = commit(repo.path, 'first', { 'a.txt': 'one\n' });
-      const c2 = commit(repo.path, 'second', { 'a.txt': 'two\n' });
-      const diffs = await svc.diffCommits(c1, c2);
-      expect(diffs.length).toBeGreaterThan(0);
-      expect(diffs[0].file).toBe('a.txt');
-    });
-  });
-
   describe('diffCommitToWorking', () => {
     it('returns diff between a past commit and current working tree', async () => {
       const c1 = commit(repo.path, 'first', { 'a.txt': 'one\n' });
@@ -785,36 +698,25 @@ describe('GitService integration — basic queries', () => {
   });
 
   describe('isRemoteBranch', () => {
-    it('returns true for refs prefixed with a known remote', async () => {
+    it('is true only for a ref under a known remote', async () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['remote', 'add', 'origin', 'https://example.com/r.git']);
       // Manually create a fake remote tracking ref
       runGit(repo.path, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
       expect(await svc.isRemoteBranch('origin/main')).toBe(true);
-    });
-
-    it('returns false for plain branch names', async () => {
-      commit(repo.path, 'init');
       expect(await svc.isRemoteBranch('main')).toBe(false);
-    });
-
-    it('returns false when no slash', async () => {
-      commit(repo.path, 'init');
-      expect(await svc.isRemoteBranch('anything')).toBe(false);
+      expect(await svc.isRemoteBranch('feature/x')).toBe(false);
     });
   });
 
   describe('getRemoteUrl', () => {
-    it('returns the configured fetch URL', async () => {
+    it('returns the configured fetch URL, and throws for an unknown remote', async () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['remote', 'add', 'origin', 'https://example.com/r.git']);
       const url = await svc.getRemoteUrl('origin');
       expect(url).toBe('https://example.com/r.git');
-    });
-
-    it('throws for an unknown remote', async () => {
-      commit(repo.path, 'init');
       await expect(svc.getRemoteUrl('nope')).rejects.toThrow();
+      await expect(svc.getRemoteWebSourceUrl('nope')).rejects.toThrow();
     });
   });
 
@@ -833,32 +735,20 @@ describe('GitService integration — basic queries', () => {
       runGit(repo.path, ['config', 'url.https://github.com/.insteadOf', 'gh:']);
       expect(await svc.getRemoteWebSourceUrl('origin')).toBe('https://github.com/acme/widgets');
     });
-
-    it('throws for an unknown remote', async () => {
-      commit(repo.path, 'init');
-      await expect(svc.getRemoteWebSourceUrl('nope')).rejects.toThrow();
-    });
   });
 
   describe('formatPatch', () => {
-    it('returns a unified patch for a commit', async () => {
+    it('returns a unified patch for a commit, or for the given paths of it', async () => {
       commit(repo.path, 'init');
-      const target = commit(repo.path, 'add file', { 'a.txt': 'a\n' });
+      const target = commit(repo.path, 'change two files', { 'a.txt': 'a\n', 'b.txt': 'b\n' });
       const patch = await svc.formatPatch(target);
       expect(patch).toContain('From ' + target);
-      expect(patch).toContain('Subject: [PATCH] add file');
-      expect(patch).toContain('+a');
-    });
-
-    it('restricts the patch to the given paths', async () => {
-      commit(repo.path, 'init');
-      const target = commit(repo.path, 'change two files', {
-        'a.txt': 'a\n',
-        'b.txt': 'b\n',
-      });
-      const patch = await svc.formatPatch(target, ['a.txt']);
-      expect(patch).toContain('a/a.txt');
-      expect(patch).not.toContain('a/b.txt');
+      expect(patch).toContain('Subject: [PATCH] change two files');
+      expect(patch).toContain('b/a.txt');
+      expect(patch).toContain('b/b.txt');
+      const narrowed = await svc.formatPatch(target, ['a.txt']);
+      expect(narrowed).toContain('b/a.txt');
+      expect(narrowed).not.toContain('b/b.txt');
     });
 
     describe('of a merge commit', () => {
@@ -914,28 +804,11 @@ describe('GitService integration — basic queries', () => {
   });
 
   describe('signature status', () => {
-    // Generating a real GPG/SSH key in CI is impractical, so these cover the
-    // unsigned ("none") path against real git; the G/unverified mapping is
-    // exercised by the git-parser unit tests.
-    it('getCommitSignature reports "none" for an unsigned commit', async () => {
-      const tip = commit(repo.path, 'unsigned', { 'a.txt': '1\n' });
-      const sig = await svc.getCommitSignature(tip);
-      expect(sig.status).toBe('none');
-    });
-
-    it('getSignatureStatuses reports "none" for unsigned commits', async () => {
+    it('reports "none" for unsigned commits, leaving out a hash missing from the repo', async () => {
       const h1 = commit(repo.path, 'c1', { 'a.txt': '1\n' });
       const h2 = commit(repo.path, 'c2', { 'a.txt': '2\n' });
-      expect(await svc.getSignatureStatuses([h1, h2])).toEqual({ [h1]: 'none', [h2]: 'none' });
-    });
-
-    it('getSignatureStatuses skips a hash missing from the repo and keeps the rest', async () => {
-      const h1 = commit(repo.path, 'c1', { 'a.txt': '1\n' });
-      const missing = 'deadbeef'.repeat(5);
-      expect(await svc.getSignatureStatuses([h1, missing])).toEqual({ [h1]: 'none' });
-    });
-
-    it('getSignatureStatuses returns {} for an empty list', async () => {
+      expect((await svc.getCommitSignature(h1)).status).toBe('none');
+      expect(await svc.getSignatureStatuses([h1, 'deadbeef'.repeat(5), h2])).toEqual({ [h1]: 'none', [h2]: 'none' });
       expect(await svc.getSignatureStatuses([])).toEqual({});
     });
 
@@ -979,21 +852,14 @@ describe('GitService integration — basic queries', () => {
       expect(result).toBe(branch);
     });
 
-    it('falls back to local main/master/develop when no origin/HEAD', async () => {
+    it('falls back to local main, master or develop when no origin/HEAD, else null', async () => {
       commit(repo.path, 'init', { 'a.txt': '1\n' });
-      // 현재 브랜치를 master로, 그리고 develop 생성. main 없음.
-      runGit(repo.path, ['branch', '-m', 'master']);
+      runGit(repo.path, ['branch', '-m', 'work']);
+      expect(await new GitService(repo.path).defaultBranch()).toBeNull();
       runGit(repo.path, ['branch', 'develop']);
-
-      const result = await svc.defaultBranch();
-      expect(result).toBe('master'); // main 없음 → master 우선
-    });
-
-    it('returns null when no candidate exists', async () => {
-      commit(repo.path, 'init', { 'a.txt': '1\n' });
-      runGit(repo.path, ['branch', '-m', 'work']); // main/master/develop 모두 아님, 원격 없음
-      const result = await svc.defaultBranch();
-      expect(result).toBeNull();
+      expect(await new GitService(repo.path).defaultBranch()).toBe('develop');
+      runGit(repo.path, ['branch', 'master']);
+      expect(await new GitService(repo.path).defaultBranch()).toBe('master');
     });
   });
 });

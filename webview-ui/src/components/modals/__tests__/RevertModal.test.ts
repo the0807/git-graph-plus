@@ -12,30 +12,21 @@ const baseProps = {
 };
 
 describe('RevertModal — payload', () => {
-  it('default click sends noCommit=false, pushAfter=false', async () => {
+  it('commits without a push by default, and passes either choice; --no-commit hides the push', async () => {
     const onRevert = vi.fn();
     const { container } = render(RevertModal, { ...baseProps, onRevert });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onRevert).toHaveBeenCalledWith({ noCommit: false, pushAfter: false });
-  });
-
-  it('toggling --no-commit flips noCommit and hides pushAfter', async () => {
-    const onRevert = vi.fn();
-    const { container } = render(RevertModal, { ...baseProps, onRevert });
-    const box = container.querySelector<HTMLInputElement>('label.modal-checkbox input[type="checkbox"]')!;
-    await fireEvent.click(box);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onRevert).toHaveBeenCalledWith({ noCommit: true, pushAfter: false });
-  });
-
-  it('forwards pushAfter when noCommit is unchecked', async () => {
-    const onRevert = vi.fn();
-    const { container } = render(RevertModal, { ...baseProps, onRevert });
-    const boxes = container.querySelectorAll<HTMLInputElement>('label.modal-checkbox input[type="checkbox"]');
-    expect(boxes).toHaveLength(2);
-    await fireEvent.click(boxes[1]!); // pushAfter
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onRevert).toHaveBeenCalledWith({ noCommit: false, pushAfter: true });
+    const boxes = () => container.querySelectorAll<HTMLInputElement>('label.modal-checkbox input[type="checkbox"]');
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    await fireEvent.click(submit);
+    expect(boxes()).toHaveLength(2);
+    await fireEvent.click(boxes()[1]!); // pushAfter
+    await fireEvent.click(submit);
+    await fireEvent.click(boxes()[0]!); // noCommit
+    expect(boxes()).toHaveLength(1);
+    await fireEvent.click(submit);
+    expect(onRevert.mock.calls.map(c => c[0])).toEqual([
+      { noCommit: false, pushAfter: false }, { noCommit: false, pushAfter: true }, { noCommit: true, pushAfter: false },
+    ]);
   });
 
   it('renders "1 commit" and the branch in the context card, and the commit in the list', () => {

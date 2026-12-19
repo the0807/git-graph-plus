@@ -16,13 +16,6 @@ describe('GitService integration — state mutations', () => {
   afterEach(() => repo.cleanup());
 
   describe('branch lifecycle', () => {
-    it('createBranch from HEAD', async () => {
-      commit(repo.path, 'init');
-      await svc.createBranch('feature-x');
-      const names = (await svc.branches()).map(b => b.name);
-      expect(names).toContain('feature-x');
-    });
-
     it('existingRefs keeps only the names that still resolve, in order', async () => {
       commit(repo.path, 'init');
       await svc.createBranch('kept');
@@ -31,13 +24,12 @@ describe('GitService integration — state mutations', () => {
       expect(await svc.existingRefs(['refs/heads/kept', 'gone', 'kept', 'refs/heads/gone'])).toEqual(['refs/heads/kept', 'kept']);
     });
 
-    it('createBranch from arbitrary start point', async () => {
-      const c1 = commit(repo.path, 'first');
-      commit(repo.path, 'second');
-      await svc.createBranch('old-base', c1);
-      const branches = await svc.branches();
-      const oldBase = branches.find(b => b.name === 'old-base');
-      expect(oldBase?.hash).toBe(c1.substring(0, oldBase!.hash.length));
+    it('createBranch starts at HEAD, or at the given commit', async () => {
+      const first = commit(repo.path, 'first');
+      const second = commit(repo.path, 'second');
+      await svc.createBranch('from-head');
+      await svc.createBranch('old-base', first);
+      expect(runGit(repo.path, ['rev-parse', 'from-head', 'old-base']).trim().split('\n')).toEqual([second, first]);
     });
 
     it('createAndCheckoutBranch switches HEAD', async () => {
@@ -83,46 +75,29 @@ describe('GitService integration — state mutations', () => {
       expect(names).not.toContain('old-name');
     });
 
-    it('deleteBranch removes the ref', async () => {
+    it('deleteBranch removes a merged branch, and an unmerged one only with force', async () => {
       commit(repo.path, 'init');
-      runGit(repo.path, ['branch', 'temp']);
-      await svc.deleteBranch('temp');
-      const names = (await svc.branches()).map(b => b.name);
-      expect(names).not.toContain('temp');
-    });
-
-    it('deleteBranch fails on unmerged branch without force', async () => {
-      commit(repo.path, 'init');
-      runGit(repo.path, ['checkout', '-b', 'feature']);
-      commit(repo.path, 'feature-only');
+      runGit(repo.path, ['branch', 'merged']);
+      runGit(repo.path, ['checkout', '-b', 'unmerged']);
+      commit(repo.path, 'unmerged-only');
       runGit(repo.path, ['checkout', 'main']);
+      const left = () => runGit(repo.path, ['branch', '--format=%(refname:short)']).trim().split('\n');
 
-      await expect(svc.deleteBranch('feature')).rejects.toThrow();
-    });
-
-    it('deleteBranch with force removes unmerged branch', async () => {
-      commit(repo.path, 'init');
-      runGit(repo.path, ['checkout', '-b', 'feature']);
-      commit(repo.path, 'feature-only');
-      runGit(repo.path, ['checkout', 'main']);
-
-      await svc.deleteBranch('feature', true);
-      const names = (await svc.branches()).map(b => b.name);
-      expect(names).not.toContain('feature');
+      await svc.deleteBranch('merged');
+      await expect(svc.deleteBranch('unmerged')).rejects.toThrow();
+      expect(left()).toEqual(['main', 'unmerged']);
+      await svc.deleteBranch('unmerged', true);
+      expect(left()).toEqual(['main']);
     });
   });
 
   describe('checkout', () => {
-    it('switches to existing branch', async () => {
-      commit(repo.path, 'init');
+    it('switches to a branch, or to a commit with HEAD detached', async () => {
+      const c1 = commit(repo.path, 'first');
+      commit(repo.path, 'second');
       runGit(repo.path, ['branch', 'other']);
       await svc.checkout('other');
       expect(currentBranch(repo.path)).toBe('other');
-    });
-
-    it('checks out detached HEAD at a commit', async () => {
-      const c1 = commit(repo.path, 'first');
-      commit(repo.path, 'second');
       await svc.checkout(c1);
       expect(currentBranch(repo.path)).toBe('HEAD'); // detached
       expect(head(repo.path)).toBe(c1);
@@ -208,13 +183,6 @@ describe('GitService integration — state mutations', () => {
   });
 
   describe('tag CRUD', () => {
-    it('createTag (lightweight) at HEAD', async () => {
-      commit(repo.path, 'init');
-      await svc.createTag('v1.0');
-      const names = (await svc.tags()).map(t => t.name);
-      expect(names).toContain('v1.0');
-    });
-
     it('createTag (lightweight) stays lightweight under tag.gpgSign', async () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['config', 'tag.gpgSign', 'true']);
@@ -222,30 +190,19 @@ describe('GitService integration — state mutations', () => {
       expect((await svc.tags()).find(t => t.name === 'v1.0')?.isAnnotated).toBe(false);
     });
 
-    it('createTag (annotated) with message', async () => {
-      commit(repo.path, 'init');
-      await svc.createTag('v1.1', undefined, 'first release');
-      const t = (await svc.tags()).find(t => t.name === 'v1.1');
-      expect(t?.isAnnotated).toBe(true);
-      expect(t?.message).toContain('first release');
-    });
+    it('makes a lightweight tag at HEAD or a commit, an annotated one with a message, and deletes one', async () => {
+      const first = commit(repo.path, 'first');
+      const second = commit(repo.path, 'second');
+      await svc.createTag('light');
+      await svc.createTag('past', first);
+      await svc.createTag('noted', undefined, 'first release');
+      expect(runGit(repo.path, ['rev-parse', 'light', 'past', 'noted^{commit}']).trim().split('\n')).toEqual([second, first, second]);
+      const tags = () => new GitService(repo.path).tags();
+      expect((await tags()).map(t => [t.name, t.isAnnotated]).sort()).toEqual([['light', false], ['noted', true], ['past', false]]);
+      expect((await tags()).find(t => t.name === 'noted')?.message).toBe('first release');
 
-    it('createTag at a specific commit', async () => {
-      const c1 = commit(repo.path, 'first');
-      commit(repo.path, 'second');
-      await svc.createTag('past', c1);
-      const t = (await svc.tags()).find(t => t.name === 'past');
-      expect(t).toBeDefined();
-      // Tag hash should match c1 (lightweight tags point directly at commits)
-      expect(t?.hash).toBe(c1.substring(0, t!.hash.length));
-    });
-
-    it('deleteTag removes it', async () => {
-      commit(repo.path, 'init');
-      runGit(repo.path, ['tag', 'v0.1']);
-      await svc.deleteTag('v0.1');
-      const names = (await svc.tags()).map(t => t.name);
-      expect(names).not.toContain('v0.1');
+      await svc.deleteTag('past');
+      expect((await tags()).map(t => t.name).sort()).toEqual(['light', 'noted']);
     });
   });
 
@@ -568,43 +525,23 @@ describe('GitService integration — state mutations', () => {
   });
 
   describe('addRemote / removeRemote', () => {
-    it('addRemote configures a new remote', async () => {
+    it('adds a remote with any URL git accepts, refuses the others, and removes one', async () => {
       commit(repo.path, 'init');
-      await svc.addRemote('origin', 'https://example.com/r.git');
-      const remotes = await svc.remotes();
-      expect(remotes.find(r => r.name === 'origin')).toBeDefined();
-    });
+      const accepted = [
+        'https://example.com/r.git', 'git@github.com:org/repo.git', 'github-work:org/repo.git', '/srv/git/repo.git',
+        '../other/repo', 'file:///srv/git/repo.git', 'ssh://git@example.com:2222/repo.git',
+      ];
+      for (const [i, url] of accepted.entries()) {
+        await svc.addRemote(`r${i}`, url);
+        expect(runGit(repo.path, ['remote', 'get-url', `r${i}`]).trim()).toBe(url);
+      }
+      for (const url of ['ext::sh -c touch% /tmp/pwned', 'evil://example.com/repo', '--upload-pack=touch /tmp/pwned', 'https://example.com/r.git\nfoo', '   ']) {
+        await expect(svc.addRemote('bad', url), url).rejects.toThrow();
+      }
+      expect((await svc.remotes()).map(r => r.name)).toEqual(accepted.map((_, i) => `r${i}`));
 
-    it.each([
-      ['scp-like with user', 'git@github.com:org/repo.git'],
-      ['scp-like ssh-config alias', 'github-work:org/repo.git'],
-      ['absolute local path', '/srv/git/repo.git'],
-      ['relative local path', '../other/repo'],
-      ['file URL', 'file:///srv/git/repo.git'],
-      ['ssh URL', 'ssh://git@example.com:2222/repo.git'],
-    ])('addRemote accepts a URL git accepts: %s', async (_label, url) => {
-      commit(repo.path, 'init');
-      await svc.addRemote('r', url);
-      expect(runGit(repo.path, ['remote', 'get-url', 'r']).trim()).toBe(url);
-    });
-
-    it.each([
-      ['remote-helper syntax', 'ext::sh -c touch% /tmp/pwned'],
-      ['unknown scheme', 'evil://example.com/repo'],
-      ['option-like', '--upload-pack=touch /tmp/pwned'],
-      ['control character', 'https://example.com/r.git\nfoo'],
-      ['blank', '   '],
-    ])('addRemote refuses %s', async (_label, url) => {
-      commit(repo.path, 'init');
-      await expect(svc.addRemote('r', url)).rejects.toThrow();
-      expect((await svc.remotes()).find(r => r.name === 'r')).toBeUndefined();
-    });
-
-    it('removeRemote drops it', async () => {
-      commit(repo.path, 'init');
-      runGit(repo.path, ['remote', 'add', 'origin', 'https://example.com/r.git']);
-      await svc.removeRemote('origin');
-      expect((await svc.remotes()).find(r => r.name === 'origin')).toBeUndefined();
+      await svc.removeRemote('r0');
+      expect((await svc.remotes()).map(r => r.name)).not.toContain('r0');
     });
   });
 

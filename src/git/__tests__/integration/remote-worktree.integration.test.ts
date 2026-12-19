@@ -242,23 +242,15 @@ describe('GitService integration — remote operations (local bare)', () => {
   });
 
   describe('tag push / delete', () => {
-    it('pushTag uploads a tag to the remote', async () => {
-      await svc.push('origin', 'main', { setUpstream: true });
+    it('pushTag and deleteRemoteTag act on the given remote, or on origin when none is given', async () => {
       runGit(workRepo.path, ['tag', 'v1.0']);
-      await svc.pushTag('v1.0', 'origin');
-
-      const remoteTag = runGit(bareRepo.path, ['rev-parse', 'refs/tags/v1.0']).trim();
-      expect(remoteTag).toBe(head(workRepo.path));
-    });
-
-    it('deleteRemoteTag removes the remote tag', async () => {
-      await svc.push('origin', 'main', { setUpstream: true });
-      runGit(workRepo.path, ['tag', 'v0.1']);
-      await svc.pushTag('v0.1', 'origin');
-
-      await svc.deleteRemoteTag('v0.1', 'origin');
-      const refs = runGit(bareRepo.path, ['for-each-ref', 'refs/tags']).trim();
-      expect(refs).not.toContain('v0.1');
+      const remoteTags = () => runGit(bareRepo.path, ['for-each-ref', '--format=%(refname) %(objectname)', 'refs/tags']).trim();
+      for (const remote of ['origin', undefined]) {
+        await svc.pushTag('v1.0', remote);
+        expect(remoteTags()).toBe(`refs/tags/v1.0 ${head(workRepo.path)}`);
+        await svc.deleteRemoteTag('v1.0', remote);
+        expect(remoteTags()).toBe('');
+      }
     });
 
     it('deleteRemoteBranch removes the branch when the remote has a tag of the same name', async () => {
@@ -284,43 +276,15 @@ describe('GitService integration — remote operations (local bare)', () => {
       expect(remoteTags).toContain('v0.2');
     });
 
-    it('pushTag / deleteRemoteTag default to origin when no remote is given', async () => {
-      await svc.push('origin', 'main', { setUpstream: true });
-      runGit(workRepo.path, ['tag', 'v9.0']);
-
-      // Omitting the remote argument exercises the `remote || 'origin'` fallback.
-      await svc.pushTag('v9.0');
-      expect(runGit(bareRepo.path, ['rev-parse', 'refs/tags/v9.0']).trim()).toBe(head(workRepo.path));
-
-      await svc.deleteRemoteTag('v9.0');
-      expect(runGit(bareRepo.path, ['for-each-ref', 'refs/tags']).trim()).not.toContain('v9.0');
-    });
-
-    it('pushTagToAllRemotes pushes the tag to every configured remote', async () => {
-      const mirror = createTempRepo({ bare: true });
-      try {
-        runGit(workRepo.path, ['remote', 'add', 'mirror', mirror.path]);
-        runGit(workRepo.path, ['tag', 'v3.0']);
-
-        await svc.pushTagToAllRemotes('v3.0');
-
-        const tip = head(workRepo.path);
-        expect(runGit(bareRepo.path, ['rev-parse', 'refs/tags/v3.0']).trim()).toBe(tip);
-        expect(runGit(mirror.path, ['rev-parse', 'refs/tags/v3.0']).trim()).toBe(tip);
-      } finally {
-        mirror.cleanup();
-      }
-    });
-
-    it('deleteTagFromAllRemotes removes the tag from every configured remote', async () => {
+    it('pushTagToAllRemotes and deleteTagFromAllRemotes reach every configured remote', async () => {
       const mirror = createTempRepo({ bare: true });
       try {
         runGit(workRepo.path, ['remote', 'add', 'mirror', mirror.path]);
         runGit(workRepo.path, ['tag', 'v4.0']);
         await svc.pushTagToAllRemotes('v4.0');
-        // Sanity: the tag is present on both remotes before deletion.
-        expect(runGit(bareRepo.path, ['for-each-ref', 'refs/tags']).trim()).toContain('v4.0');
-        expect(runGit(mirror.path, ['for-each-ref', 'refs/tags']).trim()).toContain('v4.0');
+        const tip = head(workRepo.path);
+        expect(runGit(bareRepo.path, ['rev-parse', 'refs/tags/v4.0']).trim()).toBe(tip);
+        expect(runGit(mirror.path, ['rev-parse', 'refs/tags/v4.0']).trim()).toBe(tip);
 
         await svc.deleteTagFromAllRemotes('v4.0');
 
@@ -350,27 +314,13 @@ describe('GitService integration — remote operations (local bare)', () => {
   });
 
   describe('deleteRemoteBranch', () => {
-    it('removes a branch from the remote', async () => {
+    it('removes the branch from the given remote, or from origin when none is given', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
-      runGit(workRepo.path, ['checkout', '-b', 'feature']);
-      commit(workRepo.path, 'feature commit', { 'f.txt': 'f\n' });
-      await svc.push('origin', 'feature', { setUpstream: true });
-
-      await svc.deleteRemoteBranch('feature', 'origin');
-      const refs = runGit(bareRepo.path, ['for-each-ref', 'refs/heads']).trim();
-      expect(refs).not.toContain('feature');
-    });
-
-    it('defaults to origin when no remote is given', async () => {
-      await svc.push('origin', 'main', { setUpstream: true });
-      runGit(workRepo.path, ['checkout', '-b', 'throwaway']);
-      commit(workRepo.path, 'throwaway commit', { 't.txt': 't\n' });
-      await svc.push('origin', 'throwaway', { setUpstream: true });
-
-      // No remote argument → falls back to origin.
-      await svc.deleteRemoteBranch('throwaway');
-      const refs = runGit(bareRepo.path, ['for-each-ref', 'refs/heads']).trim();
-      expect(refs).not.toContain('throwaway');
+      for (const remote of ['origin', undefined]) {
+        runGit(workRepo.path, ['push', 'origin', 'main:refs/heads/feature']);
+        await svc.deleteRemoteBranch('feature', remote);
+        expect(runGit(bareRepo.path, ['for-each-ref', '--format=%(refname)', 'refs/heads']).trim()).toBe('refs/heads/main');
+      }
     });
   });
 
@@ -466,7 +416,7 @@ describe('GitService integration — worktrees', () => {
   });
 
   describe('worktreeAdd / worktreeRemove', () => {
-    it('adds a new worktree on a new branch', async () => {
+    it('adds a new worktree on a new branch, and removes it', async () => {
       const wtPath = siblingPath('wt1');
       await svc.worktreeAdd(wtPath, undefined, 'feature-wt');
 
@@ -480,6 +430,10 @@ describe('GitService integration — worktrees', () => {
       // Branch is now reported by branches()
       const branchNames = (await svc.branches()).map(b => b.name);
       expect(branchNames).toContain('feature-wt');
+
+      await svc.worktreeRemove(wtPath);
+      expect((await svc.worktreeList()).length).toBe(1);
+      expect(existsSync(wtPath)).toBe(false);
     });
 
     it('adds a detached worktree at a commit and reports detached:true', async () => {
@@ -491,16 +445,6 @@ describe('GitService integration — worktrees', () => {
       expect(detached).toBeDefined();
       expect(detached!.detached).toBe(true);
       expect(detached!.branch).toBe('');
-    });
-
-    it('worktreeRemove drops it', async () => {
-      const wtPath = siblingPath('wt2');
-      await svc.worktreeAdd(wtPath, undefined, 'feature-wt');
-      await svc.worktreeRemove(wtPath);
-
-      const list = await svc.worktreeList();
-      expect(list.length).toBe(1);
-      expect(existsSync(wtPath)).toBe(false);
     });
 
     it('worktreeRemove with force succeeds even when the worktree is dirty', async () => {

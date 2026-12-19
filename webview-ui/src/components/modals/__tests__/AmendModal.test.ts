@@ -10,64 +10,42 @@ const base = {
 };
 
 describe('AmendModal', () => {
-  it('keeps the message by default and makes the textarea readonly', () => {
-    const { container } = render(AmendModal, { ...base, onClose: () => {}, onAmend: () => {} });
+  it('keeps the message by default, with the textarea readonly', async () => {
+    const onAmend = vi.fn();
+    const { container, getByText } = render(AmendModal, { ...base, onClose: () => {}, onAmend });
     const textarea = container.querySelector<HTMLTextAreaElement>('#amend-message')!;
     // readonly (not disabled) so a long kept message stays scrollable/readable.
     expect(textarea.readOnly).toBe(true);
-  });
-
-  it('makes the textarea editable when "keep message" is unchecked', async () => {
-    const { container } = render(AmendModal, { ...base, onClose: () => {}, onAmend: () => {} });
-    const keep = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    await fireEvent.click(keep); // uncheck keepMessage
-    const textarea = container.querySelector<HTMLTextAreaElement>('#amend-message')!;
-    expect(textarea.readOnly).toBe(false);
-  });
-
-  it('amends keeping the message (no message in payload)', async () => {
-    const onAmend = vi.fn();
-    const { getByText } = render(AmendModal, { ...base, onClose: () => {}, onAmend });
     await fireEvent.click(getByText('Amend'));
     expect(onAmend).toHaveBeenCalledWith({ message: undefined, keepMessage: true, resetDate: false, resetAuthor: false, only: false, pushAfter: false });
   });
 
-  it('amends with the edited message when keep is unchecked', async () => {
+  it('amends with the edited message, which may not be empty, when keep is unchecked', async () => {
     const onAmend = vi.fn();
     const { container, getByText } = render(AmendModal, { ...base, onClose: () => {}, onAmend });
     const keep = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await fireEvent.click(keep);
     const textarea = container.querySelector<HTMLTextAreaElement>('#amend-message')!;
+    expect(textarea.readOnly).toBe(false);
+    await fireEvent.input(textarea, { target: { value: '' } });
+    expect((getByText('Amend') as HTMLButtonElement).disabled).toBe(true);
     await fireEvent.input(textarea, { target: { value: 'new message' } });
     await fireEvent.click(getByText('Amend'));
     expect(onAmend).toHaveBeenCalledWith({ message: 'new message', keepMessage: false, resetDate: false, resetAuthor: false, only: false, pushAfter: false });
   });
 
-  it('disables Amend when editing with an empty message', async () => {
-    const { container, getByText } = render(AmendModal, { ...base, message: '', onClose: () => {}, onAmend: () => {} });
-    const keep = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    await fireEvent.click(keep); // edit mode, message empty
-    expect((getByText('Amend') as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('passes only:true when the --only checkbox is checked', async () => {
+  it('passes each other option on its own', async () => {
     const onAmend = vi.fn();
     const { container, getByText } = render(AmendModal, { ...base, onClose: () => {}, onAmend });
-    // Checkboxes order: keepMessage, resetDate, resetAuthor, only
-    const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    await fireEvent.click(checkboxes[3]); // --only
-    await fireEvent.click(getByText('Amend'));
-    expect(onAmend).toHaveBeenCalledWith(expect.objectContaining({ only: true, keepMessage: true }));
-  });
-
-  it('forwards pushAfter when the push-after checkbox is checked', async () => {
-    const onAmend = vi.fn();
-    const { container, getByText } = render(AmendModal, { ...base, onClose: () => {}, onAmend });
-    // Checkboxes order: keepMessage, resetDate, resetAuthor, only, pushAfter
-    const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    await fireEvent.click(checkboxes[4]); // pushAfter
-    await fireEvent.click(getByText('Amend'));
-    expect(onAmend).toHaveBeenCalledWith(expect.objectContaining({ pushAfter: true }));
+    const options = ['resetDate', 'resetAuthor', 'only', 'pushAfter'];
+    const off = Object.fromEntries(options.map(o => [o, false]));
+    for (const [i, option] of options.entries()) {
+      const box = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[i + 1]; // after keepMessage
+      await fireEvent.click(box);
+      await fireEvent.click(getByText('Amend'));
+      expect(onAmend, option).toHaveBeenLastCalledWith({ message: undefined, keepMessage: true, ...off, [option]: true });
+      await fireEvent.click(box);
+    }
   });
 
   it('initializes options from defaultsStore', async () => {

@@ -12,19 +12,17 @@ const baseProps = {
 };
 
 describe('RemoveWorktreeModal', () => {
-  it('default remove passes deleteBranch=false', async () => {
+  it('keeps the branch by default; checking deleteBranch deletes it without force (-d)', async () => {
     const onRemove = vi.fn();
     const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onRemove).toHaveBeenCalledWith(false, false);
-  });
-
-  it('checking deleteBranch deletes it without force (-d) by default', async () => {
-    const onRemove = vi.fn();
-    const { container } = render(RemoveWorktreeModal, { ...baseProps, onRemove });
+    const submit = container.querySelector<HTMLButtonElement>('button.danger-btn')!;
+    const warning = t('removeWorktree.deleteBranchWarning').replace(/<[^>]*>/g, '');
+    expect(container.textContent).not.toContain(warning);
+    await fireEvent.click(submit);
     await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onRemove).toHaveBeenCalledWith(true, false);
+    expect(container.textContent).toContain(warning);
+    await fireEvent.click(submit);
+    expect(onRemove.mock.calls).toEqual([[false, false], [true, false]]);
   });
 
   it('offers force delete (-D) only once the branch is to be deleted, with its warning', async () => {
@@ -41,18 +39,6 @@ describe('RemoveWorktreeModal', () => {
     expect(onRemove).toHaveBeenCalledWith(true, true);
   });
 
-  it('hides the deleteBranch checkbox when branch is empty (detached worktree)', () => {
-    const { container } = render(RemoveWorktreeModal, { ...baseProps, branch: '' });
-    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
-  });
-
-  it('shows no destructive-default banner when defaults are false', () => {
-    const { container } = render(RemoveWorktreeModal, baseProps);
-    const bannerText = t('removeWorktree.deleteBranchWarning').replace(/<[^>]*>/g, '');
-    const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-    expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);
-  });
-
   it('initializes deleteBranch from store, checkbox checked and banner shown when deleteBranch default is true', () => {
     defaultsStore.current.removeWorktree = { deleteBranch: true, forceDeleteBranch: false };
     const { container } = render(RemoveWorktreeModal, baseProps);
@@ -67,6 +53,7 @@ describe('RemoveWorktreeModal', () => {
     defaultsStore.current.removeWorktree = { deleteBranch: true, forceDeleteBranch: false };
     const onRemove = vi.fn();
     const { container } = render(RemoveWorktreeModal, { ...baseProps, branch: '', onRemove });
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     const bannerText = t('removeWorktree.deleteBranchWarning').replace(/<[^>]*>/g, '');
     const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
     expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);

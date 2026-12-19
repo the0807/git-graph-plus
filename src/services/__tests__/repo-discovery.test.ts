@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from 'fs'
 import { tmpdir } from 'os';
 import { basename, join } from 'path';
 import { RepoDiscoveryService } from '../repo-discovery';
-import { runGit as git } from '../../git/__tests__/integration/helpers';
+import { initRepo as initEmptyRepo, runGit as git } from '../../git/__tests__/integration/helpers';
 
 /**
  * Integration-style tests for `RepoDiscoveryService`. They create real git
@@ -13,11 +13,7 @@ import { runGit as git } from '../../git/__tests__/integration/helpers';
  */
 
 function initRepo(path: string): void {
-  mkdirSync(path, { recursive: true });
-  git(path, ['init', '--initial-branch=main']);
-  git(path, ['config', 'commit.gpgsign', 'false']);
-  git(path, ['config', 'user.name', 'Test']);
-  git(path, ['config', 'user.email', 't@e.com']);
+  initEmptyRepo(path);
   writeFileSync(join(path, 'README.md'), 'r\n');
   git(path, ['add', '-A']);
   git(path, ['commit', '-m', 'init']);

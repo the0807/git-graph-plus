@@ -55,13 +55,6 @@ describe('DeleteBranchModal — linked worktree warning', () => {
 });
 
 describe('DeleteBranchModal — defaults store', () => {
-  it('shows no destructive-default banner when defaults are false', () => {
-    const { container } = render(DeleteBranchModal, baseProps);
-    const bannerText = t('deleteBranch.deleteRemoteWarning').replace(/<[^>]*>/g, '');
-    const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-    expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);
-  });
-
   it('initializes deleteRemote from store and shows banner when deleteRemote default is true', () => {
     // Set up store so deleteRemote option is visible
     branchStore.branches = [
@@ -91,17 +84,6 @@ describe('DeleteBranchModal — defaults store', () => {
 });
 
 describe('DeleteBranchModal — remote-delete option', () => {
-  it('shows the "delete remote" checkbox when upstream remote branch exists', async () => {
-    branchStore.branches = [
-      { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h', upstream: 'origin/feature/x' },
-      { name: 'origin/feature/x', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
-    ];
-    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
-    const { container } = render(DeleteBranchModal, baseProps);
-    const boxes = container.querySelectorAll('label.modal-checkbox');
-    expect(boxes.length).toBe(2); // force + delete remote
-  });
-
   it('detects an unconfigured remote via name fallback', () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h' },
@@ -130,7 +112,10 @@ describe('DeleteBranchModal — remote-delete option', () => {
     const onDelete = vi.fn();
     const { container } = render(DeleteBranchModal, { ...baseProps, onDelete });
     const boxes = container.querySelectorAll<HTMLInputElement>('label.modal-checkbox input[type="checkbox"]');
+    const warning = t('deleteBranch.deleteRemoteWarning').replace(/<[^>]*>/g, '');
+    expect(container.textContent).not.toContain(warning);
     await fireEvent.click(boxes[1]); // deleteRemote
+    expect(container.textContent).toContain(warning);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onDelete.mock.calls[0][2]).toBe(true);
   });

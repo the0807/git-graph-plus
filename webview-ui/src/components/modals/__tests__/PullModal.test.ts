@@ -21,27 +21,19 @@ function findFlagBox(container: HTMLElement, flag: string): HTMLInputElement {
 }
 
 describe('PullModal — payload composition', () => {
-  it('defaults to rebase=true, stash=false', async () => {
+  it('rebases without a stash by default, and passes either flag toggled', async () => {
     const onPull = vi.fn();
     const { container } = render(PullModal, { ...baseProps, onPull });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onPull).toHaveBeenCalledWith({ rebase: true, stash: false });
-  });
-
-  it('toggling --rebase off flips the payload', async () => {
-    const onPull = vi.fn();
-    const { container } = render(PullModal, { ...baseProps, onPull });
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    await fireEvent.click(submit);
     await fireEvent.click(findFlagBox(container, '--rebase'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onPull.mock.calls[0][0].rebase).toBe(false);
-  });
-
-  it('toggling --autostash on flips the payload', async () => {
-    const onPull = vi.fn();
-    const { container } = render(PullModal, { ...baseProps, onPull });
+    await fireEvent.click(submit);
+    await fireEvent.click(findFlagBox(container, '--rebase'));
     await fireEvent.click(findFlagBox(container, '--autostash'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onPull.mock.calls[0][0].stash).toBe(true);
+    await fireEvent.click(submit);
+    expect(onPull.mock.calls.map(c => c[0])).toEqual([
+      { rebase: true, stash: false }, { rebase: false, stash: false }, { rebase: true, stash: true },
+    ]);
   });
 });
 

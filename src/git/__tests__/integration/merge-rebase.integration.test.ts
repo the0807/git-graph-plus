@@ -58,14 +58,18 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(cleared.type).toBeNull();
     });
 
-    it('squash merge commits with the message given', async () => {
+    it('squash merge makes one single-parent commit with the message given', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      const base = head(repo.path);
       runGit(repo.path, ['checkout', '-b', 'topic']);
       commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
+      commit(repo.path, 'topic 2', { 'c.txt': 'c\n' });
       runGit(repo.path, ['checkout', 'main']);
 
       await svc.merge('topic', { squash: true, message: 'Add b\n\nsquashed from topic' });
       expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('Add b\n\nsquashed from topic');
+      expect(runGit(repo.path, ['log', '-1', '--format=%P']).trim()).toBe(base);
+      expect(runGit(repo.path, ['show', '--name-only', '--format=', 'HEAD']).trim().split('\n')).toEqual(['b.txt', 'c.txt']);
     });
 
     it('squash merge of a branch already merged makes no commit and reports up-to-date', async () => {
@@ -141,23 +145,6 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
         expect(commits.map(c => c.subject).sort()).toEqual(['side 1', 'topic 1', 'topic 3', 'topic 4']);
         expect(total).toBe(4);
       });
-    });
-
-    it('squash merge collapses the branch into a single non-merge commit', async () => {
-      commit(repo.path, 'init', { 'a.txt': 'a\n' });
-      const mainBase = head(repo.path);
-      runGit(repo.path, ['checkout', '-b', 'topic']);
-      commit(repo.path, 'topic 1', { 'b.txt': 'b\n' });
-      commit(repo.path, 'topic 2', { 'c.txt': 'c\n' });
-      runGit(repo.path, ['checkout', 'main']);
-
-      await svc.merge('topic', { squash: true });
-      // squash → a fresh single-parent commit (no merge commit), parented on main.
-      const parents = runGit(repo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/).filter(Boolean);
-      expect(parents).toEqual([mainBase]);
-      // Both topic files landed.
-      const files = runGit(repo.path, ['show', '--name-only', '--format=', 'HEAD']).trim().split('\n');
-      expect(files).toEqual(expect.arrayContaining(['b.txt', 'c.txt']));
     });
   });
 

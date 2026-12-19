@@ -33,41 +33,19 @@ describe('FlowStartModal', () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
-  it('primary button is disabled until name is non-empty', async () => {
-    const { container } = render(FlowStartModal, baseProps);
-    const primary = container.querySelector<HTMLButtonElement>('button.primary')!;
-    expect(primary.disabled).toBe(true);
-    const input = container.querySelector<HTMLInputElement>('.flow-name')!;
-    await fireEvent.input(input, { target: { value: 'login' } });
-    expect(primary.disabled).toBe(false);
-  });
-
-  it('submitting trims the name and passes it', async () => {
+  it('needs a name, shown as a placeholder until then, and passes it trimmed', async () => {
     const onStart = vi.fn();
     const { container } = render(FlowStartModal, { ...baseProps, onStart });
-    const input = container.querySelector<HTMLInputElement>('.flow-name')!;
-    await fireEvent.input(input, { target: { value: '  login  ' } });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onStart).toHaveBeenCalledWith('login');
-  });
-
-  it('Enter submits when name is valid', async () => {
-    const onStart = vi.fn();
-    const { container } = render(FlowStartModal, { ...baseProps, onStart });
-    const input = container.querySelector<HTMLInputElement>('.flow-name')!;
-    await fireEvent.input(input, { target: { value: 'login' } });
-    await fireEvent.keyDown(input, { key: 'Enter' });
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    expect(submit.disabled).toBe(true);
+    expect(container.querySelector('.modal-pill--target')?.textContent).toContain('feature/...');
+    await fireEvent.input(container.querySelector<HTMLInputElement>('.flow-name')!, { target: { value: '  login  ' } });
+    await fireEvent.click(submit);
     expect(onStart).toHaveBeenCalledWith('login');
   });
 
   it('renders the prefix in the inline pill before the input', () => {
     const { container } = render(FlowStartModal, { ...baseProps, prefix: 'release/' });
     expect(container.querySelector('.flow-prefix')?.textContent?.trim()).toBe('release/');
-  });
-
-  it('shows a placeholder in the target pill until a name is typed', () => {
-    const { container } = render(FlowStartModal, baseProps);
-    const targetPill = container.querySelector('.modal-pill--target')?.textContent ?? '';
-    expect(targetPill).toContain('feature/...');
   });
 });

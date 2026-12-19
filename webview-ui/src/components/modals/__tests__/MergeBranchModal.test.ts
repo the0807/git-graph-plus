@@ -73,62 +73,27 @@ describe('MergeBranchModal', () => {
     expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: true, pushAfter: false, deleteSource: false });
   });
 
-  it('forwards pushAfter flag to onMerge', async () => {
+  it('passes pushAfter, and deleteSource with its warning where the source can be deleted', async () => {
     const onMerge = vi.fn();
-    const { container } = render(MergeBranchModal, {
-      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
-    });
-    await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: false, pushAfter: true, deleteSource: false });
-  });
+    const props = { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge };
+    const boxes = (c: HTMLElement) => c.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    const plain = render(MergeBranchModal, { props });
+    expect(boxes(plain.container)).toHaveLength(1);
+    plain.unmount();
 
-  it('hides the delete-source checkbox unless canDeleteSource is true', () => {
-    const { container } = render(MergeBranchModal, {
-      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
-    });
-    // Only the pushAfter checkbox is present by default.
-    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
-  });
-
-  it('forwards deleteSource flag when canDeleteSource is true', async () => {
-    const onMerge = vi.fn();
-    const { container } = render(MergeBranchModal, {
-      props: { source: 'feature/x', target: 'main', canDeleteSource: true, onClose: vi.fn(), onMerge },
-    });
-    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    expect(boxes).toHaveLength(2);
-    await fireEvent.click(boxes[1]!); // deleteSource is the second checkbox
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onMerge).toHaveBeenCalledWith({ noFf: false, squash: false, pushAfter: false, deleteSource: true });
-  });
-
-  it('shows a deletion warning only when deleteSource is checked', async () => {
-    const { container } = render(MergeBranchModal, {
-      props: { source: 'feature/x', target: 'main', canDeleteSource: true, onClose: vi.fn(), onMerge: vi.fn() },
-    });
-    const warnText = t('merge.deleteSourceWarning').replace(/<[^>]*>/g, '');
-    const hasWarn = () => Array.from(container.querySelectorAll('[role="alert"]')).some(el => el.textContent?.includes(warnText));
-    expect(hasWarn()).toBe(false);
-    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    await fireEvent.click(boxes[1]!); // deleteSource
-    await tick();
-    expect(hasWarn()).toBe(true);
-  });
-
-  it('warning banner appears for conflict prediction with hasConflict=true', async () => {
-    const { container } = render(MergeBranchModal, {
-      props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
-    });
-    const requestId = (globalThis.__postedMessages.find(m =>
-      (m.data as { type: string }).type === 'predictConflicts',
-    )!.data as { payload: { requestId: string } }).payload.requestId;
-
-    postFromHost('conflictPrediction', { hasConflict: true, files: ['a.ts'], requestId });
-    await tick();
-
-    expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
-    expect(container.querySelector('.modal-status .spinner')).toBeNull();
+    const { container } = render(MergeBranchModal, { props: { ...props, canDeleteSource: true } });
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    const warning = t('merge.deleteSourceWarning').replace(/<[^>]*>/g, '');
+    const [pushAfter, deleteSource] = boxes(container);
+    await fireEvent.click(pushAfter);
+    await fireEvent.click(submit);
+    await fireEvent.click(pushAfter);
+    expect(container.textContent).not.toContain(warning);
+    await fireEvent.click(deleteSource);
+    expect(container.textContent).toContain(warning);
+    await fireEvent.click(submit);
+    const merge = { noFf: false, squash: false };
+    expect(onMerge.mock.calls.map(c => c[0])).toEqual([{ ...merge, pushAfter: true, deleteSource: false }, { ...merge, pushAfter: false, deleteSource: true }]);
   });
 
   it('initializes pushAfter checkbox from defaultsStore', async () => {
@@ -140,7 +105,7 @@ describe('MergeBranchModal', () => {
     expect(pushAfterCheckbox.checked).toBe(true);
   });
 
-  it('hovering the conflict warning lists the predicted conflict files', async () => {
+  it('warns about predicted conflicts; hovering the warning lists the predicted conflict files', async () => {
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
     });
@@ -151,6 +116,8 @@ describe('MergeBranchModal', () => {
     postFromHost('conflictPrediction', { hasConflict: true, files: ['src/a.ts', 'src/b.ts'], requestId });
     await tick();
 
+    expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
+    expect(container.querySelector('.modal-status .spinner')).toBeNull();
     await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
     const items = container.querySelectorAll('.conflict-files-popover__item');
     expect(Array.from(items).map(i => i.textContent)).toEqual(['src/a.ts', 'src/b.ts']);

@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
+import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
 import { devNull, tmpdir } from 'os';
 import { delimiter, dirname, join } from 'path';
 import { setGitBinaryPath } from '../../git-binary';
@@ -50,7 +50,17 @@ function resolveGitOnPath(): string {
   return 'git';
 }
 
-const GIT = resolveGitOnPath();
+/**
+ * macOS's /usr/bin/git only looks up the developer tools' git and runs it,
+ * which costs ~9ms on every call: run that one directly.
+ */
+function skipAppleLauncher(git: string): string {
+  if (git !== '/usr/bin/git' || process.platform !== 'darwin') return git;
+  const real = join(execFileSync(git, ['--exec-path'], { encoding: 'utf-8' }).trim(), 'git');
+  return existsSync(real) ? real : git;
+}
+
+const GIT = skipAppleLauncher(resolveGitOnPath());
 // GitService spawns getGitBinaryPath(); point it at the same resolved binary.
 setGitBinaryPath(GIT);
 
@@ -66,17 +76,27 @@ export function runGit(cwd: string, args: string[], input?: string): string {
   });
 }
 
+const REPO_CONFIG = `[commit]
+	gpgsign = false
+[tag]
+	gpgsign = false
+[user]
+	name = Test User
+	email = test@example.com
+`;
+
+/** Make `path` (created when missing) a repo on `main`, with an identity and without signing. */
+export function initRepo(path: string): void {
+  mkdirSync(path, { recursive: true });
+  runGit(path, ['init', '--initial-branch=main']);
+  // Written at once: a `git config` per key is four more processes per test.
+  appendFileSync(join(path, '.git', 'config'), REPO_CONFIG);
+}
+
 export function createTempRepo(opts: { bare?: boolean } = {}): TempRepo {
   const path = mkdtempSync(join(tmpdir(), 'ggp-it-'));
-  if (opts.bare) {
-    runGit(path, ['init', '--bare', '--initial-branch=main']);
-  } else {
-    runGit(path, ['init', '--initial-branch=main']);
-    runGit(path, ['config', 'commit.gpgsign', 'false']);
-    runGit(path, ['config', 'tag.gpgsign', 'false']);
-    runGit(path, ['config', 'user.name', 'Test User']);
-    runGit(path, ['config', 'user.email', 'test@example.com']);
-  }
+  if (opts.bare) runGit(path, ['init', '--bare', '--initial-branch=main']);
+  else initRepo(path);
   return {
     path,
     cleanup() {

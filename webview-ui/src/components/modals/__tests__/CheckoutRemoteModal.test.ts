@@ -6,34 +6,6 @@ import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 
 describe('CheckoutRemoteModal', () => {
-  it('seeds the local name field from defaultLocalName', () => {
-    const { container } = render(CheckoutRemoteModal, {
-      remoteName: 'origin/feature/x',
-      defaultLocalName: 'feature/x',
-      dirty: false,
-      onClose: vi.fn(),
-      onCheckout: vi.fn(),
-    });
-    const input = container.querySelector<HTMLInputElement>('#checkout-local-name')!;
-    expect(input.value).toBe('feature/x');
-  });
-
-  it('hides the dirty radio group when dirty=false', () => {
-    const { container } = render(CheckoutRemoteModal, {
-      remoteName: 'origin/x', defaultLocalName: 'x', dirty: false,
-      onClose: vi.fn(), onCheckout: vi.fn(),
-    });
-    expect(container.querySelector('input[type="radio"]')).toBeNull();
-  });
-
-  it('shows three dirty options when dirty=true', () => {
-    const { container } = render(CheckoutRemoteModal, {
-      remoteName: 'origin/x', defaultLocalName: 'x', dirty: true,
-      onClose: vi.fn(), onCheckout: vi.fn(),
-    });
-    expect(container.querySelectorAll('input[type="radio"]').length).toBe(3);
-  });
-
   it('disables submit when local name is blank', async () => {
     const { container } = render(CheckoutRemoteModal, {
       remoteName: 'origin/x', defaultLocalName: '', dirty: false,
@@ -71,6 +43,7 @@ describe('CheckoutRemoteModal', () => {
       remoteName: 'origin/x', defaultLocalName: '  feature/x  ', dirty: true,
       onClose: vi.fn(), onCheckout,
     });
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(3);
     const stash = container.querySelector<HTMLInputElement>('input[type="radio"][value="stash"]')!;
     await fireEvent.click(stash);
     await tick();

@@ -62,30 +62,16 @@ async function openChangesTab(container: HTMLElement): Promise<HTMLButtonElement
 }
 
 describe('CommitDetails — request flow', () => {
-  it('posts getCommitDiff and getLfsFiles when a real commit is mounted', async () => {
+  it('asks for the diff, the LFS files and the signature of the commit', async () => {
     render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await waitFor(() => {
-      const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
-      expect(types).toContain('getCommitDiff');
-      expect(types).toContain('getLfsFiles');
-    });
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'getCommitDiff'
-    );
-    expect((req!.data as { payload: { hash: string } }).payload.hash).toBe('h1');
-  });
-
-  it('posts getCommitSignature when a real commit is mounted', async () => {
-    render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    await waitFor(() => {
-      const req = globalThis.__postedMessages.find(
-        (m) => (m.data as { type?: string }).type === 'getCommitSignature'
-      );
-      expect(req).toBeTruthy();
-      expect((req!.data as { payload: { hash: string } }).payload.hash).toBe('h1');
+      const posted = globalThis.__postedMessages.map(m => m.data as { type?: string; payload?: { hash?: string } });
+      expect(posted.map(m => m.type)).toContain('getLfsFiles');
+      for (const type of ['getCommitDiff', 'getCommitSignature']) {
+        expect(posted.find(m => m.type === type)?.payload?.hash, type).toBe('h1');
+      }
     });
   });
-
 });
 
 describe('CommitDetails — signature', () => {
@@ -165,23 +151,19 @@ describe('CommitDetails — commit info rendering', () => {
     expect(container.querySelector('.person-date')?.textContent).toMatch(/\(3 days ago\)$/);
   });
 
-  it('omits the committer column when committer matches author', async () => {
-    const { container } = render(CommitDetails, { commit: commit() });
-    await openCommitTab(container);
-    const labels = Array.from(container.querySelectorAll('.info-label')).map(el => el.textContent?.trim());
-    expect(labels).toContain('Author');
-    expect(labels).not.toContain('Committer');
-  });
+  it('shows the committer column only when the committer is not the author', async () => {
+    const labels = (container: HTMLElement) => Array.from(container.querySelectorAll('.info-label')).map(el => el.textContent?.trim());
+    const same = render(CommitDetails, { commit: commit() });
+    await openCommitTab(same.container);
+    expect(labels(same.container)).toContain('Author');
+    expect(labels(same.container)).not.toContain('Committer');
+    same.unmount();
 
-  it('shows the committer column when committer differs from author', async () => {
     const { container } = render(CommitDetails, {
-      commit: commit({
-        committer: { name: 'Bob', email: 'b@x.com', date: '2024-01-15T11:00:00Z' },
-      }),
+      commit: commit({ committer: { name: 'Bob', email: 'b@x.com', date: '2024-01-15T11:00:00Z' } }),
     });
     await openCommitTab(container);
-    const labels = Array.from(container.querySelectorAll('.info-label')).map(el => el.textContent?.trim());
-    expect(labels).toContain('Committer');
+    expect(labels(container)).toContain('Committer');
   });
 });
 
@@ -190,13 +172,16 @@ describe('CommitDetails — message view', () => {
   const toggle = (container: HTMLElement, label: RegExp) =>
     Array.from(container.querySelectorAll<HTMLButtonElement>('.message-view-toggle button')).find(b => label.test(b.textContent ?? ''))!;
 
-  it('renders Markdown by default and plain text on request', async () => {
+  it('renders Markdown by default, and plain text or Markdown again on request', async () => {
     const { container } = render(CommitDetails, { commit: markdownCommit() });
     await openCommitTab(container);
-    expect(container.querySelector('.message-markdown')).not.toBeNull();
+    expect(container.querySelector('.message-markdown strong')?.textContent).toBe('bold');
     await fireEvent.click(toggle(container, /plain/i));
     expect(container.querySelector('.message-markdown')).toBeNull();
     expect(container.querySelector('.message-subject')?.textContent).toBe('docs: notes');
+    expect(container.querySelector('.message-section')?.textContent).toContain('**bold**');
+    await fireEvent.click(toggle(container, /markdown/i));
+    expect(container.querySelector('.message-markdown')).not.toBeNull();
   });
 
   it('keeps the plain choice across a tab switch, but not for another commit', async () => {
@@ -241,11 +226,6 @@ describe('CommitDetails — tabs', () => {
   const activeTabText = (container: HTMLElement) =>
     (container.querySelector('.top-tab.active')?.textContent ?? '').toLowerCase();
 
-  it('opens on the Commit tab by default', () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    expect(activeTabText(container)).toContain('commit');
-  });
-
   it('opens on the Changes tab when commitDetails.defaultTab is "changes" (#72)', () => {
     uiStore.commitDetailsDefaultTab = 'changes';
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
@@ -277,21 +257,6 @@ describe('CommitDetails — tabs', () => {
     expect(activeTabText(container)).toContain('changes');
     expect(uiStore.detailsTabRequest).toBeNull();
   });
-
-  it('clicking Changes tab activates it', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    await openCommitTab(container);
-    const changesTab = await openChangesTab(container);
-    expect(changesTab.classList.contains('active')).toBe(true);
-  });
-
-  it('clicking back to the Commit tab re-activates it', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    await openChangesTab(container);
-    const commitTab = await openCommitTab(container);
-    expect(commitTab.classList.contains('active')).toBe(true);
-  });
-
 });
 
 describe('CommitDetails — header actions', () => {
@@ -313,11 +278,6 @@ describe('CommitDetails — header actions', () => {
 });
 
 describe('CommitDetails — empty / compare', () => {
-  it('renders without a commit prop (compare mode)', () => {
-    const { container } = render(CommitDetails);
-    expect(container.querySelector('.commit-details')).not.toBeNull();
-  });
-
   it('clears the previous comparison files when the compare target changes', async () => {
     uiStore.comparing = true;
     uiStore.compareRef1 = 'aaaa';
@@ -360,41 +320,22 @@ describe('CommitDetails — empty / compare', () => {
 });
 
 describe('CommitDetails — SHA copy buttons', () => {
-  it('full SHA copy button posts copyToClipboard with the full hash', async () => {
+  it('copy the full and the short hash', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1' }) });
     await openCommitTab(container);
     await waitUntil(() => container.querySelector('.copy-btns'));
-    const btns = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
+    const [full, short] = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
     globalThis.__postedMessages = [];
-    await fireEvent.click(btns[0]); // full SHA
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'copyToClipboard'
-    );
-    expect((req!.data as { payload: { text: string } }).payload.text).toBe('abcdef1234567890');
-  });
-
-  it('short SHA copy button posts copyToClipboard with the abbreviated hash', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1' }) });
-    await openCommitTab(container);
-    await waitUntil(() => container.querySelector('.copy-btns'));
-    const btns = container.querySelectorAll<HTMLButtonElement>('.copy-btn');
-    globalThis.__postedMessages = [];
-    await fireEvent.click(btns[1]); // short SHA
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'copyToClipboard'
-    );
-    expect((req!.data as { payload: { text: string } }).payload.text).toBe('abcdef1');
+    await fireEvent.click(full);
+    await fireEvent.click(short);
+    expect(globalThis.__postedMessages.map(m => m.data)).toMatchObject([
+      { type: 'copyToClipboard', payload: { text: 'abcdef1234567890' } },
+      { type: 'copyToClipboard', payload: { text: 'abcdef1' } },
+    ]);
   });
 });
 
 describe('CommitDetails — parent links', () => {
-  it('renders one parent-link button per parent', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ parents: ['p1', 'p2'] }) });
-    await openCommitTab(container);
-    await waitUntil(() => container.querySelectorAll('.parent-link').length === 2);
-    expect(container.querySelectorAll('.parent-link').length).toBe(2);
-  });
-
   it('clicking a loaded parent selects it and scrolls the graph to it', async () => {
     commitStore.setData({ commits: [commit({ hash: 'parentHash1' })] });
     const { container } = render(CommitDetails, { commit: commit({ parents: ['parentHash1', 'parentHash2'] }) });
@@ -415,6 +356,7 @@ describe('CommitDetails — parent links', () => {
     await waitUntil(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.parent-link')[1]);
+    expect(container.querySelectorAll('.parent-link')).toHaveLength(2);
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'revealCommitInGraph', payload: { hash: 'parentHash2' } });
   });
 
@@ -559,7 +501,6 @@ describe('CommitDetails — combined layout (#135)', () => {
     expect(second.classList.contains('selected')).toBe(true);
     expect(openDiffs()).toEqual([]);
   });
-
 });
 
 describe('CommitDetails — file tree & diff', () => {
@@ -1105,243 +1046,77 @@ describe('CommitDetails — keyboard file navigation', () => {
 });
 
 describe('CommitDetails — file context menu actions', () => {
-  async function openMenu(container: HTMLElement) {
-    await openChangesTab(container);
-    await waitUntil(() => container.querySelector('.file-item'));
-    await fireEvent.contextMenu(container.querySelector('.file-item')!);
-    await waitFor(() => {
-      expect(document.body.textContent ?? '').toMatch(/open/i);
+  /** Open the context menu of the first file, or folder, and click the item named `label`. */
+  async function choose(container: HTMLElement, label: string, on: '.file-item' | '.dir-item' = '.file-item') {
+    await waitUntil(() => container.querySelector(on));
+    await fireEvent.contextMenu(container.querySelector(on)!, { clientX: 10, clientY: 10 });
+    const items = await waitFor(() => {
+      const found = Array.from(document.querySelectorAll<HTMLButtonElement>('.context-menu button'));
+      expect(found.length).toBeGreaterThan(0);
+      return found;
     });
+    const item = items.find(b => b.textContent?.trim() === label);
+    if (!item) throw new Error(`no "${label}" in: ${items.map(b => b.textContent?.trim()).join(' | ')}`);
+    globalThis.__postedMessages = [];
+    await fireEvent.click(item);
+    return globalThis.__postedMessages.map(m => m.data);
   }
 
-  it('"Open file" action posts openFile with the file path', async () => {
+  it('each file action sends its request for that file of the commit', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const openItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /^open\s*file/i.test(b.textContent?.trim() ?? '') || /^open$/i.test(b.textContent?.trim() ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(openItem);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'openFile'
-    );
-    expect((req!.data as { payload: { file: string; ref?: string } }).payload).toEqual({ file: 'src/a.ts', ref: 'h1' });
+    await openChangesTab(container);
+    const actions: [string, string, object][] = [
+      ['Open File', 'openFile', { file: 'src/a.ts', ref: 'h1' }],
+      ['Open Changes', 'openDiff', { file: 'src/a.ts', commitHash: 'h1' }],
+      ['Open with External Diff Tool', 'openExternalDiff', { file: 'src/a.ts', hash: 'h1' }],
+      ['Reveal in File Explorer', 'revealInExplorer', { file: 'src/a.ts' }],
+      ['Copy Path', 'copyFilePath', { file: 'src/a.ts' }],
+      ['Copy Relative Path', 'copyToClipboard', { text: 'src/a.ts' }],
+      ['Create Patch', 'saveCommitPatch', { hash: 'h1', paths: ['src/a.ts'] }],
+      ['Reverse File', 'reverseCommitChanges', { commit: 'h1', file: 'src/a.ts' }],
+    ];
+    for (const [label, type, payload] of actions) {
+      expect(await choose(container, label), label).toContainEqual({ type, payload: expect.objectContaining(payload) });
+    }
   });
 
-  it('"Open changes" posts openDiff for the commit', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    await openMenu(container);
-    // Limit search to the ContextMenu (rendered as .context-menu or similar)
-    // by checking the menu region only — the top "Changes" tab also matches.
-    const menuItems = Array.from(document.querySelectorAll<HTMLButtonElement>('.context-menu button, .menu-item, [role="menuitem"]'));
-    const item = menuItems.find(b => /chang/i.test(b.textContent ?? ''))
-      ?? Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
-        .filter(b => !b.classList.contains('top-tab'))
-        .find(b => /chang/i.test(b.textContent ?? ''))!;
-    expect(item).not.toBeUndefined();
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item!);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'openDiff'
-    );
-    expect(req).toBeDefined();
-    expect((req!.data as { payload: { file: string; commitHash: string } }).payload).toMatchObject({
-      file: 'a.ts',
-      commitHash: 'h1',
-    });
-  });
-
-  it('"Open with external diff tool" posts openExternalDiff with hash and file', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'assets/logo.bin', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('.context-menu button, .menu-item, [role="menuitem"]'))
-      .find(b => /external diff/i.test(b.textContent ?? ''))!;
-    expect(item).not.toBeUndefined();
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'openExternalDiff'
-    );
-    expect(req).toBeDefined();
-    expect((req!.data as { payload: unknown }).payload).toMatchObject({
-      hash: 'h1',
-      file: 'assets/logo.bin',
-    });
-  });
-
-  it('LFS unlocked file shows Lock action and posts lfsLock', async () => {
+  it('an LFS file offers to lock it, or to unlock it with or without force once locked', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'a.bin', status: 'M' }]);
-    postFromHost('lfsData', { files: [{ oid: 'o', path: 'a.bin' }], locks: [] });
-    await openMenu(container);
-    const lockItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /lock/i.test(b.textContent ?? '') && !/unlock/i.test(b.textContent ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(lockItem);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'lfsLock'
-    )).toBe(true);
-  });
-
-  it('LFS locked file shows Unlock + Force Unlock actions', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'a.bin', status: 'M' }]);
-    postFromHost('lfsData', {
-        files: [{ oid: 'o', path: 'a.bin' }],
-        locks: [{ path: 'a.bin', owner: 'alice', id: 'L1' }],
-      });
-    await openMenu(container);
-    const unlockItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /^unlock$/i.test(b.textContent?.trim() ?? '') || /^lfs.*unlock$/i.test(b.textContent?.trim() ?? '')
-        || (/unlock/i.test(b.textContent ?? '') && !/force/i.test(b.textContent ?? '')))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(unlockItem);
-    const req = globalThis.__postedMessages.find(
-      (m) => (m.data as { type?: string }).type === 'lfsUnlock'
-    );
-    expect(req).toBeDefined();
-    expect((req!.data as { payload: { file: string; force?: boolean } }).payload.force).toBeFalsy();
-  });
-
-  it('LFS "Force Unlock" posts lfsUnlock with force:true', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'a.bin', status: 'M' }]);
-    deliverLfs([{ oid: 'o', path: 'a.bin' }], [{ path: 'a.bin', owner: 'alice', id: 'L1' }]);
-    await openMenu(container);
-    const forceItem = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /force/i.test(b.textContent ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(forceItem);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'lfsUnlock');
-    expect((req!.data as { payload: { force?: boolean } }).payload.force).toBe(true);
-  });
-
-  it('"Reveal in File Explorer" posts revealInExplorer with the file path', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /reveal/i.test(b.textContent ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'revealInExplorer');
-    expect((req!.data as { payload: { file: string } }).payload.file).toBe('src/a.ts');
-  });
-
-  it('"Copy Path" posts copyFilePath with the file path', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /^copy path$/i.test(b.textContent?.trim() ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'copyFilePath');
-    expect((req!.data as { payload: { file: string } }).payload.file).toBe('src/a.ts');
-  });
-
-  it('"Copy Relative Path" posts copyToClipboard with the file path', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /relative path/i.test(b.textContent ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'copyToClipboard');
-    expect((req!.data as { payload: { text: string } }).payload.text).toBe('src/a.ts');
-  });
-
-  it('"Create Patch" posts saveCommitPatch for the file', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /^create patch$/i.test(b.textContent?.trim() ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'saveCommitPatch');
-    expect((req!.data as { payload: { hash: string; paths: string[] } }).payload).toMatchObject({
-      hash: 'h1',
-      paths: ['src/a.ts'],
-    });
-  });
-
-  it('"Reverse File" posts reverseCommitChanges for the file', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /reverse file/i.test(b.textContent ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'reverseCommitChanges');
-    expect((req!.data as { payload: { commit: string; file: string } }).payload).toMatchObject({
-      commit: 'h1',
-      file: 'src/a.ts',
-    });
+    const files = [{ oid: 'o', path: 'a.bin' }];
+    deliverLfs(files, []);
+    await openChangesTab(container);
+    expect(await choose(container, 'LFS Lock')).toContainEqual({ type: 'lfsLock', payload: { file: 'a.bin' } });
+    deliverLfs(files, [{ path: 'a.bin', owner: 'alice', id: 'L1' }]);
+    await settle();
+    expect(await choose(container, 'LFS Unlock')).toEqual([{ type: 'lfsUnlock', payload: expect.not.objectContaining({ force: true }) }]);
+    expect(await choose(container, 'LFS Force Unlock')).toEqual([{ type: 'lfsUnlock', payload: expect.objectContaining({ file: 'a.bin', force: true }) }]);
   });
 
   it('folder "Create Patch from folder" posts saveCommitPatch for the folder', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/main/java/App.java', status: 'M' }]);
     await openChangesTab(container);
-    await waitUntil(() => container.querySelector('.dir-item'));
-    await fireEvent.contextMenu(container.querySelector('.dir-item')!, { clientX: 10, clientY: 10 });
-    await waitUntil(() => container.querySelector('.context-menu'));
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /create patch from folder/i.test(b.textContent ?? ''))!;
-    globalThis.__postedMessages = [];
-    await fireEvent.click(item);
-    const req = globalThis.__postedMessages.find((m) => (m.data as { type?: string }).type === 'saveCommitPatch');
-    expect((req!.data as { payload: { hash: string; paths: string[] } }).payload).toMatchObject({
-      hash: 'h1',
-      paths: ['src/main/java'],
-    });
+    expect(await choose(container, 'Create Patch from folder', '.dir-item'))
+      .toContainEqual({ type: 'saveCommitPatch', payload: expect.objectContaining({ hash: 'h1', paths: ['src/main/java'] }) });
   });
 
-  // ── Stash commit menus ── stash refs offer "restore" instead of reverse.
-  const stashCommit = () => commit({ hash: 's1', refs: [{ type: 'stash', name: 'stash@{0}' }] });
-
-  it('stash file "Restore file from stash" opens the stash-restore modal', async () => {
+  it('a file or folder of a stash can be restored from it, instead of reversed', async () => {
     const spy = vi.spyOn(modalStore, 'openStashRestore');
-    const { container } = render(CommitDetails, { commit: stashCommit() });
-    deliverCommitDiff('s1', [{ path: 'src/a.ts', status: 'M' }]);
-    await openMenu(container);
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /restore file from stash/i.test(b.textContent ?? ''))!;
-    await fireEvent.click(item);
-    expect(spy).toHaveBeenCalledWith(0, expect.any(String), ['src/a.ts']);
-    spy.mockRestore();
-  });
-
-  it('stash folder "Restore folder from stash" opens the stash-restore modal', async () => {
-    const spy = vi.spyOn(modalStore, 'openStashRestore');
-    const { container } = render(CommitDetails, { commit: stashCommit() });
+    const { container } = render(CommitDetails, { commit: commit({ hash: 's1', refs: [{ type: 'stash', name: 'stash@{0}' }] }) });
     deliverCommitDiff('s1', [{ path: 'src/a.ts', status: 'M' }]);
     await openChangesTab(container);
-    await waitUntil(() => container.querySelector('.dir-item'));
-    await fireEvent.contextMenu(container.querySelector('.dir-item')!, { clientX: 10, clientY: 10 });
-    await waitUntil(() => container.querySelector('.context-menu'));
-    const item = Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]'))
-      .find(b => /restore folder from stash/i.test(b.textContent ?? ''))!;
-    await fireEvent.click(item);
-    expect(spy).toHaveBeenCalledWith(0, expect.any(String), ['src']);
+    await choose(container, 'Restore file from stash');
+    expect(spy).toHaveBeenLastCalledWith(0, expect.any(String), ['src/a.ts']);
+    expect(document.body.textContent).not.toContain('Reverse File');
+    await choose(container, 'Restore folder from stash', '.dir-item');
+    expect(spy).toHaveBeenLastCalledWith(0, expect.any(String), ['src']);
     spy.mockRestore();
   });
 });
 
 describe('CommitDetails — markdown toggle', () => {
-
-  it('renders markdown by default when the message has markdown (bold subject becomes <strong>)', async () => {
-    const { container } = render(CommitDetails, {
-      commit: commit({ subject: '**bold** subject', body: '- one\n- two', parents: [] }),
-    });
-    await openCommitTab(container);
-    expect(container.querySelector('.message-section strong')?.textContent).toBe('bold');
-  });
 
   it('renders inline code with markup characters without exposing HTML entities', () => {
     const snippet = '<if test="onlyHasVideo==true">';
@@ -1360,26 +1135,6 @@ describe('CommitDetails — markdown toggle', () => {
 
     expect(container.querySelector('.message-section .md-li')?.textContent?.trim())
       .toBe('getEnumByCode("250")');
-  });
-
-  it('switches to plain text when the Plain toggle is clicked', async () => {
-    const { container, getByText } = render(CommitDetails, {
-      commit: commit({ subject: '**bold** subject', body: '- one\n- two', parents: [] }),
-    });
-    await openCommitTab(container);
-    await fireEvent.click(getByText('Plain Text'));
-    expect(container.querySelector('.message-section strong')).toBeNull();
-    expect(container.querySelector('.message-section')?.textContent).toContain('**bold**');
-  });
-
-  it('switches back to markdown when the Markdown toggle is clicked', async () => {
-    const { container, getByText } = render(CommitDetails, {
-      commit: commit({ subject: '**bold** subject', body: '- one\n- two', parents: [] }),
-    });
-    await openCommitTab(container);
-    await fireEvent.click(getByText('Plain Text'));
-    await fireEvent.click(getByText('Markdown'));
-    expect(container.querySelector('.message-section strong')?.textContent).toBe('bold');
   });
 
   it('hides the toggle and shows plain text when the message has no markdown', async () => {
@@ -1629,7 +1384,6 @@ describe('CommitDetails — file icons', () => {
     await waitFor(() => expect(container.querySelector('.file-item .codicon-file')).not.toBeNull());
     expect(container.querySelector('img.file-icon')).toBeNull();
   });
-
 });
 
 describe('CommitDetails — tree indentation and guides', () => {

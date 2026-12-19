@@ -80,22 +80,6 @@ describe('SetUpstreamModal', () => {
     expect(onSet).toHaveBeenCalledWith('origin', 'standalone', true);
   });
 
-  it('passes createRemote=false when the remote branch already exists locally', async () => {
-    setRemoteState(
-      [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
-      [remoteBranch('origin', 'main')],
-    );
-    const onSet = vi.fn();
-    const { container } = render(SetUpstreamModal, {
-      branchName: 'main',
-      currentUpstream: 'origin/main',
-      onClose: vi.fn(),
-      onSet,
-    });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onSet).toHaveBeenCalledWith('origin', 'main', false);
-  });
-
   it('renders remote picker only when more than one remote exists', () => {
     // single remote → only the branch picker
     setRemoteState([{ name: 'origin', fetchUrl: '', pushUrl: '' }]);

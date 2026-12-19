@@ -19,13 +19,6 @@ function findFlag(container: HTMLElement, flag: string): HTMLInputElement {
 }
 
 describe('StashSaveModal', () => {
-  it('defaults: empty message, includeUntracked=true, keepIndex=false', async () => {
-    const onSave = vi.fn();
-    const { container } = render(StashSaveModal, { ...baseProps, onSave });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onSave).toHaveBeenCalledWith('', true, false);
-  });
-
   it('Enter in the input submits the form', async () => {
     const onSave = vi.fn();
     const { container } = render(StashSaveModal, { ...baseProps, onSave });
@@ -46,20 +39,17 @@ describe('StashSaveModal', () => {
     expect(onSave.mock.calls.map(c => c[0])).toEqual(['', 'wip']);
   });
 
-  it('toggling --include-untracked flips that flag', async () => {
+  it('includes untracked files and does not keep the index by default, and passes either flag toggled', async () => {
     const onSave = vi.fn();
     const { container } = render(StashSaveModal, { ...baseProps, onSave });
+    const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
+    await fireEvent.click(submit);
     await fireEvent.click(findFlag(container, '--include-untracked'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onSave).toHaveBeenCalledWith('', false, false);
-  });
-
-  it('toggling --keep-index flips that flag', async () => {
-    const onSave = vi.fn();
-    const { container } = render(StashSaveModal, { ...baseProps, onSave });
+    await fireEvent.click(submit);
+    await fireEvent.click(findFlag(container, '--include-untracked'));
     await fireEvent.click(findFlag(container, '--keep-index'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onSave).toHaveBeenCalledWith('', true, true);
+    await fireEvent.click(submit);
+    expect(onSave.mock.calls).toEqual([['', true, false], ['', false, false], ['', true, true]]);
   });
 
   it('initializes includeUntracked and keepIndex from defaultsStore', () => {

@@ -13,13 +13,6 @@ describe('DeleteTagModal', () => {
     expect(container.querySelector('.modal-desc')?.innerHTML).not.toContain('v1.0');
   });
 
-  it('passes deleteRemote=false by default', async () => {
-    const onDelete = vi.fn();
-    const { container } = render(DeleteTagModal, { ...baseProps, onDelete });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onDelete).toHaveBeenCalledWith(false);
-  });
-
   it('shows the remote checkbox only when hasRemote=true', () => {
     const noRemote = render(DeleteTagModal, baseProps);
     expect(noRemote.container.querySelector('.modal-checkbox')).toBeNull();
@@ -29,19 +22,17 @@ describe('DeleteTagModal', () => {
     expect(hasRemote.container.querySelector('.modal-checkbox')).not.toBeNull();
   });
 
-  it('checking the remote box propagates deleteRemote=true', async () => {
+  it('deletes the remote tag only when its box is checked, which shows a warning', async () => {
     const onDelete = vi.fn();
     const { container } = render(DeleteTagModal, { ...baseProps, hasRemote: true, onDelete });
+    const warning = t('deleteTag.deleteRemoteWarning').replace(/<[^>]*>/g, '');
+    const submit = container.querySelector<HTMLButtonElement>('button.danger-btn')!;
+    expect(container.textContent).not.toContain(warning);
+    await fireEvent.click(submit);
     await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
-    expect(onDelete).toHaveBeenCalledWith(true);
-  });
-
-  it('shows no destructive-default banner when defaults are false', () => {
-    const { container } = render(DeleteTagModal, { ...baseProps, hasRemote: true });
-    const bannerText = t('deleteTag.deleteRemoteWarning').replace(/<[^>]*>/g, '');
-    const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-    expect(alerts.every(el => !el.textContent?.includes(bannerText))).toBe(true);
+    expect(container.textContent).toContain(warning);
+    await fireEvent.click(submit);
+    expect(onDelete.mock.calls).toEqual([[false], [true]]);
   });
 
   it('initializes deleteRemote from store, checkbox checked and banner shown when deleteRemote default is true', () => {

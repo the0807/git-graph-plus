@@ -24,6 +24,15 @@ function isInstalled(subcommand: string): boolean {
 const hasLfs = isInstalled('lfs');
 const hasFlow = isInstalled('flow');
 
+const FLOW_CONFIG = {
+  productionBranch: 'main',
+  developBranch: 'develop',
+  featurePrefix: 'feature/',
+  releasePrefix: 'release/',
+  hotfixPrefix: 'hotfix/',
+  versionTagPrefix: 'v',
+};
+
 describe('GitService integration — submodule', () => {
   let parent: TempRepo;
   let library: TempRepo;
@@ -116,13 +125,10 @@ describe('GitService integration — LFS in a non-LFS repo', () => {
   });
   afterEach(() => repo.cleanup());
 
-  it('lfsLsFiles returns [] (no .gitattributes / no LFS)', async () => {
+  it('lists no LFS files and no locks', async () => {
     // If git-lfs is installed, this exits 0 with empty output; if not, the
     // catch fallback returns []. Either way: [].
     expect(await svc.lfsLsFiles()).toEqual([]);
-  });
-
-  it('lfsLocks returns [] without a server / without LFS', async () => {
     expect(await svc.lfsLocks()).toEqual([]);
   });
 });
@@ -144,16 +150,11 @@ describe.skipIf(!hasLfs)('GitService integration — Git LFS', () => {
   });
   afterEach(() => repo.cleanup());
 
-  it('lfsLsFiles returns tracked LFS files with oid', async () => {
+  it('lists the tracked LFS files with their oid, and no locks without a server', async () => {
     const files = await svc.lfsLsFiles();
     const bin = files.find(f => f.path === 'data.bin');
     expect(bin).toBeDefined();
     expect(bin?.oid).toMatch(/^[0-9a-f]+$/);
-  });
-
-  it('lfsLocks returns [] when no locks set (server-less mode)', async () => {
-    // Without a remote LFS server, `lfs locks` returns empty / errors out;
-    // either way our wrapper resolves to [].
     expect(await svc.lfsLocks()).toEqual([]);
   });
 });
@@ -171,29 +172,10 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
   });
   afterEach(() => repo.cleanup());
 
-  it('flowStatus: installed, but not initialized on a fresh repo', async () => {
+  it('flowInit sets the branches and prefixes flowStatus then reports', async () => {
     expect(await svc.flowStatus()).toEqual({ installed: true, initialized: false, config: null });
-  });
-
-  it('flowInit configures branches + prefixes + tag prefix', async () => {
-    await svc.flowInit({
-      productionBranch: 'main',
-      developBranch: 'develop',
-      featurePrefix: 'feature/',
-      releasePrefix: 'release/',
-      hotfixPrefix: 'hotfix/',
-      versionTagPrefix: 'v',
-    });
-    const status = await svc.flowStatus();
-    expect(status.initialized).toBe(true);
-    expect(status.config).toEqual({
-      productionBranch: 'main',
-      developBranch: 'develop',
-      featurePrefix: 'feature/',
-      releasePrefix: 'release/',
-      hotfixPrefix: 'hotfix/',
-      versionTagPrefix: 'v',
-    });
+    await svc.flowInit(FLOW_CONFIG);
+    expect(await svc.flowStatus()).toEqual({ installed: true, initialized: true, config: FLOW_CONFIG });
   });
 
   it('flowInit fails clearly when production branch is missing', async () => {
@@ -201,48 +183,20 @@ describe.skipIf(!hasFlow)('GitService integration — Git Flow', () => {
     try {
       const emptySvc = new GitService(empty.path);
       // No commits yet → `main` doesn't exist.
-      await expect(emptySvc.flowInit({
-        productionBranch: 'main',
-        developBranch: 'develop',
-        featurePrefix: 'feature/',
-        releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/',
-        versionTagPrefix: 'v',
-      })).rejects.toThrow(/does not exist/);
+      await expect(emptySvc.flowInit(FLOW_CONFIG)).rejects.toThrow(/does not exist/);
     } finally {
       empty.cleanup();
     }
   });
 
-  it('flowStart feature creates a feature branch with the configured prefix', async () => {
-    await svc.flowInit({
-      productionBranch: 'main',
-      developBranch: 'develop',
-      featurePrefix: 'feature/',
-      releasePrefix: 'release/',
-      hotfixPrefix: 'hotfix/',
-      versionTagPrefix: 'v',
-    });
-    await svc.flowStart('feature', 'login');
-
-    const branches = await svc.getFlowBranches();
-    expect(branches.features).toContain('feature/login');
-  });
-
   describe('flow lifecycle (after init)', () => {
     beforeEach(async () => {
-      await svc.flowInit({
-        productionBranch: 'main',
-        developBranch: 'develop',
-        featurePrefix: 'feature/',
-        releasePrefix: 'release/',
-        hotfixPrefix: 'hotfix/',
-        versionTagPrefix: 'v',
-      });
+      await svc.flowInit(FLOW_CONFIG);
     });
 
-    it('flowFinish feature merges the feature into develop and deletes the branch', async () => {
+    it('flowStart feature adds the prefix; flowFinish feature merges the feature into develop and deletes the branch', async () => {
       await svc.flowStart('feature', 'login');
+      expect((await svc.getFlowBranches()).features).toContain('feature/login');
       // Make at least one commit so the merge has content (git-flow tolerates
       // empty merges, but a real commit exercises the merge path properly).
       commit(repo.path, 'feature work', { 'login.ts': 'x\n' });
