@@ -46,6 +46,15 @@ describe('StatsView', () => {
     expect(text).toContain('Bob');
   });
 
+  it('shows a tiny share as <1%, not 0%', async () => {
+    const { container } = render(StatsView);
+    await deliverStats([
+      { author: 'Alice', email: 'a@x.com', count: 1159 },
+      { author: 'Bob', email: 'b@x.com', count: 1 },
+    ]);
+    expect([...container.querySelectorAll('.author-percent')].map(e => e.textContent)).toEqual(['>99%', '<1%']);
+  });
+
   it('asks for the avatars of the top 50 contributors only', async () => {
     const { container } = render(StatsView);
     const authors = Array.from({ length: 80 }, (_, i) => ({ author: `A${i}`, email: `top-n-${i}@x.com`, count: 100 - i }));

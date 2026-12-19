@@ -3,6 +3,7 @@
   import type { ExtensionMessage } from '../../lib/vscode-api';
   import { onMount } from 'svelte';
   import { displayName } from '../../lib/utils/github-login';
+  import { formatShare } from '../../lib/utils/share';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { t, i18n } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
@@ -145,7 +146,7 @@
                 </div>
               </div>
               <span class="author-count">{fmtCount(author.count)}</span>
-              <span class="author-percent">{((author.count / totalCommits) * 100).toFixed(0)}%</span>
+              <span class="author-percent">{formatShare(author.count, totalCommits)}</span>
             </div>
           {/each}
         </div>
