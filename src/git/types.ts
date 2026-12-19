@@ -1,6 +1,18 @@
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
+/** An operation that can wait without a conflict: a rebase at an `edit` step,
+ *  a cherry-pick or revert with commits left to apply. */
+export type PausableOperation = Extract<OperationType, 'rebase' | 'cherry-pick' | 'revert'>;
+
+/** The operation in progress, if any. */
+export interface OperationState {
+  type: OperationType | null;
+  /** A cherry-pick or revert of several commits whose stopped one was already
+   *  committed (in Source Control, a terminal): the rest is still to be applied. */
+  betweenCommits?: true;
+}
+
 /**
  * Where a bisect stands, read from the repository: waiting for both a good
  * and a bad commit, testing `current` with `remaining` revisions (roughly

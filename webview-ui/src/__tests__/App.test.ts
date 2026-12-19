@@ -315,6 +315,13 @@ describe('App — message handling', () => {
     });
   });
 
+  it('operationPaused names a cherry-pick with commits left', async () => {
+    const { container } = render(App);
+    postFromHost('operationPaused', { operation: 'cherry-pick' });
+    await waitFor(() => expect(container.querySelector('.rebase-pause-banner')?.textContent)
+      .toContain(t('sequence.pause.message', { operation: t('conflict.op.cherryPick') })));
+  });
+
   it('a bisect state hides the search bar (replaced by banner)', async () => {
     const { container } = render(App);
     // SearchBar is visible by default

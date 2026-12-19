@@ -44,7 +44,14 @@ describe('readConflictState', () => {
     mkdirSync(path.join(repo, '.git', 'rebase-merge'));
     expect(await readConflictState(git([], 'rebase'), repo, [])).toEqual({ kind: 'none' });
     writeFileSync(path.join(repo, '.git', 'rebase-merge', 'stopped-sha'), 'x\n');
-    expect(await readConflictState(git([], 'rebase'), repo, [])).toEqual({ kind: 'rebasePaused' });
+    expect(await readConflictState(git([], 'rebase'), repo, [])).toEqual({ kind: 'paused', operation: 'rebase' });
+  });
+
+  it('reports a cherry-pick whose stopped commit was committed elsewhere, with more to apply', async () => {
+    const g = { getConflictFiles: vi.fn(async () => []), getOperationState: vi.fn(async () => ({ type: 'cherry-pick' as const, betweenCommits: true as const })) };
+    mkdirSync(path.join(repo, '.git', 'sequencer'));
+    expect(await readConflictState(g, repo, [])).toEqual({ kind: 'paused', operation: 'cherry-pick' });
+    expect(await readConflictState(g, repo, ['a'])).toEqual({ kind: 'paused', operation: 'cherry-pick' });
   });
 
   it('reports a known conflict whose operation ended elsewhere', async () => {

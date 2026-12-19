@@ -33,6 +33,7 @@ export type {
   InteractiveRebaseMode,
   FlowConfig,
   OperationType,
+  PausableOperation,
   ConflictFileStatus,
   FlowStatus,
   FlowBranches,

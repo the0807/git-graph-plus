@@ -540,6 +540,7 @@ export const ko: Record<I18nKey, string> = {
   'conflict.openFile': '파일 열기',
   'conflict.predictedFilesTitle': '충돌 예상 파일',
   'rebase.pause.message': 'Rebase 일시 정지 - 변경 사항을 적용하고 계속하세요',
+  'sequence.pause.message': '{operation} 진행 중 - 계속하면 남은 작업을 마저 적용합니다',
   'rebase.pause.continue': '계속',
   'rebase.pause.abort': '중단',
 

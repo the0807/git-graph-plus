@@ -67,6 +67,8 @@ export class MainPanel {
   private fileWatcher: FileWatcher;
   private disposables: vscode.Disposable[] = [];
   allConflictFiles: string[] = [];
+  /** Whether the webview was told of an operation paused without a conflict. */
+  private pauseShown = false;
   /** The loaded window size; 0 until the first getLog sets it, so an
    *  earlier refresh loads `initialCommitCount` commits. */
   currentLimit = 0;
@@ -406,6 +408,7 @@ export class MainPanel {
     this.gitService = this.createGitService(newPath);
 
     this.allConflictFiles = [];
+    this.pauseShown = false;
     this.isFirstGetLog = true;
     // The old repo's "Load more" window says nothing about the new one.
     this.currentLimit = 0;
@@ -1077,17 +1080,24 @@ export class MainPanel {
       case 'conflict':
         // New or updated conflict (merge/rebase started externally or in progress).
         this.allConflictFiles = state.known;
+        this.pauseShown = false;
         this.post({ type: 'conflictData', payload: { operation: state.operation, files: state.files } });
         break;
-      case 'rebasePaused':
-        this.post({ type: 'operationPaused', payload: { operation: 'rebase' } });
+      case 'paused':
+        this.allConflictFiles = [];
+        this.pauseShown = true;
+        this.post({ type: 'operationPaused', payload: { operation: state.operation } });
         break;
       case 'ended':
         // Completed or aborted elsewhere: dismiss the conflict UI.
         this.allConflictFiles = [];
+        this.pauseShown = false;
         this.postOperationComplete('merge');
         break;
       case 'none':
+        // The pause it showed was continued or aborted elsewhere.
+        if (this.pauseShown) this.postOperationComplete('merge');
+        this.pauseShown = false;
         break;
     }
   }

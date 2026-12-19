@@ -134,6 +134,38 @@ describe('GitService.getOperationState — operation detection', () => {
       expect((await svc.getOperationState()).type).toBeNull();
     });
 
+    // `commit` in Source Control instead of `--continue` drops the head but
+    // leaves the sequence, which git status still reports.
+    it('keeps a cherry-pick of several commits in progress after the stopped one is committed, and finishes it', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      const one = commit(repo.path, 'one', { 'a.txt': 'feature\n' });
+      const two = commit(repo.path, 'two', { 'b.txt': 'b\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main edit', { 'a.txt': 'main\n' });
+      await expect(svc.cherryPick([one, two])).rejects.toThrow();
+      expect(await svc.getOperationState()).toEqual({ type: 'cherry-pick' });
+      commit(repo.path, 'one resolved', { 'a.txt': 'resolved\n' });
+
+      expect(await svc.getOperationState()).toEqual({ type: 'cherry-pick', betweenCommits: true });
+      await svc.continueOperation();
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(runGit(repo.path, ['log', '-2', '--format=%s']).trim().split('\n')).toEqual(['two', 'one resolved']);
+    });
+
+    it('tells a revert of several commits from a cherry-pick, and aborts it', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const b = commit(repo.path, 'add b', { 'b.txt': 'b\n' });
+      const a = commit(repo.path, 'edit a', { 'a.txt': 'two\n' });
+      commit(repo.path, 'edit a again', { 'a.txt': 'three\n' });
+      expect(() => runGit(repo.path, ['revert', '--no-edit', a, b])).toThrow();
+      commit(repo.path, 'reverted a', { 'a.txt': 'one\n' });
+
+      expect(await svc.getOperationState()).toEqual({ type: 'revert', betweenCommits: true });
+      await svc.abortOperation();
+      expect((await svc.getOperationState()).type).toBeNull();
+    });
+
     it('detects revert via REVERT_HEAD', async () => {
       commit(repo.path, 'init', { 'a.txt': 'one\n' });
       const target = commit(repo.path, 'change', { 'a.txt': 'two\n' });

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { access } from 'fs/promises';
 import type { GitService } from '../git/git-service';
-import type { ConflictFileStatus, OperationType } from '../git/types';
+import type { ConflictFileStatus, OperationType, PausableOperation } from '../git/types';
 import { mayHaveOperationInProgress } from '../services/file-watcher-helpers';
 import { resolveGitDirs } from '../git/git-dirs';
 
@@ -19,8 +19,9 @@ export function conflictFileStatuses(known: readonly string[], open: readonly st
 export type ConflictState =
   /** Files still conflict: `files` is the set known before (or now), each marked. */
   | { kind: 'conflict'; operation: OperationType; files: ConflictFileStatus[]; known: string[] }
-  /** A rebase stopped at an `edit` step, with no conflict. */
-  | { kind: 'rebasePaused' }
+  /** Stopped with no conflict: a rebase at an `edit` step, or a cherry-pick or
+   *  revert that still has something to apply. */
+  | { kind: 'paused'; operation: PausableOperation }
   /** The operation the panel knew of was completed or aborted elsewhere. */
   | { kind: 'ended' }
   | { kind: 'none' };
@@ -47,7 +48,10 @@ export async function readConflictState(
   }
   if (conflictFiles.length === 0 && opState.type === 'rebase') {
     const editPaused = await access(path.join(gitDir, 'rebase-merge', 'stopped-sha')).then(() => true, () => false);
-    return editPaused ? { kind: 'rebasePaused' } : { kind: 'none' };
+    return editPaused ? { kind: 'paused', operation: 'rebase' } : { kind: 'none' };
+  }
+  if (conflictFiles.length === 0 && (opState.type === 'cherry-pick' || opState.type === 'revert') && opState.betweenCommits) {
+    return { kind: 'paused', operation: opState.type };
   }
   if (known.length > 0 && !opState.type) return { kind: 'ended' };
   return { kind: 'none' };

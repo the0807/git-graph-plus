@@ -43,6 +43,15 @@ describe('MainPanel and a conflict from outside the panel', () => {
     expect(postedOfType('operationPaused')).toHaveLength(0);
   });
 
+  it('shows a cherry-pick left half way, and drops it once it is finished elsewhere', async () => {
+    H.git.getOperationState.mockResolvedValue({ type: 'cherry-pick', betweenCommits: true });
+    await dispatch({ type: 'getBranches' });
+    await vi.waitFor(() => expect(postedOfType('operationPaused').at(-1)?.payload).toEqual({ operation: 'cherry-pick' }));
+    H.git.getOperationState.mockResolvedValue({ type: null });
+    await dispatch({ type: 'getBranches' });
+    await vi.waitFor(() => expect(postedOfType('operationComplete')).toHaveLength(1));
+  });
+
   it("shows the conflict of the repo the panel switches to", async () => {
     H.git.getConflictFiles.mockResolvedValue(['c.ts']);
     H.git.getOperationState.mockResolvedValue({ type: 'cherry-pick' });

@@ -538,6 +538,7 @@ export const en = {
   'conflict.openFile': 'Open file',
   'conflict.predictedFilesTitle': 'Conflicting files',
   'rebase.pause.message': 'Rebase paused - make your changes, then continue',
+  'sequence.pause.message': '{operation} in progress - continue to apply what is left',
   'rebase.pause.continue': 'Continue',
   'rebase.pause.abort': 'Abort',
 

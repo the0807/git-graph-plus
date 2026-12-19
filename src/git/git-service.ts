@@ -26,7 +26,7 @@ import { GitSignatures } from './git-signatures';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import { parseStatusPorcelainZ, splitStatus, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationType, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
+import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowBranches, FlowType, ConflictPrediction, ReflogEntry, OperationState, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
 import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
@@ -553,7 +553,7 @@ export class GitService {
 
   // --- Operation in progress (see GitOperation) ---
   getConflictFiles(): Promise<string[]> { return this.operation.conflictFiles(); }
-  getOperationState(): Promise<{ type: OperationType | null }> { return this.operation.state(); }
+  getOperationState(): Promise<OperationState> { return this.operation.state(); }
   continueOperation(): Promise<void> { return this.operation.continue(); }
   abortOperation(): Promise<void> { return this.operation.abort(); }
 

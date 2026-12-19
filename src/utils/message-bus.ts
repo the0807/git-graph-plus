@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowConfig, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, FlowType, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -203,7 +203,7 @@ export type ExtensionMessage =
   | { type: 'error'; payload: { message: string; /** The request that failed. */ source?: WebviewMessage['type'] } }
   | { type: 'notGitRepo' }
   | { type: 'operationComplete'; payload: { operation: CompletedOperation } }
-  | { type: 'operationPaused'; payload: { operation: 'rebase' } }
+  | { type: 'operationPaused'; payload: { operation: PausableOperation } }
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }

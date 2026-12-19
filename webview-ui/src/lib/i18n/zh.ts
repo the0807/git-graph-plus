@@ -540,6 +540,7 @@ export const zh: Record<I18nKey, string> = {
   'conflict.openFile': '打开文件',
   'conflict.predictedFilesTitle': '预计冲突文件',
   'rebase.pause.message': 'Rebase 已暂停 - 请进行更改，然后继续',
+  'sequence.pause.message': '{operation} 进行中 - 继续以应用剩余内容',
   'rebase.pause.continue': '继续',
   'rebase.pause.abort': '中止',
 

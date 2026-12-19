@@ -114,7 +114,7 @@
 
   onMount(() => {
     // Note: App.svelte also listens for `message` events. The two handlers write to
-    // disjoint state (App: rebasePaused/conflict, this: uiStore.operating) and read
+    // disjoint state (App: pausedOp/conflict, this: uiStore.operating) and read
     // nothing from each other, so the registration order is irrelevant. If a future
     // change introduces cross-dependency between them, route everything through a
     // single dispatcher instead.

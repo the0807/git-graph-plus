@@ -25,7 +25,7 @@
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { BisectState, CommitGraphData, ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
+  import type { BisectState, CommitGraphData, ConflictFileStatus, FlowConfig, OperationType, PausableOperation } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
@@ -51,7 +51,7 @@
   let branchFilter = $state<string[]>([]);
   let resizing = $state(false);
   let conflict = $state<{ operation: OperationType; files: ConflictFileStatus[] } | null>(null);
-  let rebasePaused = $state(false);
+  let pausedOp = $state<PausableOperation | null>(null);
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict
   // or an error) instead of assuming success on click.
@@ -214,7 +214,7 @@
           // the repo left behind, and the host reports the new repo's own.
           if (uiStore.activeRepo && msg.payload.active !== uiStore.activeRepo) {
             conflict = null;
-            rebasePaused = false;
+            pausedOp = null;
             pendingOp = null;
           }
           uiStore.repos = msg.payload.repos;
@@ -254,12 +254,10 @@
           bisect = msg.payload.state;
           break;
         case 'operationPaused':
-          if (msg.payload.operation === 'rebase') {
-            rebasePaused = true;
-            // Continuing out of a conflict can stop at the next edit step:
-            // the conflict is resolved, so swap to the pause banner.
-            conflict = null;
-          }
+          pausedOp = msg.payload.operation;
+          // Continuing out of a conflict can stop at the next edit step:
+          // the conflict is resolved, so swap to the pause banner.
+          conflict = null;
           pendingOp = null;
           break;
         case 'operationComplete':
@@ -276,7 +274,7 @@
           // a pending one; a copied hash or a fetch meanwhile must not.
           if (endsConflict(msg.payload.operation)) {
             pendingOp = null;
-            rebasePaused = false;
+            pausedOp = null;
             conflict = null;
           }
           break;
@@ -532,15 +530,15 @@
     </div>
   {/if}
 
-  {#if rebasePaused && !conflict}
+  {#if pausedOp && !conflict}
     <div class="rebase-pause-banner banner-card" transition:slide={{ duration: bannerSlideMs }}>
       <i class="codicon codicon-debug-pause"></i>
-      <span>{t('rebase.pause.message')}</span>
+      <span>{pausedOp === 'rebase' ? t('rebase.pause.message') : t('sequence.pause.message', { operation: conflictOpLabel(pausedOp) })}</span>
       <div class="rebase-pause-actions">
-        <button class="banner-btn" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'continue'} onclick={() => runOperation('continue', 'rebase')}>
+        <button class="banner-btn" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'continue'} onclick={() => pausedOp && runOperation('continue', pausedOp)}>
           {#if pendingOp?.kind === 'continue'}<span class="spinner banner-spinner"></span>{/if}{t('rebase.pause.continue')}
         </button>
-        <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => runOperation('abort', 'rebase')}>
+        <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => pausedOp && runOperation('abort', pausedOp)}>
           {#if pendingOp?.kind === 'abort'}<span class="spinner banner-spinner"></span>{/if}{t('rebase.pause.abort')}
         </button>
       </div>

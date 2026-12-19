@@ -1,9 +1,9 @@
 import { literalPaths } from './pathspec';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
-import type { OperationType } from './types';
+import type { OperationState } from './types';
 import { parseBatchCheck } from './cat-file';
 
 /** Refs git keeps while a merge, cherry-pick or revert waits to be finished. */
@@ -11,11 +11,12 @@ const OPERATION_HEADS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'] as con
 
 /**
  * What git leaves in the gitdir while an operation is in progress: the heads
- * above (files, outside the reftable backend), a squash merge's message and
- * the rebase/am state directories. REBASE_HEAD is no marker: git leaves it
+ * above (files, outside the reftable backend), a squash merge's message, the
+ * rebase/am state directories and the one of a cherry-pick or revert of
+ * several commits. REBASE_HEAD is no marker: git leaves it
  * behind after a rebase finishes.
  */
-export const OPERATION_MARKERS: readonly string[] = [...OPERATION_HEADS, 'SQUASH_MSG', 'rebase-merge', 'rebase-apply'];
+export const OPERATION_MARKERS: readonly string[] = [...OPERATION_HEADS, 'SQUASH_MSG', 'rebase-merge', 'rebase-apply', 'sequencer'];
 
 /** The git access GitOperation needs, provided by GitService. */
 export interface OperationGitHost {
@@ -43,7 +44,7 @@ export class GitOperation {
     }
   }
 
-  async state(): Promise<{ type: OperationType | null }> {
+  async state(): Promise<OperationState> {
     // One process answers all three: `cat-file --batch-check` prints `<name> missing`
     // for each that doesn't exist. Reading refs through git (not as files) also
     // finds them where the reftable backend stores them.
@@ -66,8 +67,26 @@ export class GitOperation {
     if (merge) return { type: 'merge' };
     if (cherryPick) return { type: 'cherry-pick' };
     if (revert) return { type: 'revert' };
+    // Committing the commit it stopped at outside `--continue` removes the
+    // head, but not the list of the commits still to apply.
+    const sequence = this.sequenceCommand();
+    if (sequence) return { type: sequence, betweenCommits: true };
     if (existsSync(join(gitDir, 'SQUASH_MSG'))) return { type: 'squash' };
     return { type: null };
+  }
+
+  /** Which command's remaining commits `.git/sequencer/todo` lists, read from
+   *  its first instruction (`pick <hash> ...` or `revert <hash> ...`). */
+  private sequenceCommand(): 'cherry-pick' | 'revert' | null {
+    let todo: string;
+    try {
+      todo = readFileSync(join(this.git.gitDir(), 'sequencer', 'todo'), 'utf-8');
+    } catch {
+      return null; // no sequence in progress
+    }
+    const command = /^(pick|p|revert)\s/m.exec(todo)?.[1];
+    if (!command) return null;
+    return command === 'revert' ? 'revert' : 'cherry-pick';
   }
 
   async continue(): Promise<void> {
