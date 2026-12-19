@@ -6,6 +6,9 @@
   import FilterDropdown from './FilterDropdown.svelte';
   import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
+  import BranchMenuSearch from './BranchMenuSearch.svelte';
+  import BranchMenuMore from './BranchMenuMore.svelte';
+  import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
@@ -60,10 +63,11 @@
 
   const ACTION_TYPES = ['commit', 'checkout', 'reset', 'rebase', 'merge', 'cherry-pick', 'revert', 'stash', 'pull'] as const;
 
-  const refOptions = $derived([
-    'HEAD',
-    ...branchStore.localBranches.map(b => b.name),
-  ]);
+  let refQuery         = $state('');
+
+  const refMatches = $derived(filterBranchesByName(branchStore.localBranches, refQuery));
+  // HEAD, the default, stays whatever is typed.
+  const refOptions = $derived(['HEAD', ...refMatches.slice(0, BRANCH_MENU_LIMIT).map(b => b.name)]);
 
   const refActive = $derived(!!selectedRef && selectedRef !== 'HEAD');
   const actionActive  = $derived(activeActions.size > 0);
@@ -135,10 +139,17 @@
     loadingMore = false;
     query = '';
     refOpen = false;
+    refQuery = '';
     actionOpen = false;
     activeActions = new Set();
     danglingOnly = false;
     requestReflog(selectedRef, currentLimit);
+  }
+
+  function pickRef(ref: string) {
+    refOpen = false;
+    refQuery = '';
+    if (selectedRef !== ref) changeRef(ref);
   }
 
   function changeRef(ref: string) {
@@ -288,17 +299,19 @@
     {/if}
   </SearchField>
 
-  <FilterDropdown bind:open={refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={t('reflog.filterRef')}>
+  <FilterDropdown bind:open={refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={t('reflog.filterRef')} tall>
+    <BranchMenuSearch bind:value={refQuery} />
     {#each refOptions as ref (ref)}
       <button
         class="dd-item"
         class:active={selectedRef === ref}
-        onclick={() => { if (selectedRef !== ref) changeRef(ref); refOpen = false; }}
+        onclick={() => pickRef(ref)}
       >
         <span class="dd-radio" class:checked={selectedRef === ref}></span>
         <span class="dd-ref-name">{ref}</span>
       </button>
     {/each}
+    <BranchMenuMore total={refMatches.length} />
   </FilterDropdown>
 
   <FilterDropdown bind:open={actionOpen} icon="codicon-list-filter" label={t('reflog.filterAction')} active={actionActive} count={activeActions.size} tooltip={t('reflog.filterAction')}>

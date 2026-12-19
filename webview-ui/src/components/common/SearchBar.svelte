@@ -2,6 +2,9 @@
   import FilterDropdown from './FilterDropdown.svelte';
   import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
+  import BranchMenuSearch from './BranchMenuSearch.svelte';
+  import BranchMenuMore from './BranchMenuMore.svelte';
+  import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import { onDestroy, untrack } from 'svelte';
   import { buildSearchHaystacks, matchSearch, carryCurrentResult, type SearchHaystack } from '../../lib/commit-search';
   import type { Commit } from '../../lib/types';
@@ -90,18 +93,9 @@
     return groups;
   });
 
-  function filteredByQuery(list: BranchInfo[]): BranchInfo[] {
-    if (!branchQuery.trim()) return list;
-    const q = branchQuery.trim().toLowerCase();
-    return list.filter(b => b.name.toLowerCase().includes(q));
-  }
-
-  // Rows each section shows: a repo with thousands of remote branches would
-  // otherwise render them all on open. The search box narrows the rest.
-  const BRANCH_SECTION_LIMIT = 200;
   const branchSections = $derived([
-    { remote: null as string | null, branches: filteredByQuery(localBranches) },
-    ...[...remoteBranchGroups].map(([remote, list]) => ({ remote: remote as string | null, branches: filteredByQuery(list) })),
+    { remote: null as string | null, branches: filterBranchesByName(localBranches, branchQuery) },
+    ...[...remoteBranchGroups].map(([remote, list]) => ({ remote: remote as string | null, branches: filterBranchesByName(list, branchQuery) })),
   ].filter(s => s.branches.length > 0));
   const branchFilterSet = $derived(new Set(branchFilter));
 
@@ -324,15 +318,7 @@
   </FilterDropdown>
 
   <FilterDropdown bind:open={branchFilterOpen} icon="codicon-git-branch" label={t('search.branchFilter')} active={branchFilterActive} count={branchFilter.length} tooltip={t('search.branchFilterTooltip')} tall>
-    <div class="branch-search-wrap">
-      <input
-        class="menu-search-input"
-        type="text"
-        bind:value={branchQuery}
-        placeholder={t('search.filterBranches')}
-        autocomplete="off"
-      />
-    </div>
+    <BranchMenuSearch bind:value={branchQuery} />
     <FilterOption checked={!branchFilterActive} onclick={clearBranchFilter}>
       {t('search.allBranches')}
     </FilterOption>
@@ -345,14 +331,12 @@
           <i class="codicon codicon-cloud remote-icon"></i>{section.remote}
         {/if}
       </div>
-      {#each section.branches.slice(0, BRANCH_SECTION_LIMIT) as b (b.name)}
+      {#each section.branches.slice(0, BRANCH_MENU_LIMIT) as b (b.name)}
         <FilterOption checked={branchFilterSet.has(b.name)} onclick={() => toggleBranch(b.name)}>
           {b.name}
         </FilterOption>
       {/each}
-      {#if section.branches.length > BRANCH_SECTION_LIMIT}
-        <div class="dd-more">{t('search.moreBranches', { count: section.branches.length - BRANCH_SECTION_LIMIT })}</div>
-      {/if}
+      <BranchMenuMore total={section.branches.length} />
     {/each}
   </FilterDropdown>
 </div>
@@ -391,17 +375,6 @@
 
   .remote-icon {
     font-size: 13px;
-  }
-
-  .branch-search-wrap {
-    padding: 6px 8px 4px;
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .dd-more {
-    padding: 3px 12px;
-    color: var(--text-secondary);
-    font-style: italic;
   }
 
   .dd-section-header {

@@ -296,6 +296,33 @@ describe('Reflog — search and filter', () => {
   });
 });
 
+describe('Reflog — ref menu search', () => {
+  const refs = (container: HTMLElement) => [...container.querySelectorAll('.dd-ref-name')].map(e => e.textContent);
+
+  it('narrows the branches, keeps HEAD, and starts over after a pick', async () => {
+    branchStore.branches = ['main', 'feature/login', 'feature/logout']
+      .map(name => ({ name, current: name === 'main', ahead: 0, behind: 0, hash: 'h' }));
+    const { container } = render(Reflog, { active: true });
+    await deliverReflog([entry()]);
+    const button = container.querySelector<HTMLButtonElement>('.filter-btn')!;
+    await fireEvent.click(button);
+    await fireEvent.input(container.querySelector('.dropdown .menu-search-input')!, { target: { value: 'LOGIN' } });
+    expect(refs(container)).toEqual(['HEAD', 'feature/login']);
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item')[1]);
+    await fireEvent.click(button);
+    expect(refs(container)).toHaveLength(4);
+  });
+
+  it('caps a long list and says how many are left', async () => {
+    branchStore.branches = Array.from({ length: 250 }, (_, i) => ({ name: `b${i}`, current: false, ahead: 0, behind: 0, hash: 'h' }));
+    const { container } = render(Reflog, { active: true });
+    await deliverReflog([entry()]);
+    await fireEvent.click(container.querySelector('.filter-btn')!);
+    expect(refs(container)).toHaveLength(201);
+    expect(container.querySelector('.dd-more')!.textContent).toContain('50 more');
+  });
+});
+
 describe('Reflog — double-click', () => {
   it('shows the entry in the graph, as Enter does', async () => {
     const onShowInGraph = vi.fn();
