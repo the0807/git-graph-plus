@@ -509,8 +509,10 @@ export class GitDiff {
       : raw;
 
     // --recount lets git fix up the line counts of our reconstructed hunks;
-    // applying without --cached touches only the working tree.
-    await this.git.exec(['apply', '--reverse', '--recount'], { stdin: Buffer.from(patch, 'latin1') });
+    // applying without --cached touches only the working tree. nowarn: the
+    // user's apply.whitespace could refuse the patch (`error`) or rewrite the
+    // lines it restores (`fix`).
+    await this.git.exec(['apply', '--reverse', '--recount', '--whitespace=nowarn'], { stdin: Buffer.from(patch, 'latin1') });
   }
 
   /**

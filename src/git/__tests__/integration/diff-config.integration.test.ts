@@ -40,6 +40,14 @@ describe('GitService integration — diffs under user diff config', () => {
     expect(readFileSync(join(repo.path, 'f.txt'), 'utf-8')).toBe('one\ntwo\n');
   });
 
+  it.each(['fix', 'error'])('restores trailing whitespace as it was under apply.whitespace=%s', async (value) => {
+    commit(repo.path, 'trailing', { 'w.txt': 'a  \nb\n' });
+    const trimmed = commit(repo.path, 'trim', { 'w.txt': 'a\nb\n' });
+    runGit(repo.path, ['config', 'apply.whitespace', value]);
+    await svc.reverseCommitChanges(trimmed, 'w.txt');
+    expect(readFileSync(join(repo.path, 'w.txt'), 'utf-8')).toBe('a  \nb\n');
+  });
+
   it('exports a patch with a/ b/ prefixes under diff.noprefix', async () => {
     runGit(repo.path, ['config', 'diff.noprefix', 'true']);
     const patch = await svc.formatPatch(hash);
