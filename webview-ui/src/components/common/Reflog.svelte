@@ -6,6 +6,7 @@
   import FilterDropdown from './FilterDropdown.svelte';
   import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
+  import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { onMount, untrack } from 'svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -35,6 +36,16 @@
   let loadFailed    = $state(false);
   let moreFailed    = $state(false);
   let currentLimit  = $state(200);
+
+  // ── Elapsed column ────────────────────────────────────
+  // As wide as the widest elapsed time of the locale ("10mo ago" was cut off
+  // in a fixed column). The header is printed in capitals.
+  let dateMeasureEl: HTMLDivElement | undefined = $state();
+  const dateColWidth = $derived(measureColumnWidth(
+    dateMeasureEl,
+    [t('reflog.elapsed').toUpperCase(), ...dateFormatStore.relativeWidthSamples('narrow')],
+    { min: 60, max: 200, fallback: 100 },
+  ));
 
   // ── Search ────────────────────────────────────────────────
   let query         = $state('');
@@ -246,7 +257,8 @@
 {/snippet}
 
 <!-- ── Wrapper ───────────────────────────────────────────── -->
-<div class="reflog-wrapper">
+<div class="reflog-wrapper" style="--date-col-width: {dateColWidth}px;">
+<div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
 
 <!-- ── Search bar and filters ──────────────────────────────────── -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -397,6 +409,7 @@
 
   /* ── Wrapper ──────────────────────────────────────────── */
   .reflog-wrapper {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -598,7 +611,7 @@
   }
 
   .col-date {
-    width: 80px;
+    width: var(--date-col-width, 100px);
     flex-shrink: 0;
     padding: 0 10px;
     color: var(--text-secondary);
@@ -608,6 +621,17 @@
     font-variant-numeric: tabular-nums;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* Hidden twin of an elapsed cell, used only to measure the column width. */
+  .col-date.date-measure {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: auto;
+    overflow: visible;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .action-dot {

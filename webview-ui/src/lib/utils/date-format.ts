@@ -129,6 +129,12 @@ const WIDE_RELATIVE: Array<[number, Intl.RelativeTimeFormatUnit]> = [
   [-4, 'week'], [-11, 'month'], [-88, 'year'], [-1, 'day'],
 ];
 
+/** Widest-case relative phrases ("59 minutes ago"), for column sizing. */
+export function relativeWidthSamples(locale?: string, style: Intl.RelativeTimeFormatStyle = 'long'): string[] {
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
+  return WIDE_RELATIVE.map(([n, unit]) => rtf.format(n, unit));
+}
+
 /** Representative widest-case strings for a format, for column sizing. */
 export function dateWidthSamples(
   type: DateType,
@@ -136,10 +142,7 @@ export function dateWidthSamples(
   pattern: string,
   locale?: string,
 ): string[] {
-  if (type === 'relative') {
-    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-    return WIDE_RELATIVE.map(([n, unit]) => rtf.format(n, unit));
-  }
+  if (type === 'relative') return relativeWidthSamples(locale);
   if (format !== 'custom') {
     return WIDE_DATES.map(d => formatLocaleDate(d.toISOString(), locale));
   }

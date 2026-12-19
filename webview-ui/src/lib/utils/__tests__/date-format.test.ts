@@ -6,6 +6,7 @@ import {
   formatRelativeDate,
   resolveLocale,
   dateWidthSamples,
+  relativeWidthSamples,
 } from '../date-format';
 
 // Local-time date so token output doesn't depend on the runner's time zone.
@@ -129,6 +130,11 @@ describe('dateWidthSamples', () => {
     expect(dateWidthSamples('absolute', 'custom', 'YYYY-MM-DD HH:mm', 'en').length).toBeLessThanOrEqual(4);
     // Bracketed literal text is not a name token.
     expect(dateWidthSamples('absolute', 'custom', '[MMM] YYYY', 'en').length).toBeLessThanOrEqual(4);
+  });
+
+  it('relative samples follow the style', () => {
+    expect(relativeWidthSamples('en', 'narrow')).toContain('11mo ago');
+    expect(relativeWidthSamples('en')).toContain('11 months ago');
   });
 
   it('relative samples are narrower than full dates', () => {

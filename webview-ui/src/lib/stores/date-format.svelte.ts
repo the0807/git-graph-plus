@@ -5,6 +5,7 @@ import {
   formatPatternDate,
   formatRelativeDate,
   dateWidthSamples,
+  relativeWidthSamples,
   resolveLocale,
   type DateFormat,
   type DateType,
@@ -66,6 +67,11 @@ class DateFormatStore {
   /** Widest-case strings for the current settings (to size the date column). */
   widthSamples(): string[] {
     return dateWidthSamples(this.type, this.format, this.pattern, this.locale);
+  }
+
+  /** The same for `relative()` in the given style. */
+  relativeWidthSamples(style: Intl.RelativeTimeFormatStyle): string[] {
+    return relativeWidthSamples(this.locale, style);
   }
 
   long(dateStr: string): string {

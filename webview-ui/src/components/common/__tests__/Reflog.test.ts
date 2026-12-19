@@ -295,6 +295,17 @@ describe('Reflog — search and filter', () => {
   });
 });
 
+describe('Reflog — elapsed column', () => {
+  it('is as wide as the widest elapsed time, so none is cut off', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { width: this.textContent!.length * 20 } as DOMRect;
+    });
+    const { container } = render(Reflog, { active: true });
+    const width = container.querySelector<HTMLElement>('.reflog-wrapper')!.style.getPropertyValue('--date-col-width');
+    expect(width).toBe(`${'yesterday'.length * 20 + 1}px`);
+  });
+});
+
 describe('Reflog — relativeTime branches', () => {
   function entryAt(date: Date) {
     return entry({ date: date.toISOString() });
