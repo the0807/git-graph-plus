@@ -18,8 +18,8 @@ function ext(
 function deps(over: Partial<Parameters<typeof loadFileIconTheme>[0]> = {}) {
   const files: Record<string, string> = {
     [BUNDLED_MANIFEST]: svgDoc('bundled'),
-    '/u/vsicons/dist/theme.json': svgDoc('user'),
-    '/u/seti/seti.json': fontDoc,
+    [path.join('/u/vsicons/dist/theme.json')]: svgDoc('user'),
+    [path.join('/u/seti/seti.json')]: fontDoc,
   };
   return {
     iconThemeId: 'vscode-icons',
@@ -61,7 +61,7 @@ describe('loadFileIconTheme', () => {
     const base = deps();
     const r = (await loadFileIconTheme({
       ...base,
-      readFile: async (p: string) => (p === '/u/vsicons/dist/theme.json' ? '{not json' : base.readFile(p)),
+      readFile: async (p: string) => (p === path.join('/u/vsicons/dist/theme.json') ? '{not json' : base.readFile(p)),
     }))!;
     expect(r.resourceRoot).toBe(BUNDLED_ROOT);
   });

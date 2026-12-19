@@ -23,5 +23,6 @@ Coverage leaves out VS Code-bound wiring, the graph components and Shiki code; t
 - **Test a rule where it lives.** A check that a lower layer already makes (a store, a pure function, a shared component) isn't repeated for every caller: one test that the caller is wired to it is enough. Don't add a test that only checks that fixed text is drawn.
 - **Never drop these to save tests:** operations that can lose work (push, reset, delete, rebase, stash), what is refused as unsafe input, and regressions of real bugs.
 - **Exercise the real code.** Don't re-implement the logic inside the test, or write to private state and read it back: such a test passes whatever the code does.
+- **Tests run on Windows and macOS too** (CI). Compare a real path from git after `path.resolve` (git prints `/` on Windows), build a `file://` URL with `pathToFileURL`, and skip a case only where the platform can't have it (`it.skipIf`, saying why).
 - **Shared helpers:** GitService unit tests take `mockExec` / `branch` from `git-service.helpers.ts`; real repos come from `integration/helpers.ts`.
 - **Keep integration files balanced.** Vitest runs files in parallel, so an integration file that dominates the run's wall time is split by topic.

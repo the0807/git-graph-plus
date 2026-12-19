@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { findColorTheme, loadColorTheme, activeColorThemeId, themeMatchesKind } from '../color-theme';
 
 const ext = (root: string, themes: unknown[]) => ({ extensionPath: root, packageJSON: { contributes: { themes } } });
@@ -29,38 +29,38 @@ describe('findColorTheme', () => {
 
 describe('loadColorTheme', () => {
   const files: Record<string, string> = {
-    '/t/child.json': `{
+    [resolve('/t/child.json')]: `{
       // comments are allowed in VS Code theme files
       "name": "Child",
       "include": "./base.json",
       "colors": { "editor.foreground": "#ffffff", },
       "tokenColors": [{ "scope": "keyword", "settings": { "foreground": "#ff0000" } }],
     }`,
-    '/t/base.json': JSON.stringify({
+    [resolve('/t/base.json')]: JSON.stringify({
       colors: { 'editor.foreground': '#000000', 'editor.background': '#111111' },
       tokenColors: [{ scope: 'string', settings: { foreground: '#00ff00' } }],
     }),
-    '/t/tm.json': JSON.stringify({ name: 'Tm', tokenColors: './x.tmTheme' }),
-    '/t/split.json': JSON.stringify({ name: 'Split', tokenColors: './tokens.json' }),
-    '/t/tokens.json': JSON.stringify({ tokenColors: [{ scope: 'comment', settings: { foreground: '#888888' } }] }),
+    [resolve('/t/tm.json')]: JSON.stringify({ name: 'Tm', tokenColors: './x.tmTheme' }),
+    [resolve('/t/split.json')]: JSON.stringify({ name: 'Split', tokenColors: './tokens.json' }),
+    [resolve('/t/tokens.json')]: JSON.stringify({ tokenColors: [{ scope: 'comment', settings: { foreground: '#888888' } }] }),
   };
   const read = async (p: string) => { if (!(p in files)) throw new Error('ENOENT'); return files[p]; };
 
   it('merges included themes, child last, and parses JSONC', async () => {
-    const t = (await loadColorTheme('/t/child.json', 'dark', read))!;
+    const t = (await loadColorTheme(resolve('/t/child.json'), 'dark', read))!;
     expect(t.type).toBe('dark');
     expect(t.colors).toEqual({ 'editor.foreground': '#ffffff', 'editor.background': '#111111' });
     expect(t.tokenColors.map(c => (c as { scope: string }).scope)).toEqual(['string', 'keyword']);
   });
 
   it('reads tokenColors from a separate JSON file', async () => {
-    const t = (await loadColorTheme('/t/split.json', 'light', read))!;
+    const t = (await loadColorTheme(resolve('/t/split.json'), 'light', read))!;
     expect(t.tokenColors).toHaveLength(1);
   });
 
   it('returns null for .tmTheme token colors or unreadable files', async () => {
-    expect(await loadColorTheme('/t/tm.json', 'dark', read)).toBeNull();
-    expect(await loadColorTheme('/t/missing.json', 'dark', read)).toBeNull();
+    expect(await loadColorTheme(resolve('/t/tm.json'), 'dark', read)).toBeNull();
+    expect(await loadColorTheme(resolve('/t/missing.json'), 'dark', read)).toBeNull();
   });
 });
 

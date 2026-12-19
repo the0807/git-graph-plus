@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from 'fs';
 import { tmpdir } from 'os';
-import { basename, join } from 'path';
+import { basename, join, resolve } from 'path';
+import { pathToFileURL } from 'url';
 import { RepoDiscoveryService } from '../repo-discovery';
 import { initRepo as initEmptyRepo, runGit as git } from '../../git/__tests__/integration/helpers';
 
@@ -19,13 +20,17 @@ function initRepo(path: string): void {
   git(path, ['commit', '-m', 'init']);
 }
 
+/** A repo's path with the platform's separators: git prints `/` on Windows too. */
+const at = (repo: { path: string }) => resolve(repo.path);
+
 describe('RepoDiscoveryService', () => {
   let root: string;
 
   beforeEach(() => {
-    // realpath resolves the macOS /var → /private/var symlink so paths we
-    // construct match the canonical paths git returns from --show-toplevel.
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-repo-disc-')));
+    // realpath resolves the macOS /var → /private/var symlink and Windows 8.3
+    // names (RUNNER~1), so paths we construct match the canonical ones git
+    // returns from --show-toplevel.
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'ggp-repo-disc-')));
     RepoDiscoveryService.clearCache();
   });
   afterEach(() => {
@@ -67,7 +72,7 @@ describe('RepoDiscoveryService', () => {
       initRepo(nested);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      const found = repos.find(r => r.path === nested);
+      const found = repos.find(r => at(r) === nested);
       expect(found).toBeDefined();
       expect(found?.type).toBe('nested');
       expect(found?.name).toBe('nested-project');
@@ -83,7 +88,7 @@ describe('RepoDiscoveryService', () => {
         paths.push(p);
       }
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      expect(repos.map(r => r.path).sort()).toEqual(paths.sort());
+      expect(repos.map(at).sort()).toEqual(paths.sort());
     });
 
     it('does not recurse into a discovered nested repo', async () => {
@@ -96,8 +101,8 @@ describe('RepoDiscoveryService', () => {
       initRepo(inner);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      expect(repos.find(r => r.path === outer)).toBeDefined();
-      expect(repos.find(r => r.path === inner)).toBeUndefined();
+      expect(repos.find(r => at(r) === outer)).toBeDefined();
+      expect(repos.find(r => at(r) === inner)).toBeUndefined();
     });
 
     it('skips IGNORED_DIRS (node_modules, dist, build, .venv, etc.)', async () => {
@@ -110,14 +115,14 @@ describe('RepoDiscoveryService', () => {
       initRepo(visible);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      expect(repos.map(r => r.path)).toEqual([visible]);
+      expect(repos.map(at)).toEqual([visible]);
     });
 
     it('skips hidden directories (starting with .)', async () => {
       const hidden = join(root, '.hidden-pkg');
       initRepo(hidden);
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      expect(repos.find(r => r.path === hidden)).toBeUndefined();
+      expect(repos.find(r => at(r) === hidden)).toBeUndefined();
     });
 
     it('finds repos up to three folders down and none deeper (MAX_DEPTH)', async () => {
@@ -129,8 +134,8 @@ describe('RepoDiscoveryService', () => {
       initRepo(tooDeep);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      expect(repos.find(r => r.path === deepest)).toBeDefined();
-      expect(repos.find(r => r.path === tooDeep)).toBeUndefined();
+      expect(repos.find(r => at(r) === deepest)).toBeDefined();
+      expect(repos.find(r => at(r) === tooDeep)).toBeUndefined();
     });
   });
 
@@ -140,7 +145,7 @@ describe('RepoDiscoveryService', () => {
       // walker stumbling onto the submodule first), place the submodule inside
       // an IGNORED_DIR — the walker won't descend into `vendor/`, so the entry
       // can only surface through the submodule listing.
-      const library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
+      const library = realpathSync.native(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
       initRepo(library);
 
       const parent = join(root, 'parent');
@@ -149,13 +154,13 @@ describe('RepoDiscoveryService', () => {
       // file-transport submodules since CVE-2022-39253.
       git(parent, [
         '-c', 'protocol.file.allow=always',
-        'submodule', 'add', `file://${library}`, 'vendor/lib',
+        'submodule', 'add', pathToFileURL(library).href, 'vendor/lib',
       ]);
       git(parent, ['commit', '-m', 'add submodule']);
 
       try {
         const repos = await RepoDiscoveryService.discoverRepos([parent]);
-        const sub = repos.find(r => r.path === join(parent, 'vendor', 'lib'));
+        const sub = repos.find(r => at(r) === join(parent, 'vendor', 'lib'));
         expect(sub).toBeDefined();
         expect(sub?.type).toBe('submodule');
         expect(sub?.name).toBe('lib');
@@ -168,20 +173,20 @@ describe('RepoDiscoveryService', () => {
       // `libs/` is not ignored, so the walker finds the submodule's `.git` file
       // before the submodule listing runs. The path also has a space, which
       // the listing must keep.
-      const library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
+      const library = realpathSync.native(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
       initRepo(library);
 
       const parent = join(root, 'parent');
       initRepo(parent);
       git(parent, [
         '-c', 'protocol.file.allow=always',
-        'submodule', 'add', `file://${library}`, 'libs/my lib',
+        'submodule', 'add', pathToFileURL(library).href, 'libs/my lib',
       ]);
       git(parent, ['commit', '-m', 'add submodule']);
 
       try {
         const repos = await RepoDiscoveryService.discoverRepos([parent]);
-        const subs = repos.filter(r => r.path === join(parent, 'libs', 'my lib'));
+        const subs = repos.filter(r => at(r) === join(parent, 'libs', 'my lib'));
         expect(subs).toHaveLength(1);
         expect(subs[0].type).toBe('submodule');
       } finally {
@@ -193,17 +198,17 @@ describe('RepoDiscoveryService', () => {
   describe('submodule listing', () => {
     let library: string;
     beforeEach(() => {
-      library = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
+      library = realpathSync.native(mkdtempSync(join(tmpdir(), 'ggp-sub-lib-')));
       initRepo(library);
     });
     afterEach(() => { rmSync(library, { recursive: true, force: true }); });
 
-    const addSub = (repo: string, url: string, at: string) => {
-      git(repo, ['-c', 'protocol.file.allow=always', 'submodule', 'add', `file://${url}`, at]);
-      git(repo, ['commit', '-m', `add ${at}`]);
+    const addSub = (repo: string, source: string, dir: string) => {
+      git(repo, ['-c', 'protocol.file.allow=always', 'submodule', 'add', pathToFileURL(source).href, dir]);
+      git(repo, ['commit', '-m', `add ${dir}`]);
     };
     const subPaths = (repos: { path: string; type: string }[]) =>
-      repos.filter(r => r.type === 'submodule').map(r => r.path).sort();
+      repos.filter(r => r.type === 'submodule').map(at).sort();
 
     it('finds the submodules of an initialized submodule', async () => {
       const mid = join(root, 'mid');
@@ -211,7 +216,7 @@ describe('RepoDiscoveryService', () => {
       addSub(mid, library, 'vendor/inner');
       const parent = join(root, 'parent');
       initRepo(parent);
-      git(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', `file://${mid}`, 'vendor/mid']);
+      git(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', pathToFileURL(mid).href, 'vendor/mid']);
       git(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive']);
       git(parent, ['commit', '-m', 'add mid']);
       const repos = await RepoDiscoveryService.discoverRepos([parent]);
@@ -319,7 +324,7 @@ describe('RepoDiscoveryService', () => {
       initRepo(right);
 
       const repos = await RepoDiscoveryService.discoverRepos([root]);
-      const matches = repos.filter(r => r.path === left || r.path === right);
+      const matches = repos.filter(r => at(r) === left || at(r) === right);
       expect(matches).toHaveLength(2);
       // After dedupe their names must differ.
       const names = matches.map(r => r.name);

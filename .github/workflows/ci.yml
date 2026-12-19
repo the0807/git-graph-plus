@@ -2,7 +2,7 @@ name: CI
 
 # Docs-only changes skip CI: they cannot affect type checks, tests or the build.
 # No push trigger on main: it only fast-forwards to develop, so its commits were
-# already checked there, and release.yml re-runs the checks before publishing.
+# already checked there, and release.yml calls this workflow before publishing.
 # PRs against main still run CI before retarget-pr.yml moves them to develop.
 on:
   push:
@@ -15,6 +15,7 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+  workflow_call:
 
 permissions:
   contents: read
@@ -24,18 +25,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
+  check:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # git-flow is required for the Git Flow integration tests
-      # (submodule-lfs-flow.integration.test.ts). Without it those tests
-      # auto-skip via describe.skipIf — installing it ensures full coverage
-      # of the flow* methods on CI.
-      - name: Install git-flow
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends git-flow
 
       # The extension runs on VS Code's bundled Node (esbuild targets node18 for
       # older VS Code), so CI Node only hosts the toolchain and tests: use the
@@ -64,28 +58,6 @@ jobs:
       - name: Type check (webview)
         run: cd webview-ui && npm run check
 
-      - name: Run tests with coverage
-        run: npx vitest run --coverage
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: ./coverage/lcov.info
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-      # Codecov Test Analytics — flaky detection, slow-test ranking, failure
-      # history. `if: always()` so failed runs still upload (the failures are
-      # the most interesting data points).
-      - name: Upload test results to Codecov
-        if: always()
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          report_type: test_results
-          files: ./test-results.xml
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
-
       - name: Build extension
         run: npm run build:extension
 
@@ -96,3 +68,70 @@ jobs:
       # when a release tag is pushed.
       - name: Package extension
         run: npx @vscode/vsce package
+
+  # On every platform the extension runs on: paths, line endings and git itself
+  # differ there. Coverage is measured once, on Ubuntu.
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # git-flow is required for the Git Flow integration tests
+      # (submodule-lfs-flow.integration.test.ts). Without it those tests
+      # auto-skip via describe.skipIf — installing it on Ubuntu ensures
+      # full coverage of the flow* methods on CI.
+      - name: Install git-flow
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends git-flow
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            webview-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install webview dependencies
+        run: npm ci
+        working-directory: webview-ui
+
+      - name: Run tests with coverage
+        if: matrix.os == 'ubuntu-latest'
+        run: npx vitest run --coverage
+
+      - name: Run tests
+        if: matrix.os != 'ubuntu-latest'
+        run: npx vitest run
+
+      # Not for a release's run: develop already reported that commit.
+      - name: Upload coverage to Codecov
+        if: matrix.os == 'ubuntu-latest' && github.ref_type != 'tag'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ./coverage/lcov.info
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      # Codecov Test Analytics — flaky detection, slow-test ranking, failure
+      # history. `if: always()` so failed runs still upload (the failures are
+      # the most interesting data points).
+      - name: Upload test results to Codecov
+        if: always() && matrix.os == 'ubuntu-latest' && github.ref_type != 'tag'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          report_type: test_results
+          files: ./test-results.xml
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
