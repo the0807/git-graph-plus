@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import CommitHoverCard from '../CommitHoverCard.svelte';
+import { commitStore } from '../../../lib/stores/commits.svelte';
+import { graphColorsStore } from '../../../lib/stores/graph-colors.svelte';
+import { DEFAULT_GRAPH_COLORS } from '../../../lib/utils/graph-color';
+import { REF_COLORS } from '../../../lib/ref-badge';
 import type { Commit } from '../../../lib/types';
 
 const commit: Commit = {
@@ -69,5 +73,26 @@ describe('CommitHoverCard', () => {
     const names = [...container.querySelectorAll('.ref-badge .ref-name')].map(e => e.textContent);
     expect(names).toEqual(['main', 'b1', 'b2', 'origin/main']);
     expect(container.querySelector('.ref-more')?.textContent).toBe('+1');
+  });
+
+  it("colors branch badges in the commit's graph lane, and tags in their own color", () => {
+    const refs: Commit['refs'] = [{ type: 'branch', name: 'main' }, { type: 'tag', name: 'v1.0' }];
+    const badgeColors = (c: Commit) => {
+      const { container } = render(CommitHoverCard, { commit: c, x: 0, y: 0, onClose: vi.fn() });
+      return [...container.querySelectorAll<HTMLElement>('.ref-badge')].map(e => e.style.getPropertyValue('--badge-color'));
+    };
+    graphColorsStore.set(['#e6194b', '#38a745']);
+    commitStore.setData({
+      commits: [{ ...commit, refs }],
+      dots: [{ center: { x: 0, y: 0 }, color: 1, type: 'default' }],
+    });
+    try {
+      expect(badgeColors({ ...commit, refs })).toEqual(['#38a745', REF_COLORS.tag]);
+      // A commit outside the loaded log keeps the plain branch color.
+      expect(badgeColors({ ...commit, hash: 'other', refs })).toEqual([REF_COLORS.branch, REF_COLORS.tag]);
+    } finally {
+      commitStore.setData({ commits: [] });
+      graphColorsStore.set([...DEFAULT_GRAPH_COLORS]);
+    }
   });
 });

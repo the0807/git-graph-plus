@@ -22,6 +22,7 @@
   import { openHostModal } from './lib/host-modal';
   import { endsConflict } from './lib/ends-conflict';
   import { dateFormatStore } from './lib/stores/date-format.svelte';
+  import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
   import type { BisectState, CommitGraphData, ConflictFileStatus, FlowConfig, OperationType } from './lib/types';
@@ -96,6 +97,13 @@
   // (graph, commit details, modal pills) scales with the setting consistently.
   $effect(() => {
     document.documentElement.style.setProperty('--badge-bar-width', `${uiStore.badgeBarWidth}px`);
+  });
+
+  // Role colors of the graph color scheme, for modal pills and ref badges (#85).
+  $effect(() => {
+    for (const [name, value] of Object.entries(graphColorsStore.cssVars)) {
+      document.documentElement.style.setProperty(name, value);
+    }
   });
 
   // The detail panel opens only for a commit that is actually loaded. A hash

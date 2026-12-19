@@ -235,7 +235,8 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github` or `gitlab` so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | Branch badge bar thickness (`thin`, `medium`, `thick`)   |
 | `gitGraphPlus.branchColors`            | `[]`          | Fixed branch colors by name pattern (regex → hex)        |
-| `gitGraphPlus.graphColors`             | 12 colors     | Color palette auto-assigned to graph rails (hex strings) |
+| `gitGraphPlus.graphColorScheme`        | `default`     | Built-in colors for rails, modal pills and tag/worktree badges: `default`, `highContrast`, `colorblind` |
+| `gitGraphPlus.graphColors`             | `[]`          | Custom rail palette (hex strings), replaces the scheme   |
 
 ### Operation Defaults
 

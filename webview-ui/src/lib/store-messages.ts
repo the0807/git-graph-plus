@@ -70,7 +70,7 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       uiStore.interactiveRebaseMode = msg.payload.mode;
       return true;
     case 'setGraphColors':
-      graphColorsStore.set(msg.payload.colors);
+      graphColorsStore.set(msg.payload.colors, msg.payload.roles);
       return true;
     case 'setCommitLinkRules':
       commitLinkRulesStore.set(msg.payload.rules);

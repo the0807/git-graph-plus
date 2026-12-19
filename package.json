@@ -823,27 +823,32 @@
             "markdownDescription": "%config.graphStyle%",
             "order": 1
           },
+          "gitGraphPlus.graphColorScheme": {
+            "type": "string",
+            "enum": [
+              "default",
+              "highContrast",
+              "colorblind"
+            ],
+            "enumDescriptions": [
+              "%config.graphColorScheme.enum.default%",
+              "%config.graphColorScheme.enum.highContrast%",
+              "%config.graphColorScheme.enum.colorblind%"
+            ],
+            "default": "default",
+            "markdownDescription": "%config.graphColorScheme%",
+            "order": 2
+          },
           "gitGraphPlus.graphColors": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+              "format": "color-hex"
             },
-            "default": [
-              "#63b0f4",
-              "#73d13d",
-              "#ff7a45",
-              "#b37feb",
-              "#f759ab",
-              "#36cfc9",
-              "#ffc53d",
-              "#ff4d4f",
-              "#597ef7",
-              "#9254de",
-              "#43e8d8",
-              "#faad14"
-            ],
+            "default": [],
             "markdownDescription": "%config.graphColors%",
-            "order": 2
+            "order": 3
           },
           "gitGraphPlus.branchColors": {
             "type": "array",
@@ -866,7 +871,7 @@
               ]
             },
             "markdownDescription": "%config.branchColors%",
-            "order": 3
+            "order": 4
           },
           "gitGraphPlus.branchBadgeBarThickness": {
             "type": "string",
@@ -882,7 +887,7 @@
             ],
             "default": "thin",
             "description": "%config.branchBadgeBarThickness%",
-            "order": 4
+            "order": 5
           },
           "gitGraphPlus.avatars": {
             "type": "string",
@@ -898,20 +903,20 @@
             ],
             "default": "online",
             "markdownDescription": "%config.avatars%",
-            "order": 5
+            "order": 6
           },
           "gitGraphPlus.showAvatars": {
             "type": "boolean",
             "default": true,
             "markdownDeprecationMessage": "%config.showAvatars.deprecation%",
             "markdownDescription": "%config.showAvatars%",
-            "order": 5
+            "order": 6
           },
           "gitGraphPlus.showSignatureStatus": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.showSignatureStatus%",
-            "order": 6
+            "order": 7
           }
         }
       },

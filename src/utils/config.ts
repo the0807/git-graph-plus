@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
 import type { GraphStyle, LogOptions } from '../git/types';
 import { DEFAULT_MODAL_DEFAULTS, resolveModalDefaults, type ModalDefaults } from './modal-defaults';
-import { resolveGraphColors } from '../git/graph-colors';
+import { resolveGraphColors, resolveRoleColors, type GraphColorSettings } from '../git/graph-colors';
 
 /** The extension's settings; with `scope`, as they apply to that resource. */
 function cfg(scope?: vscode.ConfigurationScope): vscode.WorkspaceConfiguration {
@@ -233,9 +233,14 @@ export function readBranchColorsSetting(): unknown {
   return cfg().get('branchColors');
 }
 
-/** gitGraphPlus.graphColors, validated (falls back to the default palette). */
-export function readGraphColors(): string[] {
-  return resolveGraphColors(cfg().get('graphColors'));
+/**
+ * The graph palette (a valid custom gitGraphPlus.graphColors, else
+ * gitGraphPlus.graphColorScheme's) and the scheme's role colors.
+ */
+export function readGraphColorSettings(): GraphColorSettings {
+  const c = cfg();
+  const scheme = c.get('graphColorScheme');
+  return { colors: resolveGraphColors(c.get('graphColors'), scheme), roles: resolveRoleColors(scheme) };
 }
 
 /** The raw settings commit-message link rules are built from. */

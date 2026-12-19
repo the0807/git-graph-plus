@@ -272,10 +272,10 @@
     flex-shrink: 0;
   }
 
-  :global(.modal-pill--source) { --pill-color: #73d13d; }
-  :global(.modal-pill--target) { --pill-color: #63b0f4; }
+  :global(.modal-pill--source) { --pill-color: var(--role-source); }
+  :global(.modal-pill--target) { --pill-color: var(--role-target); }
   :global(.modal-pill--danger) { --pill-color: var(--status-danger); background: color-mix(in srgb, var(--status-danger) 18%, transparent); }
-  :global(.modal-pill--tag)    { --pill-color: #f0c040; background: color-mix(in srgb, #f0c040 20%, transparent); }
+  :global(.modal-pill--tag)    { --pill-color: var(--role-tag); background: color-mix(in srgb, var(--role-tag) 20%, transparent); }
   :global(.modal-pill--stash)  { --pill-color: #888; background: color-mix(in srgb, #888 28%, transparent); }
 
   /* Light theme overrides */
@@ -285,7 +285,7 @@
     border: 1px solid rgba(0, 0, 0, 0.15);
   }
 
-  :global(body.vscode-light .modal-pill--tag)    { background: color-mix(in srgb, #f0c040 20%, #fff); }
+  :global(body.vscode-light .modal-pill--tag)    { background: color-mix(in srgb, var(--role-tag) 20%, #fff); }
   :global(body.vscode-light .modal-pill--stash)  { background: color-mix(in srgb, #888 28%, #fff); }
 
   :global(.modal-arrow) {

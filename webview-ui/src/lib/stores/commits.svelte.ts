@@ -46,6 +46,19 @@ class CommitStore {
     return m;
   });
 
+  // Hash → row index; dots share the commits' order.
+  private indexByHash = $derived.by(() => {
+    const m = new Map<string, number>();
+    this.commits.forEach((c, i) => m.set(c.hash, i));
+    return m;
+  });
+
+  /** The graph node drawn for `hash`, if the loaded log has that commit. */
+  dotOf(hash: string): GraphDotData | undefined {
+    const i = this.indexByHash.get(hash);
+    return i === undefined ? undefined : this.dots[i];
+  }
+
   setData(data: CommitGraphData) {
     this.commits = data.commits;
     // git lengthens %h past the repo's abbreviation only to keep a hash

@@ -4,6 +4,7 @@
   import type { Commit } from '../../lib/types';
   import { displayName } from '../../lib/utils/github-login';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
+  import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { detailRefs } from '../../lib/ref-badge';
   import RefBadge from './RefBadge.svelte';
 
@@ -21,6 +22,8 @@
   // Same refs and order as the details panel's Refs row.
   const allRefs = $derived(detailRefs(commit.refs ?? []));
   const shownRefs = $derived(allRefs.slice(0, MAX_REFS));
+  // Branch badges in the commit's graph lane color, as the graph draws them.
+  const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
 
   // First lines of the message body (clamped to 3 lines in CSS).
   const bodyPreview = $derived((commit.body ?? '').trim());
@@ -82,7 +85,7 @@
   {#if shownRefs.length > 0}
     <div class="ref-line">
       {#each shownRefs as ref}
-        <RefBadge {ref} />
+        <RefBadge {ref} {laneColor} />
       {/each}
       {#if allRefs.length > MAX_REFS}
         <span class="ref-more">+{allRefs.length - MAX_REFS}</span>

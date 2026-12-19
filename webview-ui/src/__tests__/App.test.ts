@@ -10,6 +10,8 @@ import { uiStore } from '../lib/stores/ui.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { avatarStore } from '../lib/stores/avatars.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
+import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
+import { DEFAULT_GRAPH_COLORS } from '../lib/utils/graph-color';
 import { waitUntil } from './wait-until';
 import type { Commit } from '../lib/types';
 import { makeCommit } from './commit-fixture';
@@ -119,6 +121,24 @@ describe('App — message handling', () => {
       expect(uiStore.badgeBarWidth).toBe(6);
       expect(document.documentElement.style.getPropertyValue('--badge-bar-width')).toBe('6px');
     });
+  });
+
+  it("setGraphColors puts the scheme's role colors and the first lane color in CSS vars", async () => {
+    render(App);
+    const roles = { source: '#228833', target: '#4477aa', tag: '#c28600', worktree: '#1d99e0' };
+    postFromHost('setGraphColors', { colors: ['#123456', '#654321'], roles });
+    try {
+      await waitFor(() => {
+        const css = document.documentElement.style;
+        expect(css.getPropertyValue('--role-source')).toBe('#228833');
+        expect(css.getPropertyValue('--role-target')).toBe('#4477aa');
+        expect(css.getPropertyValue('--role-tag')).toBe('#c28600');
+        expect(css.getPropertyValue('--role-worktree')).toBe('#1d99e0');
+        expect(css.getPropertyValue('--role-branch')).toBe('#123456');
+      });
+    } finally {
+      graphColorsStore.set([...DEFAULT_GRAPH_COLORS]);
+    }
   });
 
   it('setAvatarMode sets avatarStore.mode', async () => {

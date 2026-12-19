@@ -2,6 +2,7 @@ import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, Si
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
+import type { GraphColorSettings } from '../git/graph-colors';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
@@ -230,7 +231,7 @@ export type ExtensionMessage =
   | { type: 'setAvatarMode'; payload: { mode: AvatarMode } }
   | { type: 'setDateFormat'; payload: DateFormatSettings }
   | { type: 'setBadgeBarThickness'; payload: { width: number } }
-  | { type: 'setGraphColors'; payload: { colors: string[] } }
+  | { type: 'setGraphColors'; payload: GraphColorSettings }
   | { type: 'setCommitLinkRules'; payload: { rules: LinkRule[] } }
   | { type: 'repoList'; payload: { repos: RepoInfo[]; active: string } }
   | { type: 'uncommittedDiffData'; payload: { staged: ChangedFile[]; unstaged: ChangedFile[] } }

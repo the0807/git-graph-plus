@@ -1,10 +1,11 @@
 import type { Ref } from './types';
 
-/** Badge accent colors shared by the graph, the details panel and the hover card. */
+/** Badge accent colors shared by the graph, the details panel and the hover
+ *  card. The role colors follow the graph color scheme (see App.svelte). */
 export const REF_COLORS = {
-  tag: '#f0c040',
-  worktree: '#4caf50',
-  branch: '#63b0f4',
+  tag: 'var(--role-tag)',
+  worktree: 'var(--role-worktree)',
+  branch: 'var(--role-branch)',
   stash: 'var(--text-secondary, #888)',
 } as const;
 

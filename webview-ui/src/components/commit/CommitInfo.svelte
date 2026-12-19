@@ -11,6 +11,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
+  import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -37,6 +38,8 @@
 
   const vscode = getVsCodeApi();
   const shownRefs = $derived(detailRefs(commit.refs));
+  // Branch badges in the commit's graph lane color, as the graph draws them.
+  const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
 
   // Commit message rendering: auto-detect Markdown per commit. When the message
   // has no Markdown we show plain text with no toggle. When it does, we default
@@ -100,7 +103,7 @@
         <span class="meta-label">{t('details.refs')}</span>
         <span class="meta-value">
           {#each shownRefs as ref}
-            <RefBadge {ref} />
+            <RefBadge {ref} {laneColor} />
           {/each}
         </span>
       </div>
