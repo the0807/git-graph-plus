@@ -201,6 +201,14 @@
         case 'repoList':
           // Signature cache is per repo; drop it when the active repo changes.
           if (msg.payload.active !== uiStore.activeRepo) signatureStore.clear();
+          // A switch from another repo (not the first list, which can arrive
+          // after the mount's conflict check): the conflict or pause belongs to
+          // the repo left behind, and the host reports the new repo's own.
+          if (uiStore.activeRepo && msg.payload.active !== uiStore.activeRepo) {
+            conflict = null;
+            rebasePaused = false;
+            pendingOp = null;
+          }
           uiStore.repos = msg.payload.repos;
           uiStore.activeRepo = msg.payload.active;
           commitStore.notGitRepo = false;

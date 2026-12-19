@@ -262,6 +262,31 @@ describe('App — message handling', () => {
     });
   });
 
+  it('drops the conflict and pause banners of the repo it switches away from', async () => {
+    const { container } = render(App);
+    const repos = [{ path: '/r/a', name: 'a', type: 'root' as const }, { path: '/r/b', name: 'b', type: 'root' as const }];
+    postFromHost('repoList', { repos, active: '/r/a' });
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('operationPaused', { operation: 'rebase' });
+    await waitFor(() => expect(container.querySelector('.rebase-pause-banner')).not.toBeNull());
+    // The same repo again (a rescan) keeps it.
+    postFromHost('repoList', { repos, active: '/r/a' });
+    await tick();
+    expect(container.querySelector('.rebase-pause-banner')).not.toBeNull();
+    postFromHost('repoList', { repos, active: '/r/b' });
+    // A leaving banner stays in the DOM, inert, while its slide-out runs.
+    await waitFor(() => expect(container.querySelector('.rebase-pause-banner:not([inert])')).toBeNull());
+    expect(container.querySelector('.conflict-banner:not([inert])')).toBeNull();
+  });
+
+  it('keeps a conflict that arrives before the first repo list', async () => {
+    const { container } = render(App);
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
+    postFromHost('repoList', { repos: [{ path: '/r/a', name: 'a', type: 'root' }], active: '/r/a' });
+    await waitFor(() => expect(uiStore.activeRepo).toBe('/r/a'));
+    expect(container.querySelector('.conflict-banner')).not.toBeNull();
+  });
+
   it('operationPaused with rebase shows the rebase pause banner', async () => {
     const { container } = render(App);
     postFromHost('operationPaused', { operation: 'rebase' });

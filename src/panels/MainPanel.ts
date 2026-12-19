@@ -446,6 +446,8 @@ export class MainPanel {
     });
 
     await this.refreshAll();
+    // The webview dropped the old repo's conflict banner with the repo list.
+    await this.syncConflictState();
   }
 
   public postShowModal(payload: ShowModalPayload): void {
@@ -657,10 +659,12 @@ export class MainPanel {
       MainPanel.pendingModal = null;
       this.post({ type: 'showModal', payload });
     }
-    if (MainPanel.pendingConflicts) {
-      MainPanel.pendingConflicts = false;
-      runInBackground(this.postConflicts(), 'conflict check');
-    }
+    // The webview asks for branches when it mounts and on a manual refresh.
+    // The watcher only sees a conflict happen: one a terminal merge or rebase
+    // left while the panel was closed has to be read here.
+    const conflicts = MainPanel.pendingConflicts ? this.postConflicts() : this.syncConflictState();
+    MainPanel.pendingConflicts = false;
+    runInBackground(conflicts, 'conflict check');
   }
 
   /** The settings the webview mirrors that are read from VS Code's config alone. */
@@ -1059,7 +1063,16 @@ export class MainPanel {
       runInBackground(this.postCommitLinkRules(), 'commit link rules');
     }
 
+    await this.syncConflictState();
+  }
+
+  /** Show, update or dismiss the conflict UI from what the repository holds
+   *  now, for a merge, rebase, ... started or ended outside the panel. */
+  private async syncConflictState(): Promise<void> {
+    const repoGeneration = this.repoGeneration;
     const state = await readConflictState(this.gitService, this.repoPath, this.allConflictFiles);
+    // Read for a repo the panel has since left.
+    if (repoGeneration !== this.repoGeneration) return;
     switch (state.kind) {
       case 'conflict':
         // New or updated conflict (merge/rebase started externally or in progress).
