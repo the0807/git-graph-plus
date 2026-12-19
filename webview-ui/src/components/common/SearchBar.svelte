@@ -11,6 +11,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { BranchInfo } from '../../lib/types';
@@ -173,7 +174,7 @@
   function handleKeydown(e: KeyboardEvent) {
     // Enter searches only from the search box: in a filter dropdown (its own
     // input, a branch row) it belongs to that control.
-    if (e.key === 'Enter' && e.target === inputEl) {
+    if (isSubmitEnter(e) && e.target === inputEl) {
       if (e.shiftKey) {
         navigatePrev();
       } else if (matchedHashes.length > 0 && query.trim()) {

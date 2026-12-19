@@ -174,6 +174,21 @@ describe('SearchBar — keyboard navigation', () => {
     expect(onNavigate).toHaveBeenCalledWith('h2');
   });
 
+  it('the Enter that ends an IME composition does not navigate', async () => {
+    setCommits([
+      commit({ hash: 'h1', subject: 'match a' }),
+      commit({ hash: 'h2', subject: 'match b' }),
+    ]);
+    const onNavigate = vi.fn();
+    const { container } = render(SearchBar, { ...baseProps, onNavigate });
+    const input = container.querySelector<HTMLInputElement>('.search-input')!;
+    await fireEvent.input(input, { target: { value: 'match' } });
+    vi.advanceTimersByTime(150);
+    onNavigate.mockClear();
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter', isComposing: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it('Escape with no open dropdown clears the query', async () => {
     setCommits([commit({ hash: 'h1', subject: 'x' })]);
     const onResults = vi.fn();

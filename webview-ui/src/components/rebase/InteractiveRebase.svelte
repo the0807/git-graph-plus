@@ -8,6 +8,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { clampToViewport } from '../../lib/utils/clamp-to-viewport';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { t } from '../../lib/i18n/index.svelte';
   import type { Commit } from '../../lib/types';
   import Modal from '../common/Modal.svelte';
@@ -291,7 +292,7 @@
     if (loading || todos.length === 0) return;
 
     // Ctrl/Cmd+Enter starts the rebase, even while editing a message.
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (isSubmitEnter(e) && (e.ctrlKey || e.metaKey)) {
       if (hasChanges) { e.preventDefault(); surfaceFailure(execute()); }
       return;
     }
