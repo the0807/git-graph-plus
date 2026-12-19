@@ -29,7 +29,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 - **충돌 예측 & 해결** - merge, rebase, cherry-pick, revert 실행 전에 충돌 파일을 미리 확인하고, VS Code 병합 편집기로 해결
 - **내장 Diff 뷰어** - 사용 중인 VS Code 색 테마로 구문 강조, 트리/목록 파일 보기, 파일/hunk/줄 단위 되돌리기, 이미지 diff (나란히 보기, 스와이프, 오니언 스킨), 외부 diff 도구 연동
 - **읽기 쉬운 커밋 메시지** - 마크다운 렌더링과 일반 텍스트 토글, 그래프 커밋 제목의 inline 마크다운, GitHub/GitLab 자동 감지 이슈/PR 링크
-- **내 취향대로** - 온라인 또는 로컬 생성 아바타, 상대/사용자 정의 형식 날짜, 패턴별 브랜치 색상, 영어/한국어/중국어 UI
+- **내 취향대로** - 곡선 또는 직각 그래프 선, 고대비·색각 이상 대응 색 구성, 온라인 또는 로컬 생성 아바타, 상대/사용자 정의 형식 날짜, 패턴별 브랜치 색상, 영어/한국어/중국어 UI
 - **고급 Git 도구** - Git Flow, Bisect, LFS 파일 잠금, 서브모듈, 통계, dangling 커밋 복구가 포함된 Reflog
 
 ---
@@ -45,7 +45,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 | 기능              | 설명                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------- |
-| **그래프 시각화** | 색상 구분 브랜치 레일과 머지 라인이 포함된 인터랙티브 커밋 그래프, 곡선 또는 직각 꺾임으로 표시 (`gitGraphPlus.graphStyle`) |
+| **그래프 시각화** | 색상 구분 브랜치 레일과 머지 라인이 포함된 인터랙티브 커밋 그래프 |
 | **Simplify & Merge 접기** | Simplify는 일직선 구간을 숨기고 브랜치 끝, merge, 분기점만 유지; merge를 개별(점 클릭 또는 ←/→) 또는 한 번에 모두 접기, 숨겨진 커밋은 `+N` 배지로 표시 |
 | **Reflog 커밋**   | reflog에만 남은 커밋(rebase 전 원본 등)을 회색 선과 점선 노드로 그래프에 표시 (선택) |
 | **커밋 정렬**     | Fork와 같은 위상순 정렬로 명확한 브랜치 히스토리 표시                                     |
@@ -60,8 +60,6 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | **브랜치 필터**   | 선택한 하나 이상의 브랜치에서 도달 가능한 커밋만 표시하거나, 로컬/리모트 소스로 필터링     |
 | **미커밋 변경사항** | 미커밋 변경사항을 가상 노드로 표시합니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
 | **Push 상태**     | 로컬 전용 커밋은 파란 점 (push 안 됨), 리모트 전용 커밋은 회색 점 (리모트가 앞서감)       |
-| **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜 |
-| **테마**          | 라이트, 다크, 고대비 VS Code 테마 완벽 지원                                               |
 
 ### 브랜치 & 태그 관리
 
@@ -143,6 +141,11 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 ### Stash & Worktree
 
+<p>
+  <img src="resources/stash.png" width="49%" />
+  <img src="resources/worktree.png" width="49%" />
+</p>
+
 | 기능                | 설명                                                                      |
 | ------------------- | ------------------------------------------------------------------------- |
 | **Stash**           | 저장, 적용, pop, 삭제 - untracked 파일 및 keep-index 옵션 포함; stash에서 개별 파일/폴더 복원; VS Code multi-diff 에디터로 stash 보기 |
@@ -156,7 +159,10 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
   <img src="resources/gitflow.gif" width="49%" />
 </p>
 
-![Reflog](resources/reflog.png)
+<p>
+  <img src="resources/reflog.png" width="49%" />
+  <img src="resources/reflog_commits.gif" width="49%" />
+</p>
 
 | 기능           | 설명                                                                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -179,6 +185,24 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 - 브랜치, 리모트 브랜치, 태그, stash를 클릭하면 그래프에서 표시, 우클릭으로 전체 컨텍스트 메뉴
 - 브랜치 정렬: `main`/`master` 우선, 이후 알파벳순
 - 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
+
+### 외관
+
+| 곡선 (`rounded`) | 직각 (`angular`) |
+| :---: | :---: |
+| <img src="resources/graph_rounded.png" /> | <img src="resources/graph_angular.png" /> |
+
+| 기본 (`default`) | 고대비 (`highContrast`) | 색각 이상 대응 (`colorblind`) |
+| :---: | :---: | :---: |
+| <img src="resources/graph_rounded.png" /> | <img src="resources/graph_high_contrast.png" /> | <img src="resources/graph_colorblind.png" /> |
+
+| 기능               | 설명 |
+| ------------------ | ---- |
+| **그래프 스타일**  | 레일과 머지 라인을 곡선 또는 직각 꺾임으로 표시 (`gitGraphPlus.graphStyle`) |
+| **색 구성**        | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 팔레트 `default`, `highContrast`, `colorblind` (`gitGraphPlus.graphColorScheme`), 또는 직접 지정한 레일 팔레트 (`gitGraphPlus.graphColors`) |
+| **브랜치 색상**    | 이름이 패턴과 일치하는 브랜치에 고정 색 지정 (`gitGraphPlus.branchColors`) |
+| **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜 |
+| **테마**          | 라이트, 다크, 고대비 VS Code 테마 완벽 지원                                               |
 
 ### 다국어 지원
 

@@ -29,7 +29,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 - **Conflict Prediction & Resolution** - See which files would conflict before you merge, rebase, cherry-pick, or revert, then resolve in VS Code's merge editor
 - **Built-in Diff Viewer** - Highlighted with your own VS Code color theme, tree or list file view, reverse a file/hunk/lines, image diff (side-by-side, swipe, onion-skin), or hand off to your external diff tool
 - **Readable Commit Messages** - Markdown rendering with a Plain toggle, inline Markdown in graph subjects, plus clickable issue/PR links auto-detected for GitHub and GitLab
-- **Make It Yours** - Online or locally generated avatars, relative or custom-format dates, branch colors by pattern, and English/Korean/Chinese UI
+- **Make It Yours** - Rounded or angular graph lines, high-contrast and colorblind-friendly color schemes, online or locally generated avatars, relative or custom-format dates, branch colors by pattern, and English/Korean/Chinese UI
 - **Advanced Git Tooling** - Git Flow, Bisect, LFS file locks, Submodules, Statistics, and Reflog with dangling-commit recovery
 
 ---
@@ -45,7 +45,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 | Feature                 | Description                                                                                                           |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Graph Visualization** | Interactive commit graph with color-coded branch rails and merge lines, drawn with rounded curves or angular elbows (`gitGraphPlus.graphStyle`) |
+| **Graph Visualization** | Interactive commit graph with color-coded branch rails and merge lines |
 | **Simplify & Collapse Merges** | Simplify hides linear runs and keeps branch tips, merges, and fork points; fold any merge (click its dot or press ←/→) or all of them at once, with a `+N` badge for hidden commits |
 | **Reflog Commits**      | Optionally show reflog-only commits (e.g. pre-rebase originals) in the graph, drawn with gray lines and dashed nodes |
 | **Commit Ordering**     | Topological ordering like Fork for clear branch history                                                               |
@@ -60,8 +60,6 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Branch Filter**       | Show only commits reachable from one or more selected branches, or filter by local/remote source                     |
 | **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node. Clicking it opens the VS Code SCM view for staging/committing. |
 | **Push Status**         | Blue dot for local-only commits (not pushed), gray dot for remote-only commits (remote ahead)                         |
-| **Avatars & Dates**     | Gravatar/GitHub avatars next to author names, locally generated ones for offline use, or names only; absolute, relative, or custom-format dates |
-| **Themes**              | Full support for light, dark, and high-contrast VS Code themes                                                        |
 
 ### Branch & Tag Management
 
@@ -143,6 +141,11 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 ### Stash & Worktree
 
+<p>
+  <img src="resources/stash.png" width="49%" />
+  <img src="resources/worktree.png" width="49%" />
+</p>
+
 | Feature            | Description                                                                      |
 | ------------------ | -------------------------------------------------------------------------------- |
 | **Stash**          | Save, apply, pop, and drop - with untracked files and keep-index options; restore individual files or folders from a stash; view a stash in VS Code's multi-diff editor |
@@ -156,7 +159,10 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
   <img src="resources/gitflow.gif" width="49%" />
 </p>
 
-![Reflog](resources/reflog.png)
+<p>
+  <img src="resources/reflog.png" width="49%" />
+  <img src="resources/reflog_commits.gif" width="49%" />
+</p>
 
 | Feature        | Description                                                                                                                                                                                  |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -179,6 +185,24 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 - Click a branch, remote branch, tag, or stash to show it in the graph; right-click for the full context menu
 - Branches sorted: `main`/`master` first, then alphabetical
 - Remote branches grouped into folders by `/`, like the Branches view
+
+### Appearance
+
+| Rounded (`rounded`) | Angular (`angular`) |
+| :---: | :---: |
+| <img src="resources/graph_rounded.png" /> | <img src="resources/graph_angular.png" /> |
+
+| Default (`default`) | High Contrast (`highContrast`) | Colorblind (`colorblind`) |
+| :---: | :---: | :---: |
+| <img src="resources/graph_rounded.png" /> | <img src="resources/graph_high_contrast.png" /> | <img src="resources/graph_colorblind.png" /> |
+
+| Feature            | Description |
+| ------------------ | ----------- |
+| **Graph Style**    | Rails and merge lines drawn with rounded curves or angular elbows (`gitGraphPlus.graphStyle`) |
+| **Color Schemes**  | Built-in `default`, `highContrast`, and `colorblind` palettes for rails, modal pills, and tag/worktree badges (`gitGraphPlus.graphColorScheme`), or your own rail palette (`gitGraphPlus.graphColors`) |
+| **Branch Colors**  | Fixed colors for branches whose name matches a pattern (`gitGraphPlus.branchColors`) |
+| **Avatars & Dates**     | Gravatar/GitHub avatars next to author names, locally generated ones for offline use, or names only; absolute, relative, or custom-format dates |
+| **Themes**              | Full support for light, dark, and high-contrast VS Code themes                                                        |
 
 ### Internationalization
 
