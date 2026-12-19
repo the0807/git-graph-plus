@@ -456,6 +456,36 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('resolved\n');
     });
 
+    it('skips cherry-picked commits that end up empty, and applies the rest', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'feature']);
+      const one = commit(repo.path, 'one', { 'a.txt': 'feature\n' });
+      const dup = commit(repo.path, 'already there', { 'b.txt': 'b\n' });
+      const last = commit(repo.path, 'last', { 'c.txt': 'c\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main edit', { 'a.txt': 'main\n', 'b.txt': 'b\n' });
+
+      await expect(svc.cherryPick([one, dup, last])).rejects.toThrow();
+      writeFileSync(join(repo.path, 'a.txt'), 'main\n'); // keep ours: nothing left of `one`
+      await svc.continueOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(runGit(repo.path, ['log', '-2', '--format=%s']).trim().split('\n')).toEqual(['last', 'main edit']);
+    });
+
+    it('finishes a revert that ends up empty', async () => {
+      commit(repo.path, 'init', { 'a.txt': 'one\n' });
+      const target = commit(repo.path, 'change', { 'a.txt': 'two\n' });
+      const tip = commit(repo.path, 'further change', { 'a.txt': 'three\n' });
+
+      await expect(svc.revert(target)).rejects.toThrow();
+      writeFileSync(join(repo.path, 'a.txt'), 'three\n');
+      await svc.continueOperation();
+
+      expect((await svc.getOperationState()).type).toBeNull();
+      expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(tip);
+    });
+
     it('finalizes a revert after the conflict is resolved', async () => {
       commit(repo.path, 'init', { 'a.txt': 'one\n' });
       const target = commit(repo.path, 'change', { 'a.txt': 'two\n' });

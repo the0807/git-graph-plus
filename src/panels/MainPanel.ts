@@ -768,6 +768,9 @@ export class MainPanel {
         type: 'error',
         payload: { message: errorMessage, source: message.type },
       });
+      // A cherry-pick can stop without a conflict (nothing left to commit):
+      // offer to continue or abort it.
+      if (message.type === 'cherryPick') await this.syncConflictState();
     }
   }
 

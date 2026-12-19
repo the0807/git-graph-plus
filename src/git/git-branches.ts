@@ -23,7 +23,7 @@ function checkoutArgs(options: CheckoutOptions | undefined): string[] {
 /**
  * Branch and tag commands: checking out, creating, renaming and deleting
  * branches and tags, merging (squash included), fast-forwarding a branch
- * that isn't checked out, and a plain rebase with its continue/skip/abort.
+ * that isn't checked out, and a plain rebase.
  */
 export class GitBranches {
   constructor(private readonly git: BranchesGitHost) {}

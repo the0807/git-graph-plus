@@ -107,9 +107,41 @@ export class GitOperation {
       case 'squash': await this.git.exec(['commit']); break;
       case 'rebase': await this.git.exec(['rebase', '--continue']); break;
       case 'am': await this.git.exec(['am', '--continue']); break;
-      case 'cherry-pick': await this.git.exec(['cherry-pick', '--continue']); break;
-      case 'revert': await this.git.exec(['revert', '--continue']); break;
+      case 'cherry-pick': await this.continueSequence('cherry-pick', 'CHERRY_PICK_HEAD'); break;
+      case 'revert': await this.continueSequence('revert', 'REVERT_HEAD'); break;
     }
+  }
+
+  /**
+   * Continue a cherry-pick or revert. `--continue` refuses a commit with
+   * nothing left to commit (resolved to what HEAD already has, or applied
+   * before) and asks for `--skip`, so skip those, as `rebase --continue` does
+   * by itself.
+   */
+  private async continueSequence(command: 'cherry-pick' | 'revert', head: string): Promise<void> {
+    let skipped: string | null = null;
+    for (;;) {
+      const empty = await this.emptyStop(head);
+      try {
+        await this.git.exec([command, empty ? '--skip' : '--continue']);
+        return;
+      } catch (err) {
+        // It can stop again at a later commit that is empty too. The same one
+        // twice means skipping failed.
+        const next = await this.emptyStop(head);
+        if (!next || next === empty || next === skipped) throw err;
+        skipped = empty;
+      }
+    }
+  }
+
+  /** The commit a cherry-pick or revert stopped at when it has nothing to
+   *  commit: no conflict left and nothing staged. Null otherwise. */
+  private async emptyStop(head: string): Promise<string | null> {
+    const stopped = (await this.git.exec(['rev-parse', '--verify', '--quiet', head]).catch(() => '')).trim();
+    if (!stopped) return null;
+    const staged = await this.git.exec(['diff', '--cached', '--name-only', '-z']);
+    return staged === '' ? stopped : null;
   }
 
   async abort(): Promise<void> {

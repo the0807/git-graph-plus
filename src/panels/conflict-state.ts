@@ -50,8 +50,11 @@ export async function readConflictState(
     const editPaused = await access(path.join(gitDir, 'rebase-merge', 'stopped-sha')).then(() => true, () => false);
     return editPaused ? { kind: 'paused', operation: 'rebase' } : { kind: 'none' };
   }
-  if (conflictFiles.length === 0 && (opState.type === 'cherry-pick' || opState.type === 'revert') && opState.betweenCommits) {
-    return { kind: 'paused', operation: opState.type };
+  if (conflictFiles.length === 0 && (opState.type === 'cherry-pick' || opState.type === 'revert')) {
+    // A cherry-pick with nothing conflicting stopped at a commit that would be
+    // empty. Not told for a revert: `revert --no-commit` leaves the same state.
+    const stoppedEmpty = opState.type === 'cherry-pick' && known.length === 0;
+    if (opState.betweenCommits || stoppedEmpty) return { kind: 'paused', operation: opState.type };
   }
   if (known.length > 0 && !opState.type) return { kind: 'ended' };
   return { kind: 'none' };

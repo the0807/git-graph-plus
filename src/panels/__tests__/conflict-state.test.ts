@@ -54,6 +54,13 @@ describe('readConflictState', () => {
     expect(await readConflictState(g, repo, ['a'])).toEqual({ kind: 'paused', operation: 'cherry-pick' });
   });
 
+  it('reports a cherry-pick stopped at an empty commit, but not a resolved conflict or a revert --no-commit', async () => {
+    writeFileSync(path.join(repo, '.git', 'CHERRY_PICK_HEAD'), 'x\n');
+    expect(await readConflictState(git([], 'cherry-pick'), repo, [])).toEqual({ kind: 'paused', operation: 'cherry-pick' });
+    expect(await readConflictState(git([], 'cherry-pick'), repo, ['a'])).toEqual({ kind: 'none' });
+    expect(await readConflictState(git([], 'revert'), repo, [])).toEqual({ kind: 'none' });
+  });
+
   it('reports a known conflict whose operation ended elsewhere', async () => {
     expect(await readConflictState(git([], null), repo, ['a'])).toEqual({ kind: 'ended' });
   });
