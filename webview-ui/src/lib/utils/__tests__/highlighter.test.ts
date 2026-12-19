@@ -134,6 +134,17 @@ describe('highlightFileLines', () => {
     expect(got!.get(101)).toBe(expected(99).replace('/* a comment', 'the chunk boundary */'));
   });
 
+  it('keeps colouring Markdown after an HTML block, which ends at an empty line', async () => {
+    const h = await getHighlighter();
+    // As the editor's grammars do: HTML inside Markdown is known.
+    await h.loadLanguage(import('shiki/langs/html-derivative.mjs'));
+    await ensureLanguage(h, 'markdown');
+    const text = '<p>\n  <img src="a.png" />\n</p>\n\n### Title\n';
+    const got = await highlightFileLines(h, text, 'markdown', 'dark-plus', new Set([4, 5]), () => false);
+    expect(got!.get(4)).toBe('');
+    expect(got!.get(5)).toContain('color:#569CD6');
+  });
+
   it('numbers lines at LF only, as git does: a lone CR stays in its line', async () => {
     const h = await getHighlighter();
     const plain = await highlightFileLines(h, 'a\rb\r\nc\n', 'not-loaded', 'dark-plus', new Set([1, 2, 3]), () => false);

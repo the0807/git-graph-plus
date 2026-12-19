@@ -330,6 +330,15 @@ const FILE_CHUNK_LINES = 20;
 const FILE_SLICE_MS = 12;
 
 /**
+ * Shiki never hands an empty line to the grammar, so a construct that ends at
+ * one stayed open: in Markdown an HTML block (`<p>...</p>`) left the rest of
+ * the file uncoloured. A space makes it a blank line the grammar does see.
+ */
+function forGrammar(lines: string[]): string {
+  return lines.map(line => line || ' ').join('\n');
+}
+
+/**
  * HTML of the `wanted` lines (1-based) of a whole file. Tokenizes from the top
  * so multi-line constructs (block comments, template strings) colour right,
  * but stops after the last wanted line, and works in chunks carrying the
@@ -360,7 +369,7 @@ export async function highlightFileLines(
     const end = Math.min(start + FILE_CHUNK_LINES, last);
     let result: TokensResult;
     try {
-      result = h.codeToTokens(lines.slice(start, end).join('\n'), {
+      result = h.codeToTokens(forGrammar(lines.slice(start, end)), {
         lang: lang as never,
         theme,
         grammarState: state,
@@ -370,7 +379,7 @@ export async function highlightFileLines(
     }
     state = result.grammarState;
     for (let i = start; i < end; i++) {
-      if (wanted.has(i + 1)) out.set(i + 1, tokensToHtml(result.tokens[i - start], lines[i]));
+      if (wanted.has(i + 1)) out.set(i + 1, lines[i] && tokensToHtml(result.tokens[i - start], lines[i]));
     }
     if (end < last && performance.now() - sliceStart > FILE_SLICE_MS) {
       await yieldToEventLoop();
