@@ -146,7 +146,7 @@
     width: min(760px, 92vw);
   }
 
-  :global(body.vscode-light) .modal {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .modal {
     box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.08);
   }
 
@@ -279,14 +279,14 @@
   :global(.modal-pill--stash)  { --pill-color: #888; background: color-mix(in srgb, #888 28%, transparent); }
 
   /* Light theme overrides */
-  :global(body.vscode-light .modal-pill) {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill) {
     background: rgba(0, 0, 0, 0.04);
     color: #000;
     border: 1px solid rgba(0, 0, 0, 0.15);
   }
 
-  :global(body.vscode-light .modal-pill--tag)    { background: color-mix(in srgb, var(--role-tag) 20%, #fff); }
-  :global(body.vscode-light .modal-pill--stash)  { background: color-mix(in srgb, #888 28%, #fff); }
+  :global(body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill--tag)    { background: color-mix(in srgb, var(--role-tag) 20%, #fff); }
+  :global(body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill--stash)  { background: color-mix(in srgb, #888 28%, #fff); }
 
   :global(.modal-arrow) {
     color: var(--text-secondary);

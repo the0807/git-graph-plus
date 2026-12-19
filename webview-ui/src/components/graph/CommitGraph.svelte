@@ -1565,7 +1565,7 @@
     box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
   }
 
-  :global(body.vscode-light) .ref-badge.drag-over {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge.drag-over {
     box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
   }
 
@@ -1624,9 +1624,9 @@
     box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
   }
 
-  :global(body.vscode-light) .ref-badge:hover,
-  :global(body.vscode-light) .badge-cloud-only:hover + .ref-badge,
-  :global(body.vscode-light) .badge-cloud-only:has(+ .ref-badge:hover) {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge:hover,
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .badge-cloud-only:hover + .ref-badge,
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .badge-cloud-only:has(+ .ref-badge:hover) {
     box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
   }
 
@@ -1698,19 +1698,19 @@
   }
 
   /* ---- Light theme overrides ---- */
-  :global(body.vscode-light) .bisect-indicator {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .bisect-indicator {
     background: color-mix(in srgb, var(--status-danger) 8%, transparent);
     border-color: color-mix(in srgb, var(--status-danger) 30%, transparent);
     color: var(--status-danger);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   }
 
-  :global(body.vscode-light) .bisect-indicator-cancel:hover {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .bisect-indicator-cancel:hover {
     background: rgba(0, 0, 0, 0.06);
   }
 
-  :global(body.vscode-light) .commit-row.compare-base,
-  :global(body.vscode-light) .commit-row.compare-active {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-row.compare-base,
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-row.compare-active {
     background: rgba(40, 100, 180, 0.08);
     box-shadow: inset 3px 0 0 #1a5fa0;
   }

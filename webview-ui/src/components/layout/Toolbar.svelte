@@ -599,7 +599,7 @@
     max-height: min(400px, calc(100vh - 60px));
   }
 
-  :global(body.vscode-light) .repo-dropdown {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .repo-dropdown {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   }
 
@@ -837,7 +837,7 @@
     font-size: var(--vscode-font-size, 13px);
   }
 
-  :global(body.vscode-light) .flow-dropdown {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .flow-dropdown {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
@@ -903,7 +903,7 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   }
 
-  :global(body.vscode-light) .flow-submenu {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .flow-submenu {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 

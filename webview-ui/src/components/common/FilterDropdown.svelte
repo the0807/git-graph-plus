@@ -114,7 +114,7 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   }
 
-  :global(body.vscode-light) .dropdown {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .dropdown {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   }
 

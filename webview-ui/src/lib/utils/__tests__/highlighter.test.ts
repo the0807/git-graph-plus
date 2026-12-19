@@ -182,3 +182,20 @@ describe('highlightFileLines', () => {
     expect(await highlightFileLines(h, source, 'typescript', 'dark-plus', new Set([102]), () => true)).toBeNull();
   });
 });
+
+describe('activeShikiTheme', () => {
+  it.each([
+    ['vscode-light', 'light-plus'],
+    ['vscode-high-contrast vscode-high-contrast-light', 'light-plus'],
+    ['vscode-high-contrast', 'dark-plus'],
+    ['vscode-dark', 'dark-plus'],
+  ])('%s uses %s', async (classes, theme) => {
+    const { activeShikiTheme } = await import('../highlighter');
+    document.body.className = classes;
+    try {
+      expect(activeShikiTheme()).toBe(theme);
+    } finally {
+      document.body.className = '';
+    }
+  });
+});

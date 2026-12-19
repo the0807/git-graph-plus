@@ -274,9 +274,11 @@ export function warmHighlighterLanguages(langs: string[] = ['vue', 'svelte', 'as
 }
 
 /** Theme that matches the current VS Code color theme, so highlighted tokens
- *  sit correctly on the diff background (dark-plus on dark, light-plus on light). */
+ *  sit correctly on the diff background (dark-plus on dark, light-plus on light).
+ *  VS Code gives a high-contrast light theme its own class, not `vscode-light`. */
 export function activeShikiTheme(): 'dark-plus' | 'light-plus' {
-  return typeof document !== 'undefined' && document.body.classList.contains('vscode-light')
+  const classes = typeof document === 'undefined' ? null : document.body.classList;
+  return classes?.contains('vscode-light') || classes?.contains('vscode-high-contrast-light')
     ? 'light-plus'
     : 'dark-plus';
 }

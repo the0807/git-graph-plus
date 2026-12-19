@@ -393,7 +393,7 @@
     border: 1px solid rgba(128, 128, 128, 0.1);
   }
 
-  :global(body.vscode-light) .message-section {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .message-section {
     background: rgba(0, 0, 0, 0.03);
     border-color: rgba(0, 0, 0, 0.08);
   }

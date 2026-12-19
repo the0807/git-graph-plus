@@ -148,7 +148,7 @@
     pointer-events: auto;
   }
 
-  :global(body.vscode-light) .conflict-files-popover {
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .conflict-files-popover {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   }
 
