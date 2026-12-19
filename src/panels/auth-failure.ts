@@ -8,15 +8,17 @@ import { repoTerminal } from './repo-terminal';
 
 /**
  * The remote a failed network op talked to, for picking the SSH/HTTPS auth
- * hint: the one the message named, else the current branch's upstream remote
- * (what a bare fetch/pull/push uses), else origin.
+ * hint: the one the message named, else the one a bare push goes to or, for a
+ * fetch or pull, the current branch's upstream remote, else origin.
  */
 export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remotes'>, message: WebviewMessage): Promise<string> {
   const payload = 'payload' in message ? message.payload as { remote?: unknown } | undefined : undefined;
   if (typeof payload?.remote === 'string' && payload.remote) return payload.remote;
   try {
     const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
-    const upstream = branches.find(b => b.current && !b.remote)?.upstream;
+    const current = branches.find(b => b.current && !b.remote);
+    if (message.type === 'push' && current?.pushRemote) return current.pushRemote;
+    const upstream = current?.upstream;
     if (upstream) {
       const { remote } = splitUpstreamRef(upstream, remotes.map(r => r.name));
       if (remote) return remote;
