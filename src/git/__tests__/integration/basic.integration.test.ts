@@ -852,6 +852,38 @@ describe('GitService integration — basic queries', () => {
       expect(patch).toContain('a/a.txt');
       expect(patch).not.toContain('a/b.txt');
     });
+
+    describe('of a merge commit', () => {
+      let merge: string;
+
+      beforeEach(() => {
+        commit(repo.path, 'init', { 'a.txt': 'a\n' });
+        runGit(repo.path, ['checkout', '-b', 'side']);
+        commit(repo.path, 'side work', { 'side.txt': 'side\n', 'other.txt': 'other\n' });
+        runGit(repo.path, ['checkout', 'main']);
+        commit(repo.path, 'main work', { 'a.txt': 'main\n' });
+        runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
+        merge = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+      });
+
+      it('exports what the merge brought in, applicable with git am', async () => {
+        const patch = await svc.formatPatch(merge);
+        expect(patch).toContain('From ' + merge);
+        expect(patch).toContain('Subject: [PATCH] merge side');
+        expect(patch).not.toContain('main work');
+
+        runGit(repo.path, ['reset', '--hard', 'HEAD~1']);
+        runGit(repo.path, ['am'], patch);
+        expect(runGit(repo.path, ['rev-parse', 'HEAD^{tree}'])).toBe(runGit(repo.path, ['rev-parse', `${merge}^{tree}`]));
+      });
+
+      it('restricts it to the given paths instead of exporting another commit', async () => {
+        const patch = await svc.formatPatch(merge, ['side.txt']);
+        expect(patch).toContain('From ' + merge);
+        expect(patch).toContain('b/side.txt');
+        expect(patch).not.toContain('other.txt');
+      });
+    });
   });
 
   describe('getImageBase64', () => {

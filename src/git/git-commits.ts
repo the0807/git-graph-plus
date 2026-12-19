@@ -176,12 +176,21 @@ export class GitCommits {
    * `git format-patch` for one commit, as a latin1 string (one char per byte)
    * so the caller can write it back with `Buffer.from(patch, 'latin1')` and
    * keep file content in any encoding byte-exact (#101).
+   *
+   * format-patch skips merges and would export the newest ordinary commit
+   * behind one, so a merge is printed in the same mail format by `git show`,
+   * against its first parent like every other view of it (#98). `show` doesn't
+   * walk history either, so `paths` only narrow the diff.
    */
   async formatPatch(hash: string, paths?: string[]): Promise<string> {
     this.git.assertSafeRef(hash, 'format-patch');
     // Standard a/ b/ prefixes whatever diff.noprefix / diff.mnemonicPrefix say, so
     // the patch applies with the usual `git am` / `git apply -p1`.
-    const args = ['format-patch', '-1', hash, '--stdout', '--src-prefix=a/', '--dst-prefix=b/'];
+    const prefixes = ['--src-prefix=a/', '--dst-prefix=b/'];
+    const args = await this.anyMergeCommit([hash])
+      ? ['show', '--format=email', '-m', '--first-parent', '--patch', '--stat', '--binary',
+        '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', ...prefixes, hash]
+      : ['format-patch', '-1', hash, '--stdout', ...prefixes];
     if (paths && paths.length > 0) {
       for (const p of paths) {
         this.git.assertSafePath(p, 'format-patch');
