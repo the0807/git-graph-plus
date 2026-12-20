@@ -61,7 +61,8 @@ describe('i18n key parity', () => {
       'cherryPick.cherryPick', 'revert.revert', 'merge.merge', 'rebaseBranch.rebase', 'reset.resetBtn',
       'stashPop.pop',
       'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick', 'conflict.op.squash',
-      'flow.group', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
+      'flow.init.production', 'flow.init.develop', 'flow.init.staging', 'flow.init.main', 'flow.init.feature', 'flow.init.bugfix', 'flow.init.release', 'flow.init.hotfix', 'flow.init.support',
+      'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
       'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls',
     ],
     zh: [
@@ -74,7 +75,7 @@ describe('i18n key parity', () => {
       'fetch.title', 'fetch.fetch', 'pull.title', 'pull.pull', 'revert.revert', 'merge.merge',
       'rebaseBranch.rebase', 'reset.resetBtn',
       'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick', 'conflict.op.squash',
-      'flow.group', 'flow.finish.step.checkout', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
+      'flow.finish.step.checkout', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
       'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls', 'stashPop.pop',
     ],
   };

@@ -339,7 +339,7 @@ export type GraphStyle = 'rounded' | 'angular';
 export type InteractiveRebaseMode = 'ui' | 'classic';
 
 /** The flow types whose prefix is asked for when setting a workflow up. */
-export type FlowInitType = 'feature' | 'release' | 'hotfix';
+export type FlowInitType = 'feature' | 'bugfix' | 'release' | 'hotfix' | 'support';
 
 /** A long-lived branch of the workflow. */
 export interface FlowBase {

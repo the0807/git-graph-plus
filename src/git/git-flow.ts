@@ -98,7 +98,7 @@ export class GitFlow {
     await this.renameBases(new Map(branches.filter(b => b.name !== b.preset).map(b => [b.preset, b.name])));
     for (const type of workflow.types) {
       await this.setConfig(`gitflow.branch.${type}.prefix`, options.prefixes[type] ?? '');
-      if (workflow.tags && type !== 'feature') {
+      if (workflow.tags && (type === 'release' || type === 'hotfix')) {
         await this.setConfig(`gitflow.branch.${type}.tagprefix`, options.versionTagPrefix);
       }
     }

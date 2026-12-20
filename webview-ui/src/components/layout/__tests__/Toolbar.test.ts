@@ -383,14 +383,29 @@ describe('Toolbar — flow dropdown', () => {
     expect(container.querySelector('.flow-dropdown')).toBeNull();
   });
 
-  it('reopening shows loading until the new answers come, not the last open\'s Flow state', async () => {
+  it('knows the Flow state before the menu opens, keeps it on a reopen, and drops it with the repository', async () => {
     const { container } = render(Toolbar);
+    const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'checkFlowStatus').length;
+    const submenu = () => container.querySelector('.flow-submenu-trigger')?.textContent?.trim();
+    uiStore.activeRepo = '/r/a';
+    await tick();
+    expect(asked(), 'the first repository').toBe(1);
+    postFromHost('flowStatus', { cli: 'next', initialized: true, config: GITHUB_FLOW });
+    await tick();
+    for (const open of ['first open', 'reopen']) {
+      await fireEvent.click(getFlow(container));
+      expect(submenu(), open).toBe('GitHub Flow');
+      await fireEvent.click(getFlow(container));
+    }
+    expect(asked(), 'each open').toBe(3);
+    postFromHost('operationComplete', { operation: 'flowInit' });
+    await waitFor(() => expect(asked(), 'a flow operation').toBe(4));
+
+    uiStore.activeRepo = '/r/b';
+    await tick();
+    expect(asked(), 'another repository').toBe(5);
     await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { cli: 'next', initialized: true, config: CLASSIC_FLOW });
-    await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
-    await fireEvent.click(getFlow(container)); // close
-    await fireEvent.click(getFlow(container)); // reopen, e.g. after switching repositories
-    expect(container.querySelector('.flow-submenu')?.textContent).toContain('Loading');
+    expect(container.querySelector('.flow-dropdown')?.textContent).toContain('Loading');
   });
 });
 
@@ -401,12 +416,13 @@ describe('Toolbar — flow buttons', () => {
     const lean = () => [...container.querySelectorAll('.flow-dropdown > .flow-dropdown-item')]
       .map(i => i.textContent?.trim() ?? '').filter(text => /^(Sync|Finish) /.test(text));
     for (const [cli, initialized] of [['next', false], ['missing', false], ['next', true], ['missing', true]] as const) {
+      uiStore.activeRepo = `/r/${cli}-${initialized}`;
       await fireEvent.click(getFlow(container));
       postFromHost('defaultBranch', { name: 'main' });
       await tick();
       expect(lean(), 'before the status is known').toEqual([]);
       postFromHost('flowStatus', { cli, initialized, config: initialized ? CLASSIC_FLOW : null });
-      await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
+      await waitFor(() => expect(container.querySelector('.flow-dropdown')?.textContent).not.toContain('Loading'));
       expect(lean(), `${cli}, set up: ${initialized}`).toEqual(initialized ? [] : [
         "Sync 'work' (Rebase on 'main')", "Finish 'work' (Merge into 'main')",
       ]);
@@ -414,34 +430,35 @@ describe('Toolbar — flow buttons', () => {
     }
   });
 
-  it('offers to install git-flow-next when it is missing or an older git-flow is there', async () => {
+  it('offers the one thing to do before a flow is set up, without a submenu', async () => {
+    const openFlowInit = vi.spyOn(modalStore, 'openFlowInit');
     const { container } = render(Toolbar);
-    for (const [cli, text] of [['missing', 'is not installed'], ['other', 'older git-flow']] as const) {
+    const last = () => [...container.querySelectorAll<HTMLElement>('.flow-dropdown-item')].at(-1)!;
+    for (const [cli, text] of [
+      ['missing', 'Install git-flow-next for Workflows'],
+      ['other', 'Install git-flow-next for Workflows'],
+      ['next', 'Initialize Workflow'],
+    ] as const) {
       await fireEvent.click(getFlow(container));
       postFromHost('flowStatus', { cli, initialized: false, config: null });
-      await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent, cli).toContain(text));
+      await waitFor(() => expect(last().textContent?.trim(), cli).toBe(text));
+      expect(container.querySelector('.flow-submenu'), cli).toBeNull();
       globalThis.__postedMessages = [];
-      const install = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-submenu .flow-dropdown-item'))
-        .find(b => b.textContent?.includes('Install git-flow-next'))!;
-      await fireEvent.click(install);
-      expect(globalThis.__postedMessages.map(m => m.data), cli).toContainEqual({ type: 'installGitFlow' });
+      await fireEvent.click(last());
+      if (cli === 'next') expect(openFlowInit).toHaveBeenCalled();
+      else expect(globalThis.__postedMessages.map(m => m.data), cli).toContainEqual({ type: 'installGitFlow' });
     }
   });
 
-  it('"Initialize" button in flow dropdown opens FlowInit modal', async () => {
-    const openFlowInit = vi.spyOn(modalStore, 'openFlowInit');
+  it('names the submenu after the workflow in use, or "Workflow" for one of its own', async () => {
     const { container } = render(Toolbar);
-    await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { cli: 'next', initialized: false, config: null });
-    await waitFor(() => {
-      const init = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item'))
-        .find(b => /initialize/i.test(b.textContent ?? ''));
-      expect(init).not.toBeUndefined();
-    });
-    const initBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item'))
-      .find(b => /initialize/i.test(b.textContent ?? ''))!;
-    await fireEvent.click(initBtn);
-    expect(openFlowInit).toHaveBeenCalled();
+    const ownFlow = { ...GITHUB_FLOW, topics: {} };
+    for (const [config, name] of [[CLASSIC_FLOW, 'Git Flow'], [GITHUB_FLOW, 'GitHub Flow'], [ownFlow, 'Workflow']] as const) {
+      await fireEvent.click(getFlow(container));
+      postFromHost('flowStatus', { cli: 'next', initialized: true, config });
+      await waitFor(() => expect(container.querySelector('.flow-submenu-trigger')?.textContent?.trim()).toBe(name));
+      await fireEvent.click(getFlow(container));
+    }
   });
 
   it('clicking "Start Feature/Release/Hotfix" opens the FlowStart modal', async () => {

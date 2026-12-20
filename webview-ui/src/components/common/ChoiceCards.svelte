@@ -1,13 +1,14 @@
 <script module lang="ts">
   // A pick-one choice shown as side-by-side cards, each with a line saying
-  // what it means. A radio group: arrow keys move between the enabled cards.
+  // what it means (unless the modal says it below). A radio group: arrow keys move between the enabled cards.
   export interface ChoiceCard<T extends string> {
     value: T;
-    icon: string;
+    /** A codicon class, or the URL of an image for a logo codicons lack. */
+    icon: string | { src: string };
     title: string;
     /** A git flag the choice maps to, shown as a badge (`--local`, `-b`). */
     flag?: string;
-    detail: string;
+    detail?: string;
     /** Grey the detail, as for a scope that holds nothing. */
     detailMuted?: boolean;
     disabled?: boolean;
@@ -54,11 +55,15 @@
       onclick={() => onChange(o.value)}
     >
       <span class="choice-head">
-        <i class="codicon {o.icon}"></i>
+        {#if typeof o.icon === 'string'}
+          <i class="codicon {o.icon}"></i>
+        {:else}
+          <img class="choice-logo" src={o.icon.src} alt="" />
+        {/if}
         <span class="choice-title">{o.title}</span>
         {#if o.flag}<span class="modal-flag-badge choice-flag">{o.flag}</span>{/if}
       </span>
-      <span class="choice-detail" class:muted={o.detailMuted}>{o.detail}</span>
+      {#if o.detail}<span class="choice-detail" class:muted={o.detailMuted}>{o.detail}</span>{/if}
     </button>
   {/each}
 </div>
@@ -66,7 +71,8 @@
 <style>
   .choice-cards {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 8px;
   }
 
@@ -110,6 +116,12 @@
 
   .choice-head .codicon {
     font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .choice-logo {
+    width: 14px;
+    height: 14px;
     flex-shrink: 0;
   }
 

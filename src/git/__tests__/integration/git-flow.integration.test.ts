@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { flowWorkflowOf } from '../../flow-workflows';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
@@ -17,12 +18,12 @@ const hasFlowNext = (() => {
 const CLASSIC: FlowInitOptions = {
   workflow: 'classic',
   branches: { production: 'main', develop: 'develop' },
-  prefixes: { feature: 'feature/', release: 'release/', hotfix: 'hotfix/' },
+  prefixes: { feature: 'feature/', bugfix: 'bugfix/', release: 'release/', hotfix: 'hotfix/', support: 'support/' },
   versionTagPrefix: 'v',
 };
 
 /** What flowStatus reports for a classic setup with these names. */
-const classicConfig = (production: string, develop: string, [feature, release, hotfix]: string[], tagPrefix: string): FlowConfig => ({
+const classicConfig = (production: string, develop: string, [feature, release, hotfix, bugfix = 'bugfix/', support = 'support/']: string[], tagPrefix: string): FlowConfig => ({
   bases: [
     { name: production, parent: null, autoUpdate: false },
     { name: develop, parent: production, autoUpdate: true },
@@ -31,9 +32,8 @@ const classicConfig = (production: string, develop: string, [feature, release, h
     feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
     release: { prefix: release, startPoint: develop, parent: production, tagPrefix, finishes: true },
     hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix, finishes: true },
-    // Set up by the preset under their usual names.
-    bugfix: { prefix: 'bugfix/', startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
-    support: { prefix: 'support/', startPoint: production, parent: production, tagPrefix: null, finishes: false },
+    bugfix: { prefix: bugfix, startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
+    support: { prefix: support, startPoint: production, parent: production, tagPrefix: null, finishes: false },
   },
 });
 
@@ -62,6 +62,7 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     await svc.flowInit(CLASSIC);
     const status = await svc.flowStatus();
     expect(status).toMatchObject({ cli: 'next', initialized: true });
+    expect(flowWorkflowOf(status.config!)).toBe('classic');
     expect(sorted(status.config)).toEqual(sorted(classicConfig('main', 'develop', ['feature/', 'release/', 'hotfix/'], 'v')));
   });
 
@@ -80,14 +81,14 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     runGit(repo.path, ['branch', '-m', 'main', 'prod']);
     const custom: FlowInitOptions = {
       workflow: 'classic', branches: { production: 'prod', develop: 'Dev.1' },
-      prefixes: { feature: 'f/', release: 'r/', hotfix: 'h/' }, versionTagPrefix: 'v',
+      prefixes: { feature: 'f/', bugfix: 'b/', release: 'r/', hotfix: 'h/', support: 's/' }, versionTagPrefix: 'v',
     };
     await svc.flowInit(custom);
-    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'Dev.1', ['f/', 'r/', 'h/'], 'v')));
+    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'Dev.1', ['f/', 'r/', 'h/', 'b/', 's/'], 'v')));
     expect(localBranches(repo.path)).toEqual(['Dev.1', 'prod']);
 
     await svc.flowInit({ ...custom, branches: { production: 'prod', develop: 'dev2' }, versionTagPrefix: '' });
-    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'dev2', ['f/', 'r/', 'h/'], '')));
+    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'dev2', ['f/', 'r/', 'h/', 'b/', 's/'], '')));
 
     await svc.flowInit({ workflow: 'github', branches: { main: 'prod' }, prefixes: { feature: 'feat/' }, versionTagPrefix: '' });
     expect((await svc.flowStatus()).config).toEqual({
@@ -98,6 +99,7 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
 
   it('GitHub Flow: a feature goes from main back into main', async () => {
     await svc.flowInit({ workflow: 'github', branches: { main: 'main' }, prefixes: { feature: 'feature/' }, versionTagPrefix: '' });
+    expect(flowWorkflowOf((await svc.flowStatus()).config!)).toBe('github');
     expect(localBranches(repo.path)).toEqual(['main']);
     await svc.flowStart('feature', 'x');
     commit(repo.path, 'feature work', { 'x.ts': 'x\n' });
@@ -115,6 +117,7 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
       prefixes: { feature: 'feature/', hotfix: 'fix/' }, versionTagPrefix: '',
     });
     expect(localBranches(repo.path)).toEqual(['main', 'pre', 'production']);
+    expect(flowWorkflowOf((await svc.flowStatus()).config!)).toBe('gitlab');
     expect(sorted((await svc.flowStatus()).config)).toEqual({
       bases: [
         { name: 'main', parent: null, autoUpdate: false },

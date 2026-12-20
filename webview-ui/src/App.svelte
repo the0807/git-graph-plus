@@ -291,7 +291,6 @@
     vscode.postMessage({ type: 'getLog', payload: {} });
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList' });
-    vscode.postMessage({ type: 'checkFlowStatus' });
 
     // Refresh conflict status when webview becomes visible
     function handleVisibility() {

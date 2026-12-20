@@ -31,6 +31,7 @@ export type {
   WorktreeInfo,
   GraphStyle,
   InteractiveRebaseMode,
+  FlowBranchRole,
   FlowConfig,
   FlowInitOptions,
   FlowTopic,

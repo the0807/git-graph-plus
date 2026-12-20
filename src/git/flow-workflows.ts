@@ -1,7 +1,7 @@
 import type { FlowBranchRole, FlowConfig, FlowInitType, FlowWorkflow } from './types';
 
 /** The flow types with a wording of their own, in menu order. */
-export const KNOWN_FLOW_TYPES = ['feature', 'bugfix', 'release', 'hotfix', 'support'] as const;
+export const KNOWN_FLOW_TYPES = ['feature', 'bugfix', 'release', 'hotfix', 'support'] as const satisfies readonly FlowInitType[];
 export type KnownFlowType = typeof KNOWN_FLOW_TYPES[number];
 
 export function isKnownFlowType(type: string): type is KnownFlowType {
@@ -35,7 +35,7 @@ export const FLOW_WORKFLOWS: Record<FlowWorkflow, Workflow> = {
     title: 'Git Flow',
     branches: [{ role: 'production', name: 'main' }, { role: 'develop', name: 'develop' }],
     source: 'production',
-    types: ['feature', 'release', 'hotfix'],
+    types: KNOWN_FLOW_TYPES,
     tags: true,
   },
   github: {
@@ -58,7 +58,31 @@ export const FLOW_WORKFLOWS: Record<FlowWorkflow, Workflow> = {
   },
 };
 
+/** Every workflow, in menu order. */
+export const FLOW_WORKFLOW_NAMES: readonly FlowWorkflow[] = ['classic', 'github', 'gitlab'];
+
 /** Whether `value` names a workflow; a webview message carries it as a plain string. */
 export function isFlowWorkflow(value: string): value is FlowWorkflow {
   return Object.hasOwn(FLOW_WORKFLOWS, value);
+}
+
+/**
+ * The preset a setup follows, or null for one of its own making. Told by its
+ * shape, as the branches can have any name: how many long-lived ones lead from
+ * production to where features go, and whether there are releases.
+ */
+export function flowWorkflowOf({ bases, topics }: FlowConfig): FlowWorkflow | null {
+  const chain: string[] = [];
+  let next = bases.filter(b => !b.parent);
+  while (next.length === 1 && chain.length < bases.length) {
+    const { name } = next[0];
+    chain.push(name);
+    next = bases.filter(b => b.parent === name);
+  }
+  if (chain.length !== bases.length || topics.feature?.parent !== chain.at(-1)) return null;
+  return FLOW_WORKFLOW_NAMES.find(name => {
+    const { branches, types } = FLOW_WORKFLOWS[name];
+    return branches.length === chain.length
+      && types.includes('release') === !!topics.release;
+  }) ?? null;
 }

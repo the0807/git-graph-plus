@@ -151,7 +151,7 @@ describe('GitService git-flow', () => {
     const flowOpts = {
       workflow: 'classic' as const,
       branches: { production: 'main', develop: 'develop' },
-      prefixes: { feature: 'feature/', release: 'release/', hotfix: 'hotfix/' },
+      prefixes: { feature: 'feature/', bugfix: 'bugfix/', release: 'release/', hotfix: 'hotfix/', support: 'support/' },
       versionTagPrefix: 'v',
     };
     it('throws a helpful error when production branch is missing', async () => {

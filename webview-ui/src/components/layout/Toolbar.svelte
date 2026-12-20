@@ -18,7 +18,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { samePath } from '../../../../src/utils/path';
   import { repoEntry } from '../../../../src/utils/repo-list';
-  import { flowTypesOf } from '../../../../src/git/flow-workflows';
+  import { FLOW_WORKFLOWS, flowTypesOf, flowWorkflowOf } from '../../../../src/git/flow-workflows';
   import { flowFinishTitle, flowStartTitle } from '../../lib/flow-text';
   import type { FlowStatus, FlowBranches } from '../../lib/types';
 
@@ -36,6 +36,7 @@
   let flowStatus = $state<FlowStatus | null>(null);
   let flowBranches = $state<FlowBranches>({});
   const flowTypes = $derived(flowStatus?.config ? flowTypesOf(flowStatus.config) : []);
+  const activeWorkflow = $derived(flowStatus?.config ? flowWorkflowOf(flowStatus.config) : null);
   const finishableTypes = $derived(flowTypes.filter(type => flowStatus?.config?.topics[type]?.finishes && flowBranches[type]?.length));
 
 
@@ -53,17 +54,26 @@
 
   function openFlowDropdown() {
     showFlowDropdown = !showFlowDropdown;
-    if (showFlowDropdown) {
-      // Asked again on every open; until the answers come, show loading rather
-      // than what the last open read (perhaps for another repository).
-      flowStatus = null;
-      flowBranches = {};
-      defaultBranch = null;
-      vscode.postMessage({ type: 'checkFlowStatus' });
-      vscode.postMessage({ type: 'getFlowBranches' });
-      vscode.postMessage({ type: 'getDefaultBranch' });
-    }
+    // Asked again on every open, as it can change outside the extension. What
+    // is known stays until the answers come, so the menu doesn't jump.
+    if (showFlowDropdown) askFlowState();
   }
+
+  function askFlowState() {
+    vscode.postMessage({ type: 'checkFlowStatus' });
+    vscode.postMessage({ type: 'getFlowBranches' });
+    vscode.postMessage({ type: 'getDefaultBranch' });
+  }
+
+  // Asked ahead for each repository, so the menu is right when it opens. What
+  // was read of another one is dropped first.
+  $effect(() => {
+    if (!uiStore.activeRepo) return;
+    flowStatus = null;
+    flowBranches = {};
+    defaultBranch = null;
+    askFlowState();
+  });
 
   function switchRepo(repoPath: string) {
     vscode.postMessage({ type: 'switchRepo', payload: { path: repoPath } });
@@ -127,6 +137,7 @@
       if (msg.type === 'flowStatus') flowStatus = msg.payload;
       if (msg.type === 'flowBranches') flowBranches = msg.payload;
       if (msg.type === 'defaultBranch') defaultBranch = msg.payload.name;
+      if (msg.type === 'operationComplete' && msg.payload.operation.startsWith('flow')) askFlowState();
     }
     const stopListening = onHostMessage(handler);
     return stopListening;
@@ -391,23 +402,22 @@
             </button>
           {/if}
           <div class="flow-dropdown-separator"></div>
-          <div class="flow-submenu-wrapper">
-            <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-              {t('flow.group')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+          {#if !flowStatus}
+            <div class="flow-dropdown-item disabled">{t('common.loading')}</div>
+          {:else if flowStatus.cli !== 'next'}
+            <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; vscode.postMessage({ type: 'installGitFlow' }); }}>
+              {t('flow.install')}
             </button>
-            <div class="flow-submenu">
-              {#if !flowStatus}
-                <div class="flow-dropdown-item disabled">{t('common.loading')}</div>
-              {:else if flowStatus.cli !== 'next'}
-                <div class="flow-dropdown-item disabled">{t(flowStatus.cli === 'other' ? 'flow.oldInstalled' : 'flow.notInstalled')}</div>
-                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; vscode.postMessage({ type: 'installGitFlow' }); }}>
-                  {t('flow.install')}
-                </button>
-              {:else if !flowStatus.initialized}
-                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowInit(); }}>
-                  {t('flow.initialize')}
-                </button>
-              {:else}
+          {:else if !flowStatus.initialized}
+            <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowInit(); }}>
+              {t('flow.initialize')}
+            </button>
+          {:else}
+            <div class="flow-submenu-wrapper">
+              <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
+                {activeWorkflow ? FLOW_WORKFLOWS[activeWorkflow].title : t('flow.group')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+              </button>
+              <div class="flow-submenu">
                 {#each flowTypes as type (type)}
                   <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(type); }}>
                     {flowStartTitle(type)}
@@ -428,9 +438,9 @@
                     </div>
                   {/each}
                 {/if}
-              {/if}
+              </div>
             </div>
-          </div>
+          {/if}
         </div>
       {/if}
     </div>
