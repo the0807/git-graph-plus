@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.0 (2026-12-20)
+
+### New Features
+- **git-flow-next** - Git Flow now runs on [git-flow-next](https://git-flow.sh) instead of the older git-flow (AVH). If it is missing, the branch menu offers to install it with Homebrew, winget or Scoop, showing the command first, or opens its download page. Repositories set up with the older git-flow keep their branch names and prefixes.
+- **GitHub Flow and GitLab Flow** - Both can be set up and used besides Git Flow. A redesigned setup dialog explains each workflow, lets you name its branches and prefixes, and says which branches will be created.
+- **Every Branch Type** - Bugfix, support and your own custom branch types can be started and finished, besides feature, release and hotfix.
+- **Flow Branches from the Graph** - Start and finish flow branches from a commit's context menu, where they apply. The toolbar menu has the same two submenus.
+
+### Improvements
+- **Accessibility** - The commit list is read as a grid, its ref badges and the panel dividers work from the keyboard, and errors are announced.
+- **Lean Sync and Lean Finish** - Hidden in repositories set up for a workflow, where they would bypass it.
+- **Commit Details** - The clicked commit scrolls into view when the details panel would cover it.
+
+### Bug Fixes
+- **Push Target** - A push goes to the remote git is configured to push to (`remote.pushDefault`, `branch.<name>.pushRemote`), not always the upstream's, and a failed sign-in names that remote.
+- **Cherry-Pick and Revert** - Several commits in progress stay in progress after a manual commit, and one with nothing left to commit can be finished.
+- **Conflict Messages** - Git's conflict comments no longer end up in merge and squash messages.
+- **Undoing Changes** - Undoing a commit's change works on binary files and ignores `apply.whitespace`.
+- **Merge Commits as Patches** - Saving a merge commit as a patch exports that commit instead of the one before it.
+- **Tags** - Tags are listed under `column.ui=always`, and a lightweight tag can be created under `tag.gpgSign`.
+- **Git Settings** - Submodule pointer changes show whatever `diff.submodule` says, and commit text is read correctly whatever `i18n.logOutputEncoding` says.
+- **Reftable Repositories** - The graph refreshes on ref changes in repositories that use reftable, the planned default of Git 3.0.
+- **Diffs** - Tabs are as wide as in the editor, and a file that does not end with a newline says so.
+- **High-Contrast Light** - The light styles and syntax colors are used in high-contrast light themes.
+- **Dialogs and Search** - Dragging a text selection out of a dialog no longer closes it, and the Enter that ends Korean, Japanese or Chinese input no longer runs the search.
+- **Smaller Fixes** - A remote named `local` is told from the local branches in the filter, remote URLs like `host:path` without a user get their links, Markdown table columns are aligned as written, and the abort dialog names the operation in your language.
+
 ## 0.9.5 (2026-12-19)
 
 ### New Features
