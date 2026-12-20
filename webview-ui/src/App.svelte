@@ -11,6 +11,7 @@
   import { getVsCodeApi } from './lib/vscode-api';
   import { commitStore } from './lib/stores/commits.svelte';
   import { branchStore } from './lib/stores/branches.svelte';
+  import { flowStore } from './lib/stores/flow.svelte';
   import { uiStore, BOTTOM_PANEL_MIN_RATIO, BOTTOM_PANEL_MAX_RATIO } from './lib/stores/ui.svelte';
   import { t } from './lib/i18n/index.svelte';
   import { separatorKeyValue } from './lib/separator-keys';
@@ -28,7 +29,7 @@
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { BisectState, CommitGraphData, ConflictFileStatus, FlowConfig, OperationType, PausableOperation } from './lib/types';
+  import type { BisectState, CommitGraphData, ConflictFileStatus, OperationType, PausableOperation } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
@@ -40,7 +41,6 @@
 
   const vscode = getVsCodeApi();
 
-  let flowConfig = $state<FlowConfig | null>(null);
   let bisect = $state<BisectState | null>(null);
   let searchMatchedHashes = $state<Set<string> | null>(null);
   let searchNavigateHash = $state<string | null>(null);
@@ -235,9 +235,6 @@
           // close any in-progress modal — including one the user was
           // composing form data into — which silently destroyed their input.
           modalStore.closeForSource(msg.payload.source);
-          break;
-        case 'flowStatus':
-          flowConfig = msg.payload.config;
           break;
         case 'bisectState':
           bisect = msg.payload.state;
@@ -624,7 +621,7 @@
   </div>
 </div>
 
-<ModalHost {flowConfig} onAbortOperation={(operation) => runOperation('abort', operation)} />
+<ModalHost flowConfig={flowStore.config} onAbortOperation={(operation) => runOperation('abort', operation)} />
 
 <style>
 

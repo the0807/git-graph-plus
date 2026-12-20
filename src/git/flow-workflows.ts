@@ -17,6 +17,22 @@ export function flowTypesOf(config: FlowConfig): string[] {
   ];
 }
 
+/** The branch types that start from `branch`, in menu order. */
+export function flowTypesFrom(config: FlowConfig, branch: string): string[] {
+  return flowTypesOf(config).filter(type => config.topics[type]?.startPoint === branch);
+}
+
+/** The type of a branch that can be finished, by its prefix (the longest, when
+ *  one starts with another), or null for any other branch. */
+export function finishableFlowType(config: FlowConfig, branch: string): string | null {
+  if (config.bases.some(base => base.name === branch)) return null;
+  const prefixOf = (type: string) => config.topics[type]?.prefix ?? '';
+  const [type] = flowTypesOf(config)
+    .filter(name => prefixOf(name) && branch.startsWith(prefixOf(name)) && branch !== prefixOf(name))
+    .sort((a, b) => prefixOf(b).length - prefixOf(a).length);
+  return type && config.topics[type]?.finishes ? type : null;
+}
+
 interface Workflow {
   title: string;
   /** The long-lived branches and the names git-flow-next's preset gives them. */

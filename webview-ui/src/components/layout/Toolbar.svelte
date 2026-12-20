@@ -12,15 +12,16 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
+  import { flowStore } from '../../lib/stores/flow.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { samePath } from '../../../../src/utils/path';
   import { repoEntry } from '../../../../src/utils/repo-list';
-  import { FLOW_WORKFLOWS, flowTypesOf, flowWorkflowOf } from '../../../../src/git/flow-workflows';
-  import { flowFinishTitle, flowStartTitle } from '../../lib/flow-text';
-  import type { FlowStatus, FlowBranches } from '../../lib/types';
+  import { FLOW_WORKFLOWS, finishableFlowType, flowTypesOf, flowWorkflowOf } from '../../../../src/git/flow-workflows';
+  import { flowStartTitle, flowTypeName } from '../../lib/flow-text';
+  import type { FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
 
@@ -33,11 +34,22 @@
   let showFlowDropdown = $state(false);
   let showSettingsDropdown = $state(false);
   let defaultBranch = $state<string | null>(null);
-  let flowStatus = $state<FlowStatus | null>(null);
+  const flowStatus = $derived(flowStore.status);
   let flowBranches = $state<FlowBranches>({});
   const flowTypes = $derived(flowStatus?.config ? flowTypesOf(flowStatus.config) : []);
-  const activeWorkflow = $derived(flowStatus?.config ? flowWorkflowOf(flowStatus.config) : null);
-  const finishableTypes = $derived(flowTypes.filter(type => flowStatus?.config?.topics[type]?.finishes && flowBranches[type]?.length));
+  const flowName = $derived.by(() => {
+    const workflow = flowStatus?.config ? flowWorkflowOf(flowStatus.config) : null;
+    return workflow ? FLOW_WORKFLOWS[workflow].title : t('flow.group');
+  });
+  // One list for all types: the prefix tells them apart. A branch two prefixes
+  // match is listed once, under the type it is finished as.
+  const finishable = $derived.by(() => {
+    const config = flowStatus?.config;
+    if (!config) return [];
+    return flowTypes.flatMap(type => (flowBranches[type] ?? [])
+      .filter(branch => finishableFlowType(config, branch) === type)
+      .map(branch => ({ type, branch })));
+  });
 
 
   function switchToGraph() {
@@ -69,7 +81,7 @@
   // was read of another one is dropped first.
   $effect(() => {
     if (!uiStore.activeRepo) return;
-    flowStatus = null;
+    flowStore.status = null;
     flowBranches = {};
     defaultBranch = null;
     askFlowState();
@@ -134,7 +146,7 @@
     // single dispatcher instead.
     function handler(msg: ExtensionMessage) {
       if (uiStore.operating && endsOperating(uiStore.operating, msg)) uiStore.operating = null;
-      if (msg.type === 'flowStatus') flowStatus = msg.payload;
+      if (msg.type === 'flowStatus') flowStore.status = msg.payload;
       if (msg.type === 'flowBranches') flowBranches = msg.payload;
       if (msg.type === 'defaultBranch') defaultBranch = msg.payload.name;
       if (msg.type === 'operationComplete' && msg.payload.operation.startsWith('flow')) askFlowState();
@@ -413,33 +425,34 @@
               {t('flow.initialize')}
             </button>
           {:else}
-            <div class="flow-submenu-wrapper">
-              <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                {activeWorkflow ? FLOW_WORKFLOWS[activeWorkflow].title : t('flow.group')}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+            {#if flowTypes.length === 1}
+              <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(flowTypes[0]); }}>
+                {flowStartTitle(flowTypes[0])}
               </button>
-              <div class="flow-submenu">
-                {#each flowTypes as type (type)}
-                  <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(type); }}>
-                    {flowStartTitle(type)}
-                  </button>
-                {/each}
-                {#if finishableTypes.length}
-                  <div class="flow-dropdown-separator"></div>
-                  {#each finishableTypes as type (type)}
-                    <div class="flow-submenu-wrapper">
-                      <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {flowFinishTitle(type)}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
-                      </button>
-                      <div class="flow-submenu">
-                        {#each flowBranches[type] as branch}
-                          <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish(type, branch); }}>{branch}</button>
-                        {/each}
-                      </div>
-                    </div>
+            {:else}
+              <div class="flow-submenu-wrapper">
+                <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
+                  {t('flow.startBranch', { flow: flowName })}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                </button>
+                <div class="flow-submenu">
+                  {#each flowTypes as type (type)}
+                    <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(type); }}>{flowTypeName(type)}</button>
                   {/each}
-                {/if}
+                </div>
               </div>
-            </div>
+            {/if}
+            {#if finishable.length}
+              <div class="flow-submenu-wrapper">
+                <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
+                  {t('flow.finishBranch', { flow: flowName })}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                </button>
+                <div class="flow-submenu">
+                  {#each finishable as { type, branch } (branch)}
+                    <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish(type, branch); }}>{branch}</button>
+                  {/each}
+                </div>
+              </div>
+            {/if}
           {/if}
         </div>
       {/if}

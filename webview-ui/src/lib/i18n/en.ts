@@ -581,6 +581,8 @@ export const en = {
   'flow.newBranch': 'New Branch',
   'flow.newWorktree': 'New Worktree',
   'flow.group': 'Workflow',
+  'flow.startBranch': 'Start {flow} Branch',
+  'flow.finishBranch': 'Finish {flow} Branch',
   'flow.leanSync': "Sync '{current}' (Rebase on '{branch}')",
   'flow.leanFinish': "Finish '{current}' (Merge into '{branch}')",
   'flow.install': 'Install git-flow-next for Workflows',

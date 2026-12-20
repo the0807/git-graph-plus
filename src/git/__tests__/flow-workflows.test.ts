@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { flowWorkflowOf } from '../flow-workflows';
+import { finishableFlowType, flowWorkflowOf } from '../flow-workflows';
 import type { FlowConfig } from '../types';
 
 /** Bases as `name:parent`, types as `name:parent`. */
@@ -32,5 +32,14 @@ describe('flowWorkflowOf', () => {
       'branches side by side': config(['main', 'a:main', 'b:main'], ['feature:a', 'hotfix:main']),
       'a loop of parents': config(['a:b', 'b:a'], ['feature:a', 'release:b', 'hotfix:b']),
     })) expect(flowWorkflowOf(own), why).toBeNull();
+  });
+});
+
+describe('finishableFlowType', () => {
+  it('goes by the longest prefix, and never takes a long-lived branch or a bare prefix for one', () => {
+    const own = config(['main', 'feature/main:main'], ['feature:main', 'feature/ui:main', 'support:main']);
+    own.topics.support!.finishes = false;
+    expect(['feature/x', 'feature/ui/x', 'feature/main', 'feature/', 'support/1', 'other'].map(b => finishableFlowType(own, b)))
+      .toEqual(['feature', 'feature/ui', null, null, null, null]);
   });
 });

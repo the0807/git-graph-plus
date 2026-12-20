@@ -4,6 +4,10 @@ import { t } from './i18n/index.svelte';
 // The wording for a flow type: its own for the usual ones, and one that takes
 // the name for a type the repository defines itself.
 
+export function flowTypeName(type: string): string {
+  return isKnownFlowType(type) ? t(`flow.init.${type}`) : type;
+}
+
 export function flowStartTitle(type: string): string {
   return isKnownFlowType(type) ? t(`flow.start.${type}.title`) : t('flow.start.other.title', { type });
 }

@@ -166,7 +166,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 
 | 기능           | 설명                                                                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **Git Flow**   | Git Flow, GitHub Flow, GitLab Flow 초기화, feature, bugfix, release, hotfix, support와 직접 정의한 종류의 브랜치 관리 ([git-flow-next](https://git-flow.sh) 필요, 메뉴에서 설치 가능) |
+| **Git Flow**   | Git Flow, GitHub Flow, GitLab Flow 초기화, feature, bugfix, release, hotfix, support와 직접 정의한 종류의 브랜치 관리. 툴바나 커밋 컨텍스트 메뉴의 브랜치 하위 메뉴에서 시작하고 완료 ([git-flow-next](https://git-flow.sh) 필요, 메뉴에서 설치 가능) |
 | **Git Bisect** | 시각적 bisect UI - 시작, good/bad 표시, skip, reset                                                                                     |
 | **Git LFS**    | LFS 추적 파일에 배지 표시, 잠금/잠금 해제/강제 잠금 해제                                                                                |
 | **서브모듈**   | 서브모듈을 탐색하고 리포지토리 드롭다운에서 서브모듈 그래프로 전환                                                                      |

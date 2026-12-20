@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildRefMenuItems, type RefMenuContext } from '../ref-menu';
 import { branchStore } from '../stores/branches.svelte';
 import { modalStore } from '../stores/modals.svelte';
+import { flowStore } from '../stores/flow.svelte';
+import { CUSTOM_FLOW } from '../../__tests__/flow-config';
 import { getVsCodeApi } from '../vscode-api';
 import type { Commit, Ref, WorktreeInfo } from '../types';
 import { menuAction, menuLabels } from '../../__tests__/menu-items';
@@ -58,6 +60,26 @@ describe('buildRefMenuItems', () => {
       icon: 'worktree',
       children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Remove Worktree', 'Delete Branch', 'Copy Branch Name'],
     }]);
+  });
+
+  it('offers to start a flow type on the branch it starts from, and to finish a flow branch', () => {
+    const menu = (name: string) => buildRefMenuItems(commit, [{ type: 'branch', name }], ctx())[0].children;
+    const names = ['develop', 'main', 'feature/x', 'ui/x', 'support/1.x', 'other'];
+    const all = () => names.map(name => menuLabels(menu(name)).filter(label => /^(Start|Finish) /.test(label)));
+    flowStore.status = { cli: 'next', initialized: true, config: CUSTOM_FLOW };
+    expect(all()).toEqual([
+      ['Start Feature', 'Start Bugfix', 'Start Release', 'Start docs', 'Start ui-task'],
+      ['Start Hotfix', 'Start Support'],
+      ['Finish Feature'], ['Finish ui-task'], [], [],
+    ]);
+    menuAction(menu('main'), 'Start Hotfix').action();
+    expect(modalStore.flowStart).toEqual({ show: true, flowType: 'hotfix' });
+    const openFlowFinish = vi.spyOn(modalStore, 'openFlowFinish');
+    menuAction(menu('feature/x'), 'Finish Feature').action();
+    expect(openFlowFinish).toHaveBeenCalledWith('feature', 'feature/x');
+
+    flowStore.status = { cli: 'missing', initialized: true, config: CUSTOM_FLOW };
+    expect(all().flat(), 'without git-flow-next').toEqual([]);
   });
 
   it('leaves merge out for a commit already in the current branch', () => {

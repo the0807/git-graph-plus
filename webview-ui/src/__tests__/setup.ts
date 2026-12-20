@@ -61,6 +61,7 @@ import { cleanup } from '@testing-library/svelte';
 import { uiPrefs } from '../lib/stores/uiPrefs.svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
+import { flowStore } from '../lib/stores/flow.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { defaultsStore } from '../lib/stores/defaults.svelte';
@@ -79,6 +80,7 @@ beforeEach(() => {
   uiPrefs.reset();
   uiStore.reset();
   branchStore.reset();
+  flowStore.reset();
   commitStore.reset();
   modalStore.closeAll();
   defaultsStore.set(undefined);

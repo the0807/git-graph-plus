@@ -583,6 +583,8 @@ export const zh: Record<I18nKey, string> = {
   'flow.newBranch': '新建分支',
   'flow.newWorktree': '新建 worktree',
   'flow.group': '工作流',
+  'flow.startBranch': '开始 {flow} 分支',
+  'flow.finishBranch': '完成 {flow} 分支',
   'flow.leanSync': "同步 '{current}'（在 '{branch}' 上 Rebase）",
   'flow.leanFinish': "完成 '{current}'（Merge 到 '{branch}'）",
   'flow.install': '安装工作流所需的 git-flow-next',

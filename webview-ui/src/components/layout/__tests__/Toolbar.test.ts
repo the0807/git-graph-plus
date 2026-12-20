@@ -7,6 +7,7 @@ import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
+import type { FlowBranches, FlowConfig } from '../../../lib/types';
 import { postFromHost } from '../../../__tests__/host-reply';
 import { CLASSIC_FLOW, CUSTOM_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
 
@@ -386,7 +387,7 @@ describe('Toolbar — flow dropdown', () => {
   it('knows the Flow state before the menu opens, keeps it on a reopen, and drops it with the repository', async () => {
     const { container } = render(Toolbar);
     const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'checkFlowStatus').length;
-    const submenu = () => container.querySelector('.flow-submenu-trigger')?.textContent?.trim();
+    const last = () => [...container.querySelectorAll('.flow-dropdown-item')].at(-1)?.textContent?.trim();
     uiStore.activeRepo = '/r/a';
     await tick();
     expect(asked(), 'the first repository').toBe(1);
@@ -394,7 +395,7 @@ describe('Toolbar — flow dropdown', () => {
     await tick();
     for (const open of ['first open', 'reopen']) {
       await fireEvent.click(getFlow(container));
-      expect(submenu(), open).toBe('GitHub Flow');
+      expect(last(), open).toBe('Start Feature');
       await fireEvent.click(getFlow(container));
     }
     expect(asked(), 'each open').toBe(3);
@@ -450,61 +451,46 @@ describe('Toolbar — flow buttons', () => {
     }
   });
 
-  it('names the submenu after the workflow in use, or "Workflow" for one of its own', async () => {
+  it('lists the types to start and the branches to finish, one submenu each, named after the workflow', async () => {
     const { container } = render(Toolbar);
-    const ownFlow = { ...GITHUB_FLOW, topics: {} };
-    for (const [config, name] of [[CLASSIC_FLOW, 'Git Flow'], [GITHUB_FLOW, 'GitHub Flow'], [ownFlow, 'Workflow']] as const) {
+    const menu = () => [...container.querySelectorAll('.flow-submenu-wrapper')].map(wrapper =>
+      [...wrapper.querySelectorAll('.flow-dropdown-item')].map(item => item.textContent?.trim()));
+    const open = async (config: FlowConfig, branches: FlowBranches) => {
       await fireEvent.click(getFlow(container));
       postFromHost('flowStatus', { cli: 'next', initialized: true, config });
-      await waitFor(() => expect(container.querySelector('.flow-submenu-trigger')?.textContent?.trim()).toBe(name));
-      await fireEvent.click(getFlow(container));
-    }
+      postFromHost('flowBranches', branches);
+      await tick();
+    };
+    // Its own types last; a support branch is never offered to finish.
+    await open(CUSTOM_FLOW, { bugfix: ['bugfix/b'], 'ui-task': ['ui/u'], support: ['support/1.x'] });
+    await waitFor(() => expect(menu()).toEqual([
+      ['Start Git Flow Branch', 'Feature', 'Bugfix', 'Release', 'Hotfix', 'Support', 'docs', 'ui-task'],
+      ['Finish Git Flow Branch', 'bugfix/b', 'ui/u'],
+    ]));
+    await fireEvent.click(getFlow(container));
+
+    // A workflow of the repository's own has no name.
+    await open({ ...CLASSIC_FLOW, bases: CLASSIC_FLOW.bases.slice(1) }, {});
+    await waitFor(() => expect(menu()).toEqual([['Start Workflow Branch', 'Feature', 'Release', 'Hotfix']]));
+    await fireEvent.click(getFlow(container));
+
+    // A single type needs no submenu.
+    await open(GITHUB_FLOW, { feature: ['feature/x'] });
+    await waitFor(() => expect(menu()).toEqual([['Finish GitHub Flow Branch', 'feature/x']]));
+    expect(container.querySelector('.flow-dropdown')?.textContent).toContain('Start Feature');
   });
 
-  it('clicking "Start Feature/Release/Hotfix" opens the FlowStart modal', async () => {
+  it('a type opens the FlowStart modal for it', async () => {
     const openFlowStart = vi.spyOn(modalStore, 'openFlowStart');
     const { container } = render(Toolbar);
-
-    async function clickItem(matcher: (text: string) => boolean) {
-      await fireEvent.click(getFlow(container)); // open dropdown
-      postFromHost('flowStatus', { cli: 'next', initialized: true, config: CLASSIC_FLOW });
-      postFromHost('flowBranches', { feature: [], release: [], hotfix: [] });
-      await waitFor(() => {
-        expect(container.querySelectorAll('.flow-dropdown-item').length).toBeGreaterThan(0);
-      });
-      const target = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item'))
-        .find(i => matcher(i.textContent ?? ''));
-      expect(target).not.toBeUndefined();
-      await fireEvent.click(target!);
+    for (const [config, label, type] of [[CLASSIC_FLOW, 'Hotfix', 'hotfix'], [GITHUB_FLOW, 'Start Feature', 'feature']] as const) {
+      await fireEvent.click(getFlow(container));
+      postFromHost('flowStatus', { cli: 'next', initialized: true, config });
+      const item = () => [...container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item')].find(i => i.textContent?.trim() === label);
+      await waitFor(() => expect(item()).toBeDefined());
+      await fireEvent.click(item()!);
+      expect(openFlowStart).toHaveBeenLastCalledWith(type);
     }
-
-    await clickItem(t => /feature/i.test(t) && !/finish/i.test(t));
-    expect(openFlowStart).toHaveBeenLastCalledWith('feature');
-    await clickItem(t => /release/i.test(t) && !/finish/i.test(t));
-    expect(openFlowStart).toHaveBeenLastCalledWith('release');
-    await clickItem(t => /hotfix/i.test(t) && !/finish/i.test(t));
-    expect(openFlowStart).toHaveBeenLastCalledWith('hotfix');
-  });
-
-  it('offers only the branch types the repository uses', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { cli: 'next', initialized: true, config: GITHUB_FLOW });
-    await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).toContain('Start Feature'));
-    expect(container.querySelector('.flow-submenu')?.textContent).not.toMatch(/Release|Hotfix/);
-  });
-
-  it('lists the other types too, its own last, and never offers to finish a support branch', async () => {
-    const { container } = render(Toolbar);
-    await fireEvent.click(getFlow(container));
-    postFromHost('flowStatus', { cli: 'next', initialized: true, config: CUSTOM_FLOW });
-    postFromHost('flowBranches', { bugfix: ['bugfix/b'], 'ui-task': ['ui/u'], support: ['support/1.x'] });
-    const items = () => [...container.querySelectorAll('.flow-submenu-wrapper .flow-dropdown-item')]
-      .map(i => i.textContent?.trim() ?? '').filter(text => /^(Start|Finish) |\//.test(text));
-    await waitFor(() => expect(items()).toEqual([
-      'Start Feature', 'Start Bugfix', 'Start Release', 'Start Hotfix', 'Start Support', 'Start docs', 'Start ui-task',
-      'Finish Bugfix', 'bugfix/b', 'Finish ui-task', 'ui/u',
-    ]));
   });
 
   it('FlowFinish submenu items open the FlowFinish modal with branch name', async () => {

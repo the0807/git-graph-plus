@@ -5,6 +5,9 @@ import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { modalStore } from './stores/modals.svelte';
+import { flowStore } from './stores/flow.svelte';
+import { flowFinishTitle, flowStartTitle } from './flow-text';
+import { finishableFlowType, flowTypesFrom } from '../../../src/git/flow-workflows';
 import { getVsCodeApi } from './vscode-api';
 
 /** What the ref submenus need from the graph around them. */
@@ -33,6 +36,18 @@ function mergeIntoItem(source: string, ctx: RefMenuContext): MenuAction {
     label: t('graph.mergeInto', { branch: ctx.currentBranch }),
     action: () => { modalStore.openMerge(source, branchStore.currentBranchLabel); },
   };
+}
+
+/** Git Flow on this branch: start what branches off it, or finish it. Only on
+ *  the branch itself, as git-flow always starts from its tip. */
+function flowItems(branch: string): MenuAction[] {
+  const config = flowStore.usableConfig;
+  if (!config) return [];
+  const finish = finishableFlowType(config, branch);
+  return [
+    ...flowTypesFrom(config, branch).map(type => ({ label: flowStartTitle(type), action: () => modalStore.openFlowStart(type) })),
+    ...(finish ? [{ label: flowFinishTitle(finish), action: () => modalStore.openFlowFinish(finish, branch) }] : []),
+  ];
 }
 
 /** A local branch's submenu. A branch checked out in a linked worktree offers
@@ -64,7 +79,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
       }]),
       // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
-    ], [
+    ], flowItems(branch), [
       ...(worktree ? [{
         label: t('graph.removeWorktree'),
         action: () => { modalStore.openRemoveWorktree(worktree.path, branch); },

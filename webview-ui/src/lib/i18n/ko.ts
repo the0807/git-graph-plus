@@ -583,6 +583,8 @@ export const ko: Record<I18nKey, string> = {
   'flow.newBranch': '새 브랜치 생성',
   'flow.newWorktree': '새 Worktree 생성',
   'flow.group': '워크플로',
+  'flow.startBranch': '{flow} 브랜치 생성',
+  'flow.finishBranch': '{flow} 브랜치 완료',
   'flow.leanSync': "'{current}' 동기화 ('{branch}'에 Rebase)",
   'flow.leanFinish': "'{current}' 완료 ('{branch}'에 Merge)",
   'flow.install': '워크플로용 git-flow-next 설치',
