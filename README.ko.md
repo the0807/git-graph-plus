@@ -155,13 +155,17 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 ### 고급 도구
 
 <p>
-  <img src="resources/bisect.png" width="49%" />
+  <img src="resources/flow_init.png" width="49%" />
   <img src="resources/gitflow.gif" width="49%" />
 </p>
 
 <p>
   <img src="resources/reflog.png" width="49%" />
   <img src="resources/reflog_commits.gif" width="49%" />
+</p>
+
+<p>
+  <img src="resources/bisect.png" width="49%" />
 </p>
 
 | 기능           | 설명                                                                                                                                    |
