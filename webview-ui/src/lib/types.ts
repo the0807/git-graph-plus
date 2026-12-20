@@ -40,7 +40,6 @@ export type {
   ConflictFileStatus,
   FlowStatus,
   FlowBranches,
-  FlowType,
   ConflictPrediction,
   CommitRange,
   ReflogEntry,

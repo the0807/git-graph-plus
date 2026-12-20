@@ -28,9 +28,12 @@ const classicConfig = (production: string, develop: string, [feature, release, h
     { name: develop, parent: production, autoUpdate: true },
   ],
   topics: {
-    feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null },
-    release: { prefix: release, startPoint: develop, parent: production, tagPrefix },
-    hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix },
+    feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
+    release: { prefix: release, startPoint: develop, parent: production, tagPrefix, finishes: true },
+    hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix, finishes: true },
+    // Set up by the preset under their usual names.
+    bugfix: { prefix: 'bugfix/', startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
+    support: { prefix: 'support/', startPoint: production, parent: production, tagPrefix: null, finishes: false },
   },
 });
 
@@ -89,7 +92,7 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     await svc.flowInit({ workflow: 'github', branches: { main: 'prod' }, prefixes: { feature: 'feat/' }, versionTagPrefix: '' });
     expect((await svc.flowStatus()).config).toEqual({
       bases: [{ name: 'prod', parent: null, autoUpdate: false }],
-      topics: { feature: { prefix: 'feat/', startPoint: 'prod', parent: 'prod', tagPrefix: null } },
+      topics: { feature: { prefix: 'feat/', startPoint: 'prod', parent: 'prod', tagPrefix: null, finishes: true } },
     });
   });
 
@@ -119,8 +122,8 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
         { name: 'production', parent: 'pre', autoUpdate: false },
       ],
       topics: {
-        feature: { prefix: 'feature/', startPoint: 'production', parent: 'production', tagPrefix: null },
-        hotfix: { prefix: 'fix/', startPoint: 'main', parent: 'main', tagPrefix: null },
+        feature: { prefix: 'feature/', startPoint: 'production', parent: 'production', tagPrefix: null, finishes: true },
+        hotfix: { prefix: 'fix/', startPoint: 'main', parent: 'main', tagPrefix: null, finishes: true },
       },
     });
 
@@ -143,9 +146,31 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
   });
 
-  it('flowInit refuses to overwrite a workflow it cannot read', async () => {
-    runGit(repo.path, ['flow', 'init', '--preset=github']);
-    runGit(repo.path, ['flow', 'config', 'rename', 'topic', 'feature', 'task']);
+  it('starts and finishes a bugfix and a type the repository defines itself', async () => {
+    await svc.flowInit(CLASSIC);
+    runGit(repo.path, ['flow', 'config', 'add', 'topic', 'My.Task', 'develop', '--prefix=task/', '--tag=true']);
+    for (const [type, branch] of [['bugfix', 'bugfix/x'], ['My.Task', 'task/x']]) {
+      await svc.flowStart(type, 'x');
+      expect((await svc.getFlowBranches())[type], type).toEqual([branch]);
+      commit(repo.path, `${type} work`, { [`${type}.ts`]: 'x\n' });
+      await svc.flowFinish(type, 'x');
+      expect((await svc.getFlowBranches())[type], type).toEqual([]);
+      expect(runGit(repo.path, ['log', '--format=%s', 'develop'])).toContain(`${type} work`);
+    }
+    expect(runGit(repo.path, ['tag', '-l']).trim()).toBe('x');
+  });
+
+  it('starts a support branch from production, and refuses to finish it: that would merge and delete it', async () => {
+    await svc.flowInit(CLASSIC);
+    await svc.flowStart('support', '1.x');
+    commit(repo.path, 'old version fix', { 'old.ts': 'x\n' });
+    await expect(svc.flowFinish('support', '1.x')).rejects.toThrow(/meant to stay/);
+    expect(localBranches(repo.path)).toEqual(['develop', 'main', 'support/1.x']);
+    expect(runGit(repo.path, ['log', '--format=%s', 'main'])).not.toContain('old version fix');
+  });
+
+  it('flowInit refuses to overwrite a setup it cannot read', async () => {
+    runGit(repo.path, ['config', 'gitflow.version', '9.0']);
     const before = runGit(repo.path, ['config', '--local', '--list']);
     await expect(svc.flowInit(CLASSIC)).rejects.toThrow(/cannot read/);
     expect(runGit(repo.path, ['config', '--local', '--list'])).toBe(before);
@@ -156,6 +181,7 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     for (const [key, value] of [
       ['branch.master', 'main'], ['branch.develop', 'develop'], ['prefix.feature', 'ft/'],
       ['prefix.release', 'release/'], ['prefix.hotfix', 'hotfix/'], ['prefix.versiontag', 'v'],
+      ['prefix.bugfix', 'bugfix/'], ['prefix.support', 'support/'],
     ]) runGit(repo.path, ['config', `gitflow.${key}`, value]);
     expect(await svc.flowStatus()).toEqual({
       cli: 'next', initialized: true, config: classicConfig('main', 'develop', ['ft/', 'release/', 'hotfix/'], 'v'),

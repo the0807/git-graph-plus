@@ -6,7 +6,6 @@ import { GitError } from '../../git/git-service';
 import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
 import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
-import { isFlowType } from '../../git/git-flow';
 import { installGitFlow } from '../install-git-flow';
 import { stashIfDirty } from '../local-changes';
 
@@ -120,7 +119,6 @@ export const workspaceHandlers = {
 
   flowAction: async (ctx, message) => {
     const { flowType, action, name } = message.payload;
-    if (!isFlowType(flowType)) throw new Error(`Unknown flow type: ${flowType}`);
     if (action === 'start') {
       await ctx.gitService.flowStart(flowType, name);
       ctx.postOperationComplete('flow-start');

@@ -29,6 +29,7 @@ const FLOW_CONFIG = flowConfig({
   'gitflow.branch.support.type': 'topic',
   'gitflow.branch.support.parent': 'main',
   'gitflow.branch.support.prefix': 'support/',
+  'gitflow.branch.support.upstreamstrategy': 'none',
 });
 
 describe('GitService git-flow', () => {
@@ -116,9 +117,10 @@ describe('GitService git-flow', () => {
             { name: 'develop', parent: 'main', autoUpdate: true },
           ],
           topics: {
-            feature: { prefix: 'feature/', startPoint: 'develop', parent: 'develop', tagPrefix: null },
-            release: { prefix: 'release/', startPoint: 'develop', parent: 'main', tagPrefix: 'v' },
-            hotfix: { prefix: 'hotfix/', startPoint: 'main', parent: 'main', tagPrefix: '' },
+            feature: { prefix: 'feature/', startPoint: 'develop', parent: 'develop', tagPrefix: null, finishes: true },
+            release: { prefix: 'release/', startPoint: 'develop', parent: 'main', tagPrefix: 'v', finishes: true },
+            hotfix: { prefix: 'hotfix/', startPoint: 'main', parent: 'main', tagPrefix: '', finishes: true },
+            support: { prefix: 'support/', startPoint: 'main', parent: 'main', tagPrefix: null, finishes: false },
           },
         },
       });
@@ -313,6 +315,7 @@ describe('GitService.git-flow shortcuts', () => {
     });
     await expect(service.flowStart('release', '1.0')).rejects.toThrow('has no release branches');
     await expect(service.flowFinish('hotfix', '1.0')).rejects.toThrow('has no hotfix branches');
+    await expect(service.flowStart('toString', 'x')).rejects.toThrow('has no toString branches');
     expect(calls.filter(c => c[0] === 'flow')).toEqual([]);
   });
 
@@ -342,10 +345,10 @@ describe('GitService.getFlowBranches', () => {
   let service: GitService;
   beforeEach(() => { service = new GitService('/tmp/repo'); });
 
-  it('returns empty groups when flow config is not set', async () => {
+  it('returns no groups when flow config is not set', async () => {
     mockExec(service, async () => { throw new GitError('not set', 1, []); });
     const result = await service.getFlowBranches();
-    expect(result).toEqual({ feature: [], release: [], hotfix: [] });
+    expect(result).toEqual({});
   });
 
   it('groups local branches by configured prefixes, leaving out remote-tracking ones', async () => {

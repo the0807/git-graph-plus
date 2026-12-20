@@ -7,7 +7,7 @@ import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
 import { postFromHost } from '../../../__tests__/host-reply';
-import { CLASSIC_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
+import { CLASSIC_FLOW, CUSTOM_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
 
 // Toolbar buttons are located by their codicon (or wrapper) instead of by
 // position, so reordering the toolbar doesn't break these tests.
@@ -455,6 +455,19 @@ describe('Toolbar — flow buttons', () => {
     postFromHost('flowStatus', { cli: 'next', initialized: true, config: GITHUB_FLOW });
     await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).toContain('Start Feature'));
     expect(container.querySelector('.flow-submenu')?.textContent).not.toMatch(/Release|Hotfix/);
+  });
+
+  it('lists the other types too, its own last, and never offers to finish a support branch', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(getFlow(container));
+    postFromHost('flowStatus', { cli: 'next', initialized: true, config: CUSTOM_FLOW });
+    postFromHost('flowBranches', { bugfix: ['bugfix/b'], 'ui-task': ['ui/u'], support: ['support/1.x'] });
+    const items = () => [...container.querySelectorAll('.flow-submenu-wrapper .flow-dropdown-item')]
+      .map(i => i.textContent?.trim() ?? '').filter(text => /^(Start|Finish) |\//.test(text));
+    await waitFor(() => expect(items()).toEqual([
+      'Start Feature', 'Start Bugfix', 'Start Release', 'Start Hotfix', 'Start Support', 'Start docs', 'Start ui-task',
+      'Finish Bugfix', 'bugfix/b', 'Finish ui-task', 'ui/u',
+    ]));
   });
 
   it('FlowFinish submenu items open the FlowFinish modal with branch name', async () => {

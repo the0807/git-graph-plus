@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
-  import type { FlowType } from '../../lib/types';
+  import { flowStartDesc, flowStartTitle } from '../../lib/flow-text';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
@@ -9,7 +9,7 @@
   import ModalWarning from '../common/ModalWarning.svelte';
 
   interface Props {
-    flowType: FlowType;
+    flowType: string;
     prefix: string;
     baseBranch: string;
     onClose: () => void;
@@ -22,8 +22,6 @@
 
   onMount(() => { nameInput?.focus(); });
 
-  const titleKey = $derived(`flow.start.${flowType}.title` as const);
-  const descKey = $derived(`flow.start.${flowType}.desc` as const);
 
   // git-flow creates `<prefix><name>`: check that as the new branch.
   const nameError = $derived(name.trim() ? newBranchNameError(prefix + name.trim()) : null);
@@ -34,8 +32,8 @@
   }
 </script>
 
-<Modal title={t(titleKey)} {onClose}>
-  <p class="modal-desc">{t(descKey, { base: baseBranch })}</p>
+<Modal title={flowStartTitle(flowType)} {onClose}>
+  <p class="modal-desc">{flowStartDesc(flowType, baseBranch)}</p>
 
   <div class="modal-context-card">
     <span use:tooltip={baseBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{baseBranch}</span></span>
@@ -65,7 +63,7 @@
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class="primary" onclick={handleSubmit} disabled={!canStart}>
-      {t(titleKey)}
+      {flowStartTitle(flowType)}
     </button>
   </div>
 </Modal>

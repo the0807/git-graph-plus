@@ -5,7 +5,7 @@
  */
 
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
-import type { FlowType, OperationType, ResetMode } from '../types';
+import type { OperationType, ResetMode } from '../types';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
@@ -141,13 +141,13 @@ class ModalStore {
   closeFlowInit() { this.flowInit = { show: false }; }
 
   // ── Flow Start ──
-  flowStart = $state<{ show: boolean; flowType: FlowType }>({ show: false, flowType: 'feature' });
-  openFlowStart(flowType: FlowType) { this.flowStart = { show: true, flowType }; }
+  flowStart = $state<{ show: boolean; flowType: string }>({ show: false, flowType: 'feature' });
+  openFlowStart(flowType: string) { this.flowStart = { show: true, flowType }; }
   closeFlowStart() { this.flowStart = { show: false, flowType: 'feature' }; }
 
   // ── Flow Finish ──
-  flowFinish = $state<{ show: boolean; flowType: FlowType; branchName: string }>({ show: false, flowType: 'feature', branchName: '' });
-  openFlowFinish(flowType: FlowType, branchName: string) { this.flowFinish = { show: true, flowType, branchName }; }
+  flowFinish = $state<{ show: boolean; flowType: string; branchName: string }>({ show: false, flowType: 'feature', branchName: '' });
+  openFlowFinish(flowType: string, branchName: string) { this.flowFinish = { show: true, flowType, branchName }; }
   closeFlowFinish() { this.flowFinish = { show: false, flowType: 'feature', branchName: '' }; }
 
   // ── Push Tag ──

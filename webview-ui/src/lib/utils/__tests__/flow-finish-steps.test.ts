@@ -19,7 +19,7 @@ describe('flowFinishSteps', () => {
   });
 
   it('leaves out a branch that is not updated on its own, as in GitLab Flow', () => {
-    const hotfix = { prefix: 'hotfix/', startPoint: 'production', parent: 'production', tagPrefix: null };
+    const hotfix = { prefix: 'hotfix/', startPoint: 'production', parent: 'production', tagPrefix: null, finishes: true };
     const config = {
       bases: [{ name: 'production', parent: null, autoUpdate: false }, { name: 'staging', parent: 'production', autoUpdate: false }],
       topics: { hotfix },

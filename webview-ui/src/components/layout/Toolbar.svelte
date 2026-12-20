@@ -18,7 +18,8 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { samePath } from '../../../../src/utils/path';
   import { repoEntry } from '../../../../src/utils/repo-list';
-  import { FLOW_TYPES } from '../../../../src/git/flow-workflows';
+  import { flowTypesOf } from '../../../../src/git/flow-workflows';
+  import { flowFinishTitle, flowStartTitle } from '../../lib/flow-text';
   import type { FlowStatus, FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
@@ -33,7 +34,9 @@
   let showSettingsDropdown = $state(false);
   let defaultBranch = $state<string | null>(null);
   let flowStatus = $state<FlowStatus | null>(null);
-  let flowBranches = $state<FlowBranches>({ feature: [], release: [], hotfix: [] });
+  let flowBranches = $state<FlowBranches>({});
+  const flowTypes = $derived(flowStatus?.config ? flowTypesOf(flowStatus.config) : []);
+  const finishableTypes = $derived(flowTypes.filter(type => flowStatus?.config?.topics[type]?.finishes && flowBranches[type]?.length));
 
 
   function switchToGraph() {
@@ -54,7 +57,7 @@
       // Asked again on every open; until the answers come, show loading rather
       // than what the last open read (perhaps for another repository).
       flowStatus = null;
-      flowBranches = { feature: [], release: [], hotfix: [] };
+      flowBranches = {};
       defaultBranch = null;
       vscode.postMessage({ type: 'checkFlowStatus' });
       vscode.postMessage({ type: 'getFlowBranches' });
@@ -402,17 +405,17 @@
                   {t('flow.initialize')}
                 </button>
               {:else}
-                {#each FLOW_TYPES.filter(type => flowStatus?.config?.topics[type]) as type (type)}
+                {#each flowTypes as type (type)}
                   <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(type); }}>
-                    {t(`flow.start.${type}.title`)}
+                    {flowStartTitle(type)}
                   </button>
                 {/each}
-                {#if FLOW_TYPES.some(type => flowBranches[type].length)}
+                {#if finishableTypes.length}
                   <div class="flow-dropdown-separator"></div>
-                  {#each FLOW_TYPES.filter(type => flowBranches[type].length) as type (type)}
+                  {#each finishableTypes as type (type)}
                     <div class="flow-submenu-wrapper">
                       <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                        {t(`flow.finish.${type}.title`)}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                        {flowFinishTitle(type)}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
                       </button>
                       <div class="flow-submenu">
                         {#each flowBranches[type] as branch}

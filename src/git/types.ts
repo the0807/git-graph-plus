@@ -338,7 +338,8 @@ export type GraphStyle = 'rounded' | 'angular';
 /** How interactive rebase runs (`gitGraphPlus.interactiveRebaseMode`). */
 export type InteractiveRebaseMode = 'ui' | 'classic';
 
-export type FlowType = 'feature' | 'release' | 'hotfix';
+/** The flow types whose prefix is asked for when setting a workflow up. */
+export type FlowInitType = 'feature' | 'release' | 'hotfix';
 
 /** A long-lived branch of the workflow. */
 export interface FlowBase {
@@ -357,12 +358,15 @@ export interface FlowTopic {
   parent: string;
   /** What a finish puts before the name in its tag, or null when it doesn't tag. */
   tagPrefix: string | null;
+  /** False for branches meant to stay (support), which are never merged back. */
+  finishes: boolean;
 }
 
-/** The repository's workflow. A type it doesn't use is left out. */
+/** The repository's workflow. Its branch types are by name: the usual ones
+ *  (feature, hotfix, ...) and any it defines itself. */
 export interface FlowConfig {
   bases: FlowBase[];
-  topics: Partial<Record<FlowType, FlowTopic>>;
+  topics: Partial<Record<string, FlowTopic>>;
 }
 
 /** A workflow git-flow-next has a preset for, by that preset's name. */
@@ -374,7 +378,7 @@ export type FlowBranchRole = 'production' | 'develop' | 'staging' | 'main';
 export interface FlowInitOptions {
   workflow: FlowWorkflow;
   branches: Partial<Record<FlowBranchRole, string>>;
-  prefixes: Partial<Record<FlowType, string>>;
+  prefixes: Partial<Record<FlowInitType, string>>;
   versionTagPrefix: string;
 }
 
@@ -390,7 +394,7 @@ export interface FlowStatus {
 }
 
 /** The local branches of each flow type. */
-export type FlowBranches = Record<FlowType, string[]>;
+export type FlowBranches = Partial<Record<string, string[]>>;
 
 /** Whether an operation (merge, rebase, cherry-pick, revert) would conflict. */
 export interface ConflictPrediction {

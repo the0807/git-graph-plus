@@ -1,8 +1,8 @@
 import { GitError } from './git-error';
-import type { BranchInfo, FlowBranches, FlowBase, FlowCli, FlowConfig, FlowInitOptions, FlowStatus, FlowTopic, FlowType } from './types';
+import type { BranchInfo, FlowBranches, FlowBase, FlowCli, FlowConfig, FlowInitOptions, FlowStatus, FlowTopic } from './types';
 import { logWarning } from '../utils/log';
 import { headRef } from './ref-names';
-import { FLOW_TYPES, FLOW_WORKFLOWS, isFlowWorkflow } from './flow-workflows';
+import { FLOW_WORKFLOWS, isFlowWorkflow } from './flow-workflows';
 
 /** The git access GitFlow needs, provided by GitService. */
 export interface FlowGitHost {
@@ -11,14 +11,9 @@ export interface FlowGitHost {
   branches(): Promise<BranchInfo[]>;
 }
 
-/** Whether `value` names a flow type; a webview message carries it as a plain string. */
-export function isFlowType(value: string): value is FlowType {
-  return (FLOW_TYPES as readonly string[]).includes(value);
-}
-
 /**
  * Git Flow through the `git flow` CLI of git-flow-next (https://git-flow.sh):
- * init, start/finish of feature, release and hotfix branches, and reading the
+ * init, start/finish of feature, release, hotfix, ... branches, and reading the
  * workflow from its config: Git Flow, GitHub Flow, GitLab Flow or one of the
  * repository's own. A repository set up by the older git-flow (AVH) keeps
  * working: its config is read here as git-flow-next itself reads it. A start
@@ -148,7 +143,7 @@ export class GitFlow {
   }
 
   /** `git flow <type> start <name>`: feature name, or release/hotfix version. */
-  async start(type: FlowType, name: string): Promise<string> {
+  async start(type: string, name: string): Promise<string> {
     this.git.assertSafeRef(name, `flow ${type} start`);
     const { prefix } = topicOf(await this.config(), type);
     const result = await this.git.exec(['flow', type, 'start', name]);
@@ -158,10 +153,12 @@ export class GitFlow {
 
   /** `git flow <type> finish <name>`, with a tag message if it tags. What the
    *  config says about fetching and merging goes before the defaults here. */
-  async finish(type: FlowType, name: string): Promise<string> {
+  async finish(type: string, name: string): Promise<string> {
     this.git.assertSafeRef(name, `flow ${type} finish`);
     const values = await this.configValues();
     const topic = topicOf(flowConfigOf(values), type);
+    // git-flow would merge it into its parent and delete it all the same.
+    if (!topic.finishes) throw new GitError(`A ${type} branch is meant to stay and is not finished.`, 1, ['flow', type, 'finish']);
     const args = ['flow', type, 'finish'];
     const isSet = (...keys: string[]) => keys.some(key => values.has(`gitflow.${type}.finish.${key}`));
     // git-flow-next fetches first, and stops when that fails. Fetching is the
@@ -190,7 +187,7 @@ export class GitFlow {
     }
   }
 
-  /** Local feature/release/hotfix branches, by their configured prefixes. */
+  /** The local branches of each type, by their configured prefixes. */
   async branches(): Promise<FlowBranches> {
     // Read from the refs, not `git branch --list`, whose display text marks a
     // branch checked out in another worktree with `+ ` and lists a detached
@@ -203,18 +200,15 @@ export class GitFlow {
         (err: unknown) => ({ err }),
       ),
     ]);
-    if (!config) return { feature: [], release: [], hotfix: [] };
+    if (!config) return {};
     if ('err' in list) throw list.err;
     const { names } = list;
     // An empty prefix would claim every branch, main and develop included:
     // such a type lists none rather than the whole repo.
-    const under = (type: FlowType) => {
-      const prefix = config.topics[type]?.prefix;
-      return prefix
-        ? names.filter(b => b.startsWith(prefix) && !config.bases.some(base => base.name === b))
-        : [];
-    };
-    return { feature: under('feature'), release: under('release'), hotfix: under('hotfix') };
+    const under = (prefix: string) => (prefix
+      ? names.filter(b => b.startsWith(prefix) && !config.bases.some(base => base.name === b))
+      : []);
+    return Object.fromEntries(Object.entries(config.topics).map(([type, topic]) => [type, under(topic?.prefix ?? '')]));
   }
 
   private async localBranchExists(name: string): Promise<boolean> {
@@ -239,9 +233,9 @@ export class GitFlow {
 
 /** How the repository handles `type`, refusing one it isn't set up for rather
  *  than leaving git-flow to answer with a usage error. */
-function topicOf(config: FlowConfig | null, type: FlowType): FlowTopic {
+function topicOf(config: FlowConfig | null, type: string): FlowTopic {
   if (!config) throw new GitError('Git Flow is not initialized for this repository.', 1, ['flow', type]);
-  const topic = config.topics[type];
+  const topic = Object.hasOwn(config.topics, type) ? config.topics[type] : undefined;
   if (!topic) throw new GitError(`This repository's workflow has no ${type} branches.`, 1, ['flow', type]);
   return topic;
 }
@@ -270,7 +264,7 @@ export function parseConfigValues(raw: string): Map<string, string> {
 /**
  * The workflow in the gitflow keys: git-flow-next's own, else the one git-flow
  * AVH wrote, which git-flow-next goes by until it is initialized itself. Null
- * when there is none, or it has no branch type we know.
+ * when there is none, or it lacks branches or branch types.
  */
 export function flowConfigOf(values: Map<string, string>): FlowConfig | null {
   const config = values.has('gitflow.version') ? nextConfig(values) : avhConfig(values);
@@ -285,12 +279,13 @@ function nextConfig(values: Map<string, string>): FlowConfig {
     const parent = get('parent');
     if (get('type') === 'base') {
       bases.push({ name, parent: parent || null, autoUpdate: get('autoupdate') === 'true' });
-    } else if (get('type') === 'topic' && parent && isFlowType(name)) {
+    } else if (get('type') === 'topic' && parent) {
       topics[name] = {
         prefix: get('prefix') ?? '',
         startPoint: get('startpoint') || parent,
         parent,
         tagPrefix: get('tag') === 'true' ? get('tagprefix') ?? '' : null,
+        finishes: get('upstreamstrategy') !== 'none',
       };
     }
   }
@@ -306,15 +301,19 @@ function avhConfig(values: Map<string, string>): FlowConfig | null {
   const hotfix = values.get('gitflow.prefix.hotfix');
   if (!production || !develop || feature === undefined || release === undefined || hotfix === undefined) return null;
   const tagPrefix = values.get('gitflow.prefix.versiontag') ?? '';
+  const bugfix = values.get('gitflow.prefix.bugfix');
+  const support = values.get('gitflow.prefix.support');
   return {
     bases: [
       { name: production, parent: null, autoUpdate: false },
       { name: develop, parent: production, autoUpdate: true },
     ],
     topics: {
-      feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null },
-      release: { prefix: release, startPoint: develop, parent: production, tagPrefix },
-      hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix },
+      feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
+      release: { prefix: release, startPoint: develop, parent: production, tagPrefix, finishes: true },
+      hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix, finishes: true },
+      ...(bugfix && { bugfix: { prefix: bugfix, startPoint: develop, parent: develop, tagPrefix: null, finishes: true } }),
+      ...(support && { support: { prefix: support, startPoint: production, parent: production, tagPrefix: null, finishes: false } }),
     },
   };
 }

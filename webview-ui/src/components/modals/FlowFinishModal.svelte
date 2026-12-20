@@ -2,12 +2,13 @@
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import type { FlowConfig, FlowTopic, FlowType } from '../../lib/types';
+  import type { FlowConfig, FlowTopic } from '../../lib/types';
+  import { flowFinishTitle } from '../../lib/flow-text';
   import { flowFinishSteps, type FlowFinishStep } from '../../lib/utils/flow-finish-steps';
   import { flowShortName } from '../../../../src/git/flow-name';
 
   interface Props {
-    flowType: FlowType;
+    flowType: string;
     branchName: string;
     config: FlowConfig;
     topic: FlowTopic;
@@ -17,7 +18,6 @@
 
   let { flowType, branchName, config, topic, onClose, onFinish }: Props = $props();
 
-  const titleKey = $derived(`flow.finish.${flowType}.title` as const);
   const steps = $derived(flowFinishSteps(config, topic, flowShortName(branchName, topic)));
   // Git Flow finishes locally; the workflows without releases are built
   // around pull or merge requests.
@@ -42,7 +42,7 @@
   }
 </script>
 
-<Modal title={t(titleKey)} {onClose}>
+<Modal title={flowFinishTitle(flowType)} {onClose}>
   <p class="modal-desc">{t('flow.finish.confirm')}</p>
 
   <div class="modal-context-card">
