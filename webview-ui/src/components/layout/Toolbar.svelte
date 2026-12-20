@@ -19,8 +19,8 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { samePath } from '../../../../src/utils/path';
   import { repoEntry } from '../../../../src/utils/repo-list';
-  import { FLOW_WORKFLOWS, finishableFlowType, flowTypesOf, flowWorkflowOf } from '../../../../src/git/flow-workflows';
-  import { flowStartTitle, flowTypeName } from '../../lib/flow-text';
+  import { toolbarFlowMenu } from '../../lib/flow-menu';
+  import { menuEntries } from '../../lib/menu';
   import type { FlowBranches } from '../../lib/types';
 
   const vscode = getVsCodeApi();
@@ -36,21 +36,7 @@
   let defaultBranch = $state<string | null>(null);
   const flowStatus = $derived(flowStore.status);
   let flowBranches = $state<FlowBranches>({});
-  const flowTypes = $derived(flowStatus?.config ? flowTypesOf(flowStatus.config) : []);
-  const flowName = $derived.by(() => {
-    const workflow = flowStatus?.config ? flowWorkflowOf(flowStatus.config) : null;
-    return workflow ? FLOW_WORKFLOWS[workflow].title : t('flow.group');
-  });
-  // One list for all types: the prefix tells them apart. A branch two prefixes
-  // match is listed once, under the type it is finished as.
-  const finishable = $derived.by(() => {
-    const config = flowStatus?.config;
-    if (!config) return [];
-    return flowTypes.flatMap(type => (flowBranches[type] ?? [])
-      .filter(branch => finishableFlowType(config, branch) === type)
-      .map(branch => ({ type, branch })));
-  });
-
+  const flowMenu = $derived(toolbarFlowMenu(flowBranches));
 
   function switchToGraph() {
     uiStore.viewMode = 'graph';
@@ -406,11 +392,11 @@
           </button>
           {#if leanEnabled}
             <div class="flow-dropdown-separator"></div>
-            <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; leanSync(); }}>
-              {t('flow.leanSync', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })}
+            <button class="flow-dropdown-item" title={t('flow.leanSync', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })} onclick={() => { showFlowDropdown = false; leanSync(); }}>
+              <span class="flow-label">{t('flow.leanSync', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })}</span>
             </button>
-            <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; leanFinish(); }}>
-              {t('flow.leanFinish', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })}
+            <button class="flow-dropdown-item" title={t('flow.leanFinish', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })} onclick={() => { showFlowDropdown = false; leanFinish(); }}>
+              <span class="flow-label">{t('flow.leanFinish', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })}</span>
             </button>
           {/if}
           <div class="flow-dropdown-separator"></div>
@@ -425,34 +411,26 @@
               {t('flow.initialize')}
             </button>
           {:else}
-            {#if flowTypes.length === 1}
-              <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(flowTypes[0]); }}>
-                {flowStartTitle(flowTypes[0])}
-              </button>
-            {:else}
-              <div class="flow-submenu-wrapper">
-                <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                  {t('flow.startBranch', { flow: flowName })}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
-                </button>
-                <div class="flow-submenu">
-                  {#each flowTypes as type (type)}
-                    <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowStart(type); }}>{flowTypeName(type)}</button>
-                  {/each}
+            {#each flowMenu as item (item.label)}
+              {#if item.children}
+                <div class="flow-submenu-wrapper">
+                  <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
+                    <span class="flow-label">{item.label}</span><i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+                  </button>
+                  <div class="flow-submenu">
+                    <div class="flow-submenu-list">
+                      {#each menuEntries(item.children) as child (child.label)}
+                        <button class="flow-dropdown-item" title={child.label} onclick={() => { showFlowDropdown = false; child.action(); }}>
+                          <span class="flow-label">{child.label}</span>
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            {/if}
-            {#if finishable.length}
-              <div class="flow-submenu-wrapper">
-                <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
-                  {t('flow.finishBranch', { flow: flowName })}<i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
-                </button>
-                <div class="flow-submenu">
-                  {#each finishable as { type, branch } (branch)}
-                    <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; modalStore.openFlowFinish(type, branch); }}>{branch}</button>
-                  {/each}
-                </div>
-              </div>
-            {/if}
+              {:else}
+                <button class="flow-dropdown-item" onclick={() => { showFlowDropdown = false; item.action(); }}>{item.label}</button>
+              {/if}
+            {/each}
           {/if}
         </div>
       {/if}
@@ -787,12 +765,6 @@
     position: relative;
   }
 
-  /* Short labels: size to content instead of the flow menu's 280px. */
-  .flow-dropdown.settings-dropdown {
-    min-width: 0;
-    width: max-content;
-  }
-
   .settings-dropdown .flow-dropdown-item {
     gap: 8px;
     padding: 4px 12px 4px 10px;
@@ -832,7 +804,8 @@
     top: 100%;
     right: 0;
     margin-top: 4px;
-    min-width: 280px;
+    width: max-content;
+    max-width: min(420px, calc(100vw - 16px));
     background: var(--vscode-menu-background, var(--bg-secondary));
     border: 1px solid var(--vscode-menu-border, var(--border-color));
     border-radius: 4px;
@@ -887,8 +860,20 @@
     align-items: center;
   }
 
+  .flow-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Scrolls inside the flyout, whose hover bridge sticks out of it. */
+  .flow-submenu-list {
+    max-height: min(400px, calc(100vh - 160px));
+    overflow-y: auto;
+  }
+
   .flow-submenu-arrow {
     margin-left: auto;
+    padding-left: 12px;
     font-size: 11px;
     opacity: 0.5;
   }
@@ -899,7 +884,8 @@
     top: -5px;
     right: 100%;
     margin-right: 2px;
-    min-width: 180px;
+    width: max-content;
+    max-width: min(320px, 50vw);
     background: var(--vscode-menu-background, var(--bg-secondary));
     border: 1px solid var(--vscode-menu-border, var(--border-color));
     border-radius: 4px;

@@ -1,10 +1,14 @@
-import type { MenuItem } from '../components/common/ContextMenu.svelte';
+import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Ref } from './types';
 import { isRemoteHead, refLabel, REF_TYPE_ORDER } from './ref-badge';
 
 /** A context-menu separator line. */
 export const MENU_SEPARATOR: MenuItem = { separator: true };
 
+/** The entries of a menu, separators left out. */
+export function menuEntries(items: readonly MenuItem[]): MenuAction[] {
+  return items.filter((i): i is MenuAction => !i.separator);
+}
 
 /**
  * The refs a commit's context menu lists, in menu order: the checked-out

@@ -30,6 +30,7 @@
   import { computeBranchSets, type BranchSets } from '../../lib/utils/branch-sets';
   import { sortRefsForMenu, joinMenuGroups, MENU_SEPARATOR } from '../../lib/menu';
   import { buildRefMenuItems } from '../../lib/ref-menu';
+  import { commitFlowMenu } from '../../lib/flow-menu';
   import { buildCommitMenuGroups } from '../../lib/commit-menu';
   import { buildMultiSelectMenu, buildUncommittedMenu } from '../../lib/graph-menus';
   import { buildPathD } from '../../lib/graph-path';
@@ -774,7 +775,7 @@
         checkoutRemote: (fullName, branch) => checkoutRemoteBranch(fullName, branch),
         checkoutTag,
       }),
-      ...joinMenuGroups(buildCommitMenuGroups(commit, {
+      ...joinMenuGroups([commitFlowMenu(refs, head.detached), ...buildCommitMenuGroups(commit, {
         currentBranch,
         isOnCurrentBranch,
         isUnpushed: currentBranchLocalOnly.has(commit.hash),
@@ -792,7 +793,7 @@
         },
         setBisectBad: (hash) => { bisectBadCommit = hash; },
         setMergeCollapsed,
-      }), refs.length > 0),
+      })], refs.length > 0),
     ];
     contextMenu = { x: e.clientX, y: e.clientY, items };
   }

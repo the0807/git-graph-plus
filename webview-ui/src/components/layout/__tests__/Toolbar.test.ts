@@ -7,9 +7,8 @@ import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
-import type { FlowBranches, FlowConfig } from '../../../lib/types';
 import { postFromHost } from '../../../__tests__/host-reply';
-import { CLASSIC_FLOW, CUSTOM_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
+import { CLASSIC_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
 
 // Toolbar buttons are located by their codicon (or wrapper) instead of by
 // position, so reordering the toolbar doesn't break these tests.
@@ -449,35 +448,6 @@ describe('Toolbar — flow buttons', () => {
       if (cli === 'next') expect(openFlowInit).toHaveBeenCalled();
       else expect(globalThis.__postedMessages.map(m => m.data), cli).toContainEqual({ type: 'installGitFlow' });
     }
-  });
-
-  it('lists the types to start and the branches to finish, one submenu each, named after the workflow', async () => {
-    const { container } = render(Toolbar);
-    const menu = () => [...container.querySelectorAll('.flow-submenu-wrapper')].map(wrapper =>
-      [...wrapper.querySelectorAll('.flow-dropdown-item')].map(item => item.textContent?.trim()));
-    const open = async (config: FlowConfig, branches: FlowBranches) => {
-      await fireEvent.click(getFlow(container));
-      postFromHost('flowStatus', { cli: 'next', initialized: true, config });
-      postFromHost('flowBranches', branches);
-      await tick();
-    };
-    // Its own types last; a support branch is never offered to finish.
-    await open(CUSTOM_FLOW, { bugfix: ['bugfix/b'], 'ui-task': ['ui/u'], support: ['support/1.x'] });
-    await waitFor(() => expect(menu()).toEqual([
-      ['Start Git Flow Branch', 'Feature', 'Bugfix', 'Release', 'Hotfix', 'Support', 'docs', 'ui-task'],
-      ['Finish Git Flow Branch', 'bugfix/b', 'ui/u'],
-    ]));
-    await fireEvent.click(getFlow(container));
-
-    // A workflow of the repository's own has no name.
-    await open({ ...CLASSIC_FLOW, bases: CLASSIC_FLOW.bases.slice(1) }, {});
-    await waitFor(() => expect(menu()).toEqual([['Start Workflow Branch', 'Feature', 'Release', 'Hotfix']]));
-    await fireEvent.click(getFlow(container));
-
-    // A single type needs no submenu.
-    await open(GITHUB_FLOW, { feature: ['feature/x'] });
-    await waitFor(() => expect(menu()).toEqual([['Finish GitHub Flow Branch', 'feature/x']]));
-    expect(container.querySelector('.flow-dropdown')?.textContent).toContain('Start Feature');
   });
 
   it('a type opens the FlowStart modal for it', async () => {

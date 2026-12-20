@@ -1,8 +1,9 @@
+import { menuEntries } from '../lib/menu';
 import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
 
 /** The entries of a menu, separators left out. */
 export function menuActions(items: readonly MenuItem[] | undefined): MenuAction[] {
-  return (items ?? []).filter((i): i is MenuAction => !i.separator);
+  return menuEntries(items ?? []);
 }
 
 /** The labels of a menu's entries, separators left out. */
