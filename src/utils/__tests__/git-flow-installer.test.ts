@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { delimiter, join } from 'path';
 import { gitFlowInstallPlan } from '../git-flow-installer';
 
@@ -34,6 +36,21 @@ describe('gitFlowInstallPlan', () => {
   it('has no plan without a package manager it knows', () => {
     for (const platform of ['win32', 'darwin', 'linux'] as const) {
       expect(plan(platform, ['/usr/bin'], []), platform).toBeNull();
+    }
+  });
+
+  it('looks for the package manager and the old formula on the real disk', () => {
+    const root = mkdtempSync(join(tmpdir(), 'flow-install-'));
+    try {
+      const [empty, bin] = [join(root, 'empty'), join(root, 'bin')];
+      for (const dir of [empty, bin, join(root, 'opt', 'git-flow-avh')]) mkdirSync(dir, { recursive: true });
+      for (const name of ['brew', 'winget.exe']) writeFileSync(join(bin, name), '');
+      const path = [empty, bin].join(delimiter);
+      expect(gitFlowInstallPlan('darwin', path)?.replaces).toBe('git-flow-avh');
+      expect(gitFlowInstallPlan('win32', path)?.command).toContain('winget install');
+      expect(gitFlowInstallPlan('win32', empty)).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
