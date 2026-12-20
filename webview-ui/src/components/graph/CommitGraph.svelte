@@ -12,7 +12,7 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -131,7 +131,7 @@
   const ROW_HEIGHT = 30;
   // Rows of breathing room kept between the selection and the viewport edge when
   // stepping with the arrow keys, so context above/below the selection stays visible.
-  const KEYBOARD_NAV_SCROLL_MARGIN_ROWS = 3;
+  const SCROLL_MARGIN_ROWS = 3;
 
   let container: HTMLDivElement | undefined = $state();
   let scrollTop = $state(0);
@@ -167,7 +167,10 @@
     const idx = displayPositions.get(hash);
     if (idx === undefined) return;
     // Keep a few rows of breathing room around the selection when stepping.
-    const marginRows = align === 'edge' ? KEYBOARD_NAV_SCROLL_MARGIN_ROWS : 0;
+    // Fewer when little is left of the graph: the margin must not push the row
+    // out at the other edge.
+    const roomRows = Math.max(0, Math.floor((rowsHeight / ROW_HEIGHT - 1) / 2));
+    const marginRows = align === 'edge' ? Math.min(SCROLL_MARGIN_ROWS, roomRows) : 0;
     const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, rowsHeight, align, marginRows);
     if (next !== null) container.scrollTop = next;
   }
@@ -474,12 +477,19 @@
     if (Math.abs(container.scrollLeft - target) > 0.5) container.scrollLeft = target;
   }
 
+  /** Read the graph's size. When it got shorter (the details panel opened or
+   *  grew) over the selected row, that row is scrolled back into view. */
   function handleResize() {
-    if (container) {
-      viewportHeight = container.clientHeight;
-      headerHeight = headerEl?.offsetHeight ?? 0;
-      viewportWidth = container.clientWidth;
-    }
+    if (!container) return;
+    const row = uiStore.selectedCommitHash ? displayPositions.get(uiStore.selectedCommitHash) : undefined;
+    const wasVisible = row !== undefined && !isRowOffscreen(row, ROW_HEIGHT, container.scrollTop, rowsHeight);
+    const before = rowsHeight;
+    viewportHeight = container.clientHeight;
+    headerHeight = headerEl?.offsetHeight ?? 0;
+    viewportWidth = container.clientWidth;
+    // Height 0: the webview is behind another tab.
+    if (!wasVisible || viewportHeight === 0 || rowsHeight >= before) return;
+    if ((row + 1) * ROW_HEIGHT > container.scrollTop + rowsHeight) scrollHashIntoView(uiStore.selectedCommitHash!, 'edge');
   }
 
   // Row click / double-click behaviour, shared by the commit rows and the pinned
@@ -811,14 +821,9 @@
   $effect(() => {
     if (!container) return;
     const el = container;
-    const sync = () => {
-      viewportHeight = el.clientHeight;
-      headerHeight = headerEl?.offsetHeight ?? 0;
-      viewportWidth = el.clientWidth;
-    };
-    sync();
+    untrack(handleResize);
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(sync);
+    const ro = new ResizeObserver(handleResize);
     ro.observe(el);
     return () => ro.disconnect();
   });

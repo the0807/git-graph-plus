@@ -995,6 +995,37 @@ describe('CommitGraph revealRequest', () => {
     expect(graph.scrollTop).toBe(9 * 30 - (300 - 33) / 2 + 30 / 2);
   });
 
+  it('scrolls up the selected row the details panel would cover, and only that', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container } = renderCommitGraph();
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    const resize = async (height: number) => {
+      setHeight(graph, height);
+      window.dispatchEvent(new Event('resize'));
+      await tick();
+    };
+    // Rows are 30px; the panel leaves 300 of 600px, so rows 0-9 stay in sight.
+    for (const [why, hash, height, scrollTop] of [
+      ['covered: just above the panel, with a margin', 'h15', 300, 16 * 30 - 300 + 3 * 30],
+      ['still visible', 'h5', 300, 0],
+      ['scrolled away before', 'h40', 300, 0],
+      ['a very short graph keeps the row itself in view', 'h15', 60, 16 * 30 - 60],
+      ['behind another tab', 'h15', 0, 0],
+    ] as const) {
+      graph.scrollTop = 0;
+      uiStore.selectCommit(hash);
+      await resize(600);
+      await resize(height);
+      expect(graph.scrollTop, why).toBe(scrollTop);
+    }
+    // Closing the panel leaves the scroll where it is.
+    graph.scrollTop = 270;
+    await resize(600);
+    expect(graph.scrollTop).toBe(270);
+  });
+
   it('centers against the current height, not a stale one (bottom panel just opened)', async () => {
     const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
     commitStore.setData(makeGraphData(commits));
