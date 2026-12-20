@@ -43,13 +43,13 @@ describe('GitService git-flow', () => {
     // These cover the failure paths regardless of whether git-flow is
     // installed locally — the integration tests cover the success paths.
 
-    it('flowStatus: not installed when `git flow version` rejects', async () => {
+    it('flowStatus: says a repository is set up even when git-flow-next is missing', async () => {
       mockExec(service, async (args) => {
         if (args[0] === 'flow') throw new GitError('git: flow is not a git command', 1, args);
         if (args.join(' ') === FLOW_CONFIG_READ) return FLOW_CONFIG;
         return '';
       });
-      expect(await service.flowStatus()).toEqual({ cli: 'missing', initialized: false, config: null });
+      expect(await service.flowStatus()).toMatchObject({ cli: 'missing', initialized: true });
     });
 
     it('flowStatus checks the install once it was found, but again after a miss', async () => {
@@ -72,7 +72,7 @@ describe('GitService git-flow', () => {
 
     it('flowStatus tells an older git-flow from git-flow-next', async () => {
       mockExec(service, async (args) => (args[0] === 'flow' ? '1.12.3 (AVH Edition)' : FLOW_CONFIG));
-      expect(await service.flowStatus()).toEqual({ cli: 'other', initialized: false, config: null });
+      expect(await service.flowStatus()).toMatchObject({ cli: 'other' });
     });
 
     it('flowStatus: not initialized when no gitflow key is set', async () => {

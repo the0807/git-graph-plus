@@ -73,7 +73,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | 기능                     | 설명                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout, 또는 checkout 후 리모트로 fast-forward |
-| **브랜치 툴바**          | Fork 스타일 split 버튼: 현재 브랜치를 기준으로 브랜치(또는 worktree) 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), 중첩 Git Flow 메뉴 |
+| **브랜치 툴바**          | Fork 스타일 split 버튼: 현재 브랜치를 기준으로 브랜치(또는 worktree) 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), 중첩 Git Flow 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
 | **Amend**                | 그래프에서 클릭 한 번으로 마지막 커밋을 즉시 수정(amend)                                |
 | **Merge**                | Default (가능하면 fast-forward), `--no-ff`, squash merge 전략, merge 후 push 및 소스 브랜치 삭제 옵션 |
 | **Rebase**               | 일반 rebase 및 드래그로 순서 변경 가능한 interactive rebase UI                          |

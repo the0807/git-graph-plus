@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import Toolbar from '../Toolbar.svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
@@ -394,6 +395,25 @@ describe('Toolbar — flow dropdown', () => {
 });
 
 describe('Toolbar — flow buttons', () => {
+  it('offers Sync and Finish against the default branch only where no flow is set up', async () => {
+    branchStore.branches = [{ name: 'work', current: true, ahead: 0, behind: 0, hash: 'a1' }];
+    const { container } = render(Toolbar);
+    const lean = () => [...container.querySelectorAll('.flow-dropdown > .flow-dropdown-item')]
+      .map(i => i.textContent?.trim() ?? '').filter(text => /^(Sync|Finish) /.test(text));
+    for (const [cli, initialized] of [['next', false], ['missing', false], ['next', true], ['missing', true]] as const) {
+      await fireEvent.click(getFlow(container));
+      postFromHost('defaultBranch', { name: 'main' });
+      await tick();
+      expect(lean(), 'before the status is known').toEqual([]);
+      postFromHost('flowStatus', { cli, initialized, config: initialized ? CLASSIC_FLOW : null });
+      await waitFor(() => expect(container.querySelector('.flow-submenu')?.textContent).not.toContain('Loading'));
+      expect(lean(), `${cli}, set up: ${initialized}`).toEqual(initialized ? [] : [
+        "Sync 'work' (Rebase on 'main')", "Finish 'work' (Merge into 'main')",
+      ]);
+      await fireEvent.click(getFlow(container));
+    }
+  });
+
   it('offers to install git-flow-next when it is missing or an older git-flow is there', async () => {
     const { container } = render(Toolbar);
     for (const [cli, text] of [['missing', 'is not installed'], ['other', 'older git-flow']] as const) {

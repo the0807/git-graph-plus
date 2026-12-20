@@ -42,10 +42,10 @@ export class GitFlow {
     }
   }
 
-  /** Whether git-flow-next is installed and initialized here, and its config. */
+  /** Which git-flow is installed, whether the repository is set up for one
+   *  (a clone can be while git-flow-next is missing), and its config. */
   async status(): Promise<FlowStatus> {
     const [cli, config] = await Promise.all([this.cli(), this.config()]);
-    if (cli !== 'next') return { cli, initialized: false, config: null };
     const initialized = await this.isInitialized(config);
     return { cli, initialized, config: initialized ? config : null };
   }

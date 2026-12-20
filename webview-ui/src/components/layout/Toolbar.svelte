@@ -155,9 +155,12 @@
   const createStartPoint = $derived(
     isDetached || !currentBranchName ? (branchStore.head.hash || 'HEAD') : currentBranchName,
   );
-  // Lean Sync/Finish need a real default branch that isn't the current one.
+  // Lean Sync/Finish need a real default branch that isn't the current one. A
+  // repository set up for a flow goes by its own menu: these would take a
+  // feature past develop, straight to main. Hidden until that is known, so they
+  // aren't clicked just before they go.
   const leanEnabled = $derived(
-    !!defaultBranch && !isDetached && !!currentBranchName && currentBranchName !== defaultBranch,
+    flowStatus?.initialized === false && !!defaultBranch && !isDetached && !!currentBranchName && currentBranchName !== defaultBranch,
   );
 
   function createBranchFromCurrent() {
