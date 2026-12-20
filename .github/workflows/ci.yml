@@ -97,7 +97,8 @@ jobs:
           mkdir git-flow-next-bin && cd git-flow-next-bin
           curl -fsSL --retry 3 -o "$ASSET" "https://github.com/gittower/git-flow-next/releases/download/v2.1.0/git-flow-next-v2.1.0-$ASSET"
           [ "$(openssl dgst -sha256 -r "$ASSET" | cut -d' ' -f1)" = "$SHA" ] || { echo "Checksum mismatch"; exit 1; }
-          case "$ASSET" in *.zip) unzip -q "$ASSET" ;; *) tar xzf "$ASSET" ;; esac
+          # Git Bash has no unzip, and its tar can't read a zip; Windows' own can.
+          case "$ASSET" in *.zip) /c/Windows/System32/tar.exe -xf "$ASSET" ;; *) tar xzf "$ASSET" ;; esac
           if [ "$RUNNER_OS" = Windows ]; then DIR=$(pwd -W); else DIR=$PWD; fi
           echo "$DIR" >> "$GITHUB_PATH"
           PATH="$PWD:$PATH" git flow version | grep git-flow-next
