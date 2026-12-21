@@ -7,6 +7,7 @@ import { branchStore } from '../../../lib/stores/branches.svelte';
 import { commitLinkRulesStore } from '../../../lib/stores/commit-link-rules.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 
+import { t } from '../../../lib/i18n/index.svelte';
 import type { ReflogEntry } from '../../../lib/types';
 
 function entry(over: Partial<ReflogEntry> = {}): ReflogEntry {
@@ -112,6 +113,19 @@ describe('Reflog — loading & data flow', () => {
       (m) => (m.data as { type?: string }).type === 'getReflog'
     )!;
     expect((req.data as { payload: { limit: number } }).payload.limit).toBe(400);
+  });
+
+  it('says the reflog could not be read when another ref picked during a Load more fails', async () => {
+    branchStore.branches = [{ name: 'feat', current: false, remote: undefined, upstream: undefined, ahead: 0, behind: 0, hash: 'h2' }];
+    const { container } = render(Reflog, { active: true });
+    await deliverReflog([entry()], /* hasMore */ true);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.load-more-btn')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.filter-btn')!);
+    await fireEvent.click(Array.from(container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item')).find(b => b.textContent?.includes('feat'))!);
+    replyToLatest('getReflog', 'reflogData', { entries: [], hasMore: false, failed: true });
+    await settle();
+    expect(container.querySelector('.reflog-more-failed')).toBeNull();
+    expect(container.textContent).toContain(t('common.loadFailed'));
   });
 
   it('a failed Load more keeps the entries shown', async () => {

@@ -157,6 +157,7 @@
     currentLimit = 200;
     entries = [];
     loading = true;
+    loadingMore = false;
     requestReflog(ref, 200);
   }
 

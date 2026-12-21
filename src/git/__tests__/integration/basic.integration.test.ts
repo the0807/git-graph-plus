@@ -459,6 +459,11 @@ describe('GitService integration — basic queries', () => {
       expect(hasMore).toBe(true);
     });
 
+    it('is empty before the first commit, and fails for a ref that is gone', async () => {
+      expect(await svc.getReflog()).toEqual({ entries: [], hasMore: false });
+      await expect(svc.getReflog(10, 'gone')).rejects.toThrow('gone');
+    });
+
     it('reads the reflog of a branch named like a folder in the working tree', async () => {
       commit(repo.path, 'first', { 'docs/readme.md': 'x\n' });
       runGit(repo.path, ['branch', 'docs']);

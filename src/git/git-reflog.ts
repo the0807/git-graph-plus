@@ -60,10 +60,12 @@ export class GitReflog {
 
       return { entries, hasMore };
     } catch (err) {
-      // Surface real failures so the user sees that the reflog tab didn't load
-      // for a reason (bad ref, permission, missing HEAD), not just an empty list.
-      this.git.warn('failed to get reflog', err);
-      return { entries: [], hasMore: false };
+      // No commit yet: there is no reflog either. Any other failure is the
+      // caller's to report, not an empty list.
+      const unborn = ref === 'HEAD'
+        && await this.git.exec(['rev-parse', '--verify', '--quiet', 'HEAD']).then(() => false, () => true);
+      if (unborn) return { entries: [], hasMore: false };
+      throw err;
     }
   }
 
