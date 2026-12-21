@@ -45,10 +45,12 @@ import { logWarning } from '../utils/log';
 import { isFullHash } from '../git/commit-hash';
 import { tagNameOf } from '../git/ref-names';
 
-/** Messages that put uncommitted changes back after moving HEAD (`checkout
- *  --merge`, an autostash). git exits 0 even when they conflict, so the
- *  conflict has to be looked for after a success too. */
-const CARRIES_LOCAL_CHANGES: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>([
+/** Messages that move HEAD, in one step or several, and can put uncommitted
+ *  changes back after it (`checkout --merge`, an autostash). git exits 0 even
+ *  when those conflict, so the conflict is looked for after a success too; and
+ *  a failure can come after a step that worked (a pull after the checkout), so
+ *  the graph is refreshed then as well. */
+const HEAD_MOVING: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>([
   'checkout', 'createBranch', 'fastForward', 'pull', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
 ]);
 
@@ -728,7 +730,7 @@ export class MainPanel {
       // looked-up handler to this message's type, hence the cast.
       const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
       await handler(this, message);
-      if (CARRIES_LOCAL_CHANGES.has(message.type)) await this.postConflicts();
+      if (HEAD_MOVING.has(message.type)) await this.postConflicts();
     } catch (err: unknown) {
       await this.handleOperationError(err, message);
     }
@@ -765,6 +767,7 @@ export class MainPanel {
       const newConflict = err instanceof GitError && stoppedAtConflict(err.stderr, err.stdout);
       if (!newConflict) {
         this.post({ type: 'error', payload: { message: errorMessage, source: message.type } });
+        if (HEAD_MOVING.has(message.type)) await this.refreshAll();
         return;
       }
       // Focus the Source Control sidebar so the user can resolve conflicts
@@ -776,6 +779,7 @@ export class MainPanel {
         type: 'error',
         payload: { message: errorMessage, source: message.type },
       });
+      if (HEAD_MOVING.has(message.type)) await this.refreshAll();
       // A cherry-pick can stop without a conflict (nothing left to commit):
       // offer to continue or abort it.
       if (message.type === 'cherryPick') await this.syncConflictState();

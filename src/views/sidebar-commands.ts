@@ -75,7 +75,10 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       showOpError(err);
       // A failed check only leaves the error above as the whole report.
       const conflicts = await git().getConflictFiles().catch(() => []);
-      if (conflicts.length > 0) MainPanel.showConflictsWithPanel(deps.extensionUri, deps.repoPath());
+      if (conflicts.length === 0) return;
+      // It changed the working tree on the way to the conflict.
+      runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
+      MainPanel.showConflictsWithPanel(deps.extensionUri, deps.repoPath());
     });
   }
 

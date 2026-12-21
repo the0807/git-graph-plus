@@ -534,6 +534,14 @@ describe('MainPanel error handling', () => {
     expect(postedOfType('conflictData').at(-1)!.payload!.operation).toBe('local-changes');
   });
 
+  it('refreshes after a checkout whose follow-up pull failed: the branch did change', async () => {
+    H.git.pull.mockRejectedValue(new GitError('fatal: no tracking information', 1, ['pull']));
+    const before = postedOfType('fullRefresh').length;
+    await dispatch({ type: 'checkout', payload: { ref: 'other', pullAfter: true } });
+    expect(postedOfType('error').at(-1)!.payload!.source).toBe('checkout');
+    expect(postedOfType('fullRefresh').length).toBe(before + 1);
+  });
+
   it('shows the conflict of local changes carried over by an operation that itself succeeded', async () => {
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
     H.git.getOperationState.mockResolvedValue({ type: null });
