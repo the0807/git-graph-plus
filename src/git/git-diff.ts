@@ -1,5 +1,5 @@
 import { literalPaths } from './pathspec';
-import { readFile, stat } from 'fs/promises';
+import { lstat, readFile, readlink } from 'fs/promises';
 import { join } from 'path';
 import { mapLimit } from '../utils/map-limit';
 import { GitError } from './git-error';
@@ -206,7 +206,10 @@ export class GitDiff {
       if (source.kind === 'empty') return '';
       if (source.kind === 'working') {
         const full = join(this.git.repoPath, file);
-        if ((await stat(full)).size > MAX_DIFF_CONTENT_BYTES) return null;
+        const info = await lstat(full);
+        // git diffs a symlink as the path it holds, not the file it leads to.
+        if (info.isSymbolicLink()) return await readlink(full);
+        if (info.size > MAX_DIFF_CONTENT_BYTES) return null;
         return decodeContent(await readFile(full), this.git.fallbackEncoding());
       }
       const spec = this.blobSpec(source, file)!;

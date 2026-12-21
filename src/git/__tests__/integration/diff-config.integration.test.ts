@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
+import { readFileSync, symlinkSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, runGit, writeFile } from './helpers';
@@ -42,6 +42,17 @@ describe('GitService integration — diffs under user diff config', () => {
     runGit(repo.path, ['stash', 'push', '-u', '-q']);
     const stash = runGit(repo.path, ['rev-parse', 'refs/stash']).trim();
     expect((await svc.showCommitDiff(stash, 'new.txt')).map(d => d.file)).toEqual(['new.txt']);
+  });
+
+  // Making a symlink needs a privilege on Windows.
+  it.skipIf(process.platform === 'win32')("reads a changed symlink's own path, not the file it leads to", async () => {
+    symlinkSync('f.txt', join(repo.path, 'link'));
+    runGit(repo.path, ['add', 'link']);
+    runGit(repo.path, ['commit', '-m', 'link']);
+    unlinkSync(join(repo.path, 'link'));
+    symlinkSync('./f.txt', join(repo.path, 'link'));
+    const [diff] = await svc.diffCommitToWorking('HEAD', ['link']);
+    expect(diff.content).toMatchObject({ oldText: 'f.txt', newText: './f.txt' });
   });
 
   it('reverses a change under diff.noprefix', async () => {
