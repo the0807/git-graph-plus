@@ -34,6 +34,16 @@ describe('GitService integration — diffs under user diff config', () => {
     expect(diff.content?.newPath).toBe('f.txt');
   });
 
+  it("shows a root commit's and a stash's untracked file under log.showRoot=false", async () => {
+    runGit(repo.path, ['config', 'log.showRoot', 'false']);
+    const root = runGit(repo.path, ['rev-list', '--max-parents=0', 'HEAD']).trim();
+    expect((await svc.showCommitDiff(root, 'f.txt')).map(d => d.file)).toEqual(['f.txt']);
+    writeFile(repo.path, 'new.txt', 'n\n');
+    runGit(repo.path, ['stash', 'push', '-u', '-q']);
+    const stash = runGit(repo.path, ['rev-parse', 'refs/stash']).trim();
+    expect((await svc.showCommitDiff(stash, 'new.txt')).map(d => d.file)).toEqual(['new.txt']);
+  });
+
   it('reverses a change under diff.noprefix', async () => {
     runGit(repo.path, ['config', 'diff.noprefix', 'true']);
     await svc.reverseCommitChanges(hash, 'f.txt');

@@ -465,7 +465,7 @@ export class GitDiff {
 
     if (parents.length === 0) {
       // Root commit: diff against the empty tree.
-      const raw = await this.git.exec(['show', ...flags, '--format=', hash, ...pathspec], { decode });
+      const raw = await this.git.exec(['show', '--root', ...flags, '--format=', hash, ...pathspec], { decode });
       return { raw, parsed: parseDiff(raw), oldSource: { kind: 'empty' }, newSource: { kind: 'ref', ref: hash } };
     }
 
@@ -538,7 +538,7 @@ export class GitDiff {
     let untracked: DiffData[] = [];
     if (parents.length >= 3) {
       this.git.assertSafeRef(parents[2], 'diff');
-      const untrackedArgs = ['show', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2], '--', ...literalPaths(paths)];
+      const untrackedArgs = ['show', '--root', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2], '--', ...literalPaths(paths)];
       untracked = await this.attachDiffContent(
         parseDiff(await this.git.exec(untrackedArgs, { decode: 'content' })),
         { kind: 'empty' },
