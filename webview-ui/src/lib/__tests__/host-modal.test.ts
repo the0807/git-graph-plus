@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { ShowModalPayload } from '../../../../src/utils/message-bus';
 import { openHostModal } from '../host-modal';
 import { modalStore } from '../stores/modals.svelte';
@@ -17,7 +17,6 @@ describe('openHostModal', () => {
       [{ modal: 'renameBranch', branchName: 'old' }, () => modalStore.renameBranch, { oldName: 'old' }],
       [{ modal: 'createBranch' }, () => modalStore.createBranch, { startPoint: 'HEAD' }],
       [{ modal: 'mergeBranch', branchName: 'feat' }, () => modalStore.merge, { source: 'feat', target: 'main' }],
-      [{ modal: 'checkoutRemote', remoteName: 'origin/feat', localName: 'feat' }, () => modalStore.checkoutRemote, {}],
       [{ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }, () => modalStore.setUpstream, { branchName: 'dev', currentUpstream: 'origin/dev' }],
       [{ modal: 'createTag' }, () => modalStore.createTag, { ref: 'HEAD' }],
       [{ modal: 'deleteTag', tagName: 'v1' }, () => modalStore.deleteTag, { name: 'v1' }],
@@ -36,6 +35,15 @@ describe('openHostModal', () => {
       expect(read(), payload.modal).toMatchObject({ show: true, ...fields });
       modalStore.closeAll();
     }
+  });
+
+  it('checks a remote branch out as the graph does: asks about local changes on a dirty tree', async () => {
+    globalThis.__postedMessages = [];
+    openHostModal({ modal: 'checkoutRemote', remoteName: 'origin/feat', localName: 'feat' });
+    const ask = globalThis.__postedMessages.map(m => m.data as { type: string; payload: { requestId: string } }).find(m => m.type === 'checkDirty')!;
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'dirtyState', payload: { dirty: true, requestId: ask.payload.requestId } } }));
+    await vi.waitFor(() => expect(modalStore.checkoutRemote).toMatchObject({ show: true, remoteName: 'origin/feat', localName: 'feat', dirty: true }));
+    modalStore.closeAll();
   });
 
   it('labels the merge target as the graph menus do: the branch, or "current branch" when detached', () => {

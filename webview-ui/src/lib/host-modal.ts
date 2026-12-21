@@ -2,6 +2,7 @@ import type { ShowModalPayload } from '../../../src/utils/message-bus';
 import { modalStore } from './stores/modals.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { getVsCodeApi } from './vscode-api';
+import { checkoutRemoteBranch } from './checkout-flow';
 import { openPushFlow } from './push-flow';
 import { openPullFlow } from './pull-flow';
 import { openFetchFlow } from './fetch-flow';
@@ -23,7 +24,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'createBranch': modalStore.openCreateBranch('HEAD'); break;
     case 'createTag': modalStore.openCreateTag('HEAD'); break;
     case 'stashSave': modalStore.openStashSave(); break;
-    case 'checkoutRemote': modalStore.openCheckoutRemote(payload.remoteName, payload.localName); break;
+    case 'checkoutRemote': checkoutRemoteBranch(payload.remoteName, payload.localName); break;
     case 'deleteRemoteTag': modalStore.openDeleteRemoteTag(payload.tagName); break;
     case 'pushTag': openPushTag(payload.tagName); break;
     case 'pushAllTags': openPushTag(null); break;
