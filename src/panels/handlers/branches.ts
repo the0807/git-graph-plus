@@ -5,7 +5,7 @@ import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
-import { checkoutOptionsFor, setAsideLocalChanges, stashIfDirty } from '../local-changes';
+import { checkoutOptionsFor, checkoutWithLocalChanges, setAsideLocalChanges, stashIfDirty } from '../local-changes';
 import { assertPushed } from '../../git/git-push';
 import { REMOTES_PREFIX } from '../../git/ref-names';
 
@@ -64,8 +64,8 @@ export const branchesHandlers = {
     // "Stash and checkout" sets the local changes aside and leaves them
     // in the stash — it must not pop them back, which would carry them
     // onto the target branch (identical to "keep changes and checkout").
-    await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
-    await ctx.gitService.checkout(message.payload.ref, checkoutOptionsFor(message.payload.localChanges));
+    await checkoutWithLocalChanges(ctx.gitService, message.payload.localChanges,
+      () => ctx.gitService.checkout(message.payload.ref, checkoutOptionsFor(message.payload.localChanges)));
     if (message.payload.pullAfter) {
       await ctx.gitService.pull();
     }
@@ -81,8 +81,8 @@ export const branchesHandlers = {
   createBranch: async (ctx, message) => {
     if (message.payload.checkout) {
       // Same as checkout: stashing sets changes aside; do not pop them back.
-      await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
-      await ctx.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, checkoutOptionsFor(message.payload.localChanges));
+      await checkoutWithLocalChanges(ctx.gitService, message.payload.localChanges,
+        () => ctx.gitService.createAndCheckoutBranch(message.payload.name, message.payload.startPoint, checkoutOptionsFor(message.payload.localChanges)));
     } else {
       await ctx.gitService.createBranch(message.payload.name, message.payload.startPoint);
     }

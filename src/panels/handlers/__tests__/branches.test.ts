@@ -137,7 +137,7 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.checkout).toHaveBeenLastCalledWith('a', { merge: true });
 
     await send({ type: 'checkout', payload: { ref: 'b', localChanges: 'stash' } });
-    expect(h.git.stashSave).toHaveBeenCalledWith('Auto-stash before checkout', true);
+    expect(h.git.stashSave).toHaveBeenCalledWith('Auto-stash before checkout', true, undefined);
     expect(h.git.checkout).toHaveBeenLastCalledWith('b', {});
 
     await send({ type: 'checkout', payload: { ref: 'c', localChanges: 'discard' } });

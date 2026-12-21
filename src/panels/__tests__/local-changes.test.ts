@@ -1,8 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+vi.mock('vscode', () => ({ l10n: { t: (s: string) => s }, window: { showWarningMessage: vi.fn() } }));
+
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git/git-service';
-import { checkoutOptionsFor, setAsideLocalChanges, stashIfDirty, switchToBranch } from '../local-changes';
+import { checkoutOptionsFor, checkoutWithLocalChanges, setAsideLocalChanges, stashIfDirty, switchToBranch } from '../local-changes';
 import { type TempRepo, commit, createTempRepo, runGit } from '../../git/__tests__/integration/helpers';
 
 describe('discarding local changes before a checkout', () => {
@@ -61,6 +64,13 @@ describe('stashIfDirty and switchToBranch', () => {
     expect(await stashIfDirty(svc, 'first')).toBe(true);
     expect(await stashIfDirty(svc, 'nothing to stash')).toBe(false);
     expect(runGit(repo.path, ['stash', 'list']).trim().split('\n')).toHaveLength(1);
+  });
+
+  it('puts stashed changes back when the checkout they made way for fails', async () => {
+    writeFileSync(join(repo.path, 'a.txt'), 'edited\n');
+    await expect(checkoutWithLocalChanges(svc, 'stash', () => svc.checkout('no-such-branch'))).rejects.toThrow('no-such-branch');
+    expect(readFileSync(join(repo.path, 'a.txt'), 'utf8')).toBe('edited\n');
+    expect(runGit(repo.path, ['stash', 'list'])).toBe('');
   });
 
   it('checks a branch out only when it is not already current', async () => {

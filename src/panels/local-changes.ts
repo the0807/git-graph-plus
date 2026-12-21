@@ -1,6 +1,9 @@
+import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import type { LocalChangesChoice } from '../utils/modal-defaults';
 import type { CheckoutOptions } from '../git/git-branches';
+import { t } from '../utils/l10n';
+import { logWarning } from '../utils/log';
 
 /**
  * The `git checkout` flags for a local-changes choice: `keep` carries the
@@ -19,14 +22,39 @@ export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): Chec
  * `stash` stashes them with untracked files (they stay in the stash);
  * `discard` drops the changes to tracked files (`reset --hard`), so it holds
  * even when no checkout follows (already on the branch). Untracked files stay,
- * as with `git checkout -f`. Undefined means the tree was clean.
+ * as with `git checkout -f`. Undefined means the tree was clean. True when a
+ * stash was made.
  */
 export async function setAsideLocalChanges(
-  git: Pick<GitService, 'stashSave' | 'reset'>,
+  git: Pick<GitService, 'stashSave' | 'stashTop' | 'reset'>,
   choice: LocalChangesChoice | undefined,
-): Promise<void> {
-  if (choice === 'stash') await git.stashSave('Auto-stash before checkout', true);
+): Promise<boolean> {
   if (choice === 'discard') await git.reset('HEAD', 'hard');
+  return choice === 'stash' && stashIfDirty(git, 'Auto-stash before checkout', { includeUntracked: true });
+}
+
+/**
+ * Applies the local-changes choice, then runs `checkout`. When that fails,
+ * changes stashed for it are put back: nothing was switched, so they would
+ * otherwise be gone from the working tree behind a plain checkout error.
+ */
+export async function checkoutWithLocalChanges(
+  git: Pick<GitService, 'stashSave' | 'stashTop' | 'stashPop' | 'reset'>,
+  choice: LocalChangesChoice | undefined,
+  checkout: () => Promise<void>,
+): Promise<void> {
+  const stashed = await setAsideLocalChanges(git, choice);
+  try {
+    await checkout();
+  } catch (err) {
+    if (stashed) {
+      await git.stashPop(0).catch((popErr: unknown) => {
+        logWarning('restoring the stashed changes after a failed checkout failed', popErr);
+        void vscode.window.showWarningMessage(t('changesStashed'));
+      });
+    }
+    throw err;
+  }
 }
 
 /**
@@ -52,11 +80,12 @@ export async function stashIfDirty(
  * out" either; only the operation's own result is announced.
  */
 export async function switchToBranch(
-  git: Pick<GitService, 'stashSave' | 'reset' | 'branches' | 'checkout'>,
+  git: Pick<GitService, 'stashSave' | 'stashTop' | 'stashPop' | 'reset' | 'branches' | 'checkout'>,
   branch: string,
   choice: LocalChangesChoice | undefined,
 ): Promise<void> {
-  await setAsideLocalChanges(git, choice);
-  const current = (await git.branches()).find(b => b.current)?.name;
-  if (current !== branch) await git.checkout(branch, checkoutOptionsFor(choice));
+  await checkoutWithLocalChanges(git, choice, async () => {
+    const current = (await git.branches()).find(b => b.current)?.name;
+    if (current !== branch) await git.checkout(branch, checkoutOptionsFor(choice));
+  });
 }
