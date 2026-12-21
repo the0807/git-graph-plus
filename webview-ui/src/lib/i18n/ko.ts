@@ -208,7 +208,7 @@ export const ko: Record<I18nKey, string> = {
   'rebase.action.squash': '이전 commit에 합침',
   'rebase.action.fixup': '이전 commit에 합치고 메시지 제거',
   'rebase.action.drop': 'Commit 제거',
-  'rebase.noChanges': '변경 없음 — 모든 commit이 pick 상태입니다',
+  'rebase.noChanges': '변경 없음 - 모든 commit이 pick 상태입니다',
   'rebase.dirtyAutostash': 'Commit되지 않은 변경 사항이 있습니다. Rebase 전에 stash하고 끝난 뒤 다시 적용합니다.',
   'rebase.dirtyBlocked': 'Commit되지 않은 변경 사항이 있습니다. Commit 또는 stash하거나 위 옵션을 켜야 rebase를 시작할 수 있습니다.',
   'rebase.dirtyBlockedTooltip': 'Commit되지 않은 변경 사항 - commit 또는 stash하거나 autostash를 켜세요',
@@ -217,7 +217,7 @@ export const ko: Record<I18nKey, string> = {
   'rebase.keyboardHint': '키보드: ↑/↓ 선택 · Shift+↑/↓ 순서 변경 · p/r/e/s/f/d 액션 지정 · Ctrl/Cmd+Enter 시작',
   'rebase.dragToReorder': '드래그로 순서 변경',
   'rebase.clickToChangeAction': '클릭하여 액션 변경',
-  'rebase.cannotSquashFirst': '가장 오래된 commit은 squash/fixup할 수 없습니다',
+  'rebase.cannotSquashFirst': '위쪽에 squash/fixup할 대상 commit이 없습니다',
   'rebase.autosquash': 'Autosquash',
   'rebase.autosquashHint': 'fixup!/squash!/amend! commit을 대상 commit 아래로 자동 배치',
   // Multi-select (squash / cherry-pick selected commits)

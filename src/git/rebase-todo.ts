@@ -1,6 +1,7 @@
 import { GitError } from './git-error';
 import { isHashLike } from './commit-hash';
-import { REBASE_ACTIONS, type RebaseAction, type RebaseTodoInput } from './types';
+import { orphanFoldIndex, squashGroupEnd } from './squash-groups';
+import { REBASE_ACTIONS, type RebaseTodoInput } from './types';
 
 export type { RebaseTodoInput };
 
@@ -42,10 +43,11 @@ function rewordLine(message: string): string {
 
 /**
  * The `git-rebase-todo` text for the editor's entries. Rejects an unknown
- * action, a value that is not a hash, and a list that starts with
- * squash/fixup. A reword, or an edited squash-group message, becomes a
- * `git commit --amend` exec line after the commit(s) it rewrites, guarded by
- * an exec line before them so it amends only a commit the pick made.
+ * action, a value that is not a hash, and a squash/fixup with no kept commit
+ * before it (git would fold it into the commit under the rebase). A reword, or
+ * an edited squash-group message, becomes a `git commit --amend` exec line
+ * after the commit(s) it rewrites, guarded by an exec line before them so it
+ * amends only a commit the pick made.
  *
  * `updateRefs` (commit hash -> full branch refs) stands in for the
  * `update-ref` lines git writes under `rebase.updateRefs`, which replacing
@@ -66,7 +68,7 @@ export function buildRebaseTodo(
     }
   }
 
-  if (todos.length > 0 && (todos[0].action === 'squash' || todos[0].action === 'fixup')) {
+  if (orphanFoldIndex(todos) >= 0) {
     throw new GitError(
       'First rebase entry cannot be squash or fixup',
       null,
@@ -74,7 +76,6 @@ export function buildRebaseTodo(
     );
   }
 
-  const isSquashLike = (a: RebaseAction) => a === 'squash' || a === 'fixup';
   const lines: string[] = [];
   const pushUpdateRefs = (entries: readonly RebaseTodoInput[]) => {
     for (const entry of entries) {
@@ -86,15 +87,12 @@ export function buildRebaseTodo(
   while (i < todos.length) {
     const todo = todos[i];
 
-    // Squash group: a non-squash target followed by one or more squash/fixup members.
+    // Squash group: a kept commit followed by one or more squash/fixup members
+    // (dropped rows may stand between them).
     // Checked before the standalone reword path so that "reword + squash" honors the
     // user's typed final message instead of letting git's default-editor combine messages.
-    const isGroupTarget =
-      !isSquashLike(todo.action) &&
-      i + 1 < todos.length &&
-      isSquashLike(todos[i + 1].action);
-
-    if (isGroupTarget) {
+    const groupEnd = squashGroupEnd(todos, i);
+    if (groupEnd > i + 1) {
       const finalMessage = (todo.message ?? todo.subject).trim();
       const messageChanged = finalMessage !== todo.subject.trim();
       const userWantsReword = todo.action === 'reword';
@@ -106,14 +104,11 @@ export function buildRebaseTodo(
       // reword as a group target is equivalent to pick + amend, which we already do via exec below.
       const targetAction = todo.action === 'reword' ? 'pick' : todo.action;
       lines.push(`${targetAction} ${todo.hash}`);
-      const groupStart = i;
-      i++;
-      while (i < todos.length && isSquashLike(todos[i].action)) {
-        lines.push(`${todos[i].action} ${todos[i].hash}`);
-        i++;
-      }
+      const group = todos.slice(i, groupEnd);
+      for (const member of group.slice(1)) lines.push(`${member.action} ${member.hash}`);
       if (reword) lines.push(rewordLine(finalMessage));
-      pushUpdateRefs(todos.slice(groupStart, i));
+      pushUpdateRefs(group);
+      i = groupEnd;
       continue;
     }
 

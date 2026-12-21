@@ -206,7 +206,7 @@ export const en = {
   'rebase.action.squash': 'Meld into previous',
   'rebase.action.fixup': 'Meld into previous, discard message',
   'rebase.action.drop': 'Remove commit',
-  'rebase.noChanges': 'No changes — all commits are set to pick',
+  'rebase.noChanges': 'No changes - all commits are set to pick',
   'rebase.dirtyAutostash': 'You have uncommitted changes. They will be stashed before the rebase and reapplied after it.',
   'rebase.dirtyBlocked': 'You have uncommitted changes. Commit or stash them, or turn on the option above, to start the rebase.',
   'rebase.dirtyBlockedTooltip': 'Uncommitted changes - commit or stash them, or turn on autostash',
@@ -215,7 +215,7 @@ export const en = {
   'rebase.keyboardHint': 'Keyboard: ↑/↓ select · Shift+↑/↓ reorder · p/r/e/s/f/d set action · Ctrl/Cmd+Enter start',
   'rebase.dragToReorder': 'Drag to reorder',
   'rebase.clickToChangeAction': 'Click to change action',
-  'rebase.cannotSquashFirst': 'Cannot squash/fixup the oldest commit',
+  'rebase.cannotSquashFirst': 'No kept commit above to squash/fixup into',
   'rebase.autosquash': 'Autosquash',
   'rebase.autosquashHint': 'Arrange fixup!/squash!/amend! commits under their targets',
   // Multi-select (squash / cherry-pick selected commits)

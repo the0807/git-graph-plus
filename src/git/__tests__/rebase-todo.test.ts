@@ -66,6 +66,7 @@ describe('buildRebaseTodo validation and rewording', () => {
     expect(() => buildRebaseTodo([{ action: 'pick', hash: 'aaa; rm -rf /', subject: 'a' }])).toThrow('Invalid commit hash');
     expect(() => buildRebaseTodo([{ action: 'squash', hash: 'aaa', subject: 'a' }])).toThrow('cannot be squash or fixup');
     expect(() => buildRebaseTodo([{ action: 'fixup', hash: 'aaa', subject: 'a' }])).toThrow('cannot be squash or fixup');
+    expect(() => buildRebaseTodo([{ action: 'drop', hash: 'aaa', subject: 'a', message: 'x' }, { action: 'squash', hash: 'bbb', subject: 'b' }])).toThrow('cannot be squash or fixup');
   });
 
   it('picks a reword with an empty message as is, adding no amend', () => {

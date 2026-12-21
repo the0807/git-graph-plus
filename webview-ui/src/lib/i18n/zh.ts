@@ -217,7 +217,7 @@ export const zh: Record<I18nKey, string> = {
   'rebase.keyboardHint': '键盘：↑/↓ 选择 · Shift+↑/↓ 重新排序 · p/r/e/s/f/d 设置操作 · Ctrl/Cmd+Enter 开始',
   'rebase.dragToReorder': '拖动以重新排序',
   'rebase.clickToChangeAction': '点击以更改操作',
-  'rebase.cannotSquashFirst': '无法对最早的 commit 执行 squash/fixup',
+  'rebase.cannotSquashFirst': '上方没有可供 squash/fixup 合并的 commit',
   'rebase.autosquash': 'Autosquash',
   'rebase.autosquashHint': '将 fixup!/squash!/amend! commit 自动排列到目标 commit 下方',
   // Multi-select (squash / cherry-pick selected commits)

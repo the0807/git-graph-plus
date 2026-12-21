@@ -15,9 +15,9 @@
   import CommitMeta from '../common/CommitMeta.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { applyAutosquash, hasAutosquashTargets } from '../../lib/autosquash';
+  import { foldsIn } from '../../../../src/git/squash-groups';
   import { requestDirtyState } from '../../lib/utils/dirty-check';
-  import { moveTodo, squashRoles, syncSquashMessages, type TodoEntry } from '../../lib/rebase-todos';
-  import { fullMessage } from '../../../../src/git/commit-message';
+  import { canFold, moveTodo, setTodoAction, squashRoles, syncSquashMessages, type TodoEntry } from '../../lib/rebase-todos';
 
   interface Props {
     /** null = rebase from the root commit (`git rebase -i --root`). */
@@ -182,12 +182,7 @@
   });
 
   function setAction(index: number, action: TodoEntry['action']) {
-    todos[index].action = action;
-    if (action === 'reword') {
-      todos[index].newMessage = fullMessage(todos[index]);
-    } else {
-      todos[index].newMessage = undefined;
-    }
+    todos = setTodoAction(todos, index, action);
     showActionMenu = null;
   }
 
@@ -328,8 +323,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const action = ACTION_KEYS[e.key.toLowerCase()];
     if (action) {
-      // squash/fixup can't apply to the first (oldest) row.
-      if (selectedIndex === 0 && (action === 'squash' || action === 'fixup')) return;
+      // squash/fixup need a kept commit above to fold into.
+      if (foldsIn(action) && !canFold(todos, selectedIndex)) return;
       e.preventDefault();
       setAction(selectedIndex, action);
     }
@@ -442,10 +437,10 @@
 
     {#if showActionMenu !== null}
       {@const activeAction = todos[showActionMenu]?.action}
-      {@const isFirst = showActionMenu === 0}
+      {@const foldable = canFold(todos, showActionMenu)}
       <div class="action-dropdown" role="menu" tabindex="-1" bind:this={dropdownEl} style="left: {dropdownPos.x}px; top: {dropdownPos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleActionMenuKeydown}>
         {#each ACTIONS as act}
-          {@const disabled = isFirst && (act.value === 'squash' || act.value === 'fixup')}
+          {@const disabled = !foldable && foldsIn(act.value)}
           <button
             class="action-option"
             role="menuitem"

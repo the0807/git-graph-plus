@@ -56,6 +56,29 @@ describe('GitService integration — interactive rebase', () => {
       expect(subjects).toEqual(['keep me']);
     });
 
+    it('folds a squash after a dropped commit into the kept one, and never into the base', async () => {
+      const base = commit(repo.path, 'init');
+      const a = commit(repo.path, 'A', { 'a.txt': 'A\n' });
+      const b = commit(repo.path, 'B', { 'b.txt': 'B\n' });
+      const c = commit(repo.path, 'C', { 'c.txt': 'C\n' });
+
+      await expect(svc.interactiveRebase(base, [
+        { action: 'drop', hash: a, subject: 'A', message: 'A\n\nB' },
+        { action: 'squash', hash: b, subject: 'B' },
+        { action: 'pick', hash: c, subject: 'C' },
+      ])).rejects.toThrow('cannot be squash or fixup');
+      expect(head(repo.path)).toBe(c);
+
+      await svc.interactiveRebase(base, [
+        { action: 'pick', hash: a, subject: 'A', message: 'A and C' },
+        { action: 'drop', hash: b, subject: 'B' },
+        { action: 'squash', hash: c, subject: 'C' },
+      ]);
+      expect(runGit(repo.path, ['log', '--format=%s', `${base}..HEAD`]).trim()).toBe('A and C');
+      expect(runGit(repo.path, ['ls-tree', '--name-only', 'HEAD']).trim().split('\n')).toEqual(expect.arrayContaining(['a.txt', 'c.txt']));
+      expect(runGit(repo.path, ['ls-tree', '--name-only', 'HEAD'])).not.toContain('b.txt');
+    });
+
     it('reword updates the commit message via exec amend', async () => {
       commit(repo.path, 'init');
       const base = head(repo.path);
