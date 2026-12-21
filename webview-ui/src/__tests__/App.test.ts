@@ -570,21 +570,24 @@ describe('App — rebase pause banner', () => {
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
     await fireEvent.click(btns[1]); // abort
+    await fireEvent.click(await waitUntil(() => container.querySelector<HTMLButtonElement>('.form-actions .danger-btn')));
     expect(container.querySelector('.rebase-pause-banner')).not.toBeNull();
     expect(btns[0].disabled).toBe(true);
     expect(btns[1].getAttribute('aria-busy')).toBe('true');
   });
 
-  it('abort button posts abortOperation', async () => {
+  it('abort asks first, then posts abortOperation', async () => {
     const { container } = render(App);
     postFromHost('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
     await fireEvent.click(btns[1]); // abort
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'abortOperation'
-    )).toBe(true);
+    const aborts = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'abortOperation').length;
+    const confirm = await waitUntil(() => container.querySelector<HTMLButtonElement>('.form-actions .danger-btn'));
+    expect(aborts()).toBe(0);
+    await fireEvent.click(confirm);
+    expect(aborts()).toBe(1);
   });
 });
 

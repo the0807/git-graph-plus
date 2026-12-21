@@ -535,7 +535,7 @@
         <button class="banner-btn" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'continue'} onclick={() => pausedOp && runOperation('continue', pausedOp)}>
           {#if pendingOp?.kind === 'continue'}<span class="spinner banner-spinner"></span>{/if}{t('rebase.pause.continue')}
         </button>
-        <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => pausedOp && runOperation('abort', pausedOp)}>
+        <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => pausedOp && modalStore.openAbortConfirm(pausedOp)}>
           {#if pendingOp?.kind === 'abort'}<span class="spinner banner-spinner"></span>{/if}{t('rebase.pause.abort')}
         </button>
       </div>
