@@ -51,7 +51,7 @@
   "view.worktrees": "Worktree",
   "config.locale": "UI 언어 (auto = VS Code 언어 설정을 따름)",
   "config.autoRefresh": "레포지토리 변경이 감지되면 자동으로 새로고침",
-  "config.timeout": "Git 명령을 중단하기 전까지 기다리는 최대 시간(초). 아주 큰 레포지토리에서 그래프를 불러오다 시간 초과가 나면 늘리세요.",
+  "config.timeout": "Git 명령을 중단하기 전까지 기다리는 최대 시간(초). 아주 큰 레포지토리에서 그래프를 불러오다 시간 초과가 나면 늘리세요. 네트워크를 쓰거나 레포지토리를 변경하는 명령은 항상 10분 이상 기다립니다.",
   "config.diffEncoding": "diff에서 파일 내용이 올바른 UTF-8이 아닐 때 사용할 인코딩 (예: 오래된 한국어 소스는 `euc-kr`). 올바른 UTF-8은 항상 UTF-8로 표시됩니다. `auto`는 `#files.encoding#` 설정을 따릅니다.",
   "config.doubleClickCheckout.commitRow": "그래프에서 commit 행을 더블클릭해 checkout합니다 (브랜치가 있으면 그 브랜치, 없으면 detached HEAD). 꺼도 컨텍스트 메뉴에서 checkout할 수 있습니다.",
   "config.doubleClickCheckout.refBadge": "그래프에서 브랜치 배지를 더블클릭해 checkout합니다 (로컬에서 추적 중인 리모트 배지는 대신 fast-forward를 제안합니다). 꺼도 컨텍스트 메뉴에서 checkout할 수 있습니다.",

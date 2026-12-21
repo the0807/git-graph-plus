@@ -86,6 +86,13 @@ describe('GitService.exec safety guards', () => {
     expect(proc.kill).toHaveBeenCalledWith('SIGTERM');
   });
 
+  it('gives a command that changes the repository ten minutes, whatever shorter default is set', async () => {
+    service.setDefaultTimeout(1000);
+    const assertion = expect(service.amendCommit({ keepMessage: true })).rejects.toThrow(/timed out after 600000ms/);
+    await vi.advanceTimersByTimeAsync(600_000);
+    await assertion;
+  });
+
   it('uses a 60s default timeout when none is given', async () => {
     const p = (service as never as { exec: (a: string[], o?: object) => Promise<string> })
       .exec(['version']);

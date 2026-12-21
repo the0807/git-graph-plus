@@ -51,7 +51,7 @@
   "view.worktrees": "Worktree",
   "config.locale": "界面语言（auto = 跟随 VS Code 语言设置）",
   "config.autoRefresh": "检测到仓库变化时自动刷新",
-  "config.timeout": "Git 命令被中止前等待的最长时间（秒）。如果在非常大的仓库中加载图表时超时，请调大此值。",
+  "config.timeout": "Git 命令被中止前等待的最长时间（秒）。如果在非常大的仓库中加载图表时超时，请调大此值。使用网络或更改仓库的命令始终至少等待 10 分钟。",
   "config.diffEncoding": "当文件内容不是有效的 UTF-8 时，diff 中显示文件内容所用的编码（例如旧的韩文源码用 `euc-kr`）。有效的 UTF-8 始终按 UTF-8 显示。`auto` 跟随 `#files.encoding#` 设置。",
   "config.doubleClickCheckout.commitRow": "在图表中双击 commit 行即可 checkout（有分支时 checkout 该分支，否则为 detached HEAD）。关闭后仍可在上下文菜单中 checkout。",
   "config.doubleClickCheckout.refBadge": "在图表中双击分支徽标即可 checkout（若远程徽标对应的分支已在本地跟踪，则改为提供 fast-forward）。关闭后仍可在上下文菜单中 checkout。",

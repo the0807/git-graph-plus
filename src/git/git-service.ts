@@ -1,3 +1,4 @@
+import { mayRunLong } from './long-running';
 import { assertPlainArg } from './arg-safety';
 import { parseBatchCheck } from './cat-file';
 import { isHashLike } from './commit-hash';
@@ -207,8 +208,8 @@ export class GitService {
     return err instanceof GitError && isCredentialFailure(`${err.stderr}\n${err.message}`);
   }
 
-  // Network operations (fetch/pull/push) run on a much longer timeout than the
-  // local-command default: a first clone-sized fetch or a slow link routinely
+  // Network operations (fetch/pull/push) and commands that change the
+  // repository (mayRunLong) run on a much longer timeout than the default: a first clone-sized fetch or a slow link routinely
   // exceeds 60s, and killing it with SIGTERM mid-transfer is worse than waiting.
   private static readonly NETWORK_TIMEOUT_MS = 600_000; // 10 minutes
 
@@ -281,7 +282,7 @@ export class GitService {
       ...options,
       cwd: this.repoPath,
       env: gitEnv(this.extraEnv, options?.env),
-      timeoutMs: options?.timeout ?? this.defaultTimeoutMs,
+      timeoutMs: options?.timeout ?? (mayRunLong(args) ? this.longTimeoutMs() : this.defaultTimeoutMs),
       fallbackEncoding: this.fallbackEncoding,
     });
   }

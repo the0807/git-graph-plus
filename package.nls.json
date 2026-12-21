@@ -51,7 +51,7 @@
   "view.worktrees": "Worktrees",
   "config.locale": "UI language (auto = follow VS Code language setting)",
   "config.autoRefresh": "Automatically refresh when repository changes are detected",
-  "config.timeout": "Maximum time (in seconds) to wait for a Git command before it is aborted. Increase this if the graph times out while loading in a very large repository.",
+  "config.timeout": "Maximum time (in seconds) to wait for a Git command before it is aborted. Increase this if the graph times out while loading in a very large repository. Commands that use the network or change the repository always get at least 10 minutes.",
   "config.diffEncoding": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. `euc-kr` for legacy Korean sources). Valid UTF-8 is always shown as UTF-8. `auto` follows the `#files.encoding#` setting.",
   "config.doubleClickCheckout.commitRow": "Check out a commit by double-clicking its row in the graph (its branch if it has one, otherwise a detached HEAD). Checkout stays available from the context menu when this is off.",
   "config.doubleClickCheckout.refBadge": "Check out a branch by double-clicking its badge in the graph (a remote badge whose branch is tracked locally offers a fast-forward instead). Checkout stays available from the context menu when this is off.",
