@@ -126,6 +126,7 @@
         aria-label={t('addRemote.name')}
         placeholder={t('addRemote.name')}
         bind:value={newName}
+        onkeydown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); e.stopPropagation(); add(); } }}
       />
       <input
         class="modal-input remote-add-url"

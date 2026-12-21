@@ -38,6 +38,7 @@
       bind:this={nameInput}
       bind:value={name}
       placeholder="upstream"
+      onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
   <div class="modal-form-group">
