@@ -357,8 +357,6 @@ export const en = {
   'fastForward.descNoCheckout': 'Update the local branch to match the remote without checking it out.',
   'fastForward.noCheckout': 'Fast-forward without checking out',
 
-  // Checkout branch modal (pull after checkout)
-
   // Fetch modal
   'fetch.title': 'Fetch',
   'fetch.desc': 'Fetch latest changes from remote repository.',

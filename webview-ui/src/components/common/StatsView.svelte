@@ -14,7 +14,7 @@
 
   // Short weekday names in the UI language, Sunday first (index = git's
   // weekday). 2023-01-01 was a Sunday.
-  let WEEKDAYS = $derived.by(() => {
+  const WEEKDAYS = $derived.by(() => {
     const fmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' });
     return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(Date.UTC(2023, 0, 1 + i))));
   });

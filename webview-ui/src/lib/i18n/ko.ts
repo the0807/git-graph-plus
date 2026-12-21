@@ -359,8 +359,6 @@ export const ko: Record<I18nKey, string> = {
   'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward합니다.',
   'fastForward.noCheckout': 'Checkout 없이 fast-forward',
 
-  // Checkout branch modal (pull after checkout)
-
   // Fetch modal
   'fetch.title': 'Fetch',
   'fetch.desc': '리모트 레포지토리에서 최신 변경 사항을 가져옵니다.',

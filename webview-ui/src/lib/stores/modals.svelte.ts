@@ -203,14 +203,14 @@ class ModalStore {
   closeSquash() { this.squash = { show: false, chain: [], hasPushedCommits: false }; }
 
   /** `detached`: check out the commit itself (detached HEAD), so the branches
-   *  at it are not offered. */
-  /** `preferred`: the branch the user asked to check out, preselected. */
+   *  at it are not offered. `preferred`: the branch the user asked to check
+   *  out, preselected. */
   checkoutCommit = $state({ show: false, hash: '', detached: false, preferred: '' });
   openCheckoutCommit(hash: string, detached = false, preferred = '') { this.checkoutCommit = { show: true, hash, detached, preferred }; }
   closeCheckoutCommit() { this.checkoutCommit = { show: false, hash: '', detached: false, preferred: '' }; }
 
-  /** `dirtyPayload`: how the checkout that led here handles local changes. */
-  /** `checkout`: opened on the way to checking the branch out, so the modal
+  /** `dirtyPayload`: how the checkout that led here handles local changes.
+   *  `checkout`: opened on the way to checking the branch out, so the modal
    *  starts with checkout on; otherwise it updates the branch in place. */
   fastForward = $state<{ show: boolean; localBranch: string; remote: string; dirtyPayload: DirtyPayload; checkout: boolean }>({ show: false, localBranch: '', remote: '', dirtyPayload: {}, checkout: false });
   openFastForward(localBranch: string, remote: string, dirtyPayload: DirtyPayload = {}, checkout = false) { this.fastForward = { show: true, localBranch, remote, dirtyPayload, checkout }; }
