@@ -266,6 +266,17 @@ describe('buildFullGraph branch color override', () => {
     expect(full.dots[0].colorOverride).toBeUndefined();
   });
 
+  it('colors a merge link into a rail whose matching tip is lower down', () => {
+    const full = buildFullGraph([
+      makeCommit('a', ['p'], [{ type: 'branch', name: 'feat' }]),
+      makeCommit('m', ['q', 'p'], [{ type: 'branch', name: 'dev' }]),
+      makeCommit('p', ['r'], [{ type: 'branch', name: 'main' }]),
+      makeCommit('q', ['r']),
+      makeCommit('r', []),
+    ], name => (name === 'main' ? '#ff0000' : undefined));
+    expect(full.links.map(l => l.colorOverride)).toEqual(['#ff0000']);
+  });
+
   it('colors dots above the matching tip on the same rail', () => {
     // The matching ref (origin/main) sits at the BOTTOM of the rail. The newer
     // commits above it on the same rail must still get the override — the rail

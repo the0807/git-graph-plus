@@ -202,6 +202,8 @@ export function buildFullGraph(
   // the path object is recolored retroactively, but the dots above it were
   // already snapshotted, so we resolve them once the loop has finished.
   const dotPaths: (PathHelper | null)[] = [];
+  /** The rail each merge link joins, for the same backfill. */
+  const linkPaths: PathHelper[] = [];
   // Index `unsolved` by `.next` for O(1) merge-parent lookup. Matches `.find()`
   // "first wins" semantics: if multiple paths share the same `next`, the
   // earliest-inserted one is kept in the map.
@@ -333,10 +335,10 @@ export function buildFullGraph(
           end: { x: parent.lastX, y: offsetY + HALF_H },
           control: { x: parent.lastX, y: position.y },
           color: parent.path.color,
-          colorOverride: parent.path.colorOverride,
         };
         if (commit.unreachable) link.unreachable = true;
         result.links.push(link);
+        linkPaths.push(parent);
       } else {
         // New path for merge parent
         offsetX += UNIT_W;
@@ -358,6 +360,11 @@ export function buildFullGraph(
   for (let i = 0; i < result.dots.length; i++) {
     const override = dotPaths[i]?.path.colorOverride ?? tipColorMap.get(commits[i].hash);
     if (override) result.dots[i].colorOverride = override;
+  }
+  // A merge link takes the color of the rail it joins.
+  for (let i = 0; i < result.links.length; i++) {
+    const override = linkPaths[i].path.colorOverride;
+    if (override) result.links[i].colorOverride = override;
   }
 
   // End remaining paths at the bottom of the graph. End them on their own rail
