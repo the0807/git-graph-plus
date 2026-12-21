@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { GitService } from '../../git-service';
+import { GitError, GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, head, runGit } from './helpers';
 
 describe('GitService integration — conflict prediction', () => {
@@ -199,6 +199,29 @@ describe('GitService integration — conflict prediction', () => {
       const result = await svc.predictRebaseConflicts('topic', 'main');
       expect(result.hasConflict).toBe(true);
       expect(result.files).toEqual(['a.txt']);
+    });
+
+    it('replays commit by commit on a git whose merge-tree takes only commits (2.40 to 2.44)', async () => {
+      commit(repo.path, 'init', { 'base.txt': 'base\n' });
+      runGit(repo.path, ['checkout', '-b', 'topic']);
+      commit(repo.path, 'add feat', { 'feat.txt': '1\n' });
+      commit(repo.path, 'edit feat', { 'feat.txt': '2\n' });
+      commit(repo.path, 'edit feat again', { 'feat.txt': '3\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'main moves on', { 'other.txt': 'x\n' });
+      const host = svc as unknown as { exec: (args: string[], ...rest: unknown[]) => Promise<string> };
+      const exec = host.exec.bind(svc);
+      let replayed = 0;
+      host.exec = async (args, ...rest) => {
+        if (args[0] === 'merge-tree') {
+          const ours = args.at(-2)!;
+          if (runGit(repo.path, ['cat-file', '-t', ours]).trim() !== 'commit') throw new GitError(`merge-tree: ${ours} - not something we can merge`, 128, args);
+          if (args.some(a => a.startsWith('--merge-base='))) replayed++;
+        }
+        return exec(args, ...rest);
+      };
+      expect(await svc.predictRebaseConflicts('topic', 'main')).toEqual({ hasConflict: false, files: [] });
+      expect(replayed).toBe(3);
     });
 
     it('does not flag a phantom conflict when a later commit edits a file an earlier commit added', async () => {

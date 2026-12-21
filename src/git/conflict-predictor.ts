@@ -31,6 +31,8 @@ export interface PredictorGitHost {
 export class ConflictPredictor {
   /** Whether git accepts `merge-tree --merge-base` (2.40+); null = not probed yet. */
   private mergeBaseSupported: boolean | null = null;
+  /** Whether merge-tree takes a bare tree as a side (2.45+); before, only a commit. */
+  private treeSideSupported = true;
 
   constructor(private readonly git: PredictorGitHost) {}
 
@@ -129,12 +131,22 @@ export class ConflictPredictor {
     const probeTimeout = () => Math.min(PROBE_TIMEOUT_MS, deadline - Date.now());
 
     let ours = onto;
+    let oursIsTree = false;
     for (const [i, commit] of commits.entries()) {
       // Nobody waits for an aborted answer: stop without probing further.
       if (signal?.aborted) return UNKNOWN_PREDICTION;
       if (probeTimeout() <= 0) return outOfTime(i);
       if (this.mergeBaseSupported !== false) {
-        const result = await this.mergeTreeCheck(ours, commit, `${commit}^`, probeTimeout());
+        let result = await this.mergeTreeCheck(ours, commit, `${commit}^`, probeTimeout());
+        if (result.kind === 'error' && oursIsTree && probeTimeout() > 0) {
+          const wrapped = await this.commitOf(ours);
+          if (wrapped) {
+            ours = wrapped;
+            oursIsTree = false;
+            result = await this.mergeTreeCheck(ours, commit, `${commit}^`, Math.max(1, probeTimeout()));
+            if (result.kind === 'ok') this.treeSideSupported = false;
+          }
+        }
         if (result.kind === 'unknown-option') {
           // Old git (<2.40): no --merge-base, so the isolation/chaining form
           // is unavailable. Switch to the cumulative fallback for good.
@@ -145,7 +157,9 @@ export class ConflictPredictor {
             return { hasConflict: true, files: result.value.files };
           }
           if (result.value.tree) {
-            ours = result.value.tree;
+            const wrapped = this.treeSideSupported ? null : await this.commitOf(result.value.tree);
+            ours = wrapped ?? result.value.tree;
+            oursIsTree = wrapped === null;
             continue;
           }
           // No tree OID to chain (unexpected on 2.40+) — fall through to the
@@ -171,6 +185,19 @@ export class ConflictPredictor {
     }
 
     return { hasConflict: false, files: [] };
+  }
+
+  /** An unreferenced commit holding `tree`, for a git that refuses a bare
+   *  tree; null when it can't be made. The identity is fixed: commit-tree
+   *  fails without one, and nobody sees this commit. */
+  private async commitOf(tree: string): Promise<string | null> {
+    try {
+      const args = ['-c', 'user.name=git-graph-plus', '-c', 'user.email=git-graph-plus@localhost', 'commit-tree', tree, '-m', 'conflict prediction'];
+      return (await this.git.exec(args)).trim() || null;
+    } catch (err) {
+      logWarning('wrapping a merged tree in a commit failed', err);
+      return null;
+    }
   }
 
   /** Tagged result so callers can distinguish "old git doesn't accept
