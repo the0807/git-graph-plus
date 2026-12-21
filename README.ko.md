@@ -117,7 +117,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | **충돌 배너**        | 파일별 상태 표시와 함께 충돌 파일 목록 표시           |
 | **에디터 연동**      | 충돌 파일 클릭으로 VS Code 3-way 병합 편집기에서 열기 (`git.mergeEditor` 설정 반영) |
 | **해결 & 스테이징**  | 파일별 "해결 완료 표시" 및 자동 스테이징              |
-| **Continue / Abort** | 원클릭으로 작업 계속 또는 중단                        |
+| **Continue / Abort** | 버튼으로 작업을 계속하거나, 확인 후 중단 |
 
 ### Diff 뷰어
 
@@ -236,7 +236,7 @@ VS Code를 위한 모던 Git GUI. 커밋 히스토리를 시각화하고, 브랜
 | 설정                                   | 기본값        | 설명                                                  |
 | -------------------------------------- | ------------- | ----------------------------------------------------- |
 | `gitGraphPlus.autoRefresh`             | `true`        | 리포지토리 변경 감지 시 자동 새로고침                 |
-| `gitGraphPlus.timeout`                 | `60`          | Git 명령 중단 전 최대 대기 시간 (초)                  |
+| `gitGraphPlus.timeout`                 | `60`          | Git 명령 중단 전 최대 대기 시간 (초). 네트워크를 쓰거나 레포지토리를 변경하는 명령은 항상 10분 이상 기다림                  |
 | `gitGraphPlus.diffEncoding`           | `auto`        | UTF-8이 아닌 diff 내용을 표시할 인코딩 (예: `euc-kr`), `auto`는 `files.encoding`을 따름 |
 | `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | 커밋 행 더블클릭 시 Checkout (끄면 선택만 하고, Checkout은 context menu에 유지) |
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | branch/tag badge 더블클릭 시 Checkout (끄면 badge도 일반 행 클릭처럼 동작) |

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.1 (2026-12-22)
+
+### Bug Fixes
+- **Interactive Rebase** - A squash or fixup right after a dropped commit folds into the last commit that is kept, and can no longer rewrite the commit the rebase starts from.
+- **Local Changes** - Changes stashed for a checkout are put back when the checkout fails, and checking out a remote branch from the sidebar asks what to do with them, as the graph does.
+- **Conflict Banner** - Conflicts of your own local changes, such as after applying a stash or a checkout that keeps changes, stay on the banner until they are resolved.
+- **Abort** - Aborting a paused rebase, cherry-pick or revert asks for confirmation first.
+- **Long Commands** - Git commands that change the repository get at least 10 minutes, instead of being stopped after the 60-second default.
+- **Refresh After a Failure** - The graph is refreshed when an operation fails part way, such as a pull that fails after the checkout.
+- **Conflict Prediction** - On Git 2.40 to 2.44, a rebase of commits that build on each other is no longer predicted to conflict when it would not.
+- **Bisect** - The uncommitted changes row can no longer be picked as the good commit, and Enter or Space picks a commit.
+- **Tag Messages** - Lines that start with `#` are kept.
+- **Diffs** - The first commit's files show under `log.showRoot=false`, and a changed symlink shows the path it holds instead of the file it leads to.
+- **Syntax Colors** - Diffs use the high-contrast theme's colors when the operating system turned high contrast on, and highlighting is retried after a failed start.
+- **Reflog** - A reflog that could not be read says so instead of looking empty.
+- **Search** - Enter right after editing the search text searches for the new text.
+- **Graph Colors** - A merge line has the color of the branch line it joins.
+- **Remotes** - Enter adds the remote from the name field too.
+
 ## 1.0.0 (2026-12-20)
 
 ### New Features

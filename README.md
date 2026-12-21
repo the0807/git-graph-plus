@@ -117,7 +117,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | **Conflict Banner**    | Shows conflicting files with per-file status indicators         |
 | **Editor Integration** | Click conflict files to open in VS Code's 3-way merge editor (respects `git.mergeEditor`) |
 | **Resolve & Stage**    | Per-file "Mark as Resolved" with automatic staging              |
-| **Continue / Abort**   | One-click buttons to continue or abort the operation            |
+| **Continue / Abort**   | Buttons to continue or, after a confirmation, abort the operation |
 
 ### Diff Viewer
 
@@ -236,7 +236,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 | Setting                                | Default       | Description                                              |
 | -------------------------------------- | ------------- | -------------------------------------------------------- |
 | `gitGraphPlus.autoRefresh`             | `true`        | Auto-refresh on repository changes                       |
-| `gitGraphPlus.timeout`                 | `60`          | Max time (seconds) to wait for a Git command before abort |
+| `gitGraphPlus.timeout`                 | `60`          | Max time (seconds) to wait for a Git command before abort; commands that use the network or change the repository always get at least 10 minutes |
 | `gitGraphPlus.diffEncoding`           | `auto`        | Encoding for diff content that is not valid UTF-8 (e.g. `euc-kr`); `auto` follows `files.encoding` |
 | `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | Double-clicking a commit row checks it out (off = select only; checkout stays in the context menu) |
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | Double-clicking a branch/tag badge checks it out (off = the badge acts as part of the row) |
