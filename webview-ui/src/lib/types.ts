@@ -37,6 +37,7 @@ export type {
   FlowTopic,
   FlowWorkflow,
   OperationType,
+  ConflictSource,
   PausableOperation,
   ConflictFileStatus,
   FlowStatus,

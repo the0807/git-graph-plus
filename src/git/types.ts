@@ -1,6 +1,12 @@
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
+/** What left files in conflict: an operation, or local changes put back onto
+ *  other content (a stash apply, an autostash, `checkout --merge`). git keeps
+ *  no state for the latter, so it can be neither continued nor aborted: it is
+ *  over once every file is staged. */
+export type ConflictSource = OperationType | 'local-changes';
+
 /** An operation that can wait without a conflict: a rebase at an `edit` step,
  *  a cherry-pick or revert with commits left to apply. */
 export type PausableOperation = Extract<OperationType, 'rebase' | 'cherry-pick' | 'revert'>;

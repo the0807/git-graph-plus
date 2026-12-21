@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, OperationType, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
+import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -242,7 +242,7 @@ export type ExtensionMessage =
   | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
   | { type: 'avatarData'; payload: { email: string; mode: AvatarMode; dataUri: string | null } }
-  | { type: 'conflictData'; payload: { operation: OperationType; files: ConflictFileStatus[] } }
+  | { type: 'conflictData'; payload: { operation: ConflictSource; files: ConflictFileStatus[] } }
   | { type: 'setTreeSettings'; payload: { indent: number; renderIndentGuides: TreeIndentGuides } }
   | { type: 'setFileIconTheme'; payload: { theme: import('./theme-types').FileIconTheme | null; kind: import('./theme-types').ColorThemeKind } }
   | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }

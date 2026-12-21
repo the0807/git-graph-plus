@@ -61,6 +61,13 @@ describe('readConflictState', () => {
     expect(await readConflictState(git([], 'revert'), repo, [])).toEqual({ kind: 'none' });
   });
 
+  it('keeps a conflict that has no operation (a stash apply) until every file is resolved', async () => {
+    expect(await readConflictState(git(['b'], null), repo, ['a', 'b'])).toEqual({
+      kind: 'conflict', operation: 'local-changes', known: ['a', 'b'],
+      files: [{ path: 'a', resolved: true }, { path: 'b', resolved: false }],
+    });
+  });
+
   it('reports a known conflict whose operation ended elsewhere', async () => {
     expect(await readConflictState(git([], null), repo, ['a'])).toEqual({ kind: 'ended' });
   });

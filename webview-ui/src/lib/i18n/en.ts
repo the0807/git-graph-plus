@@ -537,6 +537,7 @@ export const en = {
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-pick',
   'conflict.op.squash': 'Squash',
+  'conflict.op.localChanges': 'Local Changes',
   'conflict.markResolved': 'Mark as resolved (git add)',
   'conflict.openFile': 'Open file',
   'conflict.predictedFilesTitle': 'Conflicting files',

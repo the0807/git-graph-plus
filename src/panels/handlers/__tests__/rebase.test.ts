@@ -29,16 +29,18 @@ describe('conflict status', () => {
     ]);
   });
 
-  it('posts nothing without known conflicts or once the operation has ended', async () => {
+  it('posts nothing without known conflicts, and the end of one with no operation or open file left', async () => {
     (h.ctxMocks as Record<string, unknown>).allConflictFiles = [];
     await send({ type: 'refreshConflicts' });
     expect(h.git.getConflictFiles).toBeUndefined();
 
     (h.ctxMocks as Record<string, unknown>).allConflictFiles = ['a.ts'];
-    gitReturns('getConflictFiles', []);
-    gitReturns('getOperationState', { type: null });
+    gitReturns('getConflictFiles', ['a.ts'], []);
+    gitReturns('getOperationState', { type: null }, { type: null });
     await send({ type: 'refreshConflicts' });
-    expect(h.posted).toEqual([]);
+    expect(h.posted).toEqual([{ type: 'conflictData', payload: { operation: 'local-changes', files: [{ path: 'a.ts', resolved: false }] } }]);
+    await send({ type: 'stageFile', payload: { file: 'a.ts' } });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('merge');
   });
 });
 

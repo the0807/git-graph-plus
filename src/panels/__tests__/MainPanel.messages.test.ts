@@ -518,10 +518,10 @@ describe('MainPanel error handling', () => {
     await dispatch({ type: 'getBranches' }); // the webview has mounted
     MainPanel.showConflictsWithPanel(extUri, '/repo');
     await vi.waitFor(() => expect(postedOfType('conflictData')).toHaveLength(1));
-    expect(postedOfType('conflictData')[0].payload!.operation).toBe('merge');
+    expect(postedOfType('conflictData')[0].payload!.operation).toBe('local-changes');
   });
 
-  it('names a squash merge conflict as a squash, and a stash conflict (no operation) as a merge', async () => {
+  it('names a squash merge conflict as a squash, and a stash conflict (no operation) as local changes', async () => {
     const stopped = new GitError('', 1, ['merge'], 'CONFLICT (content): Merge conflict in a.ts\n');
     H.git.merge.mockRejectedValue(stopped);
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
@@ -531,7 +531,22 @@ describe('MainPanel error handling', () => {
 
     H.git.getOperationState.mockResolvedValue({ type: null });
     await dispatch({ type: 'merge', payload: { branch: 'x' } });
-    expect(postedOfType('conflictData').at(-1)!.payload!.operation).toBe('merge');
+    expect(postedOfType('conflictData').at(-1)!.payload!.operation).toBe('local-changes');
+  });
+
+  it('shows the conflict of local changes carried over by an operation that itself succeeded', async () => {
+    H.git.getConflictFiles.mockResolvedValue(['a.ts']);
+    H.git.getOperationState.mockResolvedValue({ type: null });
+    for (const message of [
+      { type: 'checkout', payload: { ref: 'other', localChanges: 'keep' } },
+      { type: 'pull', payload: { stash: true } },
+      { type: 'rebase', payload: { onto: 'main', autostash: true } },
+    ]) {
+      const before = postedOfType('conflictData').length;
+      await dispatch(message);
+      expect(postedOfType('conflictData').length, message.type).toBeGreaterThan(before);
+    }
+    expect(postedOfType('conflictData').at(-1)!.payload).toEqual({ operation: 'local-changes', files: [{ path: 'a.ts', resolved: false }] });
   });
 
   it('scrolls the graph to HEAD when a rebase stops at a conflict, not a merge', async () => {

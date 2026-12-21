@@ -29,7 +29,7 @@
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { signatureStore } from './lib/stores/signatures.svelte';
   import BisectBanner from './components/common/BisectBanner.svelte';
-  import type { BisectState, CommitGraphData, ConflictFileStatus, OperationType, PausableOperation } from './lib/types';
+  import type { BisectState, CommitGraphData, ConflictFileStatus, ConflictSource, OperationType, PausableOperation } from './lib/types';
   import { tooltip } from './lib/actions/tooltip';
   import { applyStoreMessage } from './lib/store-messages';
   import { showInGraph } from './lib/show-in-graph';
@@ -53,7 +53,7 @@
   let remoteFilter = $state<string[]>([]);
   let branchFilter = $state<string[]>([]);
   let resizing = $state(false);
-  let conflict = $state<{ operation: OperationType; files: ConflictFileStatus[] } | null>(null);
+  let conflict = $state<{ operation: ConflictSource; files: ConflictFileStatus[] } | null>(null);
   let pausedOp = $state<PausableOperation | null>(null);
   // Set while a continue/abort request is in flight. The banner stays up until
   // the extension reports the outcome (complete, paused again, a new conflict
@@ -477,14 +477,19 @@
           </span>
           <span class="conflict-count">{t('conflict.banner.resolved', { resolved: conflict.files.filter(f => f.resolved).length, total: conflict.files.length })}</span>
         </div>
+        <!-- Local changes have no operation to abort or continue: the banner
+             closes once every file is staged. -->
+        {#if conflict.operation !== 'local-changes'}
+        {@const operation = conflict.operation}
         <div class="conflict-actions">
-          <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => { modalStore.openAbortConfirm(conflict?.operation ?? 'merge'); }}>
+          <button class="banner-btn danger" disabled={!!pendingOp} aria-busy={pendingOp?.kind === 'abort'} onclick={() => { modalStore.openAbortConfirm(operation); }}>
             {#if pendingOp?.kind === 'abort'}<span class="spinner banner-spinner"></span>{:else}<i class="codicon codicon-discard"></i>{/if} {t('conflict.abort')}
           </button>
-          <button class="banner-btn success" disabled={!!pendingOp || conflict.files.some(f => !f.resolved)} aria-busy={pendingOp?.kind === 'continue'} onclick={() => runOperation('continue', conflict?.operation ?? 'merge')}>
+          <button class="banner-btn success" disabled={!!pendingOp || conflict.files.some(f => !f.resolved)} aria-busy={pendingOp?.kind === 'continue'} onclick={() => runOperation('continue', operation)}>
             {#if pendingOp?.kind === 'continue'}<span class="spinner banner-spinner"></span>{:else}<i class="codicon codicon-check"></i>{/if} {t('conflict.banner.resolve')}
           </button>
         </div>
+        {/if}
       </div>
       <div class="conflict-files">
         {#each conflict.files as file}

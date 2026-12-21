@@ -45,6 +45,13 @@ import { logWarning } from '../utils/log';
 import { isFullHash } from '../git/commit-hash';
 import { tagNameOf } from '../git/ref-names';
 
+/** Messages that put uncommitted changes back after moving HEAD (`checkout
+ *  --merge`, an autostash). git exits 0 even when they conflict, so the
+ *  conflict has to be looked for after a success too. */
+const CARRIES_LOCAL_CHANGES: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>([
+  'checkout', 'createBranch', 'fastForward', 'pull', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
+]);
+
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
   private static readonly viewType = 'gitGraphPlus';
@@ -721,6 +728,7 @@ export class MainPanel {
       // looked-up handler to this message's type, hence the cast.
       const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
       await handler(this, message);
+      if (CARRIES_LOCAL_CHANGES.has(message.type)) await this.postConflicts();
     } catch (err: unknown) {
       await this.handleOperationError(err, message);
     }
@@ -783,9 +791,7 @@ export class MainPanel {
     const opState = await this.gitService.getOperationState();
     this.post({
       type: 'conflictData',
-      // A conflicted `stash apply`/`pop` leaves unmerged files but no
-      // operation state: it is resolved and continued like a merge.
-      payload: { operation: opState.type ?? 'merge', files: conflictFileStatuses(conflictFiles, conflictFiles) },
+      payload: { operation: opState.type ?? 'local-changes', files: conflictFileStatuses(conflictFiles, conflictFiles) },
     });
     return opState;
   }

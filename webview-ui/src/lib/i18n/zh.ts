@@ -539,6 +539,7 @@ export const zh: Record<I18nKey, string> = {
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-pick',
   'conflict.op.squash': 'Squash',
+  'conflict.op.localChanges': '本地更改',
   'conflict.markResolved': '标记为已解决 (git add)',
   'conflict.openFile': '打开文件',
   'conflict.predictedFilesTitle': '预计冲突文件',

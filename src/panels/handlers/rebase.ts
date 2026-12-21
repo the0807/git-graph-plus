@@ -9,8 +9,7 @@ import { conflictFileStatuses } from '../conflict-state';
 import { repoTerminal } from '../repo-terminal';
 
 /**
- * Re-posts which of the operation's conflicted files are resolved, while an
- * operation is still in progress. Without known conflicts there is nothing to report.
+ * Re-posts which of the conflicted files are resolved, or that the conflict is over. Without known conflicts there is nothing to report.
  */
 async function postConflictStatus(ctx: PanelContext): Promise<void> {
   if (ctx.allConflictFiles.length === 0) return;
@@ -18,10 +17,15 @@ async function postConflictStatus(ctx: PanelContext): Promise<void> {
     ctx.gitService.getConflictFiles(),
     ctx.gitService.getOperationState(),
   ]);
-  if (!opState.type) return;
+  if (!opState.type && stillConflicting.length === 0) {
+    // Ended elsewhere, or the last file conflicting with local changes was staged.
+    ctx.allConflictFiles = [];
+    ctx.postOperationComplete('merge');
+    return;
+  }
   ctx.post({
     type: 'conflictData',
-    payload: { operation: opState.type, files: conflictFileStatuses(ctx.allConflictFiles, stillConflicting) },
+    payload: { operation: opState.type ?? 'local-changes', files: conflictFileStatuses(ctx.allConflictFiles, stillConflicting) },
   });
 }
 

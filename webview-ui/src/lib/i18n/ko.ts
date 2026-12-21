@@ -539,6 +539,7 @@ export const ko: Record<I18nKey, string> = {
   'conflict.op.revert': 'Revert',
   'conflict.op.cherryPick': 'Cherry-pick',
   'conflict.op.squash': 'Squash',
+  'conflict.op.localChanges': '로컬 변경 사항',
   'conflict.markResolved': '해결됨으로 표시 (git add)',
   'conflict.openFile': '파일 열기',
   'conflict.predictedFilesTitle': '충돌 예상 파일',

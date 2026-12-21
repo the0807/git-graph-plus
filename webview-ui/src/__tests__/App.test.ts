@@ -226,6 +226,14 @@ describe('App — message handling', () => {
     });
   });
 
+  it('offers no abort or continue for a conflict of local changes, which has no operation', async () => {
+    const { container } = render(App);
+    postFromHost('conflictData', { operation: 'local-changes', files: [{ path: 'a.ts', resolved: false }] });
+    await waitFor(() => expect(container.querySelector('.conflict-banner')?.textContent).toContain('Local Changes Conflict'));
+    expect(container.querySelector('.conflict-actions')).toBeNull();
+    expect(container.querySelector('.conflict-stage-hint')).not.toBeNull();
+  });
+
   it('conflict keeps the search bar visible (issue #69)', async () => {
     const { container } = render(App);
     await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
