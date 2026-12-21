@@ -494,16 +494,23 @@
 
   // Row click / double-click behaviour, shared by the commit rows and the pinned
   // meta overlay so clicking the author/date area behaves the same as the row.
+  /** While a bisect waits for its good commit, start it with this row; true
+   *  when the pick is what the click or key was for. The uncommitted row is
+   *  no commit, so the pick stays open. */
+  function pickBisectGood(hash: string): boolean {
+    if (!bisectBadCommit || bisectBadCommit === hash) return false;
+    if (hash === UNCOMMITTED_HASH) return true;
+    const bad = bisectBadCommit;
+    bisectBadCommit = null;
+    bisectStartBad = bad;
+    bisectStartGood = hash;
+    vscode.postMessage({ type: 'bisectStart', payload: { bad, good: hash } });
+    return true;
+  }
+
   function handleRowClick(commit: typeof displayCommits[0], e?: MouseEvent) {
     if (!e || e.detail <= 1) dblClickHash = null;
-    if (bisectBadCommit && bisectBadCommit !== commit.hash) {
-      const bad = bisectBadCommit;
-      bisectBadCommit = null;
-      bisectStartBad = bad;
-      bisectStartGood = commit.hash;
-      vscode.postMessage({ type: 'bisectStart', payload: { bad, good: commit.hash } });
-      return;
-    }
+    if (pickBisectGood(commit.hash)) return;
     if (commit.hash === UNCOMMITTED_HASH) {
       openUncommitted();
       return;
@@ -613,6 +620,7 @@
   function handleRowKeydown(e: KeyboardEvent, commit: typeof displayCommits[0]) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.key === ' ') e.preventDefault(); // it would scroll the graph
+    if (pickBisectGood(commit.hash)) return;
     if (commit.hash === UNCOMMITTED_HASH) {
       openUncommitted();
     } else {

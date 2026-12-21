@@ -30,6 +30,9 @@ export class GitBisect {
     const args = ['bisect', 'start'];
     if (bad) { this.git.assertSafeRef(bad, 'bisect start'); args.push(bad); }
     if (good) { this.git.assertSafeRef(good, 'bisect start'); args.push(good); }
+    // Without `--` git reads a value that is no revision as a path to limit
+    // the bisect to.
+    if (bad) args.push('--');
     await this.git.exec(args);
   }
 

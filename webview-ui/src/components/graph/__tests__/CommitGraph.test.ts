@@ -1535,6 +1535,28 @@ describe('CommitGraph ref badge clicks (#117)', () => {
   });
 });
 
+describe('CommitGraph picking the good commit of a bisect', () => {
+  it('ignores the uncommitted row and takes Enter on a commit', async () => {
+    commitStore.setData(makeGraphData([
+      makeCommit(UNCOMMITTED_HASH, 'Uncommitted changes'), makeCommit('h1', 'one', ['h2']), makeCommit('h2', 'two'),
+    ]));
+    const { container } = renderCommitGraph();
+    await tick();
+    const rows = container.querySelectorAll<HTMLElement>('.commit-row');
+    await fireEvent.contextMenu(rows[1], { clientX: 10, clientY: 10 });
+    await tick();
+    await fireEvent.click(Array.from(container.querySelectorAll<HTMLElement>('*'))
+      .find(el => el.children.length === 0 && (el.textContent ?? '').trim() === 'Bisect: Select as Bad')!);
+    await tick();
+    globalThis.__postedMessages = [];
+    await fireEvent.click(rows[0]);
+    await fireEvent.keyDown(rows[0], { key: 'Enter' });
+    expect(globalThis.__postedMessages).toEqual([]);
+    await fireEvent.keyDown(rows[2], { key: 'Enter' });
+    expect(globalThis.__postedMessages.map(m => m.data)).toEqual([{ type: 'bisectStart', payload: { bad: 'h1', good: 'h2' } }]);
+  });
+});
+
 describe('CommitGraph row clicks and double-click checkout (#134)', () => {
   beforeEach(() => {
     uiStore.exitMultiSelect();

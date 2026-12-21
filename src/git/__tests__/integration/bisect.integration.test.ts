@@ -47,6 +47,11 @@ describe('GitService integration — bisect', () => {
     await svc.bisectReset();
   });
 
+  it('refuses a good value that is no commit instead of taking it as a path', async () => {
+    await expect(svc.bisectStart(badSha, 'UNCOMMITTED')).rejects.toThrow('UNCOMMITTED');
+    expect(await svc.bisectStatus()).toBeNull();
+  });
+
   it('bisectReset returns HEAD to the pre-bisect ref', async () => {
     const beforeHead = head(repo.path);
     await svc.bisectStart(badSha, goodSha);
