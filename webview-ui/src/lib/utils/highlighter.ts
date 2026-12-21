@@ -128,6 +128,8 @@ export async function getHighlighter(): Promise<HighlighterCore> {
     highlighter = h;
     return h;
   })();
+  // Let a later call retry rather than caching the failure forever.
+  loadingPromise.catch(() => { loadingPromise = null; });
 
   return loadingPromise;
 }
