@@ -190,6 +190,12 @@ describe('GitService integration — state mutations', () => {
       expect((await svc.tags()).find(t => t.name === 'v1.0')?.isAnnotated).toBe(false);
     });
 
+    it("keeps a tag message's lines that start with #", async () => {
+      commit(repo.path, 'init');
+      await svc.createTag('v1.0', undefined, 'Release\n\n# Heading\n#12 fixed\nend');
+      expect(runGit(repo.path, ['tag', '-l', '--format=%(contents)', 'v1.0']).trim()).toBe('Release\n\n# Heading\n#12 fixed\nend');
+    });
+
     it('makes a lightweight tag at HEAD or a commit, an annotated one with a message, and deletes one', async () => {
       const first = commit(repo.path, 'first');
       const second = commit(repo.path, 'second');

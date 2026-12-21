@@ -152,7 +152,9 @@ export class GitBranches {
     if (ref) this.git.assertSafeRef(ref, 'tag');
     const args = ['tag'];
     if (message) {
-      args.push('-a', name, '-m', message);
+      // --cleanup=whitespace keeps lines starting with `#` (a heading, an issue
+      // ref), which `git tag` strips as comments even from -m.
+      args.push('-a', '--cleanup=whitespace', name, '-m', message);
     } else {
       // --no-sign: tag.gpgSign would turn this into a signed, annotated tag,
       // which needs a message and fails without one.
