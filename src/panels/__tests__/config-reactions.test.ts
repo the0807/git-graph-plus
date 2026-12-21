@@ -15,6 +15,7 @@ describe('configReactions', () => {
   it('reloads the syntax theme for any theme preference', () => {
     expect(configReactions(changed('workbench.preferredHighContrastLightColorTheme')).has('syntaxTheme')).toBe(true);
     expect(configReactions(changed('window.autoDetectColorScheme')).has('syntaxTheme')).toBe(true);
+    expect(configReactions(changed('window.autoDetectHighContrast')).has('syntaxTheme')).toBe(true);
   });
 
   it('rereads the diff encoding for either encoding setting', () => {

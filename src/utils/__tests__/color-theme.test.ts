@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { join, resolve } from 'path';
-import { findColorTheme, loadColorTheme, activeColorThemeId, themeMatchesKind } from '../color-theme';
+import { findColorTheme, findShownTheme, loadColorTheme, activeColorThemeId, themeMatchesKind } from '../color-theme';
 
 const ext = (root: string, themes: unknown[]) => ({ extensionPath: root, packageJSON: { contributes: { themes } } });
 
@@ -12,8 +12,8 @@ describe('findColorTheme', () => {
   ];
 
   it('matches workbench.colorTheme by id, then by label', () => {
-    expect(findColorTheme('Dark Modern', exts)).toEqual({ manifest: join('/b', 'themes', 'dark_modern.json'), type: 'dark' });
-    expect(findColorTheme('Dark Charcoal Theme', exts)).toEqual({ manifest: join('/u', 'charcoal.json'), type: 'dark' });
+    expect(findColorTheme('Dark Modern', exts)).toEqual({ manifest: join('/b', 'themes', 'dark_modern.json'), type: 'dark', highContrast: false });
+    expect(findColorTheme('Dark Charcoal Theme', exts)).toEqual({ manifest: join('/u', 'charcoal.json'), type: 'dark', highContrast: false });
   });
 
   it('accepts legacy "Default ..." setting values for built-in themes', () => {
@@ -88,6 +88,33 @@ describe('activeColorThemeId', () => {
 
   it('is undefined when the setting is missing', () => {
     expect(activeColorThemeId(settings({ 'workbench.colorTheme': undefined }), 'dark')).toBeUndefined();
+  });
+});
+
+describe('findShownTheme', () => {
+  const exts = [ext('/t', [
+    { id: 'Monokai', uiTheme: 'vs-dark', path: 'monokai.json' },
+    { id: 'My HC', uiTheme: 'hc-black', path: 'my-hc.json' },
+    { id: 'HC', uiTheme: 'hc-black', path: 'hc.json' },
+  ])];
+  const shown = (kind: Parameters<typeof findShownTheme>[1], colorTheme: string, detect: boolean) => {
+    const settings: Record<string, unknown> = {
+      'workbench.colorTheme': colorTheme,
+      'workbench.preferredHighContrastColorTheme': 'HC',
+      'window.autoDetectHighContrast': detect,
+    };
+    return findShownTheme(key => settings[key], kind, exts)?.manifest ?? null;
+  };
+
+  it('is the preferred high-contrast theme when the OS, not the setting, made it high contrast', () => {
+    expect(shown('highContrast', 'Monokai', true)).toBe(join('/t', 'hc.json'));
+    expect(shown('highContrast', 'My HC', true)).toBe(join('/t', 'my-hc.json')); // picked by hand
+    expect(shown('highContrast', 'My HC', false)).toBe(join('/t', 'my-hc.json'));
+  });
+
+  it('is the set theme otherwise, unless that is of the other kind', () => {
+    expect(shown('dark', 'Monokai', true)).toBe(join('/t', 'monokai.json'));
+    expect(shown('light', 'Monokai', true)).toBeNull();
   });
 });
 

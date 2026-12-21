@@ -5,7 +5,7 @@ import { fileIconThemeRoots, loadFileIconTheme } from '../services/file-icon-the
 import { samePath } from '../utils/path';
 import { buildLanguageMaps } from '../utils/icon-theme';
 import type { ColorThemeKind, FileIconTheme } from '../utils/theme-types';
-import { findColorTheme, activeColorThemeId, themeMatchesKind, loadColorTheme } from '../utils/color-theme';
+import { findShownTheme, loadColorTheme } from '../utils/color-theme';
 import { collectGrammars, loadGrammarBundle, type GrammarContribution } from '../utils/grammars';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { logWarning } from '../utils/log';
@@ -116,12 +116,8 @@ export class PanelAppearance {
     // or a slow earlier load would leave the other theme's token colours.
     const ticket = this.syntaxThemeSequence.issue();
     const extensions = vscode.extensions?.all ?? [];
-    const kind = colorThemeKind();
-    const themeId = activeColorThemeId(key => vscode.workspace.getConfiguration().get(key), kind);
-    const found = findColorTheme(themeId, extensions);
-    // A theme of the other kind is not the one on screen (the setting can lag
-    // the switch): the webview then uses Dark+ / Light+ for the shown kind.
-    const located = found && themeMatchesKind(found.type, kind) ? found : null;
+    // None found: the webview uses Dark+ / Light+ for the shown kind.
+    const located = findShownTheme(key => vscode.workspace.getConfiguration().get(key), colorThemeKind(), extensions);
     const theme = located ? await loadColorTheme(located.manifest, located.type, p => readFile(p, 'utf8')) : null;
     if (!this.syntaxThemeSequence.isCurrent(ticket)) return;
     const languages = buildLanguageMaps(

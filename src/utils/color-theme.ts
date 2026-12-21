@@ -37,11 +37,35 @@ export function themeMatchesKind(type: 'light' | 'dark', kind: ColorThemeKind): 
   return type === (kind === 'light' || kind === 'highContrastLight' ? 'light' : 'dark');
 }
 
+/** A color theme an extension contributes: its file and the kind it is made for. */
+interface LocatedTheme { manifest: string; type: 'light' | 'dark'; highContrast: boolean }
+
+/**
+ * The theme on screen for `kind`; null when the settings name none of that
+ * kind (they can lag a switch). An OS in high contrast makes VS Code show the
+ * preferred high-contrast theme whatever `workbench.colorTheme` says
+ * (`window.autoDetectHighContrast`). Extensions can't see the OS setting, but
+ * then the theme set is not a high-contrast one while the one shown is.
+ */
+export function findShownTheme(
+  read: (key: string) => unknown,
+  kind: ColorThemeKind,
+  extensions: readonly ThemeExtension[],
+): LocatedTheme | null {
+  const found = findColorTheme(activeColorThemeId(read, kind), extensions);
+  const highContrast = kind === 'highContrast' || kind === 'highContrastLight';
+  if (highContrast && !found?.highContrast && read('window.autoDetectHighContrast') === true) {
+    const preferred = read(PREFERRED_THEME_SETTING[kind]);
+    return typeof preferred === 'string' ? findColorTheme(preferred, extensions) : null;
+  }
+  return found && themeMatchesKind(found.type, kind) ? found : null;
+}
+
 /** Locate `workbench.colorTheme` (matched by contribution id, then label). */
 export function findColorTheme(
   themeId: string | undefined,
   extensions: readonly ThemeExtension[],
-): { manifest: string; type: 'light' | 'dark' } | null {
+): LocatedTheme | null {
   if (!themeId) return null;
   // Older settings hold built-in themes as "Default Dark Modern"; their ids are
   // now "Dark Modern".
@@ -51,7 +75,13 @@ export function findColorTheme(
       for (const ext of extensions) {
         const themes = (ext.packageJSON as { contributes?: { themes?: ThemeContribution[] } } | undefined)?.contributes?.themes;
         const t = Array.isArray(themes) ? themes.find(c => c?.[key] === name && typeof c.path === 'string') : undefined;
-        if (t) return { manifest: path.join(ext.extensionPath, t.path), type: themeType(t.uiTheme) };
+        if (t) {
+          return {
+            manifest: path.join(ext.extensionPath, t.path),
+            type: themeType(t.uiTheme),
+            highContrast: t.uiTheme === 'hc-black' || t.uiTheme === 'hc-light',
+          };
+        }
       }
     }
   }

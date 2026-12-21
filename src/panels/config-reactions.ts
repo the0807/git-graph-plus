@@ -22,6 +22,7 @@ const REACTIONS: ReadonlyArray<readonly [ConfigReaction, readonly string[]]> = [
   ['syntaxTheme', [
     'workbench.colorTheme',
     'window.autoDetectColorScheme',
+    'window.autoDetectHighContrast',
     'workbench.preferredDarkColorTheme',
     'workbench.preferredLightColorTheme',
     'workbench.preferredHighContrastColorTheme',
