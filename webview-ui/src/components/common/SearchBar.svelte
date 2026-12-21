@@ -176,7 +176,12 @@
     // Enter searches only from the search box: in a filter dropdown (its own
     // input, a branch row) it belongs to that control.
     if (isSubmitEnter(e) && e.target === inputEl) {
-      if (e.shiftKey) {
+      if (debounceTimer) {
+        // The results shown are still those of the text before the last edit.
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+        doSearch();
+      } else if (e.shiftKey) {
         navigatePrev();
       } else if (matchedHashes.length > 0 && query.trim()) {
         navigateNext();

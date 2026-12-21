@@ -159,6 +159,20 @@ describe('SearchBar — keyboard navigation', () => {
     expect(onNavigate).toHaveBeenLastCalledWith('h1'); // wraps
   });
 
+  it('Enter right after an edit searches the new text instead of stepping through the old results', async () => {
+    setCommits([commit({ hash: 'h1', subject: 'match a' }), commit({ hash: 'h2', subject: 'match b' }), commit({ hash: 'h3', subject: 'other' })]);
+    const onNavigate = vi.fn();
+    const { container } = render(SearchBar, { ...baseProps, onNavigate });
+    const input = container.querySelector<HTMLInputElement>('.search-input')!;
+    await fireEvent.input(input, { target: { value: 'match' } });
+    vi.advanceTimersByTime(150);
+    onNavigate.mockClear();
+    await fireEvent.input(input, { target: { value: 'other' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    vi.advanceTimersByTime(150);
+    expect(onNavigate.mock.calls).toEqual([['h3']]);
+  });
+
   it('Shift+Enter navigates backwards (wraps to last)', async () => {
     setCommits([
       commit({ hash: 'h1', subject: 'match a' }),
