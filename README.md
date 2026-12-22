@@ -191,7 +191,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 - Branches sorted: `main`/`master` first, then alphabetical
 - Remote branches grouped into folders by `/`, like the Branches view
 
-### Appearance
+### Appearance & Layout
 
 | Rounded (`rounded`) | Angular (`angular`) |
 | :---: | :---: |
@@ -201,11 +201,16 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | :---: | :---: | :---: |
 | <img src="resources/graph_rounded.png" /> | <img src="resources/graph_high_contrast.png" /> | <img src="resources/graph_colorblind.png" /> |
 
+| Commit Details in Tabs (`tabs`) | Commit Details Combined (`combined`) |
+| :---: | :---: |
+| <img src="resources/details_tabs.png" /> | <img src="resources/details_combined.png" /> |
+
 | Feature            | Description |
 | ------------------ | ----------- |
 | **Graph Style**    | Rails and merge lines drawn with rounded curves or angular elbows (`gitGraphPlus.graphStyle`) |
 | **Color Schemes**  | Built-in `default`, `highContrast`, and `colorblind` palettes for rails, modal pills, and tag/worktree badges (`gitGraphPlus.graphColorScheme`), or your own rail palette (`gitGraphPlus.graphColors`) |
 | **Branch Colors**  | Fixed colors for branches whose name matches a pattern (`gitGraphPlus.branchColors`) |
+| **Commit Details Layout** | Details and changed files in separate tabs with the diff in the panel, or side by side with the diff opening in the editor (`gitGraphPlus.commitDetails.layout`) |
 | **Avatars & Dates**     | Gravatar/GitHub avatars next to author names, locally generated ones for offline use, or names only; absolute, relative, or custom-format dates |
 | **Themes**              | Full support for light, dark, and high-contrast VS Code themes                                                        |
 

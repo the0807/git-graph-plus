@@ -191,7 +191,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 - 브랜치 정렬: `main`/`master` 우선, 이후 알파벳순
 - 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
 
-### 외관
+### 외관 & 레이아웃
 
 | 곡선 (`rounded`) | 직각 (`angular`) |
 | :---: | :---: |
@@ -201,11 +201,16 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | :---: | :---: | :---: |
 | <img src="resources/graph_rounded.png" /> | <img src="resources/graph_high_contrast.png" /> | <img src="resources/graph_colorblind.png" /> |
 
+| 커밋 상세: 탭 (`tabs`) | 커밋 상세: 통합 (`combined`) |
+| :---: | :---: |
+| <img src="resources/details_tabs.png" /> | <img src="resources/details_combined.png" /> |
+
 | 기능               | 설명 |
 | ------------------ | ---- |
 | **그래프 스타일**  | 레일과 머지 라인을 곡선 또는 직각 꺾임으로 표시 (`gitGraphPlus.graphStyle`) |
 | **색 구성**        | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 팔레트 `default`, `highContrast`, `colorblind` (`gitGraphPlus.graphColorScheme`), 또는 직접 지정한 레일 팔레트 (`gitGraphPlus.graphColors`) |
 | **브랜치 색상**    | 이름이 패턴과 일치하는 브랜치에 고정 색 지정 (`gitGraphPlus.branchColors`) |
+| **커밋 상세 레이아웃** | 상세 정보와 변경 파일을 탭으로 나누고 diff를 패널에서 보거나, 둘을 나란히 두고 diff를 에디터에서 열기 (`gitGraphPlus.commitDetails.layout`) |
 | **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜 |
 | **테마**          | 라이트, 다크, 고대비 VS Code 테마 완벽 지원                                               |
 
