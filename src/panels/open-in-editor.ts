@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { access } from 'fs/promises';
+import { openPreview } from '../host/file-previews';
 import { t } from '../utils/l10n';
 import { toGitUri } from '../utils/git-uri';
 import type { PanelContext } from './handlers/context';
@@ -32,38 +33,35 @@ function oldSide(host: EditorHost, file: string, oldPath: string | undefined, op
 /** The working-tree file URI, or an empty `git:` URI when the file is gone
  *  from disk (e.g. an unstaged deletion) so the diff renders it as removed. */
 async function workingTreeDiffUri(git: EditorHost['gitService'], fullPath: string): Promise<vscode.Uri> {
+  return await workingTreeUri(fullPath) ?? toGitUri(fullPath, await git.getEmptyTreeRef());
+}
+
+/** The working-tree copy of a file, or undefined when it is gone. */
+async function workingTreeUri(fullPath: string): Promise<vscode.Uri | undefined> {
   try {
     await access(fullPath);
     return vscode.Uri.file(fullPath);
   } catch {
-    return toGitUri(fullPath, await git.getEmptyTreeRef());
+    return undefined;
   }
+}
+
+/** A read-only `git:` view of a file at `ref`, or at its parent when `ref`
+ *  itself deleted the file; undefined when neither has it. */
+async function uriAtRef(git: EditorHost['gitService'], fullPath: string, file: string, ref: string): Promise<vscode.Uri | undefined> {
+  if (await git.fileExistsAtRef(ref, file)) return toGitUri(fullPath, ref);
+  const parentRef = await git.resolveDiffBaseRef(ref);
+  return await git.fileExistsAtRef(parentRef, file) ? toGitUri(fullPath, parentRef) : undefined;
 }
 
 /**
  * Open a repo file in the editor (#122). The working-tree copy is preferred;
  * when it is gone (deleted or renamed since `ref`, or `ref` is on another
- * branch) fall back to a read-only `git:` view of the file at `ref`, or at
- * its parent when `ref` itself deleted the file.
+ * branch) fall back to the file at `ref`.
  */
 export async function openFileInEditor(host: EditorHost, file: string, ref?: string): Promise<void> {
   const fullPath = host.resolveRepoRelativePath(file, 'openFile');
-  let uri: vscode.Uri | undefined;
-  try {
-    await access(fullPath);
-    uri = vscode.Uri.file(fullPath);
-  } catch {
-    if (ref) {
-      if (await host.gitService.fileExistsAtRef(ref, file)) {
-        uri = toGitUri(fullPath, ref);
-      } else {
-        const parentRef = await host.gitService.resolveDiffBaseRef(ref);
-        if (await host.gitService.fileExistsAtRef(parentRef, file)) {
-          uri = toGitUri(fullPath, parentRef);
-        }
-      }
-    }
-  }
+  const uri = await workingTreeUri(fullPath) ?? (ref ? await uriAtRef(host.gitService, fullPath, file, ref) : undefined);
   if (!uri) {
     void vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
     return;
@@ -72,6 +70,15 @@ export async function openFileInEditor(host: EditorHost, file: string, ref?: str
   // in their default editor instead of failing as "binary, cannot be opened
   // as text".
   await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
+}
+
+/** Open a preview of a repo file (Markdown rendered, say) as of `ref`, or of
+ *  the working-tree copy without one. */
+export async function previewFileInEditor(host: EditorHost, file: string, ref?: string): Promise<void> {
+  const fullPath = host.resolveRepoRelativePath(file, 'openPreview');
+  const uri = ref ? await uriAtRef(host.gitService, fullPath, file, ref) : await workingTreeUri(fullPath);
+  if (uri) await openPreview(uri);
+  else void vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
 }
 
 export async function openDiffInEditor(

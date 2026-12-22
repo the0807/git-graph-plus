@@ -302,6 +302,8 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, m
     const { act, tasks, calls, ...orca } = await open();
     await act({ type: 'openFile', payload: { file: 'a.txt' } });
     expect(calls).toContainEqual(['editor.open', { workspaceId: 'w1', path: 'a.txt' }]);
+    // Not offered in Orca, which has no way to ask for a preview.
+    await act({ type: 'openPreview', payload: { file: 'a.txt' } });
     await act({ type: 'openDiff', payload: { file: 'a.txt', commitHash: second } });
     expect(orca.messages('s').filter(m => m.type === 'showFileDiff').map(m => m.payload)).toEqual([{ file: 'a.txt' }]);
     await act({ type: 'copyToClipboard', payload: { text: 'abc' } });

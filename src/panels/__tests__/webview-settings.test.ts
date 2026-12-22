@@ -4,6 +4,7 @@ import * as path from 'path';
 
 // Every setting reads as unset, so each reader returns its default.
 vi.mock('vscode', () => ({
+  extensions: { all: [], getExtension: () => undefined },
   workspace: {
     getConfiguration: () => ({
       get: (_key: string, def: unknown) => def,

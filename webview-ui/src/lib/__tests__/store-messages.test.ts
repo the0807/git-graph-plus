@@ -17,6 +17,8 @@ describe('applyStoreMessage', () => {
         () => [uiStore.dblClickCheckoutCommitRow, uiStore.dblClickCheckoutRefBadge], [true, false]],
       [{ type: 'setTabSize', payload: { size: 2 } }, () => uiStore.tabSize, 2],
       [{ type: 'setGraphStyle', payload: { style: 'angular' } }, () => uiStore.graphStyle, 'angular'],
+      [{ type: 'setHostFeatures', payload: { pickFolder: true, previewExtensions: ['md'] } }, () => uiStore.previewExtensions, ['md']],
+      [{ type: 'setHostFeatures', payload: { pickFolder: true, previewExtensions: [] } }, () => uiStore.previewExtensions, []],
       [{ type: 'setAutoLoadHistory', payload: { enabled: false } }, () => uiStore.autoLoadHistory, false],
       [{ type: 'setAutoLoadHistory', payload: { enabled: true } }, () => uiStore.autoLoadHistory, true],
       [{ type: 'setTreeSettings', payload: { indent: 14, renderIndentGuides: 'always' } },

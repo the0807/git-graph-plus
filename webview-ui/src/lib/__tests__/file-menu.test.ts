@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { buildCommitFileMenu, type CommitFileMenuContext } from '../file-menu';
 import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
@@ -34,6 +34,31 @@ describe('buildCommitFileMenu', () => {
       'Create Patch',
       'Reveal in File Explorer', 'Copy Path', 'Copy Relative Path',
     ]);
+  });
+
+  describe('Preview', () => {
+    beforeEach(() => { uiStore.previewExtensions = ['md']; });
+    afterEach(() => { uiStore.previewExtensions = []; uiStore.comparing = false; });
+
+    it('comes after Open File, for a file the editor can preview', () => {
+      expect(labels(buildCommitFileMenu('docs/README.MD', ctx())).slice(0, 3)).toEqual(['Open File', 'Preview', 'Open Changes']);
+      for (const path of ['a.ts', 'md', 'x.md/a']) expect(labels(buildCommitFileMenu(path, ctx())), path).not.toContain('Preview');
+    });
+
+    it('shows the file as of the commit, or of the newer side of a comparison', () => {
+      click(buildCommitFileMenu('a.md', ctx()), 'Preview');
+      uiStore.comparing = true;
+      uiStore.compareRef1 = 'main';
+      uiStore.compareRef2 = 'feat';
+      click(buildCommitFileMenu('a.md', ctx({ commit: null })), 'Preview');
+      uiStore.compareRef2 = 'working';
+      click(buildCommitFileMenu('a.md', ctx({ commit: null })), 'Preview');
+      expect(posted()).toEqual([
+        { type: 'openPreview', payload: { file: 'a.md', ref: 'c1' } },
+        { type: 'openPreview', payload: { file: 'a.md', ref: 'feat' } },
+        { type: 'openPreview', payload: { file: 'a.md' } },
+      ]);
+    });
   });
 
   it('opens the file at the commit, so a file deleted since still opens (#122)', () => {

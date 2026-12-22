@@ -97,6 +97,10 @@ export const detailsHandlers = {
     await hostActions().openFile(ctx, message.payload.file, message.payload.ref);
   },
 
+  openPreview: async (ctx, message) => {
+    await hostActions().preview?.open(ctx, message.payload.file, message.payload.ref);
+  },
+
   revealInExplorer: async (ctx, message) => {
     const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'revealInExplorer');
     // The file managers do nothing for a path that isn't there, such as a file of another branch.

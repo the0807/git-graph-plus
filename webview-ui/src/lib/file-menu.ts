@@ -1,5 +1,6 @@
 import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Commit } from './types';
+import { extensionOf } from '../../../src/git/image-types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
 import { modalStore } from './stores/modals.svelte';
@@ -52,6 +53,18 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
       vscode.postMessage({ type: 'openFile', payload: ref ? { file: path, ref } : { file: path } });
     },
   });
+  // As of the commit, unlike Open File: that one is to edit, this is what the
+  // diff beside it is about.
+  if (uiStore.previewExtensions.includes(extensionOf(path))) {
+    items.push({
+      label: t('file.preview'),
+      action: () => {
+        const newer = uiStore.comparing ? uiStore.compareRef2 || uiStore.compareRef1 : null;
+        const ref = commit ? commit.hash : newer === 'working' ? null : newer;
+        vscode.postMessage({ type: 'openPreview', payload: ref ? { file: path, ref } : { file: path } });
+      },
+    });
+  }
   items.push({ label: t('file.openChanges'), action: () => ctx.openDiff(path) });
 
   // External diff tool - the escape hatch for binary files the built-in text

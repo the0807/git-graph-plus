@@ -6,7 +6,8 @@ const IMAGE_MIME_TYPES: Readonly<Record<string, string>> = {
   webp: 'image/webp', ico: 'image/x-icon',
 };
 
-function extensionOf(filePath: string): string {
+/** A file name's extension in lower case, without the dot; empty without one. */
+export function extensionOf(filePath: string): string {
   const dot = filePath.lastIndexOf('.');
   return dot < 0 ? '' : filePath.slice(dot + 1).toLowerCase();
 }

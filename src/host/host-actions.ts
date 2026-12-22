@@ -1,3 +1,4 @@
+import type { Event } from 'vscode';
 import type { GitService } from '../git/git-service';
 import type { EditorHost } from '../panels/open-in-editor';
 
@@ -11,6 +12,15 @@ export type DiffTarget = { file: string; oldPath?: string } & (
 export interface HostActions {
   /** The working-tree file, or its content at `ref` when it is gone. */
   openFile(host: EditorHost, file: string, ref?: string): Promise<void>;
+  /** Null when the editor can't be asked for a file's preview. */
+  readonly preview: {
+    /** The file name extensions that have one, in lower case and without the dot. */
+    extensions(): string[];
+    /** Fires when `extensions` may have changed. */
+    readonly onDidChange: Event<void>;
+    /** The file as of `ref`, or the working-tree file. */
+    open(host: EditorHost, file: string, ref?: string): Promise<void>;
+  } | null;
   openDiff(host: EditorHost, target: DiffTarget): Promise<void>;
   openStashDiff(git: GitService, stash: { index: number; hash: string; message?: string }): Promise<void>;
   openConflictFile(fullPath: string): Promise<void>;

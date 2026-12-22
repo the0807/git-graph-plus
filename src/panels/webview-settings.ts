@@ -12,6 +12,15 @@ export interface WebviewSetting {
   message: () => ExtensionMessage;
 }
 
+/** Not a setting: it depends on the editor and its extensions, so no key changes it. */
+export const HOST_FEATURES: WebviewSetting = {
+  keys: [],
+  message: () => {
+    const { pickFolder, preview } = hostActions();
+    return { type: 'setHostFeatures', payload: { pickFolder: pickFolder !== null, previewExtensions: preview?.extensions() ?? [] } };
+  },
+};
+
 /**
  * The settings the panel posts to the webview, both on open and whenever one
  * of their keys changes. Keeping one list means a setting can't be sent on
@@ -38,8 +47,7 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
     keys: ['gitGraphPlus.dateType', 'gitGraphPlus.dateFormat', 'gitGraphPlus.dateFormatPattern', 'gitGraphPlus.dateLocale'],
     message: () => ({ type: 'setDateFormat', payload: readDateFormat() }),
   },
-  // Not a setting: it depends on the editor alone, so no key changes it.
-  { keys: [], message: () => ({ type: 'setHostFeatures', payload: { pickFolder: hostActions().pickFolder !== null } }) },
+  HOST_FEATURES,
   { keys: ['gitGraphPlus.interactiveRebase.mode'], message: () => ({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } }) },
 ];
 

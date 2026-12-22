@@ -80,6 +80,8 @@ export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: W
       await currentScope()?.runTask({ kind: 'saveAs', name, mimeType: 'text/x-patch', base64: bytes.toString('base64') });
     },
 
+    // `editor.open` takes a file, not how to show it.
+    preview: null,
     // Orca has no folder dialog, and a terminal would need the permission to
     // type into every terminal the user has.
     pickFolder: null,

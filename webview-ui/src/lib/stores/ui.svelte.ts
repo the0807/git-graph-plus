@@ -30,6 +30,8 @@ class UiStore {
   }
   /** Whether the editor offers a folder dialog. */
   canPickFolder = $state(true);
+  /** The file name extensions the editor can preview, in lower case and without the dot. */
+  previewExtensions = $state<string[]>([]);
   comparing = $state(false);
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);

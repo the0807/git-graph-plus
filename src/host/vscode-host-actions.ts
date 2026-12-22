@@ -1,13 +1,20 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor } from '../panels/open-in-editor';
+import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor, previewFileInEditor } from '../panels/open-in-editor';
 import { repoTerminal } from '../panels/repo-terminal';
 import { t } from '../utils/l10n';
 import { openStashInMultiDiff } from '../utils/stash-multi-diff';
+import { previewableExtensions } from './file-previews';
 import type { HostActions } from './host-actions';
 
 export const vscodeHostActions: HostActions = {
   openFile: openFileInEditor,
+
+  preview: {
+    extensions: previewableExtensions,
+    onDidChange: listener => vscode.extensions.onDidChange(listener),
+    open: previewFileInEditor,
+  },
 
   openDiff: (host, target) => 'commitHash' in target
     ? openDiffInEditor(host, target.file, target.commitHash, target.oldPath)

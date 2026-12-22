@@ -136,6 +136,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Image Diff**          | Side-by-side, swipe, and onion-skin comparison for image changes                         |
 | **Patch Export**        | Save any commit, or selected files/folders of it, as a `.patch` file                     |
 | **Open in Editor**      | Right-click any file in the diff viewer to open it, view its changes in VS Code, or open it with your configured external diff tool (`git difftool`) |
+| **Preview**             | Right-click a Markdown file to preview it as of that commit. Other files, except HTML, work with an extension that adds an optional viewer |
 | **File Path Actions**   | Right-click a file to reveal it in the OS file explorer, copy its absolute path, or copy its repo-relative path |
 | **Reverse Changes**     | Undo a whole file, a single hunk, or gutter-selected lines of a commit against your working tree - and copy selected lines - right from the diff |
 | **Encodings**           | Non-UTF-8 files (e.g. EUC-KR, Shift_JIS) decode with a configurable fallback encoding (`gitGraphPlus.diffEncoding`) |
@@ -253,6 +254,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers, WSL and paired Orca servers are not supported. |
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
+| **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
 | **Colors and icons** | The interface follows your Orca theme; syntax colors and file icons are built in |
 | **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. |

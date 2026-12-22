@@ -652,6 +652,7 @@ export const ko: Record<I18nKey, string> = {
   // LFS
   'lfs.locked': '{owner}가 잠금',
   'file.open': '파일 열기',
+  'file.preview': '미리보기',
   'file.openChanges': '변경 내용 열기',
   'file.openExternalDiff': '외부 Diff 도구로 열기',
   'file.revealInExplorer': '파일 탐색기에 표시',

@@ -75,6 +75,7 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       return true;
     case 'setHostFeatures':
       uiStore.canPickFolder = msg.payload.pickFolder;
+      uiStore.previewExtensions = msg.payload.previewExtensions;
       return true;
     case 'showFileDiff':
       uiStore.showFileDiff(msg.payload.file);

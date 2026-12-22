@@ -84,6 +84,7 @@ function makeH() {
     watcherOnChange: null as null | ((what: string) => void),
     watcherSuppress: vi.fn(),
     configListener: null as null | ((e: { affectsConfiguration(key: string): boolean }) => void),
+    extensionsListener: null as (() => void) | null,
   };
 }
 
@@ -137,6 +138,7 @@ export function vscodeMock() {
     commands: { executeCommand: vi.fn() },
     extensions: {
       all: [],
+      onDidChange: (cb: () => void) => { H.extensionsListener = cb; return { dispose() {} }; },
       getExtension: vi.fn((id: string) => {
         if (id !== 'vscode.git') return undefined;
         const extensionExports = {

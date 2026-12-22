@@ -44,6 +44,13 @@ describe('MainPanel construction', () => {
     expect(postedOfType('setAutoLoadHistory').at(-1)?.payload).toEqual({ enabled: true });
   });
 
+  it('says again which files have a preview when the extensions change', () => {
+    const before = postedOfType('setHostFeatures').length;
+    expect(postedOfType('setHostFeatures').at(-1)?.payload).toMatchObject({ previewExtensions: [] });
+    H.extensionsListener!();
+    expect(postedOfType('setHostFeatures')).toHaveLength(before + 1);
+  });
+
   it('posts the commit details default tab on init (default commit)', () => {
     expect(postedOfType('setCommitDetailsDefaultTab').at(-1)?.payload).toEqual({ tab: 'commit' });
   });

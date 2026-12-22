@@ -652,6 +652,7 @@ export const zh: Record<I18nKey, string> = {
   // LFS
   'lfs.locked': '由 {owner} 锁定',
   'file.open': '打开文件',
+  'file.preview': '预览',
   'file.openChanges': '打开更改',
   'file.openExternalDiff': '使用外部 Diff 工具打开',
   'file.revealInExplorer': '在文件资源管理器中显示',

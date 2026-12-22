@@ -37,11 +37,12 @@ import { pinnedToRepo } from './repo-pinned';
 import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
 import { PanelAppearance, fileIconRoots } from './panel-appearance';
 import { t } from '../utils/l10n';
-import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
+import { HOST_FEATURES, WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { webviewCsp } from '../utils/webview-csp';
 import { runInBackground } from '../utils/background';
 import { logWarning } from '../utils/log';
 import { isFullHash } from '../git/commit-hash';
+import { hostActions } from '../host/host-actions';
 import { shortRefName } from '../git/ref-names';
 
 /** Messages that move HEAD, in one step or several, and can put uncommitted
@@ -297,6 +298,9 @@ export class MainPanel {
       runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load');
     });
     if (colorThemeSub) this.disposables.push(colorThemeSub);
+
+    const previewSub = hostActions().preview?.onDidChange(() => { this.post(HOST_FEATURES.message()); });
+    if (previewSub) this.disposables.push(previewSub);
 
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 

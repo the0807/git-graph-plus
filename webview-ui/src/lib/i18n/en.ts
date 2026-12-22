@@ -649,6 +649,7 @@ export const en = {
 
   // File context menu
   'file.open': 'Open File',
+  'file.preview': 'Preview',
   'file.openChanges': 'Open Changes',
   'file.openExternalDiff': 'Open with External Diff Tool',
   'file.revealInExplorer': 'Reveal in File Explorer',

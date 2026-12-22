@@ -116,6 +116,7 @@ export type WebviewMessage =
   | { type: 'openDiff'; payload: { file: string; oldPath?: string; commitHash?: string; ref1?: string; ref2?: string } }
   | { type: 'openExternalDiff'; payload: { hash: string; file: string } }
   | { type: 'openFile'; payload: { file: string; ref?: string } }
+  | { type: 'openPreview'; payload: { file: string; ref?: string } }
   | { type: 'revealInExplorer'; payload: { file: string } }
   | { type: 'copyFilePath'; payload: { file: string } }
   | { type: 'openScmView'; payload?: { returnFocus?: boolean } }
@@ -251,7 +252,7 @@ export type ExtensionMessage =
   | { type: 'revealCommit'; payload: { hash: string; detailsTab?: CommitDetailsTab; fullscreen?: boolean } }
   /** Show the diff of a file the details panel lists, over the whole view. */
   | { type: 'showFileDiff'; payload: { file: string } }
-  | { type: 'setHostFeatures'; payload: { pickFolder: boolean } }
+  | { type: 'setHostFeatures'; payload: { pickFolder: boolean; previewExtensions: string[] } }
   | { type: 'setUiPrefs'; payload: SavedUiPrefs }
   | { type: 'flowStatus'; payload: FlowStatus }
   | { type: 'flowBranches'; payload: FlowBranches }

@@ -3,8 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 
-const V = vi.hoisted(() => ({ executeCommand: vi.fn(async () => undefined), showWarningMessage: vi.fn() }));
+const V = vi.hoisted(() => ({ executeCommand: vi.fn(async () => undefined), showWarningMessage: vi.fn(), openPreview: vi.fn(async (_uri: unknown) => {}) }));
 
+vi.mock('../../host/file-previews', () => ({ openPreview: V.openPreview }));
 vi.mock('vscode', () => {
   const uri = (fsPath: string, extra: Record<string, string> = {}) => ({
     scheme: 'file', fsPath, query: '', ...extra,
@@ -18,7 +19,7 @@ vi.mock('vscode', () => {
   };
 });
 
-import { openFileInEditor, openCompareDiffInEditor, type EditorHost } from '../open-in-editor';
+import { openFileInEditor, openCompareDiffInEditor, previewFileInEditor, type EditorHost } from '../open-in-editor';
 import { initL10n } from '../../utils/l10n';
 
 initL10n(path.resolve(__dirname, '../../..'));
@@ -106,5 +107,33 @@ describe('openCompareDiffInEditor', () => {
     expect((left as FakeUri).fsPath).toBe(path.resolve(REPO, 'old.ts'));
     expect(refOf(left)).toBe('aaaaaaa');
     expect(refOf(right)).toBe(EMPTY_TREE);
+  });
+});
+
+describe('previewFileInEditor', () => {
+  const previewed = () => V.openPreview.mock.calls.at(-1)?.[0] as FakeUri | undefined;
+
+  it("shows the commit's copy even when the working tree has the file", async () => {
+    await previewFileInEditor(host, 'here.ts', 'abc1234');
+    expect(refOf(previewed())).toBe('abc1234');
+  });
+
+  it("shows the parent's copy of a file the commit deleted", async () => {
+    git.fileExistsAtRef.mockImplementation(async (ref: string) => ref === 'abc1234^');
+    await previewFileInEditor(host, 'here.ts', 'abc1234');
+    expect(refOf(previewed())).toBe('abc1234^');
+  });
+
+  it('shows the working-tree copy without a commit', async () => {
+    await previewFileInEditor(host, 'here.ts');
+    expect(previewed()?.scheme).toBe('file');
+  });
+
+  it('says so when there is no such file', async () => {
+    git.fileExistsAtRef.mockImplementation(async () => false);
+    await previewFileInEditor(host, 'gone.ts');
+    await previewFileInEditor(host, 'gone.ts', 'abc1234');
+    expect(V.openPreview).not.toHaveBeenCalled();
+    expect(V.showWarningMessage).toHaveBeenCalledTimes(2);
   });
 });
