@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
+  import { CHECKED_OUT, LOCAL_SOURCE } from '../../../../src/git/source-filter';
   import FilterDropdown from './FilterDropdown.svelte';
   import FilterOption from './FilterOption.svelte';
   import SearchField from './SearchField.svelte';
@@ -75,11 +75,8 @@
   // A HEAD folded away (#95) still counts: the jump unhides it first.
   const hasHead = $derived(commitStore.headHash !== null || commitStore.hiddenHashes.has(branchStore.head.hash));
 
-  const localBranches = $derived(
-    (remoteFilter.length === 0 || remoteFilter.includes(LOCAL_SOURCE))
-      ? branches.filter(b => !b.remote)
-      : []
-  );
+  const localInSource = $derived(remoteFilter.length === 0 || remoteFilter.includes(LOCAL_SOURCE));
+  const localBranches = $derived(localInSource ? branches.filter(b => !b.remote) : []);
 
   const remoteBranchGroups = $derived.by(() => {
     const groups = new Map<string, BranchInfo[]>();
@@ -329,6 +326,11 @@
     <FilterOption checked={!branchFilterActive} onclick={clearBranchFilter}>
       {t('search.allBranches')}
     </FilterOption>
+    {#if localInSource}
+      <FilterOption checked={branchFilterSet.has(CHECKED_OUT)} onclick={() => toggleBranch(CHECKED_OUT)}>
+        {t('search.currentBranch')}
+      </FilterOption>
+    {/if}
     {#each branchSections as section (section.remote ?? '')}
       <div class="dd-sep"></div>
       <div class="dd-section-header">

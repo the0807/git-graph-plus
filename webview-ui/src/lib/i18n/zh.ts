@@ -297,6 +297,7 @@ export const zh: Record<I18nKey, string> = {
   'search.branchFilter': '分支',
   'search.branchFilterTooltip': '按特定分支筛选',
   'search.allBranches': '全部',
+  'search.currentBranch': '当前分支',
   'search.local': '本地',
   'search.filterBranches': '搜索',
   'search.moreBranches': '另有 {count} 个：输入以缩小范围',

@@ -394,8 +394,8 @@ describe('SearchBar — branch filter', () => {
       ({ name: `origin/b${i}`, current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' }));
     const { container } = render(SearchBar, { ...baseProps, branches: many, remotes: ['origin'] });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
-    // 200 branches plus "All branches".
-    expect(container.querySelectorAll('.dd-item')).toHaveLength(201);
+    // 200 branches plus "All" and "Current".
+    expect(container.querySelectorAll('.dd-item')).toHaveLength(202);
     expect(container.querySelector('.dd-more')?.textContent).toContain('50 more');
     const search = container.querySelector<HTMLInputElement>('.branch-search-wrap .menu-search-input')!;
     await fireEvent.input(search, { target: { value: 'b249' } });
@@ -411,6 +411,30 @@ describe('SearchBar — branch filter', () => {
     const items = Array.from(container.querySelectorAll('.dd-item')).map(el => el.textContent?.trim());
     expect(items.some(t => t?.includes('feature/login'))).toBe(true);
     expect(items.some(t => t === 'main')).toBe(false);
+  });
+
+  // #137: right below "All", and it filters by HEAD so it follows a checkout.
+  it('"Current" toggles the checked-out branch, next to the branches picked by name', async () => {
+    const onBranchFilterChange = vi.fn();
+    const { container, rerender } = render(SearchBar, { ...baseProps, branches, branchFilter: ['main'], onBranchFilterChange });
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
+    const current = () => container.querySelectorAll<HTMLButtonElement>('.dd-item')[1];
+    expect(current().textContent?.trim()).toBe('Current');
+    expect(current().getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(current());
+    expect(onBranchFilterChange).toHaveBeenLastCalledWith(['main', 'HEAD']);
+
+    await rerender({ branchFilter: ['HEAD'] });
+    expect(current().getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(current());
+    expect(onBranchFilterChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('leaves "Current" out when the source filter has no local branches', async () => {
+    const { container } = render(SearchBar, { ...baseProps, branches, remotes: ['origin'], remoteFilter: ['origin'] });
+    await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
+    const items = Array.from(container.querySelectorAll('.dd-item')).map(el => el.textContent?.trim());
+    expect(items).toEqual(['All', 'origin/main']);
   });
 
   it('"All branches" item clears the branch filter', async () => {

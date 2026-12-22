@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { GitService } from '../../git-service';
+import { CHECKED_OUT } from '../../source-filter';
 import { buildFullGraph } from '../../git-graph-builder';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
@@ -30,6 +31,21 @@ describe('Graph pipeline integration', () => {
     // Every dot sits at the same x for a single-rail chain.
     const xs = new Set(g.dots.map(d => d.center.x));
     expect(xs.size).toBe(1);
+  });
+
+  it('a log of the checked-out branch follows a checkout, also of a commit (#137)', async () => {
+    const subjects = async () => (await svc.log({ branches: [CHECKED_OUT] })).map(c => c.subject);
+    expect(await svc.existingRefs([CHECKED_OUT])).toEqual([]); // no commit yet
+    commit(repo.path, 'base');
+    runGit(repo.path, ['checkout', '-b', 'feature']);
+    commit(repo.path, 'on feature', { 'f.txt': '1\n' });
+    expect(await svc.existingRefs([CHECKED_OUT])).toEqual([CHECKED_OUT]);
+    expect(await subjects()).toEqual(['on feature', 'base']);
+    runGit(repo.path, ['checkout', 'main']);
+    commit(repo.path, 'on main', { 'm.txt': '1\n' });
+    expect(await subjects()).toEqual(['on main', 'base']);
+    runGit(repo.path, ['checkout', '--detach', 'feature']);
+    expect(await subjects()).toEqual(['on feature', 'base']);
   });
 
   it('renders a merge dot and at least two rails for a merge commit', async () => {

@@ -297,6 +297,7 @@ export const ko: Record<I18nKey, string> = {
   'search.branchFilter': '브랜치',
   'search.branchFilterTooltip': '특정 브랜치로 필터',
   'search.allBranches': '전체',
+  'search.currentBranch': '현재 브랜치',
   'search.local': '로컬',
   'search.filterBranches': '검색',
   'search.moreBranches': '외 {count}개: 검색어로 좁히세요',

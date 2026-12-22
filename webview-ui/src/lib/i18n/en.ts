@@ -295,6 +295,7 @@ export const en = {
   'search.branchFilter': 'Branch',
   'search.branchFilterTooltip': 'Filter by specific branch',
   'search.allBranches': 'All',
+  'search.currentBranch': 'Current',
   'search.local': 'Local',
   'search.filterBranches': 'Search',
   'search.moreBranches': '{count} more: type to narrow',

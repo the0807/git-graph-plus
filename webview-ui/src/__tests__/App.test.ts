@@ -1404,6 +1404,32 @@ describe('App — filter change handlers', () => {
     expect((lastGetLog()!.remoteFilter as string[])).toContain('origin');
   });
 
+  it('keeps "Current" in the branch filter while the source filter has local branches (#137)', async () => {
+    const { container } = render(App);
+    postFromHost('branchData', {
+      branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h1' }],
+      tags: [],
+      remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }],
+      stashes: [], worktrees: [], head: { detached: false, hash: 'h1' },
+    });
+    await waitUntil(() => container.querySelectorAll('.filter-btn').length >= 2);
+    const pick = async (menu: number, label: string) => {
+      globalThis.__postedMessages = [];
+      if (!container.querySelectorAll('.filter-wrap')[menu]?.querySelector('.dd-item')) {
+        await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[menu]);
+      }
+      const item = Array.from(container.querySelectorAll<HTMLButtonElement>('.dd-item')).find(el => el.textContent?.trim() === label)!;
+      await fireEvent.click(item);
+      await waitUntil(() => lastGetLog() !== null);
+      return lastGetLog()!.branches;
+    };
+    expect(await pick(1, 'Current')).toEqual(['HEAD']);
+    expect(await pick(0, 'Local')).toEqual(['HEAD']);
+    // Local off, origin on: the checked-out branch is no longer in scope.
+    await pick(0, 'origin');
+    expect(await pick(0, 'Local')).toBeUndefined();
+  });
+
   // #136: the host reads a getLog without filters as "no filter", so Load more
   // must carry them or the next page shows every branch.
   it('Load more keeps the branch and remote filters', async () => {
