@@ -1,0 +1,82 @@
+// What the graph tab and the worker send each other. Both sides import this
+// file, so it uses neither DOM nor Node APIs.
+
+/** One piece of a JSON message. Orca limits a request to 64 KiB and a post to
+ *  256 KiB, and drops a post over a limit without telling anyone. */
+export type Chunk = {
+  session: string;
+  /** Counts messages from 1 in each session and direction. */
+  seq: number;
+  index: number;
+  total: number;
+  /** The joined parts are base64 of the gzipped JSON. */
+  gzip: boolean;
+  part: string;
+};
+
+/** Three bytes a character at worst (Korean), which keeps a request under 64 KiB. */
+export const REQUEST_CHUNK_CHARS = 20_000;
+
+export type OpenRequest = {
+  repo: string;
+  language: string;
+  /** The tab was open before and lost its session: refresh everything. */
+  resume?: boolean;
+};
+export type OpenReply = { session: string };
+export type PingRequest = { session: string };
+/** `alive` is false once the worker restarted or another tab took over. */
+export type PingReply = { alive: boolean };
+
+/** Tab to worker (`plugin.request`). */
+export type Requests = {
+  'gg.open': { input: OpenRequest; output: OpenReply };
+  'gg.send': { input: Chunk; output: null };
+  'gg.ping': { input: PingRequest; output: PingReply };
+};
+
+export type NotifyLevel = 'info' | 'warning' | 'error';
+
+/** Worker to tab (`panels.post`). */
+export type Events = {
+  'gg.msg': Chunk;
+  /** Another tab took over; this one is no longer updated. */
+  'gg.closed': { session: string };
+  'gg.notify': { session: string; level: NotifyLevel; message: string };
+};
+
+export function splitText(text: string, size: number): string[] {
+  const parts: string[] = [];
+  for (let i = 0; i < text.length; i += size) parts.push(text.slice(i, i + size));
+  return parts.length ? parts : [''];
+}
+
+/**
+ * Puts one session's chunks back together. They are sent in order, so one
+ * that is not the next means another was lost: `onGap` is called once and
+ * everything after is dropped, since a later message can depend on it.
+ */
+export class ChunkAssembler {
+  private seq = 1;
+  private parts: string[] = [];
+  private broken = false;
+
+  constructor(private readonly onGap: () => void) {}
+
+  /** The whole text once its last chunk is in, else null. */
+  add(chunk: Chunk): { text: string; gzip: boolean } | null {
+    if (this.broken) return null;
+    if (chunk.seq !== this.seq || chunk.index !== this.parts.length) {
+      this.broken = true;
+      this.parts = [];
+      this.onGap();
+      return null;
+    }
+    this.parts.push(chunk.part);
+    if (this.parts.length < chunk.total) return null;
+    const text = this.parts.join('');
+    this.seq++;
+    this.parts = [];
+    return { text, gzip: chunk.gzip };
+  }
+}
