@@ -18,12 +18,6 @@ function substitute(template: string, match: RegExpExecArray): string {
   return template.replace(/\$(\d+)/g, (_, d: string) => match[Number(d)] ?? '');
 }
 
-/**
- * Split `text` into non-overlapping text/link segments. Rules are tried in
- * order; at any position the earliest rule wins. A substituted URL must be
- * http(s) to become a link. Invalid regexes are skipped. Returns a single
- * text segment when nothing matches.
- */
 // Each rule's pattern compiled once (null: invalid), not per rendered row.
 // Patterns come from a handful of settings, so the cache stays small.
 const compiled = new Map<string, RegExp | null>();
@@ -42,6 +36,12 @@ function compile(pattern: string): RegExp | null {
   return regex;
 }
 
+/**
+ * Split `text` into non-overlapping text/link segments. Rules are tried in
+ * order; at any position the earliest rule wins. A substituted URL must be
+ * http(s) to become a link. Invalid regexes are skipped. Returns a single
+ * text segment when nothing matches.
+ */
 export function linkify(text: string, rules: LinkRule[]): Segment[] {
   if (!text) return [{ text }];
 

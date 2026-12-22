@@ -835,7 +835,6 @@
   .diff-add .line-prefix { color: var(--status-success); }
   .diff-delete .line-prefix { color: var(--status-danger); }
 
-
   .line-content {
     white-space: pre;
     padding-left: 4px;

@@ -272,7 +272,6 @@
     min-width: 0;
   }
 
-
   :global(.modal-pill .codicon[class*='codicon-']) {
     font-size: 12px;
     line-height: 1;

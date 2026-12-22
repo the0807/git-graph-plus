@@ -28,7 +28,6 @@
   // First lines of the message body (clamped to 3 lines in CSS).
   const bodyPreview = $derived((commit.body ?? '').trim());
 
-
   // Keep within viewport
   // svelte-ignore state_referenced_locally
   let adjustedX = $state(x);

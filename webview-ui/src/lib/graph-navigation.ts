@@ -9,18 +9,16 @@ function positionOf(commits: ReadonlyArray<NavCommit>, hash: string, index?: Rea
 }
 
 /**
- * Decide which commit hash to select next for keyboard navigation.
+ * The commit an arrow key selects next: one row down or up. With Ctrl/Cmd held,
+ * see computeJumpTarget.
  *
- * `commits` is the displayed list, newest-first (index 0 = top). `jump` is true
- * when Ctrl/Cmd is held: down follows the first parent, up follows the newest child.
- * Returns the hash to select, or null when there is no valid move (caller keeps
+ * `commits` is the displayed list, newest-first (index 0 = top). Returns the hash to select, or null when there is no valid move (caller keeps
  * the current selection).
  */
 export function computeNavigationTarget(
   commits: ReadonlyArray<NavCommit>,
   currentHash: string | null,
   dir: NavDir,
-  jump: boolean,
   positions?: ReadonlyMap<string, number>,
 ): string | null {
   if (commits.length === 0) return null;
@@ -30,22 +28,8 @@ export function computeNavigationTarget(
   // Nothing selected (or selection no longer in the list): start at the top.
   if (index < 0) return commits[0].hash;
 
-  if (!jump) {
-    const next = dir === 'down' ? commits[index + 1] : commits[index - 1];
-    return next ? next.hash : null;
-  }
-
-  if (dir === 'down') {
-    // Jump to the first parent, if it is loaded.
-    const firstParent = commits[index].parents[0];
-    if (!firstParent) return null;
-    return positionOf(commits, firstParent, positions) >= 0 ? firstParent : null;
-  }
-
-  // dir === 'up': jump to the newest child (lowest index whose parents include current).
-  const cur = commits[index].hash;
-  const child = commits.find((c) => c.parents.includes(cur));
-  return child ? child.hash : null;
+  const next = dir === 'down' ? commits[index + 1] : commits[index - 1];
+  return next ? next.hash : null;
 }
 
 export type ScrollAlign = 'center' | 'edge';

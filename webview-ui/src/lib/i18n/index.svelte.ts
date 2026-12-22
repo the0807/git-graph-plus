@@ -7,7 +7,6 @@ export type { I18nKey };
 
 const dictionaries: Record<string, Record<I18nKey, string>> = { en, ko, zh };
 
-
 class I18n {
   locale = $state('en');
   // Raw: only ever replaced whole, so a deep proxy over ~600 strings (a signal

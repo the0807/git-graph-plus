@@ -22,7 +22,6 @@
 
   onMount(() => { nameInput?.focus(); });
 
-
   // git-flow creates `<prefix><name>`: check that as the new branch.
   const nameError = $derived(name.trim() ? newBranchNameError(prefix + name.trim()) : null);
   const canStart = $derived(!!name.trim() && !nameError);

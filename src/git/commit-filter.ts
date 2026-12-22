@@ -11,7 +11,6 @@ export type { FoldState };
 // thousands of commits long, which would overflow the stack if walked
 // recursively.
 
-
 /** hiddenBy value for commits hidden by Simplify (not by a collapsed merge). */
 export const SIMPLIFIED = '__simplified__';
 

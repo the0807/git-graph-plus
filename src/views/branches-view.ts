@@ -101,7 +101,6 @@ class BranchLeafItem extends vscode.TreeItem {
     this.contextValue = branch.current ? 'branch-current' : worktree ? 'branch-worktree' : 'branch';
     this.iconPath = new vscode.ThemeIcon(branch.current ? 'check' : 'git-branch');
 
-
     if (branch.current) {
       this.description = t('branchCurrent');
     }

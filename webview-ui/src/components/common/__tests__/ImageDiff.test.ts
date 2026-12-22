@@ -194,7 +194,7 @@ describe('ImageDiff — image info & onion slider', () => {
       await settle();
       await waitFor(() => {
         const info = container.querySelector('.image-info');
-        expect(info?.textContent).toMatch(/B\)|KB\)|MB\)/);
+        expect(info?.textContent).toMatch(/\b\d+ B\)/);
       });
 
       // Re-render with bigger payload to hit KB branch

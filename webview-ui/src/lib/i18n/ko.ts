@@ -49,7 +49,7 @@ export const ko: Record<I18nKey, string> = {
   'createBranch.name': '브랜치 이름',
   'createBranch.namePlaceholder': '브랜치 이름 입력',
   'createBranch.checkout': '생성 후 checkout',
-  'createBranch.publish': '리모트에 publish하고 upstream 설정',
+  'createBranch.publish': '리모트에 게시하고 upstream 설정',
   'createBranch.create': '생성',
   'createBranch.createAndCheckout': '생성 및 Checkout',
   'createBranch.branchExists': '\'{name}\' 이름의 브랜치가 이미 존재합니다.',
@@ -195,9 +195,9 @@ export const ko: Record<I18nKey, string> = {
 
   // Interactive rebase
   'rebase.title': 'Interactive Rebase',
-  'rebase.desc': 'base 위의 commit을 다시 씁니다: 순서 변경, 수정, squash, drop.',
+  'rebase.desc': 'Base 위의 commit을 다시 씁니다: 순서 변경, 수정, squash, drop.',
   'rebase.rootBase': 'root',
-  'rebase.rootBaseTooltip': 'root commit부터 rebase (git rebase -i --root)',
+  'rebase.rootBaseTooltip': 'Root commit부터 rebase (git rebase -i --root)',
   'rebase.noCommits': 'Rebase할 commit이 없습니다',
   'rebase.instructions': '드래그 또는 Shift+↑/↓로 순서 변경. 액션을 클릭하여 변경.',
   'rebase.start': 'Rebase 시작',
@@ -494,7 +494,7 @@ export const ko: Record<I18nKey, string> = {
   'stashPop.desc': 'Stash를 적용하고 삭제합니다. 적용 후 stash 항목이 <span class="modal-emph modal-emph--danger">삭제</span>됩니다.',
   'stashPop.pop': 'Pop',
   'stashRestore.title': 'Stash에서 파일 복원',
-  'stashRestore.desc': '선택한 파일을 stash에서 복원합니다. working tree의 동일한 파일은 <span class="modal-emph modal-emph--danger">덮어쓰여집니다</span>.',
+  'stashRestore.desc': '선택한 파일을 stash에서 복원합니다. Working tree의 동일한 파일은 <span class="modal-emph modal-emph--danger">덮어쓰여집니다</span>.',
   'stashRestore.restore': '복원',
   'stashRestore.files': '복원할 파일',
 
@@ -502,7 +502,6 @@ export const ko: Record<I18nKey, string> = {
   'stashSave.title': '변경 사항 Stash',
   'stashSave.message': '메시지 (선택)',
   'stashSave.placeholder': 'Stash 메시지',
-
 
   // Worktree modals
   'worktree.addTitle': 'Worktree 추가',

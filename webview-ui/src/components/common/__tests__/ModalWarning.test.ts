@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import ModalWarning from '../ModalWarning.svelte';
 
-
 describe('ModalWarning', () => {
   it('renders markup from html, as an alert with a warning icon', () => {
     const { container } = render(ModalWarning, { html: 'Delete <strong>main</strong>' });

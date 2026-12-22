@@ -503,7 +503,6 @@ export const zh: Record<I18nKey, string> = {
   'stashSave.message': '消息（可选）',
   'stashSave.placeholder': 'Stash 消息',
 
-
   // Worktree modals
   'worktree.addTitle': '添加 worktree',
   'worktree.desc': '在单独的文件夹中 checkout 分支，以便与当前工作同时进行。',

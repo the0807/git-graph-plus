@@ -34,7 +34,6 @@ function first(all: IconAssociations[], key: 'file' | 'folder' | 'folderExpanded
   return undefined;
 }
 
-
 export function resolveFileIcon(theme: FileIconTheme, path: string, kind: ColorThemeKind): string | null {
   const all = layers(theme, kind);
   const parts = path.toLowerCase().split('/');

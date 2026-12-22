@@ -120,6 +120,3 @@ describe('DeleteBranchModal — remote-delete option', () => {
     expect(onDelete.mock.calls[0][2]).toBe(true);
   });
 });
-
-// A destructive action runs only on a deliberate click: the delete button is
-// not focused on open, so Enter can't delete straight away.

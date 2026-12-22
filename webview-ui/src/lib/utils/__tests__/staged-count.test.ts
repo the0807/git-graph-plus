@@ -4,7 +4,6 @@ import { postFromHost } from '../../../__tests__/host-reply';
 
 const file = (path: string) => ({ path, status: 'M' });
 
-
 function postedTypes(): string[] {
   return globalThis.__postedMessages.map(m => (m.data as { type: string }).type);
 }

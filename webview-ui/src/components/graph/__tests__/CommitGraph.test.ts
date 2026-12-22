@@ -82,7 +82,6 @@ beforeEach(() => {
   render(ModalHost, { flowConfig: null });
 });
 
-
 // A real double-click: the browser sends two clicks (detail 1, then 2) before
 // the dblclick event.
 async function doubleClick(el: HTMLElement) {
@@ -1043,7 +1042,6 @@ describe('CommitGraph revealRequest', () => {
     expect(graph.scrollTop).toBe(50 * 30 - 300 / 2 + 30 / 2);
   });
 });
-
 
 // #75: "Checkout Commit" always checks out the commit itself (detached HEAD),
 // ignoring any branch at it; the branch submenus / label double-click cover

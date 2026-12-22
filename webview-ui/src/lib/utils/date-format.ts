@@ -23,7 +23,6 @@ export function resolveLocale(locale: string | undefined): string | undefined {
   }
 }
 
-
 // Every visible row's date is formatted again on each 30s tick; building an
 // Intl formatter costs far more than using one, so keep one per locale and
 // options (a handful: the date settings pick them).

@@ -501,7 +501,6 @@ export const en = {
   'stashSave.message': 'Message (optional)',
   'stashSave.placeholder': 'Stash message',
 
-
   // Worktree modals
   'worktree.addTitle': 'Add Worktree',
   'worktree.desc': 'Check out a branch in its own folder, next to this one, to work on both at once.',

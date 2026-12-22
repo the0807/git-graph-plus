@@ -162,7 +162,6 @@ export function readDiffEncoding(repoPath: string): string {
   return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
 }
 
-
 /**
  * Reads `gitGraphPlus.avatars`. Until the user sets it, the deprecated
  * `gitGraphPlus.showAvatars: false` it replaced still maps to `off`, so
@@ -179,7 +178,6 @@ export function readAvatarMode(): AvatarMode {
   const raw = c.get<string>('avatars', 'online');
   return AVATAR_MODES.includes(raw as AvatarMode) ? (raw as AvatarMode) : 'online';
 }
-
 
 /**
  * Reads `gitGraphPlus.dateType` (`absolute` | `relative`),

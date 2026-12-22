@@ -10,7 +10,6 @@ interface CompiledBranchColorRule {
   color: string;
 }
 
-
 /**
  * Compile user-configured branch color rules. Entries that are not
  * `{ pattern: string, color: <hex> }` with a valid regex are skipped silently.

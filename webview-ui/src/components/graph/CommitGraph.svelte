@@ -408,7 +408,6 @@
       : t('graph.hiddenCommits', { count });
   }
 
-
   // Same action as the "Load more commits" button, shared so auto-load sends an
   // identical request. The guards make it a no-op when there is nothing to load
   // or a request is already in flight; `loadingMore` is cleared by `setData`
@@ -899,7 +898,7 @@
 
     // Plain step abandons the jump exploration path.
     navPath = [];
-    const target = computeNavigationTarget(navCommits, uiStore.selectedCommitHash, dir, false, navPositions);
+    const target = computeNavigationTarget(navCommits, uiStore.selectedCommitHash, dir, navPositions);
     if (target) {
       uiStore.selectSingle(target);
       scrollHashIntoView(target, 'edge');

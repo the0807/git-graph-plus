@@ -227,7 +227,6 @@ describe('AddWorktreeModal', () => {
     expect(onAdd).toHaveBeenCalledWith('/wt/develop', 'develop');
   });
 
-
   it('filters branches that are already checked out in worktrees from existing branch mode', async () => {
     const onAdd = vi.fn();
     setBranches([

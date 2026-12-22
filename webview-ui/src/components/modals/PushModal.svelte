@@ -11,7 +11,6 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
-
   interface Props {
     branchName: string;
     hasUpstream: boolean;

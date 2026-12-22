@@ -17,30 +17,17 @@ const commits = [
 
 describe('computeNavigationTarget', () => {
   it('steps one row, stopping at either end', () => {
-    expect(computeNavigationTarget(commits, 'a', 'down', false)).toBe('b');
-    expect(computeNavigationTarget(commits, 'b', 'up', false)).toBe('a');
-    expect(computeNavigationTarget(commits, 'e', 'down', false)).toBeNull();
-    expect(computeNavigationTarget(commits, 'a', 'up', false)).toBeNull();
+    expect(computeNavigationTarget(commits, 'a', 'down')).toBe('b');
+    expect(computeNavigationTarget(commits, 'b', 'up')).toBe('a');
+    expect(computeNavigationTarget(commits, 'e', 'down')).toBeNull();
+    expect(computeNavigationTarget(commits, 'a', 'up')).toBeNull();
   });
 
   it('selects the top row when nothing shown is selected', () => {
-    expect(computeNavigationTarget(commits, null, 'down', false)).toBe('a');
-    expect(computeNavigationTarget(commits, null, 'up', false)).toBe('a');
-    expect(computeNavigationTarget(commits, 'zzz', 'down', false)).toBe('a');
-    expect(computeNavigationTarget([], 'a', 'down', false)).toBeNull();
-  });
-
-  it('jumps down to the first parent, of a merge too, and nowhere without one', () => {
-    expect(computeNavigationTarget(commits, 'a', 'down', true)).toBe('b');
-    expect(computeNavigationTarget(commits, 'b', 'down', true)).toBe('c');
-    expect(computeNavigationTarget(commits, 'e', 'down', true)).toBeNull();
-  });
-
-  it('jumps up to the newest child, and nowhere without one', () => {
-    expect(computeNavigationTarget(commits, 'b', 'up', true)).toBe('a');
-    // both c and d have parent e; c (index 2) is newer than d (index 3)
-    expect(computeNavigationTarget(commits, 'e', 'up', true)).toBe('c');
-    expect(computeNavigationTarget(commits, 'a', 'up', true)).toBeNull();
+    expect(computeNavigationTarget(commits, null, 'down')).toBe('a');
+    expect(computeNavigationTarget(commits, null, 'up')).toBe('a');
+    expect(computeNavigationTarget(commits, 'zzz', 'down')).toBe('a');
+    expect(computeNavigationTarget([], 'a', 'down')).toBeNull();
   });
 });
 
@@ -135,13 +122,13 @@ describe('computeJumpTarget', () => {
 
   it('ascends back to the origin child even when it is not the newest', () => {
     // descended d -> e; ascending must return to d, not the newest child c
-    expect(computeNavigationTarget(jg, 'e', 'up', true)).toBe('c'); // baseline: stateless picks c
+    expect(computeJumpTarget(jg, 'e', 'up', []).target).toBe('c'); // baseline: without a path it picks c
     expect(computeJumpTarget(jg, 'e', 'up', ['d', 'e'])).toEqual({ target: 'd', path: ['d'] });
   });
 
   it('descends back to the parent we came from on a merge commit', () => {
     // ascended d -> b (b is a child of d); descending must return to d, not parents[0]=c
-    expect(computeNavigationTarget(jg, 'b', 'down', true)).toBe('c'); // baseline: stateless picks c
+    expect(computeJumpTarget(jg, 'b', 'down', []).target).toBe('c'); // baseline: without a path it picks c
     expect(computeJumpTarget(jg, 'b', 'down', ['d', 'b'])).toEqual({ target: 'd', path: ['d'] });
   });
 
@@ -211,13 +198,12 @@ describe('navigation with a position map', () => {
   });
 
   it('steps and jumps by the map without scanning the commits', () => {
-    expect(computeNavigationTarget(noScan, 'b', 'down', false, positions)).toBe('c');
-    expect(computeNavigationTarget(noScan, 'a', 'down', true, positions)).toBe('b');
+    expect(computeNavigationTarget(noScan, 'b', 'down', positions)).toBe('c');
     expect(computeJumpTarget(noScan, 'a', 'down', [], MAX_JUMP_PATH, positions)).toEqual({ target: 'b', path: ['a', 'b'] });
     expect(computeJumpTarget(noScan, 'b', 'up', ['a', 'b'], MAX_JUMP_PATH, positions)).toEqual({ target: 'a', path: ['a'] });
   });
 
   it('treats a hash missing from the map as not loaded', () => {
-    expect(computeNavigationTarget(noScan, 'zzz', 'down', false, positions)).toBe('a');
+    expect(computeNavigationTarget(noScan, 'zzz', 'down', positions)).toBe('a');
   });
 });
