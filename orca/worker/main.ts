@@ -193,6 +193,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       notify: notifyTo(id, panel.id),
       readByGraph: repo => tabs.showing(repo).length > 0,
       itemGone: () => text('sidebarItemGone', host.language),
+      endClosedTabs: () => sessions.endClosedTabs(),
+      notRead: () => text('sidebarNotRead', host.language),
     }, () => {
       queue.drop(id);
       sessions.remove(id);

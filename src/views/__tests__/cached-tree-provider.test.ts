@@ -58,6 +58,32 @@ describe('CachedTreeProvider', () => {
     expect(await labels(p)).toEqual(['newer']);
   });
 
+  it('rereads when the graph panel\'s data, perhaps older, overtook the read', async () => {
+    const svc = deferredService();
+    const p = new NamesProvider(svc.git);
+    const reread = p.reread();
+    p.show(panelData('older'));
+    svc.answers[0](['dropped']);
+    await vi.waitFor(() => expect(svc.answers).toHaveLength(2));
+    svc.answers[1](['now']);
+    expect(await reread).toBe(true);
+    expect(await labels(p)).toEqual(['now']);
+  });
+
+  it('takes a later refresh for the reread it overtook', async () => {
+    const svc = deferredService();
+    const p = new NamesProvider(svc.git);
+    const reread = p.reread();
+    const refresh = p.refresh();
+    svc.answers[0](['dropped']);
+    await new Promise(resolve => setTimeout(resolve));
+    svc.answers[1](['now']);
+    await refresh;
+    expect(await reread).toBe(true);
+    expect(svc.answers).toHaveLength(2);
+    expect(await labels(p)).toEqual(['now']);
+  });
+
   it('drops a first read that a repo switch overtook', async () => {
     const old = deferredService();
     const p = new NamesProvider(old.git);

@@ -263,4 +263,53 @@ describe('its commands', () => {
     const hash = runGit(repo, ['rev-parse', 'HEAD']).toString().trim();
     await waitFor(() => expect(orca.messages('g').filter(m => m.type === 'revealCommit').map(m => m.payload?.hash)).toEqual([hash]));
   });
+
+  it('opens a new graph tab for what it asks right after the old one was closed', async () => {
+    const orca = await start();
+    await orca.graphReady('g', repo);
+    await orca.openSidebar();
+    await waitFor(() => expect(orca.ids('branches')).toBeDefined());
+    orca.close('graph');
+    await orca.run('createBranch', 'branches');
+    await waitFor(() => expect(orca.calls.some(([method]) => method === 'editor.open')).toBe(true));
+    await orca.openGraph('g2', repo, 'graph2');
+    await orca.send('graph2', 'g2', { type: 'getBranches' });
+    await waitFor(() => expect(orca.modals('g2')).toEqual([{ modal: 'createBranch' }]));
+    expect(orca.modals('g')).toEqual([]);
+  });
+
+  describe('a stash whose number has changed', () => {
+    const shownThenMoved = async () => {
+      stash('mine');
+      const orca = await start({}, { autoRefresh: false });
+      await orca.graphReady('g', repo);
+      await orca.openSidebar();
+      await orca.toggle('stashes', true);
+      await waitFor(() => expect(orca.ids('stashes')).toHaveLength(1));
+      const [id] = orca.ids('stashes')!;
+      stash('newer');
+      return { orca, id };
+    };
+
+    it('is dropped by its new number when another read overtakes the one for it', async () => {
+      const { orca, id } = await shownThenMoved();
+      const read = GitService.prototype.stashList;
+      let calls = 0;
+      vi.spyOn(GitService.prototype, 'stashList').mockImplementation(async function (this: GitService) {
+        if (++calls === 2) await new Promise(resolve => setTimeout(resolve, 400));
+        return read.call(this);
+      });
+      await orca.run('stashDrop', 'stashes', id);
+      await orca.run('stashApply', 'stashes', 'stash:none');
+      await waitFor(() => expect(orca.modals('g')).toMatchObject([{ index: 1 }]));
+    });
+
+    it('is left alone when the list cannot be read', async () => {
+      const { orca, id } = await shownThenMoved();
+      vi.spyOn(GitService.prototype, 'stashList').mockRejectedValue(new Error('git could not run'));
+      await orca.run('stashDrop', 'stashes', id);
+      await waitFor(() => expect(orca.notices()).toEqual([text('sidebarNotRead', 'ko')]));
+      expect(orca.modals('g')).toEqual([]);
+    });
+  });
 });

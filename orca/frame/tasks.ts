@@ -64,6 +64,8 @@ async function withClick(message: string, button: string, language: string, sign
  *  for the answer any more. */
 export async function runTask(task: FrameTask, orca: TaskHost, language: string, signal: AbortSignal): Promise<string | null> {
   switch (task.kind) {
+    case 'present':
+      return DONE;
     case 'ask':
       return (task.modal ? askInDialog : askInNotice)(task, language, signal);
     case 'copy':

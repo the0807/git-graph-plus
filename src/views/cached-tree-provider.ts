@@ -3,6 +3,11 @@ import type { GitService } from '../git/git-service';
 import type { BranchData } from '../git/types';
 import { logWarning } from '../utils/log';
 
+/** What became of a read; `overtaken`: something newer is or will be shown. */
+type ReadResult = 'shown' | 'failed' | 'overtaken';
+
+const READ_ATTEMPTS = 3;
+
 /**
  * A sidebar tree whose top level is read from git once and cached until the
  * next refresh, or filled from what the graph panel just read (`show`).
@@ -17,7 +22,7 @@ implements vscode.TreeDataProvider<Item>, vscode.Disposable {
   readonly onDidChangeTreeData = this.changeEmitter.event;
   /** The top-level items; null until the first read lands. */
   protected roots: Item[] | null = null;
-  private pending: Promise<void> | null = null;
+  private pending: Promise<ReadResult> | null = null;
   private fetchId = 0;
 
   constructor(protected gitService: GitService, private readonly viewName: string) {}
@@ -40,14 +45,34 @@ implements vscode.TreeDataProvider<Item>, vscode.Disposable {
     this.clearDetails();
   }
 
-  refresh(): Promise<void> {
-    this.clearDetails();
-    this.pending = this.fetch();
-    return this.pending;
+  async refresh(): Promise<void> {
+    await this.startRead();
   }
 
-  prefetch(): Promise<void> {
+  /** Read the list again before acting on one of its items. False when git
+   *  failed: what is shown is then older than this call. */
+  async reread(): Promise<boolean> {
+    for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+      let read: Promise<ReadResult> | null = this.startRead();
+      while (read) {
+        const result: ReadResult = await read;
+        if (result !== 'overtaken') return result === 'shown';
+        // A refresh that started later is as good. Without one it was the
+        // graph panel's data, which may have been read before this call.
+        read = this.pending;
+      }
+    }
+    return false;
+  }
+
+  async prefetch(): Promise<void> {
     if (!this.pending) this.pending = this.fetch();
+    await this.pending;
+  }
+
+  private startRead(): Promise<ReadResult> {
+    this.clearDetails();
+    this.pending = this.fetch();
     return this.pending;
   }
 
@@ -88,18 +113,20 @@ implements vscode.TreeDataProvider<Item>, vscode.Disposable {
     return this.roots ?? [];
   }
 
-  private async fetch(): Promise<void> {
+  private async fetch(): Promise<ReadResult> {
     const id = ++this.fetchId;
+    let result: ReadResult = 'shown';
     try {
       const data = await this.read();
       if (id === this.fetchId) this.apply(data);
     } catch (err) {
       // Keep showing the last good list.
+      result = 'failed';
       logWarning(`${this.viewName} view: refresh failed`, err);
     }
-    if (id === this.fetchId) {
-      this.pending = null;
-      this.changeEmitter.fire();
-    }
+    if (id !== this.fetchId) return 'overtaken';
+    this.pending = null;
+    this.changeEmitter.fire();
+    return result;
   }
 }

@@ -33,6 +33,11 @@ const button = (label: string) => vi.waitFor(() => {
   return found;
 });
 
+it('says it is there without asking the user', async () => {
+  expect(await run({ kind: 'present' })).toBe('done');
+  expect(buttons()).toEqual([]);
+});
+
 describe('copy, open and save', () => {
   it('copies the exact text and gives the focus back', async () => {
     const field = document.createElement('input');

@@ -31,6 +31,7 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
   const logs: string[] = [];
   const posts: Array<{ panel: string | undefined; event: string; payload: unknown }> = [];
   const times: number[] = [];
+  const closed = new Set<string>();
   const state = { workspaces, focused: workspaces[0]?.id as string | undefined };
 
   const api: OrcaWorkerApi = {
@@ -53,6 +54,7 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
         if (bytes(payload) > 256 * 1024) violations.push(`${event}: post over 256 KiB`);
         if (countObjects(payload) > 10_000) violations.push(`${event}: post over 10,000 objects`);
         posts.push({ panel: options?.panel, event, payload });
+        if (event === 'gg.msg') answerPresent(options?.panel, payload as Events['gg.msg']);
       },
     },
     storage: {
@@ -74,6 +76,19 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
     const output = await handlers.get(name)!(JSON.parse(JSON.stringify(input)), { panel: { id: panel } });
     if (bytes(output) > 1024 * 1024) violations.push(`${name}: answer over 1 MiB`);
     return output as Requests[K]['output'];
+  }
+
+  /** The person closes the tab or panel, which Orca tells nobody. */
+  const close = (panel: string) => { closed.add(panel); };
+
+  /** An open tab says at once that it is there. */
+  function answerPresent(panel: string | undefined, { chunks }: Events['gg.msg']): void {
+    if (panel === undefined || closed.has(panel)) return;
+    for (const { session, part, total, gzip } of chunks) {
+      if (total !== 1 || gzip) continue;
+      const message = JSON.parse(part) as { type: string; id: number; task?: { kind: string } };
+      if (message.type === 'gg.task' && message.task?.kind === 'present') void request(panel, 'gg.answer', { session, id: message.id, answer: 'done' });
+    }
   }
 
   const eventsOf = <K extends keyof Events>(event: K, panel?: string) =>
@@ -106,5 +121,5 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
     return request(panel, 'gg.send', chunk);
   }
 
-  return { api, state, storage, settings, changeSetting, violations, calls, logs, commands, request, send, messages, eventsOf };
+  return { api, state, storage, settings, changeSetting, violations, calls, logs, commands, request, close, send, messages, eventsOf };
 }

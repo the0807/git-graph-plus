@@ -58,7 +58,6 @@ export type Requests = {
   'gg.send': { input: Chunk; output: null };
   'gg.theme': { input: { session: string; theme: Theme }; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
-  /** Null when the user cancelled. */
   /** Opens the sidebar panel's session, for the workspace in view. */
   'gg.sidebar.open': { input: { session: string; workspaceId: string | null; language: string }; output: null };
   /** Open or close a folding row, or the whole section (`id` null). */
@@ -68,6 +67,7 @@ export type Requests = {
   'gg.sidebar.run': { input: SidebarTarget & { command: string }; output: null };
   /** What a click on the row does. */
   'gg.sidebar.click': { input: SidebarTarget & { id: string }; output: null };
+  /** Null when the user cancelled. */
   'gg.answer': { input: { session: string; id: number; answer: string | null }; output: null };
 };
 
@@ -81,6 +81,8 @@ export type NotifyLevel = 'info' | 'warning' | 'error';
 /** What the worker can't do itself: only the tab can ask the user, and Orca
  *  lets only the tab copy, open links and save, right after a click. */
 export type FrameTask =
+  /** Nothing but the answer: a closed tab gives none. */
+  | { kind: 'present' }
   | { kind: 'ask'; level: NotifyLevel; message: string; detail?: string; modal: boolean; buttons: string[] }
   | { kind: 'copy'; text: string }
   | { kind: 'openExternal'; url: string }

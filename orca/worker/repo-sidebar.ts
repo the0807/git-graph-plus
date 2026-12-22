@@ -15,7 +15,10 @@ import type { TreeHost, TreeItem, TreeView } from './vscode/tree';
 
 const VIEW_PREFIX = 'gitGraphPlus.';
 
-interface View { tree: RowTree; refresh(): Promise<void> }
+interface View { tree: RowTree; /** False when it failed. */ reread(): Promise<boolean> }
+
+/** Git could not say what a row stands for now. */
+export class ListNotReadError extends Error {}
 
 export interface RepoSidebarOptions {
   root: string;
@@ -74,7 +77,7 @@ export class RepoSidebar implements TreeHost {
       view, opened: this.opened, visible: !this.collapsed.has(view),
       send: (rows, reveal) => this.options.send({ type: 'sidebar.rows', view, rows, reveal }),
     });
-    this.views.set(view, { tree, refresh: async () => { if (provider instanceof CachedTreeProvider) await provider.refresh(); } });
+    this.views.set(view, { tree, reread: async () => !(provider instanceof CachedTreeProvider) || provider.reread() });
     return tree;
   }
 
@@ -102,12 +105,14 @@ export class RepoSidebar implements TreeHost {
   }
 
   /** The item a row stands for as git has it now: a stash's number, which
-   *  its commands use, changes when another is made or dropped. */
+   *  its commands use, changes when another is made or dropped.
+   *  @throws {ListNotReadError} */
   async findItem(view: SidebarView, id: string): Promise<TreeItem | undefined> {
     const shown = this.views.get(view);
     this.git?.invalidateReads();
-    await shown?.refresh();
-    return shown?.tree.find(id);
+    if (!shown) return undefined;
+    if (!await shown.reread()) throw new ListNotReadError();
+    return shown.tree.find(id);
   }
 
   dispose(): void {

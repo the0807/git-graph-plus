@@ -23,6 +23,10 @@ export interface TabSession {
  *  seconds, or every minute while hidden, when timers are slowed. */
 export const SILENT_MS = 180_000;
 
+/** How long a tab has to say it is there before it counts as closed. One that
+ *  was only busy opens a new session when it notices. */
+export const PRESENT_MS = 2_000;
+
 /** The open graph tabs' sessions. One that goes silent is ended: its watchers
  *  and git commands would otherwise run until the worker stops. */
 export class Sessions {
@@ -53,6 +57,16 @@ export class Sessions {
   /** The tab is still there. */
   heard(id: string): void {
     this.open.get(id)?.timer.refresh();
+  }
+
+  /** End the sessions of graph tabs closed since they were last heard from:
+   *  what is sent to them would be lost. */
+  async endClosedTabs(): Promise<void> {
+    await Promise.all(this.all().filter(session => session.graph).map(async session => {
+      const timer = setTimeout(() => session.dispose(), PRESENT_MS);
+      await session.tasks.run({ kind: 'present' });
+      clearTimeout(timer);
+    }));
   }
 
   dispose(): void {

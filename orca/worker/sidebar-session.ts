@@ -4,7 +4,7 @@ import type { BranchData } from '../../src/git/types';
 import type { WorkerChannel } from './channel';
 import { FrameTasks } from './frame-tasks';
 import type { SidebarView } from './protocol';
-import { RepoSidebar, type RepoSidebarOptions } from './repo-sidebar';
+import { ListNotReadError, RepoSidebar, type RepoSidebarOptions } from './repo-sidebar';
 import type { TabSession } from './sessions';
 import { ColorThemeKind, EventEmitter } from './vscode';
 import { runInScope, type PanelScope } from './vscode/scope';
@@ -16,6 +16,9 @@ export interface SidebarSessionOptions extends Pick<RepoSidebarOptions, 'root' |
   notify: PanelScope['notify'];
   readByGraph(repo: string): boolean;
   itemGone(): string;
+  notRead(): string;
+  /** Called before a command, which may be for a graph tab. */
+  endClosedTabs(): Promise<void>;
 }
 
 /** The sidebar panel's connection to the views of the repository it shows. */
@@ -98,7 +101,7 @@ export class SidebarSession implements TabSession {
    *  something, and the panel has to be free to answer. */
   private start(view: SidebarView, id: string | null, pick: (item: TreeItem | undefined) => [string, ...unknown[]] | null): void {
     const work = this.inScope(async views => {
-      const item = id === null ? undefined : await views.findItem(view, id);
+      const [item] = await Promise.all([id === null ? undefined : views.findItem(view, id), this.options.endClosedTabs()]);
       if (id !== null && !item) {
         this.options.notify('warning', this.options.itemGone());
         return;
@@ -107,7 +110,9 @@ export class SidebarSession implements TabSession {
       const command = name === undefined ? undefined : views.commands.get(name);
       await (command as ((...args: unknown[]) => unknown) | undefined)?.(...args);
     });
-    runInBackground(work?.catch((err: unknown) => this.options.notify('error', errorMessageOf(err))), 'sidebar command');
+    runInBackground(work?.catch((err: unknown) => this.options.notify(
+      'error', err instanceof ListNotReadError ? this.options.notRead() : errorMessageOf(err),
+    )), 'sidebar command');
   }
 
   private inScope<T>(fn: (views: RepoSidebar) => T): T | undefined {
