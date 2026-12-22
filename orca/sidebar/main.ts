@@ -6,7 +6,7 @@ import { showNotice } from '../frame/overlay';
 import { applyThemeKind, isVisible, stylePage } from '../frame/page';
 import { runTask, type TaskHost } from '../frame/tasks';
 import type { PluginBridge } from '../frame/worker-session';
-import { SidebarConnection } from './connection';
+import { SidebarConnection, type WorkspaceContext } from './connection';
 import { SidebarModel } from './model.svelte';
 import Sidebar from './Sidebar.svelte';
 
@@ -16,7 +16,7 @@ interface OrcaPanel extends TaskHost {
   readonly plugin: PluginBridge;
   on(event: 'theme', handler: () => void): unknown;
   /** Also tells the workspace in view when the panel starts to listen. */
-  on(event: 'workspace.changed', handler: (change: { context: { workspaceId?: string } | null }) => void): unknown;
+  on(event: 'workspace.changed', handler: (change: { context: WorkspaceContext }) => void): unknown;
 }
 
 declare const orca: OrcaPanel;
@@ -48,7 +48,7 @@ mount(Sidebar, {
 });
 
 orca.on('theme', applyThemeKind);
-orca.on('workspace.changed', ({ context }) => connection.show(context?.workspaceId ?? null));
+orca.on('workspace.changed', ({ context }) => connection.show(context));
 document.addEventListener('visibilitychange', () => {
   if (isVisible()) connection.shown();
   else connection.hidden();

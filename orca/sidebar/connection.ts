@@ -6,6 +6,10 @@ import { text } from '../worker/strings';
 const RETRY_MS = 20_000;
 const LONGEST_RETRY_MS = 300_000;
 
+/** What Orca tells of the workspace in view. It leaves out some ids, those of
+ *  SSH workspaces among them. */
+export type WorkspaceContext = { workspaceId?: string } | null;
+
 export interface SidebarHandlers {
   deliver(message: SidebarMessage): void;
   onNotify(level: NotifyLevel, message: string): void;
@@ -20,7 +24,9 @@ export interface SidebarHandlers {
 export class SidebarConnection {
   private state: 'closed' | 'opening' | 'open' | 'lost' = 'closed';
   private session: WorkerSession | null = null;
-  private workspaceId: string | null = null;
+  /** Undefined while the worker has not said it. */
+  private workspaceId: string | null | undefined = null;
+  private shows = 0;
   private retryMs = RETRY_MS;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -31,7 +37,21 @@ export class SidebarConnection {
   }
 
   /** The workspace in view; Orca also tells when only its terminals change. */
-  show(workspaceId: string | null): void {
+  show(context: WorkspaceContext): void {
+    const turn = ++this.shows;
+    if (!context || context.workspaceId) {
+      this.showWorkspace(context?.workspaceId ?? null);
+      return;
+    }
+    // One that can't be told now is asked for again on opening.
+    void this.askWorkspace().catch(() => undefined).then(id => { if (turn === this.shows) this.showWorkspace(id); });
+  }
+
+  private askWorkspace(): Promise<string | null> {
+    return this.plugin.request('gg.sidebar.workspace', null);
+  }
+
+  private showWorkspace(workspaceId: string | null | undefined): void {
     if (this.state !== 'closed' && workspaceId === this.workspaceId) return;
     this.workspaceId = workspaceId;
     void this.open();
@@ -39,6 +59,7 @@ export class SidebarConnection {
 
   /** The user asks to try again. */
   retry(): void {
+    this.workspaceId ??= undefined;
     void this.open();
   }
 
@@ -118,8 +139,11 @@ export class SidebarConnection {
       isVisible: this.handlers.isVisible,
       onOver: () => this.over(),
     });
-    const { workspaceId, language } = this;
+    const { language } = this;
     try {
+      const workspaceId = this.workspaceId === undefined ? await this.askWorkspace() : this.workspaceId;
+      if (session !== this.session) return;
+      this.workspaceId = workspaceId;
       await this.plugin.request('gg.sidebar.open', { session: session.id, workspaceId, language }, { timeoutMs: REQUEST_TIMEOUT_MS });
     } catch (err) {
       if (session !== this.session) return;

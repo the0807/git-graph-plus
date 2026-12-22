@@ -228,6 +228,9 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     }
   };
 
+  const workspaceInView = async () => (await orca.host.call('workspace.readContext'))?.workspaceId ?? null;
+  handle('gg.sidebar.workspace', workspaceInView);
+
   /** By panel: the session being opened last. */
   const opening = new Map<string, string>();
   handle('gg.sidebar.open', async ({ session: id, workspaceId, language: next }, { panel }) => {
@@ -321,8 +324,8 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
   });
 
   orca.commands.register('open', async () => {
-    const context = await orca.host.call('workspace.readContext');
-    const workspace = context?.workspaceId ? await located(workspaces.byId(context.workspaceId)) : null;
+    const id = await workspaceInView();
+    const workspace = id === null ? null : await located(workspaces.byId(id));
     if (!workspace) throw fail('noWorkspace');
     if (!workspace.place) throw fail('notSupportedYet');
     await tabs.openWorkspace(workspace.id, workspace.place);

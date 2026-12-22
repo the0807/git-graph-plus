@@ -62,6 +62,8 @@ export type Requests = {
   /** The tab or panel came into view or left it; a new session is in view. */
   'gg.visible': { input: { session: string; visible: boolean }; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
+  /** The id of the workspace in view, which Orca doesn't always tell the panel. */
+  'gg.sidebar.workspace': { input: null; output: string | null };
   /** Opens the sidebar panel's session, for the workspace in view. */
   'gg.sidebar.open': { input: { session: string; workspaceId: string | null; language: string }; output: null };
   /** Open or close a folding row, or the whole section (`id` null). */

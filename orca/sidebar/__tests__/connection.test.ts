@@ -13,11 +13,11 @@ function setup() {
   const bridge: PluginBridge = {
     async request(name: string, input: unknown) {
       requests.push([name, input as Record<string, unknown>]);
-      const { session } = input as { session: string };
+      const { session } = (input ?? {}) as { session?: string };
       if (name === 'gg.sidebar.open') {
         await state.holdOpen;
         if (state.fail[name]) throw state.fail[name];
-        state.session = session;
+        state.session = session!;
         state.seq = state.posted = 0;
         return null as never;
       }
@@ -47,7 +47,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe('SidebarConnection', () => {
   it('opens again once a server is chosen, and hands over why it could not be', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     const problem = { message: 'no', detail: '' };
     t.state.answer['gg.sidebar.server'] = problem;
@@ -64,10 +64,10 @@ describe('SidebarConnection', () => {
 
   it('asks again when another workspace comes into view, not when only its terminals change', async () => {
     const t = setup();
-    t.connection.show('w1');
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
-    t.connection.show('w2');
+    t.connection.show({ workspaceId: 'w2' });
     await t.settle();
     t.connection.show(null);
     await t.settle();
@@ -76,7 +76,7 @@ describe('SidebarConnection', () => {
 
   it('delivers the messages of its session, and its notices', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     t.message({ type: 'sidebar.rows', view: 'tags', rows: [] });
     await t.settle();
@@ -88,7 +88,7 @@ describe('SidebarConnection', () => {
 
   it('opens again after a lost message, and when the worker does not know it', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     t.state.seq++;
     t.message({ type: 'sidebar.rows', view: 'tags', rows: [] });
@@ -101,7 +101,7 @@ describe('SidebarConnection', () => {
 
   it('says a command was not run, and does not send it again', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     t.state.fail['gg.sidebar.run'] = failure('conflict');
     t.connection.run('gitGraphPlus.fetch', 'branches', null);
@@ -115,7 +115,7 @@ describe('SidebarConnection', () => {
 
   it('says a command may have run when its answer is lost', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     t.state.fail['gg.sidebar.run'] = failure('timeout');
     t.connection.run('gitGraphPlus.fetch', 'branches', null);
@@ -127,7 +127,7 @@ describe('SidebarConnection', () => {
     const t = setup();
     let open = () => {};
     t.state.holdOpen = new Promise(resolve => { open = resolve; });
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     t.connection.click('tags', 'tag:v1');
     await t.settle();
     expect(t.notify.mock.calls).toEqual([['error', text('actionNotRun', 'en')]]);
@@ -139,7 +139,7 @@ describe('SidebarConnection', () => {
   it('tells why it failed to open, tries again by itself, and at once when asked', async () => {
     const t = setup();
     t.state.fail['gg.sidebar.open'] = failure('action_failed', 'no worker');
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     expect(t.failed.mock.calls).toEqual([[`${text('connectionFailed', 'en')} no worker`]]);
     await vi.advanceTimersByTimeAsync(20_000);
@@ -159,11 +159,11 @@ describe('SidebarConnection', () => {
     let open = () => {};
     t.state.holdOpen = new Promise(resolve => { open = resolve; });
     t.state.fail['gg.sidebar.open'] = failure('conflict');
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     t.state.holdOpen = null;
     await t.settle();
     t.state.fail = {};
-    t.connection.show('w2');
+    t.connection.show({ workspaceId: 'w2' });
     await t.settle();
     t.state.fail['gg.sidebar.open'] = failure('conflict');
     open();
@@ -173,7 +173,7 @@ describe('SidebarConnection', () => {
 
   it('tells the worker whether it is in view', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     const told = () => t.requests.filter(([name]) => name === 'gg.visible').map(([, input]) => input.visible);
     expect(told()).toEqual([]);
@@ -186,9 +186,52 @@ describe('SidebarConnection', () => {
     expect(told()).toEqual([false, true]);
   });
 
+  it('asks the worker for the workspace that Orca does not name', async () => {
+    const t = setup();
+    t.state.answer['gg.sidebar.workspace'] = 'far1';
+    t.connection.show({});
+    await t.settle();
+    // Its terminals changed.
+    t.connection.show({});
+    await t.settle();
+    expect(t.opens()).toEqual(['far1']);
+    t.state.answer['gg.sidebar.workspace'] = 'far2';
+    t.connection.show({});
+    await t.settle();
+    expect(t.opens()).toEqual(['far1', 'far2']);
+    // The answer comes after the person moved on.
+    t.connection.show({});
+    t.connection.show({ workspaceId: 'w1' });
+    await t.settle();
+    expect(t.opens()).toEqual(['far1', 'far2', 'w1']);
+  });
+
+  it('asks on a retry which workspace is in view when it knew of none', async () => {
+    const t = setup();
+    t.connection.show(null);
+    await t.settle();
+    t.state.answer['gg.sidebar.workspace'] = 'far1';
+    t.connection.retry();
+    await t.settle();
+    expect(t.opens()).toEqual([null, 'far1']);
+  });
+
+  it('asks for it again on a retry', async () => {
+    const t = setup();
+    t.state.fail['gg.sidebar.workspace'] = failure('unavailable');
+    t.connection.show({});
+    await t.settle();
+    expect(t.failed).toHaveBeenCalled();
+    t.state.fail = {};
+    t.state.answer['gg.sidebar.workspace'] = 'far1';
+    t.connection.retry();
+    await t.settle();
+    expect(t.opens()).toEqual(['far1']);
+  });
+
   it('waits until it is shown when its session ends out of view', async () => {
     const t = setup();
-    t.connection.show('w1');
+    t.connection.show({ workspaceId: 'w1' });
     await t.settle();
     t.state.visible = false;
     t.state.session = 'gone';

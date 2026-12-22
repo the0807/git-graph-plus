@@ -248,6 +248,13 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await orca.open();
   });
 
+  it('is named to the panel by what Orca tells the worker', async () => {
+    const orca = await start();
+    expect(await orca.request('side', 'gg.sidebar.workspace', null)).toBe('w1');
+    orca.state.focused = undefined;
+    expect(await orca.request('side', 'gg.sidebar.workspace', null)).toBeNull();
+  });
+
   it('says so when it can not be told where a workspace is', async () => {
     const orca = await start({ listed: false });
     await orca.openSidebar();
