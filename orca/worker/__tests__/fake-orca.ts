@@ -20,10 +20,12 @@ function countObjects(value: unknown): number {
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value ?? null));
 
 /** An Orca that notes every message over its documented limits. */
-export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string, JsonValue> = {}) {
+export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string, JsonValue> = {}, initialSettings: Record<string, JsonValue> = {}) {
   const handlers = new Map<string, (input: unknown, context: PanelRequestContext) => unknown>();
   const commands = new Map<string, () => unknown>();
   const storage = new Map(Object.entries(stored));
+  const settings = new Map(Object.entries(initialSettings));
+  const settingListeners: Array<(change: { key: string }) => unknown> = [];
   const violations: string[] = [];
   const calls: Array<[string, unknown]> = [];
   const logs: string[] = [];
@@ -59,6 +61,11 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
       delete: async key => { storage.delete(key); },
       keys: async () => [...storage.keys()],
     },
+    settings: {
+      get: async () => Object.fromEntries(settings),
+      set: async (key, value) => { settings.set(key, value); },
+      onDidChange: listener => { settingListeners.push(listener); },
+    },
     log: message => { logs.push(message); },
   };
 
@@ -84,6 +91,12 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
     return out;
   }
 
+  /** The person changes a setting in Orca. Resolves when it has been read. */
+  async function changeSetting(key: string, value: JsonValue): Promise<void> {
+    settings.set(key, value);
+    await Promise.all(settingListeners.map(listener => listener({ key })));
+  }
+
   const seqs = new Map<string, number>();
   /** Send a webview message as the tab does. */
   function send(panel: string, session: string, message: unknown): Promise<null> {
@@ -93,5 +106,5 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
     return request(panel, 'gg.send', chunk);
   }
 
-  return { api, state, storage, violations, calls, logs, commands, request, send, messages, eventsOf };
+  return { api, state, storage, settings, changeSetting, violations, calls, logs, commands, request, send, messages, eventsOf };
 }

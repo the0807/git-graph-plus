@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import nls from '../../package.nls.json';
 import pkg from '../../package.json';
 import { createManifest } from '../manifest.mjs';
 
 describe('createManifest', () => {
-  const manifest = createManifest(pkg);
+  const manifest = createManifest(pkg, nls);
 
   it('takes version, license and repository from package.json', () => {
-    expect(createManifest({ ...pkg, version: '9.8.7', license: 'MIT' })).toMatchObject({
+    expect(createManifest({ ...pkg, version: '9.8.7', license: 'MIT' }, nls)).toMatchObject({
       version: '9.8.7', license: 'MIT', repository: 'https://github.com/the0807/git-graph-plus',
     });
   });
@@ -15,8 +16,9 @@ describe('createManifest', () => {
     expect(manifest).toMatchObject({
       manifestVersion: 2, id: 'git-graph-plus', name: 'Git Graph Plus', engines: { orca: '>=1.4.300' },
       execution: 'trusted-worker', pluginApi: 1, main: 'worker.mjs', icon: 'icon.png',
-      capabilities: [{ kind: 'workspace:read' }, { kind: 'workspace:write' }, { kind: 'storage:own' }],
+      capabilities: [{ kind: 'workspace:read' }, { kind: 'workspace:write' }, { kind: 'storage:own' }, { kind: 'settings:own' }],
     });
+    expect(manifest.contributes.settings).toHaveLength(63);
     expect(manifest.contributes.commands).toEqual([{ id: 'open', title: 'Git Graph+: Open', when: 'workspace' }]);
     expect(manifest.contributes.statusBarItems).toEqual([{ id: 'open', icon: 'branch', tooltip: 'Git Graph+', command: 'open' }]);
     expect(manifest.contributes.customEditors).toEqual([{

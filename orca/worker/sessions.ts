@@ -14,7 +14,11 @@ export class Sessions {
   }
 
   ofTab(tab: string): GraphSession | undefined {
-    return [...this.open.values()].find(({ session }) => session.tab === tab)?.session;
+    return this.all().find(session => session.tab === tab);
+  }
+
+  all(): GraphSession[] {
+    return [...this.open.values()].map(({ session }) => session);
   }
 
   add(session: GraphSession): void {
@@ -33,6 +37,6 @@ export class Sessions {
   }
 
   dispose(): void {
-    for (const { session } of [...this.open.values()]) session.dispose();
+    for (const session of this.all()) session.dispose();
   }
 }

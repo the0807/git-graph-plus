@@ -61,9 +61,9 @@ async function copyCodicons() {
 }
 
 async function copyFiles() {
-  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+  const [pkg, nls] = await Promise.all(['package.json', 'package.nls.json'].map(async name => JSON.parse(await readFile(join(ROOT, name), 'utf8'))));
   await Promise.all([
-    writeFile(join(OUT, 'orca-plugin.json'), `${JSON.stringify(createManifest(pkg), null, 2)}\n`),
+    writeFile(join(OUT, 'orca-plugin.json'), `${JSON.stringify(createManifest(pkg, nls), null, 2)}\n`),
     cp(join(ORCA, 'frame', 'index.html'), join(OUT, 'frame', 'index.html')),
     copyCodicons(),
     cp(join(ROOT, 'l10n'), join(OUT, 'l10n'), { recursive: true }),

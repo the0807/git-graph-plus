@@ -12,6 +12,8 @@ const en = {
   actionInterrupted: 'The connection was lost before the result arrived. Check the graph before trying again.',
   actionNotRun: 'The connection was lost, so the action was not run. Try again.',
   viewFileIsLink: 'This repository has a symbolic link where Git Graph+ keeps its view file, so the graph cannot be opened.',
+  settingsLocation: 'The settings are in Orca\'s Settings, under Plugins > Git Graph Plus.',
+  invalidSetting: 'The "{0}" setting is not JSON of the expected form, so its default is used.',
 };
 
 export type StringKey = keyof typeof en;
@@ -29,6 +31,8 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     actionInterrupted: '결과를 받기 전에 연결이 끊겼습니다. 다시 시도하기 전에 그래프를 확인하세요.',
     actionNotRun: '연결이 끊겨 작업을 실행하지 않았습니다. 다시 시도하세요.',
     viewFileIsLink: 'Git Graph+가 뷰 파일을 두는 위치에 심볼릭 링크가 있어 그래프를 열 수 없습니다.',
+    settingsLocation: '설정은 Orca 설정의 플러그인 > Git Graph Plus에 있습니다.',
+    invalidSetting: '"{0}" 설정이 올바른 형식의 JSON이 아니어서 기본값을 사용합니다.',
   },
   zh: {
     notSupportedYet: '此功能在 Orca 中尚不可用。',
@@ -41,11 +45,14 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     actionInterrupted: '在收到结果之前连接已断开。重试前请先查看提交图。',
     actionNotRun: '连接已断开，操作未执行。请重试。',
     viewFileIsLink: 'Git Graph+ 存放视图文件的位置是一个符号链接，无法打开提交图。',
+    settingsLocation: '设置位于 Orca 设置的“插件 > Git Graph Plus”中。',
+    invalidSetting: '“{0}”设置不是符合要求格式的 JSON，因此使用默认值。',
   },
 };
 
-/** The plugin string `key` for a locale such as `ko`, `ko-KR` or `zh-cn`. */
-export function text(key: StringKey, language: string): string {
+/** The plugin string `key` for a locale such as `ko`, `ko-KR` or `zh-cn`,
+ *  with `arg` for its `{0}`. */
+export function text(key: StringKey, language: string, arg = ''): string {
   const lang = language.toLowerCase().split(/[-_]/)[0];
-  return (lang === 'ko' || lang === 'zh' ? STRINGS[lang] : STRINGS.en)[key];
+  return (lang === 'ko' || lang === 'zh' ? STRINGS[lang] : STRINGS.en)[key].replace('{0}', () => arg);
 }

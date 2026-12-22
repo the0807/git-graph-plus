@@ -23,8 +23,8 @@ afterEach(async () => {
   await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
 });
 
-async function start(hostId: string | null = 'local', stored = {}) {
-  const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], stored);
+async function start(hostId: string | null = 'local', stored = {}, settings = {}) {
+  const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], stored, settings);
   await activate(orca.api);
   const open = (session: string, panel = 'p1', resume?: OpenRequest['resume']) => orca.request(panel, 'gg.open', { session, repo, language: 'ko', resume });
   const ofType = (session: string, type: string) => orca.messages(session).filter(m => m.type === type);
@@ -176,6 +176,26 @@ describe('the graph tab', () => {
     await orca.open('s1');
     await orca.send('p1', 's1', { type: 'showNotification', payload: { message: 'hello' } });
     await waitFor(() => expect(orca.eventsOf('gg.notify', 'p1')).toEqual([{ session: 's1', level: 'info', message: 'hello' }]));
+  });
+
+  it('applies a changed setting in every tab, and names one it cannot read', async () => {
+    const orca = await start('local', {}, { graphColors: '[' });
+    await orca.open('s1', 'p1');
+    await orca.open('s2', 'p2');
+    await orca.changeSetting('graphStyle', 'angular');
+    await orca.changeSetting('branchColors', '{}');
+    for (const [session, tab] of [['s1', 'p1'], ['s2', 'p2']]) {
+      expect(orca.ofType(session, 'setGraphStyle').at(-1)?.payload).toEqual({ style: 'angular' });
+      expect(orca.eventsOf('gg.notify', tab).map(n => n.message)).toEqual(
+        ['Graph Colors', 'Branch Colors'].map(title => text('invalidSetting', 'ko', title)));
+    }
+  });
+
+  it('says where the settings are', async () => {
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'openExtensionSettings' });
+    expect(orca.eventsOf('gg.notify', 'p1').map(n => n.message)).toEqual([text('settingsLocation', 'ko')]);
   });
 
   it('opens Orca\'s source control', async () => {

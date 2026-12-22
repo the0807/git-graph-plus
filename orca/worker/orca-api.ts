@@ -11,6 +11,13 @@ export interface StorageApi {
   keys(): Promise<string[]>;
 }
 
+export interface SettingsApi {
+  /** Every declared setting, with its default while the person has not set it. */
+  get(): Promise<Record<string, JsonValue>>;
+  set(key: string, value: JsonValue): Promise<void>;
+  onDidChange(listener: (change: { key: string }) => unknown): unknown;
+}
+
 export interface OrcaWorkspace {
   id: string;
   path: string;
@@ -44,5 +51,6 @@ export interface OrcaWorkerApi {
     post(event: string, payload: unknown, options?: { panel?: string }): void;
   };
   readonly storage: StorageApi;
+  readonly settings: SettingsApi;
   log(message: string): void;
 }

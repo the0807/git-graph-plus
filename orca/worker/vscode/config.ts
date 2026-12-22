@@ -25,11 +25,29 @@ const defaults = new Map<string, unknown>(
     .map(([key, schema]): [string, unknown] => [key, schema.default]),
 );
 
-/** Values set while the worker runs. Orca's settings are not connected yet. */
-const values = new Map<string, unknown>();
+/** The values set in Orca (../settings.ts), by full name. */
+let values: ReadonlyMap<string, unknown> = new Map();
+let write: (name: string, value: unknown) => Promise<void> = async () => {};
+
+/** Where `update` saves a value. */
+export function setSettingWriter(writer: typeof write): void {
+  write = writer;
+}
 
 const changed = new EventEmitter<ConfigurationChangeEvent>();
 export const onDidChangeConfiguration = changed.event;
+
+const valueOf = (name: string): unknown => values.get(name) ?? defaults.get(name);
+
+/** Take over the values set in Orca, and tell of the ones that changed. */
+export function replaceSettings(next: ReadonlyMap<string, unknown>): void {
+  const names = new Set([...values.keys(), ...next.keys()]);
+  const before = new Map([...names].map(name => [name, JSON.stringify(valueOf(name))]));
+  values = next;
+  const changes = [...names].filter(name => JSON.stringify(valueOf(name)) !== before.get(name));
+  if (!changes.length) return;
+  changed.fire({ affectsConfiguration: section => changes.some(name => name === section || name.startsWith(`${section}.`)) });
+}
 
 /** The extension's own settings with their package.json defaults; VS Code's
  *  (`workbench`, `editor`, ...) don't exist here and read as not set. */
@@ -37,7 +55,7 @@ export function getConfiguration(section?: string, _scope?: ConfigurationScope |
   const full = (key: string) => (section ? `${section}.${key}` : key);
   return {
     get<T>(key: string, defaultValue?: T) {
-      const value = values.get(full(key)) ?? defaults.get(full(key));
+      const value = valueOf(full(key));
       return (value === undefined ? defaultValue : value) as T;
     },
     inspect<T>(key: string) {
@@ -46,9 +64,10 @@ export function getConfiguration(section?: string, _scope?: ConfigurationScope |
     },
     async update(key, value) {
       const name = full(key);
-      if (value === undefined) values.delete(name);
-      else values.set(name, value);
-      changed.fire({ affectsConfiguration: s => name === s || name.startsWith(`${s}.`) });
+      // Orca can't unset a setting.
+      const next = value === undefined ? defaults.get(name) : value;
+      await write(name, next);
+      replaceSettings(new Map(values).set(name, next));
     },
   };
 }

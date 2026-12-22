@@ -5,6 +5,7 @@
 
 import { writeFile } from 'fs/promises';
 import { basename } from 'path';
+import { text } from '../strings';
 import { getConfiguration, onDidChangeConfiguration } from './config';
 import { getHost, notSupported } from './host';
 import { currentScope } from './scope';
@@ -41,6 +42,11 @@ export function setLanguage(language: string): void {
 export const commands = {
   async executeCommand(command: string, ..._args: unknown[]): Promise<unknown> {
     if (command === 'workbench.view.scm') return getHost().openSourceControl();
+    if (command === 'workbench.action.openSettings') {
+      // Orca has no command that opens its settings.
+      currentScope()?.notify('info', text('settingsLocation', getHost().language));
+      return undefined;
+    }
     throw notSupported();
   },
 };

@@ -1,0 +1,63 @@
+/** The most settings Orca takes from one plugin. */
+const MAX_SETTINGS = 64;
+
+const PREFIX = 'gitGraphPlus.';
+
+/** Replaced by `avatars`, and kept in VS Code only for those who still set it. */
+const LEFT_OUT = new Set(['showAvatars']);
+
+/** Descriptions that explain VS Code's own ways. */
+const DESCRIPTIONS = {
+  locale: 'UI language (auto = follow Orca\'s language).',
+  diffEncoding: 'Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. euc-kr for legacy Korean sources). Valid UTF-8 is always shown as UTF-8, and auto expects nothing else.',
+  graphColors: 'Custom color palette for graph rails, replacing Graph Color Scheme: a JSON list of hex colors, e.g. ["#e6194b", "#3cb44b", "#4363d8"]. When there are more branches than colors, the palette cycles. Branch Colors rules take precedence over it. Empty uses the scheme.',
+  branchColors: 'Assign fixed colors to branches by name pattern in the graph: a JSON list of rules, e.g. [{ "pattern": "^main$", "color": "#e6194b" }]. Patterns are regular expressions and match anywhere in the name unless anchored; the first matching rule wins.',
+  commitMessageLinks: 'Turn matching text in commit messages into clickable links: a JSON list of rules, e.g. [{ "pattern": "([A-Z]+-\\\\d+)", "url": "https://my.tracker/browse/$1" }]. $1, $2, ... stand for the pattern\'s capture groups. Rules are applied in order, before built-in auto-detection. Only http and https URLs are opened.',
+  dateLocale: 'Locale used to format dates, as a BCP 47 tag such as en-CA, en-GB or ko-KR. Leave empty to use the default. Invalid tags fall back to the default.',
+  renderMarkdownInGraph: 'Render inline Markdown (code, bold, italic, strikethrough and links) in commit subjects in the graph. The Commit Details panel renders the full message as Markdown regardless of this setting.',
+  repoLinkHosts: 'Tell auto-detected links which forge a self-hosted host runs: a JSON map from the remote\'s host name to github or gitlab, e.g. { "lab.company.com": "gitlab" }. Used when Auto Detect Repo Links is on.',
+};
+
+const words = name => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, first => first.toUpperCase());
+
+/** As VS Code's settings page names it: `defaults.push.force` is `Defaults › Push: Force`. */
+function settingTitle(key) {
+  const parts = key.split('.').map(words);
+  const label = parts.pop();
+  return parts.length ? `${parts.join(' › ')}: ${label}` : label;
+}
+
+/** VS Code's Markdown as plain text; `#gitGraphPlus.x#` is a link to a setting. */
+const plain = markdown => markdown
+  .replace(/`#gitGraphPlus\.([\w.]+)#`/g, (_, key) => settingTitle(key))
+  .replace(/\*\*|`/g, '');
+
+/**
+ * The extension's settings as `contributes.settings`. Orca doesn't translate
+ * them, so they are in English.
+ * @param {{ contributes: { configuration: Array<{ properties: Record<string, any> }> } }} pkg
+ * @param {Record<string, string>} nls package.nls.json
+ * @returns {Array<{ key: string; title: string; description: string; type: string; default: string | number | boolean; enum?: string[]; minimum?: number; maximum?: number; multiline?: true }>}
+ */
+export function createSettings(pkg, nls) {
+  const settings = pkg.contributes.configuration.flatMap(group => (
+    Object.entries(group.properties).sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
+  )).map(([name, schema]) => {
+    const key = name.slice(PREFIX.length);
+    const isJson = schema.type === 'array' || schema.type === 'object';
+    const text = (/** @type {string} */ id) => plain(nls[id.slice(1, -1)]);
+    const choices = (schema.markdownEnumDescriptions ?? schema.enumDescriptions ?? []).map((id, i) => `${schema.enum[i]}: ${text(id)}`);
+    return {
+      key,
+      title: settingTitle(key),
+      description: [DESCRIPTIONS[key] ?? text(schema.markdownDescription ?? schema.description), ...choices].map(part => part.replace(/[^.]$/, '$&.')).join(' '),
+      // Orca has no list or map: worker/settings.ts reads them from JSON text.
+      ...(isJson ? { type: 'string', default: '', multiline: true } : { type: schema.type, default: schema.default }),
+      ...(schema.enum && { enum: schema.enum }),
+      ...(schema.minimum !== undefined && { minimum: schema.minimum }),
+      ...(schema.maximum !== undefined && { maximum: schema.maximum }),
+    };
+  }).filter(({ key }) => !LEFT_OUT.has(key));
+  if (settings.length > MAX_SETTINGS) throw new Error(`${settings.length} settings, but Orca takes at most ${MAX_SETTINGS}`);
+  return settings;
+}
