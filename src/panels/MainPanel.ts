@@ -1029,6 +1029,8 @@ export class MainPanel {
       }
       workspacePaths.add(this.repoPath);
       const discovered = await RepoDiscoveryService.discoverRepos([...workspacePaths]);
+      // Closed meanwhile: a swap would start a watcher nothing disposes of.
+      if (this.disposed) return;
       // One path format for the list and the active repo, or the membership
       // check below and the webview's dropdown lookup fall back to repos[0].
       let repos = discovered.map(r => ({ ...r, path: canonicalFsPath(r.path) }));

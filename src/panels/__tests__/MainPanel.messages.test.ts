@@ -378,6 +378,21 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect((list.payload!.repos as Array<{ path: string }>).map(r => r.path)).toEqual(['/repo', '/deep/repo-b']);
   });
 
+  it('starts no watcher when it was closed while the workspace was being scanned', async () => {
+    await new Promise(r => setTimeout(r, 0));
+    let finishScan!: (repos: RepoInfo[]) => void;
+    vi.mocked(RepoDiscoveryService.discoverRepos).mockReturnValueOnce(new Promise(r => { finishScan = r; }));
+    const scan = dispatch({ type: 'getRepoList', payload: { rescan: true } });
+    await vi.waitFor(() => expect(finishScan).toBeDefined());
+
+    (MainPanel.currentPanel as unknown as { dispose(): void }).dispose();
+    H.watcherOnChange = null;
+    finishScan([{ path: '/repo-b', name: 'repo-b', type: 'root' }]);
+    await scan;
+
+    expect(H.watcherOnChange).toBeNull();
+  });
+
   it('notifies repo-bound tabs when switching repositories', async () => {
     H.repos = [
       { path: '/repo', name: 'repo', type: 'root' },

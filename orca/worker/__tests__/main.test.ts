@@ -191,6 +191,12 @@ describe('the graph tab', () => {
     }
   });
 
+  it('names the entry of a setting it cannot use', async () => {
+    const orca = await start('local', {}, { graphColors: '["#fff", "red"]' });
+    await orca.open('s1');
+    expect(orca.eventsOf('gg.notify', 'p1').map(n => n.message)).toEqual([text('invalidSettingEntry', 'ko', 'Graph Colors', '"red"')]);
+  });
+
   it('follows the theme of each tab', async () => {
     const orca = await start();
     const kinds = (session: string) => orca.ofType(session, 'setFileIconTheme').map(m => m.payload?.kind);

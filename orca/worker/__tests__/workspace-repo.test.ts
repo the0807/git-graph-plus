@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'fs';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -32,9 +32,28 @@ describe('findRepo', () => {
     const repo = repoAt('later');
     expect(samePath((await findRepo(root))!, repo)).toBe(true);
   });
+
+  it('leaves out a repository that was renamed or deleted since', async () => {
+    const first = repoAt('a');
+    const second = repoAt('b');
+    expect(samePath((await findRepo(root))!, first)).toBe(true);
+    const renamed = join(root, 'c');
+    renameSync(first, renamed);
+    expect(samePath((await findRepo(root))!, second)).toBe(true);
+    rmSync(second, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    expect(samePath((await findRepo(root))!, renamed)).toBe(true);
+  });
 });
 
 describe('mayOpen', () => {
+  it('allows a repository made after it was refused', async () => {
+    const folder = join(root, 'all');
+    repoAt('all', 'a');
+    expect(await mayOpen(folder, join(folder, 'b'))).toBe(false);
+    const later = repoAt('all', 'b');
+    expect(await mayOpen(folder, later)).toBe(true);
+  });
+
   it('allows the repositories the folder leads to, and no other', async () => {
     const repo = repoAt('all', 'a');
     commit(repo, 'one');

@@ -47,11 +47,24 @@ describe('connectSettings', () => {
     expect(config().get(key)).toEqual(key === 'repoLinkHosts' ? {} : []);
     expect(link.invalid.has(key as never)).toBe(true);
     await orca.changeSetting('timeout', 30);
-    expect(onInvalid.mock.calls).toEqual([[key]]);
+    expect(onInvalid.mock.calls).toEqual([[key, null]]);
     await orca.changeSetting(key, '');
     expect([...link.invalid]).toEqual([]);
     await orca.changeSetting(key, value);
     expect(onInvalid).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['graphColors', '["#ff0000", "red"]', '"red"'],
+    ['branchColors', '[{ "patern": "^main$", "color": "#fff" }]', '{"patern":"^main$","color":"#fff"}'],
+    ['branchColors', '[{ "pattern": "(", "color": "#fff" }]', '{"pattern":"(","color":"#fff"}'],
+    ['commitMessageLinks', '[{ "pattern": "a" }]', '{"pattern":"a"}'],
+    ['repoLinkHosts', '{ "a.com": "gitlab", "b.com": "gitea" }', '"b.com": "gitea"'],
+  ])('uses the rest of %s in %s, and names the entry it cannot use', async (key, value, entry) => {
+    const { onInvalid, link } = await connect({ [key]: value });
+    expect(config().get(key)).toEqual(JSON.parse(value));
+    expect(onInvalid.mock.calls).toEqual([[key, entry]]);
+    expect([...link.invalid]).toEqual([[key, entry]]);
   });
 
   it('tells of the settings that changed, and only those', async () => {

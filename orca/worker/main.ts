@@ -12,7 +12,7 @@ import type { OrcaWorkerApi, OrcaWorkspace, PanelRequestContext } from './orca-a
 import type { Events, Requests } from './protocol';
 import { GraphSession } from './session';
 import { Sessions } from './sessions';
-import { connectSettings, JSON_SETTINGS, type JsonSetting } from './settings';
+import { connectSettings, JSON_SETTINGS, type JsonSetting, type SettingProblem } from './settings';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
 import { ensureViewFile, LinkedViewFileError } from './view-file';
@@ -74,11 +74,13 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   initL10n(ROOT);
   MainPanel.setGlobalState(memento);
   MainPanel.setAvatarCacheDir(join(userCacheDir(process.platform, process.env, homedir()), 'avatars'));
-  const notifyInvalid = (key: JsonSetting, session: GraphSession) => post('gg.notify', {
-    session: session.id, level: 'warning', message: text('invalidSetting', host.language, JSON_SETTINGS[key].title),
+  const notifyInvalid = (key: JsonSetting, problem: SettingProblem, session: GraphSession) => post('gg.notify', {
+    session: session.id, level: 'warning', message: problem === null
+      ? text('invalidSetting', host.language, JSON_SETTINGS[key].title)
+      : text('invalidSettingEntry', host.language, JSON_SETTINGS[key].title, problem),
   }, session.tab);
-  const settings = await connectSettings(orca.settings, key => {
-    for (const session of sessions.all()) notifyInvalid(key, session);
+  const settings = await connectSettings(orca.settings, (key, problem) => {
+    for (const session of sessions.all()) notifyInvalid(key, problem, session);
   });
 
   const fail = (key: StringKey) => new Error(text(key, host.language));
@@ -124,7 +126,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       runInBackground(graph.postRefresh(), 'refresh after a reconnect');
     });
     if (!resume) {
-      for (const key of settings.invalid) notifyInvalid(key, session);
+      for (const [key, problem] of settings.invalid) notifyInvalid(key, problem, session);
     }
     return null;
   });
