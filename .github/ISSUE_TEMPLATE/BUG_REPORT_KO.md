@@ -32,13 +32,15 @@ assignees: []
 
 문제를 이해하는 데 도움이 되는 스크린샷이나 로그를 첨부해주세요.
 
-> 확장의 경고 로그는 출력 패널(보기 > 출력)의 "Git Graph+" 채널에서 확인할 수 있습니다.
+> - VS Code: 출력 패널(보기 > 출력)의 "Git Graph+" 채널에서 확인할 수 있습니다.
+> - Orca: 터미널에서 `orca plugin logs the0807.git-graph-plus`를 실행하면 볼 수 있습니다.
 
 ## 6. 실행 환경
 
 - **OS**: (예: macOS 15.3, Windows 11, Ubuntu 24.04)
-- **VS Code 버전**: (예: 1.96.0)
+- **앱과 버전**: (예: VS Code 1.96.0, Cursor 2.0, VSCodium 1.96.0, Orca 1.4.318)
 - **Git Graph+ 버전**: (예: 0.1.0)
+- **레포지토리 위치**: (이 컴퓨터, SSH, WSL, dev container)
 - **Git 버전**: (예: 2.43.0)
 - **Node.js 버전** (선택): (예: 20.11.0)
 

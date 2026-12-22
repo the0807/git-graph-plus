@@ -21,6 +21,10 @@
 
 -
 
+### Orca 플러그인 (`orca/`)
+
+-
+
 ### 기타 (빌드, 설정, 문서 등)
 
 -
@@ -45,6 +49,7 @@
 - [ ] `npm test` 통과
 - [ ] `npm run lint`, `npm run typecheck` 통과
 - [ ] VS Code에서 Extension Host로 직접 실행 확인
+- [ ] `npm run typecheck:orca` 통과, Orca에서 직접 실행 확인 (Orca 플러그인에 영향이 있는 경우)
 - [ ] 다크/라이트 테마 모두 확인 (UI 변경 시)
 
 ## 6. 스크린샷 (선택)

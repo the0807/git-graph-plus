@@ -16,6 +16,11 @@ Provide a clear description of the feature you would like to see.
 
 ## 3. Affected Area
 
+Where would you use it?
+
+- [ ] VS Code (or an editor based on it)
+- [ ] Orca
+
 Check all that apply.
 
 - [ ] Commit graph (Graph View)

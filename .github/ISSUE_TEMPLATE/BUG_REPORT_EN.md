@@ -32,13 +32,15 @@ Describe what actually happened.
 
 Attach any screenshots or log output that may help diagnose the issue.
 
-> The extension logs warnings to the "Git Graph+" channel of the Output panel (View > Output).
+> - VS Code: the "Git Graph+" channel of the Output panel (View > Output).
+> - Orca: run `orca plugin logs the0807.git-graph-plus` in a terminal.
 
 ## 6. Environment
 
 - **OS**: (e.g., macOS 15.3, Windows 11, Ubuntu 24.04)
-- **VS Code version**: (e.g., 1.96.0)
+- **App and version**: (e.g., VS Code 1.96.0, Cursor 2.0, VSCodium 1.96.0, Orca 1.4.318)
 - **Git Graph+ version**: (e.g., 0.1.0)
+- **Where the repository is**: (this computer, SSH, WSL, dev container)
 - **Git version**: (e.g., 2.43.0)
 - **Node.js version** (optional): (e.g., 20.11.0)
 

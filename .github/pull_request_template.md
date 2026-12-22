@@ -21,6 +21,10 @@ Provide a brief description of the changes introduced in this PR.
 
 -
 
+### Orca plugin (`orca/`)
+
+-
+
 ### Other (build, config, docs, etc.)
 
 -
@@ -45,6 +49,7 @@ Describe how you verified the changes.
 - [ ] `npm test` passed
 - [ ] `npm run lint` and `npm run typecheck` passed
 - [ ] Manually tested via VS Code Extension Host
+- [ ] `npm run typecheck:orca` passed, and manually tested in Orca (if the change affects the Orca plugin)
 - [ ] Verified in both dark and light themes (if UI was changed)
 
 ## 6. Screenshots (optional)
