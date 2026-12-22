@@ -399,7 +399,7 @@ describe('FileDiffView gutter line-selection', () => {
 
     // Right-click an empty placeholder row inside an SBS hunk → bubbles to the
     // wrapper and offers Reverse Hunk.
-    const emptyRow = container.querySelector('.diff-sbs .diff-empty-line')!;
+    const emptyRow = container.querySelector('.diff-sbs .diff-filler')!;
     const ev = rightClick(emptyRow);
     expect(onReverse).toHaveBeenCalledTimes(1);
     expect(ev.defaultPrevented).toBe(true);
@@ -635,6 +635,14 @@ describe('FileDiffView diff mode', () => {
     expect(btns[1].classList.contains('active')).toBe(true);
     expect(container.querySelector('.diff-sbs')).not.toBeNull();
     expect([...btns].map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+  });
+
+  it('starts the hatching of missing lines after the line numbers, as VS Code does', async () => {
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'h1' });
+    await fireEvent.click(container.querySelectorAll('.diff-mode-toggle button')[1]);
+    const filler = container.querySelector('.sbs-left .diff-filler')!;
+    expect([...filler.children].map(c => c.className.split(' ')[0])).toEqual(['sbs-gutter', 'diff-hatching']);
+    expect(filler.textContent!.trim()).toBe('');
   });
 
   // Both panes share .diff-panel's vertical scroller; only horizontal scroll

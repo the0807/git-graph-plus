@@ -369,6 +369,15 @@
 </script>
 
 <!-- Two lines can differ only in this, and would look the same without it. -->
+<!-- Stands in for the other side's lines. Its gutter is an empty one, which
+     covers the hatching scrolled under it as a line's gutter covers code. -->
+{#snippet fillerRows(rows: number)}
+  <div class="diff-filler" style="height: calc({rows} * var(--diff-line-height));">
+    <span class="sbs-gutter"><span class="line-num"></span><span class="line-prefix"></span></span>
+    <span class="diff-hatching"></span>
+  </div>
+{/snippet}
+
 {#snippet noNewlineMark()}<span class="no-newline">{t('details.noNewline')}</span>{/snippet}
 
 <div class="diff-wrapper" class:stacked style:tab-size={uiStore.tabSize}>
@@ -494,7 +503,7 @@
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
-                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height));"></div>
+                    {@render fillerRows(seg.rows)}
                   {/if}
                 {/each}
               </div>
@@ -528,7 +537,7 @@
                     </div>
                   {:else}
                     <!-- One block per run of filler rows so the hatching is continuous. -->
-                    <div class="diff-empty-line" style="height: calc({seg.rows} * var(--diff-line-height));"></div>
+                    {@render fillerRows(seg.rows)}
                   {/if}
                 {/each}
               </div>
@@ -731,18 +740,20 @@
     align-items: center;
   }
 
-  /* --line-tint is the row's add/delete/selection colour. The row paints it
-     directly; the sticky gutter repaints it over an opaque base so code
+  /* --line-tint is the row's add/delete/selection colour, --gutter-tint its
+     line number's. As in VS Code, a changed line's gutter has a colour only if
+     the theme sets one for it. The gutter paints over an opaque base so code
      scrolled underneath doesn't show through. */
   .diff-line {
     --line-tint: transparent;
+    --gutter-tint: transparent;
     display: flex;
     min-height: var(--diff-line-height);
     line-height: var(--diff-line-height);
   }
 
-  .diff-add { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); background: var(--line-tint); }
-  .diff-delete { --line-tint: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); background: var(--line-tint); }
+  .diff-add { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); --gutter-tint: var(--vscode-diffEditorGutter-insertedLineBackground, transparent); background: var(--line-tint); }
+  .diff-delete { --line-tint: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); --gutter-tint: var(--vscode-diffEditorGutter-removedLineBackground, transparent); background: var(--line-tint); }
 
   /* Inner changes, drawn over the line colour (VS Code's diffEditor.inserted/
      removedTextBackground): spans inside a line, a thin bar at an insertion
@@ -777,9 +788,15 @@
     left: 0;
     z-index: 1;
     background-color: var(--bg-primary);
-    background-image: linear-gradient(var(--line-tint), var(--line-tint));
+    background-image: linear-gradient(var(--gutter-tint, transparent), var(--gutter-tint, transparent));
   }
-  .diff-empty-line {
+
+  .diff-filler {
+    display: flex;
+  }
+
+  .diff-hatching {
+    flex: 1;
     /* VS Code's diff editor filler: diagonal hatching in diffEditor.diagonalFill. */
     background-image: linear-gradient(-45deg,
       var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2)) 12.5%, transparent 12.5%, transparent 50%,
@@ -800,6 +817,7 @@
   /* Selected lines get a clear accent that reads over the add/delete tints. */
   .diff-line.line-selected {
     --line-tint: var(--vscode-editor-selectionBackground, rgba(120, 150, 255, 0.25));
+    --gutter-tint: var(--line-tint);
     background: var(--line-tint);
   }
 
