@@ -613,6 +613,7 @@
   }
 
   .autosquash-switch input:checked + .autosquash-slider::after {
+    background: var(--vscode-button-foreground, #fff);
     transform: translateX(14px);
   }
 

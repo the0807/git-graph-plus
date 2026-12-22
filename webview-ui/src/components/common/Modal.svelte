@@ -396,7 +396,7 @@
     top: 50%;
     width: 4px;
     height: 8px;
-    border: solid #fff;
+    border: solid var(--vscode-button-foreground, #fff);
     border-width: 0 2px 2px 0;
     /* Center the rotated checkmark in the box; the extra -10% on Y compensates
        for the tick's optical centre sitting below its geometric centre. */
@@ -406,6 +406,10 @@
   :global(.modal-checkbox--danger input[type="checkbox"]:checked) {
     background: var(--status-danger-bg);
     border-color: var(--status-danger-bg);
+  }
+
+  :global(.modal-checkbox--danger input[type="checkbox"]:checked::after) {
+    border-color: #fff;
   }
 
   :global(.modal-radio) {
@@ -431,8 +435,8 @@
   }
 
   :global(.modal-radio input[type="radio"]:checked) {
-    background: var(--vscode-focusBorder, #007fd4);
-    border-color: var(--vscode-focusBorder, #007fd4);
+    background: var(--vscode-button-background, #0078d4);
+    border-color: var(--vscode-button-background, #0078d4);
   }
 
   :global(.modal-radio input[type="radio"]:checked::after) {
@@ -443,7 +447,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--vscode-button-foreground, #fff);
   }
 
   :global(.modal-warning) {
