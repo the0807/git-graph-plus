@@ -3,7 +3,7 @@ import menus from 'virtual:sidebar-menus';
 import '../../webview-ui/src/styles/global.css';
 import { surfaceFailure } from '../../webview-ui/src/lib/utils/surface';
 import { showNotice } from '../frame/overlay';
-import { applyThemeKind, isVisible, stylePage } from '../frame/page';
+import { applyTheme, isVisible, stylePage } from '../frame/page';
 import { runTask, type TaskHost } from '../frame/tasks';
 import type { PluginBridge } from '../frame/worker-session';
 import { SidebarConnection, type WorkspaceContext } from './connection';
@@ -47,7 +47,7 @@ mount(Sidebar, {
   },
 });
 
-orca.on('theme', applyThemeKind);
+orca.on('theme', applyTheme);
 orca.on('workspace.changed', ({ context }) => connection.show(context));
 document.addEventListener('visibilitychange', () => {
   if (isVisible()) connection.shown();

@@ -3,7 +3,7 @@ import { text } from '../worker/strings';
 import { Connection } from './connection';
 import { fileIconFiller, type FileIconPack } from './file-icons';
 import { showCover, showNotice } from './overlay';
-import { applyThemeKind, isVisible, stylePage, theme } from './page';
+import { applyTheme, isVisible, stylePage, theme } from './page';
 import { runTask, type TaskHost } from './tasks';
 import type { PluginBridge } from './worker-session';
 
@@ -54,7 +54,7 @@ async function boot(): Promise<void> {
     theme,
   });
   orca.on('theme', () => {
-    applyThemeKind();
+    applyTheme();
     connection.themeChanged();
   });
   document.addEventListener('visibilitychange', () => {

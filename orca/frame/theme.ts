@@ -31,9 +31,9 @@ const FROM_ORCA: Record<string, string> = {
   'button-secondaryHoverBackground': 'accent',
   'badge-background': 'secondary',
   'badge-foreground': 'secondary-foreground',
-  'input-background': 'background',
+  'input-background': 'secondary',
   'input-foreground': 'foreground',
-  'input-border': 'border',
+  'input-border': 'input',
   'input-placeholderForeground': 'muted-foreground',
   'list-hoverBackground': 'accent',
   'list-activeSelectionBackground': 'accent',
@@ -44,7 +44,8 @@ const FROM_ORCA: Record<string, string> = {
 
 /** Colors Orca has no variable for: VS Code's own defaults. The button's are
  *  here too: the webview marks what is selected or checked with them, and
- *  Orca's `primary` is its text color, on which a white check mark is lost. */
+ *  Orca's own `primary` is its text color, on which a white check mark is
+ *  lost. */
 const DARK: Record<string, string> = {
   'button-background': '#0078d4',
   'button-foreground': '#ffffff',
@@ -62,10 +63,20 @@ const LIGHT: Record<string, string> = {
   'scrollbarSlider-background': 'rgba(100, 100, 100, 0.4)',
 };
 
+/** Used in place of the blue where the theme's `primary` has a hue. */
+const OWN_ACCENT: Record<string, string> = {
+  'button-background': 'var(--orca-primary)',
+  'button-foreground': 'var(--orca-primary-foreground)',
+  'button-hoverBackground': 'color-mix(in srgb, var(--orca-primary) 85%, var(--orca-foreground))',
+};
+
+/** Whether a color (0-255 each) is more than a tinted white, gray or black. */
+export const hasHue = (rgb: readonly number[]): boolean => Math.max(...rgb) - Math.min(...rgb) >= 40;
+
 const rule = (selector: string, values: Record<string, string>) =>
   `${selector}{${Object.entries(values).map(([name, value]) => `--vscode-${name}:${value};`).join('')}}`;
 
 export function themeCss(): string {
   const mapped = Object.fromEntries(Object.entries(FROM_ORCA).map(([name, orca]) => [name, `var(--orca-${orca})`]));
-  return [rule(':root', { ...mapped, ...DARK }), rule(':root.light', LIGHT)].join('\n');
+  return [rule(':root', { ...mapped, ...DARK }), rule(':root.light', LIGHT), rule(':root[data-gg-accent]', OWN_ACCENT)].join('\n');
 }

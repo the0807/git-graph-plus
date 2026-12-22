@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { themeCss } from '../theme';
+import { hasHue, themeCss } from '../theme';
 
 const ROOT = resolve(__dirname, '../../..');
 
@@ -20,10 +20,28 @@ describe('themeCss', () => {
     expect(themeCss()).toContain('--vscode-editor-background:var(--orca-card);');
   });
 
-  it('shows what is selected or checked in blue, not in the text color as Orca draws its buttons', () => {
-    const [dark, light] = themeCss().split(':root.light');
+  it('sets fields off from the background, with the border Orca gives them', () => {
+    expect(themeCss()).toContain('--vscode-input-background:var(--orca-secondary);');
+    expect(themeCss()).toContain('--vscode-input-border:var(--orca-input);');
+  });
+
+  it('shows what is selected or checked in blue, unless the theme has a color for its buttons', () => {
+    const [base, own] = themeCss().split(':root[data-gg-accent]');
+    const [dark, light] = base.split(':root.light');
     expect(dark).toContain('--vscode-button-background:#0078d4;');
     expect(light).toContain('--vscode-button-background:#005fb8;');
-    expect(themeCss()).not.toContain('--orca-primary');
+    expect(base).not.toContain('--orca-primary');
+    expect(own).toContain('--vscode-button-background:var(--orca-primary);');
+    expect(own).toContain('--vscode-button-foreground:var(--orca-primary-foreground);');
+  });
+});
+
+describe('hasHue', () => {
+  it.each([[[0, 120, 212]], [[130, 170, 255]], [[255, 121, 198]], [[90, 30, 30]]])('is true for the color %j', rgb => {
+    expect(hasHue(rgb)).toBe(true);
+  });
+
+  it.each([[[250, 250, 250]], [[23, 23, 23]], [[248, 248, 242]], [[30, 41, 59]]])('is false for %j, a white, gray or black', rgb => {
+    expect(hasHue(rgb)).toBe(false);
   });
 });
