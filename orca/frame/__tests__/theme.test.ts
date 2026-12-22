@@ -15,4 +15,11 @@ describe('themeCss', () => {
     const css = themeCss();
     expect([...used].filter(name => !css.includes(`${name}:`))).toEqual([]);
   });
+
+  it('shows what is selected or checked in blue, not in the text color as Orca draws its buttons', () => {
+    const [dark, light] = themeCss().split(':root.light');
+    expect(dark).toContain('--vscode-button-background:#0078d4;');
+    expect(light).toContain('--vscode-button-background:#005fb8;');
+    expect(themeCss()).not.toContain('--orca-primary');
+  });
 });

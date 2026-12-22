@@ -23,9 +23,6 @@ const FROM_ORCA: Record<string, string> = {
   'menu-border': 'border',
   'menu-selectionBackground': 'accent',
   'menu-selectionForeground': 'accent-foreground',
-  'button-background': 'primary',
-  'button-foreground': 'primary-foreground',
-  'button-hoverBackground': 'primary',
   'button-secondaryBackground': 'secondary',
   'button-secondaryForeground': 'secondary-foreground',
   'button-secondaryHoverBackground': 'accent',
@@ -42,14 +39,21 @@ const FROM_ORCA: Record<string, string> = {
   'toolbar-activeBackground': 'accent',
 };
 
-/** Colors Orca has no variable for: VS Code's own defaults. */
+/** Colors Orca has no variable for: VS Code's own defaults. The button's are
+ *  here too: the webview marks what is selected or checked with them, and
+ *  Orca's `primary` is its text color, on which a white check mark is lost. */
 const DARK: Record<string, string> = {
+  'button-background': '#0078d4',
+  'button-foreground': '#ffffff',
+  'button-hoverBackground': '#026ec1',
   'textLink-foreground': '#4daafc',
   'textLink-activeForeground': '#4daafc',
   'scrollbarSlider-background': 'rgba(121, 121, 121, 0.4)',
   'scrollbarSlider-hoverBackground': 'rgba(100, 100, 100, 0.7)',
 };
 const LIGHT: Record<string, string> = {
+  'button-background': '#005fb8',
+  'button-hoverBackground': '#0258a8',
   'textLink-foreground': '#005fb8',
   'textLink-activeForeground': '#005fb8',
   'scrollbarSlider-background': 'rgba(100, 100, 100, 0.4)',
