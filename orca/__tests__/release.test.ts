@@ -129,3 +129,10 @@ describe('a release', () => {
 it('the npm script runs it', () => {
   expect(JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8')).scripts['release:orca']).toBe('node orca/release.mjs');
 });
+
+it('the workflow can publish again after a part of it failed: a store that has the version is passed over', () => {
+  const workflow = readFileSync(join(__dirname, '../../.github/workflows/release.yml'), 'utf8');
+  const publishes = workflow.split('\n').filter(line => /run: npx \S+ publish/.test(line));
+  expect(publishes).toHaveLength(2);
+  for (const line of publishes) expect(line).toContain('--skip-duplicate');
+});

@@ -102,15 +102,16 @@ jobs:
           path: '*.vsix'
 
       # Publish the package built above, so the Marketplace, Open VSX and the
-      # GitHub release all ship the same file.
+      # GitHub release all ship the same file. A store that has the version already
+      # is passed over, so this job can run again after one of the two failed.
       - name: Publish to VS Code Marketplace
-        run: npx @vscode/vsce publish --packagePath *.vsix
+        run: npx @vscode/vsce publish --skip-duplicate --packagePath *.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Publish to Open VSX
         # Pinned: an unpinned npx would run whatever ovsx is newest on npm.
-        run: npx ovsx@1.5.0 publish *.vsix
+        run: npx ovsx@1.5.0 publish --skip-duplicate *.vsix
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
