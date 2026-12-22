@@ -18,6 +18,10 @@ vi.mock('../../utils/git-flow-installer', () => ({ GIT_FLOW_DOWNLOAD_URL: 'https
 vi.mock('../repo-terminal', () => ({ repoTerminal: () => ({ show: vi.fn(), sendText: H.sendText }) }));
 
 import { installGitFlow } from '../install-git-flow';
+import { setHostActions } from '../../host/host-actions';
+import { vscodeHostActions } from '../../host/vscode-host-actions';
+
+setHostActions(vscodeHostActions);
 
 describe('installGitFlow', () => {
   beforeEach(() => { vi.clearAllMocks(); H.plan = { command: 'brew install git-flow-next' }; });

@@ -50,9 +50,13 @@ vi.mock('../../utils/open-remote', () => ({ openRemoteInBrowser: H.openRemoteInB
 vi.mock('../../utils/stash-multi-diff', () => ({ openStashInMultiDiff: H.openStashInMultiDiff }));
 
 import { registerSidebarCommands } from '../sidebar-commands';
+import { setHostActions } from '../../host/host-actions';
+import { vscodeHostActions } from '../../host/vscode-host-actions';
 import { GitError } from '../../git/git-error';
 import type { ShowModalPayload } from '../../utils/message-bus';
 import { initL10n } from '../../utils/l10n';
+
+setHostActions(vscodeHostActions);
 
 initL10n(path.resolve(__dirname, '../../..'));
 

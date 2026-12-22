@@ -3,7 +3,7 @@ import { resolveDefaultWorktreePath } from '../../utils/worktree-path';
 import { t } from '../../utils/l10n';
 import { errorMessageOf } from '../../utils/error-message';
 import { GitError } from '../../git/git-service';
-import { openStashInMultiDiff } from '../../utils/stash-multi-diff';
+import { hostActions } from '../../host/host-actions';
 import { expandHome } from '../../utils/home';
 import type { MessageHandlers } from './context';
 import { installGitFlow } from '../install-git-flow';
@@ -49,7 +49,7 @@ export const workspaceHandlers = {
   },
 
   openStashInMultiDiff: async (ctx, message) => {
-    await openStashInMultiDiff(ctx.gitService, message.payload);
+    await hostActions().openStashDiff(ctx.gitService, message.payload);
   },
 
   worktreeAddModalRequest: async (ctx, message) => {
@@ -59,14 +59,8 @@ export const workspaceHandlers = {
 
   pickFolder: async (ctx, message) => {
     const { requestId, defaultPath } = message.payload;
-    const picked = await vscode.window.showOpenDialog({
-      canSelectFolders: true,
-      canSelectFiles: false,
-      canSelectMany: false,
-      defaultUri: defaultPath ? vscode.Uri.file(expandHome(defaultPath)) : undefined,
-      openLabel: t('selectFolder'),
-    });
-    ctx.post({ type: 'folderPicked', payload: { requestId, path: picked?.[0]?.fsPath ?? null } });
+    const picked = await hostActions().pickFolder?.(defaultPath ? expandHome(defaultPath) : undefined);
+    ctx.post({ type: 'folderPicked', payload: { requestId, path: picked ?? null } });
   },
 
   worktreeAdd: async (ctx, message) => {
@@ -100,8 +94,7 @@ export const workspaceHandlers = {
 
   openWorktreeInNewWindow: async (ctx, message) => {
     const resolved = ctx.assertSafeArgPath(expandHome(message.payload.path), 'openWorktreeInNewWindow');
-    const wtUri = vscode.Uri.file(resolved);
-    await vscode.commands.executeCommand('vscode.openFolder', wtUri, true);
+    await hostActions().openWorktree(resolved);
   },
 
   // --- Git Flow ---

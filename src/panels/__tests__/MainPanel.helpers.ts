@@ -1,6 +1,10 @@
 import { beforeEach, afterEach, vi } from 'vitest';
 import { MainPanel } from '../MainPanel';
+import { setHostActions } from '../../host/host-actions';
+import { vscodeHostActions } from '../../host/vscode-host-actions';
 import { H } from './MainPanel.mocks';
+
+setHostActions(vscodeHostActions);
 
 // Every MainPanel test file declares the same vi.mock calls (see
 // MainPanel.mocks.ts) and then uses these.

@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { existsSync } from 'fs';
+import { setHostActions } from './host/host-actions';
+import { vscodeHostActions } from './host/vscode-host-actions';
 import { setGitBinaryPath, isGitAvailable } from './git/git-binary';
 import { MainPanel } from './panels/MainPanel';
 import { FileWatcher } from './services/file-watcher';
@@ -63,6 +65,7 @@ export function isInsideGitCheckout(dir: string): boolean {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  setHostActions(vscodeHostActions);
   initL10n(context.extensionPath);
   // Diagnostic log (logWarning) shown as "Git Graph+" in the Output panel.
   const logChannel = vscode.window.createOutputChannel('Git Graph+', { log: true });

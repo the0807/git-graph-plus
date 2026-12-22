@@ -7,7 +7,7 @@ import { errorMessageOf } from '../../utils/error-message';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { stashRef } from '../../git/ref-names';
-import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor } from '../open-in-editor';
+import { hostActions } from '../../host/host-actions';
 
 /** The commit details panel: file lists, diffs, opening files and diffs in the editor, patches, signatures. */
 export const detailsHandlers = {
@@ -64,11 +64,9 @@ export const detailsHandlers = {
   },
 
   openDiff: async (ctx, message) => {
-    if (message.payload.ref1 && message.payload.ref2) {
-      await openCompareDiffInEditor(ctx, message.payload.file, message.payload.ref1, message.payload.ref2, message.payload.oldPath);
-    } else if (message.payload.commitHash) {
-      await openDiffInEditor(ctx, message.payload.file, message.payload.commitHash, message.payload.oldPath);
-    }
+    const { file, oldPath, ref1, ref2, commitHash } = message.payload;
+    if (ref1 && ref2) await hostActions().openDiff(ctx, { file, oldPath, from: ref1, to: ref2 });
+    else if (commitHash) await hostActions().openDiff(ctx, { file, oldPath, commitHash });
   },
 
   openExternalDiff: async (ctx, message) => {
@@ -93,12 +91,12 @@ export const detailsHandlers = {
   },
 
   openFile: async (ctx, message) => {
-    await openFileInEditor(ctx, message.payload.file, message.payload.ref);
+    await hostActions().openFile(ctx, message.payload.file, message.payload.ref);
   },
 
   revealInExplorer: async (ctx, message) => {
     const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'revealInExplorer');
-    await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(fullPath));
+    await hostActions().revealInFileManager(fullPath);
   },
 
   copyFilePath: async (ctx, message) => {
@@ -139,13 +137,7 @@ export const detailsHandlers = {
     const patch = await ctx.gitService.formatPatch(hash, paths);
     const isSubset = Array.isArray(paths) && paths.length > 0;
     const fileName = `${await ctx.abbrev(hash)}${isSubset ? '-partial' : ''}.patch`;
-    const uri = await vscode.window.showSaveDialog({
-      defaultUri: vscode.Uri.file(path.join(ctx.repoPath, fileName)),
-      filters: { [t('patchFiles')]: ['patch'] },
-    });
-    if (uri) {
-      await vscode.workspace.fs.writeFile(uri, Buffer.from(patch, 'latin1'));
-    }
+    await hostActions().saveFile({ folder: ctx.repoPath, name: fileName, content: patch, encoding: 'latin1' });
   },
 
   restoreStashFiles: async (ctx, message) => {

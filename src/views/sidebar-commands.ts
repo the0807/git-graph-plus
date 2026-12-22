@@ -7,7 +7,7 @@ import type { ShowModalPayload } from '../utils/message-bus';
 import { stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { openRemoteInBrowser } from '../utils/open-remote';
-import { openStashInMultiDiff } from '../utils/stash-multi-diff';
+import { hostActions } from '../host/host-actions';
 import { errorMessageOf } from '../utils/error-message';
 import { t } from '../utils/l10n';
 import { runInBackground } from '../utils/background';
@@ -35,11 +35,6 @@ async function copyToClipboard(text: string): Promise<void> {
 /** Report a failed sidebar operation the way the panel does. */
 function showOpError(err: unknown): void {
   void vscode.window.showErrorMessage(errorMessageOf(err));
-}
-
-function getWorktreeUri(wtItem: WorktreeArg): vscode.Uri | undefined {
-  const wtPath = wtItem?.worktree?.path;
-  return wtPath ? vscode.Uri.file(wtPath) : undefined;
 }
 
 /** What the sidebar commands need from the extension around them. */
@@ -277,20 +272,18 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       const stash = stashItem?.stash;
       if (!stash?.hash) return;
       try {
-        await openStashInMultiDiff(git(), { ...stash, hash: stash.hash });
+        await hostActions().openStashDiff(git(), { ...stash, hash: stash.hash });
       } catch (err) {
         showOpError(err);
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktree', (wtItem: WorktreeArg) => {
-      const uri = getWorktreeUri(wtItem);
-      if (uri) void vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: true });
+      const path = wtItem?.worktree?.path;
+      if (path) return hostActions().openWorktree(path).catch(showOpError);
     }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktreeInFileExplorer', (wtItem: WorktreeArg) => {
-      // VS Code's own Explorer action: shows the folder in Finder / Explorer /
-      // the Linux file manager the same way on every platform.
-      const uri = getWorktreeUri(wtItem);
-      if (uri) void vscode.commands.executeCommand('revealFileInOS', uri);
+      const path = wtItem?.worktree?.path;
+      if (path) return hostActions().revealInFileManager(path).catch(showOpError);
     }),
     vscode.commands.registerCommand('gitGraphPlus.removeWorktree', (wtItem: WorktreeArg) => {
       if (wtItem?.worktree) {

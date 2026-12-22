@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { GIT_FLOW_DOWNLOAD_URL, gitFlowInstallPlan } from '../utils/git-flow-installer';
 import { t } from '../utils/l10n';
-import { repoTerminal } from './repo-terminal';
+import { hostActions } from '../host/host-actions';
 
 /**
  * Offer to install git-flow-next: with the package manager found here, in a
@@ -27,8 +27,6 @@ export async function installGitFlow(repoPath: string): Promise<void> {
   if (choice === download) {
     await vscode.env.openExternal(vscode.Uri.parse(GIT_FLOW_DOWNLOAD_URL));
   } else if (choice === run) {
-    const terminal = repoTerminal('Git Flow', repoPath);
-    terminal.show();
-    terminal.sendText(plan.command);
+    hostActions().runInTerminal?.('Git Flow', repoPath, plan.command);
   }
 }

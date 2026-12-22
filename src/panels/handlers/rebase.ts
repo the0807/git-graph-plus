@@ -6,7 +6,7 @@ import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { switchToBranch } from '../local-changes';
 import { conflictFileStatuses } from '../conflict-state';
-import { repoTerminal } from '../repo-terminal';
+import { hostActions } from '../../host/host-actions';
 
 /**
  * Re-posts which of the conflicted files are resolved, or that the conflict is over. Without known conflicts there is nothing to report.
@@ -81,10 +81,7 @@ export const rebaseHandlers = {
   runClassicRebase: (ctx, message) => {
     const command = buildClassicRebaseCommand(message.payload.base);
     if (!command) { return; }
-    const name = 'Git Graph+ Rebase';
-    const terminal = repoTerminal(name, ctx.repoPath);
-    terminal.show();
-    terminal.sendText(command, true);
+    hostActions().runInTerminal?.('Git Graph+ Rebase', ctx.repoPath, command);
   },
 
   getRebaseCommits: async (ctx, message) => {
@@ -164,19 +161,6 @@ export const rebaseHandlers = {
 
   openConflictFile: async (ctx, message) => {
     const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'openConflictFile');
-    const fileUri = vscode.Uri.file(fullPath);
-    // Follow the native git.mergeEditor preference (#67): only try the
-    // 3-way merge editor when it is enabled (the VS Code default).
-    const useMergeEditor = vscode.workspace.getConfiguration('git').get<boolean>('mergeEditor', true);
-    if (useMergeEditor) {
-      // Try to open in VS Code's 3-way merge editor, fallback to normal editor
-      try {
-        await vscode.commands.executeCommand('git.openMergeEditor', fileUri);
-      } catch {
-        await vscode.window.showTextDocument(fileUri);
-      }
-    } else {
-      await vscode.window.showTextDocument(fileUri);
-    }
+    await hostActions().openConflictFile(fullPath);
   },
 } satisfies MessageHandlers;

@@ -6,6 +6,10 @@ vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMoc
 import { V } from './handlers.vscode-mock';
 import { useHandlerHarness } from './handlers.helpers';
 import { GitError } from '../../../git/git-error';
+import { setHostActions } from '../../../host/host-actions';
+import { vscodeHostActions } from '../../../host/vscode-host-actions';
+
+setHostActions(vscodeHostActions);
 
 const { h, send, gitReturns } = useHandlerHarness();
 

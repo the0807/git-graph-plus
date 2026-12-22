@@ -10,8 +10,12 @@ vi.mock('../../utils/l10n', () => ({ t: (key: string) => key }));
 
 import { authFailureText, remoteOfFailedOp, showAuthFailure } from '../auth-failure';
 import { GitError } from '../../git/git-service';
+import { setHostActions } from '../../host/host-actions';
+import { vscodeHostActions } from '../../host/vscode-host-actions';
 import type { WebviewMessage } from '../../utils/message-bus';
 import type { BranchInfo, RemoteInfo } from '../../git/types';
+
+setHostActions(vscodeHostActions);
 
 const git = (branches: Partial<BranchInfo>[], remotes: string[]) => ({
   branches: vi.fn(async () => branches as BranchInfo[]),
