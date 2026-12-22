@@ -7,7 +7,7 @@ import { FrameTasks } from './frame-tasks';
 import type { ServerState, SidebarView } from './protocol';
 import type { Place } from './place';
 import { ListNotReadError, RepoSidebar, type RepoSidebarOptions } from './repo-sidebar';
-import type { TabSession } from './sessions';
+import { TabVisibility, type TabSession } from './sessions';
 import { ColorThemeKind, EventEmitter } from './vscode';
 import { runInScope, runOnHost, type PanelScope } from './vscode/scope';
 import type { TreeItem } from './vscode/tree';
@@ -30,6 +30,7 @@ export class SidebarSession implements TabSession {
   posted = 0;
   readonly graph = null;
   readonly tasks: FrameTasks;
+  readonly visibility = new TabVisibility();
   readonly place: Place | null;
   private shown: { views: RepoSidebar; scope: PanelScope } | null = null;
   private disposed = false;
@@ -51,7 +52,7 @@ export class SidebarSession implements TabSession {
     if (this.disposed || !place || !host) return;
     this.shown?.views.dispose();
     const views = runOnHost(host, () => new RepoSidebar({
-      root, repo, layouts, server,
+      root, repo, layouts, server, visibility: this.visibility,
       send: message => { if (this.shown?.views === views) this.channel.send(message); },
       readByGraph: () => readByGraph(repo),
     }));

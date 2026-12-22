@@ -303,6 +303,11 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     return null;
   });
 
+  handle('gg.visible', async ({ session, visible }) => {
+    sessions.get(session)?.visibility.set(visible);
+    return null;
+  });
+
   handle('gg.ping', async request => {
     sessions.heard(request.session);
     const session = sessions.get(request.session);

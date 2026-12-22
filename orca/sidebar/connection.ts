@@ -48,6 +48,11 @@ export class SidebarConnection {
     else if (this.state === 'open') void this.session?.check();
   }
 
+  /** The panel went out of view. */
+  hidden(): void {
+    if (this.state === 'open') void this.session?.syncVisible();
+  }
+
   /** Open or close a row, or the section (`id` null). */
   toggle(view: SidebarView, id: string | null, open: boolean): void {
     // Lost with the connection, which is noticed here: harmless, and the new
@@ -110,6 +115,7 @@ export class SidebarConnection {
     const session = this.session = new WorkerSession(this.plugin, {
       deliver: message => this.handlers.deliver(message as SidebarMessage),
       onTask: this.handlers.onTask,
+      isVisible: this.handlers.isVisible,
       onOver: () => this.over(),
     });
     const { workspaceId, language } = this;
@@ -124,6 +130,7 @@ export class SidebarConnection {
     // Unless a message was lost meanwhile.
     if (session !== this.session || this.state !== 'opening') return;
     this.state = 'open';
+    void session.syncVisible();
     this.retryMs = RETRY_MS;
   }
 

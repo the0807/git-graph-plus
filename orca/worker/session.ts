@@ -5,7 +5,7 @@ import { isViewMessage } from './view-messages';
 import { EventEmitter } from './vscode/events';
 import type { PanelScope } from './vscode/scope';
 import type { MainPanel } from '../../src/panels/MainPanel';
-import type { TabSession } from './sessions';
+import { TabVisibility, type TabSession } from './sessions';
 import { ViewColumn, type WebviewPanel } from './vscode/types';
 
 /** One graph tab's connection to its MainPanel, as the webview panel MainPanel sees. */
@@ -18,6 +18,7 @@ export class GraphSession implements TabSession {
   posted = 0;
   readonly panel: WebviewPanel;
   readonly tasks: FrameTasks;
+  readonly visibility = new TabVisibility();
   /** Set once the tab's MainPanel runs. */
   scope: PanelScope | null = null;
   graph: MainPanel | null = null;
@@ -32,6 +33,7 @@ export class GraphSession implements TabSession {
     onReveal: () => void, private readonly onDispose: () => void,
   ) {
     this.tasks = new FrameTasks(message => channel.send(message));
+    const { visibility } = this;
     this.panel = {
       webview: {
         // The tab loads its own page; MainPanel's html is not used.
@@ -47,9 +49,9 @@ export class GraphSession implements TabSession {
         },
       },
       viewColumn: ViewColumn.One,
-      visible: true,
+      get visible() { return visibility.visible; },
       onDidDispose: this.closed.event,
-      onDidChangeViewState: new EventEmitter<unknown>().event,
+      onDidChangeViewState: visibility.onChange,
       reveal: () => { if (!this.disposed) onReveal(); },
       dispose: () => this.dispose(),
     };

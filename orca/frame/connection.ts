@@ -78,6 +78,7 @@ export class Connection {
     }
     this.state = 'open';
     void this.syncTheme();
+    void this.session?.syncVisible();
     setInterval(() => {
       if (this.state === 'open') void this.check();
     }, PING_MS);
@@ -101,6 +102,11 @@ export class Connection {
     if (this.state === 'asleep' || this.state === 'lost') void this.reopen();
     // The session may have ended unnoticed: timers are slowed while hidden.
     else if (this.state === 'open') void this.check();
+  }
+
+  /** The tab went out of view. */
+  hidden(): void {
+    if (this.state === 'open') void this.session?.syncVisible();
   }
 
   themeChanged(): void {
@@ -141,6 +147,7 @@ export class Connection {
     this.retryMs = RETRY_MS;
     this.state = 'open';
     void this.syncTheme();
+    void this.session?.syncVisible();
     void this.pump();
   }
 
@@ -169,6 +176,7 @@ export class Connection {
     const session = this.session = new WorkerSession(this.plugin, {
       deliver: message => this.deliver(message as ExtensionMessage | DoneMessage),
       onTask: this.handlers.onTask,
+      isVisible: this.handlers.isVisible,
       onOver: () => this.sessionOver(),
     });
     this.seq = 0;

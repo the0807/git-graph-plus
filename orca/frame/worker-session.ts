@@ -23,6 +23,7 @@ export interface SessionHandlers {
   /** Does what the worker asks and resolves with its answer. Never rejects.
    *  `signal` aborts when the session is over. */
   onTask(task: FrameTask, signal: AbortSignal): Promise<string | null>;
+  isVisible(): boolean;
   /** The worker no longer has it, or one of its messages was lost. */
   onOver(): void;
 }
@@ -32,6 +33,8 @@ export class WorkerSession {
   readonly id = newSessionId();
   private readonly receiver: FrameReceiver;
   private readonly tasks = new AbortController();
+  /** What the worker knows; it takes a new session to be in view. */
+  private toldVisible = true;
 
   constructor(private readonly plugin: PluginBridge, private readonly handlers: SessionHandlers) {
     this.receiver = new FrameReceiver(message => this.deliver(message as { type: string }), () => this.over());
@@ -50,8 +53,18 @@ export class WorkerSession {
     this.tasks.abort();
   }
 
+  /** Call when the frame came into view or left it, and once it has opened.
+   *  Lost, it is told again with the next check. */
+  async syncVisible(): Promise<void> {
+    const visible = this.handlers.isVisible();
+    if (this.ended || visible === this.toldVisible) return;
+    this.toldVisible = visible;
+    await this.plugin.request('gg.visible', { session: this.id, visible }).catch(() => { this.toldVisible = !visible; });
+  }
+
   /** Asks the worker whether the session still stands; true when it does. */
   async check(): Promise<boolean> {
+    void this.syncVisible();
     const reply = await this.plugin.request('gg.ping', { session: this.id }).catch((err: unknown) => (
       // Too busy to answer in time is not gone.
       errorCode(err) === 'timeout' ? null : { status: 'unknown' as const }

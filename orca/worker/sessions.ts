@@ -1,7 +1,22 @@
 import type { MainPanel } from '../../src/panels/MainPanel';
+import type { Visibility } from '../../src/services/repo-watcher';
 import type { FrameTasks } from './frame-tasks';
 import type { Chunk } from './protocol';
+import { EventEmitter } from './vscode/events';
 import type { PanelScope } from './vscode/scope';
+
+/** Whether a tab or panel is in view, as it says itself. */
+export class TabVisibility implements Visibility {
+  visible = true;
+  private readonly changed = new EventEmitter<void>();
+  readonly onChange = this.changed.event;
+
+  set(visible: boolean): void {
+    if (visible === this.visible) return;
+    this.visible = visible;
+    this.changed.fire();
+  }
+}
 
 /** What the worker keeps for one open graph tab, or for the sidebar panel. */
 export interface TabSession {
@@ -14,6 +29,7 @@ export interface TabSession {
   readonly scope: PanelScope | null;
   /** Null for the sidebar panel. */
   readonly graph: MainPanel | null;
+  readonly visibility: TabVisibility;
   /** See GraphSession.receive. */
   receive(chunk: Chunk): boolean;
   dispose(): void;

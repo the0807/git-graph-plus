@@ -18,7 +18,7 @@ import { resolveUiPrefs } from '../utils/ui-prefs';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { getBuiltinGitApi } from '../services/vscode-git-bridge';
 import { createGitService } from '../services/git-service-factory';
-import { FileWatcher } from '../services/file-watcher';
+import { createRepoWatcher, type RepoWatcher } from '../services/repo-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { withRepo } from '../utils/repo-list';
@@ -92,7 +92,7 @@ export class MainPanel {
   private readonly extensionUri: vscode.Uri;
   repoPath: string;
   gitService: GitService;
-  private fileWatcher: FileWatcher;
+  private repoWatcher: RepoWatcher;
   private disposables: vscode.Disposable[] = [];
   allConflictFiles: string[] = [];
   /** Whether the webview was told of an operation paused without a conflict. */
@@ -198,12 +198,16 @@ export class MainPanel {
     return svc;
   }
 
-  private createFileWatcher(repoPath: string): FileWatcher {
-    const watcher = new FileWatcher(
+  private createRepoWatcher(repoPath: string): RepoWatcher {
+    const { panel } = this;
+    const watcher = createRepoWatcher(
       repoPath,
       what => { runInBackground(this.onRepoChanged(what), 'refresh after a repo change'); },
       // Read through the current service, which a repo switch replaces along with this watcher.
-      { ignoredPaths: paths => this.gitService.ignoredPaths(paths) },
+      {
+        ignoredPaths: paths => this.gitService.ignoredPaths(paths),
+        visibility: { get visible() { return panel.visible; }, onChange: listener => panel.onDidChangeViewState(listener) },
+      },
     );
     watcher.enabled = readAutoRefresh();
     return watcher;
@@ -278,8 +282,8 @@ export class MainPanel {
       baseResourceRoots: () => MainPanel.baseResourceRoots(extensionUri),
     });
 
-    this.fileWatcher = this.createFileWatcher(repoPath);
-    this.disposables.push(this.fileWatcher);
+    this.repoWatcher = this.createRepoWatcher(repoPath);
+    this.disposables.push(this.repoWatcher);
 
     this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => this.onConfigurationChanged(e)));
 
@@ -318,7 +322,7 @@ export class MainPanel {
     }
     for (const reaction of configReactions(key => e.affectsConfiguration(key))) {
       switch (reaction) {
-        case 'autoRefresh': this.fileWatcher.enabled = readAutoRefresh(); break;
+        case 'autoRefresh': this.repoWatcher.enabled = readAutoRefresh(); break;
         case 'locale': this.post({ type: 'setLocale', payload: { locale: MainPanel.resolveLocale() } }); break;
         case 'refresh': runInBackground(this.refreshAll(), 'refresh'); break;
         case 'commitLinkRules': runInBackground(this.postCommitLinkRules(), 'commit link rules'); break;
@@ -463,12 +467,12 @@ export class MainPanel {
     this.rawLog = null;
     this.fullGraphCache = null;
 
-    const oldWatcher = this.fileWatcher;
+    const oldWatcher = this.repoWatcher;
     oldWatcher.dispose();
     const oldIdx = this.disposables.indexOf(oldWatcher);
     if (oldIdx >= 0) { this.disposables.splice(oldIdx, 1); }
-    this.fileWatcher = this.createFileWatcher(newPath);
-    this.disposables.push(this.fileWatcher);
+    this.repoWatcher = this.createRepoWatcher(newPath);
+    this.disposables.push(this.repoWatcher);
 
     MainPanel.onRepoChange?.(newPath);
     this.post({ type: 'repoChanged', payload: { what: 'repo' } });
@@ -910,7 +914,7 @@ export class MainPanel {
     // refs after the operation wrote them. Not for a refresh the watcher
     // started: the change it saw may still be going on (a fetch writing ref
     // after ref), and the watcher holds events during its own cooldown instead.
-    if (!options.fromWatcher) this.fileWatcher.suppress();
+    if (!options.fromWatcher) this.repoWatcher.suppress();
     if (!this.refreshQueue.tryStart(scope, options.revealHead === true)) {
       // Merged into the pass queued behind the running one: settle when that
       // pass has posted, so a caller's follow-up (a reveal after a repo

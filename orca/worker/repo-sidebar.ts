@@ -1,6 +1,6 @@
 import type { GitService } from '../../src/git/git-service';
-import { FileWatcher } from '../../src/services/file-watcher';
 import { createGitService } from '../../src/services/git-service-factory';
+import { createRepoWatcher, type Visibility } from '../../src/services/repo-watcher';
 import { runInBackground } from '../../src/utils/background';
 import { readAutoRefresh, readTimeoutMs } from '../../src/utils/config';
 import type { BranchData } from '../../src/git/types';
@@ -26,6 +26,7 @@ export interface RepoSidebarOptions {
   /** The server it is on. */
   server?: ServerState;
   layouts: SidebarLayouts;
+  visibility: Visibility;
   send(message: SidebarMessage): void;
   /** Whether a graph tab will hand over the refs it reads after a change. */
   readByGraph(): boolean;
@@ -54,11 +55,11 @@ export class RepoSidebar implements TreeHost {
 
   /** Not in the constructor: the views look this up in the scope. */
   start(): void {
-    const { repo, root, readByGraph } = this.options;
+    const { repo, root, visibility, readByGraph } = this.options;
     const git = this.git = createGitService(repo);
     this.sendState();
     const sidebar = this.sidebar = new Sidebar(git, repo);
-    const watcher = new FileWatcher(repo, () => { if (!readByGraph()) sidebar.scheduleRefresh(); }, { refsOnly: true });
+    const watcher = createRepoWatcher(repo, () => { if (!readByGraph()) sidebar.scheduleRefresh(); }, { refsOnly: true, visibility });
     watcher.enabled = readAutoRefresh();
     this.disposables.push(
       sidebar, watcher,

@@ -171,6 +171,21 @@ describe('SidebarConnection', () => {
     expect(t.failed).not.toHaveBeenCalled();
   });
 
+  it('tells the worker whether it is in view', async () => {
+    const t = setup();
+    t.connection.show('w1');
+    await t.settle();
+    const told = () => t.requests.filter(([name]) => name === 'gg.visible').map(([, input]) => input.visible);
+    expect(told()).toEqual([]);
+    t.state.visible = false;
+    t.connection.hidden();
+    await t.settle();
+    t.state.visible = true;
+    t.connection.shown();
+    await t.settle();
+    expect(told()).toEqual([false, true]);
+  });
+
   it('waits until it is shown when its session ends out of view', async () => {
     const t = setup();
     t.connection.show('w1');

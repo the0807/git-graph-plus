@@ -59,6 +59,8 @@ export type Requests = {
   'gg.open': { input: OpenRequest; output: null };
   'gg.send': { input: Chunk; output: null };
   'gg.theme': { input: { session: string; theme: Theme }; output: null };
+  /** The tab or panel came into view or left it; a new session is in view. */
+  'gg.visible': { input: { session: string; visible: boolean }; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
   /** Opens the sidebar panel's session, for the workspace in view. */
   'gg.sidebar.open': { input: { session: string; workspaceId: string | null; language: string }; output: null };

@@ -11,6 +11,7 @@ function fakeWorker() {
   const received: Array<{ type: string }> = [];
   const pings = vi.fn();
   const themes: Theme[] = [];
+  const visible: boolean[] = [];
   const answers: unknown[] = [];
   const state = {
     session: null as string | null,
@@ -20,6 +21,7 @@ function fakeWorker() {
     failSend: null as string | null,
     failOpen: null as Error | null,
     failTheme: null as string | null,
+    failVisible: false,
     delay: 0,
     /** Runs while the worker answers `gg.open`. */
     onOpen: null as (() => void) | null,
@@ -45,6 +47,11 @@ function fakeWorker() {
         themes.push((input as Requests['gg.theme']['input']).theme);
         return null as never;
       }
+      if (name === 'gg.visible') {
+        if (state.failVisible) { state.failVisible = false; throw reject('timeout'); }
+        visible.push((input as Requests['gg.visible']['input']).visible);
+        return null as never;
+      }
       if (name === 'gg.answer') {
         answers.push(input);
         return null as never;
@@ -67,7 +74,7 @@ function fakeWorker() {
   const post = <K extends keyof Events>(event: K, payload: Events[K]) => listeners.get(event)!(payload);
   const message = (value: unknown, session = state.session!) =>
     post('gg.msg', { chunks: [{ session, seq: ++state.seq, index: 0, total: 1, gzip: false, part: JSON.stringify(value) }] });
-  return { bridge, state, opens, received, pings, themes, answers, post, message, types: () => received.map(m => m.type) };
+  return { bridge, state, opens, received, pings, themes, visible, answers, post, message, types: () => received.map(m => m.type) };
 }
 
 async function connect() {
@@ -331,6 +338,33 @@ describe('Connection', () => {
     connection.shown();
     await settle();
     expect(worker.opens).toHaveLength(1);
+  });
+
+  it('tells the worker whether it is in view, also when that changed while opening', async () => {
+    const { worker, connection, tab } = await connect();
+    tab.visible = false;
+    connection.hidden();
+    await settle();
+    tab.visible = true;
+    connection.shown();
+    await settle();
+    expect(worker.visible).toEqual([false, true]);
+
+    // Lost: told again with the next check.
+    worker.state.failVisible = true;
+    tab.visible = false;
+    connection.hidden();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.visible).toEqual([false, true, false]);
+
+    // A new session is taken to be in view.
+    worker.state.onOpen = () => { worker.state.onOpen = null; tab.visible = false; };
+    worker.state.session = null;
+    tab.visible = true;
+    connection.shown();
+    await settle();
+    expect(worker.opens).toHaveLength(2);
+    expect(worker.visible.at(-1)).toBe(false);
   });
 
   it('finds out as soon as it is shown that its session ended', async () => {

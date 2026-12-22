@@ -207,6 +207,32 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await waitFor(() => expect(JSON.stringify(orca.ofType('s1', 'gg.task'))).toContain(JSON.stringify(text('revealOnServer', 'en', join(repo, 'a b.ts'))).slice(1, -1)));
   });
 
+  it('shows what changes there while in view, and what changed meanwhile once it is again', async () => {
+    const orca = await start();
+    await orca.openSidebar();
+    await orca.open();
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.branches()).toEqual(['branch:main']));
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).not.toHaveLength(0));
+    // The first look, which the next is compared with.
+    await new Promise(resolve => { setTimeout(resolve, 1_500); });
+    runGit(repo, ['branch', 'one']);
+    await waitFor(() => expect(orca.branches()).toEqual(['branch:main', 'branch:one']));
+    await waitFor(() => expect(orca.ofType('s1', 'repoChanged').at(-1)?.payload).toEqual({ what: 'refs' }));
+
+    const show = async (visible: boolean) => {
+      for (const [panel, session] of [['side', 'side'], ['p1', 's1']]) await orca.request(panel, 'gg.visible', { session, visible });
+    };
+    await show(false);
+    const before = orca.ofType('s1', 'repoChanged').length;
+    runGit(repo, ['branch', 'two']);
+    await new Promise(resolve => { setTimeout(resolve, 6_500); });
+    expect(orca.ofType('s1', 'repoChanged')).toHaveLength(before);
+    await show(true);
+    await waitFor(() => expect(orca.ofType('s1', 'repoChanged').length).toBeGreaterThan(before));
+    await waitFor(() => expect(orca.branches()).toEqual(['branch:main', 'branch:one', 'branch:two']));
+  }, 40_000);
+
   it('is found by the CLI when Orca does not list it', async () => {
     const cli: OrcaCli = {
       sshHosts: async () => [{ id: 't1', name: 'db' }],

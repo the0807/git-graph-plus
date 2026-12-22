@@ -51,4 +51,5 @@ orca.on('theme', applyThemeKind);
 orca.on('workspace.changed', ({ context }) => connection.show(context?.workspaceId ?? null));
 document.addEventListener('visibilitychange', () => {
   if (isVisible()) connection.shown();
+  else connection.hidden();
 });

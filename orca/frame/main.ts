@@ -59,6 +59,7 @@ async function boot(): Promise<void> {
   });
   document.addEventListener('visibilitychange', () => {
     if (isVisible()) connection.shown();
+    else connection.hidden();
   });
   let state: unknown;
   window.acquireVsCodeApi = () => ({
