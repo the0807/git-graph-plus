@@ -4,6 +4,8 @@
 const en = {
   notSupportedYet: 'This is not available in Orca yet.',
   notARepository: 'This workspace is not a Git repository.',
+  connectionLost: 'The connection to the server was lost, so the result is unknown. Refresh to see the current state before you try again.',
+  notConnected: 'Could not connect to the server.',
   sshNotSupportedYet: 'SSH workspaces are not supported yet.',
   noWorkspace: 'Open a workspace first.',
   unknownRepository: 'This repository is not an open workspace in Orca.',
@@ -40,6 +42,8 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
   ko: {
     notSupportedYet: 'Orca에서는 아직 사용할 수 없는 기능입니다.',
     notARepository: '이 작업 공간은 Git 저장소가 아닙니다.',
+    connectionLost: '서버와의 연결이 끊겨 결과를 알 수 없습니다. 다시 시도하기 전에 새로 고쳐 현재 상태를 확인하세요.',
+    notConnected: '서버에 연결하지 못했습니다.',
     sshNotSupportedYet: 'SSH 작업 공간은 아직 지원하지 않습니다.',
     noWorkspace: '먼저 작업 공간을 여세요.',
     unknownRepository: 'Orca에 열려 있는 작업 공간의 저장소가 아닙니다.',
@@ -71,6 +75,8 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
   zh: {
     notSupportedYet: '此功能在 Orca 中尚不可用。',
     notARepository: '此工作区不是 Git 仓库。',
+    connectionLost: '与服务器的连接已断开，结果未知。请先刷新查看当前状态，然后再重试。',
+    notConnected: '无法连接到服务器。',
     sshNotSupportedYet: '尚不支持 SSH 工作区。',
     noWorkspace: '请先打开一个工作区。',
     unknownRepository: '此仓库不是 Orca 中已打开的工作区。',

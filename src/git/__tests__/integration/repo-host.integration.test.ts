@@ -21,6 +21,9 @@ function virtualHost(realRoot: string): RepoHost {
   };
   const virtual = (p: string) => VIRTUAL + p.slice(realRoot.length).split('\\').join('/');
   return {
+    id: 'virtual',
+    ignoresCase: false,
+    home: '/virtual',
     path: posix,
     runGit: (args, run) => localRepoHost.runGit(args, {
       ...run,
@@ -39,6 +42,9 @@ function virtualHost(realRoot: string): RepoHost {
     readLink: p => localRepoHost.readLink(real(p)),
     writeFile: (p, text) => localRepoHost.writeFile(real(p), text),
     removeFile: p => localRepoHost.removeFile(real(p)),
+    realPath: async p => virtual(await localRepoHost.realPath(real(p))),
+    makeDir: p => localRepoHost.makeDir(real(p)),
+    gitFolders: async (p, options) => (await localRepoHost.gitFolders(real(p), options)).map(virtual),
   };
 }
 

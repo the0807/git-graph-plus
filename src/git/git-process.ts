@@ -2,18 +2,11 @@ import { spawn } from 'child_process';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath } from './git-binary';
 import { GitError } from './git-error';
+import { DEFAULT_MAX_BUFFER_BYTES, gitOutput, overflowError, timeoutError } from './git-run-output';
 import type { RepoGitRun } from './repo-host';
-import { decodeContent } from './text-decoding';
 
 // Spawning git: the process, its environment, and turning its output into a
 // string or a GitError. GitService.exec adds the defaults.
-
-/** Default max bytes per stdout/stderr stream for a single git invocation.
- *  Picked to comfortably hold large log/diff output (e.g. `git log --all`
- *  over a 100k-commit repo with --format flags is ~tens of MB) while still
- *  preventing a pathological --no-pager binary blob from eating the whole
- *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
-const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
 /** One git run on this machine, with its whole environment. */
 interface RunOptions extends Omit<RepoGitRun, 'extraEnv' | 'env'> {
@@ -21,7 +14,7 @@ interface RunOptions extends Omit<RepoGitRun, 'extraEnv' | 'env'> {
 }
 
 /**
- * Environment for every git process. `GIT_OPTIONAL_LOCKS=0` stops read-only
+ * What every git process gets, on any machine. `GIT_OPTIONAL_LOCKS=0` stops read-only
  * commands (`git status` above all) from taking `index.lock` and rewriting
  * the index to refresh its stat cache. Without it each refresh's own
  * `git status` rewrote `.git/index`, the file watcher saw that as a new
@@ -29,18 +22,18 @@ interface RunOptions extends Omit<RepoGitRun, 'extraEnv' | 'env'> {
  * and a concurrent `git` in the user's terminal could hit `index.lock exists`.
  * Commands that write the index still lock it as usual.
  */
+export const PINNED_GIT_ENV: Readonly<Record<string, string>> = {
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_OPTIONAL_LOCKS: '0',
+  LC_ALL: 'C',
+  GIT_MERGE_AUTOEDIT: 'no',
+  GIT_EDITOR: 'true',
+  EDITOR: 'true',
+};
+
+/** Environment for a git process on this machine. */
 export function gitEnv(extraEnv: Record<string, string>, extra?: Record<string, string>): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    ...extraEnv,
-    GIT_TERMINAL_PROMPT: '0',
-    GIT_OPTIONAL_LOCKS: '0',
-    LC_ALL: 'C',
-    GIT_MERGE_AUTOEDIT: 'no',
-    GIT_EDITOR: 'true',
-    EDITOR: 'true',
-    ...extra,
-  };
+  return { ...process.env, ...extraEnv, ...PINNED_GIT_ENV, ...extra };
 }
 
 /**
@@ -104,7 +97,7 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       if (settled) return;
       settled = true;
       killHard();
-      reject(new GitError(`Command timed out after ${timeoutMs}ms`, null, args));
+      reject(timeoutError(args, timeoutMs));
     }, timeoutMs);
 
     if (run.stdin !== undefined) {
@@ -133,11 +126,7 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
       settled = true;
       clearTimeout(timer);
       killHard();
-      reject(new GitError(
-        `git ${args[0] ?? ''}: ${label} exceeded ${err.limitBytes} bytes`,
-        null,
-        args,
-      ));
+      reject(overflowError(args, label, err.limitBytes));
     };
     stdoutP.catch(onOverflow('stdout'));
     stderrP.catch(onOverflow('stderr'));
@@ -158,14 +147,7 @@ export function runGit(args: string[], run: RunOptions): Promise<string> {
         // `settled` is already set, so a throw while decoding must still
         // reject here or the caller would wait forever.
         try {
-          const stdout = run.decode === 'content'
-            ? decodeContent(stdoutBuf, run.fallbackEncoding)
-            : stdoutBuf.toString(run.decode === 'binary' ? 'latin1' : run.decode === 'base64' ? 'base64' : 'utf8');
-          if (code === 0) {
-            resolve(stdout);
-          } else {
-            reject(new GitError(stderrBuf.toString(), code, args, stdout));
-          }
+          resolve(gitOutput(args, { code, stdout: stdoutBuf, stderr: stderrBuf }, run));
         } catch (err) {
           reject(err instanceof Error ? err : new Error(String(err)));
         }

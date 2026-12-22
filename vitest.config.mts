@@ -48,6 +48,7 @@ export default defineConfig({
         test: {
           name: 'backend',
           include: ['src/**/*.test.ts'],
+          setupFiles: process.env.GGP_TEST_HOST === 'ssh' ? ['orca/worker/__tests__/ssh/use-ssh-host.ts'] : [],
           environment: 'node',
           // Integration tests spawn real git/git-flow/git-lfs processes and
           // can exceed the default 5s budget on slower runners (CI). Raise

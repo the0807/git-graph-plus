@@ -3,7 +3,7 @@ import { assertPlainArg } from './arg-safety';
 import { parseBatchCheck } from './cat-file';
 import { isHashLike } from './commit-hash';
 import { resolveFallbackEncoding } from './text-decoding';
-import { localRepoHost } from './local-repo-host';
+import { currentRepoHost } from './current-host';
 import type { RepoHost } from './repo-host';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
@@ -110,7 +110,7 @@ export class GitService {
   private readonly lfs: GitLfs;
   private readonly flow: GitFlow;
 
-  constructor(private repoPath: string, readonly repoHost: RepoHost = localRepoHost) {
+  constructor(private repoPath: string, readonly repoHost: RepoHost = currentRepoHost()) {
     // Each call goes back through `this`, so a test that stubs exec (or
     // branches, ...) on this instance reaches every module.
     this.host = {

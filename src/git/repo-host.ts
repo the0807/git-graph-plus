@@ -25,6 +25,12 @@ export interface FileInfo {
  * through this, so a repository need not be on this machine.
  */
 export interface RepoHost {
+  /** 'local', or 'ssh:<id>': what tells one path on two machines apart. */
+  readonly id: string;
+  /** Whether its paths are the same in any case. */
+  readonly ignoresCase: boolean;
+  /** The user's home folder there. */
+  readonly home: string;
   /** Path rules of that machine, which may differ from this one's. */
   readonly path: PlatformPath;
   /** Resolves with stdout, or rejects with a GitError. */
@@ -38,8 +44,15 @@ export interface RepoHost {
   stat(path: string): Promise<FileInfo | null>;
   /** The link itself; null when it can't be read. */
   lstat(path: string): Promise<FileInfo | null>;
+  /** The path with the links in its folders followed. Rejects when it isn't there. */
+  realPath(path: string): Promise<string>;
   readFile(path: string): Promise<Buffer>;
   readLink(path: string): Promise<string>;
   writeFile(path: string, text: string): Promise<void>;
   removeFile(path: string): Promise<void>;
+  /** With the folders above it; it may be there already. */
+  makeDir(path: string): Promise<void>;
+  /** The folders below `folder` that hold a `.git`, at most `maxDepth` down.
+   *  Doesn't look inside those, nor in hidden folders or ones named in `skip`. */
+  gitFolders(folder: string, options: { maxDepth: number; skip: ReadonlySet<string> }): Promise<string[]>;
 }

@@ -5,7 +5,9 @@ import { join } from 'path';
 import { GitService } from '../../git-service';
 import { NO_CONFIG, createTempRepo, runGit, type TempRepo } from './helpers';
 
-describe('GitService integration — user identity config', () => {
+// setExtraEnv is about this machine: a server never gets it, so its global
+// config can't be replaced this way.
+describe.skipIf(process.env.GGP_TEST_HOST === 'ssh')('GitService integration — user identity config', () => {
   let repo: TempRepo;
   let svc: GitService;
   let globalDir: string;

@@ -80,7 +80,8 @@ describe('GitService.ensureCommitGraph', () => {
     expect(existsSync(graphFile())).toBe(false);
   });
 
-  it.skipIf(process.platform === 'win32')('does nothing with git older than 2.37.2', async () => {
+  // The git of a server isn't this machine's `git.path`.
+  it.skipIf(process.platform === 'win32' || process.env.GGP_TEST_HOST === 'ssh')('does nothing with git older than 2.37.2', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ggp-oldgit-'));
     const fake = join(dir, 'git');
     writeFileSync(fake, '#!/bin/sh\necho "git version 2.37.1"\n');
