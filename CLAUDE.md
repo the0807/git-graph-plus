@@ -31,12 +31,13 @@ npx vitest run -t "name of test"                       # single test by name
 npm run package            # vsce package -> .vsix
 
 npm run build:orca         # Orca plugin -> dist-orca/
-npm run check:orca         # its size limits, files and entry point
+npm run check:orca         # its size limits, files, listing images and entry point
+npm run release:orca       # make (not push) the commit its release tag would point to
 npm run typecheck:orca     # worker, graph tab, sidebar panel and vscode compatibility layer
 npx vitest run --project orca --project orca-sidebar
 ```
 
-CI (`.github/workflows/ci.yml`) has two jobs: `check` (lint, the type checks, build, package, and the Orca plugin's build and check) and `test`, which runs vitest on Ubuntu (with coverage), Windows and macOS. It installs `git-flow-next` first: without it the Git Flow integration tests auto-skip. Releases are published by `release.yml`, after it has run all of CI again, when a `v*` tag on `main` is pushed (the `deploy` skill drives this).
+CI (`.github/workflows/ci.yml`) has two jobs: `check` (lint, the type checks, build, package, and the Orca plugin's build and check) and `test`, which runs vitest on Ubuntu (with coverage), Windows and macOS. It installs `git-flow-next` first: without it the Git Flow integration tests auto-skip. Releases are published by `release.yml`, after it has run all of CI again, when a `release/X.Y.Z` tag on `main` is pushed (the `deploy` skill drives this). The `vX.Y.Z` tag is made there: `orca/release.mjs` adds the built Orca plugin to the released commit, on no branch, and [Orca's directory](https://orca.dev/plugins/add) lists that tag. Never make or move a `v` tag by hand.
 
 Branches: day-to-day work and all PRs go to `develop`. `main` holds released code only and moves at release time by fast-forwarding to `develop`. `retarget-pr.yml` moves a PR opened against `main` to `develop` (see `CONTRIBUTING.md`).
 
@@ -67,6 +68,7 @@ Branches: day-to-day work and all PRs go to `develop`. `main` holds released cod
 - **What only a page can do** (ask, copy, open a link, save a file) the worker asks of it: `PanelScope.runTask` sends a `gg.task`, `frame/tasks.ts` does it and answers. Orca allows the last three only right after a click, so a refused one is offered as a button.
 - **`graph-tabs.ts`** is `MainPanel`'s `PanelHost`: it finds the graph tab of a repository, or opens one. What that tab is to show waits in `panels/panel-requests.ts` until its webview is ready.
 - **`sidebar/`** is the sidebar panel, a small Svelte page that draws rows. The rows come from the shared tree views (`src/views/`), which `worker/sidebar-rows.ts` flattens; `worker/repo-sidebar.ts` runs them and their commands for one repository. Its buttons and menus are generated from `package.json`'s `menus` (`menus.mjs`), which knows only the `when` forms used there and fails the build on another. A row is named by what it stands for (`stash:<hash>`), and a command reads the list again before it acts.
+- **The listing** in Orca's directory (author, cover, screenshots) is `listing.mjs`, with images from `assets/listing/`; `check-images.mjs` holds Orca's rules for them. `release-tree.mjs` refuses files the directory doesn't take, anywhere in the repository.
 - **Settings** come from `package.json`: `settings-manifest.mjs` turns each one into Orca's form at build time, and `worker/settings.ts` keeps their values. Orca has no list or object type, so those are JSON text (`JSON_SETTINGS`); a value that can't be used is reported and the default applies.
 - **Watching** (`vscode/folder-watch.ts`): Linux has no recursive `fs.watch`, so it takes one watch per folder, up to 4,096. Beyond that, or where watching fails, `folder-poll.ts` compares file states instead.
 - **`frame/`** is the graph tab, and what it shares with the sidebar panel (`worker-session.ts`, `page.ts`, `overlay.ts`, `tasks.ts`): it gives the unchanged webview its `acquireVsCodeApi()`, and maps `--vscode-*` colors to Orca's (`theme.ts`; a test fails when the webview uses a new variable without a fallback). The tab tells the worker which theme it has (`gg.theme`). Orca offers no file icon theme, so the build packs one (`file-icons.mjs`) and the tab fills it in.
