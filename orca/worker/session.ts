@@ -43,8 +43,13 @@ export class GraphSession {
   /** False when the session is over, also when this chunk shows one was lost. */
   receive(chunk: Chunk): boolean {
     const whole = this.assembler.add(chunk);
-    if (whole && !this.disposed) this.received.fire(JSON.parse(whole.text));
+    if (whole) this.deliver(JSON.parse(whole.text));
     return !this.disposed;
+  }
+
+  /** Hand MainPanel a message from the tab. */
+  deliver(message: unknown): void {
+    if (!this.disposed) this.received.fire(message);
   }
 
   dispose(): void {

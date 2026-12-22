@@ -1,0 +1,213 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { Chunk, Events, OpenRequest, Requests } from '../../worker/protocol';
+import { text } from '../../worker/strings';
+import { Connection, type PluginBridge } from '../connection';
+
+/** A worker that keeps one session and can be told to misbehave. */
+function fakeWorker() {
+  const listeners = new Map<string, (payload: unknown) => void>();
+  const opens: OpenRequest[] = [];
+  const received: Array<{ type: string }> = [];
+  const pings = vi.fn();
+  const state = {
+    session: null as string | null,
+    seq: 0,
+    parts: [] as string[],
+    /** Fails the next `gg.send` with this code. */
+    failSend: null as string | null,
+    failOpen: null as Error | null,
+    delay: 0,
+  };
+  const reject = (code: string) => Object.assign(new Error(code), { code });
+  const bridge: PluginBridge = {
+    async request(name: string, input: unknown) {
+      if (name === 'gg.open') {
+        if (state.failOpen) throw state.failOpen;
+        opens.push(input as OpenRequest);
+        state.session = (input as OpenRequest).session;
+        state.seq = 0;
+        return null as never;
+      }
+      if (name === 'gg.ping') {
+        pings();
+        return { alive: (input as Requests['gg.ping']['input']).session === state.session } as never;
+      }
+      const chunk = input as Chunk;
+      if (state.delay) await new Promise(r => setTimeout(r, state.delay));
+      const code = state.failSend;
+      if (code) { state.failSend = null; throw reject(code); }
+      if (chunk.session !== state.session) throw reject('conflict');
+      state.parts.push(chunk.part);
+      if (state.parts.length === chunk.total) received.push(JSON.parse(state.parts.splice(0).join('')) as { type: string });
+      return null as never;
+    },
+    on: (event, handler) => { listeners.set(event, handler as (payload: unknown) => void); },
+  };
+  const post = <K extends keyof Events>(event: K, payload: Events[K]) => listeners.get(event)!(payload);
+  const message = (value: unknown, session = state.session!) =>
+    post('gg.msg', { session, seq: ++state.seq, index: 0, total: 1, gzip: false, part: JSON.stringify(value) });
+  return { bridge, state, opens, received, pings, post, message, types: () => received.map(m => m.type) };
+}
+
+async function connect() {
+  const worker = fakeWorker();
+  const delivered: Array<{ type: string; payload?: unknown }> = [];
+  const onClosed = vi.fn();
+  const onNotify = vi.fn();
+  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed, onNotify });
+  await connection.open('/repo', 'ko');
+  return { worker, delivered, onClosed, onNotify, connection };
+}
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const interrupted = { type: 'error', payload: { message: text('actionInterrupted', 'ko') } };
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('Connection', () => {
+  it('opens the repository in the tab\'s language', async () => {
+    const { worker } = await connect();
+    expect(worker.opens).toEqual([{ session: expect.stringMatching(/^[0-9a-f]{32}$/), repo: '/repo', language: 'ko' }]);
+  });
+
+  it('passes on why the first open failed', async () => {
+    const worker = fakeWorker();
+    worker.state.failOpen = new Error('no');
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn() });
+    await expect(connection.open('/repo', 'ko')).rejects.toThrow('no');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(worker.pings).not.toHaveBeenCalled();
+  });
+
+  it('sends requests one after another, in order, and large ones in parts', async () => {
+    const { worker, connection } = await connect();
+    worker.state.delay = 50;
+    connection.send({ type: 'a', payload: 'x'.repeat(50_000) } as { type: string });
+    connection.send({ type: 'b' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(worker.types()).toEqual(['a', 'b']);
+  });
+
+  it('delivers the current session\'s messages only', async () => {
+    const { worker, delivered } = await connect();
+    worker.message({ type: 'mine' });
+    worker.post('gg.msg', { session: 'other', seq: 1, index: 0, total: 1, gzip: false, part: '{"type":"other"}' });
+    await settle();
+    expect(delivered).toEqual([{ type: 'mine' }]);
+  });
+
+  it('checks every 20 seconds, and reopens a session the worker does not know with the last filters', async () => {
+    const { worker, connection, delivered } = await connect();
+    const getLog = { type: 'getLog', payload: { branches: ['main'] } };
+    connection.send({ type: 'getLog' });
+    connection.send(getLog);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.pings).toHaveBeenCalledTimes(1);
+    expect(worker.opens).toHaveLength(1);
+    worker.state.session = null; // the worker restarted
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.opens).toHaveLength(2);
+    expect(worker.opens[1]).toMatchObject({ repo: '/repo', resume: { getLog } });
+    expect(worker.opens[1].session).not.toBe(worker.opens[0].session);
+    worker.message({ type: 'fullRefresh' });
+    await settle();
+    // Nothing was running, so there is nothing to warn about.
+    expect(delivered).toEqual([{ type: 'fullRefresh' }]);
+  });
+
+  it('reopens at once and sends again what the worker refused unrun', async () => {
+    const { worker, connection, delivered } = await connect();
+    worker.state.session = null;
+    connection.send({ type: 'merge' });
+    connection.send({ type: 'getStats' });
+    await settle();
+    expect(worker.opens).toHaveLength(2);
+    expect(worker.types()).toEqual(['merge', 'getStats']);
+    expect(delivered).toEqual([]);
+  });
+
+  it('does not repeat a request that may have run, and says so', async () => {
+    const { worker, connection, delivered } = await connect();
+    worker.state.failSend = 'timeout';
+    connection.send({ type: 'merge' });
+    await settle();
+    expect(worker.types()).toEqual([]);
+    expect(delivered).toEqual([interrupted]);
+    expect(worker.pings).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the connection is lost before a push finished', async () => {
+    const { worker, connection, delivered } = await connect();
+    connection.send({ type: 'push' });
+    await settle();
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(delivered).toEqual([interrupted]);
+    expect(worker.types()).toEqual(['push']);
+  });
+
+  it('says nothing about a push that had finished', async () => {
+    const { worker, connection, delivered } = await connect();
+    connection.send({ type: 'push' });
+    await settle();
+    const done = { type: 'operationComplete', payload: { operation: 'push' } };
+    worker.message(done);
+    await settle();
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(delivered).toEqual([done]);
+  });
+
+  it('reopens when a message was lost', async () => {
+    const { worker, delivered } = await connect();
+    worker.state.seq++;
+    worker.message({ type: 'late' });
+    await settle();
+    expect(worker.opens).toHaveLength(2);
+    expect(delivered).toEqual([]);
+  });
+
+  it('holds messages while reopening', async () => {
+    const { worker, connection } = await connect();
+    worker.state.seq++;
+    worker.message({ type: 'late' });
+    connection.send({ type: 'getStats' });
+    await settle();
+    expect(worker.types()).toEqual(['getStats']);
+  });
+
+  it('keeps trying when the worker cannot be reached', async () => {
+    const { worker, onNotify } = await connect();
+    worker.state.session = null;
+    worker.state.failOpen = new Error('unavailable');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onNotify).toHaveBeenCalledOnce();
+    expect(onNotify).toHaveBeenCalledWith('error', text('connectionFailed', 'ko'));
+    worker.state.failOpen = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.opens).toHaveLength(2);
+  });
+
+  it('stops when another tab took over, and reopens on request', async () => {
+    const { worker, connection, onClosed } = await connect();
+    worker.post('gg.closed', { session: 'other' });
+    expect(onClosed).not.toHaveBeenCalled();
+    worker.post('gg.closed', { session: worker.state.session! });
+    expect(onClosed).toHaveBeenCalledOnce();
+    connection.send({ type: 'getStats' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(worker.pings).not.toHaveBeenCalled();
+    expect(worker.opens).toHaveLength(1);
+    await connection.reopen();
+    expect(worker.opens).toHaveLength(2);
+    expect(worker.opens[1].resume).toBeDefined();
+  });
+
+  it('shows notices of the current session', async () => {
+    const { worker, onNotify } = await connect();
+    worker.post('gg.notify', { session: 'other', level: 'info', message: 'no' });
+    worker.post('gg.notify', { session: worker.state.session!, level: 'info', message: 'yes' });
+    expect(onNotify.mock.calls).toEqual([['info', 'yes']]);
+  });
+});

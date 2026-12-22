@@ -84,7 +84,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     session = next;
     setWorkspaceFolder(request.repo);
     MainPanel.createOrShow(Uri.file(ROOT), request.repo);
-    if (request.resume && MainPanel.currentPanel) runInBackground(MainPanel.currentPanel.postRefresh(), 'refresh after a reconnect');
+    if (request.resume) {
+      // The tab's last getLog first: it sets the filters the refresh uses.
+      if (request.resume.getLog) next.deliver(request.resume.getLog);
+      runInBackground(MainPanel.currentPanel?.postRefresh(), 'refresh after a reconnect');
+    }
     return null;
   });
 

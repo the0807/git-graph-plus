@@ -22,8 +22,9 @@ export type OpenRequest = {
   session: string;
   repo: string;
   language: string;
-  /** The tab was open before and lost its session: refresh everything. */
-  resume?: boolean;
+  /** The tab was open before and lost its session: refresh everything, with
+   *  the filters of the last `getLog` it sent. */
+  resume?: { getLog: unknown };
 };
 export type PingRequest = { session: string };
 /** `alive` is false once the worker restarted or another tab took over. */

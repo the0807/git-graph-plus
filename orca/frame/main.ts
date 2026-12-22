@@ -1,0 +1,73 @@
+import { text } from '../worker/strings';
+import { Connection, type PluginBridge } from './connection';
+import { OVERLAY_CSS, showCover, showNotice } from './overlay';
+import { themeCss } from './theme';
+
+// The graph tab: gives the shared webview app the VS Code API it expects,
+// backed by the plugin's worker, and then loads it.
+
+/** The slice of Orca's frame API the tab uses. */
+interface OrcaFrame {
+  readonly locale: string;
+  readonly plugin: PluginBridge;
+  readonly document: { get(): Promise<{ content: { text: string } }> };
+  on(event: 'theme', handler: () => void): unknown;
+}
+
+declare const orca: OrcaFrame;
+
+declare global {
+  interface Window {
+    acquireVsCodeApi(): { postMessage(message: { type: string }): void; getState(): unknown; setState(state: unknown): void };
+  }
+}
+
+function applyThemeKind(): void {
+  const light = document.documentElement.classList.contains('light');
+  document.body.classList.toggle('vscode-light', light);
+  document.body.classList.toggle('vscode-dark', !light);
+}
+
+async function boot(): Promise<void> {
+  const style = document.createElement('style');
+  style.textContent = themeCss() + OVERLAY_CSS;
+  // First, so the app's own rules win over it.
+  document.head.prepend(style);
+  applyThemeKind();
+  orca.on('theme', applyThemeKind);
+
+  const language = orca.locale;
+  document.documentElement.lang = language;
+
+  const connection = new Connection(orca.plugin, {
+    deliver: data => window.dispatchEvent(new MessageEvent('message', { data })),
+    onClosed: () => showCover(text('openedInAnotherTab', language), text('reopenHere', language), () => { void connection.reopen(); }),
+    onNotify: showNotice,
+  });
+  let state: unknown;
+  window.acquireVsCodeApi = () => ({
+    postMessage: message => connection.send(message),
+    getState: () => state,
+    setState: next => { state = next; },
+  });
+
+  const start = async (): Promise<void> => {
+    try {
+      const { content } = await orca.document.get();
+      const { repo } = JSON.parse(content.text) as { repo: string };
+      await connection.open(repo, language);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      showCover(`${text('connectionFailed', language)} ${reason}`, text('reopenHere', language), () => { void start(); });
+      return;
+    }
+    // Only now: the app asks for data as soon as it runs.
+    const app = document.createElement('script');
+    app.type = 'module';
+    app.src = '../web/main.js';
+    document.body.append(app);
+  };
+  await start();
+}
+
+void boot();

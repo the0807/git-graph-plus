@@ -1,4 +1,4 @@
-import type { ExtensionMessage, WebviewMessage } from './vscode-api';
+import type { ExtensionMessage, WebviewMessage } from '../../../src/utils/message-bus';
 
 /** The toolbar action whose spinner is showing (its buttons wait for it). */
 export type Operating = 'refresh' | 'fetch' | 'pull' | 'push';

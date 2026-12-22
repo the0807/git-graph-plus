@@ -44,9 +44,9 @@ export default tseslint.config(
       '@typescript-eslint/no-misused-promises': 'error',
     },
   },
-  // Webview (browser).
+  // Webview and Orca's graph tab (browser).
   {
-    files: ['webview-ui/**/*.{ts,js,svelte}'],
+    files: ['webview-ui/**/*.{ts,js,svelte}', 'orca/frame/**/*.ts'],
     languageOptions: { globals: globals.browser },
   },
   {

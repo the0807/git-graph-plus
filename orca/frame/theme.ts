@@ -1,0 +1,63 @@
+// The webview is styled with VS Code's theme variables. Orca gives a frame
+// its own (`--orca-*`), which follow its light and dark theme.
+
+/** VS Code variable -> Orca variable. */
+const FROM_ORCA: Record<string, string> = {
+  'font-family': 'font-sans',
+  'editor-font-family': 'font-mono',
+  'foreground': 'foreground',
+  'descriptionForeground': 'muted-foreground',
+  'errorForeground': 'destructive',
+  'focusBorder': 'ring',
+  'editor-background': 'background',
+  'sideBar-background': 'card',
+  'panel-border': 'border',
+  'editorWidget-background': 'popover',
+  'editorWidget-border': 'border',
+  'editorHoverWidget-background': 'popover',
+  'editorHoverWidget-foreground': 'popover-foreground',
+  'editorHoverWidget-border': 'border',
+  'textCodeBlock-background': 'muted',
+  'menu-background': 'popover',
+  'menu-foreground': 'popover-foreground',
+  'menu-border': 'border',
+  'menu-selectionBackground': 'accent',
+  'menu-selectionForeground': 'accent-foreground',
+  'button-background': 'primary',
+  'button-foreground': 'primary-foreground',
+  'button-hoverBackground': 'primary',
+  'button-secondaryBackground': 'secondary',
+  'button-secondaryForeground': 'secondary-foreground',
+  'button-secondaryHoverBackground': 'accent',
+  'badge-background': 'secondary',
+  'badge-foreground': 'secondary-foreground',
+  'input-background': 'background',
+  'input-foreground': 'foreground',
+  'input-border': 'border',
+  'input-placeholderForeground': 'muted-foreground',
+  'list-hoverBackground': 'accent',
+  'list-activeSelectionBackground': 'accent',
+  'list-activeSelectionForeground': 'accent-foreground',
+  'toolbar-hoverBackground': 'accent',
+  'toolbar-activeBackground': 'accent',
+};
+
+/** Colors Orca has no variable for: VS Code's own defaults. */
+const DARK: Record<string, string> = {
+  'textLink-foreground': '#4daafc',
+  'textLink-activeForeground': '#4daafc',
+  'scrollbarSlider-background': 'rgba(121, 121, 121, 0.4)',
+  'scrollbarSlider-hoverBackground': 'rgba(100, 100, 100, 0.7)',
+};
+const LIGHT: Record<string, string> = {
+  'textLink-foreground': '#005fb8',
+  'textLink-activeForeground': '#005fb8',
+};
+
+const rule = (selector: string, values: Record<string, string>) =>
+  `${selector}{${Object.entries(values).map(([name, value]) => `--vscode-${name}:${value};`).join('')}}`;
+
+export function themeCss(): string {
+  const mapped = Object.fromEntries(Object.entries(FROM_ORCA).map(([name, orca]) => [name, `var(--orca-${orca})`]));
+  return [rule(':root', { ...mapped, ...DARK }), rule(':root.light', LIGHT)].join('\n');
+}

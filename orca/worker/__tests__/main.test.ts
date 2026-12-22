@@ -26,7 +26,7 @@ afterEach(async () => {
 async function start(hostId: string | null = 'local', stored = {}) {
   const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], stored);
   await activate(orca.api);
-  const open = (session: string, panel = 'p1', resume = false) => orca.request(panel, 'gg.open', { session, repo, language: 'ko', resume });
+  const open = (session: string, panel = 'p1', resume?: { getLog: unknown }) => orca.request(panel, 'gg.open', { session, repo, language: 'ko', resume });
   const ofType = (session: string, type: string) => orca.messages(session).filter(m => m.type === type);
   return { ...orca, open, ofType };
 }
@@ -87,12 +87,16 @@ describe('the graph tab', () => {
     await waitFor(() => expect(orca.ofType('s2', 'logData')).toHaveLength(1));
   });
 
-  it('sends a full refresh when a tab reconnects, without calling it closed', async () => {
+  it('refreshes with the same filters when a tab reconnects, without calling it closed', async () => {
     commit(repo, 'one');
     const orca = await start();
     await orca.open('s1');
-    await orca.open('s2', 'p1', true);
+    runGit(repo, ['checkout', '-q', '-b', 'topic']);
+    commit(repo, 'on topic');
+    await orca.open('s2', 'p1', { getLog: { type: 'getLog', payload: { branches: ['main'] } } });
     await waitFor(() => expect(orca.ofType('s2', 'fullRefresh')).toHaveLength(1));
+    const { logData } = orca.ofType('s2', 'fullRefresh')[0].payload as { logData: { commits: Array<{ subject: string }> } };
+    expect(logData.commits.map(c => c.subject)).toEqual(['one']);
     expect(orca.eventsOf('gg.closed')).toEqual([]);
   });
 
