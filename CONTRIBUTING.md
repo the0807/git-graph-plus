@@ -62,13 +62,13 @@ Run these before opening a pull request. CI runs the same checks.
 ```bash
 npm run lint                      # eslint, both projects
 npm run typecheck                 # extension type check
-cd webview-ui && npm run check    # webview type check (svelte-check)
+npm --prefix webview-ui run check # webview type check (svelte-check)
 npm run typecheck:orca            # Orca plugin type check
 npm run build:orca && npm run check:orca    # Orca plugin build and its limits
 npm test                          # vitest: backend, webview and the Orca plugin
 ```
 
-Backend tests run against the real `git` CLI. The Git Flow integration tests are skipped when `git-flow` is not installed.
+Backend tests run against the real `git` CLI. The Git Flow integration tests are skipped when [`git-flow-next`](https://git-flow.sh) is not installed.
 
 ## Guidelines
 

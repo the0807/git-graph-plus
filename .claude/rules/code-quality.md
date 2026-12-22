@@ -38,6 +38,14 @@
   When a bug comes from a pattern, search for the same pattern elsewhere
   and fix every copy, not just the one reported.
 - **Cross-platform.** Code must work on Windows, macOS and Linux.
+- **Both apps.** VS Code is the reference: design and build a feature for it,
+  and make it work in Orca in the same change. Shared code (`src/`,
+  `webview-ui/`) goes through `hostActions()` for what the two do differently,
+  and through `RepoHost` for files and git, since an Orca repository can be on
+  a server. Where Orca can't do something, offer the closest alternative and
+  list the difference in the READMEs. A change to shared code also passes
+  `npm run typecheck:orca` and the `orca` and `orca-sidebar` tests; a new
+  webview message is covered in `orca/worker/__tests__/actions.test.ts`.
 - **Assume a large repo.** Code on the commit list must scale to 100k+
   commits: batch git calls instead of one per commit, and avoid quadratic
   loops over commits or refs.
