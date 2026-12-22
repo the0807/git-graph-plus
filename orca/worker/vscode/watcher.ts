@@ -1,8 +1,7 @@
-import { watch, type FSWatcher } from 'fs';
-import { access } from 'fs/promises';
 import { join } from 'path';
 import { EventEmitter, type Event } from './events';
-import { logFailure } from './host';
+import type { FileEvent } from './folder-poll';
+import { watchFolder } from './folder-watch';
 import { Uri } from './uri';
 
 export class RelativePattern {
@@ -30,40 +29,18 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${source}$`, 's');
 }
 
-interface FileEvent { file: string; kind: 'change' | 'create' | 'delete' }
-
-/** One recursive OS watch per folder, shared by the patterns under it. */
+/** One watch per folder, shared by the patterns under it. */
 class FolderWatch {
   readonly events = new EventEmitter<FileEvent>();
   users = 0;
-  private watcher: FSWatcher | null = null;
+  private readonly watched: { dispose(): void };
 
   constructor(folder: string) {
-    try {
-      this.watcher = watch(folder, { recursive: true }, (type, name) => {
-        if (name === null) return;
-        const file = name.replace(/\\/g, '/');
-        if (type === 'change') { this.events.fire({ file, kind: 'change' }); return; }
-        // `rename` is an entry appearing or going away.
-        access(join(folder, name)).then(
-          () => this.events.fire({ file, kind: 'create' }),
-          () => this.events.fire({ file, kind: 'delete' }),
-        );
-      });
-      // Unhandled, it would end the worker: the folder was removed, or Linux
-      // ran out of inotify watches.
-      this.watcher.on('error', err => {
-        logFailure(`stopped watching ${folder}`, err);
-        this.close();
-      });
-    } catch (err) {
-      logFailure(`cannot watch ${folder}`, err);
-    }
+    this.watched = watchFolder(folder, event => this.events.fire(event));
   }
 
   close(): void {
-    this.watcher?.close();
-    this.watcher = null;
+    this.watched.dispose();
   }
 }
 
