@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 (2026-12-22)
+
+### Improvements
+- **Smaller Orca plugin** - Installing the plugin in Orca now takes about 9 MB instead of 35 MB.
+
 ## 1.1.0 (2026-12-22)
 
 ### New Features
