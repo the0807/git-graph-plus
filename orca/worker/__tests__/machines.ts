@@ -1,6 +1,5 @@
 import { execFileSync } from 'child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
+import { existsSync, readFileSync, rmSync } from 'fs';
 import { join, posix } from 'path';
 import { vi } from 'vitest';
 import * as here from '../../../src/git/__tests__/integration/helpers';
@@ -10,6 +9,7 @@ import type { OrcaCli } from '../orca-cli';
 import type { ServerOptions } from '../ssh/servers';
 import { connectSshHost } from '../ssh/ssh-repo-host';
 import { localSh, SSH_CONFIG, SSH_SERVERS } from './ssh/test-shell';
+import { makeTempDir } from '../../__tests__/temp-dir';
 
 /** Where a test's repositories are: the test's own access to them, apart
  *  from the worker's. */
@@ -39,7 +39,7 @@ const succeeds = (run: () => unknown) => { try { run(); return true; } catch { r
 
 const thisMachine: Machine = {
   join,
-  makeRoot: () => realpathSync(mkdtempSync(join(tmpdir(), 'ggp-orca-act-'))),
+  makeRoot: () => makeTempDir('ggp-orca-act-'),
   remove: path => vi.waitFor(() => rmSync(path, { recursive: true, force: true }), { timeout: 10_000, interval: 200 }),
   git: here.runGit,
   initRepo: here.initRepo,

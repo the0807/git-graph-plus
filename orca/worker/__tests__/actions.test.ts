@@ -325,7 +325,8 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, m
   });
 
   it('leaves none out', () => {
-    const source = readFileSync(resolve(__dirname, '../../../src/utils/message-bus.ts'), 'utf8');
+    const source = readFileSync(resolve(__dirname, '../../../src/utils/message-bus.ts'), 'utf8')
+      .replace(/\r\n/g, '\n'); // as git checks it out on Windows
     const all = [...source.slice(source.indexOf('export type WebviewMessage =')).split(/;\n\n|\n\n/)[0].matchAll(/\| \{ type: '(\w+)'/g)].map(m => m[1]);
     expect(all.length).toBeGreaterThan(100);
     const known = (type: string) => ran.has(type) || isViewMessage(type) || type in NOT_RUN || (!hasFlow && type.startsWith('flow'));

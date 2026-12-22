@@ -1,13 +1,13 @@
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdirSync, renameSync, rmSync, symlinkSync } from 'fs';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commit, initRepo } from '../../../src/git/__tests__/integration/helpers';
 import { samePath } from '../../../src/utils/path';
 import { findRepo, mayOpen } from '../workspace-repo';
+import { makeTempDir } from '../../__tests__/temp-dir';
 
 let root: string;
-beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-workspace-'))); });
+beforeEach(() => { root = makeTempDir('ggp-workspace-'); });
 afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 
 function repoAt(...path: string[]): string {

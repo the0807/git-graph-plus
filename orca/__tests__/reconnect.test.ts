@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, realpathSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
+import { rmSync } from 'fs';
 import { join } from 'path';
 import { commit, initRepo, runGit } from '../../src/git/__tests__/integration/helpers';
 import { Connection, type PluginBridge } from '../frame/connection';
@@ -8,11 +7,12 @@ import { fakeOrca } from '../worker/__tests__/fake-orca';
 import activate, { deactivate } from '../worker/main';
 import type { Events } from '../worker/protocol';
 import { text } from '../worker/strings';
+import { makeTempDir } from './temp-dir';
 
 // The graph tab's connection and the real worker together.
 
 let root: string;
-beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-reconnect-'))); });
+beforeEach(() => { root = makeTempDir('ggp-reconnect-'); });
 afterEach(async () => {
   deactivate();
   await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });

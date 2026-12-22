@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { localRepoHost } from '../../../src/git/local-repo-host';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdirSync, readFileSync, rmSync } from 'fs';
 import { basename, join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
 import { setGitBinaryPath } from '../../../src/git/git-binary';
@@ -13,13 +12,14 @@ import { ColorThemeKind, EventEmitter, Uri, window } from '../vscode';
 import { runInScope } from '../vscode/scope';
 import { Workspaces } from '../workspaces';
 import { fakeOrca } from './fake-orca';
+import { makeTempDir } from '../../__tests__/temp-dir';
 
 // The worker with the real MainPanel and git, behind a fake Orca.
 
 let root: string;
 let repo: string;
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-orca-')));
+  root = makeTempDir('ggp-orca-');
   repo = join(root, '한글 #1 %20');
   initRepo(repo);
 });

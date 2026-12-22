@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
 import { GitService } from '../../../src/git/git-service';
@@ -8,13 +7,14 @@ import activate, { deactivate } from '../main';
 import type { SidebarMessage, SidebarView } from '../protocol';
 import { text } from '../strings';
 import { fakeOrca } from './fake-orca';
+import { makeTempDir } from '../../__tests__/temp-dir';
 
 // The sidebar panel's half of the worker, with the real views, commands and git.
 
 let root: string;
 let repo: string;
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-orca-side-')));
+  root = makeTempDir('ggp-orca-side-');
   repo = join(root, 'repo');
   initRepo(repo);
   commit(repo, 'one');
