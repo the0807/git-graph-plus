@@ -1,6 +1,7 @@
 import { EventEmitter, type Event } from './events';
 import { getHost } from './host';
 import { currentScope } from './scope';
+import type { TreeDataProvider, TreeView } from './tree';
 import { ColorThemeKind, type TextEditor, type WebviewPanel } from './types';
 
 interface MessageOptions { modal?: boolean; detail?: string }
@@ -31,6 +32,12 @@ export const window = {
   showInformationMessage: show('info'),
   showWarningMessage: show('warning'),
   showErrorMessage: show('error'),
+
+  createTreeView: <T>(id: string, { treeDataProvider }: { treeDataProvider: TreeDataProvider<T> }): TreeView<T> => {
+    const trees = currentScope()?.trees;
+    if (!trees) throw new Error('Tree views belong to the sidebar panel');
+    return trees.createTreeView(id, treeDataProvider as TreeDataProvider<unknown>);
+  },
 
   createWebviewPanel: (_viewType: string, _title: string, _column: unknown, _options?: unknown): WebviewPanel => {
     // Orca opens the tab, which main.ts hands to MainPanel.openPanel.

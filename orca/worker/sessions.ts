@@ -1,4 +1,23 @@
-import type { GraphSession } from './session';
+import type { MainPanel } from '../../src/panels/MainPanel';
+import type { FrameTasks } from './frame-tasks';
+import type { Chunk } from './protocol';
+import type { PanelScope } from './vscode/scope';
+
+/** What the worker keeps for one open graph tab, or for the sidebar panel. */
+export interface TabSession {
+  readonly id: string;
+  /** Orca's id for the tab or panel. */
+  readonly tab: string;
+  /** The last message posted whole. */
+  posted: number;
+  readonly tasks: FrameTasks;
+  readonly scope: PanelScope | null;
+  /** Null for the sidebar panel. */
+  readonly graph: MainPanel | null;
+  /** See GraphSession.receive. */
+  receive(chunk: Chunk): boolean;
+  dispose(): void;
+}
 
 /** Orca doesn't say when a tab closes. An open one is heard from every 20
  *  seconds, or every minute while hidden, when timers are slowed. */
@@ -7,21 +26,21 @@ export const SILENT_MS = 180_000;
 /** The open graph tabs' sessions. One that goes silent is ended: its watchers
  *  and git commands would otherwise run until the worker stops. */
 export class Sessions {
-  private readonly open = new Map<string, { session: GraphSession; timer: ReturnType<typeof setTimeout> }>();
+  private readonly open = new Map<string, { session: TabSession; timer: ReturnType<typeof setTimeout> }>();
 
-  get(id: string): GraphSession | undefined {
+  get(id: string): TabSession | undefined {
     return this.open.get(id)?.session;
   }
 
-  ofTab(tab: string): GraphSession | undefined {
+  ofTab(tab: string): TabSession | undefined {
     return this.all().find(session => session.tab === tab);
   }
 
-  all(): GraphSession[] {
+  all(): TabSession[] {
     return [...this.open.values()].map(({ session }) => session);
   }
 
-  add(session: GraphSession): void {
+  add(session: TabSession): void {
     this.open.set(session.id, { session, timer: setTimeout(() => session.dispose(), SILENT_MS) });
   }
 

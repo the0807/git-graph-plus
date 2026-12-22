@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import type { FrameTask } from '../protocol';
 import type { EventEmitter } from './events';
+import type { TreeHost } from './tree';
 import type { ColorThemeKind } from './types';
 
 /** What `vscode` holds once per window, but Orca once per graph tab. */
@@ -12,6 +13,8 @@ export interface PanelScope {
   notify(level: 'info' | 'warning' | 'error', message: string): void;
   /** See FrameTasks.run. */
   runTask(task: FrameTask): Promise<string | null>;
+  /** Set for the sidebar panel. */
+  readonly trees?: TreeHost;
 }
 
 const scopes = new AsyncLocalStorage<PanelScope>();

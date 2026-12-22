@@ -1,0 +1,120 @@
+import type { GitService } from '../../src/git/git-service';
+import { FileWatcher } from '../../src/services/file-watcher';
+import { createGitService } from '../../src/services/git-service-factory';
+import { runInBackground } from '../../src/utils/background';
+import { readAutoRefresh, readTimeoutMs } from '../../src/utils/config';
+import type { BranchData } from '../../src/git/types';
+import { CachedTreeProvider } from '../../src/views/cached-tree-provider';
+import { Sidebar } from '../../src/views/sidebar';
+import { registerSidebarCommands } from '../../src/views/sidebar-commands';
+import type { SidebarMessage, SidebarView } from './protocol';
+import type { SidebarLayouts } from './sidebar-layouts';
+import { RowTree } from './sidebar-rows';
+import { Uri, workspace, type Disposable } from './vscode';
+import type { TreeHost, TreeItem, TreeView } from './vscode/tree';
+
+const VIEW_PREFIX = 'gitGraphPlus.';
+
+interface View { tree: RowTree; refresh(): Promise<void> }
+
+export interface RepoSidebarOptions {
+  root: string;
+  repo: string;
+  layouts: SidebarLayouts;
+  send(message: SidebarMessage): void;
+  /** Whether a graph tab will hand over the refs it reads after a change. */
+  readByGraph(): boolean;
+}
+
+/** The shared sidebar views and commands for one repository. Everything here
+ *  runs in the scope of the panel, whose `trees` is this. */
+export class RepoSidebar implements TreeHost {
+  readonly commands = new Map<string, (...args: never[]) => unknown>();
+  readonly repo: string;
+  private readonly views = new Map<SidebarView, View>();
+  private readonly collapsed: Set<SidebarView>;
+  private readonly opened: Set<string>;
+  private readonly disposables: Disposable[] = [];
+  private git: GitService | null = null;
+  private sidebar: Sidebar | null = null;
+  // As the branches view has it until it knows.
+  private hasUpstream = true;
+
+  constructor(private readonly options: RepoSidebarOptions) {
+    this.repo = options.repo;
+    const { collapsed, opened } = options.layouts.of(options.repo);
+    this.collapsed = new Set(collapsed);
+    this.opened = new Set(opened);
+  }
+
+  /** Not in the constructor: the views look this up in the scope. */
+  start(): void {
+    const { repo, root, readByGraph } = this.options;
+    const git = this.git = createGitService(repo);
+    this.sendState();
+    const sidebar = this.sidebar = new Sidebar(git, repo);
+    const watcher = new FileWatcher(repo, () => { if (!readByGraph()) sidebar.scheduleRefresh(); }, { refsOnly: true });
+    watcher.enabled = readAutoRefresh();
+    this.disposables.push(
+      sidebar, watcher,
+      workspace.onDidChangeConfiguration(e => {
+        if (e.affectsConfiguration('gitGraphPlus.timeout')) git.setDefaultTimeout(readTimeoutMs());
+        if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) watcher.enabled = readAutoRefresh();
+      }),
+      ...registerSidebarCommands({
+        extensionUri: Uri.file(root), gitService: () => git, repoPath: () => repo, refreshSidebar: sidebar.scheduleRefresh,
+      }),
+    );
+    runInBackground(sidebar.refresh(), 'sidebar refresh');
+  }
+
+  createTreeView(id: string, provider: ConstructorParameters<typeof RowTree>[0]): TreeView<unknown> {
+    const view = id.slice(VIEW_PREFIX.length) as SidebarView;
+    const tree = new RowTree(provider, {
+      view, opened: this.opened, visible: !this.collapsed.has(view),
+      send: (rows, reveal) => this.options.send({ type: 'sidebar.rows', view, rows, reveal }),
+    });
+    this.views.set(view, { tree, refresh: async () => { if (provider instanceof CachedTreeProvider) await provider.refresh(); } });
+    return tree;
+  }
+
+  setContext(key: string, value: unknown): void {
+    if (key !== 'gitGraphPlus.currentBranchHasUpstream' || value === this.hasUpstream) return;
+    this.hasUpstream = value === true;
+    this.sendState();
+  }
+
+  showPanelData(data: BranchData): void {
+    this.sidebar?.showPanelData(data, this.repo);
+  }
+
+  /** Open or close a row, or the whole view (`id` null). */
+  async toggle(view: SidebarView, id: string | null, open: boolean): Promise<void> {
+    const tree = this.views.get(view)?.tree;
+    if (id !== null) {
+      await tree?.setOpen(id, open);
+    } else {
+      if (open) this.collapsed.delete(view);
+      else this.collapsed.add(view);
+      tree?.setVisible(open);
+    }
+    await this.options.layouts.save(this.repo, { collapsed: [...this.collapsed], opened: [...this.opened] });
+  }
+
+  /** The item a row stands for as git has it now: a stash's number, which
+   *  its commands use, changes when another is made or dropped. */
+  async findItem(view: SidebarView, id: string): Promise<TreeItem | undefined> {
+    const shown = this.views.get(view);
+    this.git?.invalidateReads();
+    await shown?.refresh();
+    return shown?.tree.find(id);
+  }
+
+  dispose(): void {
+    for (const d of this.disposables) d.dispose();
+  }
+
+  private sendState(): void {
+    this.options.send({ type: 'sidebar.state', repo: this.repo, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed] });
+  }
+}

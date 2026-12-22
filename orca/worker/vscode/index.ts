@@ -9,6 +9,7 @@ import { text } from '../strings';
 import { getConfiguration, onDidChangeConfiguration } from './config';
 import { getHost } from './host';
 import { currentScope } from './scope';
+import type { Disposable } from './events';
 import type { Extension, WorkspaceFolder } from './types';
 import { Uri } from './uri';
 import { createFileSystemWatcher } from './watcher';
@@ -17,6 +18,7 @@ export { ConfigurationTarget, type ConfigurationChangeEvent, type ConfigurationS
 export { Disposable, EventEmitter, type Event } from './events';
 export { connectHost, type CompatHost } from './host';
 export { l10n } from './l10n';
+export * from './tree';
 export * from './types';
 export { Uri } from './uri';
 export { RelativePattern, type FileSystemWatcher } from './watcher';
@@ -40,7 +42,17 @@ export function setLanguage(language: string): void {
 }
 
 export const commands = {
-  async executeCommand(command: string, ..._args: unknown[]): Promise<unknown> {
+  registerCommand(command: string, callback: (...args: never[]) => unknown): Disposable {
+    const registered = currentScope()?.trees?.commands;
+    registered?.set(command, callback);
+    return { dispose: () => { registered?.delete(command); } };
+  },
+
+  async executeCommand(command: string, ...args: unknown[]): Promise<unknown> {
+    if (command === 'setContext') {
+      currentScope()?.trees?.setContext(String(args[0]), args[1]);
+      return undefined;
+    }
     if (command === 'workbench.view.scm') return getHost().openSourceControl();
     if (command === 'workbench.action.openSettings') {
       // Orca has no command that opens its settings.

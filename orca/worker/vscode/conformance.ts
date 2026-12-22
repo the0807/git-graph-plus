@@ -34,10 +34,12 @@ type Value<E extends number> = `${E}`;
 export const enums: [
   Value<vscode.ViewColumn.Active>, Value<vscode.ViewColumn.Beside>, Value<vscode.ViewColumn.One>,
   Value<vscode.ColorThemeKind.Light>, Value<vscode.ColorThemeKind.Dark>, Value<vscode.ColorThemeKind.HighContrast>, Value<vscode.ColorThemeKind.HighContrastLight>,
+  Value<vscode.TreeItemCollapsibleState.None>, Value<vscode.TreeItemCollapsibleState.Collapsed>, Value<vscode.TreeItemCollapsibleState.Expanded>,
   Value<vscode.ConfigurationTarget.Global>, Value<vscode.ConfigurationTarget.Workspace>, Value<vscode.ConfigurationTarget.WorkspaceFolder>,
 ] = [
   `${compat.ViewColumn.Active}`, `${compat.ViewColumn.Beside}`, `${compat.ViewColumn.One}`,
   `${compat.ColorThemeKind.Light}`, `${compat.ColorThemeKind.Dark}`, `${compat.ColorThemeKind.HighContrast}`, `${compat.ColorThemeKind.HighContrastLight}`,
+  `${compat.TreeItemCollapsibleState.None}`, `${compat.TreeItemCollapsibleState.Collapsed}`, `${compat.TreeItemCollapsibleState.Expanded}`,
   `${compat.ConfigurationTarget.Global}`, `${compat.ConfigurationTarget.Workspace}`, `${compat.ConfigurationTarget.WorkspaceFolder}`,
 ];
 
@@ -85,8 +87,11 @@ type CutArgs<Real extends unknown[], Mine extends unknown[]> = { [I in keyof Rea
 type Messages = 'showInformationMessage' | 'showWarningMessage' | 'showErrorMessage';
 type ShowMessage = (message: string, options: vscode.MessageOptions, ...items: string[]) => Thenable<string | undefined>;
 export const realMessages: (real: typeof vscode.window) => Record<Messages, ShowMessage> = real => real;
-type Window = Omit<typeof vscode.window, Messages> & Record<Messages, ShowMessage>;
+type Window = Omit<typeof vscode.window, Messages | 'createTreeView'> & Record<Messages, ShowMessage>;
 export const windowNamespace: Cut<Window, typeof compat.window> = compat.window;
+// Cut can't see through createTreeView's own type parameter.
+export const treeItem: Pick<vscode.TreeItem, 'label' | 'collapsibleState' | 'contextValue' | 'description' | 'tooltip' | 'command'> = new compat.TreeItem('', compat.TreeItemCollapsibleState.None);
+export const treeView: Same<'visible' | 'reveal' | 'dispose', compat.TreeView<unknown>> = undefined as unknown as vscode.TreeView<unknown>;
 // Three members take less than vscode's: a setting's scope can only be a Uri,
 // a file watcher's pattern only a RelativePattern. The shared code passes
 // nothing else, and its own type check fails if that changes. Here they are

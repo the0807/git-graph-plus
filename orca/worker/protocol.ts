@@ -59,6 +59,15 @@ export type Requests = {
   'gg.theme': { input: { session: string; theme: Theme }; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
   /** Null when the user cancelled. */
+  /** Opens the sidebar panel's session, for the workspace in view. */
+  'gg.sidebar.open': { input: { session: string; workspaceId: string | null; language: string }; output: null };
+  /** Open or close a folding row, or the whole section (`id` null). */
+  'gg.sidebar.toggle': { input: SidebarTarget & { open: boolean }; output: null };
+  /** Run a command of the menus, on a row or on none (a section's buttons).
+   *  Answers once it has started: it may ask the user something. */
+  'gg.sidebar.run': { input: SidebarTarget & { command: string }; output: null };
+  /** What a click on the row does. */
+  'gg.sidebar.click': { input: SidebarTarget & { id: string }; output: null };
   'gg.answer': { input: { session: string; id: number; answer: string | null }; output: null };
 };
 
@@ -87,6 +96,34 @@ export type Events = {
   'gg.msg': { chunks: Chunk[] };
   'gg.notify': { session: string; level: NotifyLevel; message: string };
 };
+
+export const SIDEBAR_VIEWS = ['branches', 'remotes', 'tags', 'stashes', 'worktrees'] as const;
+export type SidebarView = typeof SIDEBAR_VIEWS[number];
+
+type SidebarTarget = { session: string; view: SidebarView; id: string | null };
+
+export type SidebarRow = {
+  /** Names the item, not its place: `branch:feat/x`, `stash:<hash>`. */
+  id: string;
+  depth: number;
+  label: string;
+  description?: string;
+  tooltip?: string;
+  /** A codicon's name. */
+  icon?: string;
+  /** VS Code's `viewItem`, which decides the menu. */
+  context?: string;
+  /** Undefined when there is nothing to open. */
+  open?: boolean;
+  hasCommand: boolean;
+};
+
+/** The sidebar session's messages, sent as the graph tab's are. */
+export type SidebarMessage =
+  /** `message`: why no repository is shown. */
+  | { type: 'sidebar.state'; repo: string | null; message?: string; hasUpstream: boolean; collapsed: SidebarView[] }
+  /** `reveal`: the row to scroll to. */
+  | { type: 'sidebar.rows'; view: SidebarView; rows: SidebarRow[]; reveal?: string };
 
 export function splitText(text: string, size: number): string[] {
   const parts: string[] = [];
