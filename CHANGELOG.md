@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 (2026-12-22)
+
+### New Features
+- **Orca** - Git Graph+ is now also a plugin for [Orca](https://github.com/stablyai/orca): the graph in a tab, the sidebar views in a panel, and SSH workspaces. The README lists what differs from VS Code.
+- **Current Branch Filter** - The branch filter has a **Current** option that shows the checked-out branch and follows it when you switch to another one. (#137)
+- **Preview** - Right-click a Markdown file in a commit to preview it as of that commit. Other files, except HTML, can be previewed when an installed extension adds an optional viewer for them.
+
+### Improvements
+- **Diff Line Numbers** - Added and removed colors and the hatching of missing lines no longer run into the line numbers.
+- **Graph Dots** - The dots of commits not pushed yet or only on the remote are drawn at full strength.
+- **Pull Count** - The number of commits to pull has a neutral badge color instead of a warning color.
+- **Dialogs** - Backgrounds that stood out from the dialog are gone.
+
+### Bug Fixes
+- **Same Names** - When a branch and a tag share a name, merging, rebasing and creating a branch or worktree use the one you picked.
+- **Stashes** - Applying, popping, dropping or restoring from a stash always acts on the one you chose, even if another was added or removed meanwhile.
+- **Switching Repositories** - An operation finishes in the repository it was started in when the view moves to another one, and an open dialog closes instead of acting on the new one.
+- **Interactive Rebase** - If the commits changed while the list was open, the rebase is refused instead of dropping the new ones.
+- **Squash Merge** - Staged changes are no longer taken into the squash commit, and it works when `merge.ff` is set to `false` or `only`.
+- **Squash Messages** - A `squash!`, `fixup!` or `amend!` subject is left out of the combined message, as git does.
+- **Copied Files** - The diff of a copied file, and undoing its changes, no longer mixes in changes to the original.
+- **Check Marks** - Check marks stay visible in themes with a pale button color.
+- **Reveal in File Explorer** - A message says when the file isn't in the working tree, instead of nothing happening.
+
 ## 1.0.1 (2026-12-22)
 
 ### Bug Fixes
