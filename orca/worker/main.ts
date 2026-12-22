@@ -116,6 +116,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       themeKind: THEME_KIND[request.theme],
       themeChanged: new EventEmitter(),
       notify: (level, message) => { if (sessions.get(id)) post('gg.notify', { session: id, level, message }, panel.id); },
+      runTask: task => session.tasks.run(task),
     };
     session.scope = scope;
     runInScope(scope, () => {
@@ -156,6 +157,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     sessions.heard(request.session);
     const session = sessions.get(request.session);
     return session ? { status: 'alive', seq: session.posted } : { status: 'unknown' };
+  });
+
+  handle('gg.answer', async ({ session, id, answer }) => {
+    sessions.heard(session);
+    sessions.get(session)?.tasks.answer(id, answer);
+    return null;
   });
 
   orca.commands.register('open', async () => {

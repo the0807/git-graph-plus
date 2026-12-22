@@ -6,12 +6,16 @@ import type { Uri } from './uri';
 
 interface MessageOptions { modal?: boolean; detail?: string }
 
-/** Shows the text in the graph tab. Buttons are not offered yet, so a message
- *  that has them answers as when the user closes it. */
+/** Shows the text in the graph tab, which answers one that has buttons. */
 const show = (level: 'info' | 'warning' | 'error') => (
-  message: string, ..._items: Array<string | MessageOptions>
+  message: string, ...items: Array<string | MessageOptions>
 ): Promise<string | undefined> => {
   const scope = currentScope();
+  const buttons = items.filter(item => typeof item === 'string');
+  const { modal = false, detail } = items.find(item => typeof item !== 'string') ?? {};
+  if (scope && (buttons.length || modal)) {
+    return scope.runTask({ kind: 'ask', level, message, detail, modal, buttons }).then(answer => answer ?? undefined);
+  }
   if (scope) scope.notify(level, message);
   else getHost().log(message);
   return Promise.resolve(undefined);

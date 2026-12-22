@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Chunk, Events, OpenRequest, Requests, Theme } from '../../worker/protocol';
 import { text } from '../../worker/strings';
-import { Connection, type PluginBridge } from '../connection';
+import { Connection, type ConnectionHandlers, type PluginBridge } from '../connection';
 
 /** A worker that keeps one session and can be told to misbehave. */
 function fakeWorker() {
@@ -10,6 +10,7 @@ function fakeWorker() {
   const received: Array<{ type: string }> = [];
   const pings = vi.fn();
   const themes: Theme[] = [];
+  const answers: unknown[] = [];
   const state = {
     session: null as string | null,
     seq: 0,
@@ -43,6 +44,10 @@ function fakeWorker() {
         themes.push((input as Requests['gg.theme']['input']).theme);
         return null as never;
       }
+      if (name === 'gg.answer') {
+        answers.push(input);
+        return null as never;
+      }
       if (name === 'gg.ping') {
         pings();
         return ((input as Requests['gg.ping']['input']).session === state.session ? { status: 'alive', seq: state.posted } : { status: 'unknown' }) as never;
@@ -61,17 +66,18 @@ function fakeWorker() {
   const post = <K extends keyof Events>(event: K, payload: Events[K]) => listeners.get(event)!(payload);
   const message = (value: unknown, session = state.session!) =>
     post('gg.msg', { chunks: [{ session, seq: ++state.seq, index: 0, total: 1, gzip: false, part: JSON.stringify(value) }] });
-  return { bridge, state, opens, received, pings, themes, post, message, types: () => received.map(m => m.type) };
+  return { bridge, state, opens, received, pings, themes, answers, post, message, types: () => received.map(m => m.type) };
 }
 
 async function connect() {
   const worker = fakeWorker();
   const delivered: Array<{ type: string; payload?: unknown }> = [];
   const onNotify = vi.fn();
+  const onTask = vi.fn<ConnectionHandlers['onTask']>(async () => 'done');
   const tab = { visible: true, theme: 'dark' as Theme };
-  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify, isVisible: () => tab.visible, theme: () => tab.theme });
+  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify, onTask, isVisible: () => tab.visible, theme: () => tab.theme });
   await connection.open({ repo: '/repo', folder: '/' }, 'ko');
-  return { worker, delivered, onNotify, connection, tab };
+  return { worker, delivered, onNotify, onTask, connection, tab };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -90,7 +96,7 @@ describe('Connection', () => {
   it('passes on why the first open failed', async () => {
     const worker = fakeWorker();
     worker.state.failOpen = new Error('no');
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true, theme: () => 'dark' });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), onTask: vi.fn(), isVisible: () => true, theme: () => 'dark' });
     await expect(connection.open({ repo: '/repo', folder: '/' }, 'ko')).rejects.toThrow('no');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(worker.pings).not.toHaveBeenCalled();
@@ -103,6 +109,27 @@ describe('Connection', () => {
     connection.send({ type: 'b' });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(worker.types()).toEqual(['a', 'b']);
+  });
+
+  it('answers what the worker asks, but not for a session that is over', async () => {
+    const { worker, onTask, delivered } = await connect();
+    const task = { kind: 'copy', text: 'x' };
+    worker.message({ type: 'gg.task', id: 7, task });
+    await settle();
+    expect(onTask).toHaveBeenCalledWith(task, expect.any(AbortSignal));
+    expect(worker.answers).toEqual([{ session: worker.state.session, id: 7, answer: 'done' }]);
+    expect(delivered).toEqual([]);
+
+    let press = (_answer: string) => {};
+    onTask.mockImplementationOnce(() => new Promise(resolve => { press = resolve; }));
+    worker.message({ type: 'gg.task', id: 8, task });
+    await settle();
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onTask.mock.lastCall![1].aborted).toBe(true);
+    press('done');
+    await settle();
+    expect(worker.answers).toHaveLength(1);
   });
 
   it('delivers the current session\'s messages only', async () => {
@@ -165,7 +192,7 @@ describe('Connection', () => {
 
   it.each(['opening', 'reopening'])('recovers from a message lost while %s', async when => {
     const worker = fakeWorker();
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true, theme: () => 'dark' });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), onTask: vi.fn(), isVisible: () => true, theme: () => 'dark' });
     const loseOne = () => { worker.state.onOpen = null; worker.state.seq++; worker.message({ type: 'late' }); };
     if (when === 'opening') worker.state.onOpen = loseOne;
     await connection.open({ repo: '/repo', folder: '/' }, 'ko');

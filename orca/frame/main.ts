@@ -3,13 +3,14 @@ import { text } from '../worker/strings';
 import { Connection, type PluginBridge } from './connection';
 import { fileIconFiller, type FileIconPack } from './file-icons';
 import { OVERLAY_CSS, showCover, showNotice } from './overlay';
+import { runTask, type TaskHost } from './tasks';
 import { themeCss } from './theme';
 
 // The graph tab: gives the shared webview app the VS Code API it expects,
 // backed by the plugin's worker, and then loads it.
 
 /** The slice of Orca's frame API the tab uses. */
-interface OrcaFrame {
+interface OrcaFrame extends TaskHost {
   readonly locale: string;
   readonly plugin: PluginBridge;
   readonly document: { get(): Promise<{ content: { text: string } }> };
@@ -63,6 +64,7 @@ async function boot(): Promise<void> {
       else deliver(message);
     },
     onNotify: showNotice,
+    onTask: (task, signal) => runTask(task, orca, language, signal),
     isVisible,
     theme,
   });

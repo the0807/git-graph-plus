@@ -15,6 +15,14 @@ const en = {
   settingsLocation: 'The settings are in Orca\'s Settings, under Plugins > Git Graph Plus.',
   invalidSetting: 'The "{0}" setting is not JSON of the expected form, so its default is used.',
   invalidSettingEntry: 'The "{0}" setting has an entry that can\'t be used and is skipped: {1}',
+  copy: 'Copy',
+  open: 'Open',
+  save: 'Save',
+  cancel: 'Cancel',
+  close: 'Close',
+  readyToCopy: 'Ready to copy.',
+  readyToSave: '{0} is ready to save.',
+  notCopied: 'Nothing was copied.',
 };
 
 export type StringKey = keyof typeof en;
@@ -35,6 +43,14 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     settingsLocation: '설정은 Orca 설정의 플러그인 > Git Graph Plus에 있습니다.',
     invalidSetting: '"{0}" 설정이 올바른 형식의 JSON이 아니어서 기본값을 사용합니다.',
     invalidSettingEntry: '"{0}" 설정에 사용할 수 없는 항목이 있어 건너뜁니다: {1}',
+    copy: '복사',
+    open: '열기',
+    save: '저장',
+    cancel: '취소',
+    close: '닫기',
+    readyToCopy: '복사할 준비가 되었습니다.',
+    readyToSave: '{0} 파일을 저장할 준비가 되었습니다.',
+    notCopied: '복사하지 않았습니다.',
   },
   zh: {
     notSupportedYet: '此功能在 Orca 中尚不可用。',
@@ -50,6 +66,14 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     settingsLocation: '设置位于 Orca 设置的“插件 > Git Graph Plus”中。',
     invalidSetting: '“{0}”设置不是符合要求格式的 JSON，因此使用默认值。',
     invalidSettingEntry: '“{0}”设置中有无法使用的条目，已跳过：{1}',
+    copy: '复制',
+    open: '打开',
+    save: '保存',
+    cancel: '取消',
+    close: '关闭',
+    readyToCopy: '已准备好复制。',
+    readyToSave: '{0} 已准备好保存。',
+    notCopied: '未复制任何内容。',
   },
 };
 

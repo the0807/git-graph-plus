@@ -1,5 +1,5 @@
 import type { ExtensionMessage } from '../../src/utils/message-bus';
-import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type NotifyLevel, type OpenRequest, type Requests, type Theme, type View } from '../worker/protocol';
+import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type FrameTask, type NotifyLevel, type OpenRequest, type Requests, type TaskMessage, type Theme, type View } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { isViewMessage } from '../worker/view-messages';
 import { FrameReceiver } from './receiver';
@@ -14,6 +14,9 @@ export interface ConnectionHandlers {
   /** A message for the webview app. */
   deliver(message: ExtensionMessage): void;
   onNotify(level: NotifyLevel, message: string): void;
+  /** Does what the worker asks and resolves with its answer. Never rejects.
+   *  `signal` aborts when the session that asked is over. */
+  onTask(task: FrameTask, signal: AbortSignal): Promise<string | null>;
   /** Whether the user can see the tab. Orca keeps hidden tabs running. */
   isVisible(): boolean;
   /** Orca's theme now. */
@@ -70,6 +73,8 @@ export class Connection {
   private lastGetLog: Message | null = null;
   /** The actions sent whose end the worker has not told of, by number. */
   private readonly running = new Set<number>();
+  /** Aborts the tasks of the current session. */
+  private tasks = new AbortController();
   private retryMs = RETRY_MS;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -185,6 +190,8 @@ export class Connection {
     // Set before asking: the worker's first messages can overtake its answer.
     const session = newSessionId();
     this.session = session;
+    this.tasks.abort();
+    this.tasks = new AbortController();
     this.seq = 0;
     this.receiver = new FrameReceiver(
       message => this.deliver(message),
@@ -197,15 +204,28 @@ export class Connection {
   }
 
   private deliver(value: unknown): void {
-    const message = value as ExtensionMessage | DoneMessage;
+    const message = value as ExtensionMessage | DoneMessage | TaskMessage;
     if (message.type === 'gg.done') {
       this.running.delete(message.seq);
+      return;
+    }
+    if (message.type === 'gg.task') {
+      void this.runTask(message);
       return;
     }
     if (message.type === 'repoList') this.activeRepo = message.payload.active;
     // The filters were the old repository's.
     if (message.type === 'repoChanged' && message.payload.what === 'repo') this.lastGetLog = null;
     this.handlers.deliver(message);
+  }
+
+  private async runTask({ id, task }: TaskMessage): Promise<void> {
+    const { session } = this;
+    const { signal } = this.tasks;
+    const answer = await this.handlers.onTask(task, signal);
+    if (signal.aborted) return;
+    // Lost with the session at worst, which ends the wait in the worker too.
+    await this.plugin.request('gg.answer', { session, id, answer }).catch(() => this.check());
   }
 
   private sessionOver(): void {

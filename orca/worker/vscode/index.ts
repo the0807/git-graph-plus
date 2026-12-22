@@ -53,8 +53,15 @@ export const commands = {
 
 export const env = {
   get language(): string { return getHost().language; },
-  clipboard: { writeText: async (_value: string): Promise<void> => { throw notSupported(); } },
-  openExternal: async (_target: Uri): Promise<boolean> => { throw notSupported(); },
+  clipboard: {
+    writeText: async (value: string): Promise<void> => {
+      // Resolving would have the caller say it was copied.
+      if (!await currentScope()?.runTask({ kind: 'copy', text: value })) throw new Error(text('notCopied', getHost().language));
+    },
+  },
+  openExternal: async (target: Uri): Promise<boolean> => (
+    await currentScope()?.runTask({ kind: 'openExternal', url: target.toString() }) != null
+  ),
 };
 
 export const extensions = {

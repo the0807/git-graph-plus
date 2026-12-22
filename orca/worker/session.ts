@@ -1,4 +1,5 @@
 import type { WorkerChannel } from './channel';
+import { FrameTasks } from './frame-tasks';
 import { ChunkAssembler, type Chunk, type DoneMessage } from './protocol';
 import { isViewMessage } from './view-messages';
 import { EventEmitter } from './vscode/events';
@@ -15,6 +16,7 @@ export class GraphSession {
   /** The last message posted whole. */
   posted = 0;
   readonly panel: WebviewPanel;
+  readonly tasks: FrameTasks;
   /** Set once the tab's MainPanel runs. */
   scope: PanelScope | null = null;
   graph: MainPanel | null = null;
@@ -28,6 +30,7 @@ export class GraphSession {
     readonly id: string, readonly tab: string, private readonly channel: WorkerChannel,
     onReveal: () => void, private readonly onDispose: () => void,
   ) {
+    this.tasks = new FrameTasks(message => channel.send(message));
     this.panel = {
       webview: {
         // The tab loads its own page; MainPanel's html is not used.
@@ -72,6 +75,7 @@ export class GraphSession {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.tasks.dispose();
     this.onDispose();
     this.closed.fire();
   }

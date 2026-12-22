@@ -59,7 +59,7 @@ describe('EventEmitter', () => {
 });
 
 describe('scopes', () => {
-  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, themeKind, themeChanged: new EventEmitter(), notify: vi.fn() });
+  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, themeKind, themeChanged: new EventEmitter(), notify: vi.fn(), runTask: async () => null });
   const folder = () => workspace.workspaceFolders?.[0].uri.path;
 
   it('gives each tab its own folder and theme, also after an await', async () => {
@@ -157,20 +157,32 @@ describe('what the Orca bundle does not do yet', () => {
     const message = text('notSupportedYet', 'ko');
     await expect(commands.executeCommand('vscode.diff')).rejects.toThrow(message);
     await expect(window.showTextDocument(Uri.file('/a'))).rejects.toThrow(message);
-    await expect(env.openExternal(Uri.parse('https://example.com'))).rejects.toThrow(message);
-    await expect(env.clipboard.writeText('x')).rejects.toThrow(message);
     await expect(window.showSaveDialog({})).rejects.toThrow(message);
     expect(() => window.createTerminal({ name: 'x' })).toThrow(message);
   });
 });
 
 describe('messages and languages', () => {
-  it('shows a message in the tab, and takes one with buttons as dismissed', async () => {
+  const inTab = <T>(runTask: PanelScope['runTask'], run: () => T, notify = vi.fn()) =>
+    runInScope({ folder: '/r', themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, run);
+
+  it('shows a message in the tab, and asks one that has buttons', async () => {
     const notify = vi.fn();
-    const answer = await runInScope({ folder: '/r', themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify }, () => window.showWarningMessage('m', { modal: true }, 'Yes'));
-    expect(answer).toBeUndefined();
+    const runTask = vi.fn<PanelScope['runTask']>(async () => 'Yes');
+    await inTab(runTask, () => window.showWarningMessage('m'), notify);
     expect(notify).toHaveBeenCalledWith('warning', 'm');
-    expect(host.log).not.toHaveBeenCalled();
+    expect(runTask).not.toHaveBeenCalled();
+    expect(await inTab(runTask, () => window.showWarningMessage('sure?', { modal: true, detail: 'd' }, 'Yes', 'No'))).toBe('Yes');
+    expect(runTask).toHaveBeenCalledWith({ kind: 'ask', level: 'warning', message: 'sure?', detail: 'd', modal: true, buttons: ['Yes', 'No'] });
+    expect(await inTab(async () => null, () => window.showErrorMessage('m', 'Retry'))).toBeUndefined();
+  });
+  it('opens a link and copies in the tab, and tells when it did not', async () => {
+    const runTask = vi.fn<PanelScope['runTask']>(async () => 'done');
+    expect(await inTab(runTask, () => env.openExternal(Uri.parse('https://example.com/a?b=c#d')))).toBe(true);
+    await inTab(runTask, () => env.clipboard.writeText('x'));
+    expect(runTask.mock.calls.map(([task]) => task)).toEqual([{ kind: 'openExternal', url: 'https://example.com/a?b=c#d' }, { kind: 'copy', text: 'x' }]);
+    expect(await inTab(async () => null, () => env.openExternal(Uri.parse('https://example.com')))).toBe(false);
+    await expect(inTab(async () => null, () => env.clipboard.writeText('x'))).rejects.toThrow(text('notCopied', 'ko'));
   });
   it('logs a message that belongs to no tab', async () => {
     await window.showErrorMessage('lost');

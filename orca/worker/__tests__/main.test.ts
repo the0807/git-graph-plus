@@ -7,7 +7,7 @@ import { MainPanel } from '../../../src/panels/MainPanel';
 import activate, { deactivate } from '../main';
 import { parseViewFile, type OpenRequest } from '../protocol';
 import { text } from '../strings';
-import { ColorThemeKind, EventEmitter, Uri } from '../vscode';
+import { ColorThemeKind, EventEmitter, Uri, window } from '../vscode';
 import { runInScope } from '../vscode/scope';
 import { fakeOrca } from './fake-orca';
 
@@ -313,10 +313,47 @@ describe('the graph tab', () => {
   });
 });
 
+describe('what only the tab can do', () => {
+  const tasks = (orca: Awaited<ReturnType<typeof start>>) => orca.messages('s1').filter(m => m.type === 'gg.task') as unknown as Array<{ id: number; task: Record<string, unknown> }>;
+
+  it('copies there, and says so only once it is done', async () => {
+    const orca = await start();
+    await orca.open('s1');
+    const sendCopy = () => orca.send('p1', 's1', { type: 'copyToClipboard', payload: { text: 'abc' } });
+    await sendCopy();
+    await waitFor(() => expect(tasks(orca)).toMatchObject([{ task: { kind: 'copy', text: 'abc' } }]));
+    expect(orca.ofType('s1', 'operationComplete')).toEqual([]);
+    await orca.request('p1', 'gg.answer', { session: 's1', id: tasks(orca)[0].id, answer: 'done' });
+    await waitFor(() => expect(orca.ofType('s1', 'operationComplete')).toHaveLength(1));
+
+    await sendCopy();
+    await waitFor(() => expect(tasks(orca)).toHaveLength(2));
+    await orca.request('p1', 'gg.answer', { session: 's1', id: tasks(orca)[1].id, answer: null });
+    await waitFor(() => expect(orca.ofType('s1', 'error').at(-1)?.payload).toMatchObject({ message: text('notCopied', 'ko') }));
+    expect(orca.ofType('s1', 'operationComplete')).toHaveLength(1);
+  });
+
+  it('ends a question when its tab closes', async () => {
+    const orca = await start();
+    await orca.open('s1');
+    // Asked from a handler, so in the tab's own scope.
+    let asked: Promise<string | undefined> | undefined;
+    const send = vi.spyOn(MainPanel.prototype, 'resolveRepoRelativePath').mockImplementation(() => {
+      asked = window.showErrorMessage('Sure?', { modal: true }, 'Yes');
+      return repo;
+    });
+    await orca.send('p1', 's1', { type: 'copyFilePath', payload: { file: 'a' } });
+    await waitFor(() => expect(tasks(orca)[0]).toMatchObject({ task: { kind: 'ask', message: 'Sure?', modal: true, buttons: ['Yes'] } }));
+    send.mockRestore();
+    await orca.open('s2');
+    expect(await asked).toBeUndefined();
+  });
+});
+
 describe('a request from outside the graph tabs', () => {
   const uri = Uri.file('/');
   /** Runs as the sidebar of a folder does. */
-  const from = (folder: string, run: () => void) => runInScope({ folder, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify: () => {} }, run);
+  const from = (folder: string, run: () => void) => runInScope({ folder, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify: () => {}, runTask: async () => null }, run);
   const viewFileOf = (folder: string) => `.git/git-graph-plus/${basename(folder)}.gitgraphplus`;
 
   it('shows a modal in the tab of its repository, brought to the front', async () => {

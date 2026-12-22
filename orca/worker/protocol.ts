@@ -58,6 +58,8 @@ export type Requests = {
   'gg.send': { input: Chunk; output: null };
   'gg.theme': { input: { session: string; theme: Theme }; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
+  /** Null when the user cancelled. */
+  'gg.answer': { input: { session: string; id: number; answer: string | null }; output: null };
 };
 
 /** Sent among the app's messages: the worker is done with the action the tab
@@ -66,6 +68,18 @@ export type Requests = {
 export type DoneMessage = { type: 'gg.done'; seq: number };
 
 export type NotifyLevel = 'info' | 'warning' | 'error';
+
+/** What the worker can't do itself: only the tab can ask the user, and Orca
+ *  lets only the tab copy, open links and save, right after a click. */
+export type FrameTask =
+  | { kind: 'ask'; level: NotifyLevel; message: string; detail?: string; modal: boolean; buttons: string[] }
+  | { kind: 'copy'; text: string }
+  | { kind: 'openExternal'; url: string }
+  | { kind: 'saveAs'; name: string; mimeType: string; base64: string };
+
+/** Sent among the app's messages, so a large one is cut into chunks too. The
+ *  tab answers with `gg.answer`. */
+export type TaskMessage = { type: 'gg.task'; id: number; task: FrameTask };
 
 /** Worker to tab (`panels.post`). */
 export type Events = {

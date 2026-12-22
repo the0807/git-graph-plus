@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import type { FrameTask } from '../protocol';
 import type { EventEmitter } from './events';
 import type { ColorThemeKind } from './types';
 
@@ -9,6 +10,8 @@ export interface PanelScope {
   themeKind: ColorThemeKind;
   readonly themeChanged: EventEmitter<unknown>;
   notify(level: 'info' | 'warning' | 'error', message: string): void;
+  /** See FrameTasks.run. */
+  runTask(task: FrameTask): Promise<string | null>;
 }
 
 const scopes = new AsyncLocalStorage<PanelScope>();
