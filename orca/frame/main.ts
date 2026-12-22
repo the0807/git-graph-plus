@@ -1,4 +1,4 @@
-import type { Theme } from '../worker/protocol';
+import { parseViewFile, type Theme } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { Connection, type PluginBridge } from './connection';
 import { fileIconFiller, type FileIconPack } from './file-icons';
@@ -83,8 +83,7 @@ async function boot(): Promise<void> {
   const start = async (): Promise<void> => {
     try {
       const { content } = await orca.document.get();
-      const { repo } = JSON.parse(content.text) as { repo: string };
-      await connection.open(repo, language);
+      await connection.open(parseViewFile(content.text), language);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       showCover(`${text('connectionFailed', language)} ${reason}`, text('reopenHere', language), () => { void start(); });

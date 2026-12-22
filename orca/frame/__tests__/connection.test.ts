@@ -70,7 +70,7 @@ async function connect() {
   const onNotify = vi.fn();
   const tab = { visible: true, theme: 'dark' as Theme };
   const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify, isVisible: () => tab.visible, theme: () => tab.theme });
-  await connection.open('/repo', 'ko');
+  await connection.open({ repo: '/repo', folder: '/' }, 'ko');
   return { worker, delivered, onNotify, connection, tab };
 }
 
@@ -84,14 +84,14 @@ afterEach(() => { vi.useRealTimers(); });
 describe('Connection', () => {
   it('opens the repository in the tab\'s language', async () => {
     const { worker } = await connect();
-    expect(worker.opens).toEqual([{ session: expect.stringMatching(/^[0-9a-f]{32}$/), repo: '/repo', language: 'ko', theme: 'dark' }]);
+    expect(worker.opens).toEqual([{ session: expect.stringMatching(/^[0-9a-f]{32}$/), repo: '/repo', folder: '/', language: 'ko', theme: 'dark' }]);
   });
 
   it('passes on why the first open failed', async () => {
     const worker = fakeWorker();
     worker.state.failOpen = new Error('no');
     const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true, theme: () => 'dark' });
-    await expect(connection.open('/repo', 'ko')).rejects.toThrow('no');
+    await expect(connection.open({ repo: '/repo', folder: '/' }, 'ko')).rejects.toThrow('no');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(worker.pings).not.toHaveBeenCalled();
   });
@@ -124,7 +124,7 @@ describe('Connection', () => {
     worker.state.session = null; // the worker restarted
     await vi.advanceTimersByTimeAsync(20_000);
     expect(worker.opens).toHaveLength(2);
-    expect(worker.opens[1]).toMatchObject({ repo: '/repo', resume: { getLog, repo: '/repo' } });
+    expect(worker.opens[1]).toMatchObject({ repo: '/repo', folder: '/', resume: { getLog, repo: '/repo' } });
     expect(worker.opens[1].session).not.toBe(worker.opens[0].session);
     worker.message({ type: 'fullRefresh' });
     await settle();
@@ -160,7 +160,7 @@ describe('Connection', () => {
     await settle();
     worker.state.session = null;
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(worker.opens[1]).toMatchObject({ repo: '/repo', resume: { getLog: null, repo: '/repo/sub' } });
+    expect(worker.opens[1]).toMatchObject({ repo: '/repo', folder: '/', resume: { getLog: null, repo: '/repo/sub' } });
   });
 
   it.each(['opening', 'reopening'])('recovers from a message lost while %s', async when => {
@@ -168,7 +168,7 @@ describe('Connection', () => {
     const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true, theme: () => 'dark' });
     const loseOne = () => { worker.state.onOpen = null; worker.state.seq++; worker.message({ type: 'late' }); };
     if (when === 'opening') worker.state.onOpen = loseOne;
-    await connection.open('/repo', 'ko');
+    await connection.open({ repo: '/repo', folder: '/' }, 'ko');
     if (when === 'reopening') {
       worker.state.onOpen = loseOne;
       worker.state.session = null;

@@ -1,5 +1,5 @@
 import type { ExtensionMessage } from '../../src/utils/message-bus';
-import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type NotifyLevel, type OpenRequest, type Requests, type Theme } from '../worker/protocol';
+import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type NotifyLevel, type OpenRequest, type Requests, type Theme, type View } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { isViewMessage } from '../worker/view-messages';
 import { FrameReceiver } from './receiver';
@@ -57,8 +57,8 @@ export class Connection {
   private receiver: FrameReceiver | null = null;
   /** The session being opened lost a message already. */
   private broken = false;
-  /** The repository the tab was opened for. */
-  private repo = '';
+  /** What the tab was opened for. */
+  private view: View = { repo: '', folder: '' };
   /** The one it shows: the dropdown also leads to submodules. */
   private activeRepo = '';
   private language = 'en';
@@ -83,9 +83,9 @@ export class Connection {
   }
 
   /** Rejects with the worker's reason when the repository can't be opened. */
-  async open(repo: string, language: string): Promise<void> {
-    this.repo = repo;
-    this.activeRepo = repo;
+  async open(view: View, language: string): Promise<void> {
+    this.view = view;
+    this.activeRepo = view.repo;
     this.language = language;
     this.state = 'opening';
     try {
@@ -188,10 +188,10 @@ export class Connection {
       message => this.deliver(message),
       () => { if (this.session === session) this.sessionOver(); },
     );
-    const { repo, language } = this;
+    const { view, language } = this;
     const theme = this.handlers.theme();
     this.sentTheme = theme;
-    await this.plugin.request('gg.open', { session, repo, language, theme, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
+    await this.plugin.request('gg.open', { session, ...view, language, theme, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
   }
 
   private deliver(value: unknown): void {

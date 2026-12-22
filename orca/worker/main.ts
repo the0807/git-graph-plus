@@ -2,7 +2,6 @@ import { homedir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { MainPanel } from '../../src/panels/MainPanel';
-import { RepoDiscoveryService } from '../../src/services/repo-discovery';
 import { runInBackground } from '../../src/utils/background';
 import { initL10n } from '../../src/utils/l10n';
 import { setLogSink } from '../../src/utils/log';
@@ -19,6 +18,7 @@ import { text, type StringKey } from './strings';
 import { ensureViewFile, LinkedViewFileError } from './view-file';
 import { ColorThemeKind, connectHost, EventEmitter, setLanguage, Uri, type CompatHost } from './vscode';
 import { runInScope, type PanelScope } from './vscode/scope';
+import { findRepo, mayOpen } from './workspace-repo';
 
 /** The plugin folder: the bundle is at its root. */
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -29,12 +29,6 @@ const LANGUAGE_KEY = 'language';
 const THEME_KIND = { light: ColorThemeKind.Light, dark: ColorThemeKind.Dark };
 
 const isLocal = (workspace: OrcaWorkspace) => workspace.hostId === null || workspace.hostId === 'local';
-
-/** Whether the repo dropdown of `root`'s tab can lead to `repo`. */
-async function isRepoUnder(root: string, repo: string): Promise<boolean> {
-  if (samePath(root, repo)) return true;
-  return (await RepoDiscoveryService.discoverRepos([root])).some(found => samePath(found.path, repo));
-}
 
 /** Orca passes `code` on to the tab, which then reconnects. */
 const sessionOver = () => Object.assign(new Error('The session is over'), { code: 'conflict' });
@@ -97,9 +91,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     // The path comes from a file anyone could have committed: open only what
     // the user has open in Orca.
     const { workspaces } = await orca.host.call('workspace.list');
-    if (!workspaces.some(w => isLocal(w) && samePath(w.path, request.repo))) throw fail('unknownRepository');
+    if (!workspaces.some(w => isLocal(w) && samePath(w.path, request.folder))) throw fail('unknownRepository');
+    if (!await mayOpen(request.folder, request.repo)) throw fail('unknownRepository');
     const { resume } = request;
-    const repo = resume && await isRepoUnder(request.repo, resume.repo) ? resume.repo : request.repo;
+    // The dropdown leads to what is in the folder and in the repository.
+    const canResume = resume && (await mayOpen(request.folder, resume.repo) || await mayOpen(request.repo, resume.repo));
+    const repo = canResume ? resume.repo : request.repo;
 
     sessions.ofTab(panel.id)?.dispose();
     const { session: id } = request;
@@ -109,7 +106,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     });
     sessions.add(session);
     const scope: PanelScope = {
-      folder: request.repo,
+      folder: request.folder,
       themeKind: THEME_KIND[request.theme],
       themeChanged: new EventEmitter(),
       notify: (level, message) => { if (sessions.get(id)) post('gg.notify', { session: id, level, message }, panel.id); },
@@ -160,10 +157,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const workspace = workspaces.find(w => w.id === context?.workspaceId);
     if (!workspace) throw fail('noWorkspace');
     if (!isLocal(workspace)) throw fail(workspace.hostId?.startsWith('ssh:') ? 'sshNotSupportedYet' : 'notSupportedYet');
-    const path = await ensureViewFile(workspace.path).catch((err: unknown) => {
+    const repo = await findRepo(workspace.path);
+    if (!repo) throw fail('notARepository');
+    const path = await ensureViewFile(workspace.path, repo).catch((err: unknown) => {
       throw err instanceof LinkedViewFileError ? fail('viewFileIsLink') : err;
     });
-    if (!path) throw fail('notARepository');
     await orca.host.call('editor.open', { workspaceId: workspace.id, path });
   });
 }

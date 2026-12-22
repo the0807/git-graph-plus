@@ -20,10 +20,23 @@ export const REQUEST_CHUNK_CHARS = 20_000;
 /** Orca's theme, as the tab sees it. */
 export type Theme = 'light' | 'dark';
 
-export type OpenRequest = {
+/** What a view file, which the tab is opened for, names. */
+export type View = {
+  repo: string;
+  /** The folder open in Orca: `repo`, a folder in it, or one around it. */
+  folder: string;
+};
+
+/** Throws when the text is not a view file's. */
+export function parseViewFile(text: string): View {
+  const { repo, folder = repo } = JSON.parse(text) as Partial<Record<keyof View, unknown>>;
+  if (typeof repo !== 'string' || typeof folder !== 'string') throw new Error('Not a Git Graph+ view file');
+  return { repo, folder };
+}
+
+export type OpenRequest = View & {
   /** Made by the tab: the worker's first messages can overtake its answer. */
   session: string;
-  repo: string;
   language: string;
   theme: Theme;
   /** The tab was open before and lost its session: refresh everything, in the

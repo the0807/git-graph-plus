@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import { basename, join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
 import { resolveGitDirs } from '../../../src/git/git-dirs';
+import { parseViewFile } from '../protocol';
 import { ensureViewFile, LinkedViewFileError } from '../view-file';
 
 let root: string;
@@ -21,9 +22,9 @@ const excludeLines = (path: string) => readFileSync(join(resolveGitDirs(path).co
 
 describe('ensureViewFile', () => {
   it('puts the file inside .git', async () => {
-    const file = await ensureViewFile(repo);
+    const file = await ensureViewFile(repo, repo);
     expect(file).toBe('.git/git-graph-plus/repo.gitgraphplus');
-    expect(JSON.parse(readFileSync(join(repo, file!), 'utf8'))).toEqual({ version: 1, repo });
+    expect(JSON.parse(readFileSync(join(repo, file), 'utf8'))).toEqual({ version: 1, repo, folder: repo });
     expect(status(repo)).toBe('');
   });
 
@@ -31,9 +32,9 @@ describe('ensureViewFile', () => {
     const worktree = join(root, 'wt');
     runGit(repo, ['worktree', 'add', '-q', worktree]);
     writeFileSync(join(repo, '.git', 'info', 'exclude'), '*.log'); // no newline at the end
-    expect(await ensureViewFile(worktree)).toBe('.git-graph-plus/wt.gitgraphplus');
-    await ensureViewFile(worktree);
-    expect(excludeLines(worktree)).toEqual(['*.log', '/.git-graph-plus/', '']);
+    expect(await ensureViewFile(worktree, worktree)).toBe('.git-graph-plus/wt.gitgraphplus');
+    await ensureViewFile(worktree, worktree);
+    expect(excludeLines(worktree)).toEqual(['*.log', '.git-graph-plus/', '']);
     expect(status(worktree)).toBe('');
   });
 
@@ -42,7 +43,7 @@ describe('ensureViewFile', () => {
     runGit(repo, ['worktree', 'add', '-q', worktree]);
     const eucKr = Buffer.from([0xc7, 0xd1, 0x2e, 0x74, 0x0a]);
     writeFileSync(join(repo, '.git', 'info', 'exclude'), eucKr);
-    await ensureViewFile(worktree);
+    await ensureViewFile(worktree, worktree);
     expect(readFileSync(join(repo, '.git', 'info', 'exclude')).subarray(0, 5)).toEqual(eucKr);
   });
 
@@ -60,7 +61,7 @@ describe('ensureViewFile', () => {
     runGit(repo, ['commit', '-q', '-m', 'link']);
     const worktree = join(root, 'wt');
     runGit(repo, ['worktree', 'add', '-q', worktree]);
-    await expect(ensureViewFile(worktree)).rejects.toThrow(LinkedViewFileError);
+    await expect(ensureViewFile(worktree, worktree)).rejects.toThrow(LinkedViewFileError);
     expect(readFileSync(join(target, 'wt.gitgraphplus'), 'utf8')).toBe('precious');
   });
 
@@ -69,18 +70,41 @@ describe('ensureViewFile', () => {
     initRepo(parent);
     runGit(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', repo, 'sub']);
     rmSync(join(resolveGitDirs(join(parent, 'sub')).commonDir, 'info'), { recursive: true, force: true });
-    expect(await ensureViewFile(join(parent, 'sub'))).toBe('.git-graph-plus/sub.gitgraphplus');
+    expect(await ensureViewFile(join(parent, 'sub'), join(parent, 'sub'))).toBe('.git-graph-plus/sub.gitgraphplus');
     expect(status(join(parent, 'sub'))).toBe('');
   });
 
   it('corrects the file of a repository that was moved', async () => {
     mkdirSync(join(repo, '.git', 'git-graph-plus'));
     writeFileSync(join(repo, '.git', 'git-graph-plus', `${basename(repo)}.gitgraphplus`), '{"version":1,"repo":"/old"}\n');
-    const file = await ensureViewFile(repo);
-    expect(JSON.parse(readFileSync(join(repo, file!), 'utf8')).repo).toBe(repo);
+    const file = await ensureViewFile(repo, repo);
+    expect(JSON.parse(readFileSync(join(repo, file), 'utf8')).repo).toBe(repo);
   });
 
-  it('returns null outside a repository', async () => {
-    expect(await ensureViewFile(root)).toBeNull();
+  it('keeps the file in the folder that is open, out of the repository\'s status', async () => {
+    const folder = join(repo, 'packages', '한글 [a]');
+    mkdirSync(folder, { recursive: true });
+    const file = await ensureViewFile(folder, repo);
+    expect(file).toBe('.git-graph-plus/한글 [a].gitgraphplus');
+    expect(JSON.parse(readFileSync(join(folder, file), 'utf8'))).toEqual({ version: 1, repo, folder });
+    expect(status(repo)).toBe('');
+  });
+
+  it('leaves the repositories of a folder of repositories alone', async () => {
+    const before = readFileSync(join(repo, '.git', 'info', 'exclude'), 'utf8');
+    const file = await ensureViewFile(root, repo);
+    expect(JSON.parse(readFileSync(join(root, file), 'utf8'))).toEqual({ version: 1, repo, folder: root });
+    expect(readFileSync(join(repo, '.git', 'info', 'exclude'), 'utf8')).toBe(before);
+  });
+});
+
+describe('parseViewFile', () => {
+  it('takes the repository for the folder in a file that names none', () => {
+    expect(parseViewFile('{"version":1,"repo":"/a"}')).toEqual({ repo: '/a', folder: '/a' });
+    expect(parseViewFile('{"version":1,"repo":"/a","folder":"/a/b"}')).toEqual({ repo: '/a', folder: '/a/b' });
+  });
+
+  it.each(['', '[]', 'null', '{"version":1}', '{"repo":1}', '{"repo":"/a","folder":1}'])('refuses %s', content => {
+    expect(() => parseViewFile(content)).toThrow();
   });
 });

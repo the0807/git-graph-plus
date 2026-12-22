@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, realpathSync, rmSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
 import activate, { deactivate } from '../main';
-import type { OpenRequest } from '../protocol';
+import { parseViewFile, type OpenRequest } from '../protocol';
 import { text } from '../strings';
 import { fakeOrca } from './fake-orca';
 
@@ -26,7 +26,7 @@ afterEach(async () => {
 async function start(hostId: string | null = 'local', stored = {}, settings = {}) {
   const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], stored, settings);
   await activate(orca.api);
-  const open = (session: string, panel = 'p1', resume?: OpenRequest['resume']) => orca.request(panel, 'gg.open', { session, repo, language: 'ko', theme: 'dark', resume });
+  const open = (session: string, panel = 'p1', resume?: OpenRequest['resume']) => orca.request(panel, 'gg.open', { session, repo, folder: repo, language: 'ko', theme: 'dark', resume });
   const ofType = (session: string, type: string) => orca.messages(session).filter(m => m.type === type);
   return { ...orca, open, ofType };
 }
@@ -71,7 +71,7 @@ describe('the graph tab', () => {
   it.each([['another path', 'local'], ['an SSH workspace with the same path', 'ssh:1']])('refuses %s', async (what, hostId) => {
     const orca = await start(hostId);
     const target = what === 'another path' ? root : repo;
-    await expect(orca.request('p1', 'gg.open', { session: 's1', repo: target, language: 'ko', theme: 'dark' })).rejects.toThrow(text('unknownRepository', 'ko'));
+    await expect(orca.request('p1', 'gg.open', { session: 's1', repo: target, folder: target, language: 'ko', theme: 'dark' })).rejects.toThrow(text('unknownRepository', 'ko'));
   });
 
   it('keeps two tabs apart', async () => {
@@ -82,7 +82,7 @@ describe('the graph tab', () => {
     const orca = await start(null);
     orca.state.workspaces.push({ id: 'w2', path: other, hostId: null });
     await orca.open('s1', 'p1');
-    await orca.request('p2', 'gg.open', { session: 's2', repo: other, language: 'ko', theme: 'dark' });
+    await orca.request('p2', 'gg.open', { session: 's2', repo: other, folder: other, language: 'ko', theme: 'dark' });
     await orca.send('p1', 's1', { type: 'getLog', payload: {} });
     await orca.send('p2', 's2', { type: 'getLog', payload: {} });
     for (const [session, subject, path] of [['s1', 'in one', repo], ['s2', 'in other', other]]) {
@@ -194,7 +194,7 @@ describe('the graph tab', () => {
   it('follows the theme of each tab', async () => {
     const orca = await start();
     const kinds = (session: string) => orca.ofType(session, 'setFileIconTheme').map(m => m.payload?.kind);
-    await orca.request('p1', 'gg.open', { session: 's1', repo, language: 'ko', theme: 'light' });
+    await orca.request('p1', 'gg.open', { session: 's1', repo, folder: repo, language: 'ko', theme: 'light' });
     await orca.open('s2', 'p2');
     await orca.send('p1', 's1', { type: 'webviewReady' });
     await orca.send('p2', 's2', { type: 'webviewReady' });
@@ -204,6 +204,45 @@ describe('the graph tab', () => {
     expect(kinds('s2')).toEqual(['dark']);
     // The tab adds the icons itself; sending them would take a megabyte.
     expect(orca.ofType('s1', 'setFileIconTheme')[0].payload?.theme).toBeNull();
+  });
+
+  it('opens the repository around the open folder', async () => {
+    commit(repo, 'one');
+    const folder = join(repo, 'packages', 'a');
+    mkdirSync(folder, { recursive: true });
+    const orca = await start();
+    orca.state.workspaces[0].path = folder;
+    await orca.commands.get('open')!();
+    const [, params] = orca.calls.find(([method]) => method === 'editor.open')!;
+    const view = parseViewFile(readFileSync(join(folder, (params as { path: string }).path), 'utf8'));
+    expect(view.folder).toBe(folder);
+    await orca.request('p1', 'gg.open', { session: 's1', ...view, language: 'ko', theme: 'dark' });
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(JSON.stringify(orca.ofType('s1', 'logData'))).toContain('"subject":"one"'));
+    await waitFor(() => expect(orca.ofType('s1', 'repoList').at(-1)?.payload).toMatchObject({ active: repo }));
+  });
+
+  it('offers every repository of a folder that is none itself', async () => {
+    const other = join(root, 'other');
+    initRepo(other);
+    const orca = await start();
+    orca.state.workspaces[0].path = root;
+    await orca.request('p1', 'gg.open', { session: 's1', repo: other, folder: root, language: 'ko', theme: 'dark' });
+    await orca.send('p1', 's1', { type: 'webviewReady' });
+    await waitFor(() => {
+      const { active, repos } = orca.ofType('s1', 'repoList').at(-1)!.payload as { active: string; repos: Array<{ path: string }> };
+      expect(active).toBe(other);
+      expect(repos.map(r => r.path).sort()).toEqual([other, repo].sort());
+    });
+  });
+
+  it('refuses a repository that has nothing to do with the open folder', async () => {
+    const other = join(root, 'other');
+    initRepo(other);
+    const orca = await start();
+    for (const view of [{ repo: other, folder: repo }, { repo, folder: other }]) {
+      await expect(orca.request('p1', 'gg.open', { session: 's1', ...view, language: 'ko', theme: 'dark' })).rejects.toThrow(text('unknownRepository', 'ko'));
+    }
   });
 
   it('says where the settings are', async () => {
@@ -273,10 +312,12 @@ describe('the open command', () => {
   });
 
   it('explains why a workspace cannot be opened, in the language of the last tab', async () => {
-    const orca = await start('ssh:1', { language: 'ko', theme: 'dark' });
+    const orca = await start('ssh:1', { language: 'ko' });
     const run = async () => orca.commands.get('open')!();
     await expect(run()).rejects.toThrow(text('sshNotSupportedYet', 'ko'));
-    orca.state.workspaces = [{ id: 'w1', path: root, hostId: 'local' }];
+    const empty = join(root, 'empty');
+    mkdirSync(empty);
+    orca.state.workspaces = [{ id: 'w1', path: empty, hostId: 'local' }];
     await expect(run()).rejects.toThrow(text('notARepository', 'ko'));
     orca.state.focused = undefined;
     await expect(run()).rejects.toThrow(text('noWorkspace', 'ko'));
