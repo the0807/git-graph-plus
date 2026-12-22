@@ -233,6 +233,17 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await waitFor(() => expect(orca.branches()).toEqual(['branch:main', 'branch:one', 'branch:two']));
   }, 40_000);
 
+  it('shows changes in the sidebar while the graph is open but out of view', async () => {
+    const orca = await start();
+    await orca.openSidebar();
+    await orca.open();
+    await waitFor(() => expect(orca.branches()).toEqual(['branch:main']));
+    await orca.request('p1', 'gg.visible', { session: 's1', visible: false });
+    await new Promise(resolve => { setTimeout(resolve, 1_500); });
+    runGit(repo, ['branch', 'one']);
+    await waitFor(() => expect(orca.branches()).toEqual(['branch:main', 'branch:one']));
+  }, 40_000);
+
   it('is found by the CLI when Orca does not list it', async () => {
     const cli: OrcaCli = {
       sshHosts: async () => [{ id: 't1', name: 'db' }],

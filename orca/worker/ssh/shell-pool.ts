@@ -12,7 +12,7 @@ const KILL_MS = 5_000;
  *  unknown host key) makes it fail, as nobody could answer. */
 export const sshArgs = (alias: string): string[] => [
   '-T',
-  ...['BatchMode=yes', 'RemoteCommand=none', 'ClearAllForwardings=yes', 'ControlMaster=no', 'ConnectTimeout=15', 'ServerAliveInterval=15', 'ServerAliveCountMax=3']
+  ...['BatchMode=yes', 'RemoteCommand=none', 'ClearAllForwardings=yes', 'ControlMaster=no', 'ControlPath=none', 'ConnectTimeout=15', 'ServerAliveInterval=15', 'ServerAliveCountMax=3']
     .flatMap(option => ['-o', option]),
   '--', alias, 'exec sh',
 ];

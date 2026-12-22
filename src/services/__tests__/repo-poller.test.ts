@@ -173,6 +173,41 @@ describe('RepoPoller', () => {
     expect(changes).toEqual(['refs']);
   });
 
+  it('does not take for its own what changes after an operation that ended while hidden', async () => {
+    const watcher = await start();
+    show(false);
+    server.refs = 'b';
+    watcher.suppress();
+    await pass(POLL_MS * 5);
+    // One look, for what the operation did.
+    expect(server.checks).toBe(2);
+    server.refs = 'c';
+    show(true);
+    await pass(0);
+    expect(changes).toEqual(['refs']);
+  });
+
+  it('nor when that look failed, or automatic refresh was off', async () => {
+    const watcher = await start();
+    show(false);
+    server.error = new Error('gone');
+    watcher.suppress();
+    await pass(POLL_MS * 20);
+    expect(server.checks).toBe(2);
+    server.error = null;
+    server.refs = 'b';
+    show(true);
+    await pass(1);
+    expect(changes).toEqual(['refs']);
+
+    watcher.enabled = false;
+    watcher.suppress();
+    server.refs = 'c';
+    watcher.enabled = true;
+    await pass(1);
+    expect(changes).toEqual(['refs', 'refs']);
+  });
+
   it('stops while automatic refresh is off, and once disposed', async () => {
     const watcher = new RepoPoller('/r', what => changes.push(what), { visibility });
     poller = watcher;

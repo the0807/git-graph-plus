@@ -3,7 +3,7 @@ import type { MainPanel, PanelHost } from '../../src/panels/MainPanel';
 import { REQUEST_MS } from '../../src/panels/panel-requests';
 import { samePath } from '../../src/utils/path';
 import type { OrcaWorkerApi } from './orca-api';
-import { samePlace, type Place } from './place';
+import { isLocal, samePlace, type Place } from './place';
 import type { OnPlace } from './server-problem';
 import type { Sessions } from './sessions';
 import type { StringKey } from './strings';
@@ -41,6 +41,13 @@ export class GraphTabs implements PanelHost {
 
   showing(repoPath: string): MainPanel[] {
     return this.openHere().flatMap(({ graph }) => (graph && samePath(graph.repoPath, repoPath) ? [graph] : []));
+  }
+
+  /** Whether one of them reads the refs after a change: out of view, one on a
+   *  server doesn't look for changes. */
+  readsChangesOf(repoPath: string): boolean {
+    return this.openHere().some(({ graph, scope, visibility }) =>
+      graph && scope && samePath(graph.repoPath, repoPath) && (isLocal(placeOfScope(scope)) || visibility.visible));
   }
 
   open(_extensionUri: unknown, repoPath: string): void {

@@ -78,6 +78,7 @@ export class RepoPoller implements RepoWatcher {
   }
 
   suppress(): void {
+    if (!this.isEnabled) return;
     this.absorbing = true;
     this.checkIn(0);
   }
@@ -90,7 +91,9 @@ export class RepoPoller implements RepoWatcher {
 
   private checkIn(ms: number): void {
     clearTimeout(this.timer);
-    if (this.disposed || !this.isEnabled || !this.options.visibility.visible) return;
+    // After the panel's own operation it looks out of view too: later, others'
+    // changes would be taken for the panel's.
+    if (this.disposed || !this.isEnabled || !(this.options.visibility.visible || this.absorbing)) return;
     if (this.checking) this.again = true;
     else this.timer = setTimeout(() => runInBackground(this.check(), 'looking for changes'), ms);
   }
@@ -111,7 +114,9 @@ export class RepoPoller implements RepoWatcher {
     } catch (err) {
       if (this.failures++ === 0) logWarning('looking for changes failed', err);
       wait = POLL_MS * 2 ** this.failures;
-      this.absorbing ||= absorb;
+      // Out of view it isn't tried again: one refresh too many is better than
+      // a change not shown.
+      this.absorbing ||= absorb && this.options.visibility.visible;
     } finally {
       this.checking = false;
     }

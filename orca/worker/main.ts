@@ -244,7 +244,7 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     const session = new SidebarSession(id, panel.id, new WorkerChannel(id, queue), {
       root: ROOT, layouts, place: content.place, host: content.repoHost, server: content.server,
       notify: notifyTo(id, panel.id),
-      readByGraph: repo => tabs.showing(repo).length > 0,
+      readByGraph: repo => tabs.readsChangesOf(repo),
       itemGone: () => text('sidebarItemGone', host.language),
       endClosedTabs: () => sessions.endClosedTabs(),
       notRead: () => text('sidebarNotRead', host.language),

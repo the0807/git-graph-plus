@@ -191,3 +191,8 @@ describe('sshEnv', () => {
     expect(sshEnv({ USERPROFILE: 'u', PROGRAMDATA: 'd' }, 'win32', 'h')).toEqual({ USERPROFILE: 'u', PROGRAMDATA: 'd' });
   });
 });
+
+it('does not join a connection the user keeps open, whose end it would not notice', () => {
+  const args = sshArgs('web');
+  expect(args[args.indexOf('ControlPath=none') - 1]).toBe('-o');
+});
