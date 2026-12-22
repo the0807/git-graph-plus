@@ -61,9 +61,10 @@ async function connect() {
   const delivered: Array<{ type: string; payload?: unknown }> = [];
   const onClosed = vi.fn();
   const onNotify = vi.fn();
-  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed, onNotify });
+  const tab = { visible: true };
+  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed, onNotify, isVisible: () => tab.visible });
   await connection.open('/repo', 'ko');
-  return { worker, delivered, onClosed, onNotify, connection };
+  return { worker, delivered, onClosed, onNotify, connection, tab };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -82,7 +83,7 @@ describe('Connection', () => {
   it('passes on why the first open failed', async () => {
     const worker = fakeWorker();
     worker.state.failOpen = new Error('no');
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn() });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
     await expect(connection.open('/repo', 'ko')).rejects.toThrow('no');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(worker.pings).not.toHaveBeenCalled();
@@ -157,7 +158,7 @@ describe('Connection', () => {
 
   it.each(['opening', 'reopening'])('recovers from a message lost while %s', async when => {
     const worker = fakeWorker();
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn() });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
     const loseOne = () => { worker.state.onOpen = null; worker.state.seq++; worker.message({ type: 'late' }); };
     if (when === 'opening') worker.state.onOpen = loseOne;
     await connection.open('/repo', 'ko');
@@ -195,7 +196,7 @@ describe('Connection', () => {
   it('stays closed when another tab took over while it was opening', async () => {
     const worker = fakeWorker();
     const onClosed = vi.fn();
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed, onNotify: vi.fn() });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed, onNotify: vi.fn(), isVisible: () => true });
     worker.state.onOpen = () => { worker.state.onOpen = null; worker.post('gg.closed', { session: worker.state.session! }); };
     await connection.open('/repo', 'ko');
     connection.send({ type: 'webviewReady' });
@@ -297,6 +298,35 @@ describe('Connection', () => {
     await connection.reopen();
     expect(worker.opens).toHaveLength(2);
     expect(worker.opens[1].resume).toBeDefined();
+  });
+
+  it('does not reconnect while hidden, but as soon as it is shown', async () => {
+    const { worker, connection, tab, onClosed, delivered } = await connect();
+    tab.visible = false;
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(worker.opens).toHaveLength(1);
+    expect(onClosed).not.toHaveBeenCalled();
+    tab.visible = true;
+    expect(connection.shown()).toBe(true);
+    await settle();
+    expect(worker.opens).toHaveLength(2);
+    expect(delivered).toEqual([]);
+  });
+
+  it('takes over again when it is shown after another tab was', async () => {
+    const { worker, connection, tab, onClosed } = await connect();
+    tab.visible = false;
+    worker.post('gg.closed', { session: worker.state.session! });
+    expect(onClosed).toHaveBeenCalledOnce();
+    tab.visible = true;
+    expect(connection.shown()).toBe(true);
+    await settle();
+    expect(worker.opens).toHaveLength(2);
+    // Shown with its session in place: nothing to do.
+    expect(connection.shown()).toBe(false);
+    await settle();
+    expect(worker.opens).toHaveLength(2);
   });
 
   it('shows notices of the current session', async () => {

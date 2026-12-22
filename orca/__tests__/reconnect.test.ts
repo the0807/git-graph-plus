@@ -49,7 +49,7 @@ it('after a restart stays in the repository the user switched to, and runs nothi
   };
   const delivered: Array<{ type: string; payload?: { active?: string; repos?: unknown[]; message?: string } }> = [];
   const last = (type: string) => delivered.filter(m => m.type === type).at(-1);
-  const connection = new Connection(bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed: () => {}, onNotify: () => {} });
+  const connection = new Connection(bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed: () => {}, onNotify: () => {}, isVisible: () => true });
 
   await connection.open(parent, 'en');
   await waitFor(() => expect(last('repoList')?.payload?.repos).toHaveLength(2));

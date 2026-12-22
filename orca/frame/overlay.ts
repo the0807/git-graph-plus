@@ -25,9 +25,13 @@ export function showNotice(level: NotifyLevel, message: string): void {
   setTimeout(() => notice.remove(), NOTICE_MS);
 }
 
+export function hideCover(): void {
+  document.querySelector('.gg-cover')?.remove();
+}
+
 /** Covers the tab with a message and one button, which removes it. */
 export function showCover(message: string, action: string, onAction: () => void): void {
-  document.querySelector('.gg-cover')?.remove();
+  hideCover();
   const cover = element('div', 'gg-cover');
   const button = element('button', 'gg-cover-action', action);
   button.addEventListener('click', () => {

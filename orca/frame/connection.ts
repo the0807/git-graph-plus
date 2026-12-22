@@ -17,6 +17,8 @@ export interface ConnectionHandlers {
   /** Another tab took over. */
   onClosed(): void;
   onNotify(level: NotifyLevel, message: string): void;
+  /** Whether the user can see the tab. Orca keeps hidden tabs running. */
+  isVisible(): boolean;
 }
 
 type Message = { type: string };
@@ -44,7 +46,9 @@ const newSessionId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b
  * - `opening`: waiting for the worker to accept a session.
  * - `open`: the only state in which anything is sent.
  * - `lost`: reopening failed, and is tried again on the next check.
- * - `closed`: another tab took over; only the user reopens this one.
+ * - `closed`: another tab took over, or the session ended while this one was
+ *   hidden. The worker serves one tab, so a hidden one must not take it from
+ *   the tab in view: this one reopens when it is shown, or the user asks.
  */
 export class Connection {
   private state: 'new' | 'opening' | 'open' | 'lost' | 'closed' = 'new';
@@ -89,7 +93,7 @@ export class Connection {
     this.settle('open');
     setInterval(() => {
       if (this.state === 'open') void this.check();
-      else if (this.state === 'lost') void this.reopen();
+      else if (this.state === 'lost' && this.handlers.isVisible()) void this.reopen();
     }, PING_MS);
   }
 
@@ -103,6 +107,13 @@ export class Connection {
     }
     this.waiting.push({ message });
     void this.pump();
+  }
+
+  /** The tab came into view. True when it reopens for that. */
+  shown(): boolean {
+    if (this.state !== 'closed' && this.state !== 'lost') return false;
+    void this.reopen();
+    return true;
   }
 
   /** Start a new session for the same repository. Never rejects. */
@@ -174,8 +185,9 @@ export class Connection {
   }
 
   private sessionOver(): void {
-    if (this.state === 'open') void this.reopen();
-    else this.broken = true;
+    if (this.state !== 'open') this.broken = true;
+    else if (this.handlers.isVisible()) void this.reopen();
+    else this.leaveOpen('closed');
   }
 
   /** Asks the worker whether the session still stands, and acts on the answer. */
