@@ -9,6 +9,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
+  import { uiStore } from '../../lib/stores/ui.svelte';
   import { isCommitHash } from '../../lib/utils/git-ref';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -173,7 +174,9 @@
     <label class="modal-field-label" for="wt-location">{t('worktree.location')}</label>
     <div class="location-row">
       <input id="wt-location" class="modal-input location-input" type="text" bind:value={location} oninput={() => { locationEdited = true; }} onkeydown={submitOnEnter} />
-      <button type="button" onclick={browse}>{t('worktree.browse')}</button>
+      {#if uiStore.canPickFolder}
+        <button type="button" onclick={browse}>{t('worktree.browse')}</button>
+      {/if}
     </div>
   </div>
 

@@ -33,7 +33,7 @@ import {
 } from '../utils/path-validation';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
-import { WaitingRequests, type PanelRequests } from './panel-requests';
+import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
 import { PanelAppearance, fileIconRoots } from './panel-appearance';
 import { t } from '../utils/l10n';
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
@@ -563,10 +563,11 @@ export class MainPanel {
    * otherwise it is queued and sent once the (new or switched) webview has
    * loaded, so the reveal can find the commit in the normal graph first.
    */
-  public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string): void {
+  public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string, options: Omit<RevealRequest, 'hash'> = {}): void {
+    const reveal = { hash, ...options };
     MainPanel.panelHost.find(repoPath)?.panel.reveal();
-    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postRevealCommit(hash), requests => {
-      requests.reveal = hash;
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postRevealCommit(reveal), requests => {
+      requests.reveal = reveal;
     });
   }
 
@@ -684,15 +685,15 @@ export class MainPanel {
     return isFullHash(ref) ? this.gitService.shortHash(ref) : tagNameOf(ref) ?? ref;
   }
 
-  private postRevealCommit(hash: string): void {
-    this.post({ type: 'revealCommit', payload: { hash, detailsTab: 'changes' } });
+  private postRevealCommit(reveal: RevealRequest): void {
+    this.post({ type: 'revealCommit', payload: { ...reveal, detailsTab: 'changes' } });
   }
 
   processPendingReveal(): void {
-    const hash = this.requests.reveal;
-    if (hash) {
+    const { reveal } = this.requests;
+    if (reveal) {
       this.requests.reveal = null;
-      this.postRevealCommit(hash);
+      this.postRevealCommit(reveal);
     }
   }
 

@@ -85,6 +85,8 @@
   "authRequired": "需要身份验证。请配置您的 Git 凭据。",
   "openTerminal": "打开终端",
   "showError": "显示错误",
+  "copyCommand": "复制命令",
+  "commandToRun": "请在终端中运行：\n{0}",
   "reloadForNewFolder": "Git Graph+: 是否重新加载窗口以在新打开的文件夹中激活扩展？",
   "reload": "重新加载",
   "tagPushed": "已 push 标签 '{0}'",

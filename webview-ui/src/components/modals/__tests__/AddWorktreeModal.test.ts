@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { uiStore } from '../../../lib/stores/ui.svelte';
 import AddWorktreeModal from '../AddWorktreeModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import type { BranchInfo, WorktreeInfo } from '../../../lib/types';
@@ -336,6 +337,17 @@ describe('AddWorktreeModal — Browse', () => {
     await tick();
     // Named after the chosen branch (the first one, main), as under the default folder.
     expect(container.querySelector<HTMLInputElement>('#wt-location')!.value).toBe('/elsewhere/main');
+  });
+
+  it('is not offered where the editor has no folder dialog', async () => {
+    uiStore.canPickFolder = false;
+    try {
+      const { container } = render(AddWorktreeModal, { defaultPath: '/repo.worktrees', onClose: vi.fn(), onAdd: vi.fn() });
+      await tick();
+      expect(container.querySelector('.location-row button')).toBeNull();
+    } finally {
+      uiStore.canPickFolder = true;
+    }
   });
 
   it('leaves the location alone when the dialog is cancelled', async () => {

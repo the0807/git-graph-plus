@@ -85,6 +85,8 @@
   "authRequired": "인증이 필요합니다. Git 자격 증명을 설정하세요.",
   "openTerminal": "터미널 열기",
   "showError": "오류 보기",
+  "copyCommand": "명령 복사",
+  "commandToRun": "터미널에서 다음 명령을 실행하세요:\n{0}",
   "reloadForNewFolder": "Git Graph+: 새로 연 폴더에서 확장을 활성화하려면 창을 다시 로드할까요?",
   "reload": "다시 로드",
   "tagPushed": "태그 '{0}'을(를) push했습니다",

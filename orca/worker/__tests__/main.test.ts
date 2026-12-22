@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
+import { setGitBinaryPath } from '../../../src/git/git-binary';
 import { MainPanel } from '../../../src/panels/MainPanel';
 import activate, { deactivate } from '../main';
 import { parseViewFile, type OpenRequest } from '../protocol';
@@ -69,6 +70,16 @@ describe('the graph tab', () => {
     await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
     expect((orca.ofType('s1', 'logData')[0].payload as { commits: unknown[] }).commits).toEqual([]);
     expect(orca.ofType('s1', 'error')).toEqual([]);
+  });
+
+  it('says so when git is not installed', async () => {
+    const orca = await start();
+    setGitBinaryPath(join(root, 'no-git'));
+    try {
+      await expect(orca.open('s1')).rejects.toThrow(text('gitNotFound', 'ko'));
+    } finally {
+      setGitBinaryPath(undefined);
+    }
   });
 
   it.each([['another path', 'local'], ['an SSH workspace with the same path', 'ssh:1']])('refuses %s', async (what, hostId) => {

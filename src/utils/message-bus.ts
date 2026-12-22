@@ -247,7 +247,10 @@ export type ExtensionMessage =
   | { type: 'setFileIconTheme'; payload: { theme: import('./theme-types').FileIconTheme | null; kind: import('./theme-types').ColorThemeKind } }
   | { type: 'setSyntaxTheme'; payload: { theme: import('./theme-types').SyntaxTheme | null; languages: import('./theme-types').LanguageMaps } }
   | { type: 'grammarData'; payload: { requestId: string; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
-  | { type: 'revealCommit'; payload: { hash: string; detailsTab?: CommitDetailsTab } }
+  | { type: 'revealCommit'; payload: { hash: string; detailsTab?: CommitDetailsTab; fullscreen?: boolean } }
+  /** Show the diff of a file the details panel lists, over the whole view. */
+  | { type: 'showFileDiff'; payload: { file: string } }
+  | { type: 'setHostFeatures'; payload: { pickFolder: boolean } }
   | { type: 'setUiPrefs'; payload: SavedUiPrefs }
   | { type: 'flowStatus'; payload: FlowStatus }
   | { type: 'flowBranches'; payload: FlowBranches }

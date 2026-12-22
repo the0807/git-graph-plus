@@ -5,6 +5,9 @@ import { text } from '../worker/strings';
 // textContent: messages can hold branch names and git output.
 
 const NOTICE_MS = 5_000;
+/** Git output can be long: time to read it. */
+const NOTICE_MS_PER_CHAR = 50;
+const LONGEST_NOTICE_MS = 30_000;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, content?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -28,7 +31,7 @@ function stackNotice(notice: HTMLElement): void {
 export function showNotice(level: NotifyLevel, message: string): void {
   const notice = element('div', `gg-notice gg-${level}`, message);
   stackNotice(notice);
-  setTimeout(() => notice.remove(), NOTICE_MS);
+  setTimeout(() => notice.remove(), Math.min(Math.max(NOTICE_MS, message.length * NOTICE_MS_PER_CHAR), LONGEST_NOTICE_MS));
 }
 
 export interface Question { level: NotifyLevel; message: string; detail?: string; buttons: string[] }

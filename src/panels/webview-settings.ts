@@ -3,6 +3,7 @@ import {
   readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode, readLoadMoreCommitCount,
   readModalDefaults, readRenderMarkdownInGraph, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
+import { hostActions } from '../host/host-actions';
 import type { ExtensionMessage } from '../utils/message-bus';
 
 /** A setting the webview mirrors: the configuration keys it reads and the message carrying its value. */
@@ -37,6 +38,8 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
     keys: ['gitGraphPlus.dateType', 'gitGraphPlus.dateFormat', 'gitGraphPlus.dateFormatPattern', 'gitGraphPlus.dateLocale'],
     message: () => ({ type: 'setDateFormat', payload: readDateFormat() }),
   },
+  // Not a setting: it depends on the editor alone, so no key changes it.
+  { keys: [], message: () => ({ type: 'setHostFeatures', payload: { pickFolder: hostActions().pickFolder !== null } }) },
   { keys: ['gitGraphPlus.interactiveRebase.mode'], message: () => ({ type: 'setInteractiveRebaseMode', payload: { mode: readInteractiveRebaseMode() } }) },
 ];
 

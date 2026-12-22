@@ -1,11 +1,13 @@
 import { samePath } from '../utils/path';
 import type { ShowModalPayload } from '../utils/message-bus';
 
+export interface RevealRequest { hash: string; /** Its details over the whole view. */ fullscreen?: boolean }
+
 /** What a panel is to show once its webview listens. */
 export class PanelRequests {
   modal: ShowModalPayload | null = null;
   /** A commit to reveal in the graph. */
-  reveal: string | null = null;
+  reveal: RevealRequest | null = null;
   conflicts = false;
 }
 

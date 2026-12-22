@@ -2,6 +2,8 @@ import { homedir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { MainPanel } from '../../src/panels/MainPanel';
+import { isGitAvailable } from '../../src/git/git-binary';
+import { setHostActions } from '../../src/host/host-actions';
 import { runInBackground } from '../../src/utils/background';
 import { initL10n } from '../../src/utils/l10n';
 import { setLogSink } from '../../src/utils/log';
@@ -14,6 +16,7 @@ import type { Events, Requests } from './protocol';
 import { GraphSession } from './session';
 import { Sessions } from './sessions';
 import { connectSettings, JSON_SETTINGS, type JsonSetting, type SettingProblem } from './settings';
+import { orcaHostActions } from './host-actions';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
 import { ColorThemeKind, connectHost, EventEmitter, setLanguage, Uri, type CompatHost } from './vscode';
@@ -69,6 +72,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     log: message => orca.log(message),
   };
   connectHost(host);
+  setHostActions(orcaHostActions(orca));
   initL10n(ROOT);
   MainPanel.setGlobalState(memento);
   MainPanel.setAvatarCacheDir(join(userCacheDir(process.platform, process.env, homedir()), 'avatars'));
@@ -95,6 +99,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const { workspaces } = await orca.host.call('workspace.list');
     if (!workspaces.some(w => isLocal(w) && samePath(w.path, request.folder))) throw fail('unknownRepository');
     if (!await mayOpen(request.folder, request.repo)) throw fail('unknownRepository');
+    if (!await isGitAvailable()) throw fail('gitNotFound');
     const { resume } = request;
     const wanted = tabs.takeWanted(request.folder);
     // The dropdown leads to what is in the folder and in the repository.

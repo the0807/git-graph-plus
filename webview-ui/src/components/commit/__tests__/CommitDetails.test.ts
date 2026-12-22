@@ -1356,6 +1356,35 @@ describe('CommitDetails — details tab request', () => {
   });
 });
 
+describe('CommitDetails — a file diff the host asks for', () => {
+  afterEach(() => {
+    uiStore.commitDetailFullscreen = false;
+    uiStore.fullscreenForDiff = false;
+    uiStore.commitDetailsLayout = 'tabs';
+  });
+
+  it.each(['tabs', 'combined'] as const)('shows it over the whole view in the %s layout', async layout => {
+    uiStore.commitDetailsLayout = layout;
+    render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'M' }]);
+    await tick();
+    globalThis.__postedMessages = [];
+    uiStore.showFileDiff('b.ts');
+    await waitFor(() => expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual(
+      { type: 'getFileDiff', payload: { hash: 'h1', file: 'b.ts', oldPath: undefined } }));
+    expect(uiStore.commitDetailFullscreen).toBe(true);
+    expect(uiStore.fileDiffRequest).toBeNull();
+  });
+
+  it('keeps the combined layout for a full screen the user asked for', async () => {
+    uiStore.commitDetailsLayout = 'combined';
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    uiStore.commitDetailFullscreen = true;
+    await tick();
+    expect(container.querySelector('.combined-content')).not.toBeNull();
+  });
+});
+
 describe('CommitDetails — file icons', () => {
   const iconTheme = {
     iconUris: { file: 'u/file.svg', ts: 'u/ts.svg', folder: 'u/folder.svg', 'folder-open': 'u/folder-open.svg' },

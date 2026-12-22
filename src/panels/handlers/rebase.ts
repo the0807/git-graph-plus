@@ -7,6 +7,7 @@ import { announceWithPush, pushAfter } from './push-after';
 import { switchToBranch } from '../local-changes';
 import { conflictFileStatuses } from '../conflict-state';
 import { hostActions } from '../../host/host-actions';
+import { runOrOfferCommand } from '../../host/offer-command';
 
 /**
  * Re-posts which of the conflicted files are resolved, or that the conflict is over. Without known conflicts there is nothing to report.
@@ -78,10 +79,10 @@ export const rebaseHandlers = {
     await ctx.refreshAll('full', { revealHead: true });
   },
 
-  runClassicRebase: (ctx, message) => {
+  runClassicRebase: async (ctx, message) => {
     const command = buildClassicRebaseCommand(message.payload.base);
     if (!command) { return; }
-    hostActions().runInTerminal?.('Git Graph+ Rebase', ctx.repoPath, command);
+    await runOrOfferCommand('Git Graph+ Rebase', ctx.repoPath, command);
   },
 
   getRebaseCommits: async (ctx, message) => {

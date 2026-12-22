@@ -30,6 +30,7 @@ export interface HostMethods {
   'workspace.readContext': { params: undefined; result: { workspaceId?: string } | null };
   'workspace.list': { params: undefined; result: { workspaces: OrcaWorkspace[] } };
   'editor.open': { params: { workspaceId: string; path: string }; result: { opened: true } };
+  'workspace.open': { params: { workspaceId: string }; result: unknown };
   'commands.run': { params: { action: 'sidebar.sourceControl.toggle' }; result: { ran: true } };
 }
 

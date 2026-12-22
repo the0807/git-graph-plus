@@ -5,6 +5,7 @@ import { splitUpstreamRef } from '../git/upstream-ref';
 import type { WebviewMessage, ExtensionMessage } from '../utils/message-bus';
 import { t } from '../utils/l10n';
 import { hostActions } from '../host/host-actions';
+import { copyCommand } from '../host/offer-command';
 
 /**
  * The remote a failed network op talked to, for picking the SSH/HTTPS auth
@@ -27,18 +28,25 @@ export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remot
   return 'origin';
 }
 
-/** The message and fix to show for an auth failure over `remoteUrl`'s transport. */
-export function authFailureText(remoteUrl: string): { message: string; hint: string } {
+/** The message, and the fix with the command it names, to show for an auth failure over `remoteUrl`'s transport. */
+export function authFailureText(remoteUrl: string): { message: string; hint: string; command?: string } {
   switch (transportFromRemoteUrl(remoteUrl)) {
-    case 'ssh': return { message: t('authFailedSsh'), hint: t('authHintSsh', 'ssh-add ~/.ssh/id_ed25519') };
-    case 'https': return { message: t('authFailedHttps'), hint: t('authHintHttps', 'gh auth login') };
+    case 'ssh': {
+      const command = 'ssh-add ~/.ssh/id_ed25519';
+      return { message: t('authFailedSsh'), hint: t('authHintSsh', command), command };
+    }
+    case 'https': {
+      const command = 'gh auth login';
+      return { message: t('authFailedHttps'), hint: t('authHintHttps', command), command };
+    }
     default: return { message: t('authRequired'), hint: '' };
   }
 }
 
 /** Explain an authentication failure with a fix for the remote's transport
  *  (SSH key or HTTPS credential helper) and offer a terminal in the
- *  repository at `repoPath`, where the fix (e.g. `gh auth login`) is run. */
+ *  repository at `repoPath`, where the fix (e.g. `gh auth login`) is run, or
+ *  the command itself where Git Graph+ can't open one. */
 export async function showAuthFailure(
   git: Pick<GitService, 'branches' | 'remotes' | 'getRemoteUrl'>,
   repoPath: string,
@@ -51,16 +59,19 @@ export async function showAuthFailure(
     remoteUrl = await git.getRemoteUrl(await remoteOfFailedOp(git, message));
   } catch { /* no such remote: the generic hint below still applies */ }
 
-  const { message: msg, hint } = authFailureText(remoteUrl);
+  const { message: msg, hint, command } = authFailureText(remoteUrl);
+  const { runInTerminal } = hostActions();
+  const fix = runInTerminal ? t('openTerminal') : command && t('copyCommand');
   post({ type: 'error', payload: { message: msg } });
 
   const action = await vscode.window.showErrorMessage(
     `${msg}${hint ? `\n→ ${hint}` : ''}`,
-    t('openTerminal'),
+    ...(fix ? [fix] : []),
     t('showError'),
   );
-  if (action === t('openTerminal')) {
-    hostActions().runInTerminal?.('Git Graph+', repoPath);
+  if (fix && action === fix) {
+    if (runInTerminal) runInTerminal('Git Graph+', repoPath);
+    else if (command) await copyCommand(command);
   } else if (action === t('showError')) {
     void vscode.window.showErrorMessage(err.stderr.trim());
   }

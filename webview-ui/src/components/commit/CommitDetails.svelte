@@ -139,7 +139,7 @@
   // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
   // beside its files with no tabs, and a click opens the file's diff in the
   // editor. A comparison has no details to show, so it keeps the tabbed view.
-  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit);
+  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit && !(uiStore.commitDetailFullscreen && uiStore.fullscreenForDiff));
 
   let activeHash = $state('');
 
@@ -237,6 +237,16 @@
       activeTab = req.tab;
       uiStore.detailsTabRequest = null;
     }
+  });
+
+  $effect(() => {
+    const file = uiStore.fileDiffRequest;
+    if (file === null) return;
+    uiStore.fileDiffRequest = null;
+    if (!files.some(f => f.path === file)) return;
+    activeTab = 'changes';
+    selectedFile = file;
+    selectedPatchFiles = new Set([file]);
   });
 
   // Hashes may arrive abbreviated on one side.

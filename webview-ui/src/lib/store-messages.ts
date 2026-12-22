@@ -73,6 +73,12 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setInteractiveRebaseMode':
       uiStore.interactiveRebaseMode = msg.payload.mode;
       return true;
+    case 'setHostFeatures':
+      uiStore.canPickFolder = msg.payload.pickFolder;
+      return true;
+    case 'showFileDiff':
+      uiStore.showFileDiff(msg.payload.file);
+      return true;
     case 'setGraphColors':
       graphColorsStore.set(msg.payload.colors, msg.payload.roles);
       return true;

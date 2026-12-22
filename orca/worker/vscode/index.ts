@@ -7,7 +7,7 @@ import { writeFile } from 'fs/promises';
 import { basename } from 'path';
 import { text } from '../strings';
 import { getConfiguration, onDidChangeConfiguration } from './config';
-import { getHost, notSupported } from './host';
+import { getHost } from './host';
 import { currentScope } from './scope';
 import type { Extension, WorkspaceFolder } from './types';
 import { Uri } from './uri';
@@ -47,7 +47,7 @@ export const commands = {
       currentScope()?.notify('info', text('settingsLocation', getHost().language));
       return undefined;
     }
-    throw notSupported();
+    throw new Error(`${command} is not a command in Orca`);
   },
 };
 

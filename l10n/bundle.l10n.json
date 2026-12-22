@@ -85,6 +85,8 @@
   "authRequired": "Authentication required. Please configure your Git credentials.",
   "openTerminal": "Open Terminal",
   "showError": "Show Error",
+  "copyCommand": "Copy Command",
+  "commandToRun": "Run this in a terminal:\n{0}",
   "reloadForNewFolder": "Git Graph+: Reload window to activate the extension for the newly opened folder?",
   "reload": "Reload",
   "tagPushed": "Pushed tag '{0}'",

@@ -23,6 +23,11 @@ const en = {
   readyToCopy: 'Ready to copy.',
   readyToSave: '{0} is ready to save.',
   notCopied: 'Nothing was copied.',
+  copyPath: 'Copy Path',
+  fileOutsideWorkspace: 'This file is not in a workspace open in Orca: {0}',
+  worktreeNotOpen: 'This worktree is not a workspace in Orca. Add it there to open it: {0}',
+  fileTooLarge: '{0} is over the 64 MB Orca can save.',
+  gitNotFound: 'Git was not found. Install Git, then restart Orca.',
 };
 
 export type StringKey = keyof typeof en;
@@ -51,6 +56,11 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     readyToCopy: '복사할 준비가 되었습니다.',
     readyToSave: '{0} 파일을 저장할 준비가 되었습니다.',
     notCopied: '복사하지 않았습니다.',
+    copyPath: '경로 복사',
+    fileOutsideWorkspace: 'Orca에 열려 있는 작업 공간의 파일이 아닙니다: {0}',
+    worktreeNotOpen: 'Orca의 작업 공간이 아닌 worktree입니다. 열려면 Orca에 추가하세요: {0}',
+    fileTooLarge: '{0} 파일이 Orca에서 저장할 수 있는 64MB를 넘습니다.',
+    gitNotFound: 'Git을 찾을 수 없습니다. Git을 설치한 뒤 Orca를 다시 시작하세요.',
   },
   zh: {
     notSupportedYet: '此功能在 Orca 中尚不可用。',
@@ -74,6 +84,11 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     readyToCopy: '已准备好复制。',
     readyToSave: '{0} 已准备好保存。',
     notCopied: '未复制任何内容。',
+    copyPath: '复制路径',
+    fileOutsideWorkspace: '此文件不在 Orca 已打开的工作区中：{0}',
+    worktreeNotOpen: '此 worktree 不是 Orca 中的工作区。请先在 Orca 中添加再打开：{0}',
+    fileTooLarge: '{0} 超过了 Orca 可保存的 64 MB。',
+    gitNotFound: '未找到 Git。请安装 Git，然后重启 Orca。',
   },
 };
 

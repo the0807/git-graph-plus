@@ -1,8 +1,7 @@
 import { EventEmitter, type Event } from './events';
-import { getHost, notSupported } from './host';
+import { getHost } from './host';
 import { currentScope } from './scope';
-import { ColorThemeKind, type Terminal, type TerminalOptions, type TextEditor, type WebviewPanel } from './types';
-import type { Uri } from './uri';
+import { ColorThemeKind, type TextEditor, type WebviewPanel } from './types';
 
 interface MessageOptions { modal?: boolean; detail?: string }
 
@@ -28,7 +27,6 @@ export const window = {
   activeTextEditor: undefined as TextEditor | undefined,
   get activeColorTheme(): { kind: ColorThemeKind } { return { kind: currentScope()?.themeKind ?? ColorThemeKind.Dark }; },
   get onDidChangeActiveColorTheme(): Event<unknown> { return (currentScope()?.themeChanged ?? noTheme).event; },
-  terminals: [] as readonly Terminal[],
 
   showInformationMessage: show('info'),
   showWarningMessage: show('warning'),
@@ -36,11 +34,6 @@ export const window = {
 
   createWebviewPanel: (_viewType: string, _title: string, _column: unknown, _options?: unknown): WebviewPanel => {
     // Orca opens the tab, which main.ts hands to MainPanel.openPanel.
-    throw notSupported();
+    throw new Error('Not used in Orca');
   },
-
-  showSaveDialog: async (_options?: { defaultUri?: Uri; filters?: Record<string, string[]>; title?: string }): Promise<Uri | undefined> => { throw notSupported(); },
-  showOpenDialog: async (_options?: object): Promise<Uri[] | undefined> => { throw notSupported(); },
-  showTextDocument: async (_uri: Uri): Promise<TextEditor> => { throw notSupported(); },
-  createTerminal: (_options: TerminalOptions): Terminal => { throw notSupported(); },
 };

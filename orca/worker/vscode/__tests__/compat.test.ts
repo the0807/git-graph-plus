@@ -148,17 +148,13 @@ describe('file watching', () => {
   });
 });
 
-describe('what the Orca bundle does not do yet', () => {
+describe('commands', () => {
   it('runs workbench.view.scm through the host', async () => {
     await commands.executeCommand('workbench.view.scm');
     expect(host.openSourceControl).toHaveBeenCalledOnce();
   });
-  it('says so instead of doing nothing', async () => {
-    const message = text('notSupportedYet', 'ko');
-    await expect(commands.executeCommand('vscode.diff')).rejects.toThrow(message);
-    await expect(window.showTextDocument(Uri.file('/a'))).rejects.toThrow(message);
-    await expect(window.showSaveDialog({})).rejects.toThrow(message);
-    expect(() => window.createTerminal({ name: 'x' })).toThrow(message);
+  it('fails on a command Orca has not, instead of doing nothing', async () => {
+    await expect(commands.executeCommand('vscode.diff')).rejects.toThrow('vscode.diff');
   });
 });
 

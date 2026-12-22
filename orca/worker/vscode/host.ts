@@ -1,5 +1,4 @@
 import { formatWarning } from '../../../src/utils/log';
-import { text } from '../strings';
 
 /** What the compatibility layer needs from the Orca side. */
 export interface CompatHost {
@@ -24,10 +23,4 @@ export function getHost(): CompatHost {
 
 export function logFailure(what: string, err: unknown): void {
   current?.log(formatWarning(what, err));
-}
-
-/** For an API a later stage implements: failing shows the user why nothing
- *  happened, where resolving would look like it had worked. */
-export function notSupported(): Error {
-  return new Error(text('notSupportedYet', getHost().language));
 }

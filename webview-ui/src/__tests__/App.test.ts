@@ -687,6 +687,16 @@ describe('App — reflog Show in Graph', () => {
     )).toBe(false);
   });
 
+  it('shows a revealed commit over the whole view when asked to', async () => {
+    render(App);
+    commitStore.commits = [commitRow('aaaaaaa1')] as never;
+    postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes', fullscreen: true });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+    expect(uiStore.commitDetailFullscreen).toBe(true);
+    uiStore.commitDetailFullscreen = false;
+    uiStore.fullscreenForDiff = false;
+  });
+
   it('unloaded commit: switches to graph and posts revealCommitInGraph with the hash', async () => {
     const { container } = render(App);
     uiStore.viewMode = 'log';

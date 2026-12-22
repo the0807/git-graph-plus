@@ -8,8 +8,8 @@ describe('WaitingRequests', () => {
   it('gives what was asked for to the panel opened for that repository, once', () => {
     const waiting = new WaitingRequests();
     waiting.for('/r').modal = { modal: 'fetch' };
-    waiting.for('/r').reveal = 'abc';
-    expect(waiting.claim('/r')).toMatchObject({ modal: { modal: 'fetch' }, reveal: 'abc', conflicts: false });
+    waiting.for('/r').reveal = { hash: 'abc' };
+    expect(waiting.claim('/r')).toMatchObject({ modal: { modal: 'fetch' }, reveal: { hash: 'abc' }, conflicts: false });
     expect(waiting.claim('/r')).toMatchObject({ modal: null, reveal: null });
   });
 

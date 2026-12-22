@@ -5,7 +5,7 @@ import { toGitUri } from '../utils/git-uri';
 import type { PanelContext } from './handlers/context';
 
 /** What opening files and diffs in the editor needs from the panel. */
-export type EditorHost = Pick<PanelContext, 'gitService' | 'resolveRepoRelativePath' | 'abbrev'>;
+export type EditorHost = Pick<PanelContext, 'gitService' | 'resolveRepoRelativePath' | 'abbrev' | 'post'>;
 
 /**
  * Build a `git:` diff URI for `file` at `ref`, falling back to the empty tree

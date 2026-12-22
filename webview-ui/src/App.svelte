@@ -274,6 +274,7 @@
           } else {
             showInGraph(msg.payload.hash);
           }
+          if (msg.payload.fullscreen) uiStore.showFileDiff(null);
           break;
       }
     }

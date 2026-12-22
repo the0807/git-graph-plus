@@ -5,12 +5,13 @@ const H = vi.hoisted(() => ({
   ask: vi.fn<(...args: unknown[]) => Promise<string | undefined>>(),
   openExternal: vi.fn(),
   sendText: vi.fn(),
+  writeText: vi.fn(async (_text: string) => {}),
   plan: null as InstallPlan | null,
 }));
 vi.mock('vscode', () => ({
   l10n: { t: (key: string) => key },
   window: { showInformationMessage: H.ask },
-  env: { openExternal: H.openExternal },
+  env: { openExternal: H.openExternal, clipboard: { writeText: H.writeText } },
   Uri: { parse: (url: string) => url },
 }));
 vi.mock('../../utils/l10n', () => ({ t: (key: string, ...args: unknown[]) => [key, ...args].join(' ') }));
@@ -36,6 +37,20 @@ describe('installGitFlow', () => {
     expect(H.ask).toHaveBeenLastCalledWith('flowInstallTitle',
       { modal: true, detail: expect.stringContaining('brew install git-flow-next') as string }, 'flowInstallRun', 'flowInstallDownload');
     expect(H.sendText).toHaveBeenCalledWith('brew install git-flow-next');
+  });
+
+  it('has the user run the command where no terminal can be opened', async () => {
+    setHostActions({ ...vscodeHostActions, runInTerminal: null });
+    try {
+      H.ask.mockResolvedValueOnce('copyCommand');
+      await installGitFlow('/repo');
+      expect(H.ask).toHaveBeenCalledWith('flowInstallTitle',
+        { modal: true, detail: expect.stringContaining('commandToRun brew install git-flow-next') as string }, 'copyCommand', 'flowInstallDownload');
+      expect(H.writeText).toHaveBeenCalledWith('brew install git-flow-next');
+      expect(H.sendText).not.toHaveBeenCalled();
+    } finally {
+      setHostActions(vscodeHostActions);
+    }
   });
 
   it('opens the download page when asked to, the only choice without a package manager', async () => {

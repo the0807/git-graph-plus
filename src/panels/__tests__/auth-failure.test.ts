@@ -4,8 +4,10 @@ const W = vi.hoisted(() => ({
   terminals: [] as unknown[],
   createTerminal: vi.fn(),
   showErrorMessage: vi.fn(async (): Promise<string | undefined> => undefined),
+  showInformationMessage: vi.fn(),
+  writeText: vi.fn(async (_text: string) => {}),
 }));
-vi.mock('vscode', () => ({ l10n: { t: (key: string) => key }, window: W, commands: {} }));
+vi.mock('vscode', () => ({ l10n: { t: (key: string) => key }, window: W, commands: {}, env: { clipboard: { writeText: W.writeText } } }));
 vi.mock('../../utils/l10n', () => ({ t: (key: string) => key }));
 
 import { authFailureText, remoteOfFailedOp, showAuthFailure } from '../auth-failure';
@@ -50,8 +52,8 @@ describe('remoteOfFailedOp', () => {
 
 describe('authFailureText', () => {
   it('picks the hint for the transport', () => {
-    expect(authFailureText('git@github.com:a/b.git')).toEqual({ message: 'authFailedSsh', hint: 'authHintSsh' });
-    expect(authFailureText('https://github.com/a/b.git')).toEqual({ message: 'authFailedHttps', hint: 'authHintHttps' });
+    expect(authFailureText('git@github.com:a/b.git')).toEqual({ message: 'authFailedSsh', hint: 'authHintSsh', command: 'ssh-add ~/.ssh/id_ed25519' });
+    expect(authFailureText('https://github.com/a/b.git')).toEqual({ message: 'authFailedHttps', hint: 'authHintHttps', command: 'gh auth login' });
     expect(authFailureText('')).toEqual({ message: 'authRequired', hint: '' });
   });
 });
@@ -65,6 +67,26 @@ describe('showAuthFailure', () => {
     await showAuthFailure(g, '/repo', vi.fn(), new GitError('Permission denied (publickey).', 128, ['fetch']), fetchMsg('origin'));
     expect(show).toHaveBeenCalledTimes(1);
     expect(W.createTerminal).not.toHaveBeenCalled();
+  });
+
+  it('offers the command itself where no terminal can be opened', async () => {
+    setHostActions({ ...vscodeHostActions, runInTerminal: null });
+    try {
+      for (const [url, command] of [['https://github.com/a/b.git', 'gh auth login'], ['git@github.com:a/b.git', 'ssh-add ~/.ssh/id_ed25519']]) {
+        W.showErrorMessage.mockClear();
+        W.showErrorMessage.mockResolvedValueOnce('copyCommand');
+        const g = { ...git([], ['origin']), getRemoteUrl: vi.fn(async () => url) };
+        await showAuthFailure(g, '/repo', vi.fn(), new GitError('denied', 128, ['fetch']), fetchMsg('origin'));
+        expect(W.showErrorMessage).toHaveBeenCalledWith(expect.any(String), 'copyCommand', 'showError');
+        expect(W.writeText).toHaveBeenLastCalledWith(command);
+      }
+      // No command is known for this transport.
+      W.showErrorMessage.mockClear();
+      await showAuthFailure({ ...git([], ['origin']), getRemoteUrl: vi.fn(async () => '') }, '/repo', vi.fn(), new GitError('denied', 128, ['fetch']), fetchMsg('origin'));
+      expect(W.showErrorMessage).toHaveBeenCalledWith('authRequired', 'showError');
+    } finally {
+      setHostActions(vscodeHostActions);
+    }
   });
 
   it("passes no detail, which VS Code shows only in a modal, and gives git's output on request", async () => {

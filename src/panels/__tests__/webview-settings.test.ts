@@ -13,6 +13,10 @@ vi.mock('vscode', () => ({
 }));
 
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from '../webview-settings';
+import { setHostActions } from '../../host/host-actions';
+import { vscodeHostActions } from '../../host/vscode-host-actions';
+
+setHostActions(vscodeHostActions);
 
 interface PackageJson {
   contributes: { configuration: Array<{ properties: Record<string, unknown> }> };

@@ -12,6 +12,18 @@ class UiStore {
   anchorHash = $state<string | null>(null);
   multiSelectArmed = $state(false);
   commitDetailFullscreen = $state(false);
+  /** Full screen was asked for to show a file's diff, so the panel shows it
+   *  also in the combined layout, which has none otherwise. */
+  fullscreenForDiff = $state(false);
+  /** One-shot: the file whose diff the details panel is to show. */
+  fileDiffRequest = $state<string | null>(null);
+  showFileDiff(file: string | null) {
+    this.fileDiffRequest = file;
+    this.fullscreenForDiff = true;
+    this.commitDetailFullscreen = true;
+  }
+  /** Whether the editor offers a folder dialog. */
+  canPickFolder = $state(true);
   comparing = $state(false);
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);
