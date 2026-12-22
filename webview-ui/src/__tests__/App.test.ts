@@ -693,8 +693,15 @@ describe('App — reflog Show in Graph', () => {
     postFromHost('revealCommit', { hash: 'aaaaaaa1', detailsTab: 'changes', fullscreen: true });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
     expect(uiStore.commitDetailFullscreen).toBe(true);
+
+    // Another commit to show in the graph, which must not stay covered.
+    postFromHost('revealCommit', { hash: 'aaaaaaa1' });
+    expect(uiStore.commitDetailFullscreen).toBe(false);
+    // Unless the user chose the full screen.
+    uiStore.commitDetailFullscreen = true;
+    postFromHost('revealCommit', { hash: 'aaaaaaa1' });
+    expect(uiStore.commitDetailFullscreen).toBe(true);
     uiStore.commitDetailFullscreen = false;
-    uiStore.fullscreenForDiff = false;
   });
 
   it('unloaded commit: switches to graph and posts revealCommitInGraph with the hash', async () => {

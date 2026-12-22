@@ -1376,6 +1376,16 @@ describe('CommitDetails — a file diff the host asks for', () => {
     expect(uiStore.fileDiffRequest).toBeNull();
   });
 
+  it('shows the first file of a commit opened for its diff', async () => {
+    render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    uiStore.showFileDiff(null);
+    await tick();
+    globalThis.__postedMessages = [];
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'M' }]);
+    await waitFor(() => expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual(
+      { type: 'getFileDiff', payload: { hash: 'h1', file: 'a.ts', oldPath: undefined } }));
+  });
+
   it('keeps the combined layout for a full screen the user asked for', async () => {
     uiStore.commitDetailsLayout = 'combined';
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });

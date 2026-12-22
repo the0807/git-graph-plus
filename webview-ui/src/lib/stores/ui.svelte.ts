@@ -17,10 +17,16 @@ class UiStore {
   fullscreenForDiff = $state(false);
   /** One-shot: the file whose diff the details panel is to show. */
   fileDiffRequest = $state<string | null>(null);
+  /** `file` null: the first one of the commit being shown. */
   showFileDiff(file: string | null) {
     this.fileDiffRequest = file;
     this.fullscreenForDiff = true;
     this.commitDetailFullscreen = true;
+  }
+  /** Leave the full screen a diff was asked for in, not one the user chose. */
+  endFileDiff() {
+    if (this.fullscreenForDiff) this.commitDetailFullscreen = false;
+    this.fullscreenForDiff = false;
   }
   /** Whether the editor offers a folder dialog. */
   canPickFolder = $state(true);
