@@ -356,7 +356,7 @@ export class MainPanel {
       }
     );
 
-    MainPanel.attach(panel, extensionUri, repoPath);
+    MainPanel.currentPanel = MainPanel.openPanel(panel, extensionUri, repoPath);
   }
 
   /** Webview type id, for registering the panel serializer. */
@@ -378,25 +378,18 @@ export class MainPanel {
       enableScripts: true,
       localResourceRoots: MainPanel.baseResourceRoots(extensionUri),
     };
-    MainPanel.attach(panel, extensionUri, repoPath);
+    MainPanel.currentPanel = MainPanel.openPanel(panel, extensionUri, repoPath);
   }
 
-  private static attach(panel: vscode.WebviewPanel, extensionUri: vscode.Uri, repoPath: string): void {
+  /** Show a repository in `panel`, apart from `currentPanel` and the view
+   *  state it saves. The Orca plugin has one such panel per graph tab. */
+  public static openPanel(panel: vscode.WebviewPanel, extensionUri: vscode.Uri, repoPath: string): MainPanel {
     // Set tab icon (light bg → dark icon, dark bg → light icon)
     panel.iconPath = {
       light: vscode.Uri.joinPath(extensionUri, 'resources', 'icon-light.svg'),
       dark: vscode.Uri.joinPath(extensionUri, 'resources', 'icon-dark.svg'),
     };
-    MainPanel.currentPanel = new MainPanel(panel, extensionUri, repoPath);
-  }
-
-  /** Drop the filters and folds kept from the last panel. The Orca plugin
-   *  calls this: there the next panel can belong to another tab. */
-  public static forgetGraphState(): void {
-    MainPanel.savedRemoteFilter = undefined;
-    MainPanel.savedBranchFilter = undefined;
-    MainPanel.savedSimplifyGraph = false;
-    MainPanel.savedCollapsedMerges = [];
+    return new MainPanel(panel, extensionUri, repoPath);
   }
 
   public async postRefresh(): Promise<void> {
@@ -1160,6 +1153,19 @@ export class MainPanel {
 
   private dispose(): void {
     this.disposed = true;
+    if (MainPanel.currentPanel === this) this.leaveCurrent();
+    for (const abort of this.predictionAborts.values()) abort.abort();
+    this.panel.dispose();
+    while (this.disposables.length) {
+      const disposable = this.disposables.pop();
+      if (disposable) {
+        disposable.dispose();
+      }
+    }
+  }
+
+  /** Save the view state for the next `currentPanel`. */
+  private leaveCurrent(): void {
     MainPanel.savedRemoteFilter = this.currentRemoteFilter;
     MainPanel.savedBranchFilter = this.currentBranchFilter;
     MainPanel.savedSimplifyGraph = this.simplifyGraph;
@@ -1171,14 +1177,6 @@ export class MainPanel {
     MainPanel.pendingConflicts = false;
     MainPanel.pendingReveal = null;
     MainPanel.currentPanel = undefined;
-    for (const abort of this.predictionAborts.values()) abort.abort();
-    this.panel.dispose();
-    while (this.disposables.length) {
-      const disposable = this.disposables.pop();
-      if (disposable) {
-        disposable.dispose();
-      }
-    }
   }
 }
 

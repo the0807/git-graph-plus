@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import { commands, connectHost, env, EventEmitter, l10n, RelativePattern, setLanguage, Uri, window, workspace, type CompatHost } from '..';
+import { ColorThemeKind, commands, connectHost, env, EventEmitter, l10n, RelativePattern, setLanguage, Uri, window, workspace, type CompatHost } from '..';
 import { STRINGS, text } from '../../strings';
+import { runInScope, type PanelScope } from '../scope';
 
 const ROOT = resolve(__dirname, '../../../..');
 
@@ -11,7 +12,7 @@ let host: { [K in keyof CompatHost]: CompatHost[K] };
 beforeEach(() => {
   host = {
     language: 'ko', root: ROOT,
-    createPanel: vi.fn(), notify: vi.fn(), openSourceControl: vi.fn(async () => {}), log: vi.fn(),
+    openSourceControl: vi.fn(async () => {}), log: vi.fn(),
   };
   connectHost(host);
 });
@@ -54,6 +55,29 @@ describe('EventEmitter', () => {
     await Promise.resolve();
     expect(last).toHaveBeenCalledOnce();
     expect(vi.mocked(host.log).mock.calls.flat().join('\n')).toMatch(/sync[\s\S]*async/);
+  });
+});
+
+describe('scopes', () => {
+  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, themeKind, notify: vi.fn() });
+  const folder = () => workspace.workspaceFolders?.[0].uri.path;
+
+  it('gives each tab its own folder and theme, also after an await', async () => {
+    const read = async () => {
+      await new Promise(r => setTimeout(r, 5));
+      return [folder(), window.activeColorTheme.kind];
+    };
+    expect(await Promise.all([
+      runInScope(scope('/a'), read), runInScope(scope('/b', ColorThemeKind.Light), read), read(),
+    ])).toEqual([['/a', ColorThemeKind.Dark], ['/b', ColorThemeKind.Light], [undefined, ColorThemeKind.Dark]]);
+  });
+
+  it('calls a listener in the tab that registered it', () => {
+    const emitter = new EventEmitter<void>();
+    const seen: unknown[] = [];
+    runInScope(scope('/a'), () => emitter.event(() => { seen.push(folder()); }));
+    runInScope(scope('/b'), () => emitter.fire());
+    expect(seen).toEqual(['/a']);
   });
 });
 
@@ -142,8 +166,15 @@ describe('what the Orca bundle does not do yet', () => {
 
 describe('messages and languages', () => {
   it('shows a message in the tab, and takes one with buttons as dismissed', async () => {
-    expect(await window.showWarningMessage('m', { modal: true }, 'Yes')).toBeUndefined();
-    expect(host.notify).toHaveBeenCalledWith('warning', 'm');
+    const notify = vi.fn();
+    const answer = await runInScope({ folder: '/r', themeKind: ColorThemeKind.Dark, notify }, () => window.showWarningMessage('m', { modal: true }, 'Yes'));
+    expect(answer).toBeUndefined();
+    expect(notify).toHaveBeenCalledWith('warning', 'm');
+    expect(host.log).not.toHaveBeenCalled();
+  });
+  it('logs a message that belongs to no tab', async () => {
+    await window.showErrorMessage('lost');
+    expect(host.log).toHaveBeenCalledWith(expect.stringContaining('lost'));
   });
   it('translates extension strings for the current language', () => {
     expect(l10n.t('flowInstallRun')).toBe('설치');

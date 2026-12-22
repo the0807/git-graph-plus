@@ -3,8 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
-import { MainPanel } from '../../../src/panels/MainPanel';
-import activate from '../main';
+import activate, { deactivate } from '../main';
 import type { OpenRequest } from '../protocol';
 import { text } from '../strings';
 import { fakeOrca } from './fake-orca';
@@ -19,7 +18,7 @@ beforeEach(() => {
   initRepo(repo);
 });
 afterEach(async () => {
-  MainPanel.currentPanel?.panel.dispose();
+  deactivate();
   // git the panel started may still hold files open on Windows.
   await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
 });
@@ -75,20 +74,66 @@ describe('the graph tab', () => {
     await expect(orca.request('p1', 'gg.open', { session: 's1', repo: target, language: 'ko' })).rejects.toThrow(text('unknownRepository', 'ko'));
   });
 
-  it('closes the first tab when a second one opens', async () => {
-    commit(repo, 'one');
+  it('keeps two tabs apart', async () => {
+    commit(repo, 'in one');
+    const other = join(root, 'other');
+    initRepo(other);
+    commit(other, 'in other');
     const orca = await start(null);
+    orca.state.workspaces.push({ id: 'w2', path: other, hostId: null });
     await orca.open('s1', 'p1');
-    await orca.open('s2', 'p2');
-    expect(orca.eventsOf('gg.closed', 'p1')).toEqual([{ session: 's1' }]);
-    expect(await orca.request('p1', 'gg.ping', { session: 's1' })).toEqual({ status: 'replaced' });
-    expect(await orca.request('p2', 'gg.ping', { session: 's2' })).toMatchObject({ status: 'alive' });
-    await expect(orca.send('p1', 's1', { type: 'getLog', payload: {} })).rejects.toMatchObject({ code: 'conflict' });
+    await orca.request('p2', 'gg.open', { session: 's2', repo: other, language: 'ko' });
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
     await orca.send('p2', 's2', { type: 'getLog', payload: {} });
-    await waitFor(() => expect(orca.ofType('s2', 'logData')).toHaveLength(1));
+    for (const [session, subject, path] of [['s1', 'in one', repo], ['s2', 'in other', other]]) {
+      await waitFor(() => expect(orca.ofType(session, 'logData')).toHaveLength(1));
+      expect((orca.ofType(session, 'logData')[0].payload as { commits: Array<{ subject: string }> }).commits.map(c => c.subject)).toEqual([subject]);
+      // The dropdown offers this tab's workspace only.
+      await waitFor(() => expect(orca.ofType(session, 'repoList').at(-1)?.payload).toMatchObject({ active: path, repos: [{ path }] }));
+      expect(await orca.request('p', 'gg.ping', { session })).toMatchObject({ status: 'alive' });
+    }
   });
 
-  it('refreshes with the same filters when a tab reconnects, without calling it closed', async () => {
+  it('sends a failure and a notice only to the tab that caused them', async () => {
+    commit(repo, 'one');
+    const orca = await start();
+    await orca.open('s1', 'p1');
+    await orca.open('s2', 'p2');
+    await orca.send('p1', 's1', { type: 'deleteBranch', payload: { name: 'missing' } });
+    await orca.send('p1', 's1', { type: 'showNotification', payload: { message: 'hello' } });
+    await waitFor(() => {
+      expect(orca.ofType('s1', 'error')).toHaveLength(1);
+      expect(orca.eventsOf('gg.notify')).toEqual([{ session: 's1', level: 'info', message: 'hello' }]);
+    });
+    expect(orca.eventsOf('gg.notify', 'p2')).toEqual([]);
+    expect(orca.ofType('s2', 'error')).toEqual([]);
+  });
+
+  it('shows a change in both tabs of one repository', async () => {
+    commit(repo, 'one');
+    const orca = await start();
+    for (const [session, tab] of [['s1', 'p1'], ['s2', 'p2']]) {
+      await orca.open(session, tab);
+      await orca.send(tab, session, { type: 'getLog', payload: {} });
+      await waitFor(() => expect(orca.ofType(session, 'logData')).toHaveLength(1));
+    }
+    let n = 0;
+    await vi.waitFor(() => {
+      commit(repo, `outside ${++n}`);
+      for (const session of ['s1', 's2']) expect(JSON.stringify(orca.ofType(session, 'fullRefresh'))).toContain('outside');
+    }, { timeout: 25_000, interval: 2_500 });
+  });
+
+  it('ends the session a tab had before', async () => {
+    const orca = await start();
+    await orca.open('s1', 'p1');
+    await orca.open('s2', 'p1');
+    expect(await orca.request('p1', 'gg.ping', { session: 's1' })).toEqual({ status: 'unknown' });
+    expect(await orca.request('p1', 'gg.ping', { session: 's2' })).toMatchObject({ status: 'alive' });
+    await expect(orca.send('p1', 's1', { type: 'getLog', payload: {} })).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('refreshes with the same filters when a tab reconnects', async () => {
     commit(repo, 'one');
     const orca = await start();
     await orca.open('s1');
@@ -98,7 +143,6 @@ describe('the graph tab', () => {
     await waitFor(() => expect(orca.ofType('s2', 'fullRefresh')).toHaveLength(1));
     const { logData } = orca.ofType('s2', 'fullRefresh')[0].payload as { logData: { commits: Array<{ subject: string }> } };
     expect(logData.commits.map(c => c.subject)).toEqual(['one']);
-    expect(orca.eventsOf('gg.closed')).toEqual([]);
   });
 
   it('refreshes when the repository changes on disk', async () => {
@@ -162,7 +206,7 @@ describe('the graph tab', () => {
     const orca = await start();
     await orca.open('s1', 'p1', { getLog: { type: 'getLog', payload: { branches: ['gone'] } }, repo: other });
     await waitFor(() => expect(orca.ofType('s1', 'fullRefresh')).toHaveLength(1));
-    expect(MainPanel.currentPanel?.repoPath).toBe(repo);
+    await waitFor(() => expect(orca.ofType('s1', 'repoList').at(-1)?.payload).toMatchObject({ active: repo }));
     const { logData } = orca.ofType('s1', 'fullRefresh')[0].payload as { logData: { commits: unknown[] } };
     expect(logData.commits).toHaveLength(1);
   });

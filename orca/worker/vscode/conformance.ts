@@ -43,7 +43,7 @@ export const enums: [
 
 // Every name the compat module exports exists in vscode, apart from its own
 // connections to Orca.
-type Own = 'connectHost' | 'setWorkspaceFolder' | 'setLanguage';
+type Own = 'connectHost' | 'setLanguage';
 type Unknown = Exclude<keyof typeof compat, keyof typeof vscode | Own>;
 export const noUnknownExports: [Unknown] extends [never] ? true : false = true;
 

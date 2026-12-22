@@ -31,10 +31,9 @@ export type PingRequest = { session: string };
 export type PingReply =
   /** `seq`: the last message posted whole. Orca may have dropped it. */
   | { status: 'alive'; seq: number }
-  /** The worker restarted, or the session ended after a lost request. */
-  | { status: 'unknown' }
-  /** Another tab is open now; this one must not take over from it. */
-  | { status: 'replaced' };
+  /** The worker restarted, or the session ended: a request was lost, or the
+   *  tab was silent for long. */
+  | { status: 'unknown' };
 
 /** Tab to worker (`plugin.request`). */
 export type Requests = {
@@ -49,8 +48,6 @@ export type NotifyLevel = 'info' | 'warning' | 'error';
 export type Events = {
   /** Small messages share a post. */
   'gg.msg': { chunks: Chunk[] };
-  /** Another tab took over; this one is no longer updated. */
-  'gg.closed': { session: string };
   'gg.notify': { session: string; level: NotifyLevel; message: string };
 };
 

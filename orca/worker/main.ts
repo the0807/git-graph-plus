@@ -10,10 +10,12 @@ import { PostQueue, WorkerChannel } from './channel';
 import type { OrcaWorkerApi, OrcaWorkspace, PanelRequestContext } from './orca-api';
 import type { Events, Requests } from './protocol';
 import { GraphSession } from './session';
+import { Sessions } from './sessions';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
 import { ensureViewFile, LinkedViewFileError } from './view-file';
-import { connectHost, setLanguage, setWorkspaceFolder, Uri, type CompatHost } from './vscode';
+import { ColorThemeKind, connectHost, setLanguage, Uri, type CompatHost } from './vscode';
+import { runInScope, type PanelScope } from './vscode/scope';
 
 /** The plugin folder: the bundle is at its root. */
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +34,13 @@ async function isRepoUnder(root: string, repo: string): Promise<boolean> {
 /** Orca passes `code` on to the tab, which then reconnects. */
 const sessionOver = () => Object.assign(new Error('The session is over'), { code: 'conflict' });
 
+let endSessions = () => {};
+
+/** Orca calls it before it stops the worker. */
+export function deactivate(): void {
+  endSessions();
+}
+
 /** Orca starts the worker for the plugin's first command or graph tab. */
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   setLogSink(message => orca.log(message));
@@ -42,10 +51,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     name: K, handler: (input: Requests[K]['input'], context: PanelRequestContext) => Promise<Requests[K]['output']>,
   ) => orca.panels.handle(name, (input, context) => handler(input as Requests[K]['input'], context));
 
-  /** The open graph tab. MainPanel shows one at a time. */
-  let session: GraphSession | null = null;
+  const sessions = new Sessions();
+  endSessions = () => sessions.dispose();
   const queue = new PostQueue(chunks => {
-    if (session?.id !== chunks[0].session) return;
+    const session = sessions.get(chunks[0].session);
+    if (!session) return;
     post('gg.msg', { chunks }, session.tab);
     for (const chunk of chunks) {
       if (chunk.index === chunk.total - 1) session.posted = chunk.seq;
@@ -55,13 +65,6 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const host: CompatHost = {
     language: typeof language === 'string' ? language : 'en',
     root: ROOT,
-    createPanel: () => {
-      if (!session) throw new Error('No graph tab is open');
-      return session.panel;
-    },
-    notify: (level, message) => {
-      if (session) post('gg.notify', { session: session.id, level, message }, session.tab);
-    },
     openSourceControl: async () => {
       // Despite the name it leaves a shown Source Control open.
       await orca.host.call('commands.run', { action: 'sidebar.sourceControl.toggle' });
@@ -86,39 +89,42 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const { resume } = request;
     const repo = resume && await isRepoUnder(request.repo, resume.repo) ? resume.repo : request.repo;
 
-    const previous = session;
-    previous?.dispose();
-    if (previous && previous.tab !== panel.id) post('gg.closed', { session: previous.id }, previous.tab);
-
-    const next = new GraphSession(request.session, panel.id, new WorkerChannel(request.session, queue), () => {
-      queue.drop(next.id);
-      if (session === next) session = null;
+    sessions.ofTab(panel.id)?.dispose();
+    const { session: id } = request;
+    const session = new GraphSession(id, panel.id, new WorkerChannel(id, queue), () => {
+      queue.drop(id);
+      sessions.remove(id);
     });
-    session = next;
-    setWorkspaceFolder(request.repo);
-    // The filters MainPanel saves are the closed tab's, not this one's.
-    MainPanel.forgetGraphState();
-    MainPanel.createOrShow(Uri.file(ROOT), repo);
-    if (resume) {
+    sessions.add(session);
+    const scope: PanelScope = {
+      folder: request.repo,
+      themeKind: ColorThemeKind.Dark,
+      notify: (level, message) => { if (sessions.get(id)) post('gg.notify', { session: id, level, message }, panel.id); },
+    };
+    runInScope(scope, () => {
+      const graph = MainPanel.openPanel(session.panel, Uri.file(ROOT), repo);
+      if (!resume) return;
       if (repo !== resume.repo) {
-        void next.panel.webview.postMessage({ type: 'repoChanged', payload: { what: 'repo' } });
+        graph.post({ type: 'repoChanged', payload: { what: 'repo' } });
       } else if (resume.getLog) {
         // Before the refresh: it sets the filters the refresh uses.
-        next.deliver(resume.getLog);
+        session.deliver(resume.getLog);
       }
-      runInBackground(MainPanel.currentPanel?.postRefresh(), 'refresh after a reconnect');
-    }
+      runInBackground(graph.postRefresh(), 'refresh after a reconnect');
+    });
     return null;
   });
 
   handle('gg.send', async chunk => {
-    if (session?.id !== chunk.session || !session.receive(chunk)) throw sessionOver();
+    sessions.heard(chunk.session);
+    if (!sessions.get(chunk.session)?.receive(chunk)) throw sessionOver();
     return null;
   });
 
   handle('gg.ping', async request => {
-    if (!session) return { status: 'unknown' };
-    return session.id === request.session ? { status: 'alive', seq: session.posted } : { status: 'replaced' };
+    sessions.heard(request.session);
+    const session = sessions.get(request.session);
+    return session ? { status: 'alive', seq: session.posted } : { status: 'unknown' };
   });
 
   orca.commands.register('open', async () => {

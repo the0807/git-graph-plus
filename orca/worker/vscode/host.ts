@@ -1,6 +1,5 @@
 import { formatWarning } from '../../../src/utils/log';
 import { text } from '../strings';
-import type { WebviewPanel } from './types';
 
 /** What the compatibility layer needs from the Orca side. */
 export interface CompatHost {
@@ -8,9 +7,6 @@ export interface CompatHost {
   language: string;
   /** The plugin folder, which holds l10n/. */
   root: string;
-  /** The panel for the graph tab being opened. */
-  createPanel(): WebviewPanel;
-  notify(level: 'info' | 'warning' | 'error', message: string): void;
   openSourceControl(): Promise<void>;
   log(message: string): void;
 }

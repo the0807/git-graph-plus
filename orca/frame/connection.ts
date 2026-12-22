@@ -14,8 +14,6 @@ export interface PluginBridge {
 export interface ConnectionHandlers {
   /** A message for the webview app. */
   deliver(message: unknown): void;
-  /** Another tab took over. */
-  onClosed(): void;
   onNotify(level: NotifyLevel, message: string): void;
   /** Whether the user can see the tab. Orca keeps hidden tabs running. */
   isVisible(): boolean;
@@ -46,12 +44,11 @@ const newSessionId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b
  * - `opening`: waiting for the worker to accept a session.
  * - `open`: the only state in which anything is sent.
  * - `lost`: reopening failed, and is tried again on the next check.
- * - `closed`: another tab took over, or the session ended while this one was
- *   hidden. The worker serves one tab, so a hidden one must not take it from
- *   the tab in view: this one reopens when it is shown, or the user asks.
+ * - `asleep`: the session ended while the tab was hidden. Loading the graph
+ *   again can wait until the tab is shown.
  */
 export class Connection {
-  private state: 'new' | 'opening' | 'open' | 'lost' | 'closed' = 'new';
+  private state: 'new' | 'opening' | 'open' | 'lost' | 'asleep' = 'new';
   private session = '';
   private receiver: FrameReceiver | null = null;
   /** The session being opened lost a message already. */
@@ -75,7 +72,6 @@ export class Connection {
       }
     });
     plugin.on('gg.notify', notice => { if (notice.session === this.session) handlers.onNotify(notice.level, notice.message); });
-    plugin.on('gg.closed', ({ session }) => { if (session === this.session) this.close(); });
   }
 
   /** Rejects with the worker's reason when the repository can't be opened. */
@@ -87,10 +83,10 @@ export class Connection {
     try {
       await this.connect(false);
     } catch (err) {
-      this.settle('new');
+      this.state = 'new';
       throw err;
     }
-    this.settle('open');
+    this.state = 'open';
     setInterval(() => {
       if (this.state === 'open') void this.check();
       else if (this.state === 'lost' && this.handlers.isVisible()) void this.reopen();
@@ -109,15 +105,13 @@ export class Connection {
     void this.pump();
   }
 
-  /** The tab came into view. True when it reopens for that. */
-  shown(): boolean {
-    if (this.state !== 'closed' && this.state !== 'lost') return false;
-    void this.reopen();
-    return true;
+  /** The tab came into view. */
+  shown(): void {
+    if (this.state === 'asleep' || this.state === 'lost') void this.reopen();
   }
 
   /** Start a new session for the same repository. Never rejects. */
-  async reopen(): Promise<void> {
+  private async reopen(): Promise<void> {
     if (this.state === 'opening') return;
     const wasLost = this.state === 'lost';
     this.leaveOpen('opening');
@@ -126,38 +120,27 @@ export class Connection {
     } catch {
       // Say it once, then keep trying.
       if (!wasLost) this.handlers.onNotify('error', text('connectionFailed', this.language));
-      this.settle('lost');
+      this.state = 'lost';
       return;
     }
     if (this.running) this.reportInterrupted();
-    this.settle('open');
+    this.state = 'open';
     void this.pump();
   }
 
-  /** After an await: another tab may have taken over meanwhile. */
-  private settle(next: 'new' | 'open' | 'lost'): void {
-    if (this.state === 'opening') this.state = next;
-  }
-
   /** Actions still waiting are dropped, not kept for the next session. */
-  private leaveOpen(next: 'opening' | 'closed'): void {
+  private leaveOpen(next: 'opening' | 'asleep'): void {
     this.state = next;
     const views = this.waiting.filter(({ message }) => isViewMessage(message.type));
     if (views.length < this.waiting.length) this.reportNotRun();
     this.waiting = views;
   }
 
-  private close(): void {
-    if (this.state === 'closed') return;
-    this.leaveOpen('closed');
-    this.handlers.onClosed();
-  }
-
   private async connect(resume: boolean): Promise<void> {
     for (let attempt = 0; attempt < OPEN_ATTEMPTS; attempt++) {
       this.broken = false;
       await this.start(resume ? { getLog: this.lastGetLog, repo: this.activeRepo } : undefined);
-      if (!this.broken || this.state === 'closed') return;
+      if (!this.broken) return;
     }
     throw new Error('Messages were lost while opening');
   }
@@ -187,7 +170,7 @@ export class Connection {
   private sessionOver(): void {
     if (this.state !== 'open') this.broken = true;
     else if (this.handlers.isVisible()) void this.reopen();
-    else this.leaveOpen('closed');
+    else this.leaveOpen('asleep');
   }
 
   /** Asks the worker whether the session still stands, and acts on the answer. */
@@ -198,8 +181,7 @@ export class Connection {
       errorCode(err) === 'timeout' ? null : { status: 'unknown' as const }
     ));
     if (!reply || session !== this.session || this.state !== 'open') return;
-    if (reply.status === 'replaced') this.close();
-    else if (reply.status === 'unknown') this.sessionOver();
+    if (reply.status === 'unknown') this.sessionOver();
     else {
       // Nothing after it would show that the last message was dropped.
       setTimeout(() => {

@@ -3,10 +3,9 @@ import { mkdtempSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { commit, initRepo, runGit } from '../../src/git/__tests__/integration/helpers';
-import { MainPanel } from '../../src/panels/MainPanel';
 import { Connection, type PluginBridge } from '../frame/connection';
 import { fakeOrca } from '../worker/__tests__/fake-orca';
-import activate from '../worker/main';
+import activate, { deactivate } from '../worker/main';
 import type { Events } from '../worker/protocol';
 import { text } from '../worker/strings';
 
@@ -15,7 +14,7 @@ import { text } from '../worker/strings';
 let root: string;
 beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-reconnect-'))); });
 afterEach(async () => {
-  MainPanel.currentPanel?.panel.dispose();
+  deactivate();
   await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
 });
 
@@ -49,20 +48,20 @@ it('after a restart stays in the repository the user switched to, and runs nothi
   };
   const delivered: Array<{ type: string; payload?: { active?: string; repos?: unknown[]; message?: string } }> = [];
   const last = (type: string) => delivered.filter(m => m.type === type).at(-1);
-  const connection = new Connection(bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed: () => {}, onNotify: () => {}, isVisible: () => true });
+  const connection = new Connection(bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify: () => {}, isVisible: () => true });
 
   await connection.open(parent, 'en');
   await waitFor(() => expect(last('repoList')?.payload?.repos).toHaveLength(2));
   connection.send({ type: 'switchRepo', payload: { path: nested } } as { type: string });
   await waitFor(() => expect(last('repoList')?.payload?.active).toBe(nested));
 
-  MainPanel.currentPanel?.panel.dispose();
+  deactivate();
   worker = await startWorker();
   delivered.length = 0;
   connection.send({ type: 'deleteTag', payload: { name: 'v1' } } as { type: string });
   await waitFor(() => expect(last('fullRefresh')).toBeDefined());
   expect(last('error')?.payload?.message).toBe(text('actionNotRun', 'en'));
-  expect(MainPanel.currentPanel?.repoPath).toBe(nested);
+  await waitFor(() => expect(last('repoList')?.payload?.active).toBe(nested));
 
   connection.send({ type: 'deleteTag', payload: { name: 'v1' } } as { type: string });
   await waitFor(() => expect(last('operationComplete')).toBeDefined());

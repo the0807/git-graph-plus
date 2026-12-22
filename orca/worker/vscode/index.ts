@@ -7,6 +7,7 @@ import { writeFile } from 'fs/promises';
 import { basename } from 'path';
 import { getConfiguration, onDidChangeConfiguration } from './config';
 import { getHost, notSupported } from './host';
+import { currentScope } from './scope';
 import type { Extension, WorkspaceFolder } from './types';
 import { Uri } from './uri';
 import { createFileSystemWatcher } from './watcher';
@@ -21,18 +22,17 @@ export { RelativePattern, type FileSystemWatcher } from './watcher';
 export { window } from './window';
 
 export const workspace = {
-  workspaceFolders: undefined as readonly WorkspaceFolder[] | undefined,
+  /** The folder of the graph tab whose code is running. */
+  get workspaceFolders(): readonly WorkspaceFolder[] | undefined {
+    const folder = currentScope()?.folder;
+    return folder === undefined ? undefined : [{ uri: Uri.file(folder), name: basename(folder), index: 0 }];
+  },
   getWorkspaceFolder: (_uri: Uri): WorkspaceFolder | undefined => undefined,
   getConfiguration,
   onDidChangeConfiguration,
   createFileSystemWatcher,
   fs: { writeFile: (uri: Uri, content: Uint8Array): Promise<void> => writeFile(uri.fsPath, content) },
 };
-
-/** The one folder the shared code sees: the repository of the graph tab. */
-export function setWorkspaceFolder(path: string): void {
-  workspace.workspaceFolders = [{ uri: Uri.file(path), name: basename(path), index: 0 }];
-}
 
 export function setLanguage(language: string): void {
   getHost().language = language;

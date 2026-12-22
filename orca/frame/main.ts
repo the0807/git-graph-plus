@@ -1,6 +1,6 @@
 import { text } from '../worker/strings';
 import { Connection, type PluginBridge } from './connection';
-import { hideCover, OVERLAY_CSS, showCover, showNotice } from './overlay';
+import { OVERLAY_CSS, showCover, showNotice } from './overlay';
 import { themeCss } from './theme';
 
 // The graph tab: gives the shared webview app the VS Code API it expects,
@@ -31,7 +31,7 @@ function applyThemeKind(): void {
 const isVisible = () => document.visibilityState === 'visible';
 
 /** Resolves once the tab is in view. Orca also starts the tabs of workspaces
- *  that are not shown, and they must not take the worker from the one that is. */
+ *  that are not shown; their graphs can load when they are. */
 function whenVisible(): Promise<void> {
   if (isVisible()) return Promise.resolve();
   return new Promise(resolve => {
@@ -52,12 +52,11 @@ async function boot(): Promise<void> {
 
   const connection = new Connection(orca.plugin, {
     deliver: data => window.dispatchEvent(new MessageEvent('message', { data })),
-    onClosed: () => showCover(text('openedInAnotherTab', language), text('reopenHere', language), () => { void connection.reopen(); }),
     onNotify: showNotice,
     isVisible,
   });
   document.addEventListener('visibilitychange', () => {
-    if (isVisible() && connection.shown()) hideCover();
+    if (isVisible()) connection.shown();
   });
   let state: unknown;
   window.acquireVsCodeApi = () => ({

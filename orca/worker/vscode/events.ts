@@ -1,3 +1,4 @@
+import { AsyncResource } from 'async_hooks';
 import { logFailure } from './host';
 
 /** Anything with a dispose(); classes in src/ implement it. */
@@ -11,7 +12,8 @@ export class EventEmitter<T> {
   private readonly listeners = new Set<(e: T) => unknown>();
 
   readonly event: Event<T> = (listener, thisArgs, disposables) => {
-    const call = (e: T) => listener.call(thisArgs, e);
+    // In the tab that registered it (scope.ts), whoever fires the event.
+    const call = AsyncResource.bind((e: T) => listener.call(thisArgs, e));
     this.listeners.add(call);
     const subscription = { dispose: () => { this.listeners.delete(call); } };
     disposables?.push(subscription);

@@ -1,0 +1,18 @@
+import { AsyncLocalStorage } from 'async_hooks';
+import type { ColorThemeKind } from './types';
+
+/** What `vscode` holds once per window, but Orca once per graph tab. */
+export interface PanelScope {
+  /** The workspace folder the tab was opened for. */
+  readonly folder: string;
+  readonly themeKind: ColorThemeKind;
+  notify(level: 'info' | 'warning' | 'error', message: string): void;
+}
+
+const scopes = new AsyncLocalStorage<PanelScope>();
+
+/** Run `fn`, and everything it starts, as the code of one tab. */
+export const runInScope = <T>(scope: PanelScope, fn: () => T): T => scopes.run(scope, fn);
+
+/** The tab whose code is running; undefined outside one (a command). */
+export const currentScope = (): PanelScope | undefined => scopes.getStore();

@@ -19,7 +19,6 @@ function fakeWorker() {
     delay: 0,
     /** Runs while the worker answers `gg.open`. */
     onOpen: null as (() => void) | null,
-    replaced: false,
     posted: 0,
   };
   const reject = (code: string) => Object.assign(new Error(code), { code });
@@ -36,7 +35,6 @@ function fakeWorker() {
       }
       if (name === 'gg.ping') {
         pings();
-        if (state.replaced) return { status: 'replaced' } as never;
         return ((input as Requests['gg.ping']['input']).session === state.session ? { status: 'alive', seq: state.posted } : { status: 'unknown' }) as never;
       }
       const chunk = input as Chunk;
@@ -59,12 +57,11 @@ function fakeWorker() {
 async function connect() {
   const worker = fakeWorker();
   const delivered: Array<{ type: string; payload?: unknown }> = [];
-  const onClosed = vi.fn();
   const onNotify = vi.fn();
   const tab = { visible: true };
-  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onClosed, onNotify, isVisible: () => tab.visible });
+  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify, isVisible: () => tab.visible });
   await connection.open('/repo', 'ko');
-  return { worker, delivered, onClosed, onNotify, connection, tab };
+  return { worker, delivered, onNotify, connection, tab };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -83,7 +80,7 @@ describe('Connection', () => {
   it('passes on why the first open failed', async () => {
     const worker = fakeWorker();
     worker.state.failOpen = new Error('no');
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
     await expect(connection.open('/repo', 'ko')).rejects.toThrow('no');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(worker.pings).not.toHaveBeenCalled();
@@ -158,7 +155,7 @@ describe('Connection', () => {
 
   it.each(['opening', 'reopening'])('recovers from a message lost while %s', async when => {
     const worker = fakeWorker();
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
     const loseOne = () => { worker.state.onOpen = null; worker.state.seq++; worker.message({ type: 'late' }); };
     if (when === 'opening') worker.state.onOpen = loseOne;
     await connection.open('/repo', 'ko');
@@ -182,31 +179,6 @@ describe('Connection', () => {
     worker.state.posted = 2;
     await vi.advanceTimersByTimeAsync(20_000);
     expect(worker.opens).toHaveLength(2);
-  });
-
-  it('gives way to a tab opened after the worker restarted', async () => {
-    const { worker, onClosed } = await connect();
-    worker.state.session = null;
-    worker.state.replaced = true;
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(onClosed).toHaveBeenCalledOnce();
-    expect(worker.opens).toHaveLength(1);
-  });
-
-  it('stays closed when another tab took over while it was opening', async () => {
-    const worker = fakeWorker();
-    const onClosed = vi.fn();
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed, onNotify: vi.fn(), isVisible: () => true });
-    worker.state.onOpen = () => { worker.state.onOpen = null; worker.post('gg.closed', { session: worker.state.session! }); };
-    await connection.open('/repo', 'ko');
-    connection.send({ type: 'webviewReady' });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(onClosed).toHaveBeenCalledOnce();
-    expect(worker.opens).toHaveLength(1);
-    await connection.reopen();
-    await settle();
-    // What the app asked for meanwhile still arrives.
-    expect(worker.types()).toEqual(['webviewReady']);
   });
 
   it('does not keep actions for later while the worker is away', async () => {
@@ -285,48 +257,31 @@ describe('Connection', () => {
     expect(worker.opens).toHaveLength(2);
   });
 
-  it('stops when another tab took over, and reopens on request', async () => {
-    const { worker, connection, onClosed } = await connect();
-    worker.post('gg.closed', { session: 'other' });
-    expect(onClosed).not.toHaveBeenCalled();
-    worker.post('gg.closed', { session: worker.state.session! });
-    expect(onClosed).toHaveBeenCalledOnce();
-    connection.send({ type: 'getStats' });
+  it('keeps its session while hidden', async () => {
+    const { worker, connection, tab } = await connect();
+    tab.visible = false;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(worker.pings).not.toHaveBeenCalled();
+    expect(worker.pings).toHaveBeenCalledTimes(3);
+    tab.visible = true;
+    connection.shown();
+    await settle();
     expect(worker.opens).toHaveLength(1);
-    await connection.reopen();
-    expect(worker.opens).toHaveLength(2);
-    expect(worker.opens[1].resume).toBeDefined();
   });
 
   it('does not reconnect while hidden, but as soon as it is shown', async () => {
-    const { worker, connection, tab, onClosed, delivered } = await connect();
+    const { worker, connection, tab, delivered } = await connect();
     tab.visible = false;
     worker.state.session = null;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(worker.opens).toHaveLength(1);
-    expect(onClosed).not.toHaveBeenCalled();
+    // What the app asks for meanwhile is kept, and an action refused.
+    connection.send({ type: 'getStats' });
     tab.visible = true;
-    expect(connection.shown()).toBe(true);
+    connection.shown();
     await settle();
     expect(worker.opens).toHaveLength(2);
+    expect(worker.types()).toEqual(['getStats']);
     expect(delivered).toEqual([]);
-  });
-
-  it('takes over again when it is shown after another tab was', async () => {
-    const { worker, connection, tab, onClosed } = await connect();
-    tab.visible = false;
-    worker.post('gg.closed', { session: worker.state.session! });
-    expect(onClosed).toHaveBeenCalledOnce();
-    tab.visible = true;
-    expect(connection.shown()).toBe(true);
-    await settle();
-    expect(worker.opens).toHaveLength(2);
-    // Shown with its session in place: nothing to do.
-    expect(connection.shown()).toBe(false);
-    await settle();
-    expect(worker.opens).toHaveLength(2);
   });
 
   it('shows notices of the current session', async () => {
