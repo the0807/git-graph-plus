@@ -216,10 +216,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 12px;
     margin-bottom: 16px;
-    background: var(--bg-secondary);
-    border-radius: var(--radius-box);
     min-width: 0;
   }
 

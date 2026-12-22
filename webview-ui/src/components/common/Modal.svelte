@@ -221,8 +221,6 @@
   :global(.modal-emph--info) { color: var(--status-info); }
 
   :global(.modal-context-card) {
-    background: var(--bg-secondary);
-    border-radius: var(--radius-box);
     padding: 8px 12px;
     display: flex;
     align-items: center;
