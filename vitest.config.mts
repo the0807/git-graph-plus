@@ -10,7 +10,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'json-summary'],
-      include: ['src/**/*.ts', 'orca/**/*.ts', 'webview-ui/src/**/*.{ts,svelte}'],
+      include: ['src/**/*.ts', 'orca/**/*.{ts,svelte}', 'webview-ui/src/**/*.{ts,svelte}'],
       exclude: [
         '**/__tests__/**',
         '**/*.test.ts',
@@ -73,10 +73,26 @@ export default defineConfig({
         test: {
           name: 'orca',
           include: ['orca/**/*.test.ts'],
+          exclude: ['orca/sidebar/**'],
           environment: 'node',
           testTimeout: 30_000,
           hookTimeout: 30_000,
           env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+        },
+      },
+      {
+        // Orca's sidebar panel: Svelte like the webview, whose components it uses.
+        extends: true,
+        plugins: [svelte({ hot: false })],
+        resolve: {
+          conditions: ['browser'],
+          // The webview's components find another copy in webview-ui/node_modules.
+          dedupe: ['svelte'],
+        },
+        test: {
+          name: 'orca-sidebar',
+          include: ['orca/sidebar/**/*.test.ts'],
+          environment: 'happy-dom',
         },
       },
       {

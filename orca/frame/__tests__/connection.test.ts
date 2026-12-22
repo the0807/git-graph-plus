@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Chunk, Events, OpenRequest, Requests, Theme } from '../../worker/protocol';
 import { text } from '../../worker/strings';
-import { Connection, type ConnectionHandlers, type PluginBridge } from '../connection';
+import { Connection, type ConnectionHandlers } from '../connection';
+import type { PluginBridge } from '../worker-session';
 
 /** A worker that keeps one session and can be told to misbehave. */
 function fakeWorker() {

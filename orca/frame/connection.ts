@@ -1,21 +1,14 @@
 import type { ExtensionMessage } from '../../src/utils/message-bus';
-import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type FrameTask, type NotifyLevel, type OpenRequest, type Requests, type TaskMessage, type Theme, type View } from '../worker/protocol';
+import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type FrameTask, type NotifyLevel, type OpenRequest, type Theme, type View } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { isViewMessage } from '../worker/view-messages';
-import { FrameReceiver } from './receiver';
-
-/** `orca.plugin`: this plugin's own worker. */
-export interface PluginBridge {
-  request<K extends keyof Requests>(name: K, input: Requests[K]['input'], options?: { timeoutMs?: number }): Promise<Requests[K]['output']>;
-  on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): unknown;
-}
+import { errorCode, PING_MS, REQUEST_TIMEOUT_MS, WorkerSession, type PluginBridge } from './worker-session';
 
 export interface ConnectionHandlers {
   /** A message for the webview app. */
   deliver(message: ExtensionMessage): void;
   onNotify(level: NotifyLevel, message: string): void;
-  /** Does what the worker asks and resolves with its answer. Never rejects.
-   *  `signal` aborts when the session that asked is over. */
+  /** See SessionHandlers.onTask. */
   onTask(task: FrameTask, signal: AbortSignal): Promise<string | null>;
   /** Whether the user can see the tab. Orca keeps hidden tabs running. */
   isVisible(): boolean;
@@ -26,20 +19,11 @@ export interface ConnectionHandlers {
 type Message = { type: string };
 type Waiting = { message: Message; /** It failed once already. */ retried?: boolean };
 
-/** Finds out within this time that Orca stopped an idle worker. */
-const PING_MS = 20_000;
-/** Posts and answers can overtake each other: time for a post to arrive. */
-const POST_GRACE_MS = 5_000;
-/** The longest Orca allows. */
-const REQUEST_TIMEOUT_MS = 120_000;
 /** The wait before trying to reconnect again: doubled each time, up to the longest. */
 const RETRY_MS = 20_000;
 const LONGEST_RETRY_MS = 300_000;
 /** Tries in a row when messages are lost while opening. */
 const OPEN_ATTEMPTS = 3;
-
-const errorCode = (err: unknown) => (err as { code?: unknown } | null)?.code;
-const newSessionId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 /**
  * The graph tab's link to the worker. The worker can go away at any time
@@ -56,8 +40,7 @@ const newSessionId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b
  */
 export class Connection {
   private state: 'new' | 'opening' | 'open' | 'lost' | 'asleep' = 'new';
-  private session = '';
-  private receiver: FrameReceiver | null = null;
+  private session: WorkerSession | null = null;
   /** The session being opened lost a message already. */
   private broken = false;
   /** What the tab was opened for. */
@@ -73,18 +56,12 @@ export class Connection {
   private lastGetLog: Message | null = null;
   /** The actions sent whose end the worker has not told of, by number. */
   private readonly running = new Set<number>();
-  /** Aborts the tasks of the current session. */
-  private tasks = new AbortController();
   private retryMs = RETRY_MS;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly plugin: PluginBridge, private readonly handlers: ConnectionHandlers) {
-    plugin.on('gg.msg', ({ chunks }) => {
-      for (const chunk of chunks) {
-        if (chunk.session === this.session) this.receiver?.receive(chunk);
-      }
-    });
-    plugin.on('gg.notify', notice => { if (notice.session === this.session) handlers.onNotify(notice.level, notice.message); });
+    plugin.on('gg.msg', payload => this.session?.receive(payload));
+    plugin.on('gg.notify', notice => { if (notice.session === this.session?.id) handlers.onNotify(notice.level, notice.message); });
   }
 
   /** Rejects with the worker's reason when the repository can't be opened. */
@@ -132,11 +109,11 @@ export class Connection {
 
   private async syncTheme(): Promise<void> {
     const theme = this.handlers.theme();
-    if (this.state !== 'open' || theme === this.sentTheme) return;
     const { session } = this;
+    if (this.state !== 'open' || !session || theme === this.sentTheme) return;
     this.sentTheme = theme;
     try {
-      await this.plugin.request('gg.theme', { session, theme });
+      await this.plugin.request('gg.theme', { session: session.id, theme });
     } catch {
       // Tried again with the next check, which also finds out about a lost session.
       if (session === this.session) this.sentTheme = null;
@@ -188,29 +165,22 @@ export class Connection {
 
   private async start(resume: OpenRequest['resume']): Promise<void> {
     // Set before asking: the worker's first messages can overtake its answer.
-    const session = newSessionId();
-    this.session = session;
-    this.tasks.abort();
-    this.tasks = new AbortController();
+    this.session?.end();
+    const session = this.session = new WorkerSession(this.plugin, {
+      deliver: message => this.deliver(message as ExtensionMessage | DoneMessage),
+      onTask: this.handlers.onTask,
+      onOver: () => this.sessionOver(),
+    });
     this.seq = 0;
-    this.receiver = new FrameReceiver(
-      message => this.deliver(message),
-      () => { if (this.session === session) this.sessionOver(); },
-    );
     const { view, language } = this;
     const theme = this.handlers.theme();
     this.sentTheme = theme;
-    await this.plugin.request('gg.open', { session, ...view, language, theme, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
+    await this.plugin.request('gg.open', { session: session.id, ...view, language, theme, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
   }
 
-  private deliver(value: unknown): void {
-    const message = value as ExtensionMessage | DoneMessage | TaskMessage;
+  private deliver(message: ExtensionMessage | DoneMessage): void {
     if (message.type === 'gg.done') {
       this.running.delete(message.seq);
-      return;
-    }
-    if (message.type === 'gg.task') {
-      void this.runTask(message);
       return;
     }
     if (message.type === 'repoList') this.activeRepo = message.payload.active;
@@ -219,37 +189,15 @@ export class Connection {
     this.handlers.deliver(message);
   }
 
-  private async runTask({ id, task }: TaskMessage): Promise<void> {
-    const { session } = this;
-    const { signal } = this.tasks;
-    const answer = await this.handlers.onTask(task, signal);
-    if (signal.aborted) return;
-    // Lost with the session at worst, which ends the wait in the worker too.
-    await this.plugin.request('gg.answer', { session, id, answer }).catch(() => this.check());
-  }
-
   private sessionOver(): void {
     if (this.state !== 'open') this.broken = true;
     else if (this.handlers.isVisible()) void this.reopen();
     else this.leaveOpen('asleep');
   }
 
-  /** Asks the worker whether the session still stands, and acts on the answer. */
+  /** Finds out whether the session still stands, and acts on the answer. */
   private async check(): Promise<void> {
-    const { session } = this;
-    const reply = await this.plugin.request('gg.ping', { session }).catch((err: unknown) => (
-      // Too busy to answer in time is not gone.
-      errorCode(err) === 'timeout' ? null : { status: 'unknown' as const }
-    ));
-    if (!reply || session !== this.session || this.state !== 'open') return;
-    if (reply.status === 'unknown') this.sessionOver();
-    else {
-      void this.syncTheme();
-      // Nothing after it would show that the last message was dropped.
-      setTimeout(() => {
-        if (session === this.session && this.receiver && this.receiver.received < reply.seq) this.sessionOver();
-      }, POST_GRACE_MS);
-    }
+    if (await this.session?.check() && this.state === 'open') void this.syncTheme();
   }
 
   /** Sends what is waiting, one request at a time so it arrives in order. */
@@ -291,7 +239,7 @@ export class Connection {
   }
 
   private async request(message: Message, seq: number): Promise<void> {
-    const { session } = this;
+    const session = this.session!.id;
     const parts = splitText(JSON.stringify(message), REQUEST_CHUNK_CHARS);
     for (const [index, part] of parts.entries()) {
       await this.plugin.request('gg.send', { session, seq, index, total: parts.length, gzip: false, part }, { timeoutMs: REQUEST_TIMEOUT_MS });

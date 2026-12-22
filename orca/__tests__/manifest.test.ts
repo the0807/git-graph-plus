@@ -12,7 +12,7 @@ describe('createManifest', () => {
     });
   });
 
-  it('declares the graph editor, the open command and an icon-only status item', () => {
+  it('declares the sidebar panel, the graph editor, the open command and an icon-only status item', () => {
     expect(manifest).toMatchObject({
       manifestVersion: 2, id: 'git-graph-plus', name: 'Git Graph Plus', engines: { orca: '>=1.4.300' },
       execution: 'trusted-worker', pluginApi: 1, main: 'worker.mjs', icon: 'icon.png',
@@ -21,6 +21,7 @@ describe('createManifest', () => {
     expect(manifest.contributes.settings).toHaveLength(63);
     expect(manifest.contributes.commands).toEqual([{ id: 'open', title: 'Git Graph+: Open', when: 'workspace' }]);
     expect(manifest.contributes.statusBarItems).toEqual([{ id: 'open', icon: 'branch', tooltip: 'Git Graph+', command: 'open' }]);
+    expect(manifest.contributes.panels).toEqual([{ id: 'sidebar', title: 'Git Graph+', icon: 'branch', entry: 'sidebar/index.html', ui: 'html', whenHidden: 'close' }]);
     expect(manifest.contributes.customEditors).toEqual([{
       id: 'graph', title: 'Git Graph+', extensions: ['.gitgraphplus'], entry: 'frame/index.html', frame: 'isolated', icon: 'tab-icon.png',
     }]);

@@ -44,13 +44,13 @@ export default tseslint.config(
       '@typescript-eslint/no-misused-promises': 'error',
     },
   },
-  // Webview and Orca's graph tab (browser).
+  // Webview, and Orca's graph tab and sidebar panel (browser).
   {
-    files: ['webview-ui/**/*.{ts,js,svelte}', 'orca/frame/**/*.ts'],
+    files: ['webview-ui/**/*.{ts,js,svelte}', 'orca/{frame,sidebar}/**/*.{ts,svelte}'],
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['webview-ui/**/*.svelte', 'webview-ui/**/*.svelte.ts'],
+    files: ['{webview-ui,orca}/**/*.svelte', '{webview-ui,orca}/**/*.svelte.ts'],
     languageOptions: { parserOptions: { parser: tseslint.parser } },
     rules: {
       // Every {@html} renders an i18n string whose params t() HTML-escapes, or

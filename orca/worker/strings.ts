@@ -23,6 +23,7 @@ const en = {
   readyToCopy: 'Ready to copy.',
   readyToSave: '{0} is ready to save.',
   notCopied: 'Nothing was copied.',
+  tryAgain: 'Try Again',
   sidebarItemGone: 'This item is no longer there.',
   copyPath: 'Copy Path',
   fileOutsideWorkspace: 'This file is not in a workspace open in Orca: {0}',
@@ -57,6 +58,7 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     readyToCopy: '복사할 준비가 되었습니다.',
     readyToSave: '{0} 파일을 저장할 준비가 되었습니다.',
     notCopied: '복사하지 않았습니다.',
+    tryAgain: '다시 시도',
     sidebarItemGone: '이 항목은 더 이상 없습니다.',
     copyPath: '경로 복사',
     fileOutsideWorkspace: 'Orca에 열려 있는 작업 공간의 파일이 아닙니다: {0}',
@@ -86,6 +88,7 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     readyToCopy: '已准备好复制。',
     readyToSave: '{0} 已准备好保存。',
     notCopied: '未复制任何内容。',
+    tryAgain: '重试',
     sidebarItemGone: '此项目已不存在。',
     copyPath: '复制路径',
     fileOutsideWorkspace: '此文件不在 Orca 已打开的工作区中：{0}',
@@ -95,9 +98,13 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
   },
 };
 
-/** The plugin string `key` for a locale such as `ko`, `ko-KR` or `zh-cn`,
- *  with `args` for its `{0}`, `{1}`. */
-export function text(key: StringKey, language: string, ...args: string[]): string {
-  const lang = language.toLowerCase().split(/[-_]/)[0];
-  return (lang === 'ko' || lang === 'zh' ? STRINGS[lang] : STRINGS.en)[key].replace(/\{(\d)\}/g, (_, index: string) => args[Number(index)] ?? '');
+/** The language the plugin has strings in for a locale such as `ko`, `ko-KR` or `zh-cn`. */
+export function languageOf(locale: string): 'en' | 'ko' | 'zh' {
+  const lang = locale.toLowerCase().split(/[-_]/)[0];
+  return lang === 'ko' || lang === 'zh' ? lang : 'en';
+}
+
+/** The plugin string `key` for a locale, with `args` for its `{0}`, `{1}`. */
+export function text(key: StringKey, locale: string, ...args: string[]): string {
+  return STRINGS[languageOf(locale)][key].replace(/\{(\d)\}/g, (_, index: string) => args[Number(index)] ?? '');
 }

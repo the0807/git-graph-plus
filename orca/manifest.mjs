@@ -25,6 +25,7 @@ export function createManifest(pkg, nls) {
       commands: [{ id: 'open', title: 'Git Graph+: Open', when: 'workspace' }],
       settings: createSettings(pkg, nls),
       statusBarItems: [{ id: 'open', icon: 'branch', tooltip: 'Git Graph+', command: 'open' }],
+      panels: [{ id: 'sidebar', title: 'Git Graph+', icon: 'branch', entry: 'sidebar/index.html', ui: 'html', whenHidden: 'close' }],
       customEditors: [{
         id: 'graph',
         title: 'Git Graph+',

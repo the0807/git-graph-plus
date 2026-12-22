@@ -1311,7 +1311,7 @@
     "package": "vsce package",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "typecheck:orca": "tsc --noEmit -p orca/worker && tsc --noEmit -p orca/frame && tsc --noEmit -p orca/worker/tsconfig.conformance.json"
+    "typecheck:orca": "tsc --noEmit -p orca/worker && tsc --noEmit -p orca/frame && node webview-ui/node_modules/svelte-check/bin/svelte-check --tsconfig orca/sidebar/tsconfig.json && tsc --noEmit -p orca/worker/tsconfig.conformance.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

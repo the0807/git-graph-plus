@@ -27,16 +27,18 @@ for (const file of files) {
 
 const present = new Set(files.map(f => relative(OUT, f).split(sep).join('/')));
 const manifest = JSON.parse(await readFile(join(OUT, 'orca-plugin.json'), 'utf8'));
-const named = [manifest.main, manifest.icon, ...manifest.contributes.customEditors.flatMap(e => [e.entry, e.icon])];
+const named = [manifest.main, manifest.icon, ...manifest.contributes.customEditors.flatMap(e => [e.entry, e.icon]), ...manifest.contributes.panels.map(p => p.entry)];
 for (const file of named) {
   if (!present.has(file)) problems.push(`the manifest names ${file}, which is missing`);
 }
-// Every file the tab loads by a relative URL.
-const html = await readFile(join(OUT, 'frame', 'index.html'), 'utf8');
-const loaded = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
-for (const url of [...loaded, '../web/main.js', '../icons/file-icons.js']) {
-  const file = new URL(url, 'file:///frame/').pathname.slice(1);
-  if (!present.has(file)) problems.push(`the graph tab loads ${file}, which is missing`);
+// Every file the pages load by a relative URL.
+for (const [folder, fromScript] of [['frame', ['../web/main.js', '../icons/file-icons.js']], ['sidebar', []]]) {
+  const html = await readFile(join(OUT, folder, 'index.html'), 'utf8');
+  const loaded = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
+  for (const url of [...loaded, ...fromScript]) {
+    const file = new URL(url, `file:///${folder}/`).pathname.slice(1);
+    if (!present.has(file)) problems.push(`${folder}/index.html loads ${file}, which is missing`);
+  }
 }
 
 const worker = await readFile(join(OUT, 'worker.mjs'), 'utf8');

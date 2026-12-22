@@ -1,10 +1,11 @@
-import { parseViewFile, type Theme } from '../worker/protocol';
+import { parseViewFile } from '../worker/protocol';
 import { text } from '../worker/strings';
-import { Connection, type PluginBridge } from './connection';
+import { Connection } from './connection';
 import { fileIconFiller, type FileIconPack } from './file-icons';
-import { OVERLAY_CSS, showCover, showNotice } from './overlay';
+import { showCover, showNotice } from './overlay';
+import { applyThemeKind, isVisible, stylePage, theme } from './page';
 import { runTask, type TaskHost } from './tasks';
-import { themeCss } from './theme';
+import type { PluginBridge } from './worker-session';
 
 // The graph tab: gives the shared webview app the VS Code API it expects,
 // backed by the plugin's worker, and then loads it.
@@ -25,16 +26,6 @@ declare global {
   }
 }
 
-const theme = (): Theme => (document.documentElement.classList.contains('light') ? 'light' : 'dark');
-
-function applyThemeKind(): void {
-  const light = theme() === 'light';
-  document.body.classList.toggle('vscode-light', light);
-  document.body.classList.toggle('vscode-dark', !light);
-}
-
-const isVisible = () => document.visibilityState === 'visible';
-
 /** Resolves once the tab is in view. Orca also starts the tabs of workspaces
  *  that are not shown; their graphs can load when they are. */
 function whenVisible(): Promise<void> {
@@ -45,14 +36,8 @@ function whenVisible(): Promise<void> {
 }
 
 async function boot(): Promise<void> {
-  const style = document.createElement('style');
-  style.textContent = themeCss() + OVERLAY_CSS;
-  // First, so the app's own rules win over it.
-  document.head.prepend(style);
-  applyThemeKind();
-
   const language = orca.locale;
-  document.documentElement.lang = language;
+  stylePage(language);
 
   const deliver = (data: unknown) => window.dispatchEvent(new MessageEvent('message', { data }));
   // A module rather than JSON: the tab may load its own scripts, not fetch.

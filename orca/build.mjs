@@ -46,11 +46,13 @@ const frame = esbuild.build({
 
 // The same webview as the extension's, with relative URLs. Vite is run with
 // node rather than through npx, which on Windows is a .cmd file.
-const web = promisify(execFile)(
+const vite = (cwd, outDir) => promisify(execFile)(
   process.execPath,
-  [join(WEBVIEW, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--base', './', '--outDir', join(OUT, 'web'), '--emptyOutDir', '--logLevel', 'warn'],
-  { cwd: WEBVIEW },
+  [join(WEBVIEW, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--base', './', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'warn'],
+  { cwd },
 );
+const web = vite(WEBVIEW, join(OUT, 'web'));
+const sidebar = vite(join(ORCA, 'sidebar'), join(OUT, 'sidebar'));
 
 async function copyCodicons() {
   const from = join(ROOT, 'node_modules', '@vscode', 'codicons', 'dist');
@@ -85,4 +87,6 @@ async function copyFiles() {
   ]);
 }
 
-await Promise.all([worker, frame, web, copyFiles()]);
+await Promise.all([worker, frame, web, sidebar, copyFiles()]);
+// After Vite, which empties the folder first.
+await cp(join(ORCA, 'sidebar', 'index.html'), join(OUT, 'sidebar', 'index.html'));
