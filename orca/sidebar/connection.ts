@@ -1,5 +1,5 @@
 import { errorCode, PING_MS, REQUEST_TIMEOUT_MS, WorkerSession, type PluginBridge, type SessionHandlers } from '../frame/worker-session';
-import type { NotifyLevel, Requests, SidebarMessage, SidebarView } from '../worker/protocol';
+import type { NotifyLevel, Requests, ServerProblem, SidebarMessage, SidebarView } from '../worker/protocol';
 import { text } from '../worker/strings';
 
 /** The wait before trying to open again: doubled each time, up to the longest. */
@@ -61,6 +61,22 @@ export class SidebarConnection {
 
   click(view: SidebarView, id: string): void {
     void this.request('gg.sidebar.click', session => ({ session, view, id }), key => this.report(key));
+  }
+
+  /** The server the user picked, null to pick again. Resolves with why it
+   *  can't be used. */
+  async chooseServer(alias: string | null): Promise<ServerProblem | null> {
+    const { session } = this;
+    try {
+      if (!session) throw new Error();
+      const problem = await this.plugin.request('gg.sidebar.server', { session: session.id, alias }, { timeoutMs: REQUEST_TIMEOUT_MS });
+      if (problem) return problem;
+    } catch (err) {
+      return { message: text('serverFailed', this.language), detail: err instanceof Error ? err.message : String(err) };
+    }
+    // Unless another workspace came into view.
+    if (session === this.session) void this.open();
+    return null;
   }
 
   private report(key: 'actionNotRun' | 'actionInterrupted'): void {

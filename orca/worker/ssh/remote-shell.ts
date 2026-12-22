@@ -58,8 +58,8 @@ export class RemoteShell {
   private readonly ready: Promise<void>;
   readonly closed: Promise<void>;
 
-  constructor(command: string, args: string[]) {
-    this.process = spawn(command, args, { windowsHide: true });
+  constructor(command: string, args: string[], env: NodeJS.ProcessEnv) {
+    this.process = spawn(command, args, { env, windowsHide: true });
     const { stdin, stdout, stderr } = this.process;
     stdin.on('error', () => { /* the close says it */ });
     stdout.on('data', (chunk: Buffer) => this.job?.out(chunk));

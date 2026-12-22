@@ -1,4 +1,4 @@
-import { SIDEBAR_VIEWS, type SidebarMessage, type SidebarRow, type SidebarView } from '../worker/protocol';
+import { SIDEBAR_VIEWS, type ServerState, type SidebarMessage, type SidebarRow, type SidebarView } from '../worker/protocol';
 
 /** One line of the panel: a section's name, or a row in an open section. */
 export interface SidebarItem {
@@ -46,6 +46,8 @@ export class SidebarModel {
   repo = $state<string | null>(null);
   /** Why there is none; null while it is being opened. */
   problem = $state<string | null>(null);
+  /** Of an SSH workspace. */
+  server = $state.raw<ServerState | null>(null);
   hasUpstream = $state(true);
   /** The item to bring into view, each time another one is named. */
   revealed = $state<string | null>(null);
@@ -66,12 +68,14 @@ export class SidebarModel {
     }
     this.repo = message.repo;
     this.problem = message.message ?? null;
+    this.server = message.server ?? null;
     this.hasUpstream = message.hasUpstream;
     this.collapsed = new Set(message.collapsed);
   }
 
   fail(problem: string): void {
     this.repo = null;
+    this.server = null;
     this.problem = problem;
   }
 

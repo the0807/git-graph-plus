@@ -5,10 +5,11 @@
   import { visibleRowRange } from '../../webview-ui/src/lib/graph-viewport';
   import { surfaceFailure } from '../../webview-ui/src/lib/utils/surface';
   import type { SidebarMenus } from '../menus.mjs';
-  import type { SidebarView } from '../worker/protocol';
+  import type { ServerProblem, SidebarView } from '../worker/protocol';
   import { text } from '../worker/strings';
   import { inlineActions, menuItems, titleButtons, viewName } from './menu';
   import type { SidebarItem, SidebarModel } from './model.svelte';
+  import ServerPicker from './ServerPicker.svelte';
 
   /** As in VS Code's trees. */
   const ROW_HEIGHT = 22;
@@ -22,6 +23,8 @@
       run(command: string, view: SidebarView, id: string | null): void;
       click(view: SidebarView, id: string): void;
       retry(): void;
+      chooseServer(alias: string | null): Promise<ServerProblem | null>;
+      copy(text: string): void;
     };
   }
 
@@ -153,43 +156,59 @@
 {/snippet}
 
 {#if model.repo !== null}
-  <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div
-    class="tree" class:focused role="tree" aria-label="Git Graph+" tabindex="0" bind:this={treeEl}
-    aria-activedescendant={rowId(activeIndex)}
-    onscroll={() => { scrollTop = treeEl?.scrollTop ?? 0; }}
-    onfocus={() => { focused = true; }} onblur={() => { focused = false; }}
-    onkeydown={onKeydown} oncontextmenu={event => onContextMenu(event)}
-  >
-    <div class="rows" role="presentation" style="height: {items.length * ROW_HEIGHT}px">
-      {#each items.slice(range.start, range.end) as item, i (item.key)}
-        {@const index = range.start + i}
-        {@const { view, row } = item}
-        <!-- The tree has the keys (aria-activedescendant). -->
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
-        <div
-          id={rowId(index)} class="row" class:section={!row} class:active={index === activeIndex}
-          role="treeitem" aria-level={item.level} aria-expanded={item.open} aria-selected={index === activeIndex}
-          aria-posinset={item.position} aria-setsize={item.siblings}
-          style="top: {index * ROW_HEIGHT}px; padding-left: {row ? 8 + row.depth * 8 : 2}px"
-          onclick={() => activate(item)} oncontextmenu={event => onContextMenu(event, item)}
-        >
-          <i class="twistie codicon" class:codicon-chevron-down={item.open === true} class:codicon-chevron-right={item.open === false}></i>
-          {#if row}
-            {#if row.icon}<i class="icon codicon codicon-{row.icon}"></i>{/if}
-            <span class="text" use:tooltip={row.tooltip}>
-              <span class="label">{row.label}</span>{#if row.description}<span class="description">{row.description}</span>{/if}
-            </span>
-            {@const inline = inlineActions(menus, view, row, language)}
-            {#if inline.length}{@render buttons(inline, view, row.id)}{/if}
-          {:else}
-            <span class="text"><span class="label">{viewName(menus, view, language)}</span></span>
-            {#if item.open}{@render buttons(titleButtons(menus, view, model.hasUpstream, language), view, null)}{/if}
-          {/if}
-        </div>
-      {/each}
+  <div class="panel">
+    {#if model.server}
+      <div class="server">
+        <i class="icon codicon codicon-remote"></i>
+        <span class="text">{model.server.chosen}</span>
+        <button
+          type="button" class="action codicon codicon-gear" aria-label={text('changeServer', language)} use:tooltip={text('changeServer', language)}
+          onclick={() => surfaceFailure(actions.chooseServer(null))}
+        ></button>
+      </div>
+    {/if}
+    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <div
+      class="tree" class:focused role="tree" aria-label="Git Graph+" tabindex="0" bind:this={treeEl}
+      aria-activedescendant={rowId(activeIndex)}
+      onscroll={() => { scrollTop = treeEl?.scrollTop ?? 0; }}
+      onfocus={() => { focused = true; }} onblur={() => { focused = false; }}
+      onkeydown={onKeydown} oncontextmenu={event => onContextMenu(event)}
+    >
+      <div class="rows" role="presentation" style="height: {items.length * ROW_HEIGHT}px">
+        {#each items.slice(range.start, range.end) as item, i (item.key)}
+          {@const index = range.start + i}
+          {@const { view, row } = item}
+          <!-- The tree has the keys (aria-activedescendant). -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
+          <div
+            id={rowId(index)} class="row" class:section={!row} class:active={index === activeIndex}
+            role="treeitem" aria-level={item.level} aria-expanded={item.open} aria-selected={index === activeIndex}
+            aria-posinset={item.position} aria-setsize={item.siblings}
+            style="top: {index * ROW_HEIGHT}px; padding-left: {row ? 8 + row.depth * 8 : 2}px"
+            onclick={() => activate(item)} oncontextmenu={event => onContextMenu(event, item)}
+          >
+            <i class="twistie codicon" class:codicon-chevron-down={item.open === true} class:codicon-chevron-right={item.open === false}></i>
+            {#if row}
+              {#if row.icon}<i class="icon codicon codicon-{row.icon}"></i>{/if}
+              <span class="text" use:tooltip={row.tooltip}>
+                <span class="label">{row.label}</span>{#if row.description}<span class="description">{row.description}</span>{/if}
+              </span>
+              {@const inline = inlineActions(menus, view, row, language)}
+              {#if inline.length}{@render buttons(inline, view, row.id)}{/if}
+            {:else}
+              <span class="text"><span class="label">{viewName(menus, view, language)}</span></span>
+              {#if item.open}{@render buttons(titleButtons(menus, view, model.hasUpstream, language), view, null)}{/if}
+            {/if}
+          </div>
+        {/each}
+      </div>
     </div>
   </div>
+{:else if model.server}
+  {#key model.server}
+    <ServerPicker server={model.server} {language} onChoose={actions.chooseServer} onRetry={actions.retry} onCopy={actions.copy} />
+  {/key}
 {:else if model.problem !== null}
   <div class="empty">
     <p>{model.problem}</p>
@@ -205,8 +224,20 @@
   /* The page's own color is the editor's. */
   :global(body) { background: var(--vscode-sideBar-background); }
 
+  .panel { height: 100vh; display: flex; flex-direction: column; }
+
+  .server {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 4px 8px 4px 18px;
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+  }
+
   .tree {
-    height: 100vh;
+    flex: 1;
+    min-height: 0;
     overflow: hidden auto;
     outline: none;
     font-size: 13px;

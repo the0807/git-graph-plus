@@ -1,6 +1,7 @@
 import { mount } from 'svelte';
 import menus from 'virtual:sidebar-menus';
 import '../../webview-ui/src/styles/global.css';
+import { surfaceFailure } from '../../webview-ui/src/lib/utils/surface';
 import { showNotice } from '../frame/overlay';
 import { applyThemeKind, isVisible, stylePage } from '../frame/page';
 import { runTask, type TaskHost } from '../frame/tasks';
@@ -40,6 +41,8 @@ mount(Sidebar, {
       run: (command, view, id) => connection.run(command, view, id),
       click: (view, id) => connection.click(view, id),
       retry: () => connection.retry(),
+      chooseServer: alias => connection.chooseServer(alias),
+      copy: value => surfaceFailure(runTask({ kind: 'copy', text: value }, orca, language, new AbortController().signal)),
     },
   },
 });

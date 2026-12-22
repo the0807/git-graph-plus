@@ -5,7 +5,7 @@ import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { shellQuote } from '../../ssh/quote';
 import { ConnectionLostError, RemoteOverflowError, RemoteTimeoutError } from '../../ssh/remote-shell';
-import { ShellPool, sshArgs, type RemoteRun } from '../../ssh/shell-pool';
+import { ShellPool, sshArgs, sshEnv, type RemoteRun } from '../../ssh/shell-pool';
 import { localSh, SSH_CONFIG, SSH_SERVERS } from './test-shell';
 
 const sh = localSh();
@@ -181,5 +181,13 @@ describe('sshArgs', () => {
     expect(args).toEqual(expect.arrayContaining(['BatchMode=yes', 'ClearAllForwardings=yes', 'RemoteCommand=none']));
     expect(args.join(' ')).not.toMatch(/StrictHostKeyChecking|UserKnownHostsFile/);
     expect(args.slice(-3)).toEqual(['--', 'box', 'exec sh']);
+  });
+});
+
+describe('sshEnv', () => {
+  it("fills in what Windows' ssh fails without, and nothing elsewhere", () => {
+    expect(sshEnv({ PATH: 'p' }, 'linux', '/home/a')).toEqual({ PATH: 'p' });
+    expect(sshEnv({ PATH: 'p' }, 'win32', 'C:\\Users\\a')).toEqual({ PATH: 'p', USERPROFILE: 'C:\\Users\\a', ProgramData: 'C:\\ProgramData' });
+    expect(sshEnv({ USERPROFILE: 'u', PROGRAMDATA: 'd' }, 'win32', 'h')).toEqual({ USERPROFILE: 'u', PROGRAMDATA: 'd' });
   });
 });

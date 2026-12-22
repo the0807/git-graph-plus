@@ -7,7 +7,7 @@ import Sidebar from '../Sidebar.svelte';
 import { menus, row } from './fixtures';
 
 const REPO = '/work/repo';
-const actions = { toggle: vi.fn(), run: vi.fn(), click: vi.fn(), retry: vi.fn() };
+const actions = { toggle: vi.fn(), run: vi.fn(), click: vi.fn(), retry: vi.fn(), chooseServer: vi.fn(async () => null), copy: vi.fn() };
 let model: SidebarModel;
 let app: ReturnType<typeof mount>;
 
@@ -41,6 +41,18 @@ const click = (el: Element) => { el.dispatchEvent(new MouseEvent('click', { bubb
 const menu = () => [...document.querySelectorAll('[role=menuitem]')].map(el => el.textContent.trim());
 
 describe('the sidebar', () => {
+  it('shows the server of an SSH workspace, and lets it be changed', () => {
+    const server = { aliases: ['web'], suggested: null, chosen: 'web' };
+    state({ server });
+    expect(document.querySelector('.server')!.textContent).toContain('web');
+    click(document.querySelector('.server button')!);
+    expect(actions.chooseServer).toHaveBeenCalledWith(null);
+    state();
+    expect(document.querySelector('.server')).toBeNull();
+    state({ repo: null, server: { ...server, chosen: null } });
+    expect(document.querySelector('select')).not.toBeNull();
+  });
+
   it('shows the sections and rows as a tree', () => {
     state();
     rows('branches', BRANCHES);

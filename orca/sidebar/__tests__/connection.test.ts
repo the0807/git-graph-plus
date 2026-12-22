@@ -9,7 +9,7 @@ const failure = (code: string, message = code) => Object.assign(new Error(messag
 function setup() {
   const listeners = new Map<string, (payload: unknown) => void>();
   const requests: Array<[string, Record<string, unknown>]> = [];
-  const state = { session: '', posted: 0, visible: true, seq: 0, fail: {} as Record<string, Error | undefined>, holdOpen: null as Promise<void> | null };
+  const state = { session: '', posted: 0, visible: true, seq: 0, fail: {} as Record<string, Error | undefined>, answer: {} as Record<string, unknown>, holdOpen: null as Promise<void> | null };
   const bridge: PluginBridge = {
     async request(name: string, input: unknown) {
       requests.push([name, input as Record<string, unknown>]);
@@ -24,7 +24,7 @@ function setup() {
       if (name === 'gg.ping') return (session === state.session ? { status: 'alive', seq: state.posted } : { status: 'unknown' }) as never;
       const err = state.fail[name];
       if (err) throw err;
-      return null as never;
+      return (state.answer[name] ?? null) as never;
     },
     on: (event, handler) => { listeners.set(event, handler as (payload: unknown) => void); },
   };
@@ -45,6 +45,23 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('SidebarConnection', () => {
+  it('opens again once a server is chosen, and hands over why it could not be', async () => {
+    const t = setup();
+    t.connection.show('w1');
+    await t.settle();
+    const problem = { message: 'no', detail: '' };
+    t.state.answer['gg.sidebar.server'] = problem;
+    expect(await t.connection.chooseServer('web')).toEqual(problem);
+    expect(t.opens()).toHaveLength(1);
+    t.state.answer = {};
+    expect(await t.connection.chooseServer('web')).toBeNull();
+    await t.settle();
+    expect(t.opens()).toEqual(['w1', 'w1']);
+    expect(t.requests.find(([name]) => name === 'gg.sidebar.server')?.[1]).toMatchObject({ alias: 'web' });
+    t.state.fail['gg.sidebar.server'] = failure('unavailable', 'gone');
+    expect(await t.connection.chooseServer('web')).toMatchObject({ detail: 'gone' });
+  });
+
   it('asks again when another workspace comes into view, not when only its terminals change', async () => {
     const t = setup();
     t.connection.show('w1');

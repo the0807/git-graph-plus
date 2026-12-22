@@ -1,3 +1,4 @@
+import { homedir } from 'os';
 import { ConnectionLostError, RemoteOverflowError, RemoteShell, RemoteTimeoutError, type RemoteResult } from './remote-shell';
 
 export interface RemoteRun { stdin?: string | Buffer; timeoutMs: number; maxBytes: number }
@@ -15,6 +16,16 @@ export const sshArgs = (alias: string): string[] => [
     .flatMap(option => ['-o', option]),
   '--', alias, 'exec sh',
 ];
+
+/** Orca starts the worker with few variables. On Windows, `ssh` ends without a
+ *  word when it lacks the folder of its system-wide config. */
+export function sshEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string): NodeJS.ProcessEnv {
+  if (platform !== 'win32') return env;
+  const names = new Set(Object.keys(env).map(name => name.toUpperCase()));
+  const missing = Object.entries({ USERPROFILE: home, ProgramData: `${env.SystemDrive ?? 'C:'}\\ProgramData` })
+    .filter(([name]) => !names.has(name.toUpperCase()));
+  return { ...env, ...Object.fromEntries(missing) };
+}
 
 /**
  * Runs commands on a server over a few connections that stay open: making one
@@ -85,7 +96,7 @@ export class ShellPool {
   }
 
   private connect(): RemoteShell {
-    const shell = new RemoteShell(this.command, this.args);
+    const shell = new RemoteShell(this.command, this.args, sshEnv(process.env, process.platform, homedir()));
     this.shells.add(shell);
     void shell.closed.then(() => this.forget(shell));
     return shell;

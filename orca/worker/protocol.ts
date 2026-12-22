@@ -67,6 +67,9 @@ export type Requests = {
   'gg.sidebar.run': { input: SidebarTarget & { command: string }; output: null };
   /** What a click on the row does. */
   'gg.sidebar.click': { input: SidebarTarget & { id: string }; output: null };
+  /** The server the user picked for the SSH workspace in view; null to pick
+   *  again. Answers with why it can't be used, else the panel opens again. */
+  'gg.sidebar.server': { input: { session: string; alias: string | null }; output: ServerProblem | null };
   /** Null when the user cancelled. */
   'gg.answer': { input: { session: string; id: number; answer: string | null }; output: null };
 };
@@ -120,10 +123,27 @@ export type SidebarRow = {
   hasCommand: boolean;
 };
 
+/** Why a server can't be used. */
+export type ServerProblem = {
+  message: string;
+  /** What `ssh` said. */
+  detail: string;
+  /** What the user can run in a terminal about it. */
+  command?: string;
+};
+
+/** The server of an SSH workspace: the ones to pick from, or the one picked. */
+export type ServerState = {
+  aliases: string[];
+  suggested: string | null;
+  chosen: string | null;
+  problem?: ServerProblem;
+};
+
 /** The sidebar session's messages, sent as the graph tab's are. */
 export type SidebarMessage =
-  /** `message`: why no repository is shown. */
-  | { type: 'sidebar.state'; repo: string | null; message?: string; hasUpstream: boolean; collapsed: SidebarView[] }
+  /** `message`: why no repository is shown. `server`: of an SSH workspace. */
+  | { type: 'sidebar.state'; repo: string | null; message?: string; server?: ServerState; hasUpstream: boolean; collapsed: SidebarView[] }
   /** `reveal`: the row to scroll to. */
   | { type: 'sidebar.rows'; view: SidebarView; rows: SidebarRow[]; reveal?: string };
 
