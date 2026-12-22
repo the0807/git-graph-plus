@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 import * as esbuild from 'esbuild';
 import { createManifest } from './manifest.mjs';
+import { toWoff } from './woff.mjs';
 
 const ORCA = dirname(fileURLToPath(import.meta.url));
 const ROOT = dirname(ORCA);
@@ -50,14 +51,21 @@ const web = promisify(execFile)(
   { cwd: WEBVIEW },
 );
 
+async function copyCodicons() {
+  const from = join(ROOT, 'node_modules', '@vscode', 'codicons', 'dist');
+  const to = join(OUT, 'codicons');
+  const [css, font] = await Promise.all([readFile(join(from, 'codicon.css'), 'utf8'), readFile(join(from, 'codicon.ttf')), mkdir(to)]);
+  const woffCss = css.replace(/url\("\.\/codicon\.ttf[^"]*"\) format\("truetype"\)/, 'url("./codicon.woff") format("woff")');
+  if (woffCss === css) throw new Error('codicon.css no longer names codicon.ttf as expected');
+  await Promise.all([writeFile(join(to, 'codicon.css'), woffCss), writeFile(join(to, 'codicon.woff'), toWoff(font))]);
+}
+
 async function copyFiles() {
-  const codicons = join(ROOT, 'node_modules', '@vscode', 'codicons', 'dist');
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
   await Promise.all([
     writeFile(join(OUT, 'orca-plugin.json'), `${JSON.stringify(createManifest(pkg), null, 2)}\n`),
     cp(join(ORCA, 'frame', 'index.html'), join(OUT, 'frame', 'index.html')),
-    cp(join(codicons, 'codicon.css'), join(OUT, 'codicons', 'codicon.css')),
-    cp(join(codicons, 'codicon.ttf'), join(OUT, 'codicons', 'codicon.ttf')),
+    copyCodicons(),
     cp(join(ROOT, 'l10n'), join(OUT, 'l10n'), { recursive: true }),
     cp(join(ORCA, 'assets', 'icon.png'), join(OUT, 'icon.png')),
     cp(join(ORCA, 'assets', 'tab-icon.png'), join(OUT, 'tab-icon.png')),
