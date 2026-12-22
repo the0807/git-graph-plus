@@ -92,7 +92,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # GitHub can leave a macOS job waiting for a runner. The repository
+        # variable SKIP_MACOS_CI, set to `true`, leaves macOS out until it is deleted.
+        os: ${{ fromJSON(vars.SKIP_MACOS_CI == 'true' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

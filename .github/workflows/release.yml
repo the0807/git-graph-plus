@@ -61,7 +61,8 @@ jobs:
           name: release-notes
           path: release_notes.txt
 
-  # Everything CI checks, on every platform: nothing is published unless all of
+  # Everything CI checks, on every platform (but see
+  # SKIP_MACOS_CI in ci.yml): nothing is published unless all of
   # it passes, also for a tag pushed without waiting for CI.
   ci:
     needs: check-release
