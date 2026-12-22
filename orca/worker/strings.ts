@@ -11,6 +11,8 @@ const en = {
   reopenHere: 'Open here',
   connectionFailed: 'Could not connect to Git Graph+.',
   actionInterrupted: 'The connection was lost before the result arrived. Check the graph before trying again.',
+  actionNotRun: 'The connection was lost, so the action was not run. Try again.',
+  viewFileIsLink: 'This repository has a symbolic link where Git Graph+ keeps its view file, so the graph cannot be opened.',
 };
 
 export type StringKey = keyof typeof en;
@@ -27,6 +29,8 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     reopenHere: '여기에서 열기',
     connectionFailed: 'Git Graph+에 연결하지 못했습니다.',
     actionInterrupted: '결과를 받기 전에 연결이 끊겼습니다. 다시 시도하기 전에 그래프를 확인하세요.',
+    actionNotRun: '연결이 끊겨 작업을 실행하지 않았습니다. 다시 시도하세요.',
+    viewFileIsLink: 'Git Graph+가 뷰 파일을 두는 위치에 심볼릭 링크가 있어 그래프를 열 수 없습니다.',
   },
   zh: {
     notSupportedYet: '此功能在 Orca 中尚不可用。',
@@ -38,6 +42,8 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     reopenHere: '在此处打开',
     connectionFailed: '无法连接到 Git Graph+。',
     actionInterrupted: '在收到结果之前连接已断开。重试前请先查看提交图。',
+    actionNotRun: '连接已断开，操作未执行。请重试。',
+    viewFileIsLink: 'Git Graph+ 存放视图文件的位置是一个符号链接，无法打开提交图。',
   },
 };
 

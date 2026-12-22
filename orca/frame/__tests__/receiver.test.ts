@@ -6,7 +6,7 @@ import { FrameReceiver } from '../receiver';
 
 function sent(...messages: unknown[]): Chunk[] {
   const chunks: Chunk[] = [];
-  const channel = new WorkerChannel('s', new PostQueue(c => { chunks.push(JSON.parse(JSON.stringify(c)) as Chunk); }));
+  const channel = new WorkerChannel('s', new PostQueue(sent => { chunks.push(...JSON.parse(JSON.stringify(sent)) as Chunk[]); }));
   messages.forEach(m => channel.send(m));
   return chunks;
 }

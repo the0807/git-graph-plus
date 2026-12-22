@@ -9,6 +9,8 @@ export class GraphSession {
   private readonly closed = new EventEmitter<void>();
   private readonly assembler = new ChunkAssembler(() => this.dispose());
   private disposed = false;
+  /** The last message posted whole. */
+  posted = 0;
   readonly panel: WebviewPanel;
 
   /**

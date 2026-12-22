@@ -76,7 +76,7 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
   function messages(session: string): Message[] {
     const out: Message[] = [];
     const assembler = new ChunkAssembler(() => { throw new Error('a post was lost'); });
-    for (const chunk of eventsOf('gg.msg')) {
+    for (const chunk of eventsOf('gg.msg').flatMap(post => post.chunks)) {
       if (chunk.session !== session) continue;
       const whole = assembler.add(chunk);
       if (whole) out.push(JSON.parse(whole.gzip ? gunzipSync(Buffer.from(whole.text, 'base64')).toString() : whole.text) as Message);

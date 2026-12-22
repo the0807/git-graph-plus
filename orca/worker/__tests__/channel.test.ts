@@ -7,8 +7,9 @@ const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 function channel() {
   const posted: Chunk[] = [];
-  const queue = new PostQueue(c => { posted.push(c); });
-  return { posted, queue, channel: new WorkerChannel('s', queue) };
+  const posts: Chunk[][] = [];
+  const queue = new PostQueue(chunks => { posts.push(chunks); posted.push(...chunks); });
+  return { posted, posts, queue, channel: new WorkerChannel('s', queue) };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -46,28 +47,39 @@ describe('WorkerChannel', () => {
 describe('PostQueue', () => {
   const chunk = (seq: number): Chunk => ({ session: 's', seq, index: 0, total: 1, gzip: false, part: '' });
 
-  it('posts at most 180 chunks in 10 seconds and sends the rest later, in order', () => {
+  it('posts at most 180 times in any 10 seconds, in order', () => {
+    vi.useFakeTimers();
+    const times: number[] = [];
+    const seqs: number[] = [];
+    const queue = new PostQueue(chunks => { times.push(Date.now()); seqs.push(...chunks.map(c => c.seq)); });
+    // Too large to share a post.
+    for (let i = 1; i <= 400; i++) queue.push({ ...chunk(i), gzip: true, part: 'x'.repeat(200_000) });
+    vi.advanceTimersByTime(60_000);
+    expect(seqs).toEqual(Array.from({ length: 400 }, (_, i) => i + 1));
+    expect(Math.max(...times.map(t => times.filter(u => u >= t && u < t + 10_000).length))).toBeLessThanOrEqual(180);
+  });
+
+  it('does not hold an answer back behind many small messages', () => {
     vi.useFakeTimers();
     const c = channel();
-    for (let i = 1; i <= 400; i++) c.queue.push(chunk(i));
-    expect(c.posted).toHaveLength(180);
-    vi.advanceTimersByTime(9_999);
-    expect(c.posted).toHaveLength(180);
-    vi.advanceTimersByTime(1);
-    expect(c.posted).toHaveLength(360);
-    vi.advanceTimersByTime(10_000);
-    expect(c.posted.map(p => p.seq)).toEqual(Array.from({ length: 400 }, (_, i) => i + 1));
+    for (let i = 0; i < 1_000; i++) c.channel.send({ type: 'avatarData', payload: { email: `u${i}@x`, dataUri: '"'.repeat(500) } });
+    c.channel.send({ type: 'details' });
+    vi.advanceTimersByTime(1_000);
+    expect(c.posted.at(-1)?.part).toBe('{"type":"details"}');
+    expect(Math.max(...c.posts.map(bytes))).toBeLessThan(256 * 1024);
   });
 
   it('drops only the waiting chunks of a closed session, and keeps counting its posts', () => {
     vi.useFakeTimers();
     const c = channel();
     for (let i = 1; i <= 200; i++) c.queue.push(chunk(i));
+    const before = c.posts.length;
+    expect(before).toBeLessThan(180);
     c.queue.drop('s');
     c.queue.push({ ...chunk(1), session: 'next' });
-    expect(c.posted).toHaveLength(180);
+    expect(c.posts).toHaveLength(before);
     vi.advanceTimersByTime(10_000);
-    expect(c.posted.slice(180).map(p => p.session)).toEqual(['next']);
+    expect(c.posts.slice(before)).toEqual([[{ ...chunk(1), session: 'next' }]]);
   });
 });
 

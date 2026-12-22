@@ -16,7 +16,7 @@ export interface WorkspaceConfiguration {
   inspect<T>(section: string): {
     key: string; defaultValue?: T; globalValue?: T; workspaceValue?: T; workspaceFolderValue?: T;
   } | undefined;
-  update(section: string, value: unknown, target?: ConfigurationTarget): Promise<void>;
+  update(section: string, value: unknown, target?: ConfigurationTarget | boolean | null): Promise<void>;
 }
 
 const defaults = new Map<string, unknown>(
@@ -33,7 +33,7 @@ export const onDidChangeConfiguration = changed.event;
 
 /** The extension's own settings with their package.json defaults; VS Code's
  *  (`workbench`, `editor`, ...) don't exist here and read as not set. */
-export function getConfiguration(section?: string, _scope?: ConfigurationScope): WorkspaceConfiguration {
+export function getConfiguration(section?: string, _scope?: ConfigurationScope | null): WorkspaceConfiguration {
   const full = (key: string) => (section ? `${section}.${key}` : key);
   return {
     get<T>(key: string, defaultValue?: T) {

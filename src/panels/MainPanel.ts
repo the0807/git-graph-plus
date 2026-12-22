@@ -390,6 +390,15 @@ export class MainPanel {
     MainPanel.currentPanel = new MainPanel(panel, extensionUri, repoPath);
   }
 
+  /** Drop the filters and folds kept from the last panel. The Orca plugin
+   *  calls this: there the next panel can belong to another tab. */
+  public static forgetGraphState(): void {
+    MainPanel.savedRemoteFilter = undefined;
+    MainPanel.savedBranchFilter = undefined;
+    MainPanel.savedSimplifyGraph = false;
+    MainPanel.savedCollapsedMerges = [];
+  }
+
   public async postRefresh(): Promise<void> {
     await this.refreshAll();
   }

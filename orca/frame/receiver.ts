@@ -18,6 +18,11 @@ export class FrameReceiver {
     this.assembler = new ChunkAssembler(() => this.fail());
   }
 
+  /** The last message that arrived whole. */
+  get received(): number {
+    return this.assembler.received;
+  }
+
   receive(chunk: Chunk): void {
     const whole = this.assembler.add(chunk);
     if (!whole) return;

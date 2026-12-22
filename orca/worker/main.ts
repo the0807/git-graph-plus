@@ -1,6 +1,7 @@
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { MainPanel } from '../../src/panels/MainPanel';
+import { RepoDiscoveryService } from '../../src/services/repo-discovery';
 import { runInBackground } from '../../src/utils/background';
 import { initL10n } from '../../src/utils/l10n';
 import { setLogSink } from '../../src/utils/log';
@@ -11,7 +12,7 @@ import type { Events, Requests } from './protocol';
 import { GraphSession } from './session';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
-import { ensureViewFile } from './view-file';
+import { ensureViewFile, LinkedViewFileError } from './view-file';
 import { connectHost, setLanguage, setWorkspaceFolder, Uri, type CompatHost } from './vscode';
 
 /** The plugin folder: the bundle is at its root. */
@@ -21,6 +22,12 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const LANGUAGE_KEY = 'language';
 
 const isLocal = (workspace: OrcaWorkspace) => workspace.hostId === null || workspace.hostId === 'local';
+
+/** Whether the repo dropdown of `root`'s tab can lead to `repo`. */
+async function isRepoUnder(root: string, repo: string): Promise<boolean> {
+  if (samePath(root, repo)) return true;
+  return (await RepoDiscoveryService.discoverRepos([root])).some(found => samePath(found.path, repo));
+}
 
 /** Orca passes `code` on to the tab, which then reconnects. */
 const sessionOver = () => Object.assign(new Error('The session is over'), { code: 'conflict' });
@@ -37,8 +44,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   /** The open graph tab. MainPanel shows one at a time. */
   let session: GraphSession | null = null;
-  const queue = new PostQueue(chunk => {
-    if (session?.id === chunk.session) post('gg.msg', chunk, session.tab);
+  const queue = new PostQueue(chunks => {
+    if (session?.id !== chunks[0].session) return;
+    post('gg.msg', { chunks }, session.tab);
+    for (const chunk of chunks) {
+      if (chunk.index === chunk.total - 1) session.posted = chunk.seq;
+    }
   });
 
   const host: CompatHost = {
@@ -72,6 +83,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     // the user has open in Orca.
     const { workspaces } = await orca.host.call('workspace.list');
     if (!workspaces.some(w => isLocal(w) && samePath(w.path, request.repo))) throw fail('unknownRepository');
+    const { resume } = request;
+    const repo = resume && await isRepoUnder(request.repo, resume.repo) ? resume.repo : request.repo;
 
     const previous = session;
     previous?.dispose();
@@ -83,10 +96,16 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     });
     session = next;
     setWorkspaceFolder(request.repo);
-    MainPanel.createOrShow(Uri.file(ROOT), request.repo);
-    if (request.resume) {
-      // The tab's last getLog first: it sets the filters the refresh uses.
-      if (request.resume.getLog) next.deliver(request.resume.getLog);
+    // The filters MainPanel saves are the closed tab's, not this one's.
+    MainPanel.forgetGraphState();
+    MainPanel.createOrShow(Uri.file(ROOT), repo);
+    if (resume) {
+      if (repo !== resume.repo) {
+        void next.panel.webview.postMessage({ type: 'repoChanged', payload: { what: 'repo' } });
+      } else if (resume.getLog) {
+        // Before the refresh: it sets the filters the refresh uses.
+        next.deliver(resume.getLog);
+      }
       runInBackground(MainPanel.currentPanel?.postRefresh(), 'refresh after a reconnect');
     }
     return null;
@@ -97,7 +116,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     return null;
   });
 
-  handle('gg.ping', async request => ({ alive: session?.id === request.session }));
+  handle('gg.ping', async request => {
+    if (!session) return { status: 'unknown' };
+    return session.id === request.session ? { status: 'alive', seq: session.posted } : { status: 'replaced' };
+  });
 
   orca.commands.register('open', async () => {
     const [context, { workspaces }] = await Promise.all([
@@ -106,7 +128,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const workspace = workspaces.find(w => w.id === context?.workspaceId);
     if (!workspace) throw fail('noWorkspace');
     if (!isLocal(workspace)) throw fail(workspace.hostId?.startsWith('ssh:') ? 'sshNotSupportedYet' : 'notSupportedYet');
-    const path = await ensureViewFile(workspace.path);
+    const path = await ensureViewFile(workspace.path).catch((err: unknown) => {
+      throw err instanceof LinkedViewFileError ? fail('viewFileIsLink') : err;
+    });
     if (!path) throw fail('notARepository');
     await orca.host.call('editor.open', { workspaceId: workspace.id, path });
   });

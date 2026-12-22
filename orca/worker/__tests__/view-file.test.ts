@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
 import { resolveGitDirs } from '../../../src/git/git-dirs';
-import { ensureViewFile } from '../view-file';
+import { ensureViewFile, LinkedViewFileError } from '../view-file';
 
 let root: string;
 let repo: string;
@@ -35,6 +35,33 @@ describe('ensureViewFile', () => {
     await ensureViewFile(worktree);
     expect(excludeLines(worktree)).toEqual(['*.log', '/.git-graph-plus/', '']);
     expect(status(worktree)).toBe('');
+  });
+
+  it('keeps an exclude file in another encoding as it is', async () => {
+    const worktree = join(root, 'wt');
+    runGit(repo, ['worktree', 'add', '-q', worktree]);
+    const eucKr = Buffer.from([0xc7, 0xd1, 0x2e, 0x74, 0x0a]);
+    writeFileSync(join(repo, '.git', 'info', 'exclude'), eucKr);
+    await ensureViewFile(worktree);
+    expect(readFileSync(join(repo, '.git', 'info', 'exclude')).subarray(0, 5)).toEqual(eucKr);
+  });
+
+  // Windows lets only administrators make links.
+  it.skipIf(process.platform === 'win32').each(['file', 'folder'])('does not write through a committed link: %s', async kind => {
+    const target = join(root, 'target');
+    mkdirSync(target);
+    writeFileSync(join(target, 'wt.gitgraphplus'), 'precious');
+    if (kind === 'folder') symlinkSync(target, join(repo, '.git-graph-plus'));
+    else {
+      mkdirSync(join(repo, '.git-graph-plus'));
+      symlinkSync(join(target, 'wt.gitgraphplus'), join(repo, '.git-graph-plus', 'wt.gitgraphplus'));
+    }
+    runGit(repo, ['add', '-A']);
+    runGit(repo, ['commit', '-q', '-m', 'link']);
+    const worktree = join(root, 'wt');
+    runGit(repo, ['worktree', 'add', '-q', worktree]);
+    await expect(ensureViewFile(worktree)).rejects.toThrow(LinkedViewFileError);
+    expect(readFileSync(join(target, 'wt.gitgraphplus'), 'utf8')).toBe('precious');
   });
 
   it('uses an ignored folder in a submodule', async () => {

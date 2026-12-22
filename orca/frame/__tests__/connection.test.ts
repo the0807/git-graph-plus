@@ -17,6 +17,10 @@ function fakeWorker() {
     failSend: null as string | null,
     failOpen: null as Error | null,
     delay: 0,
+    /** Runs while the worker answers `gg.open`. */
+    onOpen: null as (() => void) | null,
+    replaced: false,
+    posted: 0,
   };
   const reject = (code: string) => Object.assign(new Error(code), { code });
   const bridge: PluginBridge = {
@@ -26,11 +30,14 @@ function fakeWorker() {
         opens.push(input as OpenRequest);
         state.session = (input as OpenRequest).session;
         state.seq = 0;
+        state.posted = 0;
+        state.onOpen?.();
         return null as never;
       }
       if (name === 'gg.ping') {
         pings();
-        return { alive: (input as Requests['gg.ping']['input']).session === state.session } as never;
+        if (state.replaced) return { status: 'replaced' } as never;
+        return ((input as Requests['gg.ping']['input']).session === state.session ? { status: 'alive', seq: state.posted } : { status: 'unknown' }) as never;
       }
       const chunk = input as Chunk;
       if (state.delay) await new Promise(r => setTimeout(r, state.delay));
@@ -45,7 +52,7 @@ function fakeWorker() {
   };
   const post = <K extends keyof Events>(event: K, payload: Events[K]) => listeners.get(event)!(payload);
   const message = (value: unknown, session = state.session!) =>
-    post('gg.msg', { session, seq: ++state.seq, index: 0, total: 1, gzip: false, part: JSON.stringify(value) });
+    post('gg.msg', { chunks: [{ session, seq: ++state.seq, index: 0, total: 1, gzip: false, part: JSON.stringify(value) }] });
   return { bridge, state, opens, received, pings, post, message, types: () => received.map(m => m.type) };
 }
 
@@ -60,6 +67,7 @@ async function connect() {
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
+const notRun = { type: 'error', payload: { message: text('actionNotRun', 'ko') } };
 const interrupted = { type: 'error', payload: { message: text('actionInterrupted', 'ko') } };
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -92,7 +100,7 @@ describe('Connection', () => {
   it('delivers the current session\'s messages only', async () => {
     const { worker, delivered } = await connect();
     worker.message({ type: 'mine' });
-    worker.post('gg.msg', { session: 'other', seq: 1, index: 0, total: 1, gzip: false, part: '{"type":"other"}' });
+    worker.post('gg.msg', { chunks: [{ session: 'other', seq: 1, index: 0, total: 1, gzip: false, part: '{"type":"other"}' }] });
     await settle();
     expect(delivered).toEqual([{ type: 'mine' }]);
   });
@@ -108,7 +116,7 @@ describe('Connection', () => {
     worker.state.session = null; // the worker restarted
     await vi.advanceTimersByTimeAsync(20_000);
     expect(worker.opens).toHaveLength(2);
-    expect(worker.opens[1]).toMatchObject({ repo: '/repo', resume: { getLog } });
+    expect(worker.opens[1]).toMatchObject({ repo: '/repo', resume: { getLog, repo: '/repo' } });
     expect(worker.opens[1].session).not.toBe(worker.opens[0].session);
     worker.message({ type: 'fullRefresh' });
     await settle();
@@ -116,15 +124,102 @@ describe('Connection', () => {
     expect(delivered).toEqual([{ type: 'fullRefresh' }]);
   });
 
-  it('reopens at once and sends again what the worker refused unrun', async () => {
+  it('reopens at once and asks again, but does not run an action the user chose before', async () => {
     const { worker, connection, delivered } = await connect();
     worker.state.session = null;
-    connection.send({ type: 'merge' });
     connection.send({ type: 'getStats' });
+    connection.send({ type: 'deleteTag' });
     await settle();
     expect(worker.opens).toHaveLength(2);
-    expect(worker.types()).toEqual(['merge', 'getStats']);
-    expect(delivered).toEqual([]);
+    expect(worker.types()).toEqual(['getStats']);
+    expect(delivered).toEqual([notRun]);
+  });
+
+  it('says that a refused action was not run', async () => {
+    const { worker, connection, delivered } = await connect();
+    worker.state.session = null;
+    connection.send({ type: 'push' });
+    await settle();
+    expect(worker.types()).toEqual([]);
+    expect(delivered).toEqual([notRun]);
+  });
+
+  it('resumes in the repository the tab had switched to, without the filters of the one before', async () => {
+    const { worker, connection } = await connect();
+    connection.send({ type: 'getLog', payload: { branches: ['main'] } } as { type: string });
+    worker.message({ type: 'repoChanged', payload: { what: 'repo' } });
+    worker.message({ type: 'repoList', payload: { repos: [], active: '/repo/sub' } });
+    await settle();
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.opens[1]).toMatchObject({ repo: '/repo', resume: { getLog: null, repo: '/repo/sub' } });
+  });
+
+  it.each(['opening', 'reopening'])('recovers from a message lost while %s', async when => {
+    const worker = fakeWorker();
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed: vi.fn(), onNotify: vi.fn() });
+    const loseOne = () => { worker.state.onOpen = null; worker.state.seq++; worker.message({ type: 'late' }); };
+    if (when === 'opening') worker.state.onOpen = loseOne;
+    await connection.open('/repo', 'ko');
+    if (when === 'reopening') {
+      worker.state.onOpen = loseOne;
+      worker.state.session = null;
+      await vi.advanceTimersByTimeAsync(20_000);
+    }
+    connection.send({ type: 'getStats' });
+    await settle();
+    expect(worker.opens).toHaveLength(when === 'opening' ? 2 : 3);
+    expect(worker.types()).toEqual(['getStats']);
+  });
+
+  it('notices that the last message was lost', async () => {
+    const { worker } = await connect();
+    worker.message({ type: 'a' });
+    worker.state.posted = 1;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(worker.opens).toHaveLength(1);
+    worker.state.posted = 2;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.opens).toHaveLength(2);
+  });
+
+  it('gives way to a tab opened after the worker restarted', async () => {
+    const { worker, onClosed } = await connect();
+    worker.state.session = null;
+    worker.state.replaced = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(worker.opens).toHaveLength(1);
+  });
+
+  it('stays closed when another tab took over while it was opening', async () => {
+    const worker = fakeWorker();
+    const onClosed = vi.fn();
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onClosed, onNotify: vi.fn() });
+    worker.state.onOpen = () => { worker.state.onOpen = null; worker.post('gg.closed', { session: worker.state.session! }); };
+    await connection.open('/repo', 'ko');
+    connection.send({ type: 'webviewReady' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(worker.opens).toHaveLength(1);
+    await connection.reopen();
+    await settle();
+    // What the app asked for meanwhile still arrives.
+    expect(worker.types()).toEqual(['webviewReady']);
+  });
+
+  it('does not keep actions for later while the worker is away', async () => {
+    const { worker, connection, delivered } = await connect();
+    worker.state.session = null;
+    worker.state.failOpen = new Error('unavailable');
+    await vi.advanceTimersByTimeAsync(20_000);
+    connection.send({ type: 'deleteBranch' });
+    await settle();
+    expect(delivered).toEqual([notRun]);
+    worker.state.failOpen = null;
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(worker.opens).toHaveLength(2);
+    expect(worker.types()).toEqual([]);
   });
 
   it('does not repeat a request that may have run, and says so', async () => {

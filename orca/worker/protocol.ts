@@ -22,13 +22,19 @@ export type OpenRequest = {
   session: string;
   repo: string;
   language: string;
-  /** The tab was open before and lost its session: refresh everything, with
-   *  the filters of the last `getLog` it sent. */
-  resume?: { getLog: unknown };
+  /** The tab was open before and lost its session: refresh everything, in the
+   *  repository it showed (the dropdown may have left `repo` for a submodule)
+   *  and with the filters of the last `getLog` it sent there. */
+  resume?: { getLog: unknown; repo: string };
 };
 export type PingRequest = { session: string };
-/** `alive` is false once the worker restarted or another tab took over. */
-export type PingReply = { alive: boolean };
+export type PingReply =
+  /** `seq`: the last message posted whole. Orca may have dropped it. */
+  | { status: 'alive'; seq: number }
+  /** The worker restarted, or the session ended after a lost request. */
+  | { status: 'unknown' }
+  /** Another tab is open now; this one must not take over from it. */
+  | { status: 'replaced' };
 
 /** Tab to worker (`plugin.request`). */
 export type Requests = {
@@ -41,7 +47,8 @@ export type NotifyLevel = 'info' | 'warning' | 'error';
 
 /** Worker to tab (`panels.post`). */
 export type Events = {
-  'gg.msg': Chunk;
+  /** Small messages share a post. */
+  'gg.msg': { chunks: Chunk[] };
   /** Another tab took over; this one is no longer updated. */
   'gg.closed': { session: string };
   'gg.notify': { session: string; level: NotifyLevel; message: string };
@@ -64,6 +71,11 @@ export class ChunkAssembler {
   private broken = false;
 
   constructor(private readonly onGap: () => void) {}
+
+  /** The last message that arrived whole. */
+  get received(): number {
+    return this.seq - 1;
+  }
 
   /** The whole text once its last chunk is in, else null. */
   add(chunk: Chunk): { text: string; gzip: boolean } | null {
