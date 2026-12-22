@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import type { RepoHost } from '../../../src/git/repo-host';
 import type { FrameTask } from '../protocol';
 import type { EventEmitter } from './events';
 import type { TreeHost } from './tree';
@@ -8,6 +9,8 @@ import type { ColorThemeKind } from './types';
 export interface PanelScope {
   /** The workspace folder the tab was opened for. */
   readonly folder: string;
+  /** The machine that folder is on. */
+  readonly host: RepoHost;
   themeKind: ColorThemeKind;
   readonly themeChanged: EventEmitter<unknown>;
   notify(level: 'info' | 'warning' | 'error', message: string): void;

@@ -1,7 +1,7 @@
 import type { Stats } from 'fs';
 import { access, lstat, mkdir, readdir, readFile, readlink, realpath, stat, unlink, writeFile } from 'fs/promises';
+import { homedir } from 'os';
 import * as path from 'path';
-import { homeDir } from '../utils/home';
 import { createLimiter } from '../utils/map-limit';
 import { getGitVersion } from './git-binary';
 import { resolveGitDirs } from './git-dirs';
@@ -30,7 +30,7 @@ const gitFolders: RepoHost['gitFolders'] = async (folder, { maxDepth, skip }) =>
 export const localRepoHost: RepoHost = {
   id: 'local',
   ignoresCase: process.platform === 'win32' || process.platform === 'darwin',
-  get home() { return homeDir(); },
+  get home() { return homedir(); },
   path,
   runGit: (args, { extraEnv, env, ...run }) => runGit(args, { ...run, env: gitEnv(extraEnv ?? {}, env) }),
   gitVersion: () => getGitVersion(),

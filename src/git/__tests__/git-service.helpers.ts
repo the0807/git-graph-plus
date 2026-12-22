@@ -10,8 +10,8 @@ const seededRemotes = new WeakMap<GitService, string[]>();
  *  test's fake git doesn't answer for the next one on the same path. */
 function forgetRemoteNames(service: GitService): void {
   const shared = (GitService as unknown as SharedRemoteNames).remoteNames;
-  shared.cache.delete(service.rootPath);
-  shared.reads.delete(service.rootPath);
+  shared.cache.delete(service['repoKey']);
+  shared.reads.delete(service['repoKey']);
 }
 
 /** Replaces GitService's private exec so a test can answer each git call.

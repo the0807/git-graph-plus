@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import * as path from 'path';
+import { posix } from 'path';
 import { MAX_IMAGE_BYTES } from '../../git/git-objects';
 import { imageMimeType } from '../../git/image-types';
 import { diffForFile, renamePaths } from '../../git/git-diff';
@@ -82,6 +82,8 @@ export const detailsHandlers = {
         void vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
       } else if (outcome === 'terminal') {
         void vscode.window.showWarningMessage(t('externalDiffToolTerminalOnly'));
+      } else if (outcome === 'remote') {
+        void vscode.window.showWarningMessage(t('externalDiffToolRemote'));
       }
     } catch (err) {
       void vscode.window.showErrorMessage(
@@ -147,7 +149,7 @@ export const detailsHandlers = {
     // List up to 3 file names; collapse the rest into a "+N more" suffix
     // so the toast stays a single readable line.
     const MAX_LISTED = 3;
-    const names = stashPaths.map(p => path.basename(p));
+    const names = stashPaths.map(p => posix.basename(p));
     let fileList = names.slice(0, MAX_LISTED).join(', ');
     if (names.length > MAX_LISTED) {
       fileList += t('stashFilesRestoredMore', String(names.length - MAX_LISTED));
@@ -162,7 +164,7 @@ export const detailsHandlers = {
     const { commit, file, oldPath, hunkIndex, lineIndices } = message.payload;
     await ctx.gitService.reverseCommitChanges(commit, file, { hunkIndex, lineIndices }, oldPath);
     ctx.postOperationComplete('reverseCommitChanges');
-    void vscode.window.showInformationMessage(t('reversedFileChange', path.basename(file)));
+    void vscode.window.showInformationMessage(t('reversedFileChange', posix.basename(file)));
     await ctx.refreshAll();
   },
 

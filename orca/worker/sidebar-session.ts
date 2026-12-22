@@ -1,6 +1,7 @@
 import { runInBackground } from '../../src/utils/background';
 import { errorMessageOf } from '../../src/utils/error-message';
 import type { BranchData } from '../../src/git/types';
+import type { RepoHost } from '../../src/git/repo-host';
 import type { WorkerChannel } from './channel';
 import { FrameTasks } from './frame-tasks';
 import type { SidebarView } from './protocol';
@@ -13,6 +14,8 @@ import type { TreeItem } from './vscode/tree';
 export interface SidebarSessionOptions extends Pick<RepoSidebarOptions, 'root' | 'layouts'> {
   /** The workspace folder in view. */
   folder: string;
+  /** The machine it is on. */
+  host: RepoHost;
   notify: PanelScope['notify'];
   readByGraph(repo: string): boolean;
   itemGone(): string;
@@ -45,14 +48,14 @@ export class SidebarSession implements TabSession {
   showRepo(repo: string): void {
     if (this.disposed) return;
     this.shown?.views.dispose();
-    const { root, layouts, folder, notify, readByGraph } = this.options;
+    const { root, layouts, folder, host, notify, readByGraph } = this.options;
     const views = new RepoSidebar({
       root, repo, layouts,
       send: message => { if (this.shown?.views === views) this.channel.send(message); },
       readByGraph: () => readByGraph(repo),
     });
     const scope: PanelScope = {
-      folder, notify, trees: views,
+      folder, host, notify, trees: views,
       // The sidebar's code doesn't ask for the theme.
       themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(),
       runTask: task => this.tasks.run(task),

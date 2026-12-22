@@ -1,6 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { gitEnv, runGit } from '../git/git-process';
+import { currentRepoHost } from '../git/current-host';
+import type { RepoHost } from '../git/repo-host';
 import { literalPaths } from '../git/pathspec';
 import { createLimiter } from '../utils/map-limit';
 import { pathBatches } from '../utils/path-batches';
@@ -12,12 +11,10 @@ import type { RepoInfo, RepoType } from '../git/types';
 
 const MAX_DEPTH = 3;
 
-// The scan walks a workspace in parallel. A wide tree (hundreds of folders,
-// many nested repos) would otherwise start a git process per repo and a
-// readdir per folder all at once, risking EMFILE and a CPU spike. Only leaf
-// calls take a slot, never the recursion, so the walk can't deadlock.
+// A folder with many repositories would otherwise start a git process for each
+// at once. Only the git calls take a slot, never the recursion, so it can't
+// deadlock.
 const gitSlot = createLimiter(8);
-const fsSlot = createLimiter(32);
 
 export class RepoDiscoveryService {
   // Answers per set of folders scanned: activation scans the workspace
@@ -37,13 +34,13 @@ export class RepoDiscoveryService {
    * Results are cached until clearCache() is called.
    */
   static async discoverRepos(folderPaths: string[]): Promise<RepoInfo[]> {
-    const cacheKey = [...new Set(folderPaths.map(pathKey))].sort().join('\0');
+    const cacheKey = [...new Set(folderPaths.map(p => pathKey(p)))].sort().join('\0');
     const cached = this.cache.get(cacheKey);
     if (cached) return cached;
     const running = this.pending.get(cacheKey);
     if (running) return running;
     const generation = this.generation;
-    const promise = this.scan(folderPaths);
+    const promise = this.scan(currentRepoHost(), folderPaths);
     this.pending.set(cacheKey, promise);
     try {
       const repos = await promise;
@@ -54,7 +51,8 @@ export class RepoDiscoveryService {
     }
   }
 
-  private static async scan(folderPaths: string[]): Promise<RepoInfo[]> {
+  private static async scan(host: RepoHost, folderPaths: string[]): Promise<RepoInfo[]> {
+    const { path } = host;
     const repos: RepoInfo[] = [];
     const seen = new Set<string>();
     const normalize = (p: string) => pathKey(path.resolve(p));
@@ -62,7 +60,7 @@ export class RepoDiscoveryService {
     // Each folder's toplevel is read at once; results are taken in folder order.
     // A folder that is not a git repo yields null and is still scanned for nested repos.
     const roots = await Promise.all(folderPaths.map(folderPath =>
-      this.execGit(['rev-parse', '--show-toplevel'], folderPath).catch(() => null)));
+      this.execGit(host, ['rev-parse', '--show-toplevel'], folderPath).catch(() => null)));
     for (const repoRoot of roots) {
       if (!repoRoot) continue;
       const normRoot = normalize(repoRoot);
@@ -75,11 +73,15 @@ export class RepoDiscoveryService {
     // Discover independent nested git repos in workspace folders
     // We do this before submodules to ensure we catch all independent repos first
     for (const folderPath of folderPaths) {
-      await this.discoverNestedRepos(folderPath, seen, repos, 0, normalize);
+      for (const nested of await this.nestedRepos(host, folderPath, MAX_DEPTH)) {
+        if (seen.has(normalize(nested))) continue;
+        seen.add(normalize(nested));
+        repos.push({ path: nested, name: path.basename(nested), type: 'nested' });
+      }
     }
 
     // Discover submodules recursively from each repo found (both root and nested)
-    const subLists = await Promise.all(repos.map(repo => this.getSubmodules(repo.path)));
+    const subLists = await Promise.all(repos.map(repo => this.getSubmodules(host, repo.path)));
     for (const subs of subLists) {
       for (const sub of subs) {
         const normSub = normalize(sub.path);
@@ -146,64 +148,24 @@ export class RepoDiscoveryService {
     this.pending.clear();
   }
 
-  private static async discoverNestedRepos(
-    dir: string, seen: Set<string>, repos: RepoInfo[], depth: number, normalize: (p: string) => string
-  ): Promise<void> {
-    if (depth >= MAX_DEPTH) { return; }
-
-    let entries: fs.Dirent[];
-    try {
-      entries = await fsSlot(() => fs.promises.readdir(dir, { withFileTypes: true }));
-    } catch {
-      return;
-    }
-
-    const dirs = entries.filter(e => e.isDirectory() && !HEAVY_DIRS.has(e.name) && !e.name.startsWith('.'));
-
-    // Check all children in parallel - detect repos by .git presence, then verify with git rev-parse
-    const results = await Promise.all(dirs.map(async (entry) => {
-      const childPath = path.join(dir, entry.name);
-      const hasGit = await this.hasGitDir(childPath);
-      if (hasGit) {
-        try {
-          // Verify it's a real git repo and get its canonical root path
-          const realRoot = await this.execGit(['rev-parse', '--show-toplevel'], childPath);
-          return { childPath: realRoot, hasGit: true };
-        } catch {
-          // False positive .git folder
-          return { childPath, hasGit: false };
-        }
+  /**
+   * The repositories below `folder`, not those inside another one. Bare ones
+   * (no `.git` entry; HEAD/refs/objects at the top level) are left out: the
+   * rest of the extension assumes a working tree.
+   */
+  private static async nestedRepos(host: RepoHost, folder: string, maxDepth: number): Promise<string[]> {
+    if (maxDepth <= 0) return [];
+    const found = await host.gitFolders(folder, { maxDepth, skip: HEAVY_DIRS });
+    return (await Promise.all(found.map(async child => {
+      try {
+        // Its root as git writes it, which also tells a real repository.
+        return [await this.execGit(host, ['rev-parse', '--show-toplevel'], child)];
+      } catch {
+        // A `.git` that is none: look inside, as in any other folder.
+        const depth = host.path.relative(folder, child).split(host.path.sep).length;
+        return this.nestedRepos(host, child, maxDepth - depth);
       }
-      return { childPath, hasGit: false };
-    }));
-
-    const toRecurse: string[] = [];
-    for (const { childPath, hasGit } of results) {
-      const normPath = normalize(childPath);
-      if (hasGit && !seen.has(normPath)) {
-        seen.add(normPath);
-        repos.push({ path: childPath, name: path.basename(childPath), type: 'nested' });
-        // Don't recurse into discovered repos
-      } else if (!hasGit) {
-        toRecurse.push(childPath);
-      }
-    }
-
-    // Recurse into non-repo directories in parallel
-    await Promise.all(toRecurse.map(p => this.discoverNestedRepos(p, seen, repos, depth + 1, normalize)));
-  }
-
-  private static async hasGitDir(dir: string): Promise<boolean> {
-    // fs.access accepts both directories and files, so worktree-linked checkouts
-    // (where `.git` is a file pointing at the real gitdir) are detected too.
-    // Bare repositories (no `.git` entry; HEAD/refs/objects at the top level) are
-    // intentionally not surfaced — the rest of the extension assumes a working tree.
-    try {
-      await fsSlot(() => fs.promises.access(path.join(dir, '.git')));
-      return true;
-    } catch {
-      return false;
-    }
+    }))).flat();
   }
 
   /**
@@ -212,11 +174,12 @@ export class RepoDiscoveryService {
    * `git describe` in every submodule (0.7s for 30 of them) and failed
    * outright on a gitlink with no .gitmodules entry.
    */
-  private static async getSubmodules(repoPath: string): Promise<RepoInfo[]> {
-    const own = await this.listSubmodulePaths(repoPath);
-    const nested = await Promise.all(own.map(subPath =>
-      fs.existsSync(path.join(subPath, '.git')) ? this.getSubmodules(subPath) : Promise.resolve([]),
-    ));
+  private static async getSubmodules(host: RepoHost, repoPath: string): Promise<RepoInfo[]> {
+    const { path } = host;
+    const own = await this.listSubmodulePaths(host, repoPath);
+    const nested = await Promise.all(own.map(async subPath => (
+      await host.exists(path.join(subPath, '.git')) ? this.getSubmodules(host, subPath) : []
+    )));
     return [
       ...own.map(subPath => ({ path: subPath, name: path.basename(subPath), type: 'submodule' as const })),
       ...nested.flat(),
@@ -224,10 +187,10 @@ export class RepoDiscoveryService {
   }
 
   /** The repo's own submodules: .gitmodules paths that are gitlinks in the index. */
-  private static async listSubmodulePaths(repoPath: string): Promise<string[]> {
+  private static async listSubmodulePaths(host: RepoHost, repoPath: string): Promise<string[]> {
     let raw: string;
     try {
-      raw = await this.execGit(['config', '--file', '.gitmodules', '-z', '--get-regexp', '^submodule\\..*\\.path$'], repoPath);
+      raw = await this.execGit(host, ['config', '--file', '.gitmodules', '-z', '--get-regexp', '^submodule\\..*\\.path$'], repoPath);
     } catch {
       return []; // exit 1: no .gitmodules, or no path in it
     }
@@ -239,7 +202,7 @@ export class RepoDiscoveryService {
     const gitlinks = new Set<string>();
     try {
       for (const batch of pathBatches(literalPaths(declared))) {
-        const staged = await this.execGit(['ls-files', '--stage', '-z', '--', ...batch], repoPath);
+        const staged = await this.execGit(host, ['ls-files', '--stage', '-z', '--', ...batch], repoPath);
         for (const entry of staged.split('\0')) {
           if (entry.startsWith('160000 ')) gitlinks.add(entry.slice(entry.indexOf('\t') + 1));
         }
@@ -247,13 +210,13 @@ export class RepoDiscoveryService {
     } catch {
       return []; // an unreadable index: list no submodules rather than fail discovery
     }
-    return declared.filter(p => gitlinks.has(p)).map(p => path.resolve(repoPath, p));
+    return declared.filter(p => gitlinks.has(p)).map(p => host.path.resolve(repoPath, p));
   }
 
   /** Discovery's own reads go through the shared runner, outside any one repo's
    *  GitService: trimmed stdout, or a GitError. */
-  private static async execGit(args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
-    const out = await gitSlot(() => runGit(args, { cwd, env: gitEnv({}), timeoutMs, fallbackEncoding: null }));
+  private static async execGit(host: RepoHost, args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
+    const out = await gitSlot(() => host.runGit(args, { cwd, timeoutMs, fallbackEncoding: null }));
     return out.trim();
   }
 }

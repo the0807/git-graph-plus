@@ -1,5 +1,5 @@
-import * as path from 'path';
 import { assertPlainArg } from '../git/arg-safety';
+import { currentRepoHost } from '../git/current-host';
 
 /** Resolve a webview-supplied repo-relative path and assert it stays inside
  *  the repository root. Throws when it leaves the root, by traversal
@@ -10,6 +10,7 @@ export function resolveRepoRelativePath(repoPath: string, rel: unknown, op: stri
   if (typeof rel !== 'string' || rel.length === 0) {
     throw new Error(`Invalid path for ${op}`);
   }
+  const { path } = currentRepoHost();
   const fullPath = path.resolve(repoPath, rel);
   const fromRoot = path.relative(repoPath, fullPath);
   // `..` or `../x` leaves the root; a name like `..notes` doesn't.

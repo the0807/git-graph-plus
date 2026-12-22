@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { STRINGS as ORCA } from '../../../../../orca/worker/strings';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { en, type I18nKey } from '../en';
@@ -123,6 +124,7 @@ describe('Korean wording', () => {
     ['ko.ts', ko],
     ['package.nls.ko.json', readJson('../../../../../package.nls.ko.json')],
     ['bundle.l10n.ko.json', readJson('../../../../../l10n/bundle.l10n.ko.json')],
+    ['orca strings.ts', ORCA.ko],
   ];
   const avoid = /커밋|스테이징|업스트림|푸시|푸쉬|풀하|페치|머지|병합|리베이스|스태시|체크아웃|체리픽|리셋|리버트|워크트리|원격|저장소|작업 트리/;
 
@@ -141,6 +143,7 @@ describe('English wording', () => {
     ['en.ts', en],
     ['package.nls.json', readJson('../../../../../package.nls.json')],
     ['bundle.l10n.json', readJson('../../../../../l10n/bundle.l10n.json')],
+    ['orca strings.ts', ORCA.en],
   ];
   const avoid = /Cherry-Pick|Fast-Forward|\b[Cc]herry [Pp]ick|\b[Ff]ast [Ff]orward|\b[Ww]ork [Tt]ree/;
 

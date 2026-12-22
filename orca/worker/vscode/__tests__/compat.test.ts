@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { localRepoHost } from '../../../../src/git/local-repo-host';
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
@@ -28,6 +29,22 @@ describe('Uri', () => {
   });
   it('changes parts with with()', () => {
     expect(Uri.file('/r/a.txt').with({ scheme: 'git', query: 'q' })).toMatchObject({ scheme: 'git', path: '/r/a.txt', query: 'q' });
+  });
+  it('keeps the path of a file on a server as it is, on every platform here', () => {
+    const real = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      const host = { ...localRepoHost, id: 'ssh:a' };
+      const scope: PanelScope = { folder: '/srv', host, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify: vi.fn(), runTask: async () => null };
+      const uri = runInScope(scope, () => Uri.file('/srv/a\\b/c'));
+      expect(uri.fsPath).toBe('/srv/a\\b/c');
+      expect(uri.with({ query: 'q' }).fsPath).toBe('/srv/a\\b/c');
+      expect(Uri.joinPath(uri, 'd').fsPath).toBe('/srv/a\\b/c/d');
+      expect(runInScope(scope, () => Uri.file('C:\\plugin')).fsPath).toBe('c:\\plugin');
+      expect(Uri.file('/srv/a').fsPath).toBe('\\srv\\a');
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real });
+    }
   });
   it('joins path segments', () => {
     expect(Uri.joinPath(Uri.file('/r'), 'webview-ui', '../dist').path).toBe('/r/dist');
@@ -59,7 +76,7 @@ describe('EventEmitter', () => {
 });
 
 describe('scopes', () => {
-  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, themeKind, themeChanged: new EventEmitter(), notify: vi.fn(), runTask: async () => null });
+  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, host: localRepoHost, themeKind, themeChanged: new EventEmitter(), notify: vi.fn(), runTask: async () => null });
   const folder = () => workspace.workspaceFolders?.[0].uri.path;
 
   it('gives each tab its own folder and theme, also after an await', async () => {
@@ -160,7 +177,7 @@ describe('commands', () => {
 
 describe('messages and languages', () => {
   const inTab = <T>(runTask: PanelScope['runTask'], run: () => T, notify = vi.fn()) =>
-    runInScope({ folder: '/r', themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, run);
+    runInScope({ folder: '/r', host: localRepoHost, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, run);
 
   it('shows a message in the tab, and asks one that has buttons', async () => {
     const notify = vi.fn();

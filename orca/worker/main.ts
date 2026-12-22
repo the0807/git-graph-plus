@@ -3,6 +3,8 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { MainPanel } from '../../src/panels/MainPanel';
 import { isGitAvailable } from '../../src/git/git-binary';
+import { setRepoHostSource } from '../../src/git/current-host';
+import { localRepoHost } from '../../src/git/local-repo-host';
 import { setHostActions } from '../../src/host/host-actions';
 import { runInBackground } from '../../src/utils/background';
 import { initL10n } from '../../src/utils/l10n';
@@ -78,6 +80,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     log: message => orca.log(message),
   };
   connectHost(host);
+  setRepoHostSource(() => currentScope()?.host ?? localRepoHost);
   setHostActions(orcaHostActions(orca));
   initL10n(ROOT);
   MainPanel.setGlobalState(memento);
@@ -130,6 +133,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     sessions.add(session);
     const scope: PanelScope = {
       folder: request.folder,
+      host: localRepoHost,
       themeKind: THEME_KIND[request.theme],
       themeChanged: new EventEmitter(),
       notify: notifyTo(id, panel.id),
@@ -189,7 +193,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     opening.delete(panel.id);
     sessions.ofTab(panel.id)?.dispose();
     const session = new SidebarSession(id, panel.id, new WorkerChannel(id, queue), {
-      root: ROOT, layouts, folder: typeof found === 'string' ? '' : found.folder,
+      root: ROOT, layouts, folder: typeof found === 'string' ? '' : found.folder, host: localRepoHost,
       notify: notifyTo(id, panel.id),
       readByGraph: repo => tabs.showing(repo).length > 0,
       itemGone: () => text('sidebarItemGone', host.language),

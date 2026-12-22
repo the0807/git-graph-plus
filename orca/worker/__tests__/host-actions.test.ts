@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { localRepoHost } from '../../../src/git/local-repo-host';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -31,7 +32,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const editorHost = { resolveRepoRelativePath: (file: string) => join(root, 'repo', file), post } as unknown as EditorHost;
 const inTab = <T>(run: (actions: ReturnType<typeof orcaHostActions>) => T) =>
-  runInScope({ folder: join(root, 'repo'), themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api)));
+  runInScope({ folder: join(root, 'repo'), host: localRepoHost, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api)));
 const opened = () => orca.calls.filter(([method]) => method !== 'workspace.list');
 
 describe('orcaHostActions', () => {

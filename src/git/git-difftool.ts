@@ -4,6 +4,7 @@ import { spawn } from 'child_process';
 import { getGitBinaryPath } from './git-binary';
 import { GitError } from './git-error';
 import { gitArgs } from './git-process';
+import type { RepoHost } from './repo-host';
 import { logWarning } from '../utils/log';
 
 /** Difftools that need a terminal (`git difftool --tool-help` lists them as
@@ -13,6 +14,7 @@ const TERMINAL_TOOLS = /^(n?vimdiff[123]?|emerge)$/;
 /** The git access GitDifftool needs, provided by GitService. */
 export interface DifftoolGitHost {
   readonly repoPath: string;
+  readonly repoHost: RepoHost;
   exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
@@ -37,17 +39,19 @@ export class GitDifftool {
    * git would otherwise guess a tool, typically a terminal one like vimdiff,
    * which hangs invisibly with no TTY in a detached, stdio-less process. For
    * the same reason it resolves `'terminal'` when the only tool configured is
-   * a known terminal one.
+   * a known terminal one, and `'remote'` for a repository on a server: the
+   * tool would open there, on no screen.
    *
    * `git difftool` opens a GUI and stays alive until the user closes it, so
    * the process is spawned detached and this method resolves `'launched'` as soon
    * as the launch succeeds - callers must not wait for the tool to exit.
    * Spawn failures reject so the caller can report them.
    */
-  async openExternalDiff(hash: string, file: string): Promise<'launched' | 'none' | 'terminal'> {
+  async openExternalDiff(hash: string, file: string): Promise<'launched' | 'none' | 'terminal' | 'remote'> {
     this.git.assertSafeRef(hash, 'openExternalDiff');
     this.git.assertSafePath(file, 'openExternalDiff');
 
+    if (this.git.repoHost.id !== 'local') return 'remote';
     const tools = await this.getConfiguredDiffTools();
     if (!tools.tool && !tools.guiTool) return 'none';
     if (!tools.guiTool && tools.tool && TERMINAL_TOOLS.test(tools.tool)) return 'terminal';

@@ -1,4 +1,4 @@
-import * as path from 'path';
+import { currentRepoHost } from '../git/current-host';
 import type { WorktreeInfo } from '../git/types';
 import { logWarning } from './log';
 
@@ -20,5 +20,6 @@ export async function resolveDefaultWorktreePath(
   } catch (err) {
     logWarning('failed to resolve main worktree path', err);
   }
+  const { path } = currentRepoHost();
   return path.join(path.dirname(baseRepoPath), `${path.basename(baseRepoPath)}-worktrees`);
 }

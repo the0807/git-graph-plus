@@ -1,8 +1,8 @@
-import { homedir } from 'os';
+import { currentRepoHost } from '../git/current-host';
 
-/** The user's home directory. */
+/** The user's home directory, on the machine the repository is on. */
 export function homeDir(): string {
-  return homedir();
+  return currentRepoHost().home;
 }
 
 /** Expand a leading `~` (alone or before a path separator) to the home directory. */

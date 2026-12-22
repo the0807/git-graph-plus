@@ -1,3 +1,4 @@
+import { setPathRules } from '../utils/path';
 import { localRepoHost } from './local-repo-host';
 import type { RepoHost } from './repo-host';
 
@@ -10,4 +11,5 @@ export const currentRepoHost = (): RepoHost => source();
 /** Called once, when Orca's worker starts. */
 export function setRepoHostSource(next: () => RepoHost): void {
   source = next;
+  setPathRules(next);
 }

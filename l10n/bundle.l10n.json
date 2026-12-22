@@ -69,6 +69,7 @@
   "openRemoteRepositoryFailed": "Unable to open remote repository from URL: {0}",
   "externalDiffFailed": "Failed to open external diff tool: {0}",
   "externalDiffToolNotConfigured": "No external diff tool is configured. Set one with: git config --global diff.tool <tool> (or diff.guitool)",
+  "externalDiffToolRemote": "The diff tool opens on the machine the repository is on, so it can't be used for one on a server.",
   "externalDiffToolTerminalOnly": "The configured diff tool runs in a terminal and can't open from here. Set a GUI tool with: git config --global diff.guitool <tool>",
   "fileNotFoundToOpen": "Git Graph+: Cannot open '{0}': the file does not exist in the working tree or at this commit.",
   "worktreeRemoved": "Worktree removed",

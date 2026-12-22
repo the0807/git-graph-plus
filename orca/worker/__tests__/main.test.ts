@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { localRepoHost } from '../../../src/git/local-repo-host';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, join } from 'path';
@@ -364,7 +365,7 @@ describe('what only the tab can do', () => {
 describe('a request from outside the graph tabs', () => {
   const uri = Uri.file('/');
   /** Runs as the sidebar of a folder does. */
-  const from = (folder: string, run: () => void) => runInScope({ folder, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify: () => {}, runTask: async () => null }, run);
+  const from = (folder: string, run: () => void) => runInScope({ folder, host: localRepoHost, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify: () => {}, runTask: async () => null }, run);
   const viewFileOf = (folder: string) => `.git/git-graph-plus/${basename(folder)}.gitgraphplus`;
 
   it('shows a modal in the tab of its repository, brought to the front', async () => {

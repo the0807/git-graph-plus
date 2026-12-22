@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import * as path from 'path';
 import type { GitService } from '../git/git-service';
 import { BranchesViewProvider } from './branches-view';
 import { RemotesViewProvider } from './remotes-view';
@@ -7,7 +6,7 @@ import { TagsViewProvider } from './tags-view';
 import { StashesViewProvider } from './stashes-view';
 import { WorktreesViewProvider } from './worktrees-view';
 import { runInBackground } from '../utils/background';
-import { samePath } from '../utils/path';
+import { lastSegment, samePath } from '../utils/path';
 import type { BranchData } from '../git/types';
 
 interface SidebarProvider extends vscode.Disposable {
@@ -166,7 +165,7 @@ export class Sidebar implements vscode.Disposable {
   }
 
   private setDescription(repoPath: string): void {
-    const name = path.basename(repoPath);
+    const name = lastSegment(repoPath);
     for (const { view } of this.views) view.description = name;
   }
 

@@ -75,17 +75,22 @@ export class GitService {
    */
   invalidateReads(): void {
     const generations = GitService.readGeneration;
-    generations.set(this.repoPath, (generations.get(this.repoPath) ?? 0) + 1);
+    generations.set(this.repoKey, (generations.get(this.repoKey) ?? 0) + 1);
   }
 
   private dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const generation = GitService.readGeneration.get(this.repoPath) ?? 0;
-    const fullKey = `${this.repoPath}\0${generation}\0${key}`;
+    const generation = GitService.readGeneration.get(this.repoKey) ?? 0;
+    const fullKey = `${this.repoKey}\0${generation}\0${key}`;
     const existing = GitService.inflight.get(fullKey) as Promise<T> | undefined;
     if (existing) return existing;
     const p = fn().finally(() => { GitService.inflight.delete(fullKey); });
     GitService.inflight.set(fullKey, p);
     return p;
+  }
+
+  /** The repository in what all instances share: a path can be on several machines. */
+  private get repoKey(): string {
+    return `${this.repoHost.id}\0${this.repoPath}`;
   }
 
   private readonly host: GitHost;
@@ -307,20 +312,20 @@ export class GitService {
   }
 
   private invalidateRemoteNames(): void {
-    GitService.remoteNames.cache.delete(this.repoPath);
+    GitService.remoteNames.cache.delete(this.repoKey);
     // A read already running may have seen the old list; don't let it land.
-    GitService.remoteNames.reads.delete(this.repoPath);
+    GitService.remoteNames.reads.delete(this.repoKey);
   }
 
   private async getRemoteNames(): Promise<string[]> {
     const { cache, reads } = GitService.remoteNames;
-    const hit = cache.get(this.repoPath);
+    const hit = cache.get(this.repoKey);
     if (hit && Date.now() - hit.time < GitService.REMOTE_NAMES_TTL_MS) return hit.names;
     // Concurrent callers share one `git remote` process.
-    const running = reads.get(this.repoPath);
+    const running = reads.get(this.repoKey);
     if (running) return running;
-    const read: Promise<string[]> = this.readRemoteNames(() => reads.get(this.repoPath) === read);
-    reads.set(this.repoPath, read);
+    const read: Promise<string[]> = this.readRemoteNames(() => reads.get(this.repoKey) === read);
+    reads.set(this.repoKey, read);
     return read;
   }
 
@@ -330,13 +335,13 @@ export class GitService {
     const { cache, reads } = GitService.remoteNames;
     try {
       const names = (await this.exec(['remote'])).trim().split('\n').filter(Boolean);
-      if (isCurrent()) cache.set(this.repoPath, { names, time: Date.now() });
+      if (isCurrent()) cache.set(this.repoKey, { names, time: Date.now() });
       return names;
     } catch (err) {
       this.warn('failed to get remote names', err);
       return [];
     } finally {
-      if (isCurrent()) reads.delete(this.repoPath);
+      if (isCurrent()) reads.delete(this.repoKey);
     }
   }
 
