@@ -1302,6 +1302,7 @@
     "build": "npm run build:extension && npm run build:webview",
     "build:orca": "node orca/build.mjs",
     "check:orca": "node orca/check.mjs",
+    "release:orca": "node orca/release.mjs",
     "watch:extension": "node esbuild.config.mjs --watch",
     "watch:webview": "cd webview-ui && npm run dev",
     "dev": "concurrently \"npm:watch:*\"",

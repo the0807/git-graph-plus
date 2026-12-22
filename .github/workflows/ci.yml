@@ -78,6 +78,11 @@ jobs:
       - name: Check Orca plugin
         run: npm run check:orca
 
+      # The commit a release tag would point to: Orca's directory refuses some
+      # files anywhere in the repository, so a change that adds one fails here.
+      - name: Check the Orca release commit
+        run: npm run release:orca
+
   # On every platform the extension runs on: paths, line endings and git itself
   # differ there. Coverage is measured once, on Ubuntu.
   test:
