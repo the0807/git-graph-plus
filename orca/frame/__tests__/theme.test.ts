@@ -34,6 +34,15 @@ describe('themeCss', () => {
     expect(own).toContain('--vscode-button-background:var(--orca-primary);');
     expect(own).toContain('--vscode-button-foreground:var(--orca-primary-foreground);');
   });
+
+  it('tints a selected row with the button color, apart from the gray of a hovered one', () => {
+    const [dark, light] = themeCss().split(':root.light');
+    expect(dark).toContain('--vscode-list-activeSelectionBackground:color-mix(in srgb, var(--vscode-button-background) 50%, transparent);');
+    expect(dark).toContain('--vscode-list-activeSelectionForeground:#ffffff;');
+    expect(light).toContain('--vscode-list-activeSelectionBackground:color-mix(in srgb, var(--vscode-button-background) 20%, transparent);');
+    expect(light).toContain('--vscode-list-activeSelectionForeground:var(--orca-foreground);');
+    expect(themeCss()).not.toContain('--vscode-list-activeSelectionBackground:var(--orca-accent)');
+  });
 });
 
 describe('hasHue', () => {

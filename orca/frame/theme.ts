@@ -36,8 +36,6 @@ const FROM_ORCA: Record<string, string> = {
   'input-border': 'input',
   'input-placeholderForeground': 'muted-foreground',
   'list-hoverBackground': 'accent',
-  'list-activeSelectionBackground': 'accent',
-  'list-activeSelectionForeground': 'accent-foreground',
   'toolbar-hoverBackground': 'accent',
   'toolbar-activeBackground': 'accent',
 };
@@ -45,11 +43,14 @@ const FROM_ORCA: Record<string, string> = {
 /** Colors Orca has no variable for: VS Code's own defaults. The button's are
  *  here too: the webview marks what is selected or checked with them, and
  *  Orca's own `primary` is its text color, on which a white check mark is
- *  lost. */
+ *  lost. A selected row is a tint of it: Orca's `accent` is the gray of a
+ *  hovered one. */
 const DARK: Record<string, string> = {
   'button-background': '#0078d4',
   'button-foreground': '#ffffff',
   'button-hoverBackground': '#026ec1',
+  'list-activeSelectionBackground': 'color-mix(in srgb, var(--vscode-button-background) 50%, transparent)',
+  'list-activeSelectionForeground': '#ffffff',
   'textLink-foreground': '#4daafc',
   'textLink-activeForeground': '#4daafc',
   'scrollbarSlider-background': 'rgba(121, 121, 121, 0.4)',
@@ -58,6 +59,8 @@ const DARK: Record<string, string> = {
 const LIGHT: Record<string, string> = {
   'button-background': '#005fb8',
   'button-hoverBackground': '#0258a8',
+  'list-activeSelectionBackground': 'color-mix(in srgb, var(--vscode-button-background) 20%, transparent)',
+  'list-activeSelectionForeground': 'var(--orca-foreground)',
   'textLink-foreground': '#005fb8',
   'textLink-activeForeground': '#005fb8',
   'scrollbarSlider-background': 'rgba(100, 100, 100, 0.4)',
