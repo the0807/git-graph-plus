@@ -738,9 +738,11 @@
     box-shadow: 0 0 0 1.5px var(--vscode-editor-background, #1e1e1e);
   }
 
+  /* Grey like the graph's dots for the same commits (.remote-dot): there being
+     something to pull is no warning. */
   .pull-badge {
-    background: var(--vscode-statusBarItem-warningBackground, #7a6400);
-    color: var(--vscode-statusBarItem-warningForeground, #fff);
+    background: var(--vscode-badge-background, #4d4d4d);
+    color: var(--vscode-badge-foreground, #fff);
   }
 
   .push-badge {
