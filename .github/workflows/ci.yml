@@ -79,7 +79,7 @@ jobs:
         run: npm run check:orca
 
       # The commit a release tag would point to: Orca's directory refuses some
-      # files anywhere in the repository, so a change that adds one fails here.
+      # files, so a change that puts one in the plugin fails here.
       - name: Check the Orca release commit
         run: npm run release:orca
 

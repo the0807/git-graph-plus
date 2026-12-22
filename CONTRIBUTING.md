@@ -78,7 +78,7 @@ Backend tests run against the real `git` CLI. The Git Flow integration tests are
 - **Follow existing patterns**: reuse the project's mechanisms for messaging, state, modals and errors instead of adding a parallel one. Search for an existing helper before writing a new one.
 - **Types**: no `any`. Prefer precise types such as unions and typed keys.
 - **Tests**: a bug fix comes with a regression test that fails without the fix, and new logic comes with unit tests.
-- **Files**: no symlinks, executables, archives, or TTF and OTF fonts anywhere in the repository. Orca's plugin directory refuses a release that has one.
+- **Files**: no symlinks, executables, archives, or TTF and OTF fonts in what the Orca plugin ships (`dist-orca/`). Orca's plugin directory refuses a release that has one.
 - **Localization**: every user-facing string is localized in English, Korean and Simplified Chinese:
   - `package.nls*.json` for strings in `package.json`
   - `l10n/bundle.l10n*.json` for extension-host strings (`t()` from `src/utils/l10n.ts`)

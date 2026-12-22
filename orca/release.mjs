@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { rootManifest, treeProblems } from './release-tree.mjs';
+import { absoluteLinks, rootManifest, treeProblems } from './release-tree.mjs';
 
 const BOT = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
 
@@ -17,17 +17,22 @@ const git = (repo, args, { env = {}, input } = {}) =>
 
 const readJson = (...path) => JSON.parse(readFileSync(join(...path), 'utf8'));
 
-function writeTree(repo, manifest) {
+function writeTree(repo, manifest, head) {
   const dir = mkdtempSync(join(tmpdir(), 'ggp-release-index-'));
   try {
     // An index of its own, so the user's stays as it is. Without line ending
     // conversion, which would make the files differ by machine.
     const run = (args, input) => git(repo, ['-c', 'core.autocrlf=false', ...args], { env: { GIT_INDEX_FILE: join(dir, 'index') }, input });
-    run(['read-tree', 'HEAD']);
+    const add = (path, text) => {
+      const blob = run(['hash-object', '-w', '--stdin'], `${text}\n`);
+      run(['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`]);
+    };
+    run(['read-tree', '--empty']);
     run(['add', '--force', '--', 'dist-orca']);
     run(['rm', '--quiet', '--cached', '--', 'dist-orca/orca-plugin.json']);
-    const blob = run(['hash-object', '-w', '--stdin'], `${JSON.stringify(rootManifest(manifest), null, 2)}\n`);
-    run(['update-index', '--add', '--cacheinfo', `100644,${blob},orca-plugin.json`]);
+    add('orca-plugin.json', JSON.stringify(rootManifest(manifest), null, 2));
+    add('README.md', absoluteLinks(run(['show', `${head}:README.md`]), manifest.repository, head));
+    add('LICENSE', run(['show', `${head}:LICENSE`]));
     return run(['write-tree']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -52,12 +57,14 @@ export function createRelease(repo, version) {
   const manifest = readJson(repo, 'dist-orca', 'orca-plugin.json');
   if (manifest.version !== version) throw new Error(`dist-orca is a build of version ${manifest.version}, not ${version}`);
 
-  const tree = writeTree(repo, manifest);
+  const head = git(repo, ['rev-parse', 'HEAD']);
+  const tree = writeTree(repo, manifest, head);
   const problems = treeProblems(listTree(repo, tree));
   if (problems.length) throw new Error(`Orca's directory would not take this:\n${problems.join('\n')}`);
 
-  const date = git(repo, ['show', '-s', '--format=%cI', 'HEAD']);
-  return git(repo, ['commit-tree', tree, '-p', 'HEAD', '-m', `release: v${version}`], {
+  const date = git(repo, ['show', '-s', '--format=%cI', head]);
+  const message = ['-m', `release: v${version}`, '-m', `Built from ${manifest.repository}/tree/${head}`];
+  return git(repo, ['commit-tree', tree, '-p', head, ...message], {
     env: {
       GIT_AUTHOR_NAME: BOT.name, GIT_AUTHOR_EMAIL: BOT.email, GIT_AUTHOR_DATE: date,
       GIT_COMMITTER_NAME: BOT.name, GIT_COMMITTER_EMAIL: BOT.email, GIT_COMMITTER_DATE: date,

@@ -1,6 +1,7 @@
-// The commit an Orca release tag points to holds the whole repository, since
-// the plugin's source has to be public, plus the built plugin in dist-orca/
-// and its manifest at the root, where Orca looks for it.
+// The commit an Orca release tag points to holds the built plugin in dist-orca/,
+// its manifest at the root, where Orca looks for it, the README, which Orca's
+// directory links to, and the license. Orca installs everything in it, so the
+// source stays out: it is in the commit's parent.
 
 /** Orca's limits for a plugin's folder. */
 const MAX_FILES = 2_000;
@@ -28,6 +29,19 @@ export function rootManifest(manifest) {
       ...(customEditors && { customEditors: customEditors.map(e => ({ ...e, entry: at(e.entry), icon: at(e.icon) })) }),
     },
   };
+}
+
+/**
+ * The README with its links to files of the repository, which a release lacks,
+ * pointing to the commit it was built from.
+ * @param {string} text
+ * @param {string} repository its page on GitHub
+ * @param {string} commit
+ */
+export function absoluteLinks(text, repository, commit) {
+  const raw = repository.replace('https://github.com/', 'https://raw.githubusercontent.com/');
+  return text.replace(/(\]\(|\b(?:src|href)=")(?![a-z]+:|#)(?:\.\/)?([^)"\s]+)/g, (_, before, path) =>
+    before + (/\.(?:png|gif|jpe?g|svg|webp)$/i.test(path) ? `${raw}/${commit}/${path}` : `${repository}/blob/${commit}/${path}`));
 }
 
 /**

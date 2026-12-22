@@ -7,7 +7,7 @@ import nls from '../../package.nls.json';
 import pkg from '../../package.json';
 import { createManifest } from '../manifest.mjs';
 import { createRelease, pushRelease } from '../release.mjs';
-import { rootManifest, treeProblems } from '../release-tree.mjs';
+import { absoluteLinks, rootManifest, treeProblems } from '../release-tree.mjs';
 
 /** Every string in a value, however deep. */
 const strings = (value: unknown): string[] => (typeof value === 'string' ? [value]
@@ -21,6 +21,28 @@ describe('rootManifest', () => {
     expect(before.length).toBeGreaterThan(9);
     expect(strings(rootManifest(manifest)).filter(isFile)).toEqual(before.map(file => `dist-orca/${file}`));
     expect(strings(rootManifest(manifest)).filter(s => !isFile(s))).toEqual(strings(manifest).filter(s => !isFile(s)));
+  });
+});
+
+describe('absoluteLinks', () => {
+  const absolute = (text: string) => absoluteLinks(text, 'https://github.com/o/r', 'abc');
+
+  it('points images and files of the repository to its commit', () => {
+    expect(absolute('![A](resources/a.png) [log](CHANGELOG.md#x) <img src="./resources/b.gif" width="9">')).toBe(
+      '![A](https://raw.githubusercontent.com/o/r/abc/resources/a.png) [log](https://github.com/o/r/blob/abc/CHANGELOG.md#x) '
+      + '<img src="https://raw.githubusercontent.com/o/r/abc/resources/b.gif" width="9">',
+    );
+  });
+
+  it('leaves other links as they are', () => {
+    const text = '[a](https://x.dev/b.png) [b](#usage) <a href="https://x.dev">d</a> <a href="#top">e</a>';
+    expect(absolute(text)).toBe(text);
+  });
+
+  it('leaves no link in the README to a file the release lacks', () => {
+    const readme = absolute(readFileSync(join(__dirname, '../../README.md'), 'utf8'));
+    expect(readme).toContain('https://raw.githubusercontent.com/o/r/abc/resources/main.gif');
+    expect(readme.match(/(?:\]\(|(?:src|href)=")(?!https?:|#)[^)"]*/g)).toBeNull();
   });
 });
 
@@ -69,25 +91,30 @@ describe('a release', () => {
     git(repo, 'remote', 'add', 'origin', remote);
     write('package.json', '{ "version": "1.2.3" }');
     write('.gitignore', 'dist-orca/\n');
+    write('README.md', '![Graph](resources/main.png)\n');
+    write('LICENSE', 'license\n');
+    write('resources/main.png', 'image');
     git(repo, 'add', '.');
     git(repo, 'commit', '-qm', 'source');
-    write('dist-orca/orca-plugin.json', JSON.stringify({ version: '1.2.3', main: 'worker.mjs', icon: 'icon.png', contributes: {} }));
+    write('dist-orca/orca-plugin.json', JSON.stringify({ version: '1.2.3', repository: 'https://github.com/o/r', main: 'worker.mjs', icon: 'icon.png', contributes: {} }));
     write('dist-orca/worker.mjs', 'export default 1;');
     write('dist-orca/icon.png', 'x');
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('is a commit on top of the source, with the built plugin, that touches nothing else', () => {
-    write('package.json', '{ "version": "1.2.3" }\n');
+  it('is a commit on top of the source that holds just the built plugin, and touches nothing else', () => {
+    write('LICENSE', 'edited\n');
     const before = [git(repo, 'rev-parse', 'HEAD'), git(repo, 'status', '--porcelain'), git(repo, 'for-each-ref')];
     const commit = createRelease(repo, '1.2.3');
     expect([git(repo, 'rev-parse', 'HEAD'), git(repo, 'status', '--porcelain'), git(repo, 'for-each-ref')]).toEqual(before);
     expect(git(repo, 'rev-parse', `${commit}^`)).toBe(before[0]);
     expect(git(repo, 'ls-tree', '-r', '--name-only', commit).split('\n'))
-      .toEqual(['.gitignore', 'dist-orca/icon.png', 'dist-orca/worker.mjs', 'orca-plugin.json', 'package.json']);
+      .toEqual(['LICENSE', 'README.md', 'dist-orca/icon.png', 'dist-orca/worker.mjs', 'orca-plugin.json']);
     expect(JSON.parse(git(repo, 'show', `${commit}:orca-plugin.json`))).toMatchObject({ main: 'dist-orca/worker.mjs', icon: 'dist-orca/icon.png' });
-    expect(git(repo, 'show', `${commit}:package.json`)).toBe('{ "version": "1.2.3" }');
-    expect(git(repo, 'log', '-1', '--format=%s|%an', commit)).toBe('release: v1.2.3|github-actions[bot]');
+    expect(git(repo, 'show', `${commit}:LICENSE`)).toBe('license');
+    expect(git(repo, 'show', `${commit}:README.md`)).toBe(`![Graph](https://raw.githubusercontent.com/o/r/${before[0]}/resources/main.png)`);
+    expect(git(repo, 'log', '-1', '--format=%s|%an|%b', commit))
+      .toBe(`release: v1.2.3|github-actions[bot]|Built from https://github.com/o/r/tree/${before[0]}`);
   });
 
   it('is the same commit when made again', () => {
@@ -100,11 +127,9 @@ describe('a release', () => {
     expect(() => createRelease(repo, '1.2.3')).toThrow(/dist-orca.*1\.2\.2/);
   });
 
-  it('is refused when the directory would not take a file of the repository', () => {
-    write('src/font.ttf', 'x');
-    git(repo, 'add', '.');
-    git(repo, 'commit', '-qm', 'font');
-    expect(() => createRelease(repo, '1.2.3')).toThrow(/src\/font\.ttf/);
+  it('is refused when the directory would not take a file of the build', () => {
+    write('dist-orca/font.ttf', 'x');
+    expect(() => createRelease(repo, '1.2.3')).toThrow(/dist-orca\/font\.ttf/);
   });
 
   it('is pushed as a tag only, once', () => {
