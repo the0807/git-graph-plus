@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { access } from 'fs/promises';
+import type { RepoHost } from '../git/repo-host';
 import { OPERATION_MARKERS } from '../git/git-operation';
 import type { RepoChange } from '../git/types';
 
@@ -60,12 +60,12 @@ export function classifyPath(
  * backend the operation heads are refs, not files, so the answer there is
  * always yes.
  */
-export async function mayHaveOperationInProgress(gitDir: string, commonDir: string): Promise<boolean> {
+export async function mayHaveOperationInProgress(host: RepoHost, gitDir: string, commonDir: string): Promise<boolean> {
   const markers = [
-    ...OPERATION_MARKERS.map(m => path.join(gitDir, m)),
-    path.join(commonDir, 'reftable'),
+    ...OPERATION_MARKERS.map(m => host.path.join(gitDir, m)),
+    host.path.join(commonDir, 'reftable'),
   ];
-  const found = await Promise.all(markers.map(m => access(m).then(() => true, () => false)));
+  const found = await Promise.all(markers.map(m => host.exists(m)));
   return found.some(Boolean);
 }
 

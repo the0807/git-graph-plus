@@ -1,6 +1,7 @@
 import { readConfigValue } from './config-value';
-import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
+import { gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
+import type { RepoHost } from './repo-host';
 import type { BranchInfo, ForceMode } from './types';
 import { headRef, tagRef } from './ref-names';
 
@@ -13,10 +14,10 @@ const FORCE_IF_INCLUDES_GIT: GitVersion = [2, 30, 0];
  * remote-tracking ref, which a background fetch (VS Code's autofetch) keeps
  * up to date, so on its own it would overwrite commits the user never saw.
  */
-async function forceFlags(force: ForceMode | undefined): Promise<string[]> {
+async function forceFlags(host: RepoHost, force: ForceMode | undefined): Promise<string[]> {
   if (force === 'force') return ['--force'];
   if (force !== 'with-lease') return [];
-  const version = await getGitVersion();
+  const version = await host.gitVersion();
   return version && gitVersionAtLeast(version, FORCE_IF_INCLUDES_GIT)
     ? ['--force-with-lease', '--force-if-includes']
     : ['--force-with-lease'];
@@ -33,6 +34,7 @@ export function assertPushed(outcome: PushOutcome): void {
 
 /** The git access GitPush needs, provided by GitService. */
 export interface PushGitHost {
+  readonly repoHost: RepoHost;
   exec(args: string[]): Promise<string>;
   /** A network command: retried once after the user signs in. */
   execWithAuthRetry(args: string[], remote?: string): Promise<string>;
@@ -52,7 +54,7 @@ export class GitPush {
   constructor(private readonly git: PushGitHost) {}
 
   async push(remote?: string, branch?: string, options?: { force?: ForceMode; setUpstream?: boolean }): Promise<string> {
-    const args = ['push', ...await forceFlags(options?.force)];
+    const args = ['push', ...await forceFlags(this.git.repoHost, options?.force)];
     if (options?.setUpstream) {
       args.push('-u');
     }
@@ -166,7 +168,7 @@ export class GitPush {
       targetRemote = fallback.remote;
     }
     this.git.assertSafeRef(targetRemote, 'push');
-    const args = ['push', ...await forceFlags(options?.force), targetRemote, `${hash}:${targetRef}`];
+    const args = ['push', ...await forceFlags(this.git.repoHost, options?.force), targetRemote, `${hash}:${targetRef}`];
     await this.git.execWithAuthRetry(args, targetRemote);
     return { pushed: true };
   }

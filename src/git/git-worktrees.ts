@@ -1,5 +1,6 @@
-import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
+import { gitVersionAtLeast, type GitVersion } from './git-binary';
 import { parseWorktreeList } from './git-parser';
+import type { RepoHost } from './repo-host';
 import type { WorktreeInfo } from './types';
 
 /** First git with `worktree list -z`, which keeps a path with a newline whole. */
@@ -7,6 +8,7 @@ const WORKTREE_LIST_Z_GIT: GitVersion = [2, 36, 0];
 
 /** The git access GitWorktrees needs, provided by GitService. */
 export interface WorktreesGitHost {
+  readonly repoHost: RepoHost;
   exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   /** A filesystem path (a worktree location) git could read as an option. */
@@ -20,7 +22,7 @@ export class GitWorktrees {
 
   async worktreeList(): Promise<WorktreeInfo[]> {
     return this.git.dedupe('worktreeList', async () => {
-      const version = await getGitVersion();
+      const version = await this.git.repoHost.gitVersion();
       if (version && gitVersionAtLeast(version, WORKTREE_LIST_Z_GIT)) {
         return parseWorktreeList(await this.git.exec(['worktree', 'list', '--porcelain', '-z']), '\0');
       }

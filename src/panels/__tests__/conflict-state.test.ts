@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import { readConflictState } from '../conflict-state';
+import { localRepoHost } from '../../git/local-repo-host';
 import type { OperationType } from '../../git/types';
 
 let repo: string;
@@ -13,6 +14,7 @@ beforeEach(() => {
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
 const git = (files: string[], type: OperationType | null) => ({
+  repoHost: localRepoHost,
   getConflictFiles: vi.fn(async () => files),
   getOperationState: vi.fn(async () => ({ type })),
 });
@@ -48,7 +50,7 @@ describe('readConflictState', () => {
   });
 
   it('reports a cherry-pick whose stopped commit was committed elsewhere, with more to apply', async () => {
-    const g = { getConflictFiles: vi.fn(async () => []), getOperationState: vi.fn(async () => ({ type: 'cherry-pick' as const, betweenCommits: true as const })) };
+    const g = { repoHost: localRepoHost, getConflictFiles: vi.fn(async () => []), getOperationState: vi.fn(async () => ({ type: 'cherry-pick' as const, betweenCommits: true as const })) };
     mkdirSync(path.join(repo, '.git', 'sequencer'));
     expect(await readConflictState(g, repo, [])).toEqual({ kind: 'paused', operation: 'cherry-pick' });
     expect(await readConflictState(g, repo, ['a'])).toEqual({ kind: 'paused', operation: 'cherry-pick' });

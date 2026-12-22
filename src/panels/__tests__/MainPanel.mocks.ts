@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { localRepoHost } from '../../git/local-repo-host';
 import type { BisectState } from '../../git/types';
 
 // The fakes MainPanel's tests share: a vscode with a capturable WebviewPanel
@@ -163,7 +164,7 @@ export function vscodeMock() {
 }
 
 export async function gitServiceMock(actual: typeof import('../../git/git-service')) {
-  return { ...actual, GitService: vi.fn(() => H.git) };
+  return { ...actual, GitService: vi.fn(() => Object.create(H.git, { repoHost: { value: localRepoHost } })) };
 }
 
 export function fileWatcherMock() {

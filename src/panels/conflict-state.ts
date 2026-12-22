@@ -1,9 +1,6 @@
-import * as path from 'path';
-import { access } from 'fs/promises';
 import type { GitService } from '../git/git-service';
 import type { ConflictFileStatus, ConflictSource, PausableOperation } from '../git/types';
 import { mayHaveOperationInProgress } from '../services/file-watcher-helpers';
-import { resolveGitDirs } from '../git/git-dirs';
 
 /**
  * The conflict UI's file list: every file `known` to have conflicted, marked
@@ -35,12 +32,12 @@ export type ConflictState =
  * markers live in the worktree's resolved gitdir, not `<repo>/.git`.
  */
 export async function readConflictState(
-  git: Pick<GitService, 'getConflictFiles' | 'getOperationState'>,
+  git: Pick<GitService, 'getConflictFiles' | 'getOperationState' | 'repoHost'>,
   repoPath: string,
   known: string[],
 ): Promise<ConflictState> {
-  const { gitDir, commonDir } = resolveGitDirs(repoPath);
-  if (known.length === 0 && !(await mayHaveOperationInProgress(gitDir, commonDir))) return { kind: 'none' };
+  const { gitDir, commonDir } = await git.repoHost.gitDirs(repoPath);
+  if (known.length === 0 && !(await mayHaveOperationInProgress(git.repoHost, gitDir, commonDir))) return { kind: 'none' };
 
   const [conflictFiles, opState] = await Promise.all([git.getConflictFiles(), git.getOperationState()]);
   if (conflictFiles.length > 0) {
@@ -48,7 +45,7 @@ export async function readConflictState(
     return { kind: 'conflict', operation: opState.type ?? 'local-changes', files: conflictFileStatuses(all, conflictFiles), known: all };
   }
   if (conflictFiles.length === 0 && opState.type === 'rebase') {
-    const editPaused = await access(path.join(gitDir, 'rebase-merge', 'stopped-sha')).then(() => true, () => false);
+    const editPaused = await git.repoHost.exists(git.repoHost.path.join(gitDir, 'rebase-merge', 'stopped-sha'));
     return editPaused ? { kind: 'paused', operation: 'rebase' } : { kind: 'none' };
   }
   if (conflictFiles.length === 0 && (opState.type === 'cherry-pick' || opState.type === 'revert')) {

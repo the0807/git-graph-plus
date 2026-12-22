@@ -1,8 +1,5 @@
-import { existsSync } from 'fs';
-import { stat } from 'fs/promises';
-import { join } from 'path';
-import { getGitVersion, gitVersionAtLeast, type GitVersion } from './git-binary';
-import { resolveGitDirs } from './git-dirs';
+import { gitVersionAtLeast, type GitVersion } from './git-binary';
+import type { RepoHost } from './repo-host';
 import { logWarning } from '../utils/log';
 
 /** Oldest git trusted to write commit-graph files. 2.36 fixed how generation
@@ -29,6 +26,7 @@ const commitGraphWrites = new Map<string, Promise<CommitGraphResult>>();
 /** The git access GitCommitGraph needs, provided by GitService. */
 export interface CommitGraphGitHost {
   readonly repoPath: string;
+  readonly repoHost: RepoHost;
   exec(args: string[], options?: { timeout?: number }): Promise<string>;
   longTimeoutMs(): number;
 }
@@ -62,11 +60,12 @@ export class GitCommitGraph {
 
   private async doEnsureCommitGraph(maxAgeMs: number): Promise<CommitGraphResult> {
     try {
-      const version = await getGitVersion();
+      const host = this.git.repoHost;
+      const version = await host.gitVersion();
       if (!version || !gitVersionAtLeast(version, MIN_COMMIT_GRAPH_GIT)) return 'old-git';
 
-      const { gitDir, commonDir } = resolveGitDirs(this.git.repoPath);
-      if (existsSync(join(commonDir, 'shallow')) || existsSync(join(gitDir, 'shallow'))) return 'shallow';
+      const { gitDir, commonDir } = await host.gitDirs(this.git.repoPath);
+      if (await host.exists(host.path.join(commonDir, 'shallow')) || await host.exists(host.path.join(gitDir, 'shallow'))) return 'shallow';
 
       // `--type=bool` normalizes yes/on/1 and friends; exit 1 = neither is set.
       const cfg = await this.git.exec(
@@ -74,9 +73,9 @@ export class GitCommitGraph {
       ).catch(() => '');
       if (/ false$/m.test(cfg)) return 'disabled-by-config';
 
-      const info = join(commonDir, 'objects', 'info');
-      if (existsSync(join(info, 'commit-graphs', 'commit-graph-chain'))) return 'managed-chain';
-      const file = await stat(join(info, 'commit-graph')).catch(() => null);
+      const info = host.path.join(commonDir, 'objects', 'info');
+      if (await host.exists(host.path.join(info, 'commit-graphs', 'commit-graph-chain'))) return 'managed-chain';
+      const file = await host.stat(host.path.join(info, 'commit-graph'));
       if (file && Date.now() - file.mtimeMs < maxAgeMs) return 'up-to-date';
 
       // A full rewrite rather than an incremental (--split) layer: simpler,

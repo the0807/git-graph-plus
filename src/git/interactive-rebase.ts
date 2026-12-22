@@ -1,18 +1,17 @@
 import { autostashArgs } from './autostash';
-import { existsSync } from 'fs';
-import { readFile, writeFile, unlink } from 'fs/promises';
-import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { GitError } from './git-error';
 import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
+import type { RepoHost } from './repo-host';
 import type { WorktreeInfo } from './types';
 import { headRef } from './ref-names';
 
 /** The git access GitInteractiveRebase needs, provided by GitService. */
 export interface InteractiveRebaseGitHost {
+  readonly repoHost: RepoHost;
   exec(args: string[], options?: { timeout?: number; env?: Record<string, string> }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
-  gitDir(): string;
+  gitDir(): Promise<string>;
   warn(what: string, err?: unknown): void;
   worktreeList(): Promise<WorktreeInfo[]>;
   /** The timeout for a command that may legitimately run long (network budget). */
@@ -42,10 +41,12 @@ export class GitInteractiveRebase {
     if (base !== null) this.git.assertSafeRef(base, 'rebase -i');
     const rebaseArgs = ['rebase', '-i', ...autostashArgs(options?.autostash), base ?? '--root'];
     const todoContent = buildRebaseTodo(todos, await this.updateRefs());
-    const todoFile = join(this.git.gitDir(), `ghg-rebase-todo-${randomUUID()}`);
+    const { repoHost } = this.git;
+    const gitDir = await this.git.gitDir();
+    const todoFile = repoHost.path.join(gitDir, `ghg-rebase-todo-${randomUUID()}`);
 
     try {
-      await writeFile(todoFile, todoContent, 'utf-8');
+      await repoHost.writeFile(todoFile, todoContent);
 
       // Overlay the rebase-todo with our prebuilt one. git runs the sequence
       // editor through sh on every platform (Git for Windows ships its own),
@@ -68,11 +69,11 @@ export class GitInteractiveRebase {
         // would surface a redundant error dialog on top of the banner. A timeout
         // or spawn failure (no exit code) is still an error.
         if (!(err instanceof GitError) || err.exitCode === null) throw err;
-        if (!(await this.stoppedMidway())) {
+        if (!(await this.stoppedMidway(gitDir))) {
           // git refused the todo before applying anything (e.g. an invalid
           // line) yet left the rebase open with HEAD on the base: undo that
           // so the branch and working tree are back as they were.
-          if (existsSync(join(this.git.gitDir(), 'rebase-merge'))) {
+          if (await repoHost.exists(repoHost.path.join(gitDir, 'rebase-merge'))) {
             await this.git.exec(['rebase', '--abort']).catch((abortErr: unknown) => this.git.warn('rebase --abort failed', abortErr));
           }
           throw err;
@@ -80,16 +81,17 @@ export class GitInteractiveRebase {
       }
     } finally {
       // Best effort: a leftover temp file is harmless and may already be gone.
-      await unlink(todoFile).catch(() => {});
+      await repoHost.removeFile(todoFile).catch(() => {});
     }
   }
 
   /** Whether an interactive rebase stopped after running at least one todo
    *  line (an `edit`, a conflict, a failing `exec`): git records each line it
    *  ran in rebase-merge/done, which stays empty when the todo was refused. */
-  private async stoppedMidway(): Promise<boolean> {
-    const done = await readFile(join(this.git.gitDir(), 'rebase-merge', 'done'), 'utf-8').catch(() => '');
-    return done.trim().length > 0;
+  private async stoppedMidway(gitDir: string): Promise<boolean> {
+    const { repoHost } = this.git;
+    const done = await repoHost.readFile(repoHost.path.join(gitDir, 'rebase-merge', 'done')).catch(() => '');
+    return done.toString().trim().length > 0;
   }
 
   /**

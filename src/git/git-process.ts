@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import { bufferStream, BufferOverflowError } from '../utils/buffer-stream';
 import { getGitBinaryPath } from './git-binary';
 import { GitError } from './git-error';
-import type { ExecOptions } from './git-host';
+import type { RepoGitRun } from './repo-host';
 import { decodeContent } from './text-decoding';
 
 // Spawning git: the process, its environment, and turning its output into a
@@ -15,13 +15,9 @@ import { decodeContent } from './text-decoding';
  *  extension host. Callers can override per-invocation via `maxBufferBytes`. */
 const DEFAULT_MAX_BUFFER_BYTES = 256 * 1024 * 1024;
 
-/** One git run: ExecOptions plus what GitService supplies. */
-interface RunOptions extends Omit<ExecOptions, 'timeout' | 'env'> {
-  cwd: string;
+/** One git run on this machine, with its whole environment. */
+interface RunOptions extends Omit<RepoGitRun, 'extraEnv' | 'env'> {
   env: NodeJS.ProcessEnv;
-  timeoutMs: number;
-  /** Decoder label for `decode: 'content'` text that isn't UTF-8; null = UTF-8 only. */
-  fallbackEncoding: string | null;
 }
 
 /**

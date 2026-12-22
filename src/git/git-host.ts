@@ -1,3 +1,4 @@
+import type { RepoHost } from './repo-host';
 import type { BranchInfo, StashEntry, WorktreeInfo } from './types';
 
 /** How one git call runs; see GitService.exec. */
@@ -27,6 +28,8 @@ export interface ExecOptions {
  */
 export interface GitHost {
   readonly repoPath: string;
+  /** The machine the repository is on. */
+  readonly repoHost: RepoHost;
   /** The `gitGraphPlus.diffEncoding` fallback for file text that is not UTF-8. */
   fallbackEncoding(): string | null;
   exec(args: string[], options?: ExecOptions): Promise<string>;
@@ -39,7 +42,7 @@ export interface GitHost {
   /** A non-fatal failure the user should hear about. */
   warn(what: string, err?: unknown): void;
   /** This worktree's own git dir. */
-  gitDir(): string;
+  gitDir(): Promise<string>;
   /** The timeout for a command that may legitimately run long (network budget). */
   longTimeoutMs(): number;
   /** Shares one in-flight read per repo and key across GitService instances. */

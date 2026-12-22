@@ -1,8 +1,7 @@
 import { literalPaths } from './pathspec';
-import { existsSync, readFileSync } from 'fs';
-import { join } from 'path';
 import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
+import type { RepoHost } from './repo-host';
 import type { OperationState } from './types';
 import { parseBatchCheck } from './cat-file';
 
@@ -20,8 +19,9 @@ export const OPERATION_MARKERS: readonly string[] = [...OPERATION_HEADS, 'SQUASH
 
 /** The git access GitOperation needs, provided by GitService. */
 export interface OperationGitHost {
+  readonly repoHost: RepoHost;
   exec(args: string[], options?: { stdin?: string }): Promise<string>;
-  gitDir(): string;
+  gitDir(): Promise<string>;
 }
 
 /**
@@ -45,42 +45,47 @@ export class GitOperation {
   }
 
   async state(): Promise<OperationState> {
-    // One process answers all three: `cat-file --batch-check` prints `<name> missing`
-    // for each that doesn't exist. Reading refs through git (not as files) also
-    // finds them where the reftable backend stores them.
-    const out = await this.git.exec(['cat-file', '--batch-check'], {
-      stdin: OPERATION_HEADS.join('\n') + '\n',
-    }).catch(() => '');
+    const gitDir = await this.git.gitDir();
+    const { repoHost } = this.git;
+    const has = (...names: string[]) => repoHost.exists(repoHost.path.join(gitDir, ...names));
+    const [out, applying, rebaseMerge, rebaseApply, sequence, squash] = await Promise.all([
+      // One process answers all three: `cat-file --batch-check` prints `<name> missing`
+      // for each that doesn't exist. Reading refs through git (not as files) also
+      // finds them where the reftable backend stores them.
+      this.git.exec(['cat-file', '--batch-check'], { stdin: OPERATION_HEADS.join('\n') + '\n' }).catch(() => ''),
+      has('rebase-apply', 'applying'),
+      has('rebase-merge'),
+      has('rebase-apply'),
+      this.sequenceCommand(gitDir),
+      has('SQUASH_MSG'),
+    ]);
     const [merge, cherryPick, revert] = parseBatchCheck(out, OPERATION_HEADS.length).map(found => found !== null);
     // Don't rely on REBASE_HEAD: git leaves it behind after `rebase --continue`
     // succeeds, which would falsely report a rebase as still in progress. The
     // canonical marker is the rebase state directory. Checked before
     // MERGE_HEAD: a `rebase -r` stopped at a conflicting merge has both, and
     // only `rebase --continue`/`--abort` finish it.
-    const gitDir = this.git.gitDir();
     // `git am` keeps its state in rebase-apply too, marked by an `applying`
     // file; continuing or aborting it with `rebase` would fail.
-    if (existsSync(join(gitDir, 'rebase-apply', 'applying'))) return { type: 'am' };
-    if (existsSync(join(gitDir, 'rebase-merge')) || existsSync(join(gitDir, 'rebase-apply'))) {
-      return { type: 'rebase' };
-    }
+    if (applying) return { type: 'am' };
+    if (rebaseMerge || rebaseApply) return { type: 'rebase' };
     if (merge) return { type: 'merge' };
     if (cherryPick) return { type: 'cherry-pick' };
     if (revert) return { type: 'revert' };
     // Committing the commit it stopped at outside `--continue` removes the
     // head, but not the list of the commits still to apply.
-    const sequence = this.sequenceCommand();
     if (sequence) return { type: sequence, betweenCommits: true };
-    if (existsSync(join(gitDir, 'SQUASH_MSG'))) return { type: 'squash' };
+    if (squash) return { type: 'squash' };
     return { type: null };
   }
 
   /** Which command's remaining commits `.git/sequencer/todo` lists, read from
    *  its first instruction (`pick <hash> ...` or `revert <hash> ...`). */
-  private sequenceCommand(): 'cherry-pick' | 'revert' | null {
+  private async sequenceCommand(gitDir: string): Promise<'cherry-pick' | 'revert' | null> {
+    const { repoHost } = this.git;
     let todo: string;
     try {
-      todo = readFileSync(join(this.git.gitDir(), 'sequencer', 'todo'), 'utf-8');
+      todo = (await repoHost.readFile(repoHost.path.join(gitDir, 'sequencer', 'todo'))).toString('utf8');
     } catch {
       return null; // no sequence in progress
     }

@@ -1,10 +1,9 @@
 import { literalPaths } from './pathspec';
-import { lstat, readFile, readlink } from 'fs/promises';
-import { join } from 'path';
 import { mapLimit } from '../utils/map-limit';
 import { GitError } from './git-error';
 import { parseDiff } from './git-parser';
 import { buildReversePatch } from './patch-builder';
+import type { RepoHost } from './repo-host';
 import { decodeContent } from './text-decoding';
 import type { ChangedFile, DiffData, MultiCommitFile, MultiCommitFileCommit, StashEntry } from './types';
 import { CAT_FILE_FOUND_RE, parseBatchCheck } from './cat-file';
@@ -97,6 +96,7 @@ export function parseNameStatus(raw: string): ChangedFile[] {
 /** The git access GitDiff needs, provided by GitService. */
 export interface DiffGitHost {
   readonly repoPath: string;
+  readonly repoHost: RepoHost;
   /** The `gitGraphPlus.diffEncoding` fallback for file text that is not UTF-8. */
   fallbackEncoding(): string | null;
   exec(args: string[], options?: {
@@ -205,12 +205,15 @@ export class GitDiff {
     try {
       if (source.kind === 'empty') return '';
       if (source.kind === 'working') {
-        const full = join(this.git.repoPath, file);
-        const info = await lstat(full);
+        const { repoHost } = this.git;
+        const full = repoHost.path.join(this.git.repoPath, file);
+        const info = await repoHost.lstat(full);
+        // Gone since git listed it: that side is empty.
+        if (!info) return '';
         // git diffs a symlink as the path it holds, not the file it leads to.
-        if (info.isSymbolicLink()) return await readlink(full);
+        if (info.isSymbolicLink) return await repoHost.readLink(full);
         if (info.size > MAX_DIFF_CONTENT_BYTES) return null;
-        return decodeContent(await readFile(full), this.git.fallbackEncoding());
+        return decodeContent(await repoHost.readFile(full), this.git.fallbackEncoding());
       }
       const spec = this.blobSpec(source, file)!;
       const batched = blobs.get(spec);

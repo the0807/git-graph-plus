@@ -3,12 +3,13 @@ import { assertPlainArg } from './arg-safety';
 import { parseBatchCheck } from './cat-file';
 import { isHashLike } from './commit-hash';
 import { resolveFallbackEncoding } from './text-decoding';
-import { resolveGitDirs } from './git-dirs';
+import { localRepoHost } from './local-repo-host';
+import type { RepoHost } from './repo-host';
 import { isCredentialFailure } from './git-error-formatter';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
 import { GitDifftool } from './git-difftool';
-import { gitEnv, runGit } from './git-process';
+import { gitEnv } from './git-process';
 import { GitObjects } from './git-objects';
 import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
@@ -109,11 +110,12 @@ export class GitService {
   private readonly lfs: GitLfs;
   private readonly flow: GitFlow;
 
-  constructor(private repoPath: string) {
+  constructor(private repoPath: string, readonly repoHost: RepoHost = localRepoHost) {
     // Each call goes back through `this`, so a test that stubs exec (or
     // branches, ...) on this instance reaches every module.
     this.host = {
       repoPath,
+      repoHost,
       fallbackEncoding: () => this.fallbackEncoding,
       exec: (...args) => this.exec(...args),
       execWithAuthRetry: (args, remote) => this.execWithAuthRetry(args, remote),
@@ -270,19 +272,20 @@ export class GitService {
    * The real gitdir. In a submodule or linked worktree `.git` is a file
    * pointing at it, so build gitdir paths from here, not by joining `'.git'`.
    */
-  private gitDir(): string {
-    return resolveGitDirs(this.repoPath).gitDir;
+  private async gitDir(): Promise<string> {
+    return (await this.repoHost.gitDirs(this.repoPath)).gitDir;
   }
 
   // --- Running git ---
 
   /** Run one git command in the repo; see {@link ExecOptions}. */
   private exec(args: string[], options?: ExecOptions): Promise<string> {
-    return runGit(args, {
-      ...options,
+    const { timeout, ...rest } = options ?? {};
+    return this.repoHost.runGit(args, {
+      ...rest,
       cwd: this.repoPath,
-      env: gitEnv(this.extraEnv, options?.env),
-      timeoutMs: options?.timeout ?? (mayRunLong(args) ? this.longTimeoutMs() : this.defaultTimeoutMs),
+      extraEnv: this.extraEnv,
+      timeoutMs: timeout ?? (mayRunLong(args) ? this.longTimeoutMs() : this.defaultTimeoutMs),
       fallbackEncoding: this.fallbackEncoding,
     });
   }

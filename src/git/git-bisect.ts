@@ -1,14 +1,13 @@
-import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
-import { join } from 'path';
+import type { RepoHost } from './repo-host';
 import type { BisectState } from './types';
 
 /** The git access GitBisect needs, provided by GitService. */
 export interface BisectGitHost {
+  readonly repoHost: RepoHost;
   exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   /** This worktree's own git dir (BISECT_START lives there). */
-  gitDir(): string;
+  gitDir(): Promise<string>;
 }
 
 /**
@@ -43,8 +42,10 @@ export class GitBisect {
    * keeps them in BISECT_TERMS, the bad (new) term first.
    */
   private async terms(): Promise<{ good: string; bad: string }> {
-    const raw = await readFile(join(this.git.gitDir(), 'BISECT_TERMS'), 'utf-8').catch(() => '');
-    const [bad = '', good = ''] = raw.split('\n').map(l => l.trim());
+    const { repoHost } = this.git;
+    const file = repoHost.path.join(await this.git.gitDir(), 'BISECT_TERMS');
+    const raw = await repoHost.readFile(file).catch(() => '');
+    const [bad = '', good = ''] = raw.toString().split('\n').map(l => l.trim());
     return bad && good ? { good, bad } : { good: 'good', bad: 'bad' };
   }
 
@@ -72,7 +73,8 @@ export class GitBisect {
    */
   async status(): Promise<BisectState | null> {
     // Per-worktree state: BISECT_START lives in the worktree's own gitdir.
-    if (!existsSync(join(this.git.gitDir(), 'BISECT_START'))) return null;
+    const { repoHost } = this.git;
+    if (!(await repoHost.exists(repoHost.path.join(await this.git.gitDir(), 'BISECT_START')))) return null;
 
     // The log, the bisect refs and HEAD don't depend on each other.
     const [log, refsRaw, currentRaw, terms] = await Promise.all([

@@ -1,7 +1,5 @@
 import * as vscode from 'vscode';
 import { createPanelSequences } from './panel-sequences';
-import * as path from 'path';
-import { stat } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import { GitService, GitError } from '../git/git-service';
 import { isAuthFailure, stoppedAtConflict } from '../git/git-error-formatter';
@@ -23,7 +21,6 @@ import { createGitService } from '../services/git-service-factory';
 import { FileWatcher } from '../services/file-watcher';
 import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
-import { resolveGitDirs } from '../git/git-dirs';
 import { withRepo } from '../utils/repo-list';
 import { canonicalFsPath } from '../utils/fs-path';
 import { LfsCache } from './lfs-cache';
@@ -225,9 +222,10 @@ export class MainPanel {
   /** mtime of the git config the posted link rules were read from. */
   private linkRulesConfigMtime: number | null = null;
 
-  private configMtime(): Promise<number | null> {
-    const { commonDir } = resolveGitDirs(this.repoPath);
-    return stat(path.join(commonDir, 'config')).then(s => s.mtimeMs, () => null);
+  private async configMtime(): Promise<number | null> {
+    const { repoHost } = this.gitService;
+    const { commonDir } = await repoHost.gitDirs(this.repoPath);
+    return (await repoHost.stat(repoHost.path.join(commonDir, 'config')))?.mtimeMs ?? null;
   }
 
   private async postCommitLinkRules(): Promise<void> {

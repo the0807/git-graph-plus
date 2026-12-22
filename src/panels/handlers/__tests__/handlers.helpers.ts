@@ -3,6 +3,7 @@ import * as path from 'path';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { MESSAGE_HANDLERS, type PanelContext } from '..';
+import { localRepoHost } from '../../../git/local-repo-host';
 import { createPanelSequences } from '../../panel-sequences';
 import { resolveRepoRelativePath, assertSafeArgPath } from '../../../utils/path-validation';
 import { initL10n } from '../../../utils/l10n';
@@ -23,7 +24,7 @@ function makeCtx() {
   const calls: Record<string, Mock> = {};
   // Any GitService method is a mock resolving to undefined unless a test sets it.
   const git = new Proxy(calls, {
-    get: (target, key: string) => (target[key] ??= vi.fn(async () => undefined)),
+    get: (target, key: string) => key === 'repoHost' ? localRepoHost : (target[key] ??= vi.fn(async () => undefined)),
   });
   const posted: ExtensionMessage[] = [];
   const ctx = {
