@@ -18,19 +18,20 @@ export type Chunk = {
 export const REQUEST_CHUNK_CHARS = 20_000;
 
 export type OpenRequest = {
+  /** Made by the tab: the worker's first messages can overtake its answer. */
+  session: string;
   repo: string;
   language: string;
   /** The tab was open before and lost its session: refresh everything. */
   resume?: boolean;
 };
-export type OpenReply = { session: string };
 export type PingRequest = { session: string };
 /** `alive` is false once the worker restarted or another tab took over. */
 export type PingReply = { alive: boolean };
 
 /** Tab to worker (`plugin.request`). */
 export type Requests = {
-  'gg.open': { input: OpenRequest; output: OpenReply };
+  'gg.open': { input: OpenRequest; output: null };
   'gg.send': { input: Chunk; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
 };

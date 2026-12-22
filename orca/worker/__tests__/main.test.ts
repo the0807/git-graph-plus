@@ -1,0 +1,153 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, realpathSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
+import { MainPanel } from '../../../src/panels/MainPanel';
+import activate from '../main';
+import { text } from '../strings';
+import { fakeOrca } from './fake-orca';
+
+// The worker with the real MainPanel and git, behind a fake Orca.
+
+let root: string;
+let repo: string;
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-orca-')));
+  repo = join(root, '한글 #1 %20');
+  initRepo(repo);
+});
+afterEach(async () => {
+  MainPanel.currentPanel?.panel.dispose();
+  // git the panel started may still hold files open on Windows.
+  await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
+});
+
+async function start(hostId: string | null = 'local', stored = {}) {
+  const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], stored);
+  await activate(orca.api);
+  const open = (session: string, panel = 'p1', resume = false) => orca.request(panel, 'gg.open', { session, repo, language: 'ko', resume });
+  const ofType = (session: string, type: string) => orca.messages(session).filter(m => m.type === type);
+  return { ...orca, open, ofType };
+}
+
+const waitFor = <T>(check: () => T) => vi.waitFor(check, { timeout: 20_000, interval: 50 });
+
+describe('the graph tab', () => {
+  it('shows a repository whose path has special characters', async () => {
+    for (const name of ['one', 'two', 'three']) commit(repo, name);
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'webviewReady' });
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
+    const { commits } = orca.ofType('s1', 'logData')[0].payload as { commits: Array<{ subject: string }> };
+    expect(commits.map(c => c.subject)).toEqual(['three', 'two', 'one']);
+    expect(orca.ofType('s1', 'setLocale').at(-1)?.payload).toMatchObject({ locale: 'ko' });
+    expect(orca.violations).toEqual([]);
+  });
+
+  it('sends 10,000 commits within the limits', async () => {
+    const script = Array.from({ length: 10_000 }, (_, i) =>
+      `commit refs/heads/main\ncommitter A <a@example.com> ${1_700_000_000 + i} +0000\ndata <<E\ncommit ${i}\nE\n`).join('');
+    runGit(repo, ['fast-import', '--quiet'], script);
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'getLog', payload: { limit: 10_000 } });
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
+    expect((orca.ofType('s1', 'logData')[0].payload as { commits: unknown[] }).commits).toHaveLength(10_000);
+    expect(orca.violations).toEqual([]);
+  });
+
+  it('opens an empty graph for a repository without commits', async () => {
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
+    expect((orca.ofType('s1', 'logData')[0].payload as { commits: unknown[] }).commits).toEqual([]);
+    expect(orca.ofType('s1', 'error')).toEqual([]);
+  });
+
+  it.each([['another path', 'local'], ['an SSH workspace with the same path', 'ssh:1']])('refuses %s', async (what, hostId) => {
+    const orca = await start(hostId);
+    const target = what === 'another path' ? root : repo;
+    await expect(orca.request('p1', 'gg.open', { session: 's1', repo: target, language: 'ko' })).rejects.toThrow(text('unknownRepository', 'ko'));
+  });
+
+  it('closes the first tab when a second one opens', async () => {
+    commit(repo, 'one');
+    const orca = await start(null);
+    await orca.open('s1', 'p1');
+    await orca.open('s2', 'p2');
+    expect(orca.eventsOf('gg.closed', 'p1')).toEqual([{ session: 's1' }]);
+    expect(await orca.request('p1', 'gg.ping', { session: 's1' })).toEqual({ alive: false });
+    expect(await orca.request('p2', 'gg.ping', { session: 's2' })).toEqual({ alive: true });
+    await expect(orca.send('p1', 's1', { type: 'getLog', payload: {} })).rejects.toMatchObject({ code: 'conflict' });
+    await orca.send('p2', 's2', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.ofType('s2', 'logData')).toHaveLength(1));
+  });
+
+  it('sends a full refresh when a tab reconnects, without calling it closed', async () => {
+    commit(repo, 'one');
+    const orca = await start();
+    await orca.open('s1');
+    await orca.open('s2', 'p1', true);
+    await waitFor(() => expect(orca.ofType('s2', 'fullRefresh')).toHaveLength(1));
+    expect(orca.eventsOf('gg.closed')).toEqual([]);
+  });
+
+  it('refreshes when the repository changes on disk', async () => {
+    commit(repo, 'one');
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
+    let n = 0;
+    // The OS may take a moment to start delivering changes.
+    await vi.waitFor(() => {
+      commit(repo, `outside ${++n}`);
+      expect(JSON.stringify(orca.ofType('s1', 'fullRefresh'))).toContain('outside');
+    }, { timeout: 25_000, interval: 2_500 });
+  });
+
+  it('shows a message from the shared code in the tab', async () => {
+    commit(repo, 'one');
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'showNotification', payload: { message: 'hello' } });
+    await waitFor(() => expect(orca.eventsOf('gg.notify', 'p1')).toEqual([{ session: 's1', level: 'info', message: 'hello' }]));
+  });
+
+  it('opens Orca\'s source control', async () => {
+    commit(repo, 'one');
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'openScmView' });
+    await waitFor(() => expect(orca.calls).toContainEqual(['commands.run', { action: 'sidebar.sourceControl.toggle' }]));
+  });
+
+  it('ends a session that lost a request, so the tab reconnects', async () => {
+    const orca = await start();
+    await orca.open('s1');
+    await expect(orca.request('p1', 'gg.send', { session: 's1', seq: 2, index: 0, total: 1, gzip: false, part: '{}' })).rejects.toMatchObject({ code: 'conflict' });
+    expect(await orca.request('p1', 'gg.ping', { session: 's1' })).toEqual({ alive: false });
+  });
+});
+
+describe('the open command', () => {
+  it('opens the view file of the focused workspace', async () => {
+    const orca = await start();
+    await orca.commands.get('open')!();
+    expect(orca.calls).toContainEqual(['editor.open', { workspaceId: 'w1', path: '.git/git-graph-plus/한글 #1 %20.gitgraphplus' }]);
+  });
+
+  it('explains why a workspace cannot be opened, in the language of the last tab', async () => {
+    const orca = await start('ssh:1', { language: 'ko' });
+    const run = async () => orca.commands.get('open')!();
+    await expect(run()).rejects.toThrow(text('sshNotSupportedYet', 'ko'));
+    orca.state.workspaces = [{ id: 'w1', path: root, hostId: 'local' }];
+    await expect(run()).rejects.toThrow(text('notARepository', 'ko'));
+    orca.state.focused = undefined;
+    await expect(run()).rejects.toThrow(text('noWorkspace', 'ko'));
+  });
+});
