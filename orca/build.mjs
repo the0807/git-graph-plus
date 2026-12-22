@@ -83,6 +83,7 @@ async function copyFiles() {
     cp(join(ROOT, 'l10n'), join(OUT, 'l10n'), { recursive: true }),
     cp(join(ORCA, 'assets', 'icon.png'), join(OUT, 'icon.png')),
     cp(join(ORCA, 'assets', 'tab-icon.png'), join(OUT, 'tab-icon.png')),
+    cp(join(ORCA, 'assets', 'listing'), join(OUT, 'listing'), { recursive: true }),
     cp(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE')),
   ]);
 }

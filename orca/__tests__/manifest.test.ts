@@ -14,7 +14,7 @@ describe('createManifest', () => {
 
   it('declares the sidebar panel, the graph editor, the open command and an icon-only status item', () => {
     expect(manifest).toMatchObject({
-      manifestVersion: 2, id: 'git-graph-plus', name: 'Git Graph Plus', engines: { orca: '>=1.4.300' },
+      manifestVersion: 2, id: 'git-graph-plus', name: 'Git Graph Plus', engines: { orca: '>=1.4.318' },
       execution: 'trusted-worker', pluginApi: 1, main: 'worker.mjs', icon: 'icon.png',
       capabilities: [{ kind: 'workspace:read' }, { kind: 'workspace:write' }, { kind: 'storage:own' }, { kind: 'settings:own' }],
     });

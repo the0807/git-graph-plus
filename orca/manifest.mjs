@@ -1,3 +1,4 @@
+import { LISTING } from './listing.mjs';
 import { createSettings } from './settings-manifest.mjs';
 
 /**
@@ -16,7 +17,9 @@ export function createManifest(pkg, nls) {
     repository: pkg.repository.url,
     license: pkg.license,
     icon: 'icon.png',
-    engines: { orca: '>=1.4.300' },
+    ...LISTING,
+    // The oldest version it was tried on.
+    engines: { orca: '>=1.4.318' },
     execution: 'trusted-worker',
     pluginApi: 1,
     main: 'worker.mjs',

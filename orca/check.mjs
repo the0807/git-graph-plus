@@ -2,6 +2,7 @@
 import { readdir, readFile, stat } from 'fs/promises';
 import { dirname, extname, join, relative, sep } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { imageProblems } from './check-images.mjs';
 
 const OUT = join(dirname(dirname(fileURLToPath(import.meta.url))), 'dist-orca');
 /** Orca's limits for one plugin. */
@@ -31,6 +32,7 @@ const named = [manifest.main, manifest.icon, ...manifest.contributes.customEdito
 for (const file of named) {
   if (!present.has(file)) problems.push(`the manifest names ${file}, which is missing`);
 }
+problems.push(...await imageProblems(manifest, path => readFile(join(OUT, path))));
 // Every file the pages load by a relative URL.
 for (const [folder, fromScript] of [['frame', ['../web/main.js', '../icons/file-icons.js']], ['sidebar', []]]) {
   const html = await readFile(join(OUT, folder, 'index.html'), 'utf8');
