@@ -6,7 +6,7 @@ Detailed rules live in `.claude/rules/`. `code-quality.md` and `i18n.md` always 
 
 ## Project Overview
 
-Git Graph Plus is a VS Code extension that provides a full-featured Git GUI: commit graph, branch/tag/stash/worktree management, diff viewer, interactive rebase, bisect, stats, and more. It has a **two-process architecture**: a Node.js extension host (`src/`, bundled by esbuild to `dist/extension.js`) and a Svelte 5 webview (`webview-ui/`, bundled by Vite to `webview-ui/dist/`).
+Git Graph Plus is a VS Code extension that provides a full-featured Git GUI: commit graph, branch/tag/stash/worktree management, diff viewer, interactive rebase, bisect, stats, and more. It has a **two-process architecture**: a Node.js extension host (`src/`, bundled by esbuild to `dist/extension.js`) and a Svelte 5 webview (`webview-ui/`, bundled by Vite to `webview-ui/dist/`). The same code also builds a plugin for [Orca](https://github.com/stablyai/orca) (`orca/`, built to `dist-orca/`).
 
 Staging, committing and inline blame are intentionally left to VS Code's built-in Source Control; Git Graph+ focuses on everything else.
 
@@ -29,9 +29,14 @@ npx vitest run src/git/__tests__/git-service.test.ts   # single file
 npx vitest run -t "name of test"                       # single test by name
 
 npm run package            # vsce package -> .vsix
+
+npm run build:orca         # Orca plugin -> dist-orca/
+npm run check:orca         # its size limits, files and entry point
+npm run typecheck:orca     # worker, graph tab and vscode compatibility layer
+npx vitest run --project orca
 ```
 
-CI (`.github/workflows/ci.yml`) has two jobs: `check` (lint, both type checks, build, package) and `test`, which runs vitest on Ubuntu (with coverage), Windows and macOS. It installs `git-flow-next` first: without it the Git Flow integration tests auto-skip. Releases are published by `release.yml`, after it has run all of CI again, when a `v*` tag on `main` is pushed (the `deploy` skill drives this).
+CI (`.github/workflows/ci.yml`) has two jobs: `check` (lint, the type checks, build, package, and the Orca plugin's build and check) and `test`, which runs vitest on Ubuntu (with coverage), Windows and macOS. It installs `git-flow-next` first: without it the Git Flow integration tests auto-skip. Releases are published by `release.yml`, after it has run all of CI again, when a `v*` tag on `main` is pushed (the `deploy` skill drives this).
 
 Branches: day-to-day work and all PRs go to `develop`. `main` holds released code only and moves at release time by fast-forwarding to `develop`. `retarget-pr.yml` moves a PR opened against `main` to `develop` (see `CONTRIBUTING.md`).
 
@@ -51,3 +56,11 @@ Branches: day-to-day work and all PRs go to `develop`. `main` holds released cod
 - `App.svelte` is the root and the main `message` listener; it routes between the Graph, Reflog and Stats views.
 - The graph is drawn in SVG (`components/graph/`, lines in `GraphLines.svelte`); diffs use Shiki (`lib/utils/highlighter.ts`).
 - `lib/vscode-api.ts` wraps `acquireVsCodeApi()` for typed `postMessage`. A request that waits for a reply (matched by `requestId`) goes through `lib/utils/host-request.ts`.
+
+### Orca plugin (`orca/`)
+
+- **`worker/`** runs the extension host's code in Orca's Node worker. `main.ts` registers the open command and serves the graph tab; a `GraphSession` (`session.ts`) is the `WebviewPanel` that `MainPanel` gets. The tab opens for a small view file (`view-file.ts`), and only for a repository that is an open workspace in Orca.
+- **`worker/vscode/`** stands in for the `vscode` module, in the Orca bundle and its type check only. It has just what the shared code uses: when code in `src/` starts using another VS Code API, `npm run typecheck:orca` fails until it is added there (or the code avoids it).
+- **`frame/`** is the graph tab: it gives the unchanged webview its `acquireVsCodeApi()`, and maps `--vscode-*` colors to Orca's (`theme.ts`; a test fails when the webview uses a new variable without a fallback).
+- **`worker/protocol.ts`** is what the two send each other. Orca drops a post over its size or rate limit without an error, so messages are cut into numbered chunks (`channel.ts`, `receiver.ts`), and a gap or a worker restart makes the tab open a new session (`connection.ts`). A request that may have run is never sent twice.
+- The worker ends on an unhandled rejection: handle every promise.

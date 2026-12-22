@@ -58,6 +58,9 @@ jobs:
       - name: Type check (webview)
         run: cd webview-ui && npm run check
 
+      - name: Type check (Orca plugin)
+        run: npm run typecheck:orca
+
       - name: Build extension
         run: npm run build:extension
 
@@ -68,6 +71,12 @@ jobs:
       # when a release tag is pushed.
       - name: Package extension
         run: npx @vscode/vsce package
+
+      - name: Build Orca plugin
+        run: npm run build:orca
+
+      - name: Check Orca plugin
+        run: npm run check:orca
 
   # On every platform the extension runs on: paths, line endings and git itself
   # differ there. Coverage is measured once, on Ubuntu.

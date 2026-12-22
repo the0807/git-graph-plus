@@ -1,0 +1,43 @@
+// Checks the built plugin against what Orca accepts, and that it loads.
+import { readdir, readFile, stat } from 'fs/promises';
+import { dirname, join, relative, sep } from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+
+const OUT = join(dirname(dirname(fileURLToPath(import.meta.url))), 'dist-orca');
+/** Orca's limits for one plugin. */
+const MAX_FILES = 2_000;
+const MAX_BYTES = 50 * 1024 * 1024;
+
+const problems = [];
+
+const entries = await readdir(OUT, { recursive: true, withFileTypes: true });
+const files = entries.filter(e => e.isFile()).map(e => join(e.parentPath, e.name));
+const sizes = await Promise.all(files.map(async f => (await stat(f)).size));
+const bytes = sizes.reduce((sum, size) => sum + size, 0);
+if (files.length > MAX_FILES) problems.push(`${files.length} files, over ${MAX_FILES}`);
+if (bytes > MAX_BYTES) problems.push(`${bytes} bytes, over ${MAX_BYTES}`);
+
+const present = new Set(files.map(f => relative(OUT, f).split(sep).join('/')));
+const manifest = JSON.parse(await readFile(join(OUT, 'orca-plugin.json'), 'utf8'));
+const named = [manifest.main, manifest.icon, ...manifest.contributes.customEditors.flatMap(e => [e.entry, e.icon])];
+for (const file of named) {
+  if (!present.has(file)) problems.push(`the manifest names ${file}, which is missing`);
+}
+// Every file the tab loads by a relative URL.
+const html = await readFile(join(OUT, 'frame', 'index.html'), 'utf8');
+const loaded = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
+for (const url of [...loaded, '../web/main.js']) {
+  const file = new URL(url, 'file:///frame/').pathname.slice(1);
+  if (!present.has(file)) problems.push(`the graph tab loads ${file}, which is missing`);
+}
+
+const worker = await readFile(join(OUT, 'worker.mjs'), 'utf8');
+if (/(?:from|import|require\()\s*["']vscode["']/.test(worker)) problems.push('worker.mjs still imports vscode');
+const { default: activate } = await import(pathToFileURL(join(OUT, 'worker.mjs')).href);
+if (typeof activate !== 'function') problems.push('worker.mjs has no default export to activate');
+
+if (problems.length) {
+  for (const problem of problems) console.error(`dist-orca: ${problem}`);
+  process.exit(1);
+}
+console.log(`dist-orca: ${files.length} files, ${(bytes / 1024 / 1024).toFixed(1)} MiB`);
