@@ -1461,7 +1461,6 @@
     border-radius: 50%;
     flex-shrink: 0;
     background: var(--status-info);
-    opacity: 0.8;
   }
 
   .remote-dot {
@@ -1470,7 +1469,6 @@
     border-radius: 50%;
     flex-shrink: 0;
     background: var(--text-secondary, #888);
-    opacity: 0.8;
   }
 
   .col-author {
