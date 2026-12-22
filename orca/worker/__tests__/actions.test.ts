@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { execFileSync } from 'child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join, resolve } from 'path';
-import { commit, currentBranch, head, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import type { WebviewMessage } from '../../../src/utils/message-bus';
-import activate, { deactivate } from '../main';
+import { deactivate, start } from '../main';
 import type { FrameTask } from '../protocol';
 import { isViewMessage } from '../view-messages';
 import { fakeOrca } from './fake-orca';
+import { HOST_ID, PLACES } from './machines';
 
 // Every action of the graph tab once, through the worker and real git.
 
@@ -29,79 +27,75 @@ const NOT_RUN: Partial<Record<ActionType, string>> = {
   showTagDetails: 'only opens a modal',
 };
 
-const hasFlow = (() => {
-  try {
-    execFileSync('git', ['flow', 'version'], { stdio: 'ignore' });
-    return true;
-  } catch { return false; }
-})();
-
-const ran = new Set<string>();
-let root: string;
-let repo: string;
-let origin: string;
-beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'ggp-orca-act-')));
-  repo = join(root, 'repo');
-  origin = join(root, 'origin.git');
-  initRepo(repo);
-  commit(repo, 'one', { 'a.txt': 'one\n' });
-  runGit(root, ['clone', '-q', '--bare', repo, origin]);
-  runGit(repo, ['remote', 'add', 'origin', origin]);
-  runGit(repo, ['fetch', '-q', 'origin']);
-  runGit(repo, ['branch', '-q', '-u', 'origin/main']);
-});
-afterEach(async () => {
-  deactivate();
-  await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
-});
-
 /** Which button to press, or `done` for the rest. */
 type Answer = (task: FrameTask) => string | null;
 
-async function start(answer: Answer = task => (task.kind === 'ask' ? null : 'done')) {
-  const orca = fakeOrca([{ id: 'w1', path: repo, hostId: 'local' }], {}, { autoRefresh: false });
-  await activate(orca.api);
-  await orca.request('p', 'gg.open', { session: 's', repo, folder: repo, language: 'en', theme: 'dark' });
-  // As the app does when it starts; what is to be shown waits for it.
-  await orca.send('p', 's', { type: 'getBranches' });
-  await vi.waitFor(() => expect(orca.messages('s').some(m => m.type === 'branchData')).toBe(true), { timeout: 20_000 });
-  const tasks: FrameTask[] = [];
-  let seq = 1;
-  /** Runs an action to its end, and gives the errors it showed. */
-  async function attempt(message: WebviewMessage): Promise<string[]> {
-    ran.add(message.type);
-    const before = orca.messages('s').length;
-    const noticesBefore = orca.eventsOf('gg.notify').length;
-    await orca.send('p', 's', message);
-    const mine = ++seq;
-    const answered = new Set<number>();
-    await vi.waitFor(async () => {
-      const fresh = orca.messages('s').slice(before) as unknown as Array<{ type: string; id: number; seq: number; task: FrameTask }>;
-      for (const { type, id, task } of fresh) {
-        if (type !== 'gg.task' || answered.has(id)) continue;
-        answered.add(id);
-        tasks.push(task);
-        await orca.request('p', 'gg.answer', { session: 's', id, answer: answer(task) });
-      }
-      expect(fresh.some(m => m.type === 'gg.done' && m.seq === mine)).toBe(true);
-    }, { timeout: 20_000, interval: 20 });
-    return [
-      ...orca.messages('s').slice(before).filter(m => m.type === 'error').map(m => String(m.payload?.message)),
-      ...orca.eventsOf('gg.notify').slice(noticesBefore).filter(n => n.level === 'error').map(n => n.message),
-    ];
+describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, machine, options }) => {
+  const { git: runGit, commit, join, write, read, exists, hasFlow } = machine;
+  const head = (path: string) => runGit(path, ['rev-parse', 'HEAD']).trim();
+  const currentBranch = (path: string) => runGit(path, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
+  const ran = new Set<string>();
+  let root: string;
+  let repo: string;
+  let origin: string;
+  beforeEach(() => {
+    root = machine.makeRoot();
+    repo = machine.join(root, 'repo');
+    origin = machine.join(root, 'origin.git');
+    machine.initRepo(repo);
+    commit(repo, 'one', { 'a.txt': 'one\n' });
+    runGit(root, ['clone', '-q', '--bare', repo, origin]);
+    runGit(repo, ['remote', 'add', 'origin', origin]);
+    runGit(repo, ['fetch', '-q', 'origin']);
+    runGit(repo, ['branch', '-q', '-u', 'origin/main']);
+  });
+  afterEach(async () => {
+    deactivate();
+    await machine.remove(root);
+  });
+
+  async function open(answer: Answer = task => (task.kind === 'ask' ? null : 'done')) {
+    const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], { sshServers: { [HOST_ID]: 'server' } }, { autoRefresh: false });
+    await start(orca.api, options);
+    await orca.request('p', 'gg.open', { session: 's', repo, folder: repo, ...(hostId !== 'local' && { host: hostId }), language: 'en', theme: 'dark' });
+    // As the app does when it starts; what is to be shown waits for it.
+    await orca.send('p', 's', { type: 'getBranches' });
+    await vi.waitFor(() => expect(orca.messages('s').some(m => m.type === 'branchData')).toBe(true), { timeout: 20_000 });
+    const tasks: FrameTask[] = [];
+    let seq = 1;
+    /** Runs an action to its end, and gives the errors it showed. */
+    async function attempt(message: WebviewMessage): Promise<string[]> {
+      ran.add(message.type);
+      const before = orca.messages('s').length;
+      const noticesBefore = orca.eventsOf('gg.notify').length;
+      await orca.send('p', 's', message);
+      const mine = ++seq;
+      const answered = new Set<number>();
+      await vi.waitFor(async () => {
+        const fresh = orca.messages('s').slice(before) as unknown as Array<{ type: string; id: number; seq: number; task: FrameTask }>;
+        for (const { type, id, task } of fresh) {
+          if (type !== 'gg.task' || answered.has(id)) continue;
+          answered.add(id);
+          tasks.push(task);
+          await orca.request('p', 'gg.answer', { session: 's', id, answer: answer(task) });
+        }
+        expect(fresh.some(m => m.type === 'gg.done' && m.seq === mine)).toBe(true);
+      }, { timeout: 20_000, interval: 20 });
+      return [
+        ...orca.messages('s').slice(before).filter(m => m.type === 'error').map(m => String(m.payload?.message)),
+        ...orca.eventsOf('gg.notify').slice(noticesBefore).filter(n => n.level === 'error').map(n => n.message),
+      ];
+    }
+    const act = async (message: WebviewMessage) => expect(await attempt(message), message.type).toEqual([]);
+    return { ...orca, act, attempt, tasks };
   }
-  const act = async (message: WebviewMessage) => expect(await attempt(message), message.type).toEqual([]);
-  return { ...orca, act, attempt, tasks };
-}
 
-const git = (...args: string[]) => runGit(repo, args).trim();
-const subjects = (ref = 'HEAD') => git('log', '--format=%s', ref).split('\n');
-const branches = () => git('branch', '--format=%(refname:short)').split('\n');
+  const git = (...args: string[]) => runGit(repo, args).trim();
+  const subjects = (ref = 'HEAD') => git('log', '--format=%s', ref).split('\n');
+  const branches = () => git('branch', '--format=%(refname:short)').split('\n');
 
-describe('every action, through the worker', () => {
   it('branches', async () => {
-    const { act } = await start();
+    const { act } = await open();
     await act({ type: 'createBranch', payload: { name: 'topic', checkout: true } });
     expect(currentBranch(repo)).toBe('topic');
     commit(repo, 'on topic', { 'b.txt': 'b\n' });
@@ -122,7 +116,7 @@ describe('every action, through the worker', () => {
     git('checkout', '-q', 'main');
     commit(repo, 'on main', { 'c.txt': 'c\n' });
     git('checkout', '-q', 'topic');
-    const { act } = await start();
+    const { act } = await open();
     await act({ type: 'rebase', payload: { onto: 'main' } });
     expect(subjects()).toEqual(['on topic', 'on main', 'one']);
     await act({ type: 'dragRebase', payload: { source: 'dragged', target: 'main' } });
@@ -138,7 +132,7 @@ describe('every action, through the worker', () => {
   it('interactive rebase', async () => {
     const base = head(repo);
     const [first, second, third] = ['first', 'second', 'third'].map(name => commit(repo, name, { [`${name}.txt`]: name }));
-    const { act, tasks } = await start(task => (task.kind === 'ask' ? task.buttons[0] : 'done'));
+    const { act, tasks } = await open(task => (task.kind === 'ask' ? task.buttons[0] : 'done'));
     await act({
       type: 'interactiveRebase', payload: {
         base, todos: [
@@ -155,26 +149,26 @@ describe('every action, through the worker', () => {
   });
 
   it('commits', async () => {
-    const { act } = await start();
+    const { act } = await open();
     git('checkout', '-q', '-b', 'other');
     const picked = commit(repo, 'picked', { 'p.txt': 'p\n' });
     git('checkout', '-q', 'main');
     await act({ type: 'cherryPick', payload: { commit: picked } });
     expect(subjects()).toEqual(['picked', 'one']);
     await act({ type: 'revert', payload: { commit: head(repo) } });
-    expect(existsSync(join(repo, 'p.txt'))).toBe(false);
+    expect(exists(join(repo, 'p.txt'))).toBe(false);
     await act({ type: 'amendCommit', payload: { message: 'amended' } });
     expect(subjects()[0]).toBe('amended');
     const target = commit(repo, 'target', { 'a.txt': 'two\n' });
-    writeFileSync(join(repo, 'a.txt'), 'three\n');
+    write(join(repo, 'a.txt'), 'three\n');
     git('add', '-A');
     await act({ type: 'commitFixup', payload: { commit: target } });
-    writeFileSync(join(repo, 'a.txt'), 'four\n');
+    write(join(repo, 'a.txt'), 'four\n');
     git('add', '-A');
     await act({ type: 'commitSquash', payload: { commit: target } });
     expect(subjects().slice(0, 2)).toEqual(['squash! target', 'fixup! target']);
     await act({ type: 'reverseCommitChanges', payload: { commit: head(repo), file: 'a.txt' } });
-    expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('three\n');
+    expect(read(join(repo, 'a.txt'))).toBe('three\n');
   });
 
   it('remotes, push, pull and fetch', async () => {
@@ -184,7 +178,7 @@ describe('every action, through the worker', () => {
     runGit(other, ['config', 'user.email', 'o@example.com']);
     commit(other, 'from other', { 'o.txt': 'o\n' });
     runGit(other, ['push', '-q', 'origin', 'main']);
-    const { act } = await start();
+    const { act } = await open();
     await act({ type: 'fetch', payload: { remote: 'origin' } });
     expect(subjects('origin/main')[0]).toBe('from other');
     await act({ type: 'pull', payload: { remote: 'origin', branch: 'main' } });
@@ -209,7 +203,7 @@ describe('every action, through the worker', () => {
   });
 
   it('tags', async () => {
-    const { act } = await start();
+    const { act } = await open();
     const onRemote = () => git('ls-remote', '--tags', '--refs', 'origin').split('\n').filter(Boolean).map(l => l.split('/').at(-1));
     await act({ type: 'createTag', payload: { name: 'v1', message: 'first' } });
     await act({ type: 'pushTag', payload: { name: 'v1', remote: 'origin' } });
@@ -223,8 +217,8 @@ describe('every action, through the worker', () => {
   });
 
   it('stashes', async () => {
-    const { act, messages } = await start();
-    const change = (text: string) => writeFileSync(join(repo, 'a.txt'), text);
+    const { act, messages } = await open();
+    const change = (text: string) => write(join(repo, 'a.txt'), text);
     const list = () => git('stash', 'list').split('\n').filter(Boolean);
     change('stashed\n');
     await act({ type: 'stashSave', payload: { message: 'wip' } });
@@ -232,10 +226,10 @@ describe('every action, through the worker', () => {
     await act({ type: 'openStashInMultiDiff', payload: { index: 0, hash: git('rev-parse', 'stash@{0}'), message: 'wip' } });
     expect(messages('s').filter(m => m.type === 'revealCommit').map(m => m.payload)).toMatchObject([{ hash: git('rev-parse', 'stash@{0}'), fullscreen: true }]);
     await act({ type: 'stashApply', payload: { index: 0 } });
-    expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('stashed\n');
+    expect(read(join(repo, 'a.txt'))).toBe('stashed\n');
     git('checkout', '-q', '--', 'a.txt');
     await act({ type: 'restoreStashFiles', payload: { index: 0, paths: ['a.txt'] } });
-    expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('stashed\n');
+    expect(read(join(repo, 'a.txt'))).toBe('stashed\n');
     git('reset', '-q', '--hard');
     await act({ type: 'stashApply', payload: { index: 0, drop: true } });
     expect(list()).toEqual([]);
@@ -248,15 +242,15 @@ describe('every action, through the worker', () => {
   });
 
   it('worktrees', async () => {
-    const { act, state, calls } = await start();
+    const { act, state, calls } = await open();
     const path = join(root, 'wt');
     await act({ type: 'worktreeAdd', payload: { path, newBranch: 'in-wt' } });
     expect(currentBranch(path)).toBe('in-wt');
-    state.workspaces.push({ id: 'w2', path, hostId: 'local' });
+    state.workspaces.push({ id: 'w2', path, hostId });
     await act({ type: 'openWorktreeInNewWindow', payload: { path } });
     expect(calls).toContainEqual(['workspace.open', { workspaceId: 'w2' }]);
     await act({ type: 'worktreeRemove', payload: { path, deleteBranch: 'in-wt' } });
-    expect([existsSync(path), branches()]).toEqual([false, ['main']]);
+    expect([exists(path), branches()]).toEqual([false, ['main']]);
   });
 
   it('conflicts', async () => {
@@ -264,7 +258,7 @@ describe('every action, through the worker', () => {
     commit(repo, 'theirs', { 'a.txt': 'theirs\n' });
     git('checkout', '-q', 'main');
     commit(repo, 'ours', { 'a.txt': 'ours\n' });
-    const { act, attempt, calls } = await start();
+    const { act, attempt, calls } = await open();
     // The conflict itself is shown in the graph, or as an error.
     await attempt({ type: 'merge', payload: { branch: 'theirs' } });
     expect(git('ls-files', '-u')).not.toBe('');
@@ -273,7 +267,7 @@ describe('every action, through the worker', () => {
     await act({ type: 'abortOperation' });
     expect(git('status', '--porcelain')).toBe('');
     await attempt({ type: 'merge', payload: { branch: 'theirs' } });
-    writeFileSync(join(repo, 'a.txt'), 'both\n');
+    write(join(repo, 'a.txt'), 'both\n');
     await act({ type: 'stageFile', payload: { file: 'a.txt' } });
     await act({ type: 'continueOperation' });
     expect(git('log', '-1', '--format=%P').split(' ')).toHaveLength(2);
@@ -282,18 +276,18 @@ describe('every action, through the worker', () => {
   it('bisect', async () => {
     const good = head(repo);
     for (let i = 0; i < 6; i++) commit(repo, `c${i}`);
-    const { act } = await start();
+    const { act } = await open();
     await act({ type: 'bisectStart', payload: { bad: 'HEAD', good } });
     await act({ type: 'bisectGood', payload: {} });
     await act({ type: 'bisectSkip' });
     await act({ type: 'bisectBad', payload: {} });
     await act({ type: 'bisectReset' });
     expect(currentBranch(repo)).toBe('main');
-    expect(existsSync(join(repo, '.git', 'BISECT_LOG'))).toBe(false);
+    expect(exists(join(repo, '.git', 'BISECT_LOG'))).toBe(false);
   });
 
   it.skipIf(!hasFlow)('Git Flow', async () => {
-    const { act } = await start();
+    const { act } = await open();
     await act({ type: 'flowInit', payload: { workflow: 'classic', branches: { production: 'main', develop: 'develop' }, prefixes: { feature: 'feature/', release: 'release/', hotfix: 'hotfix/' }, versionTagPrefix: 'v' } });
     await act({ type: 'flowAction', payload: { flowType: 'feature', action: 'start', name: 'x' } });
     expect(currentBranch(repo)).toBe('feature/x');
@@ -304,7 +298,7 @@ describe('every action, through the worker', () => {
 
   it('files, copying and the identity', async () => {
     const second = commit(repo, 'two', { 'a.txt': 'two\n' });
-    const { act, tasks, calls, ...orca } = await start();
+    const { act, tasks, calls, ...orca } = await open();
     await act({ type: 'openFile', payload: { file: 'a.txt' } });
     expect(calls).toContainEqual(['editor.open', { workspaceId: 'w1', path: 'a.txt' }]);
     await act({ type: 'openDiff', payload: { file: 'a.txt', commitHash: second } });
