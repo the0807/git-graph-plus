@@ -86,6 +86,8 @@ describe.skipIf(!sh)('SSH repository host', () => {
     await host.makeDir(join(path, 'b'));
     await host.writeFile(join(path, 'b', 'f'), 'a "b" $(c)\n한글');
     expect(readFileSync(join(path, 'b', 'f'), 'utf8')).toBe('a "b" $(c)\n한글');
+    await host.appendFile(join(path, 'b', 'f'), 'more\n');
+    expect(readFileSync(join(path, 'b', 'f'), 'utf8')).toBe('a "b" $(c)\n한글more\n');
     await host.removeFile(join(path, 'b', 'f'));
     expect(await host.exists(join(path, 'b', 'f'))).toBe(false);
     await expect(host.removeFile(join(path, 'b', 'f'))).rejects.toThrow();

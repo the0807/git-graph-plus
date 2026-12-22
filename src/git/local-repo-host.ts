@@ -1,5 +1,5 @@
 import type { Stats } from 'fs';
-import { access, lstat, mkdir, readdir, readFile, readlink, realpath, stat, unlink, writeFile } from 'fs/promises';
+import { access, appendFile, lstat, mkdir, readdir, readFile, readlink, realpath, stat, unlink, writeFile } from 'fs/promises';
 import { homedir } from 'os';
 import * as path from 'path';
 import { createLimiter } from '../utils/map-limit';
@@ -42,6 +42,7 @@ export const localRepoHost: RepoHost = {
   readFile: p => readFile(p),
   readLink: p => readlink(p),
   writeFile: (p, text) => writeFile(p, text, 'utf8'),
+  appendFile: (p, text) => appendFile(p, text),
   removeFile: p => unlink(p),
   makeDir: async p => { await mkdir(p, { recursive: true }); },
   gitFolders,

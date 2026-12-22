@@ -41,6 +41,7 @@ function virtualHost(realRoot: string): RepoHost {
     readFile: p => localRepoHost.readFile(real(p)),
     readLink: p => localRepoHost.readLink(real(p)),
     writeFile: (p, text) => localRepoHost.writeFile(real(p), text),
+    appendFile: (p, text) => localRepoHost.appendFile(real(p), text),
     removeFile: p => localRepoHost.removeFile(real(p)),
     realPath: async p => virtual(await localRepoHost.realPath(real(p))),
     makeDir: p => localRepoHost.makeDir(real(p)),

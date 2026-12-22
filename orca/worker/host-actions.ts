@@ -1,24 +1,23 @@
-import { access, realpath } from 'fs/promises';
-import { relative, sep } from 'path';
 import * as vscode from 'vscode';
+import { currentRepoHost } from '../../src/git/current-host';
 import type { HostActions } from '../../src/host/host-actions';
 import { MainPanel } from '../../src/panels/MainPanel';
 import { t } from '../../src/utils/l10n';
 import { pathBelow, samePath } from '../../src/utils/path';
-import { isLocal } from './graph-tabs';
-import type { OrcaWorkerApi, OrcaWorkspace } from './orca-api';
+import type { OrcaWorkerApi } from './orca-api';
+import { LOCAL } from './place';
 import { revealFile } from './reveal-file';
 import { text, type StringKey } from './strings';
 import { currentScope } from './vscode/scope';
+import type { Workspaces } from './workspaces';
 
 /** What Orca's save dialog takes. */
 const MAX_SAVE_BYTES = 64 * 1024 * 1024;
 
 const say = (key: StringKey, ...args: string[]) => text(key, vscode.env.language, ...args);
 
-const exists = (path: string) => access(path).then(() => true, () => false);
 /** Also for a path that is gone. */
-const canonical = (path: string) => realpath(path).catch(() => path);
+const canonical = (path: string) => currentRepoHost().realPath(path).catch(() => path);
 
 /** Says what could not be opened, with a button that copies its path. */
 async function offerPath(message: string, path: string): Promise<void> {
@@ -27,27 +26,29 @@ async function offerPath(message: string, path: string): Promise<void> {
   }
 }
 
-export function orcaHostActions(orca: OrcaWorkerApi): HostActions {
-  const localWorkspaces = async () => (await orca.host.call('workspace.list')).workspaces.filter(isLocal);
+export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: Workspaces): HostActions {
+  /** Those on the machine the running code is about, with their folders. */
+  const workspacesHere = async () => (await workspaces.on(currentRepoHost().id)).flatMap(({ id, place }) => (place ? [{ id, folder: place.folder }] : []));
 
   /** The innermost workspace that holds a file, and the file's path in it. */
-  async function placeOf(fullPath: string): Promise<{ workspace: OrcaWorkspace; path: string } | null> {
+  async function placeOf(fullPath: string): Promise<{ workspaceId: string; path: string } | null> {
+    const { path } = currentRepoHost();
     const file = await canonical(fullPath);
-    const roots = await Promise.all((await localWorkspaces()).map(async workspace => ({ workspace, root: await canonical(workspace.path) })));
+    const roots = await Promise.all((await workspacesHere()).map(async ({ id, folder }) => ({ workspaceId: id, root: await canonical(folder) })));
     const [innermost] = roots.filter(({ root }) => pathBelow(file, root)).sort((a, b) => b.root.length - a.root.length);
-    return innermost ? { workspace: innermost.workspace, path: relative(innermost.root, file).split(sep).join('/') } : null;
+    return innermost ? { workspaceId: innermost.workspaceId, path: path.relative(innermost.root, file).split(path.sep).join('/') } : null;
   }
 
   async function openInEditor(fullPath: string): Promise<void> {
     const place = await placeOf(fullPath);
-    if (place) await orca.host.call('editor.open', { workspaceId: place.workspace.id, path: place.path });
+    if (place) await orca.host.call('editor.open', place);
     else await offerPath(say('fileOutsideWorkspace', fullPath), fullPath);
   }
 
   return {
     openFile: async (host, file, ref) => {
       const fullPath = host.resolveRepoRelativePath(file, 'openFile');
-      if (await exists(fullPath)) await openInEditor(fullPath);
+      if (await currentRepoHost().exists(fullPath)) await openInEditor(fullPath);
       // Orca's editor has no view of a file's older content; the diff has it.
       else if (ref) host.post({ type: 'showFileDiff', payload: { file } });
       else void vscode.window.showWarningMessage(t('fileNotFoundToOpen', file));
@@ -63,12 +64,15 @@ export function orcaHostActions(orca: OrcaWorkerApi): HostActions {
     openConflictFile: openInEditor,
 
     openWorktree: async path => {
-      const workspace = (await localWorkspaces()).find(w => samePath(w.path, path));
+      const workspace = (await workspacesHere()).find(({ folder }) => samePath(folder, path));
       if (workspace) await orca.host.call('workspace.open', { workspaceId: workspace.id });
       else await offerPath(say('worktreeNotOpen', path), path);
     },
 
-    revealInFileManager: revealFile,
+    revealInFileManager: async path => {
+      if (currentRepoHost().id === LOCAL) await revealFile(path);
+      else await offerPath(say('revealOnServer', path), path);
+    },
 
     saveFile: async ({ name, content, encoding }) => {
       const bytes = Buffer.from(content, encoding);

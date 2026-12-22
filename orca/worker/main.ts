@@ -3,28 +3,34 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { MainPanel } from '../../src/panels/MainPanel';
 import { isGitAvailable } from '../../src/git/git-binary';
-import { setRepoHostSource } from '../../src/git/current-host';
-import { localRepoHost } from '../../src/git/local-repo-host';
+import { currentRepoHost, setRepoHostSource } from '../../src/git/current-host';
 import { setHostActions } from '../../src/host/host-actions';
+import type { RepoHost } from '../../src/git/repo-host';
 import { runInBackground } from '../../src/utils/background';
+import { errorMessageOf } from '../../src/utils/error-message';
 import { initL10n } from '../../src/utils/l10n';
 import { setLogSink } from '../../src/utils/log';
 import { samePath } from '../../src/utils/path';
 import { userCacheDir } from './cache-dir';
 import { PostQueue, WorkerChannel } from './channel';
-import { GraphTabs, isLocal } from './graph-tabs';
-import type { OrcaWorkerApi, OrcaWorkspace, PanelRequestContext } from './orca-api';
-import type { Events, Requests } from './protocol';
+import { GraphTabs, placeOfScope } from './graph-tabs';
+import { findOrcaCli, OrcaCliError, orcaCli, type OrcaCli } from './orca-cli';
+import type { OrcaWorkerApi, PanelRequestContext } from './orca-api';
+import { isLocal, LOCAL, samePlace, type Place } from './place';
+import type { Events, OpenRequest, Requests, ServerState } from './protocol';
+import { onPlaceOf, serverProblem, ServerUnavailableError } from './server-problem';
 import { GraphSession } from './session';
 import { Sessions, type TabSession } from './sessions';
 import { connectSettings, JSON_SETTINGS, type JsonSetting, type SettingProblem } from './settings';
 import { SidebarLayouts } from './sidebar-layouts';
 import { SidebarSession } from './sidebar-session';
+import { FolderNotOnServerError, Servers, type ServerOptions } from './ssh/servers';
 import { orcaHostActions } from './host-actions';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
 import { ColorThemeKind, connectHost, EventEmitter, setLanguage, Uri, type CompatHost } from './vscode';
-import { currentScope, runInScope, type PanelScope } from './vscode/scope';
+import { currentHost, currentScope, runInScope, type PanelScope } from './vscode/scope';
+import { Workspaces } from './workspaces';
 import { findRepo, mayOpen } from './workspace-repo';
 
 /** The plugin folder: the bundle is at its root. */
@@ -38,8 +44,6 @@ const THEME_KIND = { light: ColorThemeKind.Light, dark: ColorThemeKind.Dark };
 /** Orca passes `code` on to the tab, which then reconnects. */
 const sessionOver = () => Object.assign(new Error('The session is over'), { code: 'conflict' });
 
-const remoteProblem = ({ hostId }: OrcaWorkspace): StringKey => (hostId?.startsWith('ssh:') ? 'sshNotSupportedYet' : 'notSupportedYet');
-
 let endSessions = () => {};
 
 /** Orca calls it before it stops the worker. */
@@ -48,11 +52,20 @@ export function deactivate(): void {
 }
 
 /** Orca starts the worker for the plugin's first command or graph tab. */
-export default async function activate(orca: OrcaWorkerApi): Promise<void> {
+export default function activate(orca: OrcaWorkerApi): Promise<void> {
+  return start(orca, { cli: orcaCli(findOrcaCli(process.env, process.platform)) });
+}
+
+/** What the tests replace. */
+interface StartOptions extends Omit<ServerOptions, 'nameOf'> { cli: OrcaCli }
+
+export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOptions): Promise<void> {
   setLogSink(message => orca.log(message));
-  const [memento, language, layouts] = await Promise.all([
-    loadMemento(orca.storage), orca.storage.get(LANGUAGE_KEY), SidebarLayouts.load(orca.storage),
+  const nameOf = async (hostId: string) => (await cli.sshHosts()).find(({ id }) => `ssh:${id}` === hostId)?.name ?? null;
+  const [memento, language, layouts, servers] = await Promise.all([
+    loadMemento(orca.storage), orca.storage.get(LANGUAGE_KEY), SidebarLayouts.load(orca.storage), Servers.load(orca.storage, { nameOf, ...connecting }),
   ]);
+  const workspaces = new Workspaces(orca, cli);
 
   const post = <K extends keyof Events>(event: K, payload: Events[K], panel: string) => orca.panels.post(event, payload, { panel });
   const handle = <K extends keyof Requests>(
@@ -60,7 +73,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   ) => orca.panels.handle(name, (input, context) => handler(input as Requests[K]['input'], context));
 
   const sessions = new Sessions();
-  endSessions = () => sessions.dispose();
+  endSessions = () => {
+    sessions.dispose();
+    servers.dispose();
+  };
   const queue = new PostQueue(chunks => {
     const session = sessions.get(chunks[0].session);
     if (!session) return;
@@ -80,8 +96,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     log: message => orca.log(message),
   };
   connectHost(host);
-  setRepoHostSource(() => currentScope()?.host ?? localRepoHost);
-  setHostActions(orcaHostActions(orca));
+  setRepoHostSource(currentHost);
+  setHostActions(orcaHostActions(orca, workspaces));
   initL10n(ROOT);
   MainPanel.setGlobalState(memento);
   MainPanel.setAvatarCacheDir(join(userCacheDir(process.platform, process.env, homedir()), 'avatars'));
@@ -95,7 +111,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   });
 
   const fail = (key: StringKey) => new Error(text(key, host.language));
-  const tabs = new GraphTabs(orca, sessions, fail);
+  /** Whatever finds a workspace can fail to ask Orca's CLI. */
+  const located = <T>(search: Promise<T>): Promise<T> => search.catch((err: unknown) => {
+    throw err instanceof OrcaCliError ? new Error(`${text('workspaceNotFound', host.language)} ${err.message}`) : err;
+  });
+  const onPlace = onPlaceOf(servers, () => host.language);
+  const tabs = new GraphTabs({ orca, sessions, workspaces, onPlace, fail });
   MainPanel.setPanelHost(tabs);
 
   const useLanguage = (next: string) => {
@@ -111,21 +132,26 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     useLanguage(request.language);
     // The path comes from a file anyone could have committed: open only what
     // the user has open in Orca.
-    const { workspaces } = await orca.host.call('workspace.list');
-    if (!workspaces.some(w => isLocal(w) && samePath(w.path, request.folder))) throw fail('unknownRepository');
+    const place: Place = { host: request.host ?? LOCAL, folder: request.folder };
+    if (!await located(workspaces.at(place))) throw fail('unknownRepository');
+    return onPlace(place, () => openGraph(request, panel.id, place));
+  });
+
+  /** Runs on the host of `place`. */
+  const openGraph = async (request: OpenRequest, tab: string, place: Place): Promise<null> => {
     if (!await mayOpen(request.folder, request.repo)) throw fail('unknownRepository');
-    if (!await isGitAvailable()) throw fail('gitNotFound');
+    if (isLocal(place) && !await isGitAvailable()) throw fail('gitNotFound');
     const { resume } = request;
-    const wanted = tabs.takeWanted(request.folder);
+    const wanted = tabs.takeWanted(place);
     // The dropdown leads to what is in the folder and in the repository.
     const leadsTo = async (path: string) => await mayOpen(request.folder, path) || mayOpen(request.repo, path);
     const other = wanted ?? resume?.repo;
     const repo = other && await leadsTo(other) ? other : request.repo;
 
-    sessions.ofTab(panel.id)?.dispose();
+    sessions.ofTab(tab)?.dispose();
     const { session: id } = request;
-    const session = new GraphSession(id, panel.id, new WorkerChannel(id, queue), () => {
-      runInBackground(tabs.openFolder(request.folder), 'showing the graph tab');
+    const session = new GraphSession(id, tab, new WorkerChannel(id, queue), () => {
+      runInBackground(tabs.openFolder(place), 'showing the graph tab');
     }, () => {
       queue.drop(id);
       sessions.remove(id);
@@ -133,10 +159,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     sessions.add(session);
     const scope: PanelScope = {
       folder: request.folder,
-      host: localRepoHost,
+      host: currentRepoHost(),
       themeKind: THEME_KIND[request.theme],
       themeChanged: new EventEmitter(),
-      notify: notifyTo(id, panel.id),
+      notify: notifyTo(id, tab),
       runTask: task => session.tasks.run(task),
     };
     session.scope = scope;
@@ -157,29 +183,49 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       for (const [key, problem] of settings.invalid) notifyInvalid(key, problem, session);
     }
     return null;
-  });
+  };
 
   const sidebars = () => sessions.all().filter(session => session instanceof SidebarSession);
   MainPanel.onSidebarRefresh = (data, repo) => {
-    for (const sidebar of sidebars()) if (sidebar.repo && samePath(sidebar.repo, repo)) sidebar.showPanelData(data);
+    for (const sidebar of sidebars()) if (sidebar.repo && sidebar.scope?.host.id === currentRepoHost().id && samePath(sidebar.repo, repo)) sidebar.showPanelData(data);
   };
   // Called in the graph tab that changed its repository.
   MainPanel.onRepoChange = repo => {
-    const folder = currentScope()?.folder;
-    for (const sidebar of sidebars()) if (folder && samePath(sidebar.folder, folder)) sidebar.showRepo(repo);
+    const scope = currentScope();
+    for (const sidebar of sidebars()) if (scope && sidebar.place && samePlace(sidebar.place, placeOfScope(scope))) sidebar.showRepo(repo);
   };
 
+  type SidebarContent = { place: Place | null; repoHost: RepoHost | null; server?: ServerState } & ({ repo: string } | { repo: null; message?: string });
+
   /** What the sidebar shows for the workspace in view, or why it can't. */
-  const sidebarRepo = async (workspaceId: string | null): Promise<{ folder: string; repo: string } | StringKey> => {
-    const { workspaces } = await orca.host.call('workspace.list');
-    const workspace = workspaces.find(w => w.id === workspaceId);
-    if (!workspace) return 'noWorkspace';
-    if (!isLocal(workspace)) return remoteProblem(workspace);
-    if (!await isGitAvailable()) return 'gitNotFound';
-    const { path: folder } = workspace;
-    const shown = sessions.all().find(({ graph, scope }) => graph && scope && samePath(scope.folder, folder))?.graph?.repoPath;
-    const repo = shown ?? await findRepo(folder);
-    return repo ? { folder, repo } : 'notARepository';
+  const sidebarContent = async (workspaceId: string | null): Promise<SidebarContent> => {
+    const nothing = (key: StringKey) => ({ place: null, repoHost: null, repo: null, message: text(key, host.language) });
+    let place: Place;
+    try {
+      const workspace = workspaceId === null ? null : await located(workspaces.byId(workspaceId));
+      if (!workspace) return nothing('noWorkspace');
+      if (!workspace.place) return nothing('notSupportedYet');
+      ({ place } = workspace);
+    } catch (err) {
+      return { place: null, repoHost: null, repo: null, message: errorMessageOf(err) };
+    }
+    const { folder } = place;
+    if (isLocal(place) && !await isGitAvailable()) return nothing('gitNotFound');
+    const chosen = servers.chosenFor(place.host);
+    try {
+      return await onPlace(place, async () => {
+        const repoHost = currentRepoHost();
+        const shown = sessions.all().find(({ graph, scope }) => graph && scope && samePlace(placeOfScope(scope), place))?.graph?.repoPath;
+        const repo = shown ?? await findRepo(folder);
+        if (repo) return { place, repoHost, repo, server: isLocal(place) ? undefined : { aliases: [], suggested: null, chosen } };
+        // It may be another server than the one Orca means.
+        if (!isLocal(place) && !await repoHost.stat(folder)) throw new FolderNotOnServerError(folder);
+        return { place, repoHost, repo, message: text('notARepository', host.language) };
+      });
+    } catch (err) {
+      if (!(err instanceof ServerUnavailableError)) throw err;
+      return { place, repoHost: null, repo: null, server: { ...await servers.choices(place.host), problem: err.problem } };
+    }
   };
 
   /** By panel: the session being opened last. */
@@ -187,13 +233,13 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('gg.sidebar.open', async ({ session: id, workspaceId, language: next }, { panel }) => {
     useLanguage(next);
     opening.set(panel.id, id);
-    const found = await sidebarRepo(workspaceId);
+    const content = await sidebarContent(workspaceId);
     // The person has moved on to another workspace meanwhile.
     if (opening.get(panel.id) !== id) throw sessionOver();
     opening.delete(panel.id);
     sessions.ofTab(panel.id)?.dispose();
     const session = new SidebarSession(id, panel.id, new WorkerChannel(id, queue), {
-      root: ROOT, layouts, folder: typeof found === 'string' ? '' : found.folder, host: localRepoHost,
+      root: ROOT, layouts, place: content.place, host: content.repoHost, server: content.server,
       notify: notifyTo(id, panel.id),
       readByGraph: repo => tabs.showing(repo).length > 0,
       itemGone: () => text('sidebarItemGone', host.language),
@@ -204,8 +250,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       sessions.remove(id);
     });
     sessions.add(session);
-    if (typeof found === 'string') session.showNoRepo(text(found, host.language));
-    else session.showRepo(found.repo);
+    if (content.repo !== null) session.showRepo(content.repo);
+    else if (content.server) session.showNoRepo({ server: content.server });
+    else session.showNoRepo({ message: content.message ?? '' });
     return null;
   });
 
@@ -215,6 +262,19 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (!(session instanceof SidebarSession)) throw sessionOver();
     return session;
   };
+  handle('gg.sidebar.server', async ({ session, alias }) => {
+    const { place } = sidebarOf(session);
+    if (!place || isLocal(place)) throw sessionOver();
+    try {
+      if (alias === null) await servers.forget(place.host);
+      else await servers.choose(place.host, alias, place.folder);
+    } catch (err) {
+      return serverProblem(err, alias ?? '', host.language);
+    }
+    // They use the connection that was closed. Each opens again by itself.
+    for (const open of sessions.all()) if (open.graph && open.scope?.host.id === place.host) open.dispose();
+    return null;
+  });
   handle('gg.sidebar.toggle', async ({ session, view, id, open }) => {
     await sidebarOf(session).toggle(view, id, open);
     return null;
@@ -256,12 +316,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   });
 
   orca.commands.register('open', async () => {
-    const [context, { workspaces }] = await Promise.all([
-      orca.host.call('workspace.readContext'), orca.host.call('workspace.list'),
-    ]);
-    const workspace = workspaces.find(w => w.id === context?.workspaceId);
+    const context = await orca.host.call('workspace.readContext');
+    const workspace = context?.workspaceId ? await located(workspaces.byId(context.workspaceId)) : null;
     if (!workspace) throw fail('noWorkspace');
-    if (!isLocal(workspace)) throw fail(remoteProblem(workspace));
-    await tabs.openWorkspace(workspace);
+    if (!workspace.place) throw fail('notSupportedYet');
+    await tabs.openWorkspace(workspace.id, workspace.place);
   });
 }

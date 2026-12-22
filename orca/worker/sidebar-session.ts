@@ -4,18 +4,19 @@ import type { BranchData } from '../../src/git/types';
 import type { RepoHost } from '../../src/git/repo-host';
 import type { WorkerChannel } from './channel';
 import { FrameTasks } from './frame-tasks';
-import type { SidebarView } from './protocol';
+import type { ServerState, SidebarView } from './protocol';
+import type { Place } from './place';
 import { ListNotReadError, RepoSidebar, type RepoSidebarOptions } from './repo-sidebar';
 import type { TabSession } from './sessions';
 import { ColorThemeKind, EventEmitter } from './vscode';
-import { runInScope, type PanelScope } from './vscode/scope';
+import { runInScope, runOnHost, type PanelScope } from './vscode/scope';
 import type { TreeItem } from './vscode/tree';
 
-export interface SidebarSessionOptions extends Pick<RepoSidebarOptions, 'root' | 'layouts'> {
-  /** The workspace folder in view. */
-  folder: string;
-  /** The machine it is on. */
-  host: RepoHost;
+export interface SidebarSessionOptions extends Pick<RepoSidebarOptions, 'root' | 'layouts' | 'server'> {
+  /** The workspace folder in view; null when there is none to show. */
+  place: Place | null;
+  /** The machine it is on, once connected to. */
+  host: RepoHost | null;
   notify: PanelScope['notify'];
   readByGraph(repo: string): boolean;
   itemGone(): string;
@@ -29,7 +30,7 @@ export class SidebarSession implements TabSession {
   posted = 0;
   readonly graph = null;
   readonly tasks: FrameTasks;
-  readonly folder: string;
+  readonly place: Place | null;
   private shown: { views: RepoSidebar; scope: PanelScope } | null = null;
   private disposed = false;
 
@@ -37,7 +38,7 @@ export class SidebarSession implements TabSession {
     readonly id: string, readonly tab: string, private readonly channel: WorkerChannel,
     private readonly options: SidebarSessionOptions, private readonly onDispose: () => void,
   ) {
-    this.folder = options.folder;
+    this.place = options.place;
     this.tasks = new FrameTasks(message => channel.send(message));
   }
 
@@ -46,16 +47,16 @@ export class SidebarSession implements TabSession {
   get scope(): PanelScope | null { return this.shown?.scope ?? null; }
 
   showRepo(repo: string): void {
-    if (this.disposed) return;
+    const { root, layouts, server, place, host, notify, readByGraph } = this.options;
+    if (this.disposed || !place || !host) return;
     this.shown?.views.dispose();
-    const { root, layouts, folder, host, notify, readByGraph } = this.options;
-    const views = new RepoSidebar({
-      root, repo, layouts,
+    const views = runOnHost(host, () => new RepoSidebar({
+      root, repo, layouts, server,
       send: message => { if (this.shown?.views === views) this.channel.send(message); },
       readByGraph: () => readByGraph(repo),
-    });
+    }));
     const scope: PanelScope = {
-      folder, host, notify, trees: views,
+      folder: place.folder, host, notify, trees: views,
       // The sidebar's code doesn't ask for the theme.
       themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(),
       runTask: task => this.tasks.run(task),
@@ -64,8 +65,8 @@ export class SidebarSession implements TabSession {
     runInScope(scope, () => views.start());
   }
 
-  showNoRepo(message: string): void {
-    this.channel.send({ type: 'sidebar.state', repo: null, message, hasUpstream: true, collapsed: [] });
+  showNoRepo(why: { message: string } | { server: ServerState }): void {
+    this.channel.send({ type: 'sidebar.state', repo: null, ...why, hasUpstream: true, collapsed: [] });
   }
 
   /** What a graph tab of the same repository has just read. */

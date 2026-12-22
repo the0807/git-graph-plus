@@ -7,7 +7,7 @@ import type { BranchData } from '../../src/git/types';
 import { CachedTreeProvider } from '../../src/views/cached-tree-provider';
 import { Sidebar } from '../../src/views/sidebar';
 import { registerSidebarCommands } from '../../src/views/sidebar-commands';
-import type { SidebarMessage, SidebarView } from './protocol';
+import type { ServerState, SidebarMessage, SidebarView } from './protocol';
 import type { SidebarLayouts } from './sidebar-layouts';
 import { RowTree } from './sidebar-rows';
 import { Uri, workspace, type Disposable } from './vscode';
@@ -23,6 +23,8 @@ export class ListNotReadError extends Error {}
 export interface RepoSidebarOptions {
   root: string;
   repo: string;
+  /** The server it is on. */
+  server?: ServerState;
   layouts: SidebarLayouts;
   send(message: SidebarMessage): void;
   /** Whether a graph tab will hand over the refs it reads after a change. */
@@ -120,6 +122,6 @@ export class RepoSidebar implements TreeHost {
   }
 
   private sendState(): void {
-    this.options.send({ type: 'sidebar.state', repo: this.repo, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed] });
+    this.options.send({ type: 'sidebar.state', repo: this.repo, server: this.options.server, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed] });
   }
 }

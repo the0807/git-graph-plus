@@ -1,5 +1,4 @@
-import { access } from 'fs/promises';
-import { join } from 'path';
+import { currentRepoHost } from '../../src/git/current-host';
 import { RepoDiscoveryService } from '../../src/services/repo-discovery';
 import { canonicalFsPath } from '../../src/utils/fs-path';
 import { samePath } from '../../src/utils/path';
@@ -9,7 +8,8 @@ import { samePath } from '../../src/utils/path';
 export async function findRepo(folder: string): Promise<string | null> {
   // Without asking git: when it can't read the repository, the graph tab
   // shows why, where "not a repository" would mislead.
-  if (await access(join(folder, '.git')).then(() => true, () => false)) return folder;
+  const host = currentRepoHost();
+  if (await host.exists(host.path.join(folder, '.git'))) return folder;
   // Nothing tells the cache about repositories made, renamed or deleted since.
   RepoDiscoveryService.clearCache();
   const [first] = await RepoDiscoveryService.discoverRepos([folder]);

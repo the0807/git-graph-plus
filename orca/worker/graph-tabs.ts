@@ -1,70 +1,90 @@
+import { currentRepoHost } from '../../src/git/current-host';
 import type { MainPanel, PanelHost } from '../../src/panels/MainPanel';
 import { REQUEST_MS } from '../../src/panels/panel-requests';
 import { samePath } from '../../src/utils/path';
-import type { OrcaWorkerApi, OrcaWorkspace } from './orca-api';
+import type { OrcaWorkerApi } from './orca-api';
+import { samePlace, type Place } from './place';
+import type { OnPlace } from './server-problem';
 import type { Sessions } from './sessions';
 import type { StringKey } from './strings';
 import { ensureViewFile, LinkedViewFileError } from './view-file';
-import { currentScope } from './vscode/scope';
+import { currentScope, type PanelScope } from './vscode/scope';
+import type { Workspaces } from './workspaces';
 import { findRepo } from './workspace-repo';
 
-export const isLocal = (workspace: OrcaWorkspace) => workspace.hostId === null || workspace.hostId === 'local';
+export const placeOfScope = ({ host, folder }: Pick<PanelScope, 'host' | 'folder'>): Place => ({ host: host.id, folder });
+
+export interface GraphTabsOptions {
+  orca: Pick<OrcaWorkerApi, 'host'>;
+  sessions: Sessions;
+  workspaces: Workspaces;
+  onPlace: OnPlace;
+  fail(key: StringKey): Error;
+}
 
 /** Opens graph tabs, and finds the one that serves a repository. */
 export class GraphTabs implements PanelHost {
-  /** By folder: the repository a tab being opened is to show, when it isn't
-   *  the one its view file names (the sidebar followed a tab to a submodule). */
-  private readonly wanted = new Map<string, { repo: string; expires: number }>();
+  /** The repositories tabs being opened are to show, when it isn't the one
+   *  the view file names (the sidebar followed a tab to a submodule). */
+  private wanted: { place: Place; repo: string; expires: number }[] = [];
 
-  constructor(
-    private readonly orca: OrcaWorkerApi,
-    private readonly sessions: Sessions,
-    private readonly fail: (key: StringKey) => Error,
-  ) {}
+  constructor(private readonly options: GraphTabsOptions) {}
 
   find(repoPath: string): MainPanel | undefined {
-    const folder = currentScope()?.folder;
-    const isOfFolder = (session: { scope: { folder: string } | null }) => folder !== undefined && samePath(session.scope?.folder ?? '', folder);
-    const open = this.sessions.all().filter(s => s.graph).reverse();
+    const scope = currentScope();
+    const place = scope && placeOfScope(scope);
+    const isOfFolder = (session: { scope: PanelScope | null }) => place !== undefined && session.scope !== null && samePlace(placeOfScope(session.scope), place);
+    const open = this.openHere().reverse();
     const showing = open.filter(s => samePath(s.graph!.repoPath, repoPath));
     return (showing.find(isOfFolder) ?? showing[0] ?? open.find(isOfFolder))?.graph ?? undefined;
   }
 
   showing(repoPath: string): MainPanel[] {
-    return this.sessions.all().flatMap(({ graph }) => (graph && samePath(graph.repoPath, repoPath) ? [graph] : []));
+    return this.openHere().flatMap(({ graph }) => (graph && samePath(graph.repoPath, repoPath) ? [graph] : []));
   }
 
   open(_extensionUri: unknown, repoPath: string): void {
     const scope = currentScope();
     if (!scope) return;
-    this.wanted.set(scope.folder, { repo: repoPath, expires: Date.now() + REQUEST_MS });
-    this.openFolder(scope.folder).catch((err: unknown) => {
-      this.wanted.delete(scope.folder);
+    const place = placeOfScope(scope);
+    this.takeWanted(place);
+    this.wanted.push({ place, repo: repoPath, expires: Date.now() + REQUEST_MS });
+    this.openFolder(place).catch((err: unknown) => {
+      this.takeWanted(place);
       scope.notify('error', err instanceof Error ? err.message : String(err));
     });
   }
 
-  /** The repository the tab opening for `folder` was asked to show, once. */
-  takeWanted(folder: string): string | null {
-    const wanted = this.wanted.get(folder);
-    this.wanted.delete(folder);
+  /** The repository the tab opening for `place` was asked to show, once. */
+  takeWanted(place: Place): string | null {
+    const wanted = this.wanted.find(w => samePlace(w.place, place));
+    this.wanted = this.wanted.filter(w => w !== wanted);
     return wanted && wanted.expires >= Date.now() ? wanted.repo : null;
   }
 
   /** Open the tab of a folder open in Orca, or bring it to the front. */
-  async openFolder(folder: string): Promise<void> {
-    const { workspaces } = await this.orca.host.call('workspace.list');
-    const workspace = workspaces.find(w => isLocal(w) && samePath(w.path, folder));
-    if (!workspace) throw this.fail('noWorkspace');
-    await this.openWorkspace(workspace);
+  async openFolder(place: Place): Promise<void> {
+    const workspace = await this.options.workspaces.at(place);
+    if (!workspace) throw this.options.fail('noWorkspace');
+    await this.openWorkspace(workspace.id, place);
   }
 
-  async openWorkspace(workspace: OrcaWorkspace): Promise<void> {
-    const repo = await findRepo(workspace.path);
-    if (!repo) throw this.fail('notARepository');
-    const path = await ensureViewFile(workspace.path, repo).catch((err: unknown) => {
-      throw err instanceof LinkedViewFileError ? this.fail('viewFileIsLink') : err;
+  async openWorkspace(workspaceId: string, place: Place): Promise<void> {
+    const { orca, onPlace, fail } = this.options;
+    const { folder } = place;
+    const path = await onPlace(place, async () => {
+      const repo = await findRepo(folder);
+      if (!repo) throw fail('notARepository');
+      return ensureViewFile(folder, repo).catch((err: unknown) => {
+        throw err instanceof LinkedViewFileError ? fail('viewFileIsLink') : err;
+      });
     });
-    await this.orca.host.call('editor.open', { workspaceId: workspace.id, path });
+    await orca.host.call('editor.open', { workspaceId, path });
+  }
+
+  /** The graph tabs with repositories on the machine the code runs for. */
+  private openHere() {
+    const { id } = currentRepoHost();
+    return this.options.sessions.all().filter(({ graph, scope }) => graph && scope?.host.id === id);
   }
 }

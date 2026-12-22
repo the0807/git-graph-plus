@@ -25,13 +25,15 @@ export type View = {
   repo: string;
   /** The folder open in Orca: `repo`, a folder in it, or one around it. */
   folder: string;
+  /** Orca's id of the server they are on (`ssh:<id>`); none for this computer. */
+  host?: string;
 };
 
 /** Throws when the text is not a view file's. */
 export function parseViewFile(text: string): View {
-  const { repo, folder = repo } = JSON.parse(text) as Partial<Record<keyof View, unknown>>;
-  if (typeof repo !== 'string' || typeof folder !== 'string') throw new Error('Not a Git Graph+ view file');
-  return { repo, folder };
+  const { repo, folder = repo, host } = JSON.parse(text) as Partial<Record<keyof View, unknown>>;
+  if (typeof repo !== 'string' || typeof folder !== 'string' || (host !== undefined && typeof host !== 'string')) throw new Error('Not a Git Graph+ view file');
+  return { repo, folder, ...(host !== undefined && { host }) };
 }
 
 export type OpenRequest = View & {

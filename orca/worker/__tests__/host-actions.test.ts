@@ -9,6 +9,8 @@ import { orcaHostActions } from '../host-actions';
 import { text } from '../strings';
 import { ColorThemeKind, connectHost, EventEmitter } from '../vscode';
 import { runInScope, type PanelScope } from '../vscode/scope';
+import { orcaCli } from '../orca-cli';
+import { Workspaces } from '../workspaces';
 import { fakeOrca } from './fake-orca';
 
 let root: string;
@@ -32,7 +34,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const editorHost = { resolveRepoRelativePath: (file: string) => join(root, 'repo', file), post } as unknown as EditorHost;
 const inTab = <T>(run: (actions: ReturnType<typeof orcaHostActions>) => T) =>
-  runInScope({ folder: join(root, 'repo'), host: localRepoHost, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api)));
+  runInScope({ folder: join(root, 'repo'), host: localRepoHost, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api, new Workspaces(orca.api, orcaCli(null)))));
 const opened = () => orca.calls.filter(([method]) => method !== 'workspace.list');
 
 describe('orcaHostActions', () => {

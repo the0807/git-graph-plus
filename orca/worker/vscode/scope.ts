@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import { localRepoHost } from '../../../src/git/local-repo-host';
 import type { RepoHost } from '../../../src/git/repo-host';
 import type { FrameTask } from '../protocol';
 import type { EventEmitter } from './events';
@@ -22,8 +23,16 @@ export interface PanelScope {
 
 const scopes = new AsyncLocalStorage<PanelScope>();
 
+const hosts = new AsyncLocalStorage<RepoHost>();
+
+/** Run `fn`, and everything it starts, about folders on `host`. */
+export const runOnHost = <T>(host: RepoHost, fn: () => T): T => hosts.run(host, fn);
+
+/** The machine the running code is about: this one, unless told. */
+export const currentHost = (): RepoHost => hosts.getStore() ?? localRepoHost;
+
 /** Run `fn`, and everything it starts, as the code of one tab. */
-export const runInScope = <T>(scope: PanelScope, fn: () => T): T => scopes.run(scope, fn);
+export const runInScope = <T>(scope: PanelScope, fn: () => T): T => scopes.run(scope, () => runOnHost(scope.host, fn));
 
 /** The tab whose code is running; undefined outside one (a command). */
 export const currentScope = (): PanelScope | undefined => scopes.getStore();

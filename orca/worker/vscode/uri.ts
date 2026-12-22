@@ -1,5 +1,5 @@
 import { posix } from 'path';
-import { currentScope } from './scope';
+import { currentHost } from './scope';
 
 interface UriParts { scheme: string; authority: string; path: string; query: string; fragment: string }
 
@@ -40,7 +40,7 @@ export class Uri {
 
   static file(fsPath: string): Uri {
     // The plugin's own files are here, whatever the tab shows.
-    if (fsPath.startsWith('/') && (currentScope()?.host.id ?? 'local') !== 'local') {
+    if (fsPath.startsWith('/') && currentHost().id !== 'local') {
       return new Uri({ scheme: 'file', authority: '', path: fsPath, query: '', fragment: '' }, true);
     }
     let path = process.platform === 'win32' ? fsPath.replace(/\\/g, '/') : fsPath;

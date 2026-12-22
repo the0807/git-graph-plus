@@ -419,7 +419,7 @@ describe('the open command', () => {
   it('explains why a workspace cannot be opened, in the language of the last tab', async () => {
     const orca = await start('ssh:1', { language: 'ko' });
     const run = async () => orca.commands.get('open')!();
-    await expect(run()).rejects.toThrow(text('sshNotSupportedYet', 'ko'));
+    await expect(run()).rejects.toThrow(text('serverNotChosen', 'ko'));
     const empty = join(root, 'empty');
     mkdirSync(empty);
     orca.state.workspaces = [{ id: 'w1', path: empty, hostId: 'local' }];

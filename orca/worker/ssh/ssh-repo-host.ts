@@ -104,6 +104,7 @@ else echo "$p: No such file" >&2; false; fi`)).toString().slice(0, -1),
     readFile: path => sh(`cat ${q(path)}`),
     readLink: async path => (await sh(`readlink -n ${q(path)}`)).toString(),
     writeFile: async (path, content) => { await sh(`cat > ${q(path)}`, content); },
+    appendFile: async (path, content) => { await sh(`cat >> ${q(path)}`, content); },
     removeFile: async path => { await sh(`rm ${q(path)}`); },
     makeDir: async path => { await sh(`mkdir -p ${q(path)}`); },
     gitFolders: async (folder, { maxDepth, skip }) => {

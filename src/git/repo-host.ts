@@ -49,6 +49,7 @@ export interface RepoHost {
   readFile(path: string): Promise<Buffer>;
   readLink(path: string): Promise<string>;
   writeFile(path: string, text: string): Promise<void>;
+  appendFile(path: string, text: string): Promise<void>;
   removeFile(path: string): Promise<void>;
   /** With the folders above it; it may be there already. */
   makeDir(path: string): Promise<void>;

@@ -102,9 +102,10 @@ describe('parseViewFile', () => {
   it('takes the repository for the folder in a file that names none', () => {
     expect(parseViewFile('{"version":1,"repo":"/a"}')).toEqual({ repo: '/a', folder: '/a' });
     expect(parseViewFile('{"version":1,"repo":"/a","folder":"/a/b"}')).toEqual({ repo: '/a', folder: '/a/b' });
+    expect(parseViewFile('{"version":1,"repo":"/a","host":"ssh:1"}')).toEqual({ repo: '/a', folder: '/a', host: 'ssh:1' });
   });
 
-  it.each(['', '[]', 'null', '{"version":1}', '{"repo":1}', '{"repo":"/a","folder":1}'])('refuses %s', content => {
+  it.each(['', '[]', 'null', '{"version":1}', '{"repo":1}', '{"repo":"/a","folder":1}', '{"repo":"/a","host":1}'])('refuses %s', content => {
     expect(() => parseViewFile(content)).toThrow();
   });
 });
