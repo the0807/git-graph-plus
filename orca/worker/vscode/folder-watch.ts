@@ -9,8 +9,8 @@ import { logFailure } from './host';
 const MAX_DIRS = 4_096;
 
 /** Folders of a gitdir that hold nothing FileWatcher watches. By path: a
- *  branch may be named `logs/x`. */
-const UNWATCHED_IN_GITDIR = /^(?:worktrees\/[^/]+\/)?(?:objects|logs|lfs|modules|hooks)$/;
+ *  branch may be named `logs/x`. Of the logs only `logs/refs/stash` counts. */
+const UNWATCHED_IN_GITDIR = /^(?:(?:worktrees\/[^/]+\/)?(?:objects|lfs|modules|hooks)|worktrees\/[^/]+\/logs|logs\/refs\/[^/]+)$/;
 
 export interface FolderWatchOptions {
   /** Let the OS watch the folders below. Linux has no such watch: Node would

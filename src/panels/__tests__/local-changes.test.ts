@@ -59,11 +59,22 @@ describe('stashIfDirty and switchToBranch', () => {
   });
   afterEach(() => repo.cleanup());
 
-  it('says whether a stash was made, so a clean tree never pops an older stash', async () => {
+  it('names the stash it made, so a clean tree never pops an older stash', async () => {
     writeFileSync(join(repo.path, 'a.txt'), 'edited\n');
-    expect(await stashIfDirty(svc, 'first')).toBe(true);
-    expect(await stashIfDirty(svc, 'nothing to stash')).toBe(false);
+    expect(await stashIfDirty(svc, 'first')).toBe(runGit(repo.path, ['rev-parse', 'refs/stash']).trim());
+    expect(await stashIfDirty(svc, 'nothing to stash')).toBe(null);
     expect(runGit(repo.path, ['stash', 'list']).trim().split('\n')).toHaveLength(1);
+  });
+
+  it('puts back its own stash when another one was made meanwhile', async () => {
+    writeFileSync(join(repo.path, 'a.txt'), 'edited\n');
+    await expect(checkoutWithLocalChanges(svc, 'stash', async () => {
+      writeFileSync(join(repo.path, 'a.txt'), 'other\n');
+      runGit(repo.path, ['stash', 'push', '-m', 'other']);
+      throw new Error('checkout failed');
+    })).rejects.toThrow('checkout failed');
+    expect(readFileSync(join(repo.path, 'a.txt'), 'utf8')).toBe('edited\n');
+    expect(runGit(repo.path, ['stash', 'list', '--format=%gs']).trim()).toBe('On main: other');
   });
 
   it('puts stashed changes back when the checkout they made way for fails', async () => {

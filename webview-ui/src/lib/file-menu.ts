@@ -89,13 +89,14 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
   }
 
   // Restore from stash (stash commits only)
-  if (stashIndex !== null) {
+  if (commit && stashIndex !== null) {
+    const stash = { hash: commit.hash, index: stashIndex, message: commit.subject };
     items.push(MENU_SEPARATOR);
     items.push({
       label: multi
         ? t('file.restoreStashFromSelected', { count: String(selectedPaths.size) })
         : t('file.restoreStashFile'),
-      action: () => modalStore.openStashRestore(stashIndex, commit?.subject ?? '', paths),
+      action: () => modalStore.openStashRestore(stash, paths),
     });
   }
 

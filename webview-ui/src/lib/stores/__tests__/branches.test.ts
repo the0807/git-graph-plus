@@ -28,7 +28,7 @@ describe('branchStore.setData', () => {
       branches: [makeBranch({ name: 'main', current: true })],
       tags: [{ name: 'v1.0', hash: 'abc', isAnnotated: false }],
       remotes: [{ name: 'origin', fetchUrl: 'git@x', pushUrl: 'git@x' }],
-      stashes: [{ index: 0, message: 'wip', date: '' }],
+      stashes: [{ index: 0, message: 'wip', date: '', hash: 's0' }],
       worktrees: [],
     });
     expect(branchStore.branches).toHaveLength(1);

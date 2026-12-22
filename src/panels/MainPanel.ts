@@ -33,6 +33,7 @@ import {
 } from '../utils/path-validation';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
+import { pinnedToRepo } from './repo-pinned';
 import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
 import { PanelAppearance, fileIconRoots } from './panel-appearance';
 import { t } from '../utils/l10n';
@@ -51,6 +52,9 @@ import { tagNameOf } from '../git/ref-names';
 const HEAD_MOVING: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>([
   'checkout', 'createBranch', 'fastForward', 'pull', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
 ]);
+
+const abbrevRef = async (git: GitService, ref: string): Promise<string> =>
+  isFullHash(ref) ? git.shortHash(ref) : tagNameOf(ref) ?? ref;
 
 /** Which panel serves a request from outside the panels (the sidebar). */
 export interface PanelHost {
@@ -686,7 +690,7 @@ export class MainPanel {
   /** A full commit hash shortened like git's `%h`, a full tag ref as its tag
    *  name; branch and tag names (and already-short hashes) as they are. */
   async abbrev(ref: string): Promise<string> {
-    return isFullHash(ref) ? this.gitService.shortHash(ref) : tagNameOf(ref) ?? ref;
+    return abbrevRef(this.gitService, ref);
   }
 
   private postRevealCommit(reveal: RevealRequest): void {
@@ -762,15 +766,37 @@ export class MainPanel {
   }
 
   private async handleMessage(message: WebviewMessage): Promise<void> {
+    const { gitService, repoPath, repoGeneration } = this;
+    const left = () => this.repoGeneration !== repoGeneration;
+    const ctx = pinnedToRepo(this, {
+      gitService,
+      repoPath,
+      abbrev: ref => abbrevRef(gitService, ref),
+      resolveRepoRelativePath: (rel, op) => resolveRepoRelativePathUtil(repoPath, rel, op),
+    }, left);
     try {
       // Narrowed per message type in the table; TypeScript can't relate the
       // looked-up handler to this message's type, hence the cast.
       const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
-      await handler(this, message);
-      if (HEAD_MOVING.has(message.type)) await this.postConflicts();
+      await handler(ctx, message);
+      if (HEAD_MOVING.has(message.type) && !left()) await this.postConflicts();
     } catch (err: unknown) {
-      await this.handleOperationError(err, message);
+      if (left()) await this.reportErrorOfLeftRepo(err, message, ctx);
+      else await this.handleOperationError(err, message);
     }
+    // The end of an operation in the repository it left also dismisses the
+    // conflict shown for the current one.
+    if (left() && message.type !== 'switchRepo') await this.syncConflictState();
+  }
+
+  /** A failure in a repository the panel no longer shows: only what went
+   *  wrong is told, as its conflict or missing repository isn't on screen. */
+  private async reportErrorOfLeftRepo(err: unknown, message: WebviewMessage, ctx: PanelContext): Promise<void> {
+    if (err instanceof GitError && isAuthFailure(err.stderr)) {
+      await showAuthFailure(ctx.gitService, ctx.repoPath, msg => this.post(msg), err, message);
+      return;
+    }
+    this.post({ type: 'error', payload: { message: errorMessageOf(err), source: message.type } });
   }
 
   /** Report a failed message handler: a non-repo, an auth failure (with a

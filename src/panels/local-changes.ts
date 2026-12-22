@@ -22,15 +22,15 @@ export function checkoutOptionsFor(choice: LocalChangesChoice | undefined): Chec
  * `stash` stashes them with untracked files (they stay in the stash);
  * `discard` drops the changes to tracked files (`reset --hard`), so it holds
  * even when no checkout follows (already on the branch). Untracked files stay,
- * as with `git checkout -f`. Undefined means the tree was clean. True when a
- * stash was made.
+ * as with `git checkout -f`. Undefined means the tree was clean. Returns
+ * the stash's commit when one was made.
  */
 export async function setAsideLocalChanges(
   git: Pick<GitService, 'stashSave' | 'stashTop' | 'reset'>,
   choice: LocalChangesChoice | undefined,
-): Promise<boolean> {
+): Promise<string | null> {
   if (choice === 'discard') await git.reset('HEAD', 'hard');
-  return choice === 'stash' && stashIfDirty(git, 'Auto-stash before checkout', { includeUntracked: true });
+  return choice === 'stash' ? stashIfDirty(git, 'Auto-stash before checkout', { includeUntracked: true }) : null;
 }
 
 /**
@@ -48,7 +48,7 @@ export async function checkoutWithLocalChanges(
     await checkout();
   } catch (err) {
     if (stashed) {
-      await git.stashPop(0).catch((popErr: unknown) => {
+      await git.stashPop(stashed).catch((popErr: unknown) => {
         logWarning('restoring the stashed changes after a failed checkout failed', popErr);
         void vscode.window.showWarningMessage(t('changesStashed'));
       });
@@ -58,20 +58,20 @@ export async function checkoutWithLocalChanges(
 }
 
 /**
- * Stashes local changes, true only when a new stash was actually created
- * (`git stash push` with nothing to stash succeeds without one). An operation
- * that restores the changes afterwards (fast-forward) must not pop stash@{0}
- * then, which would apply one of the user's own stashes instead.
+ * Stashes local changes and returns the new stash's commit, or null when none
+ * was created (`git stash push` with nothing to stash succeeds without one).
+ * An operation that restores the changes afterwards (fast-forward) pops that
+ * commit's stash, never one of the user's own.
  */
 export async function stashIfDirty(
   git: Pick<GitService, 'stashSave' | 'stashTop'>,
   message: string | undefined,
   options: { includeUntracked?: boolean; keepIndex?: boolean } = {},
-): Promise<boolean> {
+): Promise<string | null> {
   const before = await git.stashTop();
   await git.stashSave(message, options.includeUntracked, options.keepIndex);
   const after = await git.stashTop();
-  return after !== null && after !== before;
+  return after !== before ? after : null;
 }
 
 /**

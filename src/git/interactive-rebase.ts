@@ -1,6 +1,6 @@
 import { autostashArgs } from './autostash';
 import { randomUUID } from 'crypto';
-import { GitError } from './git-error';
+import { GitError, RefusedError } from './git-error';
 import { buildRebaseTodo, type RebaseTodoInput } from './rebase-todo';
 import type { RepoHost } from './repo-host';
 import type { WorktreeInfo } from './types';
@@ -41,6 +41,7 @@ export class GitInteractiveRebase {
     if (base !== null) this.git.assertSafeRef(base, 'rebase -i');
     const rebaseArgs = ['rebase', '-i', ...autostashArgs(options?.autostash), base ?? '--root'];
     const todoContent = buildRebaseTodo(todos, await this.updateRefs());
+    await this.assertListIsCurrent(base, todos);
     const { repoHost } = this.git;
     const gitDir = await this.git.gitDir();
     const todoFile = repoHost.path.join(gitDir, `ghg-rebase-todo-${randomUUID()}`);
@@ -83,6 +84,18 @@ export class GitInteractiveRebase {
       // Best effort: a leftover temp file is harmless and may already be gone.
       await repoHost.removeFile(todoFile).catch(() => {});
     }
+  }
+
+  /**
+   * Refuses a list that no longer names the commits git would rebase (one was
+   * made, amended or reset while the editor was open): git drops a commit its
+   * todo leaves out. The same commits as {@link GitLog.getRebaseCommits}.
+   */
+  private async assertListIsCurrent(base: string | null, todos: readonly RebaseTodoInput[]): Promise<void> {
+    const raw = await this.git.exec(['rev-list', '--no-merges', base === null ? 'HEAD' : `${base}..HEAD`, '--']);
+    const current = new Set(raw.split('\n').filter(Boolean));
+    const listed = new Set(todos.map(todo => todo.hash));
+    if (current.size !== listed.size || [...listed].some(hash => !current.has(hash))) throw new RefusedError('rebase-list-changed');
   }
 
   /** Whether an interactive rebase stopped after running at least one todo

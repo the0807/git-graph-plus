@@ -168,7 +168,8 @@ export const branchesHandlers = {
       // stash so the working tree is clean for the ff-merge, then pop to
       // restore the changes — unlike a plain checkout, which sets them aside.
       const stashed = message.payload.localChanges === 'stash'
-        && await stashIfDirty(ctx.gitService, 'Auto-stash before fast-forward', { includeUntracked: true });
+        ? await stashIfDirty(ctx.gitService, 'Auto-stash before fast-forward', { includeUntracked: true })
+        : null;
       if (message.payload.localChanges !== 'stash') await setAsideLocalChanges(ctx.gitService, message.payload.localChanges);
       // Where the stashed changes were made: a failed fast-forward goes back
       // there before popping them, instead of leaving them on the other branch.
@@ -188,7 +189,7 @@ export const branchesHandlers = {
       } finally {
         if (stashed) {
           try {
-            await ctx.gitService.stashPop(0);
+            await ctx.gitService.stashPop(stashed);
           } catch {
             ctx.post({ type: 'error', payload: { message: t('stashPopAfterFastForwardFailed') } });
           }

@@ -1,4 +1,4 @@
-import type { ShowModalPayload } from '../../../src/utils/message-bus';
+import type { ShowModalPayload, StashTarget } from '../../../src/utils/message-bus';
 import { modalStore } from './stores/modals.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { getVsCodeApi } from './vscode-api';
@@ -12,9 +12,9 @@ export function openHostModal(payload: ShowModalPayload): void {
   switch (payload.modal) {
     case 'deleteBranch': modalStore.openDeleteBranch(payload.branchName); break;
     case 'deleteTag': modalStore.openDeleteTag(payload.tagName); break;
-    case 'stashDrop': modalStore.openStashDrop(payload.index, payload.message); break;
-    case 'stashBranch': modalStore.openStashBranch(payload.index, payload.message); break;
-    case 'stashPop': modalStore.openStashApply(payload.index, payload.message, true); break;
+    case 'stashDrop': modalStore.openStashDrop(stashOf(payload)); break;
+    case 'stashBranch': modalStore.openStashBranch(stashOf(payload)); break;
+    case 'stashPop': modalStore.openStashApply(stashOf(payload), true); break;
     case 'renameBranch': modalStore.openRenameBranch(payload.branchName); break;
     case 'setUpstream':
       if (branchStore.remotes.length === 0) modalStore.openNoRemotesError();
@@ -43,6 +43,10 @@ export function openHostModal(payload: ShowModalPayload): void {
       void unhandled;
     }
   }
+}
+
+function stashOf({ hash, index, message }: StashTarget): StashTarget {
+  return { hash, index, message };
 }
 
 /** Push one tag (or all, for null) to the first remote, or open the

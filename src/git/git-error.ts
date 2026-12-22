@@ -24,3 +24,22 @@ export class NoPushRemoteError extends Error {
     this.name = 'NoPushRemoteError';
   }
 }
+
+/** Why the app stopped before running git: what the user chose from has
+ *  changed since, or git would take in more than they chose. */
+export type RefusalReason = 'rebase-list-changed' | 'staged-before-squash' | 'stash-gone';
+
+const REFUSALS: Record<RefusalReason, string> = {
+  'rebase-list-changed': 'The commits to rebase changed since they were listed',
+  'staged-before-squash': 'Staged changes would become part of the squash commit',
+  'stash-gone': 'The stash no longer exists',
+};
+
+/** An operation that was refused before it changed anything. The user sees
+ *  the reason in their language (see errorMessageOf). */
+export class RefusedError extends Error {
+  constructor(public reason: RefusalReason) {
+    super(REFUSALS[reason]);
+    this.name = 'RefusedError';
+  }
+}

@@ -1,7 +1,7 @@
 // The interactive rebase editor's todo list: squash groups, their combined
 // messages, and moving rows. Pure, so the rules are tested apart from the modal.
 
-import { fullMessage } from '../../../src/git/commit-message';
+import { foldedMessage, fullMessage } from '../../../src/git/commit-message';
 import { foldsIn, orphanFoldIndex, squashGroupEnd } from '../../../src/git/squash-groups';
 import type { RebaseAction } from './types';
 
@@ -36,10 +36,10 @@ export function canFold(todos: readonly TodoEntry[], index: number): boolean {
 export function squashGroupMessage(todos: readonly TodoEntry[], start: number): string {
   let parts = [fullMessage(todos[start])];
   for (const todo of todos.slice(start + 1, squashGroupEnd(todos, start))) {
-    if (todo.action === 'squash') parts.push(fullMessage(todo));
+    if (todo.action === 'squash') parts.push(foldedMessage(todo));
     else if (todo.action === 'fixup' && todo.amendMessage) parts = [todo.amendMessage];
   }
-  return parts.join('\n\n');
+  return parts.filter(Boolean).join('\n\n');
 }
 
 /** Changes when the group's members or their actions change. */

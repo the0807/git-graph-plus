@@ -12,7 +12,7 @@ const STATUS_TIMEOUT_MS = 60_000;
 const STAT_LIMIT = 64;
 
 /** The files of a gitdir that FileWatcher watches. */
-const GITDIR_FILES = ['HEAD', 'index', 'MERGE_HEAD', 'REBASE_HEAD', 'packed-refs', 'config', 'reftable/tables.list'];
+const GITDIR_FILES = ['HEAD', 'index', 'MERGE_HEAD', 'REBASE_HEAD', 'packed-refs', 'config', 'reftable/tables.list', 'logs/refs/stash'];
 const WORKTREE_FILES = ['HEAD', 'gitdir', 'locked', 'reftable/tables.list'];
 
 interface Snapshot {

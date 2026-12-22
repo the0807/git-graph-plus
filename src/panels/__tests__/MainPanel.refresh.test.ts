@@ -22,7 +22,7 @@ describe('MainPanel orchestration logic', () => {
     expect(H.git.stashSave).toHaveBeenCalled();
     expect(H.git.checkout).toHaveBeenCalledWith('main', {});
     expect(H.git.merge).toHaveBeenCalledWith('refs/remotes/origin/main', { ffOnly: true });
-    expect(H.git.stashPop).toHaveBeenCalledWith(0);
+    expect(H.git.stashPop).toHaveBeenCalledWith('s1');
     expect(postedOfType('operationComplete').length).toBeGreaterThan(0);
   });
 

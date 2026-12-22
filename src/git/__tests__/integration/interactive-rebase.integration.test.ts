@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
+import { appendFileSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, head, runGit, writeFile } from './helpers';
@@ -243,20 +243,35 @@ describe('GitService integration — interactive rebase', () => {
     });
   });
 
+  describe('interactiveRebase after the listed commits changed', () => {
+    it.each([['a branch commit', false], ['the root', true]])('refuses, keeping a commit made since, from %s', async (_name, fromRoot) => {
+      const root = commit(repo.path, 'init');
+      const c1 = commit(repo.path, 'A', { 'a.txt': 'A\n' });
+      const made = commit(repo.path, 'made meanwhile', { 'b.txt': 'B\n' });
+      const listed = fromRoot ? [root, c1] : [c1];
+
+      await expect(svc.interactiveRebase(fromRoot ? null : root, listed.map(hash => ({ action: 'pick', hash, subject: 's' }))))
+        .rejects.toMatchObject({ reason: 'rebase-list-changed' });
+      expect(head(repo.path)).toBe(made);
+      expect((await svc.getOperationState()).type).toBeNull();
+    });
+  });
+
   describe('interactiveRebase with a todo git refuses', () => {
     it('throws and leaves the branch where it was instead of a half-open rebase', async () => {
       commit(repo.path, 'init');
       const base = head(repo.path);
-      runGit(repo.path, ['checkout', '-b', 'side']);
-      commit(repo.path, 'side', { 's.txt': 's\n' });
-      runGit(repo.path, ['checkout', 'main']);
-      commit(repo.path, 'main', { 'm.txt': 'm\n' });
-      runGit(repo.path, ['merge', '--no-ff', '-m', 'merge side', 'side']);
-      const merge = head(repo.path);
+      const tip = commit(repo.path, 'A', { 'a.txt': 'A\n' });
+      const host = svc as unknown as { exec: (args: string[], options?: { env?: Record<string, string> }) => Promise<string> };
+      const exec = host.exec.bind(svc);
+      host.exec = (args, options) => {
+        if (options?.env?.GHG_TODO_FILE) appendFileSync(options.env.GHG_TODO_FILE, 'pick not-a-commit\n');
+        return exec(args, options);
+      };
 
-      await expect(svc.interactiveRebase(base, [{ action: 'pick', hash: merge, subject: 'merge side' }])).rejects.toThrow();
+      await expect(svc.interactiveRebase(base, [{ action: 'pick', hash: tip, subject: 'A' }])).rejects.toThrow();
       expect((await svc.getOperationState()).type).toBeNull();
-      expect(head(repo.path)).toBe(merge);
+      expect(head(repo.path)).toBe(tip);
     });
   });
 

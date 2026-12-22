@@ -9,7 +9,7 @@ import type { RepoChange } from '../git/types';
  * regardless of which dir the changed path actually lives in.
  *
  * Return values:
- *   - 'refs'      — HEAD / refs/** / packed-refs / reftable / worktrees / config
+ *   - 'refs'      — HEAD / refs/** / packed-refs / reftable / worktrees / config / the stash list
  *   - 'status'    — index
  *   - 'operation' — MERGE_HEAD / REBASE_HEAD
  *   - 'ignore'    — git lockfiles (`*.lock`)
@@ -39,6 +39,9 @@ export function classifyPath(
   const isInDir = (dir: string) => relativePath === dir || relativePath.startsWith(dir + path.sep);
 
   if (relativePath === 'HEAD' || isInDir('refs') || relativePath === 'packed-refs' || isInDir('reftable') || isInDir('worktrees')) {
+    return 'refs';
+  }
+  if (relativePath === path.join('logs', 'refs', 'stash')) {
     return 'refs';
   }
   if (relativePath === 'index') {

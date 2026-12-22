@@ -205,6 +205,8 @@
             conflict = null;
             pausedOp = null;
             pendingOp = null;
+            // So does an open modal: confirming it would act on the new repo.
+            modalStore.closeAll();
           }
           uiStore.repos = msg.payload.repos;
           uiStore.activeRepo = msg.payload.active;
@@ -781,7 +783,6 @@
     flex-shrink: 0;
   }
 
-
   .conflict-files {
     display: flex;
     flex-direction: column;
@@ -808,7 +809,6 @@
     min-width: 0;
     text-align: left;
   }
-
 
   .conflict-file-status {
     font-size: 12px;

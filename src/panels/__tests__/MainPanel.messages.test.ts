@@ -336,6 +336,57 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(postedOfType('conflictPrediction')).toHaveLength(before);
   });
 
+  describe('when the panel moves to another repository during an operation', () => {
+    /** Holds `method` open, switches the panel to /other, then lets it end. */
+    async function switchDuring(method: string, message: unknown, end: () => Promise<unknown> = async () => undefined) {
+      let release = () => {};
+      const held = new Promise<void>(resolve => { release = resolve; });
+      H.git[method].mockImplementationOnce(async () => { await held; return end(); });
+      const running = dispatch(message);
+      await vi.waitFor(() => expect(H.git[method]).toHaveBeenCalled());
+      const { gitService: old } = MainPanel.currentPanel!;
+      await MainPanel.currentPanel!.switchRepo('/other');
+      const current = MainPanel.currentPanel!.gitService;
+      // Each repository has its own service; the fakes share their methods.
+      const inNew = vi.fn();
+      for (const key of ['checkout', 'stashPop', 'deleteBranch', 'merge']) {
+        Object.defineProperty(current, key, { value: inNew });
+      }
+      expect(old).not.toBe(current);
+      release();
+      await running;
+      return inNew;
+    }
+
+    it('finishes in the repository it began in', async () => {
+      const inNew = await switchDuring('merge', { type: 'merge', payload: { branch: 'feat', deleteSource: true } }, async () => 'merged');
+      expect(H.git.deleteBranch).toHaveBeenCalledWith('feat', undefined);
+      expect(inNew).not.toHaveBeenCalled();
+      expect(postedOfType('operationComplete').at(-1)!.payload).toEqual({ operation: 'merge' });
+    });
+
+    it('puts the stashed changes back where they were made', async () => {
+      H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
+      const inNew = await switchDuring('checkout', { type: 'checkout', payload: { ref: 'main', localChanges: 'stash' } },
+        () => Promise.reject(new Error('checkout failed')));
+      expect(H.git.stashPop).toHaveBeenCalledWith('s1');
+      expect(inNew).not.toHaveBeenCalled();
+    });
+
+    it('reports a failure without showing the old conflict or not-a-repo state in the new one', async () => {
+      H.git.getConflictFiles.mockResolvedValue([]);
+      await switchDuring('merge', { type: 'merge', payload: { branch: 'feat' } },
+        () => Promise.reject(new GitError('fatal: not a git repository\n', 128, ['merge'])));
+      expect(postedOfType('notGitRepo')).toHaveLength(0);
+      expect(postedOfType('error')).toHaveLength(1);
+    });
+
+    it("drops the old repository's data", async () => {
+      await switchDuring('searchByHash', { type: 'getCommitData', payload: { hash: 'a1' } }, async () => ({ hash: 'a1' }));
+      expect(postedOfType('commitData')).toHaveLength(0);
+    });
+  });
+
   it('checkout with stash stashes before checking out', async () => {
     await dispatch({ type: 'checkout', payload: { ref: 'main', localChanges: 'stash' } });
     expect(H.git.stashSave).toHaveBeenCalled();
@@ -642,8 +693,3 @@ describe('MainPanel abortOperation', () => {
     expect(postedOfType('operationComplete').filter(m => m.payload!.operation === 'abort')).toHaveLength(0);
   });
 });
-
-// These cover the non-trivial orchestration the simpler route+post+refresh
-// cases don't: stash/pop recovery, no-op detection, and the stale-response
-// sequence guard. The rest of the ~80 message cases mirror `merge` and aren't
-// worth duplicating.

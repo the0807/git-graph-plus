@@ -105,11 +105,13 @@ describe('watchFolder with a watch per folder', () => {
     }
     write('refs/heads/build/x');
     write('refs/heads/logs/y');
-    // The root, refs, heads, build, logs, worktrees and w.
-    start({ maxDirs: 7 });
+    write('logs/refs/stash');
+    // The root, refs, heads, build, logs, worktrees, w, and logs and refs for the stash's reflog.
+    start({ maxDirs: 9 });
     await seenWhenWritten('refs/heads/build/x');
     await seenWhenWritten('refs/heads/logs/y');
     await seenWhenWritten('worktrees/w/locked');
+    await seenWhenWritten('logs/refs/stash');
     expect(log).not.toHaveBeenCalled();
   });
 

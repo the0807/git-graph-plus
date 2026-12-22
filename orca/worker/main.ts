@@ -128,8 +128,17 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     if (sessions.get(session)) post('gg.notify', { session, level, message }, tab);
   };
 
+  /** By tab or panel: the session being opened last. */
+  const opening = new Map<string, string>();
+  /** Ends an open that a later one of the same tab or panel overtook. */
+  const assertOpenedLast = (panel: string, id: string) => {
+    if (opening.get(panel) !== id) throw sessionOver();
+    opening.delete(panel);
+  };
+
   handle('gg.open', async (request, { panel }) => {
     useLanguage(request.language);
+    opening.set(panel.id, request.session);
     // The path comes from a file anyone could have committed: open only what
     // the user has open in Orca.
     const place: Place = { host: request.host ?? LOCAL, folder: request.folder };
@@ -148,8 +157,9 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     const other = wanted ?? resume?.repo;
     const repo = other && await leadsTo(other) ? other : request.repo;
 
-    sessions.ofTab(tab)?.dispose();
     const { session: id } = request;
+    assertOpenedLast(tab, id);
+    sessions.ofTab(tab)?.dispose();
     const session = new GraphSession(id, tab, new WorkerChannel(id, queue), () => {
       runInBackground(tabs.openFolder(place), 'showing the graph tab');
     }, () => {
@@ -231,15 +241,12 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
   const workspaceInView = async () => (await orca.host.call('workspace.readContext'))?.workspaceId ?? null;
   handle('gg.sidebar.workspace', workspaceInView);
 
-  /** By panel: the session being opened last. */
-  const opening = new Map<string, string>();
   handle('gg.sidebar.open', async ({ session: id, workspaceId, language: next }, { panel }) => {
     useLanguage(next);
     opening.set(panel.id, id);
     const content = await sidebarContent(workspaceId);
     // The person has moved on to another workspace meanwhile.
-    if (opening.get(panel.id) !== id) throw sessionOver();
-    opening.delete(panel.id);
+    assertOpenedLast(panel.id, id);
     sessions.ofTab(panel.id)?.dispose();
     const session = new SidebarSession(id, panel.id, new WorkerChannel(id, queue), {
       root: ROOT, layouts, place: content.place, host: content.repoHost, server: content.server,

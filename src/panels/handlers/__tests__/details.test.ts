@@ -85,6 +85,12 @@ describe('details handlers', () => {
     expect(h.posted[0]).toMatchObject({ payload: { file: 'x.ts', diff: null } });
   });
 
+  it('getFileDiff posts the diff of the asked file, not of the source it was copied from', async () => {
+    gitReturns('showCommitDiff', [{ file: 'a.txt', hunks: [] }, { file: 'copy.txt', oldFile: 'a.txt', hunks: [] }]);
+    await send({ type: 'getFileDiff', payload: { hash: 'abc', file: 'copy.txt', oldPath: 'a.txt' } });
+    expect(h.posted[0]).toMatchObject({ payload: { file: 'copy.txt', diff: { file: 'copy.txt', oldFile: 'a.txt' } } });
+  });
+
   it('openExternalDiff warns when no difftool is configured and reports a bad path', async () => {
     gitReturns('openExternalDiff', 'none');
     await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: 'a.bin' } });
@@ -96,7 +102,7 @@ describe('details handlers', () => {
   });
 
   it('restoreStashFiles lists at most three names in its toast', async () => {
-    await send({ type: 'restoreStashFiles', payload: { index: 0, paths: ['a/1.ts', '2.ts', '3.ts', '4.ts', '5.ts'] } });
+    await send({ type: 'restoreStashFiles', payload: { hash: 'h0', index: 0, paths: ['a/1.ts', '2.ts', '3.ts', '4.ts', '5.ts'] } });
     expect(V.showInformationMessage).toHaveBeenCalledWith('Restored 5 file(s) from stash@{0}: 1.ts, 2.ts, 3.ts +2 more');
   });
 

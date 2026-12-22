@@ -39,15 +39,15 @@ describe('workspace handlers', () => {
   });
 
   it('stashApply pops when asked to drop, applies otherwise', async () => {
-    await send({ type: 'stashApply', payload: { index: 1, drop: true } });
-    await send({ type: 'stashApply', payload: { index: 2, drop: false } });
-    expect(h.git.stashPop).toHaveBeenCalledWith(1);
-    expect(h.git.stashApply).toHaveBeenCalledWith(2);
+    await send({ type: 'stashApply', payload: { hash: 'h1', drop: true } });
+    await send({ type: 'stashApply', payload: { hash: 'h2', drop: false } });
+    expect(h.git.stashPop).toHaveBeenCalledWith('h1');
+    expect(h.git.stashApply).toHaveBeenCalledWith('h2');
   });
 
   it('stashBranch makes the branch, says so and refreshes', async () => {
-    await send({ type: 'stashBranch', payload: { index: 2, name: 'from-stash' } });
-    expect(h.git.stashBranch).toHaveBeenCalledWith('from-stash', 2);
+    await send({ type: 'stashBranch', payload: { hash: 'h2', name: 'from-stash' } });
+    expect(h.git.stashBranch).toHaveBeenCalledWith('from-stash', 'h2');
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('stashBranch');
     expect(V.showInformationMessage).toHaveBeenCalledWith("Created branch 'from-stash' from the stash");
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();

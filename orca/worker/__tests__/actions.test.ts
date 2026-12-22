@@ -219,25 +219,26 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, m
   it('stashes', async () => {
     const { act, messages } = await open();
     const change = (text: string) => write(join(repo, 'a.txt'), text);
+    const top = () => git('rev-parse', 'stash@{0}');
     const list = () => git('stash', 'list').split('\n').filter(Boolean);
     change('stashed\n');
     await act({ type: 'stashSave', payload: { message: 'wip' } });
     expect(list()).toHaveLength(1);
-    await act({ type: 'openStashInMultiDiff', payload: { index: 0, hash: git('rev-parse', 'stash@{0}'), message: 'wip' } });
-    expect(messages('s').filter(m => m.type === 'revealCommit').map(m => m.payload)).toMatchObject([{ hash: git('rev-parse', 'stash@{0}'), fullscreen: true }]);
-    await act({ type: 'stashApply', payload: { index: 0 } });
+    await act({ type: 'openStashInMultiDiff', payload: { index: 0, hash: top(), message: 'wip' } });
+    expect(messages('s').filter(m => m.type === 'revealCommit').map(m => m.payload)).toMatchObject([{ hash: top(), fullscreen: true }]);
+    await act({ type: 'stashApply', payload: { hash: top() } });
     expect(read(join(repo, 'a.txt'))).toBe('stashed\n');
     git('checkout', '-q', '--', 'a.txt');
-    await act({ type: 'restoreStashFiles', payload: { index: 0, paths: ['a.txt'] } });
+    await act({ type: 'restoreStashFiles', payload: { hash: top(), index: 0, paths: ['a.txt'] } });
     expect(read(join(repo, 'a.txt'))).toBe('stashed\n');
     git('reset', '-q', '--hard');
-    await act({ type: 'stashApply', payload: { index: 0, drop: true } });
+    await act({ type: 'stashApply', payload: { hash: top(), drop: true } });
     expect(list()).toEqual([]);
     await act({ type: 'stashSave', payload: { message: 'again' } });
-    await act({ type: 'stashBranch', payload: { index: 0, name: 'from-stash' } });
+    await act({ type: 'stashBranch', payload: { hash: top(), name: 'from-stash' } });
     expect(currentBranch(repo)).toBe('from-stash');
     await act({ type: 'stashSave', payload: { message: 'last' } });
-    await act({ type: 'stashDrop', payload: { index: 0 } });
+    await act({ type: 'stashDrop', payload: { hash: top() } });
     expect(list()).toEqual([]);
   });
 

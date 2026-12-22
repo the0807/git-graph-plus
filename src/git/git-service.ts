@@ -6,7 +6,7 @@ import { resolveFallbackEncoding } from './text-decoding';
 import { currentRepoHost } from './current-host';
 import type { RepoHost } from './repo-host';
 import { isCredentialFailure } from './git-error-formatter';
-import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
+import { GitError, NoPushRemoteError, RefusedError, type NoPushRemoteReason, type RefusalReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
 import { GitDifftool } from './git-difftool';
 import { gitEnv } from './git-process';
@@ -35,8 +35,8 @@ import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
 import { aggregateStats, periodArgs, type RepoStats, type StatsPeriod } from './git-stats';
 
-export { GitError, NoPushRemoteError };
-export type { NoPushRemoteReason };
+export { GitError, NoPushRemoteError, RefusedError };
+export type { NoPushRemoteReason, RefusalReason };
 
 export type { PushOutcome } from './git-push';
 
@@ -575,11 +575,11 @@ export class GitService {
   stashSave(...args: Parameters<GitStash['save']>): ReturnType<GitStash['save']> { return this.stash.save(...args); }
   /** The commit at stash@{0}, or null without stashes. */
   stashTop(): Promise<string | null> { return this.stash.top(); }
-  stashBranch(name: string, index: number): Promise<void> { return this.stash.branch(name, index); }
-  stashApply(index: number): Promise<void> { return this.stash.apply(index); }
-  stashPop(index: number): Promise<void> { return this.stash.pop(index); }
-  stashDrop(index: number): Promise<void> { return this.stash.drop(index); }
-  stashRestoreFiles(index: number, paths: string[]): Promise<void> { return this.stash.restoreFiles(index, paths); }
+  stashBranch(name: string, hash: string): Promise<void> { return this.stash.branch(name, hash); }
+  stashApply(hash: string): Promise<void> { return this.stash.apply(hash); }
+  stashPop(hash: string): Promise<void> { return this.stash.pop(hash); }
+  stashDrop(hash: string): Promise<void> { return this.stash.drop(hash); }
+  stashRestoreFiles(hash: string, paths: string[]): Promise<void> { return this.stash.restoreFiles(hash, paths); }
 
   // --- Remotes (see GitRemotes) ---
   fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }

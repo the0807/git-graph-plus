@@ -10,8 +10,11 @@ import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
 import type { CommitMenuModal } from '../commit-menu';
+import type { StashTarget } from '../../../../src/utils/message-bus';
 
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
+
+const NO_STASH: StashTarget = { hash: '', index: 0, message: '' };
 
 class ModalStore {
   // ── Delete Branch ──
@@ -60,13 +63,13 @@ class ModalStore {
   closeRemoveWorktree() { this.removeWorktree = { show: false, path: '', branch: '' }; }
 
   // ── Stash Drop ──
-  stashDrop = $state({ show: false, index: 0, message: '' });
-  openStashDrop(index: number, message: string) { this.stashDrop = { show: true, index, message }; }
-  closeStashDrop() { this.stashDrop = { show: false, index: 0, message: '' }; }
+  stashDrop = $state({ show: false, ...NO_STASH });
+  openStashDrop(stash: StashTarget) { this.stashDrop = { show: true, ...stash }; }
+  closeStashDrop() { this.stashDrop = { show: false, ...NO_STASH }; }
 
-  stashBranch = $state({ show: false, index: 0, message: '' });
-  openStashBranch(index: number, message: string) { this.stashBranch = { show: true, index, message }; }
-  closeStashBranch() { this.stashBranch = { show: false, index: 0, message: '' }; }
+  stashBranch = $state({ show: false, ...NO_STASH });
+  openStashBranch(stash: StashTarget) { this.stashBranch = { show: true, ...stash }; }
+  closeStashBranch() { this.stashBranch = { show: false, ...NO_STASH }; }
 
   // ── Delete Remote Tag ──
   deleteRemoteTag = $state({ show: false, tagName: '' });
@@ -84,10 +87,9 @@ class ModalStore {
   closeTagDetails() { this.tagDetails = { show: false, name: '' }; }
 
   // ── Stash Apply/Pop ──
-  stashApply = $state({ show: false, index: 0, message: '', drop: false });
-  openStashApply(index: number, message: string, drop: boolean) { this.stashApply = { show: true, index, message, drop }; }
-  closeStashApply() { this.stashApply = { show: false, index: 0, message: '', drop: false }; }
-
+  stashApply = $state({ show: false, ...NO_STASH, drop: false });
+  openStashApply(stash: StashTarget, drop: boolean) { this.stashApply = { show: true, ...stash, drop }; }
+  closeStashApply() { this.stashApply = { show: false, ...NO_STASH, drop: false }; }
 
   // ── Manage Remotes ──
   manageRemotes = $state({ show: false });
@@ -105,9 +107,9 @@ class ModalStore {
   closeStashSave() { this.stashSave = { show: false }; }
 
   // ── Stash Restore (partial) ──
-  stashRestore = $state<{ show: boolean; index: number; message: string; paths: string[] }>({ show: false, index: 0, message: '', paths: [] });
-  openStashRestore(index: number, message: string, paths: string[]) { this.stashRestore = { show: true, index, message, paths }; }
-  closeStashRestore() { this.stashRestore = { show: false, index: 0, message: '', paths: [] }; }
+  stashRestore = $state<StashTarget & { show: boolean; paths: string[] }>({ show: false, ...NO_STASH, paths: [] });
+  openStashRestore(stash: StashTarget, paths: string[]) { this.stashRestore = { show: true, ...stash, paths }; }
+  closeStashRestore() { this.stashRestore = { show: false, ...NO_STASH, paths: [] }; }
 
   // ── Amend (last commit) ──
   amend = $state<{ show: boolean; hash: string; message: string; isPushed: boolean }>({ show: false, hash: '', message: '', isPushed: false });

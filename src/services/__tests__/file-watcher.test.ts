@@ -162,6 +162,16 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
     expect(patterns).not.toContain('worktrees/**');
   });
 
+  // Dropping any stash but the newest rewrites only the reflog of refs/stash.
+  it.each([false, true])('sees a stash other than the newest dropped elsewhere (refsOnly: %s)', (refsOnly) => {
+    fw.dispose();
+    h.watchers.length = 0;
+    fw = new FileWatcher(REPO, onChange, { refsOnly });
+    fireOn('logs/refs/stash', `${REPO}/.git/logs/refs/stash`);
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledWith('refs');
+  });
+
   it('creates each watch pattern once (refs/** already covers refs/stash)', () => {
     const patterns = h.watchers.map(w => w.pattern.pattern);
     expect(patterns).not.toContain('refs/stash');

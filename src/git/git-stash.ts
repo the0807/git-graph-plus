@@ -1,5 +1,7 @@
 import { literalPaths } from './pathspec';
 import { pathBatches } from '../utils/path-batches';
+import { isFullHash } from './commit-hash';
+import { RefusedError } from './git-error';
 import { stashRef } from './ref-names';
 
 /** The git access GitStash needs, provided by GitService. */
@@ -10,9 +12,11 @@ export interface StashGitHost {
 }
 
 /**
- * Stashes by index (`stash@{n}`): saving one, applying, popping and dropping
- * it, restoring some of its files, and making a branch from it. Listing them
- * stays with the log, which draws them as graph rows.
+ * Saving a stash, applying, popping and dropping one, restoring some of its
+ * files, and making a branch from it. A stash is named by its commit: its
+ * index moves whenever another one is made or dropped, and would then name a
+ * different stash. Listing them stays with the log, which draws them as graph
+ * rows.
  */
 export class GitStash {
   constructor(private readonly git: StashGitHost) {}
@@ -39,9 +43,18 @@ export class GitStash {
     return out.trim() || null;
   }
 
-  /** `stash@{index}`, after checking that the index from the webview is a non-negative integer. */
-  private ref(index: number): string {
-    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid stash index');
+  /** The stash's commit, after checking that what the webview sent is one. */
+  private commit(hash: string): string {
+    if (!isFullHash(hash)) throw new Error('Invalid stash commit');
+    return hash;
+  }
+
+  /** The `stash@{n}` the stash has now, for the commands that remove it (git
+   *  takes only that form there). */
+  private async entry(hash: string): Promise<string> {
+    const commit = this.commit(hash);
+    const index = (await this.git.exec(['stash', 'list', '--format=%H'])).split('\n').indexOf(commit);
+    if (index < 0) throw new RefusedError('stash-gone');
     return stashRef(index);
   }
 
@@ -51,25 +64,25 @@ export class GitStash {
    * Starting from the stash's own base, it applies without the conflicts a
    * moved branch would give.
    */
-  async branch(name: string, index: number): Promise<void> {
+  async branch(name: string, hash: string): Promise<void> {
     this.git.assertSafeRef(name, 'stash branch');
-    await this.git.exec(['stash', 'branch', name, this.ref(index)]);
+    await this.git.exec(['stash', 'branch', name, await this.entry(hash)]);
   }
 
-  async apply(index: number): Promise<void> {
-    await this.git.exec(['stash', 'apply', this.ref(index)]);
+  async apply(hash: string): Promise<void> {
+    await this.git.exec(['stash', 'apply', this.commit(hash)]);
   }
 
-  async pop(index: number): Promise<void> {
-    await this.git.exec(['stash', 'pop', this.ref(index)]);
+  async pop(hash: string): Promise<void> {
+    await this.git.exec(['stash', 'pop', await this.entry(hash)]);
   }
 
-  async drop(index: number): Promise<void> {
-    await this.git.exec(['stash', 'drop', this.ref(index)]);
+  async drop(hash: string): Promise<void> {
+    await this.git.exec(['stash', 'drop', await this.entry(hash)]);
   }
 
-  async restoreFiles(index: number, paths: string[]): Promise<void> {
-    const ref = this.ref(index);
+  async restoreFiles(hash: string, paths: string[]): Promise<void> {
+    const ref = this.commit(hash);
     if (!paths || paths.length === 0) throw new Error('No paths to restore');
     for (const p of paths) {
       this.git.assertSafePath(p, 'stash restore');

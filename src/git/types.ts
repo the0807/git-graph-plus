@@ -217,7 +217,8 @@ export interface StashEntry {
   index: number;
   message: string;
   date: string;
-  hash?: string;
+  /** What its actions name it by: the index moves. */
+  hash: string;
   parentHash?: string;
 }
 

@@ -68,6 +68,15 @@ export function diffForFile(diffs: DiffData[], file: string): DiffData | null {
   return found ? { ...found, file } : null;
 }
 
+/** The part of a raw diff (one char per byte) that is about `file`. A copied
+ *  file is read with its source's path, so the source's own change is there too. */
+function rawDiffOfFile(raw: string, file: string): string {
+  const sections = raw.split(/^(?=diff --git )/m);
+  if (sections.length < 2) return raw;
+  const own = sections.filter(s => parseDiff(Buffer.from(s, 'latin1').toString('utf8'))[0]?.file === file);
+  return own.length > 0 ? own.join('') : raw;
+}
+
 /**
  * Parse `git diff --name-status -z`: renames and copies expose the new path
  * and `oldPath`. NUL-separated, because without -z git C-quotes a path with
@@ -281,7 +290,6 @@ export class GitDiff {
     const raw = await this.git.exec(args);
     return parseNameStatus(raw);
   }
-
 
   private mergeNameStatus(
     lists: Array<ChangedFile[]>,
@@ -508,7 +516,11 @@ export class GitDiff {
     // so the patch git applies is byte-identical to the file's real content
     // whatever its encoding (UTF-8, EUC-KR, ...). The hunk/line selection only
     // looks at diff structure, which is ASCII.
-    const { raw } = await this.commitFileDiff(hash, paths, 'binary');
+    const readRaw = async (of: string[]) => rawDiffOfFile((await this.commitFileDiff(hash, of, 'binary')).raw, file);
+    let raw = await readRaw(paths);
+    // Undoing a whole copy removes it. Its patch would create the source, which
+    // is still there; without the source git reads the copy as an added file.
+    if (selection?.hunkIndex === undefined && /^copy from /m.test(raw.split('\n@@', 1)[0])) raw = await readRaw([file]);
     if (!raw.trim()) {
       throw new GitError(`No changes to reverse for ${file} in ${await this.git.shortHash(hash)}`, null, []);
     }

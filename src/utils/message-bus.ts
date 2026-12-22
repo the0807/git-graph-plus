@@ -100,7 +100,7 @@ export type WebviewMessage =
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean } }
   | { type: 'stashSave'; payload: { message?: string; includeUntracked?: boolean; keepIndex?: boolean } }
-  | { type: 'stashApply'; payload: { index: number; drop?: boolean } }
+  | { type: 'stashApply'; payload: { hash: string; drop?: boolean } }
   | { type: 'cherryPick'; payload: { commit: string; commits?: string[]; noCommit?: boolean; pushAfter?: boolean } }
   | { type: 'revert'; payload: { commit: string; noCommit?: boolean; pushAfter?: boolean } }
   | { type: 'commitFixup'; payload: { commit: string } }
@@ -119,8 +119,8 @@ export type WebviewMessage =
   | { type: 'copyFilePath'; payload: { file: string } }
   | { type: 'openScmView'; payload?: { returnFocus?: boolean } }
   | { type: 'amendCommit'; payload: { message?: string; keepMessage?: boolean; resetDate?: boolean; resetAuthor?: boolean; only?: boolean; pushAfter?: boolean } }
-  | { type: 'stashDrop'; payload: { index: number } }
-  | { type: 'stashBranch'; payload: { index: number; name: string } }
+  | { type: 'stashDrop'; payload: { hash: string } }
+  | { type: 'stashBranch'; payload: { hash: string; name: string } }
   | { type: 'openStashInMultiDiff'; payload: { index: number; hash: string; message?: string } }
   | { type: 'worktreeAdd'; payload: { path: string; branch?: string; newBranch?: string } }
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
@@ -150,7 +150,7 @@ export type WebviewMessage =
   | { type: 'deleteRemoteTag'; payload: { name: string; remote?: string } }
   | { type: 'copyToClipboard'; payload: { text: string } }
   | { type: 'saveCommitPatch'; payload: { hash: string; paths?: string[] } }
-  | { type: 'restoreStashFiles'; payload: { index: number; paths: string[] } }
+  | { type: 'restoreStashFiles'; payload: { hash: string; index: number; paths: string[] } }
   | { type: 'compareToWorking'; payload: { hash: string } }
   | { type: 'compareCommits'; payload: { ref1: string; ref2: string } }
   // One file's diff in compare mode; ref2 null = compare ref1 to the working tree.
@@ -259,13 +259,17 @@ export type ExtensionMessage =
   | { type: 'commitData'; payload: { commit: Commit } }
   | { type: 'showModal'; payload: ShowModalPayload };
 
+/** The stash a modal is about. Actions go by `hash`: `index` moves when
+ *  another stash is made or dropped, and only names it to the user. */
+export interface StashTarget { hash: string; index: number; message: string }
+
 /** A sidebar/command request to open one of the webview's modals. */
 export type ShowModalPayload =
   | { modal: 'deleteBranch'; branchName: string }
   | { modal: 'deleteTag'; tagName: string }
-  | { modal: 'stashDrop'; index: number; message: string }
-  | { modal: 'stashBranch'; index: number; message: string }
-  | { modal: 'stashPop'; index: number; message: string }
+  | ({ modal: 'stashDrop' } & StashTarget)
+  | ({ modal: 'stashBranch' } & StashTarget)
+  | ({ modal: 'stashPop' } & StashTarget)
   | { modal: 'renameBranch'; branchName: string }
   | { modal: 'setUpstream'; branchName: string; upstream?: string }
   | { modal: 'mergeBranch'; branchName: string }

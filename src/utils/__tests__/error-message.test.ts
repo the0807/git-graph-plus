@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../l10n', () => ({ t: (id: string, ...args: string[]) => [id, ...args].join('|') }));
 
 import { errorMessageOf, noPushRemoteText } from '../error-message';
-import { GitError, NoPushRemoteError } from '../../git/git-service';
+import { GitError, NoPushRemoteError, RefusedError } from '../../git/git-service';
 
 describe('errorMessageOf', () => {
   it("shows a GitError's cleaned-up stderr, not the whole command line", () => {
@@ -16,6 +16,12 @@ describe('errorMessageOf', () => {
   it('names the command and its exit code when git printed nothing, as a silent hook does', () => {
     expect(errorMessageOf(new GitError('', 1, ['merge', 'topic']))).toBe('gitFailedSilently|merge|1');
     expect(errorMessageOf(new GitError('  \n', null, ['push']))).toBe('gitFailedSilently|push|?');
+  });
+
+  it.each([
+    ['rebase-list-changed', 'rebaseListChanged'], ['staged-before-squash', 'stagedBeforeSquash'], ['stash-gone', 'stashGone'],
+  ] as const)('explains why an operation was refused: %s', (reason, id) => {
+    expect(errorMessageOf(new RefusedError(reason))).toBe(id);
   });
 
   it('explains a skipped push and shows any other error as is', () => {

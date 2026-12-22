@@ -373,7 +373,6 @@
     return stopListening;
   });
 
-
   function handleParentMouseEnter(e: MouseEvent, hash: string) {
     if (previewTimeout) clearTimeout(previewTimeout);
     
@@ -558,7 +557,6 @@
     expandedDirs = next;
   }
 
-
   // ── File list rows ──
 
   /** Open a changed file's diff in the editor, for whatever this view shows:
@@ -648,18 +646,18 @@
   function onCommitDirContextMenu(e: MouseEvent, node: FileTreeNode) {
     e.preventDefault();
     if (!commit) return;
-    const hash = commit.hash;
+    const { hash, subject } = commit;
     contextMenuRowKey = node.path;
     const items: MenuItem[] = [{
       label: t('file.createPatchFromFolder'),
       action: () => vscode.postMessage({ type: 'saveCommitPatch', payload: { hash, paths: [node.path] } }),
     }];
     if (stashIndex !== null) {
-      const index = stashIndex;
+      const stash = { hash, index: stashIndex, message: subject };
       items.push(MENU_SEPARATOR);
       items.push({
         label: t('file.restoreStashFromFolder'),
-        action: () => modalStore.openStashRestore(index, commit?.subject ?? '', [node.path]),
+        action: () => modalStore.openStashRestore(stash, [node.path]),
       });
     }
     fileContextMenu = { x: e.clientX, y: e.clientY, items };
@@ -1174,12 +1172,9 @@
     color: var(--status-attention);
   }
 
-
-
   .lfs-badge i {
     font-size: 1em;
   }
-
 
   .sections-pane { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
 

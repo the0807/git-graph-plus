@@ -1,4 +1,4 @@
-import { fullMessage } from '../../../../src/git/commit-message';
+import { foldedMessage, fullMessage } from '../../../../src/git/commit-message';
 import type { Commit } from '../types';
 
 export interface SquashTodo {
@@ -62,13 +62,12 @@ export function getSquashChain(
   return orderedNewestFirst.reverse(); // oldest→newest
 }
 
-
 /**
  * Default combined message for a squash: each commit's full message joined
- * oldest→newest with blank lines between them.
+ * oldest→newest with blank lines between them (see foldedMessage).
  */
 export function buildDefaultSquashMessage(commitsOldestFirst: Commit[]): string {
-  return commitsOldestFirst.map(fullMessage).join('\n\n');
+  return commitsOldestFirst.map((c, i) => i === 0 ? fullMessage(c) : foldedMessage(c)).filter(Boolean).join('\n\n');
 }
 
 /**

@@ -85,7 +85,7 @@ describe('buildCommitFileMenu', () => {
 
   it('offers restoring from a stash commit', () => {
     click(buildCommitFileMenu('a.ts', ctx({ stashIndex: 2 })), 'Restore file from stash');
-    expect(modalStore.stashRestore).toMatchObject({ show: true, index: 2, message: 'stash subject', paths: ['a.ts'] });
+    expect(modalStore.stashRestore).toMatchObject({ show: true, hash: 'c1', index: 2, message: 'stash subject', paths: ['a.ts'] });
   });
 
   it('offers LFS lock for an unlocked LFS file, and unlock or force unlock for a locked one', () => {

@@ -221,6 +221,40 @@ describe('GitService integration — state mutations', () => {
       writeFileSync(join(repo.path, 'a.txt'), 'two\n');
     }
 
+    const top = () => runGit(repo.path, ['rev-parse', 'refs/stash']).trim();
+
+    it.each(['drop', 'pop', 'apply', 'branch', 'restore'] as const)('%s acts on the chosen stash after a newer one took its index', async (action) => {
+      await dirtyTheTree();
+      await svc.stashSave('mine');
+      const mine = top();
+      writeFileSync(join(repo.path, 'a.txt'), 'newer\n');
+      runGit(repo.path, ['stash', 'push', '-m', 'newer']);
+      const newer = top();
+
+      if (action === 'drop') await svc.stashDrop(mine);
+      if (action === 'pop') await svc.stashPop(mine);
+      if (action === 'apply') await svc.stashApply(mine);
+      if (action === 'branch') await svc.stashBranch('from-mine', mine);
+      if (action === 'restore') await svc.stashRestoreFiles(mine, ['a.txt']);
+
+      expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe(action === 'drop' ? 'one\n' : 'two\n');
+      const kept = action === 'apply' || action === 'restore' ? [newer, mine] : [newer];
+      expect((await svc.stashList()).map(s => s.hash)).toEqual(kept);
+    });
+
+    it('refuses to drop or pop a stash that is gone, leaving the others', async () => {
+      await dirtyTheTree();
+      await svc.stashSave('mine');
+      const gone = top();
+      await svc.stashDrop(gone);
+      await dirtyTheTree();
+      await svc.stashSave('other');
+
+      await expect(svc.stashDrop(gone)).rejects.toMatchObject({ reason: 'stash-gone' });
+      await expect(svc.stashPop(gone)).rejects.toMatchObject({ reason: 'stash-gone' });
+      expect((await svc.stashList()).map(s => s.hash)).toEqual([top()]);
+    });
+
     it('stashSave + list + drop', async () => {
       await dirtyTheTree();
       await svc.stashSave('wip changes');
@@ -228,7 +262,7 @@ describe('GitService integration — state mutations', () => {
       expect(stashes.length).toBe(1);
       expect(stashes[0].message).toContain('wip changes');
 
-      await svc.stashDrop(0);
+      await svc.stashDrop(top());
       expect((await svc.stashList()).length).toBe(0);
     });
 
@@ -254,11 +288,11 @@ describe('GitService integration — state mutations', () => {
       writeFileSync(join(repo.path, 'dir', 'n.txt'), 'nested\n');
       await svc.stashSave('mixed', true);
 
-      await svc.stashRestoreFiles(0, ['a.txt', 'new.txt']);
+      await svc.stashRestoreFiles(top(), ['a.txt', 'new.txt']);
       expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('two\n');
       expect(readFileSync(join(repo.path, 'new.txt'), 'utf-8')).toBe('fresh\n');
 
-      await svc.stashRestoreFiles(0, ['dir']);
+      await svc.stashRestoreFiles(top(), ['dir']);
       expect(readFileSync(join(repo.path, 'dir', 'n.txt'), 'utf-8')).toBe('nested\n');
     });
 
@@ -268,7 +302,7 @@ describe('GitService integration — state mutations', () => {
       writeFileSync(join(repo.path, 'a.txt'), '2\n');
       await svc.stashSave('both');
 
-      await svc.stashRestoreFiles(0, ['[ab].txt']);
+      await svc.stashRestoreFiles(top(), ['[ab].txt']);
       expect(readFileSync(join(repo.path, '[ab].txt'), 'utf-8')).toBe('2\n');
       expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe('1\n');
     });
@@ -279,7 +313,7 @@ describe('GitService integration — state mutations', () => {
       // working tree restored to clean state by stash
       expect(await svc.isDirty()).toBe(false);
 
-      await svc.stashApply(0);
+      await svc.stashApply(top());
       expect(await svc.isDirty()).toBe(true);
       expect((await svc.stashList()).length).toBe(1); // still there
     });
@@ -287,7 +321,7 @@ describe('GitService integration — state mutations', () => {
     it('stashPop applies and drops', async () => {
       await dirtyTheTree();
       await svc.stashSave('pop me');
-      await svc.stashPop(0);
+      await svc.stashPop(top());
       expect(await svc.isDirty()).toBe(true);
       expect((await svc.stashList()).length).toBe(0);
     });
@@ -298,7 +332,7 @@ describe('GitService integration — state mutations', () => {
       await svc.stashSave('branch me');
       // Move the original branch on, so the stash's base is no longer HEAD.
       commit(repo.path, 'later', { 'later.txt': 'x\n' });
-      await svc.stashBranch('from-stash', 0);
+      await svc.stashBranch('from-stash', top());
       expect(runGit(repo.path, ['symbolic-ref', '--short', 'HEAD']).trim()).toBe('from-stash');
       expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(base);
       expect(await svc.isDirty()).toBe(true);
@@ -306,7 +340,7 @@ describe('GitService integration — state mutations', () => {
     });
 
     it('stashBranch refuses an option-like branch name', async () => {
-      await expect(svc.stashBranch('-b', 0)).rejects.toThrow();
+      await expect(svc.stashBranch('-b', head(repo.path))).rejects.toThrow();
     });
 
     it('stashSave with keepIndex creates a stash but leaves staged changes in place', async () => {

@@ -92,7 +92,7 @@ describe('buildRefMenuItems', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Apply').action();
-    expect(modalStore.stashApply).toEqual({ show: true, index: 2, message: 'wip', drop: false });
+    expect(modalStore.stashApply).toEqual({ show: true, hash: commit.hash, index: 2, message: 'wip', drop: false });
   });
 
   it('asks before dropping a stash instead of dropping it at once', () => {
@@ -100,7 +100,7 @@ describe('buildRefMenuItems', () => {
     const post = vi.spyOn(getVsCodeApi(), 'postMessage');
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Drop').action();
-    expect(modalStore.stashDrop).toEqual({ show: true, index: 2, message: 'wip' });
+    expect(modalStore.stashDrop).toEqual({ show: true, hash: commit.hash, index: 2, message: 'wip' });
     expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'stashDrop' }));
     post.mockRestore();
   });
@@ -113,7 +113,7 @@ describe('buildRefMenuItems', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
     menuAction(stash.children, 'Create Branch from Stash').action();
-    expect(modalStore.stashBranch).toEqual({ show: true, index: 2, message: 'wip' });
+    expect(modalStore.stashBranch).toEqual({ show: true, hash: commit.hash, index: 2, message: 'wip' });
   });
 });
 

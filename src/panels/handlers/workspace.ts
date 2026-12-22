@@ -24,9 +24,9 @@ export const workspaceHandlers = {
 
   stashApply: async (ctx, message) => {
     if (message.payload.drop) {
-      await ctx.gitService.stashPop(message.payload.index);
+      await ctx.gitService.stashPop(message.payload.hash);
     } else {
-      await ctx.gitService.stashApply(message.payload.index);
+      await ctx.gitService.stashApply(message.payload.hash);
     }
     ctx.postOperationComplete('stashApply');
     void vscode.window.showInformationMessage(t(message.payload.drop ? 'stashPopped' : 'stashApplied'));
@@ -34,15 +34,15 @@ export const workspaceHandlers = {
   },
 
   stashDrop: async (ctx, message) => {
-    await ctx.gitService.stashDrop(message.payload.index);
+    await ctx.gitService.stashDrop(message.payload.hash);
     ctx.postOperationComplete('stashDrop');
     void vscode.window.showInformationMessage(t('stashDropped'));
     await ctx.refreshAll();
   },
 
   stashBranch: async (ctx, message) => {
-    const { name, index } = message.payload;
-    await ctx.gitService.stashBranch(name, index);
+    const { name, hash } = message.payload;
+    await ctx.gitService.stashBranch(name, hash);
     ctx.postOperationComplete('stashBranch');
     void vscode.window.showInformationMessage(t('stashBranched', name));
     await ctx.refreshAll();

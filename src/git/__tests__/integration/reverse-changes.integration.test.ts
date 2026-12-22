@@ -367,6 +367,34 @@ describe('GitService integration — a renamed file', () => {
   });
 });
 
+describe('GitService integration — a copied file (diff.renames=copies)', () => {
+  let repo: TempRepo;
+  let svc: GitService;
+  let hash: string;
+
+  beforeEach(() => {
+    repo = createTempRepo();
+    svc = new GitService(repo.path);
+    commit(repo.path, 'base', { 'a.txt': BASE_F });
+    runGit(repo.path, ['config', 'diff.renames', 'copies']);
+    // git finds a copy only when the source changed in the same commit.
+    hash = commit(repo.path, 'copy', { 'a.txt': BASE_F.replace('gamma', 'gamma2'), '사본.txt': CHANGED_F });
+  });
+  afterEach(() => repo.cleanup());
+
+  it('undoes the whole change by removing the copy, leaving its source alone', async () => {
+    await svc.reverseCommitChanges(hash, '사본.txt', undefined, 'a.txt');
+    expect(existsSync(join(repo.path, '사본.txt'))).toBe(false);
+    expect(read(repo, 'a.txt')).toContain('gamma2');
+  });
+
+  it('undoes one hunk of the copy, by the hunks shown for it', async () => {
+    await svc.reverseCommitChanges(hash, '사본.txt', { hunkIndex: 1 }, 'a.txt');
+    expect(read(repo, '사본.txt')).toBe(CHANGED_F.replace('xi2', 'xi'));
+    expect(read(repo, 'a.txt')).toContain('gamma2');
+  });
+});
+
 describe('GitService integration — paths with glob characters', () => {
   let repo: TempRepo;
   let svc: GitService;

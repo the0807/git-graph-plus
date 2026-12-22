@@ -11,6 +11,7 @@ import { parseViewFile, type OpenRequest } from '../protocol';
 import { text } from '../strings';
 import { ColorThemeKind, EventEmitter, Uri, window } from '../vscode';
 import { runInScope } from '../vscode/scope';
+import { Workspaces } from '../workspaces';
 import { fakeOrca } from './fake-orca';
 
 // The worker with the real MainPanel and git, behind a fake Orca.
@@ -50,6 +51,22 @@ describe('the graph tab', () => {
     expect(commits.map(c => c.subject)).toEqual(['three', 'two', 'one']);
     expect(orca.ofType('s1', 'setLocale').at(-1)?.payload).toMatchObject({ locale: 'ko' });
     expect(orca.violations).toEqual([]);
+  });
+
+  it('keeps the session opened last when an earlier open of the tab ends after it', async () => {
+    const orca = await start();
+    const { at } = Workspaces.prototype;
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(Workspaces.prototype, 'at').mockImplementationOnce(async function (this: Workspaces, place) {
+      await held;
+      return at.call(this, place);
+    });
+    const early = orca.open('s1').then(() => 'opened', () => 'over');
+    await orca.open('s2');
+    release();
+    expect(await early).toBe('over');
+    expect(await orca.request('p1', 'gg.ping', { session: 's2' })).toMatchObject({ status: 'alive' });
   });
 
   it('sends 10,000 commits within the limits', async () => {
@@ -350,11 +367,10 @@ describe('what only the tab can do', () => {
     await orca.open('s1');
     // Asked from a handler, so in the tab's own scope.
     let asked: Promise<string | undefined> | undefined;
-    const send = vi.spyOn(MainPanel.prototype, 'resolveRepoRelativePath').mockImplementation(() => {
+    const send = vi.spyOn(MainPanel.prototype, 'cancelConflictPrediction').mockImplementation(() => {
       asked = window.showErrorMessage('Sure?', { modal: true }, 'Yes');
-      return repo;
     });
-    await orca.send('p1', 's1', { type: 'copyFilePath', payload: { file: 'a' } });
+    await orca.send('p1', 's1', { type: 'cancelConflictPrediction', payload: { requestId: 'r' } });
     await waitFor(() => expect(tasks(orca)[0]).toMatchObject({ task: { kind: 'ask', message: 'Sure?', modal: true, buttons: ['Yes'] } }));
     send.mockRestore();
     await orca.open('s2');

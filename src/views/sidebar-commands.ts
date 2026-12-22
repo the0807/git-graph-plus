@@ -132,14 +132,14 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.stashApply', (stashItem: StashArg) => {
       // Item-only command: without a stash item, do nothing rather than fall
       // back to stash@{0} and apply a stash the user never picked.
-      const index = stashItem?.stash?.index;
-      if (typeof index !== 'number') return;
-      return runSidebarOp(() => git().stashApply(index));
+      const hash = stashItem?.stash?.hash;
+      if (!hash) return;
+      return runSidebarOp(() => git().stashApply(hash));
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
-      if (typeof stash?.index !== 'number') return;
-      showModal({ modal: 'stashPop', index: stash.index, message: stashLabel(stash) });
+      if (!stash?.hash) return;
+      showModal({ modal: 'stashPop', hash: stash.hash, index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.createBranch', () => {
       showModal({ modal: 'createBranch' });
@@ -208,13 +208,13 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashDrop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
-      if (typeof stash?.index !== 'number') return;
-      showModal({ modal: 'stashDrop', index: stash.index, message: stashLabel(stash) });
+      if (!stash?.hash) return;
+      showModal({ modal: 'stashDrop', hash: stash.hash, index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashBranch', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
-      if (typeof stash?.index !== 'number') return;
-      showModal({ modal: 'stashBranch', index: stash.index, message: stashLabel(stash) });
+      if (!stash?.hash) return;
+      showModal({ modal: 'stashBranch', hash: stash.hash, index: stash.index, message: stashLabel(stash) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.addWorktree', async (branchItem: BranchArg) => {
       // From a branch's menu the new worktree starts on that branch.

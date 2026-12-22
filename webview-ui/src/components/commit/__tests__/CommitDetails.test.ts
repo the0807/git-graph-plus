@@ -638,20 +638,6 @@ describe('CommitDetails — LFS badges', () => {
   });
 });
 
-describe('CommitDetails — file context menu', () => {
-  it('right-click on a file opens the context menu with file actions', async () => {
-    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    await openChangesTab(container);
-    await waitUntil(() => container.querySelector('.file-item'));
-    await fireEvent.contextMenu(container.querySelector('.file-item')!);
-    await waitFor(() => {
-      // ContextMenu renders into the page somewhere
-      expect(document.body.textContent ?? '').toMatch(/open/i);
-    });
-  });
-});
-
 describe('CommitDetails — parent hover preview', () => {
   it('mouseenter on a parent posts getCommitData when not cached', async () => {
     vi.useFakeTimers();
@@ -1108,10 +1094,10 @@ describe('CommitDetails — file context menu actions', () => {
     deliverCommitDiff('s1', [{ path: 'src/a.ts', status: 'M' }]);
     await openChangesTab(container);
     await choose(container, 'Restore file from stash');
-    expect(spy).toHaveBeenLastCalledWith(0, expect.any(String), ['src/a.ts']);
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ hash: 's1', index: 0 }), ['src/a.ts']);
     expect(document.body.textContent).not.toContain('Reverse File');
     await choose(container, 'Restore folder from stash', '.dir-item');
-    expect(spy).toHaveBeenLastCalledWith(0, expect.any(String), ['src']);
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ hash: 's1', index: 0 }), ['src']);
     spy.mockRestore();
   });
 });

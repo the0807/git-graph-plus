@@ -101,14 +101,14 @@ describe('sidebar commands', () => {
   it('applies only a stash the user picked', async () => {
     await run('gitGraphPlus.stashApply', undefined);
     expect(git.stashApply).not.toHaveBeenCalled();
-    await run('gitGraphPlus.stashApply', { stash: { index: 2 } });
-    expect(git.stashApply).toHaveBeenCalledWith(2);
+    await run('gitGraphPlus.stashApply', { stash: { index: 2, hash: 'h2' } });
+    expect(git.stashApply).toHaveBeenCalledWith('h2');
   });
 
   it('opens the conflict UI when a stash apply stops at conflicts', async () => {
     git.stashApply.mockRejectedValueOnce(new GitError('CONFLICT (content): Merge conflict in a.ts\n', 1, ['stash']));
     git.getConflictFiles.mockResolvedValueOnce(['a.ts']);
-    await run('gitGraphPlus.stashApply', { stash: { index: 0 } });
+    await run('gitGraphPlus.stashApply', { stash: { index: 0, hash: 'h0' } });
     expect(H.showConflictsWithPanel).toHaveBeenCalledWith(extensionUri, '/repo');
   });
 
@@ -141,7 +141,7 @@ describe('sidebar commands', () => {
 
 describe('sidebar commands that open a modal', () => {
   const remoteBranch = { name: 'origin/feat/x', remote: 'origin' };
-  const stash = { index: 1, message: 'WIP on main', hash: 'aaa' };
+  const stash = { index: 1, message: 'WIP on main', hash: 'h1' };
 
   it("each opens its modal with the item's details", async () => {
     const cases: Array<[string, unknown, ShowModalPayload]> = [
@@ -169,9 +169,9 @@ describe('sidebar commands that open a modal', () => {
       ['gitGraphPlus.renameBranch', { branch: { name: 'dev' } }, { modal: 'renameBranch', branchName: 'dev' }],
       ['gitGraphPlus.deleteTag', { tag: { name: 'v1' } }, { modal: 'deleteTag', tagName: 'v1' }],
       ['gitGraphPlus.deleteRemoteTag', { tag: { name: 'v1' } }, { modal: 'deleteRemoteTag', tagName: 'v1' }],
-      ['gitGraphPlus.stashPop', { stash }, { modal: 'stashPop', index: 1, message: 'WIP on main' }],
-      ['gitGraphPlus.stashDrop', { stash }, { modal: 'stashDrop', index: 1, message: 'WIP on main' }],
-      ['gitGraphPlus.stashBranch', { stash }, { modal: 'stashBranch', index: 1, message: 'WIP on main' }],
+      ['gitGraphPlus.stashPop', { stash }, { modal: 'stashPop', hash: 'h1', index: 1, message: 'WIP on main' }],
+      ['gitGraphPlus.stashDrop', { stash }, { modal: 'stashDrop', hash: 'h1', index: 1, message: 'WIP on main' }],
+      ['gitGraphPlus.stashBranch', { stash }, { modal: 'stashBranch', hash: 'h1', index: 1, message: 'WIP on main' }],
       ['gitGraphPlus.removeWorktree', { worktree: { path: '/wt', branch: 'dev' } },
         { modal: 'removeWorktree', path: '/wt', branch: 'dev' }],
     ];
@@ -195,10 +195,10 @@ describe('sidebar commands that open a modal', () => {
   });
 
   it('names an unlabeled stash by its ref in the pop and drop modals', async () => {
-    await run('gitGraphPlus.stashPop', { stash: { index: 3, message: '' } });
-    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', { modal: 'stashPop', index: 3, message: 'stash@{3}' });
-    await run('gitGraphPlus.stashDrop', { stash: { index: 0, message: '' } });
-    expect(H.showModalWithPanel).toHaveBeenLastCalledWith(extensionUri, '/repo', { modal: 'stashDrop', index: 0, message: 'stash@{0}' });
+    await run('gitGraphPlus.stashPop', { stash: { hash: 'h3', index: 3, message: '' } });
+    expect(H.showModalWithPanel).toHaveBeenCalledWith(extensionUri, '/repo', { modal: 'stashPop', hash: 'h3', index: 3, message: 'stash@{3}' });
+    await run('gitGraphPlus.stashDrop', { stash: { hash: 'h0', index: 0, message: '' } });
+    expect(H.showModalWithPanel).toHaveBeenLastCalledWith(extensionUri, '/repo', { modal: 'stashDrop', hash: 'h0', index: 0, message: 'stash@{0}' });
   });
 
   it('prefills the add-worktree modal with the default path for the active repo', async () => {

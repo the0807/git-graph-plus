@@ -16,18 +16,18 @@ describe('GitService', () => {
     service = new GitService('/tmp/test-repo');
   });
 
-  describe('stash index validation', () => {
-    it('rejects a negative or fractional index', async () => {
-      for (const index of [-1, 1.5]) {
-        await expect(service.stashApply(index)).rejects.toThrow('Invalid stash index');
-        await expect(service.stashPop(index)).rejects.toThrow('Invalid stash index');
-        await expect(service.stashDrop(index)).rejects.toThrow('Invalid stash index');
+  describe('stash commit validation', () => {
+    it('rejects what is not a full commit hash', async () => {
+      for (const hash of ['', '-x', 'stash@{0}', 'abc1234']) {
+        await expect(service.stashApply(hash)).rejects.toThrow('Invalid stash commit');
+        await expect(service.stashPop(hash)).rejects.toThrow('Invalid stash commit');
+        await expect(service.stashDrop(hash)).rejects.toThrow('Invalid stash commit');
       }
     });
 
-    it('stashApply accepts valid index', async () => {
+    it('stashApply accepts a full hash', async () => {
       mockExec(service, async () => '');
-      await expect(service.stashApply(0)).resolves.toBeUndefined();
+      await expect(service.stashApply('a'.repeat(40))).resolves.toBeUndefined();
     });
   });
 
@@ -656,14 +656,15 @@ describe('GitService', () => {
     it('merge passes --squash, checks something is staged, then commits via separate exec', async () => {
       mockExec(service, async (args) => {
         calls.push(args);
-        // `diff --cached --quiet` exits 1 when the squash staged changes.
-        if (args[0] === 'diff') throw new GitError('', 1, args);
+        // `diff --cached --quiet` exits 1 once the squash staged changes.
+        if (args[0] === 'diff' && calls.some(c => c[0] === 'merge')) throw new GitError('', 1, args);
         return '';
       });
       await expect(service.merge('feature', { squash: true })).resolves.toBe('merged');
-      expect(calls[0]).toContain('--squash');
-      expect(calls[1]).toEqual(['diff', '--cached', '--quiet']);
-      expect(calls[2]).toEqual(['commit', '--no-edit']);
+      expect(calls[0]).toEqual(['diff', '--cached', '--quiet']);
+      expect(calls[1]).toContain('--squash');
+      expect(calls[2]).toEqual(['diff', '--cached', '--quiet']);
+      expect(calls[3]).toEqual(['commit', '--no-edit']);
     });
 
     it('commitFixup runs commit --fixup <hash>', async () => {
@@ -1350,6 +1351,7 @@ describe('GitService.stashList error handling', () => {
 });
 
 describe('GitService.stashRestoreFiles', () => {
+  const STASH = 'a'.repeat(40);
   let svc: GitService;
   beforeEach(() => { svc = new GitService('/tmp/repo'); });
 
@@ -1360,9 +1362,9 @@ describe('GitService.stashRestoreFiles', () => {
       if (args[0] === 'ls-tree') return 'src/a.ts\0src/b.ts\0';
       return '';
     });
-    await svc.stashRestoreFiles(0, ['src/a.ts', 'src/b.ts']);
+    await svc.stashRestoreFiles(STASH, ['src/a.ts', 'src/b.ts']);
     expect(exec).toHaveBeenCalledWith([
-      'restore', '--source=stash@{0}', '--', ':(literal)src/a.ts', ':(literal)src/b.ts',
+      'restore', `--source=${STASH}`, '--', ':(literal)src/a.ts', ':(literal)src/b.ts',
     ]);
   });
 
@@ -1380,7 +1382,7 @@ describe('GitService.stashRestoreFiles', () => {
       if (args[0] === 'restore') restores.push(args.slice(args.indexOf('--') + 1));
       return '';
     });
-    await svc.stashRestoreFiles(0, paths);
+    await svc.stashRestoreFiles(STASH, paths);
     expect(listings.length).toBeGreaterThan(1);
     expect(listings.flat()).toEqual(paths);
     expect(restores.length).toBeGreaterThan(1);
@@ -1388,11 +1390,10 @@ describe('GitService.stashRestoreFiles', () => {
     for (const batch of restores) expect(batch.join(' ').length).toBeLessThan(10_000);
   });
 
-  it('rejects a bad index, no paths, or a path outside the repo', async () => {
-    await expect(svc.stashRestoreFiles(-1, ['a.ts'])).rejects.toThrow('Invalid stash index');
-    await expect(svc.stashRestoreFiles(1.5, ['a.ts'])).rejects.toThrow('Invalid stash index');
-    await expect(svc.stashRestoreFiles(0, [])).rejects.toThrow('No paths');
-    await expect(svc.stashRestoreFiles(0, ['../escape'])).rejects.toThrow('Unsafe path');
+  it('rejects a bad hash, no paths, or a path outside the repo', async () => {
+    await expect(svc.stashRestoreFiles('-x', ['a.ts'])).rejects.toThrow('Invalid stash commit');
+    await expect(svc.stashRestoreFiles(STASH, [])).rejects.toThrow('No paths');
+    await expect(svc.stashRestoreFiles(STASH, ['../escape'])).rejects.toThrow('Unsafe path');
   });
 });
 

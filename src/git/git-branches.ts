@@ -1,4 +1,4 @@
-import { GitError } from './git-error';
+import { GitError, RefusedError } from './git-error';
 import { autostashArgs } from './autostash';
 import { headRef } from './ref-names';
 
@@ -93,11 +93,13 @@ export class GitBranches {
     return `Squashed commit of the following:\n\n${log}`;
   }
 
-  /** 'up-to-date' when a squash had nothing to bring in (the branch was
+  /** A squash is refused over staged changes: its commit would take them in.
+   *  'up-to-date' when a squash had nothing to bring in (the branch was
    *  already merged): git stages nothing, and `git commit` would fail with
    *  "nothing to commit". */
   async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<'merged' | 'up-to-date'> {
     this.git.assertSafeRef(branch, 'merge');
+    if (options?.squash && await this.hasStagedChanges()) throw new RefusedError('staged-before-squash');
     const args = ['merge', branch];
     if (options?.noFf) {
       args.push('--no-ff');
@@ -106,7 +108,8 @@ export class GitBranches {
       args.push('--ff-only');
     }
     if (options?.squash) {
-      args.push('--squash');
+      // --ff: a `merge.ff` of false or only would make git refuse the squash.
+      args.push('--ff', '--squash');
     }
     await this.git.exec(args);
     if (options?.squash) {

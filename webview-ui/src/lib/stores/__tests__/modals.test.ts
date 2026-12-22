@@ -49,11 +49,11 @@ describe('modalStore.anyOpen', () => {
   it('counts each modal as open until it is closed, by its own close or by closeAll', () => {
     // A new modal without a row here doesn't compile.
     const opens: Record<ModalKey, () => void> = {
-      stashDrop: () => modalStore.openStashDrop(1, 'wip'),
-      stashBranch: () => modalStore.openStashBranch(1, 'wip'),
-      stashApply: () => modalStore.openStashApply(0, 'm', false),
+      stashDrop: () => modalStore.openStashDrop({ hash: 'h', index: 1, message: 'wip' }),
+      stashBranch: () => modalStore.openStashBranch({ hash: 'h', index: 1, message: 'wip' }),
+      stashApply: () => modalStore.openStashApply({ hash: 'h', index: 0, message: 'm' }, false),
       stashSave: () => modalStore.openStashSave(),
-      stashRestore: () => modalStore.openStashRestore(0, 'm', ['a']),
+      stashRestore: () => modalStore.openStashRestore({ hash: 'h', index: 0, message: 'm' }, ['a']),
       deleteBranch: () => modalStore.openDeleteBranch('b'),
       deleteTag: () => modalStore.openDeleteTag('t'),
       deleteRemoteTag: () => modalStore.openDeleteRemoteTag('v1'),
@@ -142,8 +142,8 @@ describe('modalStore — remaining open methods', () => {
 
 describe('modalStore.openStashRestore', () => {
   it('captures index, message and paths', () => {
-    modalStore.openStashRestore(2, 'wip', ['a.ts', 'b.ts']);
-    expect(modalStore.stashRestore).toEqual({ show: true, index: 2, message: 'wip', paths: ['a.ts', 'b.ts'] });
+    modalStore.openStashRestore({ hash: 'h', index: 2, message: 'wip' }, ['a.ts', 'b.ts']);
+    expect(modalStore.stashRestore).toEqual({ show: true, hash: 'h', index: 2, message: 'wip', paths: ['a.ts', 'b.ts'] });
     modalStore.closeStashRestore();
     expect(modalStore.stashRestore.show).toBe(false);
   });

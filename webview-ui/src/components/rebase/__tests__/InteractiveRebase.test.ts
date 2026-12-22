@@ -24,8 +24,6 @@ async function deliverCommits(commits: Commit[]) {
   await settle();
 }
 
-/** Answers every pending `checkDirty` request (the editor checks on mount,
- *  on each `logData`, and on Start). */
 function rebaseRequest() {
   return globalThis.__postedMessages.find(
     (m) => (m.data as { type?: string }).type === 'interactiveRebase'
@@ -42,9 +40,6 @@ const baseProps = {
 beforeEach(() => {
   globalThis.__postedMessages = [];
 });
-
-// Unmount between tests so a prior modal's window 'message' listener doesn't
-// also handle the next test's deliverCommits (which corrupts shared state).
 
 describe('InteractiveRebase — initial flow', () => {
   it('requests rebase commits on mount with the base', () => {
@@ -681,7 +676,7 @@ describe('InteractiveRebase — autosquash', () => {
     ]);
     await waitUntil(() => container.querySelector('textarea'));
     expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value)
-      .toBe('Add better feature\n\nsquash! Add feature\n\nExtra notes');
+      .toBe('Add better feature\n\nExtra notes');
   });
 
   it('hides the toggle and keeps order when there are no fixup!/squash! commits', async () => {

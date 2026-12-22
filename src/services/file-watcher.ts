@@ -74,6 +74,9 @@ export class FileWatcher implements vscode.Disposable {
     //   so we watch them at the main gitdir.
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'refs/**'));
     this.addWatcher(new vscode.RelativePattern(this.commonDir, 'packed-refs'));
+    // refs/stash is only the newest stash: dropping another one rewrites just
+    // this reflog, and moves the numbers of the older ones.
+    this.addWatcher(new vscode.RelativePattern(this.commonDir, 'logs/refs/stash'));
     // With the reftable backend (the default for repos created by Git 3.0) refs
     // and HEAD live in tables, and no file above changes. Every ref update
     // rewrites tables.list, so the table files themselves need no watching.

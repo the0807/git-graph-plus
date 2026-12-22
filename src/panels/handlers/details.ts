@@ -33,7 +33,7 @@ export const detailsHandlers = {
     if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     ctx.post({
       type: 'fileDiffData',
-      payload: { hash: message.payload.hash, file: message.payload.file, diff: diffs[0] || null },
+      payload: { hash: message.payload.hash, file: message.payload.file, diff: diffForFile(diffs, message.payload.file) },
     });
   },
 
@@ -143,8 +143,8 @@ export const detailsHandlers = {
   },
 
   restoreStashFiles: async (ctx, message) => {
-    const { index, paths: stashPaths } = message.payload;
-    await ctx.gitService.stashRestoreFiles(index, stashPaths);
+    const { hash, index, paths: stashPaths } = message.payload;
+    await ctx.gitService.stashRestoreFiles(hash, stashPaths);
     ctx.postOperationComplete('restoreStashFiles');
     // List up to 3 file names; collapse the rest into a "+N more" suffix
     // so the toast stays a single readable line.

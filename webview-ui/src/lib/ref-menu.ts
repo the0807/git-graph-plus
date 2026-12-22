@@ -142,7 +142,7 @@ function stashMenu(commit: Commit, name: string): MenuAction | null {
   const index = parseInt(match[1], 10);
   const entry = branchStore.stashes.find(s => s.index === index);
   // What each of its modals names the stash by.
-  const label = entry?.message || name;
+  const stash = { hash: commit.hash, index, message: entry?.message || name };
   const vscode = getVsCodeApi();
   return {
     label: name,
@@ -154,14 +154,14 @@ function stashMenu(commit: Commit, name: string): MenuAction | null {
         action: () => vscode.postMessage({ type: 'openStashInMultiDiff', payload: { index, hash: commit.hash, message: entry?.message } }),
       },
       MENU_SEPARATOR,
-      { label: t('sidebar.apply'), action: () => modalStore.openStashApply(index, label, false) },
-      { label: t('sidebar.pop'), action: () => modalStore.openStashApply(index, label, true) },
-      { label: t('stashBranch.menu'), action: () => modalStore.openStashBranch(index, label) },
+      { label: t('sidebar.apply'), action: () => modalStore.openStashApply(stash, false) },
+      { label: t('sidebar.pop'), action: () => modalStore.openStashApply(stash, true) },
+      { label: t('stashBranch.menu'), action: () => modalStore.openStashBranch(stash) },
       MENU_SEPARATOR,
       {
         label: t('sidebar.drop'),
         // Confirmed in a modal, as from the sidebar: a dropped stash is gone.
-        action: () => modalStore.openStashDrop(index, label),
+        action: () => modalStore.openStashDrop(stash),
         danger: true,
       },
     ],

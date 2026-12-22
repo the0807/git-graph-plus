@@ -79,6 +79,16 @@ describe('buildDefaultSquashMessage', () => {
     ];
     expect(buildDefaultSquashMessage(chain)).toBe('first\n\nbody of first\n\nsecond');
   });
+
+  // As `git rebase --autosquash` does, which comments that line out.
+  it('leaves out the subject of a commit marked to be folded in, not its notes', () => {
+    const chain = [
+      mkCommit('a', ['r'], 'Add feature'),
+      mkCommit('b', ['a'], 'fixup! Add feature'),
+      mkCommit('c', ['b'], 'squash! Add feature', 'Extra notes'),
+    ];
+    expect(buildDefaultSquashMessage(chain)).toBe('Add feature\n\nExtra notes');
+  });
 });
 
 describe('buildSquashTodos', () => {

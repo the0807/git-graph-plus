@@ -151,6 +151,17 @@ describe('App — message handling', () => {
     });
   });
 
+  it('closes an open modal when another repository becomes active, but not on a refreshed list', async () => {
+    render(App);
+    const repos = [{ path: '/r/a', name: 'a', type: 'root' as const }, { path: '/r/b', name: 'b', type: 'root' as const }];
+    postFromHost('repoList', { repos, active: '/r/a' });
+    modalStore.openDeleteTag('v1');
+    postFromHost('repoList', { repos, active: '/r/a' });
+    expect(modalStore.anyOpen).toBe(true);
+    postFromHost('repoList', { repos, active: '/r/b' });
+    expect(modalStore.anyOpen).toBe(false);
+  });
+
   it('repoList keeps the header on the active repo when the list is stale (issue #96)', async () => {
     // Reproduce the SCM repo-switch path: the extension posts repoList with the
     // new active path while the discovered list still only holds the old repo.
@@ -998,7 +1009,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
   const host = (payload: ShowModalPayload) => postFromHost('showModal', payload);
   it.each<[string, () => void, object]>([
     ['deleteTag', () => modalStore.openDeleteTag('v1.0'), { name: 'v1.0' }],
-    ['stashApply', () => modalStore.openStashApply(2, 'wip', false), { index: 2, drop: false }],
+    ['stashApply', () => modalStore.openStashApply({ hash: 'h2', index: 2, message: 'wip' }, false), { hash: 'h2', drop: false }],
     ['merge', () => modalStore.openMerge('feat', 'main'), { branch: 'feat' }],
     ['stashSave', () => modalStore.openStashSave(), {}],
     ['createBranch', () => modalStore.openCheckoutRemote('origin/feat', 'feat'), { startPoint: 'origin/feat', checkout: true }],
@@ -1010,7 +1021,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     ['deleteRemoteTag', () => host({ modal: 'deleteRemoteTag', tagName: 'v9' }), { name: 'v9' }],
     ['deleteRemoteBranch', () => modalStore.openDeleteRemoteBranch('origin', 'feat'), {}],
     ['worktreeRemove', () => modalStore.openRemoveWorktree('/wt', 'feat'), { path: '/wt' }],
-    ['stashDrop', () => host({ modal: 'stashDrop', index: 1, message: 'wip' }), { index: 1 }],
+    ['stashDrop', () => host({ modal: 'stashDrop', hash: 'h1', index: 1, message: 'wip' }), { hash: 'h1' }],
   ])('confirming posts %s and closes the modal', async (type, open, payload) => {
     commonBranchState();
     render(App);
@@ -1248,7 +1259,7 @@ describe('App — modal cancel/close callbacks', () => {
       createBranch: () => modalStore.openCreateBranch('HEAD'),
       createTag: () => modalStore.openCreateTag('HEAD'),
       stashSave: () => modalStore.openStashSave(),
-      stashApply: () => modalStore.openStashApply(0, 'wip', false),
+      stashApply: () => modalStore.openStashApply({ hash: 'h0', index: 0, message: 'wip' }, false),
       renameBranch: () => modalStore.openRenameBranch('old'),
       checkoutRemote: () => modalStore.openCheckoutRemote('origin/feat', 'feat'),
       setUpstream: () => modalStore.openSetUpstream('main', 'origin/main'),

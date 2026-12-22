@@ -1,4 +1,4 @@
-import { GitError, NoPushRemoteError, type NoPushRemoteReason } from '../git/git-service';
+import { GitError, NoPushRemoteError, RefusedError, type NoPushRemoteReason, type RefusalReason } from '../git/git-service';
 import { formatGitError } from '../git/git-error-formatter';
 import { t } from './l10n';
 
@@ -6,6 +6,12 @@ import { t } from './l10n';
 export function noPushRemoteText(reason: NoPushRemoteReason): string {
   return reason === 'no-remote' ? t('noPushRemote') : t('ambiguousPushRemote');
 }
+
+const REFUSAL_TEXT: Record<RefusalReason, () => string> = {
+  'rebase-list-changed': () => t('rebaseListChanged'),
+  'staged-before-squash': () => t('stagedBeforeSquash'),
+  'stash-gone': () => t('stashGone'),
+};
 
 /** The message to show for a failed operation. A GitError shows its cleaned-up
  *  stderr rather than the full "git xxx failed (exit N): ..." text; one that
@@ -17,5 +23,6 @@ export function errorMessageOf(err: unknown): string {
     return t('gitFailedSilently', err.args[0] ?? 'git', String(err.exitCode ?? '?'));
   }
   if (err instanceof NoPushRemoteError) return noPushRemoteText(err.reason);
+  if (err instanceof RefusedError) return REFUSAL_TEXT[err.reason]();
   return err instanceof Error ? err.message : String(err);
 }

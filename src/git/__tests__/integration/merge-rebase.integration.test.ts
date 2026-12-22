@@ -92,6 +92,32 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       await expect(svc.merge('topic', { squash: true })).resolves.toBe('merged');
     });
 
+    it.each(['false', 'only'])('squashes a diverged branch with merge.ff=%s in the config', async (ff) => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-q', '-b', 'topic']);
+      commit(repo.path, 'topic', { 't.txt': 't\n' });
+      runGit(repo.path, ['checkout', '-q', 'main']);
+      commit(repo.path, 'main', { 'm.txt': 'm\n' });
+      runGit(repo.path, ['config', 'merge.ff', ff]);
+
+      await expect(svc.merge('topic', { squash: true, message: 'squashed' })).resolves.toBe('merged');
+      expect(runGit(repo.path, ['log', '-1', '--format=%s %P']).trim().split(' ')).toHaveLength(2);
+    });
+
+    it.each(['ahead', 'already merged'])('refuses to squash a branch that is %s over staged changes, which the commit would take in', async (where) => {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-q', '-b', 'topic']);
+      if (where === 'ahead') commit(repo.path, 'topic', { 't.txt': 't\n' });
+      runGit(repo.path, ['checkout', '-q', 'main']);
+      const before = runGit(repo.path, ['rev-parse', 'HEAD']);
+      writeFileSync(join(repo.path, 'mine.txt'), 'wip\n');
+      runGit(repo.path, ['add', 'mine.txt']);
+
+      await expect(svc.merge('topic', { squash: true, message: 'squashed' })).rejects.toMatchObject({ reason: 'staged-before-squash' });
+      expect(runGit(repo.path, ['rev-parse', 'HEAD'])).toBe(before);
+      expect(runGit(repo.path, ['diff', '--cached', '--name-only']).trim()).toBe('mine.txt');
+    });
+
     it('squashMergeMessage is exactly the SQUASH_MSG git merge --squash writes, whatever the log config', async () => {
       commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['checkout', '-b', 'topic']);

@@ -318,20 +318,14 @@ describe('parseStashList', () => {
 
   describe('edge cases', () => {
     it('leaves out a line without a stash@{N} selector instead of taking it as stash@{0}', () => {
-      const raw = 'malformed\x00msg\x00date\x00\x00\nstash@{1}\x00ok\x00date\x00\x00';
+      const raw = 'malformed\x00msg\x00date\x00\x00\nstash@{1}\x00ok\x00date\x00\x00fff111';
       expect(parseStashList(raw).map(s => s.index)).toEqual([1]);
     });
   });
 
   describe('defensive fallbacks', () => {
-    it('handles a line with all fields missing except refStr', () => {
-      const raw = 'stash@{0}';
-      const result = parseStashList(raw);
-      expect(result[0].index).toBe(0);
-      expect(result[0].message).toBe('');
-      expect(result[0].date).toBe('');
-      expect(result[0].parentHash).toBeUndefined();
-      expect(result[0].hash).toBeUndefined();
+    it('leaves out a line without a commit, which no action could name', () => {
+      expect(parseStashList('stash@{0}')).toEqual([]);
     });
   });
 });

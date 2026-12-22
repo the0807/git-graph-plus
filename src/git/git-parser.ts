@@ -459,12 +459,12 @@ export function parseStashList(raw: string): StashEntry[] {
 
     const parents = fields[3]?.trim() ?? '';
     const parentHash = parents.split(' ')[0] || undefined;
-    const hash = fields[4]?.trim() || undefined;
+    const hash = fields[4]?.trim();
 
-    // Every action on a stash goes by its index: a line without a readable
-    // selector is left out rather than taken as stash@{0}, another stash.
+    // A line without a readable selector or commit is left out rather than
+    // taken for another stash.
     const indexMatch = refStr.match(/stash@\{(\d+)\}/);
-    if (!indexMatch) return [];
+    if (!indexMatch || !hash) return [];
     return [{ index: parseInt(indexMatch[1], 10), message, date, parentHash, hash }];
   });
 }

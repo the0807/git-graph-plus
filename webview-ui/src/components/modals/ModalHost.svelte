@@ -101,7 +101,7 @@
     index={modalStore.stashDrop.index}
     message={modalStore.stashDrop.message}
     onClose={() => { modalStore.closeStashDrop(); }}
-    onDrop={() => { const { index } = modalStore.stashDrop; modalStore.closeStashDrop(); vscode.postMessage({ type: 'stashDrop', payload: { index } }); }}
+    onDrop={() => { const { hash } = modalStore.stashDrop; modalStore.closeStashDrop(); vscode.postMessage({ type: 'stashDrop', payload: { hash } }); }}
   />
 {/if}
 
@@ -110,7 +110,7 @@
     index={modalStore.stashBranch.index}
     message={modalStore.stashBranch.message}
     onClose={() => { modalStore.closeStashBranch(); }}
-    onCreate={(name) => { const { index } = modalStore.stashBranch; modalStore.closeStashBranch(); vscode.postMessage({ type: 'stashBranch', payload: { index, name } }); }}
+    onCreate={(name) => { const { hash } = modalStore.stashBranch; modalStore.closeStashBranch(); vscode.postMessage({ type: 'stashBranch', payload: { hash, name } }); }}
   />
 {/if}
 
@@ -121,7 +121,7 @@
     drop={modalStore.stashApply.drop}
     targetBranch={branchStore.currentBranchLabel}
     onClose={() => { modalStore.closeStashApply(); }}
-    onApply={() => { const { index, drop } = modalStore.stashApply; modalStore.closeStashApply(); vscode.postMessage({ type: 'stashApply', payload: { index, drop } }); }}
+    onApply={() => { const { hash, drop } = modalStore.stashApply; modalStore.closeStashApply(); vscode.postMessage({ type: 'stashApply', payload: { hash, drop } }); }}
   />
 {/if}
 
@@ -131,7 +131,7 @@
     message={modalStore.stashRestore.message}
     paths={modalStore.stashRestore.paths}
     onClose={() => { modalStore.closeStashRestore(); }}
-    onRestore={() => { const { index, paths } = modalStore.stashRestore; const plainPaths = [...paths]; modalStore.closeStashRestore(); vscode.postMessage({ type: 'restoreStashFiles', payload: { index, paths: plainPaths } }); }}
+    onRestore={() => { const { hash, index, paths } = modalStore.stashRestore; const plainPaths = [...paths]; modalStore.closeStashRestore(); vscode.postMessage({ type: 'restoreStashFiles', payload: { hash, index, paths: plainPaths } }); }}
   />
 {/if}
 

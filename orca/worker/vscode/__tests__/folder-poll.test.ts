@@ -64,6 +64,8 @@ describe('pollFolder on a gitdir', () => {
     expect(await next()).toEqual([{ file: 'MERGE_HEAD', kind: 'create' }]);
     rmSync(join(dir, 'worktrees'), { recursive: true });
     expect(await next()).toEqual([{ file: 'worktrees/w/HEAD', kind: 'delete' }]);
+    write('logs/refs/stash', 'a');
+    expect(await next()).toEqual([{ file: 'logs/refs/stash', kind: 'create' }]);
     write('objects/y', 'a');
     write('logs/HEAD', 'a');
     await quiet();
