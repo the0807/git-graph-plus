@@ -22,11 +22,11 @@ git checkout -b fix/short-description
 
 - **Bugs and features**: please open an issue first (templates are provided in English and Korean), or comment on an existing one, so we can agree on the approach before you write code.
 - **Check open pull requests** so you don't duplicate work in progress.
-- **Scope**: staging, committing and inline blame are intentionally left to VS Code's built-in Source Control. Git Graph Plus focuses on everything else.
+- **Scope**: staging, committing and inline blame are intentionally left to the built-in Source Control of VS Code or Orca. Git Graph Plus focuses on everything else.
 
 ## Development setup
 
-Requirements: Node.js (the CI uses Node 24), Git, and VS Code. The root and the webview have separate `package.json` files.
+Requirements: Node.js (the CI uses Node 24), Git, and VS Code or [Orca](https://github.com/stablyai/orca) 1.4.318 or later. The root and the webview have separate `package.json` files.
 
 ```bash
 npm install && cd webview-ui && npm install && cd ..
@@ -34,7 +34,24 @@ npm run build    # build the extension (esbuild) and the webview (vite)
 npm run dev      # watch both
 ```
 
+### VS Code
+
 Press `F5` in VS Code to build both projects and launch an Extension Development Host with them (`.vscode/launch.json`).
+
+### Orca
+
+The same code also builds a plugin for Orca, into `dist-orca/`:
+
+```bash
+npm run build:orca
+orca plugin dev watch dist-orca    # load it into Orca and print its logs, until Ctrl-C
+```
+
+The first time, Orca lists what the plugin may do and asks you to approve it. While it is loaded, run `npm run build:orca` again after a change and Orca reloads the plugin. To keep it loaded without the logs, use `orca plugin dev load dist-orca` instead, and `orca plugin dev unload dist-orca` to remove it. `orca plugin logs local.git-graph-plus` prints its recent log lines.
+
+The plugin is a layer around the extension's code: `orca/worker/vscode/` stands in for the `vscode` module and has only what the shared code uses. When code in `src/` starts using another VS Code API, `npm run typecheck:orca` fails until it is added there.
+
+### Architecture
 
 The extension has two processes: the extension host in `src/` and a Svelte 5 webview in `webview-ui/`. [`CLAUDE.md`](CLAUDE.md) describes the architecture; the message protocol between the two is in [`.claude/rules/messaging.md`](.claude/rules/messaging.md) and the refresh model in [`.claude/rules/refresh-model.md`](.claude/rules/refresh-model.md).
 
@@ -46,7 +63,9 @@ Run these before opening a pull request. CI runs the same checks.
 npm run lint                      # eslint, both projects
 npm run typecheck                 # extension type check
 cd webview-ui && npm run check    # webview type check (svelte-check)
-npm test                          # vitest, backend + webview
+npm run typecheck:orca            # Orca plugin type check
+npm run build:orca && npm run check:orca    # Orca plugin build and its limits
+npm test                          # vitest: backend, webview and the Orca plugin
 ```
 
 Backend tests run against the real `git` CLI. The Git Flow integration tests are skipped when `git-flow` is not installed.
@@ -55,9 +74,11 @@ Backend tests run against the real `git` CLI. The Git Flow integration tests are
 
 - **Cross-platform**: code must work on Windows, macOS and Linux. Use the helpers in `src/utils/path.ts` for paths.
 - **`src/git/` must not import `vscode`**: it is tested directly against git. VS Code-specific code lives in `extension.ts`, `panels/` or a bridge module.
+- **Both apps**: a change to shared code has to work in VS Code and in Orca. What the two do differently, such as opening a file or a terminal, goes through `hostActions()` (`src/host/host-actions.ts`).
 - **Follow existing patterns**: reuse the project's mechanisms for messaging, state, modals and errors instead of adding a parallel one. Search for an existing helper before writing a new one.
 - **Types**: no `any`. Prefer precise types such as unions and typed keys.
 - **Tests**: a bug fix comes with a regression test that fails without the fix, and new logic comes with unit tests.
+- **Files**: no symlinks, executables, archives, or TTF and OTF fonts anywhere in the repository. Orca's plugin directory refuses a release that has one.
 - **Localization**: every user-facing string is localized in English, Korean and Simplified Chinese:
   - `package.nls*.json` for strings in `package.json`
   - `l10n/bundle.l10n*.json` for extension-host strings (`t()` from `src/utils/l10n.ts`)

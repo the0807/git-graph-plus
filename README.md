@@ -2,6 +2,7 @@
 
 [![VS Code Marketplace](https://img.shields.io/badge/Install-VS%20Code%20Marketplace-007ACC?logo=data:image/svg%2bxml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiBmaWxsPSJ3aGl0ZSI+PHBhdGggZD0iTTE1LjQzNCAxLjcyODg3TDEyLjE0IDAuMTQ0ODc1QzEyLjAwMiAwLjA3ODg3NSAxMS44NTUgMC4wNDY4NzUgMTEuNzA5IDAuMDQ2ODc1QzExLjM1MyAwLjA0Njg3NSAxMS4xOCAwLjIxMTg3NSAxMS4xNTUgMC4yMjg4NzVDMTEuMDczIDAuMjcwODc1IDExLjAwNSAwLjMzNzg3NSAxMS4wMDQgMC4zMzg4NzVMNC42OTggNi4wODg4OEwxLjk1MSA0LjAwNDg4QzEuODMyIDMuOTEzODggMS42OSAzLjg2OTg3IDEuNTQ4IDMuODY5ODdDMS4zODcgMy44Njk4NyAxLjIyNiAzLjkyNzg4IDEuMSA0LjA0Mjg4TDAuMjE5IDQuODQzODdDMC4wNzQgNC45NzU4NyAwLjAwMSA1LjE1Njg4IDAuMDAxIDUuMzM2ODdDMC4wMDEgNS41MTY4NyAwLjA3MyA1LjY5Njg4IDAuMjE4IDUuODI4ODhMMi42IDguMDAwODhMMC4yMTcgMTAuMTcxOUMwLjA3MiAxMC4zMDM5IDAgMTAuNDgzOSAwIDEwLjY2MzlDMCAxMC44NDM5IDAuMDczIDExLjAyNDkgMC4yMTggMTEuMTU2OUwxLjA5OSAxMS45NTc5QzEuMjI2IDEyLjA3MjkgMS4zODYgMTIuMTMwOSAxLjU0NyAxMi4xMzA5QzEuNjg4IDEyLjEzMDkgMS44MyAxMi4wODU5IDEuOTUgMTEuOTk1OUw0LjY5NyA5LjkxMTg3TDExLjAwMyAxNS42NjE5QzExLjAwMyAxNS42NjE5IDExLjA3MiAxNS43Mjk5IDExLjE1NSAxNS43NzE5QzExLjE3OSAxNS43ODg5IDExLjM1MyAxNS45NTI5IDExLjcwOSAxNS45NTI5QzExLjg1NSAxNS45NTI5IDEyLjAwMyAxNS45MjA5IDEyLjE0MSAxNS44NTQ5TDE1LjQzNSAxNC4yNzA5QzE1Ljc4MSAxNC4xMDQ5IDE2LjAwMSAxMy43NTM5IDE2LjAwMSAxMy4zNjk5VjIuNjI4ODhDMTYuMDAxIDIuMjQ0ODcgMTUuNzgxIDEuODk0ODggMTUuNDM1IDEuNzI3ODdMMTUuNDM0IDEuNzI4ODdaTTcuMjE3IDcuOTk5ODhMMTIuMDAyIDQuMzY5ODdWMTEuNjI5OUw3LjIxNyA3Ljk5OTg4WiIvPjwvc3ZnPg==)](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus)
 [![Open VSX](https://img.shields.io/badge/Install-Open%20VSX-a60ee5?logo=openvsx&logoColor=white)](https://open-vsx.org/extension/the0807/git-graph-plus)
+[![Orca Plugins](https://img.shields.io/badge/Install-Orca%20Plugins-1D9A8A?logo=data:image/svg%2bxml;base64,PHN2ZyB3aWR0aD0iMzE4LjYwMjMzIiBoZWlnaHQ9IjIwMi42NjY2NyIgdmlld0JveD0iMCAwIDMxOC42MDIzMiAyMDIuNjY2NjciIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTYuNjY2NjY2OSwtNzAuNjY2NjY5KSI%2BPHBhdGggc3R5bGU9ImZpbGw6I2ZmZmZmZiIgZD0ibSAxNzcuODEzMTEsMjQ4LjMzMzM0IGMgMjMuODIzMDQsLTQxLjI5NzkzIDQwLjU0MDQ1LC02Ni44NDYyNiA0OS41MTIwNywtNzUuNjY2NjcgNi44MTY4NSwtNi43MDE5NiAxMC4wNzM3MywtOC43Mzc0IDIwLjA3MjY1LC0xMi41NDQ3NSAzNC41NzgyMiwtMTMuMTY2NTUgNjEuMDQ2NzQsLTI2Ljc4NzMzIDcyLjM3MjIyLC0zNy4yNDI5NSA5LjYyOTI0LC04Ljg4OTY2IDkuMzQyODYsLTkuMDExNDIgLTIzLjQzNjcxLC05Ljk2NCAtMzUuNzE3NTYsLTEuMDM3OTYgLTQzLjcyOTg5LDAuNDIxMTkgLTYyLjE3NTQ2LDExLjMyMyAtMTYuNzIxMTgsOS44ODI2NSAtMzQuMjAxMDMsMzAuMTEyMjUgLTQyLjc0NzA0LDQ5LjQ3MTU3IC0yLjU3MzUzLDUuODI5ODUgLTE0LjgxMjk0LDQ0LjMwNTYgLTI3Ljk2Mzk5LDg3LjkwNzQ3IC0yLjg2MDM2LDkuNDgzNDMgLTMuMDI0NjYsMTEuNzE2MzMgLTAuODYyMTMsMTEuNzE2MzMgMC40NDM4MiwwIDcuMjk2NTksLTExLjI1IDE1LjIyODM5LC0yNSB6IG0gLTY1LjE0NjQ0LC04LjMyMjY3IEMgMTIwLDIzOS4zMzI2IDEzMC41LDIzNy41MDk3OSAxMzYsMjM1Ljk1OTk4IGMgNS41LC0xLjU0OTggMTIuMjUsLTMuMTM3ODMgMTUsLTMuNTI4OTUgMi43NSwtMC4zOTExMSA1LC0wLjk1NDg1IDUsLTEuMjUyNzUgMCwtMC4yOTc4OSAyLjE1MTM1LC03LjU4NDg3IDQuNzgwNzgsLTE2LjE5MzI4IDguNDkyMDksLTI3LjgwMjAxIDEyLjIxMzM0LC00MC40MTYyOSAyMS4xMzc0NywtNzEuNjUxNjYgNC44MTg5MSwtMTYuODY2NjcgMTEuMjM1MDIsLTM5LjE4NSAxNC4yNTgwMiwtNDkuNTk2MzAxIDUuMTI4MDMsLTE3LjY2MTAzIDUuNzQ3NjMsLTIzLjA3MDM3IDIuNjQyNTMsLTIzLjA3MDM3IC0xLjg0ODg3LDAgLTQuMDcwNDgsNi45MDgyOTMgLTE2LjcyMjQzLDUyLjAwMDAwMSAtMjEuNzg5NzUsNzcuNjU4OTYgLTIwLjgwODA2LDc0Ljc0MzkzIC0yNi44NDc5NCw3OS43MjI1MSAtNy41OTI1LDYuMjU4MzggLTI1LjAzOTE2LDE0LjgyNTI0IC0zNi4xMDg1NiwxNy43MzA0NCAtMTcuMDk0Nyw0LjQ4NjU2IC0zMy40MTA1OTksMy44NjcyNCAtNTMuMTE2NzY1LC0yLjAxNjIyIC0xOC41NjkyNDIsLTUuNTQ0MDMgLTIzLjE0MjY2MiwtNS44MDI4NCAtMzMuNjM5NzU0LC0xLjkwMzcgLTUuODc1NDI0LDIuMTgyNDIgLTkuODY0MTUyLDUuMDQzNjMgLTE2LjcxNjY4NCwxMS45OTEyNyAtNC45NSw1LjAxODcgLTkuMDAwMDAwMSwxMC4wMjg4NCAtOS4wMDAwMDAxLDExLjEzMzY0IDAsMS43NTE3NCA1LjkyNzY5MjEsMi4wMDI5OSA0Ni4zMzMzMzUxLDEuOTYzODMgMjUuNDgzMzM0LC0wLjAyNDcgNTIuMzMzMzM4LC0wLjU5OTY5IDU5LjY2NjY2OCwtMS4yNzc3NyB6IE0gMjUyLjY5NTEzLDEwNC42MzcwOCBjIDEyLjE4MjY3LC0zLjQ4NjUxIDE1Ljc3MzA0LC03Ljg5NTUwMyA5LjYzODIxLC0xMS44MzU3NzMgLTEwLjE5Mjk2LC02LjU0NjcyNiAtMzYuMTk4NDksLTEuNzczMDEgLTQxLjE5NDM2LDcuNTYxODYzIC0xLjI1NTYsMi4zNDYxIC0wLjk4Njk4LDMuMjAzNyAxLjY4MzUzLDUuMzc1IDIuNjk0NzEsMi4xOTA5OCA0LjU5OTkxLDIuNDc2OTEgMTIuNTM5MjgsMS44ODE4OSA1LjE0ODk5LC0wLjM4NTkgMTIuOTQ4OTksLTEuNzI4MjQgMTcuMzMzMzQsLTIuOTgyOTggeiIgLz48L2c%2BPC9zdmc%2B)](https://orca.dev/plugins/the0807/git-graph-plus)
 
 [![CI](https://github.com/the0807/git-graph-plus/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/the0807/git-graph-plus/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/the0807/git-graph-plus/branch/develop/graph/badge.svg)](https://codecov.io/gh/the0807/git-graph-plus)
@@ -10,9 +11,9 @@
 
 [한국어](README.ko.md)
 
-A modern, full-featured Git GUI for VS Code. Visualize your commit history, manage branches, and perform advanced git operations - all without leaving your editor.
+A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stablyai/orca). Visualize your commit history, manage branches, and perform advanced git operations - all without leaving your editor.
 
-> Staging, committing, and inline blame use VS Code's built-in Source Control. Git Graph+ focuses on everything else.
+> Staging, committing, and inline blame use the built-in Source Control of VS Code or Orca. Git Graph+ focuses on everything else.
 
 ![Git Graph+](resources/main.gif)
 
@@ -218,7 +219,9 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 ## Getting Started
 
-1. Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus)
+### VS Code
+
+1. Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=the0807.git-graph-plus), or from [Open VSX](https://open-vsx.org/extension/the0807/git-graph-plus) in editors that use it, such as Cursor and VSCodium
 2. Open a folder containing a Git repository
 3. Open Git Graph+ using any of:
    - **Command Palette** - `Open Git Graph+`
@@ -228,6 +231,26 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 > For the best experience, enable these VS Code settings:
 > - `git.autofetch: true` - keeps the graph up to date by periodically fetching from all remotes
 > - `git.fetchPrune: true` - removes stale remote-tracking branches on each fetch
+
+### Orca
+
+1. Install from [Orca Plugins](https://orca.dev/plugins/the0807/git-graph-plus): open **Settings > Plugins** in Orca, or run `orca plugin install the0807/git-graph-plus`
+2. Open a workspace with a Git repository
+3. Open Git Graph+ using any of:
+   - **Command Palette** - `Git Graph+: Open`
+   - **Status bar** - Click the branch icon
+   - **Right sidebar** - The Git Graph+ panel lists branches, remotes, tags, stashes and worktrees, like the tree views in VS Code
+
+The graph and its features are the same as in VS Code. What differs:
+
+| In Orca | |
+| --- | --- |
+| **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers, WSL and paired Orca servers are not supported. |
+| **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
+| **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
+| **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
+| **Colors and icons** | The interface follows your Orca theme; syntax colors and file icons are built in |
+| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. |
 
 ---
 
@@ -268,7 +291,7 @@ A modern, full-featured Git GUI for VS Code. Visualize your commit history, mana
 
 ### Operation Defaults
 
-Preset the default options for each operation dialog under `gitGraphPlus.defaults.*` (configure in VS Code Settings):
+Preset the default options for each operation dialog under `gitGraphPlus.defaults.*` (configure in the settings of VS Code or Orca):
 
 | Operation       | Options (under `gitGraphPlus.defaults.`)                                                     |
 | --------------- | -------------------------------------------------------------------------------------------- |
@@ -293,8 +316,8 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 
 ## Requirements
 
-- VS Code 1.86.0 or later
-- Git installed and available in PATH (or configured via the `git.path` setting) - Git Graph+ shows a guidance message if it can't be found
+- VS Code 1.86.0 or later, or Orca 1.4.318 or later
+- Git installed and available in PATH (or, in VS Code, configured via the `git.path` setting) - Git Graph+ shows a guidance message if it can't be found
 
 ## Acknowledgements
 
