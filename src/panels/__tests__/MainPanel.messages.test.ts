@@ -14,6 +14,7 @@ import { extUri, postedOfType, dispatch, useMainPanelHarness } from './MainPanel
 import { H } from './MainPanel.mocks';
 import { commit } from '../../git/__tests__/commit-fixture';
 import { GitError } from '../../git/git-service';
+import { localRepoHost } from '../../git/local-repo-host';
 import { RepoDiscoveryService } from '../../services/repo-discovery';
 import type { RepoInfo } from '../../git/types';
 import type { BisectState } from '../../git/types';
@@ -156,15 +157,18 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('externalDiffFailed');
   });
 
-  it('revealInExplorer resolves the repo path and runs revealFileInOS', async () => {
+  it('revealInExplorer shows a file in the file manager, or says it is not checked out', async () => {
     const vscode = await import('vscode');
-
+    const exists = vi.spyOn(localRepoHost, 'exists').mockResolvedValueOnce(true).mockResolvedValueOnce(false);
     await dispatch({ type: 'revealInExplorer', payload: { file: 'src/app.ts' } });
+    const reveals = () => vi.mocked(vscode.commands.executeCommand).mock.calls.filter(c => c[0] === 'revealFileInOS');
+    expect(reveals()).toEqual([['revealFileInOS', expect.objectContaining({ fsPath: expect.stringMatching(/app\.ts$/) as string })]]);
 
-    const call = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
-      .find(c => c[0] === 'revealFileInOS')!;
-    expect(call).toBeDefined();
-    expect((call[1] as { fsPath: string }).fsPath).toBe(resolvePath('/repo', 'src/app.ts'));
+    // A file of another branch: the file manager would do nothing, silently.
+    await dispatch({ type: 'revealInExplorer', payload: { file: 'src/other.ts' } });
+    expect(reveals()).toHaveLength(1);
+    expect(vscode.window.showWarningMessage).toHaveBeenCalledWith('fileNotInWorkingTree');
+    exists.mockRestore();
   });
 
   it('copyFilePath copies the absolute path to the clipboard', async () => {

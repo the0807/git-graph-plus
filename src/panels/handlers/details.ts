@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { posix } from 'path';
+import { currentRepoHost } from '../../git/current-host';
 import { MAX_IMAGE_BYTES } from '../../git/git-objects';
 import { imageMimeType } from '../../git/image-types';
 import { diffForFile, renamePaths } from '../../git/git-diff';
@@ -98,6 +99,11 @@ export const detailsHandlers = {
 
   revealInExplorer: async (ctx, message) => {
     const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'revealInExplorer');
+    // The file managers do nothing for a path that isn't there, such as a file of another branch.
+    if (!await currentRepoHost().exists(fullPath)) {
+      void vscode.window.showWarningMessage(t('fileNotInWorkingTree', message.payload.file));
+      return;
+    }
     await hostActions().revealInFileManager(fullPath);
   },
 
