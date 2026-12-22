@@ -42,6 +42,11 @@ export type Requests = {
   'gg.ping': { input: PingRequest; output: PingReply };
 };
 
+/** Sent among the app's messages: the worker is done with the action the tab
+ *  sent as its message `seq`. An action still open when the session ends has
+ *  an unknown result. */
+export type DoneMessage = { type: 'gg.done'; seq: number };
+
 export type NotifyLevel = 'info' | 'warning' | 'error';
 
 /** Worker to tab (`panels.post`). */

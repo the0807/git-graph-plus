@@ -124,6 +124,17 @@ describe('the graph tab', () => {
     }, { timeout: 25_000, interval: 2_500 });
   });
 
+  it('says when an action has finished, also a failed one, but not for a view request', async () => {
+    commit(repo, 'one');
+    runGit(repo, ['tag', 'v1']);
+    const orca = await start();
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await orca.send('p1', 's1', { type: 'deleteTag', payload: { name: 'v1' } });
+    await orca.send('p1', 's1', { type: 'deleteBranch', payload: { name: 'missing' } });
+    await waitFor(() => expect(orca.ofType('s1', 'gg.done').map(m => (m as unknown as { seq: number }).seq).sort()).toEqual([2, 3]));
+  });
+
   it('ends the session a tab had before', async () => {
     const orca = await start();
     await orca.open('s1', 'p1');

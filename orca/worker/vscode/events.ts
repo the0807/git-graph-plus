@@ -20,17 +20,24 @@ export class EventEmitter<T> {
     return subscription;
   };
 
-  /** A listener that fails doesn't keep the event from the others, and an
-   *  async one's rejection is caught: unhandled, it would end the worker. */
   fire(e: T): void {
+    void this.fireAndWait(e);
+  }
+
+  /** Resolves when every listener is done, and never rejects. One that fails
+   *  doesn't keep the event from the others; an async one's rejection would,
+   *  unhandled, end the worker. */
+  async fireAndWait(e: T): Promise<void> {
+    const running: Promise<unknown>[] = [];
     for (const listener of [...this.listeners]) {
       try {
         const result = listener(e);
-        if (result instanceof Promise) result.catch((err: unknown) => logFailure('event listener failed', err));
+        if (result instanceof Promise) running.push(result.catch((err: unknown) => logFailure('event listener failed', err)));
       } catch (err) {
         logFailure('event listener failed', err);
       }
     }
+    await Promise.all(running);
   }
 
   dispose(): void {

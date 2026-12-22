@@ -19,12 +19,14 @@ function fakeWorker() {
     delay: 0,
     /** Runs while the worker answers `gg.open`. */
     onOpen: null as (() => void) | null,
+    onTry: null as (() => void) | null,
     posted: 0,
   };
   const reject = (code: string) => Object.assign(new Error(code), { code });
   const bridge: PluginBridge = {
     async request(name: string, input: unknown) {
       if (name === 'gg.open') {
+        state.onTry?.();
         if (state.failOpen) throw state.failOpen;
         opens.push(input as OpenRequest);
         state.session = (input as OpenRequest).session;
@@ -205,26 +207,29 @@ describe('Connection', () => {
     expect(worker.pings).toHaveBeenCalledTimes(1);
   });
 
-  it('says so when the connection is lost before a push finished', async () => {
+  it.each(['push', 'merge'])('reports a %s still running when the session ends', async type => {
     const { worker, connection, delivered } = await connect();
-    connection.send({ type: 'push' });
+    connection.send({ type });
     await settle();
     worker.state.session = null;
     await vi.advanceTimersByTimeAsync(20_000);
     expect(delivered).toEqual([interrupted]);
-    expect(worker.types()).toEqual(['push']);
+    expect(worker.types()).toEqual([type]);
   });
 
-  it('says nothing about a push that had finished', async () => {
+  it('says nothing about an action that had finished, or about a view request', async () => {
     const { worker, connection, delivered } = await connect();
-    connection.send({ type: 'push' });
+    connection.send({ type: 'merge' });
+    connection.send({ type: 'getStats' });
     await settle();
-    const done = { type: 'operationComplete', payload: { operation: 'push' } };
-    worker.message(done);
+    const complete = { type: 'operationComplete', payload: { operation: 'merge' } };
+    worker.message(complete);
+    worker.message({ type: 'gg.done', seq: 1 });
     await settle();
     worker.state.session = null;
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(delivered).toEqual([done]);
+    // `gg.done` is not the app's business.
+    expect(delivered).toEqual([complete]);
   });
 
   it('reopens when a message was lost', async () => {
@@ -245,16 +250,40 @@ describe('Connection', () => {
     expect(worker.types()).toEqual(['getStats']);
   });
 
-  it('keeps trying when the worker cannot be reached', async () => {
+  it('says once why it cannot reconnect, and tries less and less often', async () => {
     const { worker, onNotify } = await connect();
+    const tries: number[] = [];
+    const start = Date.now();
+    worker.state.session = null;
+    worker.state.failOpen = new Error('the reason');
+    worker.state.onTry = () => { tries.push((Date.now() - start) / 1_000); };
+    await vi.advanceTimersByTimeAsync(1_300_000);
+    expect(tries).toEqual([20, 40, 80, 160, 320, 620, 920, 1220]);
+    expect(onNotify.mock.calls).toEqual([['error', `${text('connectionFailed', 'ko')} the reason`]]);
+
+    worker.state.failOpen = null;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(worker.opens).toHaveLength(2);
+  });
+
+  it('tries again at once when the user does something, or comes back to the tab', async () => {
+    const { worker, connection, delivered } = await connect();
     worker.state.session = null;
     worker.state.failOpen = new Error('unavailable');
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(onNotify).toHaveBeenCalledOnce();
-    expect(onNotify).toHaveBeenCalledWith('error', text('connectionFailed', 'ko'));
+    await vi.advanceTimersByTimeAsync(200_000);
     worker.state.failOpen = null;
-    await vi.advanceTimersByTimeAsync(20_000);
+    connection.send({ type: 'push' });
+    await settle();
     expect(worker.opens).toHaveLength(2);
+    expect(delivered).toEqual([notRun]);
+
+    worker.state.session = null;
+    worker.state.failOpen = new Error('unavailable');
+    await vi.advanceTimersByTimeAsync(200_000);
+    worker.state.failOpen = null;
+    connection.shown();
+    await settle();
+    expect(worker.opens).toHaveLength(3);
   });
 
   it('keeps its session while hidden', async () => {

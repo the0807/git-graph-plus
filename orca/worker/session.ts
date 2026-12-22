@@ -1,5 +1,6 @@
 import type { WorkerChannel } from './channel';
-import { ChunkAssembler, type Chunk } from './protocol';
+import { ChunkAssembler, type Chunk, type DoneMessage } from './protocol';
+import { isViewMessage } from './view-messages';
 import { EventEmitter } from './vscode/events';
 import { ViewColumn, type WebviewPanel } from './vscode/types';
 
@@ -17,7 +18,7 @@ export class GraphSession {
    * @param tab Orca's id for the open tab.
    * @param onDispose Called once, before MainPanel hears of it.
    */
-  constructor(readonly id: string, readonly tab: string, channel: WorkerChannel, private readonly onDispose: () => void) {
+  constructor(readonly id: string, readonly tab: string, private readonly channel: WorkerChannel, private readonly onDispose: () => void) {
     this.panel = {
       webview: {
         // The tab loads its own page; MainPanel's html is not used.
@@ -45,13 +46,19 @@ export class GraphSession {
   /** False when the session is over, also when this chunk shows one was lost. */
   receive(chunk: Chunk): boolean {
     const whole = this.assembler.add(chunk);
-    if (whole) this.deliver(JSON.parse(whole.text));
+    if (whole) void this.handle(JSON.parse(whole.text) as { type: string }, chunk.seq);
     return !this.disposed;
   }
 
-  /** Hand MainPanel a message from the tab. */
-  deliver(message: unknown): void {
-    if (!this.disposed) this.received.fire(message);
+  /** Hand MainPanel a message from the tab. Never rejects. */
+  async deliver(message: unknown): Promise<void> {
+    if (!this.disposed) await this.received.fireAndWait(message);
+  }
+
+  private async handle(message: { type: string }, seq: number): Promise<void> {
+    await this.deliver(message);
+    const done: DoneMessage = { type: 'gg.done', seq };
+    if (!this.disposed && !isViewMessage(message.type)) this.channel.send(done);
   }
 
   dispose(): void {

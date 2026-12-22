@@ -1,9 +1,8 @@
-import { endsOperating, type Operating } from '../../webview-ui/src/lib/operating';
 import type { ExtensionMessage } from '../../src/utils/message-bus';
-import { REQUEST_CHUNK_CHARS, splitText, type Events, type NotifyLevel, type OpenRequest, type Requests } from '../worker/protocol';
+import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type NotifyLevel, type OpenRequest, type Requests } from '../worker/protocol';
 import { text } from '../worker/strings';
+import { isViewMessage } from '../worker/view-messages';
 import { FrameReceiver } from './receiver';
-import { isViewMessage } from './view-messages';
 
 /** `orca.plugin`: this plugin's own worker. */
 export interface PluginBridge {
@@ -28,11 +27,13 @@ const PING_MS = 20_000;
 const POST_GRACE_MS = 5_000;
 /** The longest Orca allows. */
 const REQUEST_TIMEOUT_MS = 120_000;
+/** The wait before trying to reconnect again: doubled each time, up to the longest. */
+const RETRY_MS = 20_000;
+const LONGEST_RETRY_MS = 300_000;
 /** Tries in a row when messages are lost while opening. */
 const OPEN_ATTEMPTS = 3;
 
 const errorCode = (err: unknown) => (err as { code?: unknown } | null)?.code;
-const isToolbarAction = (type: string): type is Operating => type === 'fetch' || type === 'pull' || type === 'push';
 const newSessionId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 /**
@@ -43,7 +44,8 @@ const newSessionId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b
  * - `new`: not opened yet, or the first open failed.
  * - `opening`: waiting for the worker to accept a session.
  * - `open`: the only state in which anything is sent.
- * - `lost`: reopening failed, and is tried again on the next check.
+ * - `lost`: reopening failed, and is tried again after a while, or at once
+ *   when the user does something.
  * - `asleep`: the session ended while the tab was hidden. Loading the graph
  *   again can wait until the tab is shown.
  */
@@ -62,8 +64,10 @@ export class Connection {
   private waiting: Waiting[] = [];
   private pumping = false;
   private lastGetLog: Message | null = null;
-  /** The toolbar action whose spinner is showing. */
-  private running: Operating | null = null;
+  /** The actions sent whose end the worker has not told of, by number. */
+  private readonly running = new Set<number>();
+  private retryMs = RETRY_MS;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly plugin: PluginBridge, private readonly handlers: ConnectionHandlers) {
     plugin.on('gg.msg', ({ chunks }) => {
@@ -89,13 +93,13 @@ export class Connection {
     this.state = 'open';
     setInterval(() => {
       if (this.state === 'open') void this.check();
-      else if (this.state === 'lost' && this.handlers.isVisible()) void this.reopen();
     }, PING_MS);
   }
 
   /** The webview app's postMessage. */
   send(message: Message): void {
     if (message.type === 'getLog') this.lastGetLog = message;
+    if (this.state === 'lost') void this.reopen();
     if (this.state !== 'open' && !isViewMessage(message.type)) {
       // After the app is done posting: it may show a spinner for it next.
       queueMicrotask(() => this.reportNotRun());
@@ -113,17 +117,22 @@ export class Connection {
   /** Start a new session for the same repository. Never rejects. */
   private async reopen(): Promise<void> {
     if (this.state === 'opening') return;
+    clearTimeout(this.retryTimer);
     const wasLost = this.state === 'lost';
     this.leaveOpen('opening');
     try {
       await this.connect(true);
-    } catch {
+    } catch (err) {
       // Say it once, then keep trying.
-      if (!wasLost) this.handlers.onNotify('error', text('connectionFailed', this.language));
+      const reason = err instanceof Error ? err.message : String(err);
+      if (!wasLost) this.handlers.onNotify('error', `${text('connectionFailed', this.language)} ${reason}`);
       this.state = 'lost';
+      // A hidden tab waits for shown() instead.
+      this.retryTimer = setTimeout(() => { if (this.handlers.isVisible()) void this.reopen(); }, this.retryMs);
+      this.retryMs = Math.min(this.retryMs * 2, LONGEST_RETRY_MS);
       return;
     }
-    if (this.running) this.reportInterrupted();
+    this.retryMs = RETRY_MS;
     this.state = 'open';
     void this.pump();
   }
@@ -131,6 +140,8 @@ export class Connection {
   /** Actions still waiting are dropped, not kept for the next session. */
   private leaveOpen(next: 'opening' | 'asleep'): void {
     this.state = next;
+    if (this.running.size) this.reportInterrupted();
+    this.running.clear();
     const views = this.waiting.filter(({ message }) => isViewMessage(message.type));
     if (views.length < this.waiting.length) this.reportNotRun();
     this.waiting = views;
@@ -159,8 +170,11 @@ export class Connection {
   }
 
   private deliver(value: unknown): void {
-    const message = value as ExtensionMessage;
-    if (this.running && endsOperating(this.running, message)) this.running = null;
+    const message = value as ExtensionMessage | DoneMessage;
+    if (message.type === 'gg.done') {
+      this.running.delete(message.seq);
+      return;
+    }
     if (message.type === 'repoList') this.activeRepo = message.payload.active;
     // The filters were the old repository's.
     if (message.type === 'repoChanged' && message.payload.what === 'repo') this.lastGetLog = null;
@@ -208,20 +222,19 @@ export class Connection {
   private async sendNext(next: Waiting): Promise<void> {
     const { type } = next.message;
     const { session } = this;
-    const toolbar = isToolbarAction(type);
-    if (toolbar) this.running = type;
+    const seq = ++this.seq;
+    if (!isViewMessage(type)) this.running.add(seq);
     try {
-      await this.request(next.message);
+      await this.request(next.message, seq);
     } catch (err) {
       const refused = errorCode(err) === 'conflict';
       if (isViewMessage(type)) {
         if (refused || !next.retried) this.waiting.unshift({ message: next.message, retried: !refused });
-      } else if (refused) {
-        // The worker never ran it.
-        this.reportNotRun();
-      } else if (!toolbar || this.running === type) {
-        // It may have run. A reconnect has reported a toolbar action already.
-        this.reportInterrupted();
+      } else if (this.running.delete(seq)) {
+        // Refused, it never ran; otherwise it may have. A session that ended
+        // meanwhile has reported it already.
+        if (refused) this.reportNotRun();
+        else this.reportInterrupted();
       }
       await this.check();
       // Refused, so it is over whatever the worker says.
@@ -229,9 +242,8 @@ export class Connection {
     }
   }
 
-  private async request(message: Message): Promise<void> {
+  private async request(message: Message, seq: number): Promise<void> {
     const { session } = this;
-    const seq = ++this.seq;
     const parts = splitText(JSON.stringify(message), REQUEST_CHUNK_CHARS);
     for (const [index, part] of parts.entries()) {
       await this.plugin.request('gg.send', { session, seq, index, total: parts.length, gzip: false, part }, { timeoutMs: REQUEST_TIMEOUT_MS });
@@ -248,7 +260,6 @@ export class Connection {
 
   /** An error without a source also ends the toolbar's spinner. */
   private reportError(key: 'actionInterrupted' | 'actionNotRun'): void {
-    this.running = null;
     this.handlers.deliver({ type: 'error', payload: { message: text(key, this.language) } });
   }
 }

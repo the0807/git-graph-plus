@@ -108,7 +108,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
         graph.post({ type: 'repoChanged', payload: { what: 'repo' } });
       } else if (resume.getLog) {
         // Before the refresh: it sets the filters the refresh uses.
-        session.deliver(resume.getLog);
+        void session.deliver(resume.getLog);
       }
       runInBackground(graph.postRefresh(), 'refresh after a reconnect');
     });
