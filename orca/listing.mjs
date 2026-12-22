@@ -10,7 +10,7 @@ export const LISTING = {
     { ...image('graph', 'The commit graph with branches, tags and stashes, and the details of a commit below it'), caption: 'Commit graph and commit details', theme: 'dark' },
     { ...image('diff', 'A commit with one of its files open as a diff'), caption: 'Diffs with syntax highlighting', theme: 'dark' },
     { ...image('rebase', 'The interactive rebase view with an action for each commit'), caption: 'Interactive rebase', theme: 'dark' },
-    { ...image('conflict', 'The merge dialog listing the files that would conflict'), caption: 'Conflicts shown before you merge', theme: 'dark' },
+    { ...image('conflict', 'The merge dialog warning that one file would conflict'), caption: 'Conflicts shown before you merge', theme: 'dark' },
     { ...image('light', 'The commit graph in the light theme'), caption: 'Light theme', theme: 'light' },
   ],
 };
