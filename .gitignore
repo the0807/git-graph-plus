@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-orca/
 webview-ui/dist/
 webview-ui/node_modules/
 *.vsix

@@ -1308,7 +1308,8 @@
     "vscode:prepublish": "npm run build",
     "package": "vsce package",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:orca": "tsc --noEmit -p orca/worker && tsc --noEmit -p orca/worker/tsconfig.conformance.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

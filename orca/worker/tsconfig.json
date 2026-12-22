@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    // Without @types/vscode, so `vscode` is only what ./vscode implements:
+    // shared code that uses anything else fails this type check.
+    "types": ["node"],
+    "paths": { "vscode": ["./vscode/index.ts"] }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["vscode/conformance.ts"]
+}

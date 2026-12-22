@@ -1,0 +1,48 @@
+// The Orca plugin's own strings, for its worker and its graph tab. Strings
+// the shared code shows come from l10n/ and webview-ui/src/lib/i18n/.
+
+const en = {
+  notSupportedYet: 'This is not available in Orca yet.',
+  notARepository: 'This workspace is not a Git repository.',
+  sshNotSupportedYet: 'SSH workspaces are not supported yet.',
+  noWorkspace: 'Open a workspace first.',
+  unknownRepository: 'This repository is not an open workspace in Orca.',
+  openedInAnotherTab: 'Git Graph+ is now open in another tab.',
+  reopenHere: 'Open here',
+  connectionFailed: 'Could not connect to Git Graph+.',
+  actionInterrupted: 'The connection was lost before the result arrived. Check the graph before trying again.',
+};
+
+export type StringKey = keyof typeof en;
+
+export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
+  en,
+  ko: {
+    notSupportedYet: 'Orca에서는 아직 사용할 수 없는 기능입니다.',
+    notARepository: '이 작업 공간은 Git 저장소가 아닙니다.',
+    sshNotSupportedYet: 'SSH 작업 공간은 아직 지원하지 않습니다.',
+    noWorkspace: '먼저 작업 공간을 여세요.',
+    unknownRepository: 'Orca에 열려 있는 작업 공간의 저장소가 아닙니다.',
+    openedInAnotherTab: 'Git Graph+가 다른 탭에서 열렸습니다.',
+    reopenHere: '여기에서 열기',
+    connectionFailed: 'Git Graph+에 연결하지 못했습니다.',
+    actionInterrupted: '결과를 받기 전에 연결이 끊겼습니다. 다시 시도하기 전에 그래프를 확인하세요.',
+  },
+  zh: {
+    notSupportedYet: '此功能在 Orca 中尚不可用。',
+    notARepository: '此工作区不是 Git 仓库。',
+    sshNotSupportedYet: '尚不支持 SSH 工作区。',
+    noWorkspace: '请先打开一个工作区。',
+    unknownRepository: '此仓库不是 Orca 中已打开的工作区。',
+    openedInAnotherTab: 'Git Graph+ 已在另一个标签页中打开。',
+    reopenHere: '在此处打开',
+    connectionFailed: '无法连接到 Git Graph+。',
+    actionInterrupted: '在收到结果之前连接已断开。重试前请先查看提交图。',
+  },
+};
+
+/** The plugin string `key` for a locale such as `ko`, `ko-KR` or `zh-cn`. */
+export function text(key: StringKey, language: string): string {
+  const lang = language.toLowerCase().split(/[-_]/)[0];
+  return (lang === 'ko' || lang === 'zh' ? STRINGS[lang] : STRINGS.en)[key];
+}

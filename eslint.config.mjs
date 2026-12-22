@@ -8,7 +8,7 @@ export default tseslint.config(
     ignores: [
       'dist/**', 'coverage/**', 'test-repo/**', 'docs/**',
       '.vscode-test/**', '.claude/**', '.superpowers/**', '_workspace/**',
-      'webview-ui/dist/**', '**/node_modules/**',
+      'webview-ui/dist/**', 'dist-orca/**', '**/node_modules/**',
     ],
   },
   js.configs.recommended,
@@ -27,16 +27,17 @@ export default tseslint.config(
       }],
     },
   },
-  // Extension host (Node).
+  // Extension host and Orca worker (Node).
   {
-    files: ['src/**/*.ts', '*.mjs', '*.mts'],
+    files: ['src/**/*.ts', 'orca/worker/**/*.ts', 'orca/*.mjs', '*.mjs', '*.mts'],
     languageOptions: { globals: globals.node },
   },
   // Extension host: type-aware promise checks. A bare call to an async method
-  // (e.g. `this.refreshAll()`) would hide its rejection.
+  // (e.g. `this.refreshAll()`) would hide its rejection, which ends an Orca worker.
   {
-    files: ['src/**/*.ts'],
-    ignores: ['**/__tests__/**', '**/*.test.ts'],
+    files: ['src/**/*.ts', 'orca/**/*.ts'],
+    // conformance.ts is types only, under a tsconfig of its own.
+    ignores: ['**/__tests__/**', '**/*.test.ts', 'orca/worker/vscode/conformance.ts'],
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
       '@typescript-eslint/no-floating-promises': ['error', { checkThenables: true }],

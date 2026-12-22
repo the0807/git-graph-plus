@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   test: {
@@ -9,7 +10,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'json-summary'],
-      include: ['src/**/*.ts', 'webview-ui/src/**/*.{ts,svelte}'],
+      include: ['src/**/*.ts', 'orca/**/*.ts', 'webview-ui/src/**/*.{ts,svelte}'],
       exclude: [
         '**/__tests__/**',
         '**/*.test.ts',
@@ -59,6 +60,22 @@ export default defineConfig({
           // global config points GitService at its own file (setExtraEnv).
           // '/dev/null' on Windows too, where git maps that name itself: it
           // can't open os.devNull (`\\.\nul`).
+          env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+        },
+      },
+      {
+        // Orca plugin: the shared extension code on top of its vscode
+        // compatibility layer, against the real `git` CLI like the backend.
+        extends: true,
+        resolve: {
+          alias: { vscode: fileURLToPath(new URL('./orca/worker/vscode/index.ts', import.meta.url)) },
+        },
+        test: {
+          name: 'orca',
+          include: ['orca/**/*.test.ts'],
+          environment: 'node',
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
           env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
         },
       },

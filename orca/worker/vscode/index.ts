@@ -1,0 +1,57 @@
+// The `vscode` module of the Orca bundle: esbuild (and this folder's
+// tsconfig) resolve `import * as vscode from 'vscode'` in the shared code to
+// this file. It has only what that code uses; anything else fails
+// `npm run typecheck:orca`. conformance.ts holds it to the real types.
+
+import { writeFile } from 'fs/promises';
+import { basename } from 'path';
+import { getConfiguration, onDidChangeConfiguration } from './config';
+import { getHost, notSupported } from './host';
+import type { Extension, WorkspaceFolder } from './types';
+import { Uri } from './uri';
+import { createFileSystemWatcher } from './watcher';
+
+export { ConfigurationTarget, type ConfigurationChangeEvent, type ConfigurationScope, type WorkspaceConfiguration } from './config';
+export { Disposable, EventEmitter, type Event } from './events';
+export { connectHost, type CompatHost } from './host';
+export { l10n } from './l10n';
+export * from './types';
+export { Uri } from './uri';
+export { RelativePattern, type FileSystemWatcher } from './watcher';
+export { window } from './window';
+
+export const workspace = {
+  workspaceFolders: undefined as readonly WorkspaceFolder[] | undefined,
+  getWorkspaceFolder: (_uri: Uri): WorkspaceFolder | undefined => undefined,
+  getConfiguration,
+  onDidChangeConfiguration,
+  createFileSystemWatcher,
+  fs: { writeFile: (uri: Uri, content: Uint8Array): Promise<void> => writeFile(uri.fsPath, content) },
+};
+
+/** The one folder the shared code sees: the repository of the graph tab. */
+export function setWorkspaceFolder(path: string): void {
+  workspace.workspaceFolders = [{ uri: Uri.file(path), name: basename(path), index: 0 }];
+}
+
+export function setLanguage(language: string): void {
+  getHost().language = language;
+}
+
+export const commands = {
+  async executeCommand(command: string, ..._args: unknown[]): Promise<unknown> {
+    if (command === 'workbench.view.scm') return getHost().openSourceControl();
+    throw notSupported();
+  },
+};
+
+export const env = {
+  get language(): string { return getHost().language; },
+  clipboard: { writeText: async (_value: string): Promise<void> => { throw notSupported(); } },
+  openExternal: async (_target: Uri): Promise<boolean> => { throw notSupported(); },
+};
+
+export const extensions = {
+  all: [] as ReadonlyArray<Extension<unknown>>,
+  getExtension: <T>(_id: string): Extension<T> | undefined => undefined,
+};

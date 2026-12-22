@@ -4,6 +4,8 @@
 .superpowers/**
 docs/**
 src/**
+orca/**
+dist-orca/**
 webview-ui/src/**
 webview-ui/node_modules/**
 webview-ui/package-lock.json
