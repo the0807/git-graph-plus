@@ -503,7 +503,7 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--text-primary);
-    background: var(--bg-secondary);
+    background: rgba(128, 128, 128, 0.15);
     padding: 2px 8px;
     border-radius: 10px;
   }
@@ -544,7 +544,6 @@
     margin-bottom: 10px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-    background: var(--bg-secondary);
     cursor: pointer;
     user-select: none;
   }
