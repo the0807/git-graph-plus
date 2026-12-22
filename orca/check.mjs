@@ -34,7 +34,7 @@ for (const file of named) {
 // Every file the tab loads by a relative URL.
 const html = await readFile(join(OUT, 'frame', 'index.html'), 'utf8');
 const loaded = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
-for (const url of [...loaded, '../web/main.js']) {
+for (const url of [...loaded, '../web/main.js', '../icons/file-icons.js']) {
   const file = new URL(url, 'file:///frame/').pathname.slice(1);
   if (!present.has(file)) problems.push(`the graph tab loads ${file}, which is missing`);
 }

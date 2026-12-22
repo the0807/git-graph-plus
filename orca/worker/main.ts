@@ -1,4 +1,5 @@
-import { dirname } from 'path';
+import { homedir } from 'os';
+import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { MainPanel } from '../../src/panels/MainPanel';
 import { RepoDiscoveryService } from '../../src/services/repo-discovery';
@@ -6,6 +7,7 @@ import { runInBackground } from '../../src/utils/background';
 import { initL10n } from '../../src/utils/l10n';
 import { setLogSink } from '../../src/utils/log';
 import { samePath } from '../../src/utils/path';
+import { userCacheDir } from './cache-dir';
 import { PostQueue, WorkerChannel } from './channel';
 import type { OrcaWorkerApi, OrcaWorkspace, PanelRequestContext } from './orca-api';
 import type { Events, Requests } from './protocol';
@@ -15,7 +17,7 @@ import { connectSettings, JSON_SETTINGS, type JsonSetting } from './settings';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
 import { ensureViewFile, LinkedViewFileError } from './view-file';
-import { ColorThemeKind, connectHost, setLanguage, Uri, type CompatHost } from './vscode';
+import { ColorThemeKind, connectHost, EventEmitter, setLanguage, Uri, type CompatHost } from './vscode';
 import { runInScope, type PanelScope } from './vscode/scope';
 
 /** The plugin folder: the bundle is at its root. */
@@ -23,6 +25,8 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 
 /** The language of the last graph tab, for a command run before one is open. */
 const LANGUAGE_KEY = 'language';
+
+const THEME_KIND = { light: ColorThemeKind.Light, dark: ColorThemeKind.Dark };
 
 const isLocal = (workspace: OrcaWorkspace) => workspace.hostId === null || workspace.hostId === 'local';
 
@@ -75,6 +79,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   connectHost(host);
   initL10n(ROOT);
   MainPanel.setGlobalState(memento);
+  MainPanel.setAvatarCacheDir(join(userCacheDir(process.platform, process.env, homedir()), 'avatars'));
   const notifyInvalid = (key: JsonSetting, session: GraphSession) => post('gg.notify', {
     session: session.id, level: 'warning', message: text('invalidSetting', host.language, JSON_SETTINGS[key].title),
   }, session.tab);
@@ -105,9 +110,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     sessions.add(session);
     const scope: PanelScope = {
       folder: request.repo,
-      themeKind: ColorThemeKind.Dark,
+      themeKind: THEME_KIND[request.theme],
+      themeChanged: new EventEmitter(),
       notify: (level, message) => { if (sessions.get(id)) post('gg.notify', { session: id, level, message }, panel.id); },
     };
+    session.scope = scope;
     runInScope(scope, () => {
       const graph = MainPanel.openPanel(session.panel, Uri.file(ROOT), repo);
       if (!resume) return;
@@ -128,6 +135,15 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   handle('gg.send', async chunk => {
     sessions.heard(chunk.session);
     if (!sessions.get(chunk.session)?.receive(chunk)) throw sessionOver();
+    return null;
+  });
+
+  handle('gg.theme', async request => {
+    sessions.heard(request.session);
+    const scope = sessions.get(request.session)?.scope;
+    if (!scope) throw sessionOver();
+    scope.themeKind = THEME_KIND[request.theme];
+    scope.themeChanged.fire(undefined);
     return null;
   });
 

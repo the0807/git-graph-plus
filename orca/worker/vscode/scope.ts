@@ -1,11 +1,13 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import type { EventEmitter } from './events';
 import type { ColorThemeKind } from './types';
 
 /** What `vscode` holds once per window, but Orca once per graph tab. */
 export interface PanelScope {
   /** The workspace folder the tab was opened for. */
   readonly folder: string;
-  readonly themeKind: ColorThemeKind;
+  themeKind: ColorThemeKind;
+  readonly themeChanged: EventEmitter<unknown>;
   notify(level: 'info' | 'warning' | 'error', message: string): void;
 }
 

@@ -1,4 +1,4 @@
-import { EventEmitter } from './events';
+import { EventEmitter, type Event } from './events';
 import { getHost, notSupported } from './host';
 import { currentScope } from './scope';
 import { ColorThemeKind, type Terminal, type TerminalOptions, type TextEditor, type WebviewPanel } from './types';
@@ -17,12 +17,13 @@ const show = (level: 'info' | 'warning' | 'error') => (
   return Promise.resolve(undefined);
 };
 
-const themeChanged = new EventEmitter<unknown>();
+/** Outside a tab there is no theme to change. */
+const noTheme = new EventEmitter<unknown>();
 
 export const window = {
   activeTextEditor: undefined as TextEditor | undefined,
   get activeColorTheme(): { kind: ColorThemeKind } { return { kind: currentScope()?.themeKind ?? ColorThemeKind.Dark }; },
-  onDidChangeActiveColorTheme: themeChanged.event,
+  get onDidChangeActiveColorTheme(): Event<unknown> { return (currentScope()?.themeChanged ?? noTheme).event; },
   terminals: [] as readonly Terminal[],
 
   showInformationMessage: show('info'),

@@ -5,6 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 import * as esbuild from 'esbuild';
+import { createFileIconPack } from './file-icons.mjs';
 import { createManifest } from './manifest.mjs';
 import { toWoff } from './woff.mjs';
 
@@ -60,12 +61,23 @@ async function copyCodicons() {
   await Promise.all([writeFile(join(to, 'codicon.css'), woffCss), writeFile(join(to, 'codicon.woff'), toWoff(font))]);
 }
 
+async function packFileIcons() {
+  const from = join(ROOT, 'node_modules', 'material-icon-theme');
+  const to = join(OUT, 'icons');
+  const [pack] = await Promise.all([createFileIconPack(from), mkdir(to)]);
+  await Promise.all([
+    writeFile(join(to, 'file-icons.js'), `export default ${JSON.stringify(pack)};\n`),
+    cp(join(from, 'LICENSE'), join(to, 'LICENSE')),
+  ]);
+}
+
 async function copyFiles() {
   const [pkg, nls] = await Promise.all(['package.json', 'package.nls.json'].map(async name => JSON.parse(await readFile(join(ROOT, name), 'utf8'))));
   await Promise.all([
     writeFile(join(OUT, 'orca-plugin.json'), `${JSON.stringify(createManifest(pkg, nls), null, 2)}\n`),
     cp(join(ORCA, 'frame', 'index.html'), join(OUT, 'frame', 'index.html')),
     copyCodicons(),
+    packFileIcons(),
     cp(join(ROOT, 'l10n'), join(OUT, 'l10n'), { recursive: true }),
     cp(join(ORCA, 'assets', 'icon.png'), join(OUT, 'icon.png')),
     cp(join(ORCA, 'assets', 'tab-icon.png'), join(OUT, 'tab-icon.png')),

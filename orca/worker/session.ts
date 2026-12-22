@@ -2,6 +2,7 @@ import type { WorkerChannel } from './channel';
 import { ChunkAssembler, type Chunk, type DoneMessage } from './protocol';
 import { isViewMessage } from './view-messages';
 import { EventEmitter } from './vscode/events';
+import type { PanelScope } from './vscode/scope';
 import { ViewColumn, type WebviewPanel } from './vscode/types';
 
 /** One graph tab's connection to its MainPanel, as the webview panel MainPanel sees. */
@@ -13,6 +14,8 @@ export class GraphSession {
   /** The last message posted whole. */
   posted = 0;
   readonly panel: WebviewPanel;
+  /** Set once the tab's MainPanel runs. */
+  scope: PanelScope | null = null;
 
   /**
    * @param tab Orca's id for the open tab.

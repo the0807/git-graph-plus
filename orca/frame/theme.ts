@@ -52,6 +52,7 @@ const DARK: Record<string, string> = {
 const LIGHT: Record<string, string> = {
   'textLink-foreground': '#005fb8',
   'textLink-activeForeground': '#005fb8',
+  'scrollbarSlider-background': 'rgba(100, 100, 100, 0.4)',
 };
 
 const rule = (selector: string, values: Record<string, string>) =>

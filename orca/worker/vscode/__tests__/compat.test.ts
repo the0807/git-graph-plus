@@ -59,7 +59,7 @@ describe('EventEmitter', () => {
 });
 
 describe('scopes', () => {
-  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, themeKind, notify: vi.fn() });
+  const scope = (folder: string, themeKind = ColorThemeKind.Dark): PanelScope => ({ folder, themeKind, themeChanged: new EventEmitter(), notify: vi.fn() });
   const folder = () => workspace.workspaceFolders?.[0].uri.path;
 
   it('gives each tab its own folder and theme, also after an await', async () => {
@@ -167,7 +167,7 @@ describe('what the Orca bundle does not do yet', () => {
 describe('messages and languages', () => {
   it('shows a message in the tab, and takes one with buttons as dismissed', async () => {
     const notify = vi.fn();
-    const answer = await runInScope({ folder: '/r', themeKind: ColorThemeKind.Dark, notify }, () => window.showWarningMessage('m', { modal: true }, 'Yes'));
+    const answer = await runInScope({ folder: '/r', themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify }, () => window.showWarningMessage('m', { modal: true }, 'Yes'));
     expect(answer).toBeUndefined();
     expect(notify).toHaveBeenCalledWith('warning', 'm');
     expect(host.log).not.toHaveBeenCalled();

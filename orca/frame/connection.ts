@@ -1,5 +1,5 @@
 import type { ExtensionMessage } from '../../src/utils/message-bus';
-import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type NotifyLevel, type OpenRequest, type Requests } from '../worker/protocol';
+import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type Events, type NotifyLevel, type OpenRequest, type Requests, type Theme } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { isViewMessage } from '../worker/view-messages';
 import { FrameReceiver } from './receiver';
@@ -12,10 +12,12 @@ export interface PluginBridge {
 
 export interface ConnectionHandlers {
   /** A message for the webview app. */
-  deliver(message: unknown): void;
+  deliver(message: ExtensionMessage): void;
   onNotify(level: NotifyLevel, message: string): void;
   /** Whether the user can see the tab. Orca keeps hidden tabs running. */
   isVisible(): boolean;
+  /** Orca's theme now. */
+  theme(): Theme;
 }
 
 type Message = { type: string };
@@ -61,6 +63,8 @@ export class Connection {
   private activeRepo = '';
   private language = 'en';
   private seq = 0;
+  /** The theme the worker knows. */
+  private sentTheme: Theme | null = null;
   private waiting: Waiting[] = [];
   private pumping = false;
   private lastGetLog: Message | null = null;
@@ -91,6 +95,7 @@ export class Connection {
       throw err;
     }
     this.state = 'open';
+    void this.syncTheme();
     setInterval(() => {
       if (this.state === 'open') void this.check();
     }, PING_MS);
@@ -114,6 +119,23 @@ export class Connection {
     if (this.state === 'asleep' || this.state === 'lost') void this.reopen();
   }
 
+  themeChanged(): void {
+    void this.syncTheme();
+  }
+
+  private async syncTheme(): Promise<void> {
+    const theme = this.handlers.theme();
+    if (this.state !== 'open' || theme === this.sentTheme) return;
+    const { session } = this;
+    this.sentTheme = theme;
+    try {
+      await this.plugin.request('gg.theme', { session, theme });
+    } catch {
+      // Tried again with the next check, which also finds out about a lost session.
+      if (session === this.session) this.sentTheme = null;
+    }
+  }
+
   /** Start a new session for the same repository. Never rejects. */
   private async reopen(): Promise<void> {
     if (this.state === 'opening') return;
@@ -134,6 +156,7 @@ export class Connection {
     }
     this.retryMs = RETRY_MS;
     this.state = 'open';
+    void this.syncTheme();
     void this.pump();
   }
 
@@ -166,7 +189,9 @@ export class Connection {
       () => { if (this.session === session) this.sessionOver(); },
     );
     const { repo, language } = this;
-    await this.plugin.request('gg.open', { session, repo, language, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
+    const theme = this.handlers.theme();
+    this.sentTheme = theme;
+    await this.plugin.request('gg.open', { session, repo, language, theme, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
   }
 
   private deliver(value: unknown): void {
@@ -197,6 +222,7 @@ export class Connection {
     if (!reply || session !== this.session || this.state !== 'open') return;
     if (reply.status === 'unknown') this.sessionOver();
     else {
+      void this.syncTheme();
       // Nothing after it would show that the last message was dropped.
       setTimeout(() => {
         if (session === this.session && this.receiver && this.receiver.received < reply.seq) this.sessionOver();

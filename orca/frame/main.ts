@@ -1,5 +1,7 @@
+import type { Theme } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { Connection, type PluginBridge } from './connection';
+import { fileIconFiller, type FileIconPack } from './file-icons';
 import { OVERLAY_CSS, showCover, showNotice } from './overlay';
 import { themeCss } from './theme';
 
@@ -22,8 +24,10 @@ declare global {
   }
 }
 
+const theme = (): Theme => (document.documentElement.classList.contains('light') ? 'light' : 'dark');
+
 function applyThemeKind(): void {
-  const light = document.documentElement.classList.contains('light');
+  const light = theme() === 'light';
   document.body.classList.toggle('vscode-light', light);
   document.body.classList.toggle('vscode-dark', !light);
 }
@@ -45,15 +49,26 @@ async function boot(): Promise<void> {
   // First, so the app's own rules win over it.
   document.head.prepend(style);
   applyThemeKind();
-  orca.on('theme', applyThemeKind);
 
   const language = orca.locale;
   document.documentElement.lang = language;
 
+  const deliver = (data: unknown) => window.dispatchEvent(new MessageEvent('message', { data }));
+  // A module rather than JSON: the tab may load its own scripts, not fetch.
+  const loadIcons = async () => ((await import(new URL('../icons/file-icons.js', location.href).href)) as { default: FileIconPack }).default;
+  const withIcons = fileIconFiller(loadIcons, deliver);
   const connection = new Connection(orca.plugin, {
-    deliver: data => window.dispatchEvent(new MessageEvent('message', { data })),
+    deliver: message => {
+      if (message.type === 'setFileIconTheme') withIcons(message);
+      else deliver(message);
+    },
     onNotify: showNotice,
     isVisible,
+    theme,
+  });
+  orca.on('theme', () => {
+    applyThemeKind();
+    connection.themeChanged();
   });
   document.addEventListener('visibilitychange', () => {
     if (isVisible()) connection.shown();

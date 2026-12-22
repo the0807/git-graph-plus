@@ -17,11 +17,15 @@ export type Chunk = {
 /** Three bytes a character at worst (Korean), which keeps a request under 64 KiB. */
 export const REQUEST_CHUNK_CHARS = 20_000;
 
+/** Orca's theme, as the tab sees it. */
+export type Theme = 'light' | 'dark';
+
 export type OpenRequest = {
   /** Made by the tab: the worker's first messages can overtake its answer. */
   session: string;
   repo: string;
   language: string;
+  theme: Theme;
   /** The tab was open before and lost its session: refresh everything, in the
    *  repository it showed (the dropdown may have left `repo` for a submodule)
    *  and with the filters of the last `getLog` it sent there. */
@@ -39,6 +43,7 @@ export type PingReply =
 export type Requests = {
   'gg.open': { input: OpenRequest; output: null };
   'gg.send': { input: Chunk; output: null };
+  'gg.theme': { input: { session: string; theme: Theme }; output: null };
   'gg.ping': { input: PingRequest; output: PingReply };
 };
 

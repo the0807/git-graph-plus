@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { Chunk, Events, OpenRequest, Requests } from '../../worker/protocol';
+import type { Chunk, Events, OpenRequest, Requests, Theme } from '../../worker/protocol';
 import { text } from '../../worker/strings';
 import { Connection, type PluginBridge } from '../connection';
 
@@ -9,6 +9,7 @@ function fakeWorker() {
   const opens: OpenRequest[] = [];
   const received: Array<{ type: string }> = [];
   const pings = vi.fn();
+  const themes: Theme[] = [];
   const state = {
     session: null as string | null,
     seq: 0,
@@ -16,6 +17,7 @@ function fakeWorker() {
     /** Fails the next `gg.send` with this code. */
     failSend: null as string | null,
     failOpen: null as Error | null,
+    failTheme: null as string | null,
     delay: 0,
     /** Runs while the worker answers `gg.open`. */
     onOpen: null as (() => void) | null,
@@ -33,6 +35,12 @@ function fakeWorker() {
         state.seq = 0;
         state.posted = 0;
         state.onOpen?.();
+        return null as never;
+      }
+      if (name === 'gg.theme') {
+        const code = state.failTheme;
+        if (code) { state.failTheme = null; throw reject(code); }
+        themes.push((input as Requests['gg.theme']['input']).theme);
         return null as never;
       }
       if (name === 'gg.ping') {
@@ -53,15 +61,15 @@ function fakeWorker() {
   const post = <K extends keyof Events>(event: K, payload: Events[K]) => listeners.get(event)!(payload);
   const message = (value: unknown, session = state.session!) =>
     post('gg.msg', { chunks: [{ session, seq: ++state.seq, index: 0, total: 1, gzip: false, part: JSON.stringify(value) }] });
-  return { bridge, state, opens, received, pings, post, message, types: () => received.map(m => m.type) };
+  return { bridge, state, opens, received, pings, themes, post, message, types: () => received.map(m => m.type) };
 }
 
 async function connect() {
   const worker = fakeWorker();
   const delivered: Array<{ type: string; payload?: unknown }> = [];
   const onNotify = vi.fn();
-  const tab = { visible: true };
-  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify, isVisible: () => tab.visible });
+  const tab = { visible: true, theme: 'dark' as Theme };
+  const connection = new Connection(worker.bridge, { deliver: m => { delivered.push(m as { type: string }); }, onNotify, isVisible: () => tab.visible, theme: () => tab.theme });
   await connection.open('/repo', 'ko');
   return { worker, delivered, onNotify, connection, tab };
 }
@@ -76,13 +84,13 @@ afterEach(() => { vi.useRealTimers(); });
 describe('Connection', () => {
   it('opens the repository in the tab\'s language', async () => {
     const { worker } = await connect();
-    expect(worker.opens).toEqual([{ session: expect.stringMatching(/^[0-9a-f]{32}$/), repo: '/repo', language: 'ko' }]);
+    expect(worker.opens).toEqual([{ session: expect.stringMatching(/^[0-9a-f]{32}$/), repo: '/repo', language: 'ko', theme: 'dark' }]);
   });
 
   it('passes on why the first open failed', async () => {
     const worker = fakeWorker();
     worker.state.failOpen = new Error('no');
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true, theme: () => 'dark' });
     await expect(connection.open('/repo', 'ko')).rejects.toThrow('no');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(worker.pings).not.toHaveBeenCalled();
@@ -157,7 +165,7 @@ describe('Connection', () => {
 
   it.each(['opening', 'reopening'])('recovers from a message lost while %s', async when => {
     const worker = fakeWorker();
-    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true });
+    const connection = new Connection(worker.bridge, { deliver: vi.fn(), onNotify: vi.fn(), isVisible: () => true, theme: () => 'dark' });
     const loseOne = () => { worker.state.onOpen = null; worker.state.seq++; worker.message({ type: 'late' }); };
     if (when === 'opening') worker.state.onOpen = loseOne;
     await connection.open('/repo', 'ko');
@@ -311,6 +319,27 @@ describe('Connection', () => {
     expect(worker.opens).toHaveLength(2);
     expect(worker.types()).toEqual(['getStats']);
     expect(delivered).toEqual([]);
+  });
+
+  it('tells the worker of a new theme, also one that changed while opening', async () => {
+    const { worker, connection, tab } = await connect();
+    tab.theme = 'light';
+    connection.themeChanged();
+    connection.themeChanged();
+    await settle();
+    expect(worker.themes).toEqual(['light']);
+
+    worker.state.onOpen = () => { worker.state.onOpen = null; tab.theme = 'dark'; };
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.opens[1].theme).toBe('light');
+    expect(worker.themes).toEqual(['light', 'dark']);
+
+    worker.state.failTheme = 'timeout';
+    tab.theme = 'light';
+    connection.themeChanged();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.themes).toEqual(['light', 'dark', 'light']);
   });
 
   it('shows notices of the current session', async () => {
