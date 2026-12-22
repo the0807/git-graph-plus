@@ -27,6 +27,13 @@ export function tagNameOf(ref: string): string | null {
   return ref.startsWith(TAG_PREFIX) ? ref.slice(TAG_PREFIX.length) : null;
 }
 
+/** A full ref's name without the part that says what kind of ref it is; any
+ *  other name (a hash, HEAD, a short name) as it is. For showing it. */
+export function shortRefName(ref: string): string {
+  const prefix = [HEADS_PREFIX, REMOTES_PREFIX, TAG_PREFIX].find(p => ref.startsWith(p));
+  return prefix ? ref.slice(prefix.length) : ref;
+}
+
 /** The selector git names the stash at `index` by: `stash@{N}`. */
 export function stashRef(index: number): string {
   return `stash@{${index}}`;

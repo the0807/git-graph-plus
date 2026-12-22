@@ -86,6 +86,7 @@ export type WebviewMessage =
   | { type: 'deleteBranch'; payload: { name: string; force?: boolean; worktreePath?: string; deleteRemote?: boolean } }
   | { type: 'deleteRemoteBranch'; payload: { remote: string; name: string } }
   | { type: 'renameBranch'; payload: { oldName: string; newName: string } }
+  // `branch` is a full ref or a hash: a tag can have a branch's name.
   | { type: 'merge'; payload: { branch: string; noFf?: boolean; squash?: boolean; message?: string; pushAfter?: boolean; deleteSource?: boolean } }
   | { type: 'getCommitRange'; payload: { range: CommitRange; requestId: string } }
   | { type: 'getSquashMergeMessage'; payload: { source: string; requestId: string } }
@@ -272,7 +273,7 @@ export type ShowModalPayload =
   | ({ modal: 'stashPop' } & StashTarget)
   | { modal: 'renameBranch'; branchName: string }
   | { modal: 'setUpstream'; branchName: string; upstream?: string }
-  | { modal: 'mergeBranch'; branchName: string }
+  | { modal: 'mergeBranch'; ref: string }
   | { modal: 'createBranch' }
   | { modal: 'createTag' }
   | { modal: 'stashSave' }

@@ -1,4 +1,5 @@
 import { LOCAL_SOURCE } from '../../../src/git/source-filter';
+import { headRef, remoteBranchRef, tagRef } from '../../../src/git/ref-names';
 import type { Ref } from './types';
 
 /** Badge accent colors shared by the graph, the details panel and the hover
@@ -18,6 +19,12 @@ export function remoteBranchName(rb: { remote: string; name: string }): string {
 /** How a ref is written on its badge: `<remote>/<name>` for a remote branch. */
 export function refLabel(ref: Ref): string {
   return ref.type === 'remote-branch' ? remoteBranchName(ref) : ref.name;
+}
+
+/** The full name of a branch or tag, which no other kind of ref can share. */
+export function fullRefOf(ref: Ref): string {
+  if (ref.type === 'remote-branch') return remoteBranchRef(ref.remote, ref.name);
+  return ref.type === 'tag' ? tagRef(ref.name) : headRef(ref.name);
 }
 
 /** Whether `ref` is a remote's symbolic HEAD (`origin/HEAD`): an alias of

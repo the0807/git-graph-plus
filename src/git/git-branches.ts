@@ -1,6 +1,6 @@
 import { GitError, RefusedError } from './git-error';
 import { autostashArgs } from './autostash';
-import { headRef } from './ref-names';
+import { headRef, REMOTES_PREFIX } from './ref-names';
 
 /** The git access GitBranches needs, provided by GitService. */
 export interface BranchesGitHost {
@@ -38,6 +38,7 @@ export class GitBranches {
    * Check if a ref is a remote branch.
    */
   async isRemoteBranch(ref: string): Promise<boolean> {
+    if (ref.startsWith(REMOTES_PREFIX)) return true;
     // Remote names may contain '/', so test every remote as a prefix.
     const remoteNames = await this.git.getRemoteNames();
     return remoteNames.some(r => ref.startsWith(r + '/') && ref.length > r.length + 1);
@@ -100,7 +101,7 @@ export class GitBranches {
   async merge(branch: string, options?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }): Promise<'merged' | 'up-to-date'> {
     this.git.assertSafeRef(branch, 'merge');
     if (options?.squash && await this.hasStagedChanges()) throw new RefusedError('staged-before-squash');
-    const args = ['merge', branch];
+    const args = ['merge', await this.unambiguousName(branch)];
     if (options?.noFf) {
       args.push('--no-ff');
     }
@@ -118,6 +119,15 @@ export class GitBranches {
       await this.git.exec(options.message?.trim() ? ['commit', '-m', options.message] : ['commit', '--no-edit']);
     }
     return 'merged';
+  }
+
+  /** The shortest name git reads as the full ref `ref`: `feat`, or
+   *  `heads/feat` when a tag is called that too. Git writes the name it is
+   *  given into the merge commit and the reflog. Anything else as it is. */
+  private async unambiguousName(ref: string): Promise<string> {
+    if (!ref.startsWith('refs/')) return ref;
+    const name = await this.git.exec(['for-each-ref', '--format=%(refname:short)', ref]);
+    return name.trim() || ref;
   }
 
   private async hasStagedChanges(): Promise<boolean> {
@@ -146,7 +156,7 @@ export class GitBranches {
 
   async rebase(onto: string, options?: { autostash?: boolean }): Promise<void> {
     this.git.assertSafeRef(onto, 'rebase');
-    const args = ['rebase', ...autostashArgs(options?.autostash), onto];
+    const args = ['rebase', ...autostashArgs(options?.autostash), await this.unambiguousName(onto)];
     await this.git.exec(args);
   }
 

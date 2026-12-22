@@ -4,7 +4,7 @@ import type { GitService } from '../git/git-service';
 import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import type { ShowModalPayload } from '../utils/message-bus';
-import { stashLabel, tagRef } from '../git/ref-names';
+import { headRef, REMOTES_PREFIX, stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
 import { openRemoteInBrowser } from '../utils/open-remote';
 import { hostActions } from '../host/host-actions';
@@ -124,9 +124,11 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     }),
     vscode.commands.registerCommand('gitGraphPlus.mergeBranch', (item: { branch?: BranchInfo; tag?: TagInfo } | undefined) => {
       // A local or remote branch, or a tag, merged into the current branch.
-      const branchName = item?.branch?.name ?? item?.tag?.name;
-      if (branchName) {
-        showModal({ modal: 'mergeBranch', branchName });
+      const { branch, tag } = item ?? {};
+      if (branch?.name) {
+        showModal({ modal: 'mergeBranch', ref: branch.remote ? REMOTES_PREFIX + branch.name : headRef(branch.name) });
+      } else if (tag?.name) {
+        showModal({ modal: 'mergeBranch', ref: tagRef(tag.name) });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashApply', (stashItem: StashArg) => {

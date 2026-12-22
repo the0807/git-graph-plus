@@ -20,7 +20,7 @@ export function openHostModal(payload: ShowModalPayload): void {
       if (branchStore.remotes.length === 0) modalStore.openNoRemotesError();
       else modalStore.openSetUpstream(payload.branchName, payload.upstream);
       break;
-    case 'mergeBranch': modalStore.openMerge(payload.branchName, branchStore.currentBranchLabel); break;
+    case 'mergeBranch': modalStore.openMerge(payload.ref, branchStore.currentBranchLabel); break;
     case 'createBranch': modalStore.openCreateBranch('HEAD'); break;
     case 'createTag': modalStore.openCreateTag('HEAD'); break;
     case 'stashSave': modalStore.openStashSave(); break;

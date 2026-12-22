@@ -262,7 +262,7 @@ it('getLog fetches log + branches and posts logData', async () => {
   });
 
   it('deletes the source after a squash merge with -D, since git sees it as unmerged', async () => {
-    await dispatch({ type: 'merge', payload: { branch: 'feature', squash: true, deleteSource: true } });
+    await dispatch({ type: 'merge', payload: { branch: 'refs/heads/feature', squash: true, deleteSource: true } });
     expect(H.git.deleteBranch).toHaveBeenCalledWith('feature', true);
     await dispatch({ type: 'merge', payload: { branch: 'other', deleteSource: true } });
     expect(H.git.deleteBranch).toHaveBeenLastCalledWith('other', undefined);

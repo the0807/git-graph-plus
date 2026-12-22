@@ -1,6 +1,7 @@
 import type { I18nKey } from '../i18n/en';
 import { shortHash } from './hash-abbrev.svelte';
 import { isFullHash, isHashLike } from '../../../../src/git/commit-hash';
+import { shortRefName } from '../../../../src/git/ref-names';
 
 /** True when `ref` looks like an (abbreviated or full) commit hash, SHA-1 or
  *  SHA-256. Used to pick a commit vs branch icon for a ref pill. */
@@ -8,10 +9,10 @@ export function isCommitHash(ref: string): boolean {
   return isHashLike(ref);
 }
 
-/** Abbreviate a full hash like git's %h; leave branch/tag names and
- *  already-short refs untouched. */
+/** How a ref is shown: a full hash abbreviated like git's %h, a full ref by
+ *  its short name, anything else as it is. */
 export function shortenRef(ref: string): string {
-  return isFullHash(ref) ? shortHash(ref) : ref;
+  return isFullHash(ref) ? shortHash(ref) : shortRefName(ref);
 }
 
 /**

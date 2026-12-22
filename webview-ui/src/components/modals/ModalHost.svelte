@@ -57,6 +57,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { checkoutBranch, checkoutRemoteBranch } from '../../lib/checkout-flow';
   import { flowShortName } from '../../../../src/git/flow-name';
+  import { headRef, REMOTES_PREFIX } from '../../../../src/git/ref-names';
 
   interface Props {
     /** git-flow's branch names and prefixes; the flow start/finish modals need it. */
@@ -67,6 +68,10 @@
   let { flowConfig, onAbortOperation = () => {} }: Props = $props();
 
   const vscode = getVsCodeApi();
+
+  /** What a new branch starts at: a branch by its full ref, as git refuses a
+   *  name a tag has too; a commit or HEAD as it is. */
+  const startRef = (name: string) => (branchStore.localBranches.some(b => b.name === name) ? headRef(name) : name);
 
   // Push is opened only on a branch (openPushFlow). A checkout to a detached
   // HEAD while it is open leaves no branch to push: close it.
@@ -147,7 +152,7 @@
   <MergeBranchModal
     source={modalStore.merge.source}
     target={modalStore.merge.target}
-    canDeleteSource={branchStore.localBranches.some(b => b.name === modalStore.merge.source) && modalStore.merge.source !== branchStore.currentBranch?.name}
+    canDeleteSource={branchStore.localBranches.some(b => !b.current && headRef(b.name) === modalStore.merge.source)}
     onClose={() => { modalStore.closeMerge(); }}
     onMerge={(options) => { const branch = modalStore.merge.source; modalStore.closeMerge(); vscode.postMessage({ type: 'merge', payload: { branch, ...options } }); }}
   />
@@ -157,7 +162,7 @@
   <CreateBranchModal
     startPoint={modalStore.createBranch.startPoint}
     onClose={() => { modalStore.closeCreateBranch(); }}
-    onCreate={(name, startPoint, checkout, publish) => { modalStore.closeCreateBranch(); vscode.postMessage({ type: 'createBranch', payload: { name, startPoint, checkout, publish } }); }}
+    onCreate={(name, startPoint, checkout, publish) => { modalStore.closeCreateBranch(); vscode.postMessage({ type: 'createBranch', payload: { name, startPoint: startRef(startPoint), checkout, publish } }); }}
   />
 {/if}
 
@@ -198,7 +203,7 @@
       const wasDirty = modalStore.checkoutRemote.dirty;
       modalStore.closeCheckoutRemote();
       const dp = Object.keys(existingPayload).length > 0 ? existingPayload : dirtyPayload(dirtyOption, wasDirty);
-      vscode.postMessage({ type: 'createBranch', payload: { name: localName, startPoint: remote, checkout: true, ...dp } });
+      vscode.postMessage({ type: 'createBranch', payload: { name: localName, startPoint: REMOTES_PREFIX + remote, checkout: true, ...dp } });
     }}
   />
 {/if}
@@ -248,7 +253,7 @@
     defaultPath={modalStore.addWorktree.defaultPath}
     startPoint={modalStore.addWorktree.startPoint}
     onClose={() => { modalStore.closeAddWorktree(); }}
-    onAdd={(path, branch, newBranch) => { modalStore.closeAddWorktree(); vscode.postMessage({ type: 'worktreeAdd', payload: { path, branch, newBranch } }); }}
+    onAdd={(path, branch, newBranch) => { modalStore.closeAddWorktree(); vscode.postMessage({ type: 'worktreeAdd', payload: { path, branch: branch && newBranch ? startRef(branch) : branch, newBranch } }); }}
   />
 {/if}
 

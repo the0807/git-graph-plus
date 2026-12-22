@@ -14,6 +14,59 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
   });
   afterEach(() => repo.cleanup());
 
+  // Not made here, but a tag of a branch's name comes in with a fetch or a
+  // terminal, and git reads the short name as the tag.
+  describe('a branch and a tag of one name', () => {
+    beforeEach(() => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['tag', 'feat']);
+      runGit(repo.path, ['checkout', '-b', 'feat']);
+      commit(repo.path, 'on feat', { 'feat.txt': 'x\n' });
+      runGit(repo.path, ['checkout', 'main']);
+      commit(repo.path, 'on main', { 'main.txt': 'x\n' });
+    });
+    const subject = (ref = 'HEAD') => runGit(repo.path, ['log', '-1', '--format=%s', ref]).trim();
+    const has = (file: string) => existsSync(join(repo.path, file));
+
+    it('merges the one asked for', async () => {
+      expect(await svc.merge('refs/tags/feat')).toBe('merged');
+      expect(has('feat.txt')).toBe(false);
+      await svc.merge('refs/heads/feat');
+      expect(has('feat.txt')).toBe(true);
+    });
+
+    it('squashes the branch', async () => {
+      expect(await svc.merge('refs/heads/feat', { squash: true })).toBe('merged');
+      expect(has('feat.txt')).toBe(true);
+    });
+
+    it('rebases onto the branch', async () => {
+      await svc.rebase('refs/heads/feat');
+      expect(has('feat.txt')).toBe(true);
+    });
+
+    it('starts a branch or a worktree at the branch', async () => {
+      await svc.createBranch('a', 'refs/heads/feat');
+      expect(subject('a')).toBe('on feat');
+      await svc.createAndCheckoutBranch('b', 'refs/heads/feat');
+      expect(subject()).toBe('on feat');
+    });
+  });
+
+  it('names a merged branch, remote branch or tag in the merge commit as git does for its short name', async () => {
+    commit(repo.path, 'init');
+    const merged: string[] = [];
+    for (const [full, short] of [['refs/heads/topic', 'topic'], ['refs/remotes/origin/up', 'origin/up'], ['refs/tags/v1', 'v1']]) {
+      runGit(repo.path, ['checkout', '--detach', 'main']);
+      commit(repo.path, `for ${short}`, { [`${short.replace('/', '-')}.txt`]: 'x\n' });
+      runGit(repo.path, ['update-ref', full, 'HEAD']);
+      runGit(repo.path, ['checkout', 'main']);
+      await svc.merge(full, { noFf: true });
+      merged.push(runGit(repo.path, ['log', '-1', '--format=%s']).trim());
+    }
+    expect(merged).toEqual(["Merge branch 'topic'", "Merge remote-tracking branch 'origin/up'", "Merge tag 'v1'"]);
+  });
+
   describe('merge', () => {
     it('fast-forwards when target is ahead of HEAD', async () => {
       const { mainTip } = seedBranches(repo.path);

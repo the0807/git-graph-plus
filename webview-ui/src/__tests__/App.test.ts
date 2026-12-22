@@ -1010,9 +1010,9 @@ describe('App — modal action callbacks (exhaustive)', () => {
   it.each<[string, () => void, object]>([
     ['deleteTag', () => modalStore.openDeleteTag('v1.0'), { name: 'v1.0' }],
     ['stashApply', () => modalStore.openStashApply({ hash: 'h2', index: 2, message: 'wip' }, false), { hash: 'h2', drop: false }],
-    ['merge', () => modalStore.openMerge('feat', 'main'), { branch: 'feat' }],
+    ['merge', () => modalStore.openMerge('refs/heads/feat', 'main'), { branch: 'refs/heads/feat' }],
     ['stashSave', () => modalStore.openStashSave(), {}],
-    ['createBranch', () => modalStore.openCheckoutRemote('origin/feat', 'feat'), { startPoint: 'origin/feat', checkout: true }],
+    ['createBranch', () => modalStore.openCheckoutRemote('origin/feat', 'feat'), { startPoint: 'refs/remotes/origin/feat', checkout: true }],
     ['setUpstream', () => modalStore.openSetUpstream('main', 'origin/main'), {}],
     ['pushTag', () => modalStore.openPushTag('v1.0', 'origin'), { name: 'v1.0', remote: 'origin' }],
     ['pushAllTags', () => modalStore.openPushTag(null, 'origin'), { remote: 'origin' }],
@@ -1037,6 +1037,39 @@ describe('App — modal action callbacks (exhaustive)', () => {
     const posted = globalThis.__postedMessages.map(m => m.data as { type: string }).filter(m => m.type !== 'cancelConflictPrediction');
     expect(posted).toEqual([{ type, payload: expect.objectContaining(payload) }]);
     expect(modalStore.anyOpen).toBe(false);
+  });
+
+  it('starts a new branch or worktree at the branch, not at a tag of its name', async () => {
+    commonBranchState();
+    branchStore.worktrees = [{ path: '/repo', hash: 'h', branch: 'main', detached: false, locked: false, prunable: false, isMain: true }];
+    render(App);
+    const type = async (selector: string, value: string) => {
+      await fireEvent.input(await waitUntil(() => document.querySelector<HTMLInputElement>(selector)), { target: { value } });
+      await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    };
+    const posted = (name: string) => globalThis.__postedMessages.map(m => m.data as { type: string; payload: object }).find(m => m.type === name)?.payload;
+    modalStore.openCreateBranch('main');
+    await type('#create-branch-name', 'topic');
+    expect(posted('createBranch')).toMatchObject({ name: 'topic', startPoint: 'refs/heads/main' });
+    modalStore.openAddWorktree('/wt/', 'main');
+    await type('#wt-branch', 'topic');
+    expect(posted('worktreeAdd')).toMatchObject({ newBranch: 'topic', branch: 'refs/heads/main' });
+  });
+
+  it('offers to delete the merged branch only when it is a local one', async () => {
+    commonBranchState();
+    branchStore.branches = [...branchStore.branches, { name: 'feat', current: false, ahead: 0, behind: 0, hash: 'f' }];
+    render(App);
+    const offered = async (ref: string) => {
+      modalStore.openMerge(ref, 'main');
+      await waitUntil(() => document.querySelector('.modal'));
+      const found = document.querySelector('.modal')!.textContent!.includes("'feat'");
+      modalStore.closeMerge();
+      await waitUntil(() => (document.querySelector('.modal') ? null : true));
+      return found;
+    };
+    expect(await offered('refs/heads/feat')).toBe(true);
+    expect(await offered('refs/tags/feat')).toBe(false);
   });
 
   it('DeleteBranchModal — onClose closes the modal without posting', async () => {

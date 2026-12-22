@@ -43,6 +43,15 @@ describe('buildRefMenuItems', () => {
     }]);
   });
 
+  it('merges the full ref, as a branch and a tag can share a name', () => {
+    const refs: Ref[] = [{ type: 'branch', name: 'feat' }, { type: 'remote-branch', remote: 'origin', name: 'feat' }, { type: 'tag', name: 'feat' }];
+    const sources = buildRefMenuItems(commit, refs, ctx()).map(i => {
+      menuAction(i.children, "Merge into 'main'").action();
+      return modalStore.merge.source;
+    });
+    expect(sources).toEqual(['refs/heads/feat', 'refs/remotes/origin/feat', 'refs/tags/feat']);
+  });
+
   it('offers neither checkout nor delete for the checked-out branch', () => {
     expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['New Worktree', 'Set Upstream', 'Rename Branch', 'Copy Branch Name']);
   });

@@ -50,7 +50,7 @@ describe('local changes before switching the working tree', () => {
     await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', localChanges: 'discard' } });
     expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
     expect(h.git.checkout).toBeUndefined();
-    expect(h.git.merge).toHaveBeenCalledWith('topic', { noFf: true });
+    expect(h.git.merge).toHaveBeenCalledWith('refs/heads/topic', { noFf: true });
   });
 });
 
@@ -64,6 +64,7 @@ describe('revealing HEAD after a rebase', () => {
     await send({ type: 'dragRebase', payload: { source: 'topic', target: 'main' } });
     await send({ type: 'interactiveRebase', payload: { base: 'abc', todos: [] } });
     expect(h.ctxMocks.refreshAll.mock.calls).toEqual([REVEAL, REVEAL, REVEAL]);
+    expect(h.git.rebase).toHaveBeenLastCalledWith('refs/heads/main');
   });
 
   it('continueOperation reveals HEAD only when the operation it continues is a rebase', async () => {

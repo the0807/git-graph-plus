@@ -7,7 +7,7 @@ import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, checkoutWithLocalChanges, setAsideLocalChanges, stashIfDirty } from '../local-changes';
 import { assertPushed } from '../../git/git-push';
-import { REMOTES_PREFIX } from '../../git/ref-names';
+import { REMOTES_PREFIX, shortRefName } from '../../git/ref-names';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -203,6 +203,7 @@ export const branchesHandlers = {
 
   merge: async (ctx, message) => {
     const outcome = await ctx.gitService.merge(message.payload.branch, { noFf: message.payload.noFf, squash: message.payload.squash, message: message.payload.message });
+    const name = shortRefName(message.payload.branch);
     // Optional follow-ups. A merge creates a new commit (no history
     // rewrite) so the push needs no force. Both follow-ups are non-fatal:
     // the merge already succeeded, so surface failures separately.
@@ -210,23 +211,23 @@ export const branchesHandlers = {
       try {
         // git doesn't record a squash merge as a merge, so `branch -d` would
         // refuse the branch whose changes were just squashed in.
-        await ctx.gitService.deleteBranch(message.payload.branch, message.payload.squash);
+        await ctx.gitService.deleteBranch(name, message.payload.squash);
       } catch (err) {
-        ctx.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', message.payload.branch, errorMessageOf(err)) } });
+        ctx.post({ type: 'error', payload: { message: t('deleteSourceAfterMergeFailed', name, errorMessageOf(err)) } });
       }
     }
     if (outcome === 'up-to-date') {
       // Nothing came in, so there is nothing new to push either.
       ctx.postOperationComplete('merge');
-      void vscode.window.showInformationMessage(t('mergeUpToDate', message.payload.branch));
+      void vscode.window.showInformationMessage(t('mergeUpToDate', name));
       await ctx.refreshAll();
       return;
     }
     const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterMergeFailed') : null;
     ctx.postOperationComplete('merge');
     announceWithPush(pushOutcome, {
-      done: t('merged', message.payload.branch),
-      pushed: t('mergedAndPushed', message.payload.branch),
+      done: t('merged', name),
+      pushed: t('mergedAndPushed', name),
     });
     await ctx.refreshAll();
   },

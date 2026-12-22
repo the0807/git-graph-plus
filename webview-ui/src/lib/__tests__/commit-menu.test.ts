@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildCommitMenuGroups, type CommitMenuContext } from '../commit-menu';
 import { branchStore } from '../stores/branches.svelte';
+import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
-import type { Commit } from '../types';
+import type { Commit, Ref } from '../types';
 
 const person = { name: 'a', email: 'a@x', date: '' };
 function commit(over: Partial<Commit> = {}): Commit {
@@ -41,6 +42,17 @@ describe('buildCommitMenuGroups', () => {
     expect(l).toContain("Rebase 'main' to Here");
     expect(l).not.toContain('Revert');
     expect(l).not.toContain('Create Fixup Commit');
+  });
+
+  it.each<[Ref, string]>([
+    [{ type: 'branch', name: 'feat' }, 'refs/heads/feat'],
+    [{ type: 'remote-branch', remote: 'origin', name: 'feat' }, 'refs/remotes/origin/feat'],
+    [{ type: 'tag', name: 'feat' }, 'refs/tags/feat'],
+    // A tag named like the current branch is still something to merge.
+    [{ type: 'tag', name: 'main' }, 'refs/tags/main'],
+  ])('merges the full ref of %o', (ref, source) => {
+    item(commit({ refs: [ref] }), ctx(), "Merge into 'main'").action();
+    expect(modalStore.merge.source).toBe(source);
   });
 
   it('puts checkout, cherry-pick and revert right after the create group', () => {

@@ -16,7 +16,7 @@ describe('openHostModal', () => {
       [{ modal: 'deleteRemoteBranch', remote: 'origin', name: 'old' }, () => modalStore.deleteRemoteBranch, { remote: 'origin', name: 'old' }],
       [{ modal: 'renameBranch', branchName: 'old' }, () => modalStore.renameBranch, { oldName: 'old' }],
       [{ modal: 'createBranch' }, () => modalStore.createBranch, { startPoint: 'HEAD' }],
-      [{ modal: 'mergeBranch', branchName: 'feat' }, () => modalStore.merge, { source: 'feat', target: 'main' }],
+      [{ modal: 'mergeBranch', ref: 'refs/heads/feat' }, () => modalStore.merge, { source: 'refs/heads/feat', target: 'main' }],
       [{ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }, () => modalStore.setUpstream, { branchName: 'dev', currentUpstream: 'origin/dev' }],
       [{ modal: 'createTag' }, () => modalStore.createTag, { ref: 'HEAD' }],
       [{ modal: 'deleteTag', tagName: 'v1' }, () => modalStore.deleteTag, { name: 'v1' }],
@@ -48,8 +48,8 @@ describe('openHostModal', () => {
 
   it('labels the merge target as the graph menus do: the branch, or "current branch" when detached', () => {
     branchStore.setData({ head: { detached: true, hash: 'abc' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] });
-    openHostModal({ modal: 'mergeBranch', branchName: 'feature' });
-    expect(modalStore.merge).toEqual({ show: true, source: 'feature', target: branchStore.currentBranchLabel });
+    openHostModal({ modal: 'mergeBranch', ref: 'refs/heads/feature' });
+    expect(modalStore.merge).toEqual({ show: true, source: 'refs/heads/feature', target: branchStore.currentBranchLabel });
     expect(branchStore.currentBranchLabel).not.toBe('HEAD');
   });
 });

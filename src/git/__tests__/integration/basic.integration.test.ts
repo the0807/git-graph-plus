@@ -709,6 +709,7 @@ describe('GitService integration — basic queries', () => {
       // Manually create a fake remote tracking ref
       runGit(repo.path, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
       expect(await svc.isRemoteBranch('origin/main')).toBe(true);
+      expect(await svc.isRemoteBranch('refs/remotes/origin/main')).toBe(true);
       expect(await svc.isRemoteBranch('main')).toBe(false);
       expect(await svc.isRemoteBranch('feature/x')).toBe(false);
     });

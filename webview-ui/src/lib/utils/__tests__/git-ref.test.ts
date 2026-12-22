@@ -21,6 +21,11 @@ describe('shortenRef', () => {
     expect(shortenRef('0123456789abcdef0123456789abcdef01234567')).toBe('0123456');
     expect(shortenRef('0123456789abcdef'.repeat(4))).toBe('0123456');
   });
+  it('shows a full ref by its short name', () => {
+    expect(shortenRef('refs/heads/feat')).toBe('feat');
+    expect(shortenRef('refs/remotes/origin/feat')).toBe('origin/feat');
+    expect(shortenRef('refs/tags/v1')).toBe('v1');
+  });
   it('leaves branch names and short refs untouched', () => {
     expect(shortenRef('main')).toBe('main');
     expect(shortenRef('abc1234')).toBe('abc1234'); // not a full 40-char hash

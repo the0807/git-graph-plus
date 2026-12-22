@@ -4,6 +4,7 @@ import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
+import { headRef } from '../../git/ref-names';
 import { switchToBranch } from '../local-changes';
 import { conflictFileStatuses } from '../conflict-state';
 import { hostActions } from '../../host/host-actions';
@@ -46,7 +47,7 @@ export const rebaseHandlers = {
   dragRebase: async (ctx, message) => {
     // Drag A onto B = rebase A onto B, leaving A current.
     await switchToBranch(ctx.gitService, message.payload.source, message.payload.localChanges);
-    await ctx.gitService.rebase(message.payload.target);
+    await ctx.gitService.rebase(headRef(message.payload.target));
     ctx.postOperationComplete('rebase');
     void vscode.window.showInformationMessage(
       t('rebasedBranchOnto', message.payload.source, message.payload.target),
@@ -57,7 +58,7 @@ export const rebaseHandlers = {
   dragMerge: async (ctx, message) => {
     // Drag A onto B = merge A into B (always --no-ff), leaving B current.
     await switchToBranch(ctx.gitService, message.payload.target, message.payload.localChanges);
-    await ctx.gitService.merge(message.payload.source, { noFf: true });
+    await ctx.gitService.merge(headRef(message.payload.source), { noFf: true });
     ctx.postOperationComplete('merge');
     void vscode.window.showInformationMessage(
       t('mergedBranchInto', message.payload.source, message.payload.target),

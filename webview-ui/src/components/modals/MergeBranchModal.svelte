@@ -13,6 +13,7 @@
   import { isCommitHash, shortenRef } from '../../lib/utils/git-ref';
 
   interface Props {
+    /** A full ref or a hash. */
     source: string;
     target: string;
     canDeleteSource?: boolean;
@@ -113,7 +114,7 @@
     <div class="modal-form-group">
       <label class="modal-checkbox">
         <input type="checkbox" bind:checked={deleteSource} />
-        <span>{t('merge.deleteSource', { branch: source })}</span>
+        <span>{t('merge.deleteSource', { branch: shortenRef(source) })}</span>
         <span class="modal-flag-badge">--delete</span>
       </label>
     </div>

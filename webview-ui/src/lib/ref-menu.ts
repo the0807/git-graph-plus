@@ -1,3 +1,4 @@
+import { headRef, remoteBranchRef, tagRef } from '../../../src/git/ref-names';
 import { remoteBranchName } from './ref-badge';
 import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { Commit, Ref, RemoteBranchRef } from './types';
@@ -28,6 +29,7 @@ function copyItem(label: string, text: string): MenuAction {
   return { label, action: () => getVsCodeApi().postMessage({ type: 'copyToClipboard', payload: { text } }) };
 }
 
+/** `source`: a full ref, as a branch and a tag can share a name. */
 function mergeIntoItem(source: string, ctx: RefMenuContext): MenuAction {
   return {
     label: t('graph.mergeInto', { branch: ctx.currentBranch }),
@@ -54,7 +56,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
         label: t('graph.createWorktree'),
         action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branch } }),
       }]),
-      ...(mergeable ? [mergeIntoItem(branch, ctx)] : []),
+      ...(mergeable ? [mergeIntoItem(headRef(branch), ctx)] : []),
       ...(worktree ? [] : [{
         label: t('graph.setUpstream'),
         action: () => {
@@ -89,7 +91,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
     action: noop,
     children: [
       { label: t('sidebar.checkout'), action: () => ctx.checkoutRemote(fullName, ref.name) },
-      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(fullName, ctx)]),
+      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx)]),
       MENU_SEPARATOR,
       {
         label: t('graph.deleteRemoteBranch'),
@@ -114,7 +116,7 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
         label: t('graph.showTagDetails', { tag }),
         action: () => getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: tag } }),
       },
-      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(tag, ctx)]),
+      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(tagRef(tag), ctx)]),
       // Only with a remote to push to (as Delete Remote Tag below).
       ...(defaultRemote ? [{
         label: t('graph.pushTag', { tag, remote: defaultRemote }),

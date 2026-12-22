@@ -42,7 +42,7 @@ import { webviewCsp } from '../utils/webview-csp';
 import { runInBackground } from '../utils/background';
 import { logWarning } from '../utils/log';
 import { isFullHash } from '../git/commit-hash';
-import { tagNameOf } from '../git/ref-names';
+import { shortRefName } from '../git/ref-names';
 
 /** Messages that move HEAD, in one step or several, and can put uncommitted
  *  changes back after it (`checkout --merge`, an autostash). git exits 0 even
@@ -54,7 +54,7 @@ const HEAD_MOVING: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage[
 ]);
 
 const abbrevRef = async (git: GitService, ref: string): Promise<string> =>
-  isFullHash(ref) ? git.shortHash(ref) : tagNameOf(ref) ?? ref;
+  isFullHash(ref) ? git.shortHash(ref) : shortRefName(ref);
 
 /** Which panel serves a request from outside the panels (the sidebar). */
 export interface PanelHost {
