@@ -305,6 +305,16 @@ describe('Connection', () => {
     expect(worker.opens).toHaveLength(1);
   });
 
+  it('finds out as soon as it is shown that its session ended', async () => {
+    const { worker, connection, tab } = await connect();
+    tab.visible = false;
+    worker.state.session = null;
+    tab.visible = true;
+    connection.shown();
+    await settle();
+    expect(worker.opens).toHaveLength(2);
+  });
+
   it('does not reconnect while hidden, but as soon as it is shown', async () => {
     const { worker, connection, tab, delivered } = await connect();
     tab.visible = false;

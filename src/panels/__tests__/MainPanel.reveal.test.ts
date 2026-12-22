@@ -187,6 +187,7 @@ describe('MainPanel.openPanel (a tab of its own)', () => {
   it('leaves the shared panel and what it saves alone', async () => {
     const shared = MainPanel.currentPanel!;
     const fake = H.panel!;
+    const toShared = H.messageHandler!;
     const own = MainPanel.openPanel({ ...fake, onDidDispose: vi.fn(), dispose: vi.fn() } as unknown as import('vscode').WebviewPanel, extUri, '/other');
     expect(MainPanel.currentPanel).toBe(shared);
     expect(own.repoPath).toBe('/other');
@@ -195,8 +196,8 @@ describe('MainPanel.openPanel (a tab of its own)', () => {
     MainPanel.showModalWithPanel(extUri, '/repo', { modal: 'deleteBranch', branchName: 'x' } as never);
     (own as unknown as { dispose(): void }).dispose();
     expect(MainPanel.currentPanel).toBe(shared);
-    const saved = MainPanel as unknown as { savedBranchFilter: unknown; pendingModal: unknown };
-    expect(saved.savedBranchFilter).toBeUndefined();
-    expect(saved.pendingModal).toMatchObject({ branchName: 'x' });
+    expect((MainPanel as unknown as { savedBranchFilter: unknown }).savedBranchFilter).toBeUndefined();
+    await toShared({ type: 'getBranches' });
+    expect(postedOfType('showModal').at(-1)!.payload).toMatchObject({ branchName: 'x' });
   });
 });

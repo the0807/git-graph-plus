@@ -3,6 +3,7 @@ import { ChunkAssembler, type Chunk, type DoneMessage } from './protocol';
 import { isViewMessage } from './view-messages';
 import { EventEmitter } from './vscode/events';
 import type { PanelScope } from './vscode/scope';
+import type { MainPanel } from '../../src/panels/MainPanel';
 import { ViewColumn, type WebviewPanel } from './vscode/types';
 
 /** One graph tab's connection to its MainPanel, as the webview panel MainPanel sees. */
@@ -16,12 +17,17 @@ export class GraphSession {
   readonly panel: WebviewPanel;
   /** Set once the tab's MainPanel runs. */
   scope: PanelScope | null = null;
+  graph: MainPanel | null = null;
 
   /**
    * @param tab Orca's id for the open tab.
+   * @param onReveal Brings the tab to the front.
    * @param onDispose Called once, before MainPanel hears of it.
    */
-  constructor(readonly id: string, readonly tab: string, private readonly channel: WorkerChannel, private readonly onDispose: () => void) {
+  constructor(
+    readonly id: string, readonly tab: string, private readonly channel: WorkerChannel,
+    onReveal: () => void, private readonly onDispose: () => void,
+  ) {
     this.panel = {
       webview: {
         // The tab loads its own page; MainPanel's html is not used.
@@ -40,8 +46,7 @@ export class GraphSession {
       visible: true,
       onDidDispose: this.closed.event,
       onDidChangeViewState: new EventEmitter<unknown>().event,
-      // The user opened this tab themselves.
-      reveal: () => {},
+      reveal: () => { if (!this.disposed) onReveal(); },
       dispose: () => this.dispose(),
     };
   }

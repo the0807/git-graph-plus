@@ -12,7 +12,7 @@ const H = vi.hoisted(() => ({
   showInformationMessage: vi.fn(),
   showWarningMessage: vi.fn(async (): Promise<string | undefined> => undefined),
   executeCommand: vi.fn(),
-  currentPanel: undefined as { postRefresh: () => Promise<void> } | undefined,
+  refreshShowing: vi.fn(async (_repoPath: string) => {}),
   resolveDefaultWorktreePath: vi.fn(async () => '/repo-wt'),
   openRemoteInBrowser: vi.fn(async () => {}),
   openStashInMultiDiff: vi.fn(async () => {}),
@@ -42,7 +42,7 @@ vi.mock('../../panels/MainPanel', () => ({
     showModalWithPanel: H.showModalWithPanel,
     showConflictsWithPanel: H.showConflictsWithPanel,
     revealInGraph: H.revealInGraph,
-    get currentPanel() { return H.currentPanel; },
+    refreshShowing: H.refreshShowing,
   },
 }));
 vi.mock('../../utils/worktree-path', () => ({ resolveDefaultWorktreePath: H.resolveDefaultWorktreePath }));
@@ -77,7 +77,6 @@ function run(id: string, ...args: unknown[]): Promise<unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  H.currentPanel = undefined;
   H.commands.clear();
   registerSidebarCommands({
     extensionUri: extensionUri as never,
@@ -216,22 +215,18 @@ describe('sidebar commands that open a modal', () => {
 
 describe('sidebar commands that run git directly', () => {
   it('refresh reloads both the sidebar and the open graph', async () => {
-    const postRefresh = vi.fn(async () => {});
-    H.currentPanel = { postRefresh };
     await run('gitGraphPlus.refresh');
     expect(refreshSidebar).toHaveBeenCalled();
-    expect(postRefresh).toHaveBeenCalled();
+    expect(H.refreshShowing).toHaveBeenCalledWith('/repo');
   });
 
   it('pruneWorktrees runs git, refreshes the graph and confirms', async () => {
-    const postRefresh = vi.fn(async () => {});
-    H.currentPanel = { postRefresh };
     await run('gitGraphPlus.pruneWorktrees');
     // The success message comes after the operation and both refreshes.
     await vi.waitFor(() => expect(H.showInformationMessage).toHaveBeenCalledWith('Pruned stale worktrees'));
     expect(git.worktreePrune).toHaveBeenCalled();
     expect(refreshSidebar).toHaveBeenCalled();
-    expect(postRefresh).toHaveBeenCalled();
+    expect(H.refreshShowing).toHaveBeenCalledWith('/repo');
   });
 
   it('copyBranchName copies a branch name, a remote one with its remote', async () => {

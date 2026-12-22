@@ -33,6 +33,7 @@ import {
 } from '../utils/path-validation';
 import { homeDir } from '../utils/home';
 import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
+import { WaitingRequests, type PanelRequests } from './panel-requests';
 import { PanelAppearance, fileIconRoots } from './panel-appearance';
 import { t } from '../utils/l10n';
 import { WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
@@ -51,8 +52,29 @@ const HEAD_MOVING: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage[
   'checkout', 'createBranch', 'fastForward', 'pull', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
 ]);
 
+/** Which panel serves a request from outside the panels (the sidebar). */
+export interface PanelHost {
+  /** The open panel to use for a repository; it may still show another. */
+  find(repoPath: string): MainPanel | undefined;
+  /** The open panels to refresh after a change in a repository. */
+  showing(repoPath: string): MainPanel[];
+  /** Open a panel on a repository `find` has none for. */
+  open(extensionUri: vscode.Uri, repoPath: string): void;
+}
+
 export class MainPanel {
   public static currentPanel: MainPanel | undefined;
+  /** VS Code has the one panel, moved to the repository asked for. */
+  private static panelHost: PanelHost = {
+    find: () => MainPanel.currentPanel,
+    showing: () => (MainPanel.currentPanel ? [MainPanel.currentPanel] : []),
+    open: (extensionUri, repoPath) => MainPanel.createOrShow(extensionUri, repoPath),
+  };
+  public static setPanelHost(host: PanelHost): void {
+    MainPanel.panelHost = host;
+  }
+  private static readonly waiting = new WaitingRequests();
+  private readonly requests: PanelRequests;
   private static readonly viewType = 'gitGraphPlus';
   private static savedRemoteFilter: string[] | undefined = undefined;
   private static savedBranchFilter: string[] | undefined = undefined;
@@ -247,6 +269,7 @@ export class MainPanel {
     this.panel = panel;
     this.extensionUri = extensionUri;
     this.repoPath = repoPath;
+    this.requests = MainPanel.waiting.claim(repoPath);
     this.gitService = this.createGitService(repoPath);
     this.appearance = new PanelAppearance({
       post: msg => this.post(msg),
@@ -396,6 +419,18 @@ export class MainPanel {
     await this.refreshAll();
   }
 
+  /** Refresh the graph after a change made in `repoPath` from outside it. */
+  public static async refreshShowing(repoPath: string): Promise<void> {
+    await Promise.all(MainPanel.panelHost.showing(repoPath).map(panel => panel.postRefresh()));
+  }
+
+  /** The webview was running before this panel was made for it (a tab that
+   *  reconnects), so it won't say that it mounted. */
+  public resumeMounted(): void {
+    this.processPendingModal();
+    this.processPendingReveal();
+  }
+
   /**
    * Point the panel at a different repo: rebuild the GitService, reset
    * repo-specific state, swap the file watcher, notify repo-bound webview
@@ -467,7 +502,6 @@ export class MainPanel {
     this.post({ type: 'showModal', payload });
   }
 
-  private static pendingModal: ShowModalPayload | null = null;
   /** Whether the webview has mounted (its first getBranches came in); until
    *  then a message posted to it is lost. */
   private webviewMounted = false;
@@ -475,26 +509,26 @@ export class MainPanel {
   /** Show a modal in the graph of `repoPath` (the repo the sidebar shows),
    *  opening the panel there, or moving it there, first. */
   public static showModalWithPanel(extensionUri: vscode.Uri, repoPath: string, payload: ShowModalPayload): void {
-    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postShowModal(payload), () => {
-      MainPanel.pendingModal = payload;
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postShowModal(payload), requests => {
+      requests.modal = payload;
     });
   }
 
   /**
    * Run `deliver` on the panel once it shows `repoPath`: right away when it
    * does, after a repo switch when it shows another, or, with no panel,
-   * `pend` keeps it for the panel opened on `repoPath` to pick up when its
+   * `pend` keeps it for the panel opened on `repoPath` to show when its
    * webview is ready. Opening without the repo would land on the active
    * editor's folder instead of the repo the sidebar shows.
    */
   private static deliverToPanel(
-    extensionUri: vscode.Uri, repoPath: string, deliver: (panel: MainPanel) => unknown, pend: () => void,
+    extensionUri: vscode.Uri, repoPath: string, deliver: (panel: MainPanel) => unknown, pend: (requests: PanelRequests) => void,
   ): void {
-    const current = MainPanel.currentPanel;
+    const current = MainPanel.panelHost.find(repoPath);
     if (current && !current.webviewMounted) {
       // The webview script isn't listening yet and would drop the message:
       // queue it for the getBranches its mount sends.
-      pend();
+      pend(current.requests);
       if (!samePath(current.repoPath, repoPath)) runInBackground(current.switchRepo(repoPath), 'repo switch');
       return;
     }
@@ -507,8 +541,8 @@ export class MainPanel {
       runInBackground(current.switchRepo(repoPath).then(() => deliver(current)), 'repo switch');
       return;
     }
-    pend();
-    MainPanel.createOrShow(extensionUri, repoPath);
+    pend(MainPanel.waiting.for(repoPath));
+    MainPanel.panelHost.open(extensionUri, repoPath);
   }
 
   private static baseResourceRoots(extensionUri: vscode.Uri): vscode.Uri[] {
@@ -523,8 +557,6 @@ export class MainPanel {
     return this.appearance.postGrammar(requestId, languageId);
   }
 
-  private static pendingReveal: string | null = null;
-
   /**
    * Show `hash` in the graph with the details panel on its Changes tab
    * (sidebar stash click). An open panel on the same repo gets it right away;
@@ -532,9 +564,9 @@ export class MainPanel {
    * loaded, so the reveal can find the commit in the normal graph first.
    */
   public static revealInGraph(extensionUri: vscode.Uri, repoPath: string, hash: string): void {
-    MainPanel.currentPanel?.panel.reveal();
-    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postRevealCommit(hash), () => {
-      MainPanel.pendingReveal = hash;
+    MainPanel.panelHost.find(repoPath)?.panel.reveal();
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postRevealCommit(hash), requests => {
+      requests.reveal = hash;
     });
   }
 
@@ -657,25 +689,25 @@ export class MainPanel {
   }
 
   processPendingReveal(): void {
-    if (MainPanel.pendingReveal) {
-      const hash = MainPanel.pendingReveal;
-      MainPanel.pendingReveal = null;
+    const hash = this.requests.reveal;
+    if (hash) {
+      this.requests.reveal = null;
       this.postRevealCommit(hash);
     }
   }
 
   public processPendingModal(): void {
     this.webviewMounted = true;
-    if (MainPanel.pendingModal) {
-      const payload = MainPanel.pendingModal;
-      MainPanel.pendingModal = null;
+    const payload = this.requests.modal;
+    if (payload) {
+      this.requests.modal = null;
       this.post({ type: 'showModal', payload });
     }
     // The webview asks for branches when it mounts and on a manual refresh.
     // The watcher only sees a conflict happen: one a terminal merge or rebase
     // left while the panel was closed has to be read here.
-    const conflicts = MainPanel.pendingConflicts ? this.postConflicts() : this.syncConflictState();
-    MainPanel.pendingConflicts = false;
+    const conflicts = this.requests.conflicts ? this.postConflicts() : this.syncConflictState();
+    this.requests.conflicts = false;
     runInBackground(conflicts, 'conflict check');
   }
 
@@ -800,14 +832,12 @@ export class MainPanel {
     return opState;
   }
 
-  private static pendingConflicts = false;
-
   /** Show the conflict UI for an operation run outside the panel (a sidebar
    *  stash apply): the file watcher can't see a stash conflict, which leaves
    *  no operation state behind. Opens the panel if needed. */
   public static showConflictsWithPanel(extensionUri: vscode.Uri, repoPath: string): void {
-    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postConflicts(), () => {
-      MainPanel.pendingConflicts = true;
+    MainPanel.deliverToPanel(extensionUri, repoPath, panel => panel.postConflicts(), requests => {
+      requests.conflicts = true;
     });
   }
 
@@ -1172,12 +1202,6 @@ export class MainPanel {
     MainPanel.savedBranchFilter = this.currentBranchFilter;
     MainPanel.savedSimplifyGraph = this.simplifyGraph;
     MainPanel.savedCollapsedMerges = [...this.collapsedMerges];
-    // Drop any modal request that was queued for this panel but never delivered
-    // (panel closed before the webview was ready). A fresh panel opened later
-    // for an unrelated reason should not surface a stale modal.
-    MainPanel.pendingModal = null;
-    MainPanel.pendingConflicts = false;
-    MainPanel.pendingReveal = null;
     MainPanel.currentPanel = undefined;
   }
 }

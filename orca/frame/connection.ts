@@ -117,6 +117,8 @@ export class Connection {
   /** The tab came into view. */
   shown(): void {
     if (this.state === 'asleep' || this.state === 'lost') void this.reopen();
+    // The session may have ended unnoticed: timers are slowed while hidden.
+    else if (this.state === 'open') void this.check();
   }
 
   themeChanged(): void {

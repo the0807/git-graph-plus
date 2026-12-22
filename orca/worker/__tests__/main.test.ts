@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
+import { MainPanel } from '../../../src/panels/MainPanel';
 import activate, { deactivate } from '../main';
 import { parseViewFile, type OpenRequest } from '../protocol';
 import { text } from '../strings';
+import { ColorThemeKind, EventEmitter, Uri } from '../vscode';
+import { runInScope } from '../vscode/scope';
 import { fakeOrca } from './fake-orca';
 
 // The worker with the real MainPanel and git, behind a fake Orca.
@@ -307,6 +310,53 @@ describe('the graph tab', () => {
     await orca.open('s1');
     await expect(orca.request('p1', 'gg.send', { session: 's1', seq: 2, index: 0, total: 1, gzip: false, part: '{}' })).rejects.toMatchObject({ code: 'conflict' });
     expect(await orca.request('p1', 'gg.ping', { session: 's1' })).toEqual({ status: 'unknown' });
+  });
+});
+
+describe('a request from outside the graph tabs', () => {
+  const uri = Uri.file('/');
+  /** Runs as the sidebar of a folder does. */
+  const from = (folder: string, run: () => void) => runInScope({ folder, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify: () => {} }, run);
+  const viewFileOf = (folder: string) => `.git/git-graph-plus/${basename(folder)}.gitgraphplus`;
+
+  it('shows a modal in the tab of its repository, brought to the front', async () => {
+    const other = join(root, 'other');
+    initRepo(other);
+    const orca = await start();
+    orca.state.workspaces.push({ id: 'w2', path: other, hostId: null });
+    await orca.open('s1', 'p1');
+    await orca.request('p2', 'gg.open', { session: 's2', repo: other, folder: other, language: 'ko', theme: 'dark' });
+    await orca.send('p1', 's1', { type: 'getBranches' });
+    await orca.send('p2', 's2', { type: 'getBranches' });
+    // Handled in the background.
+    await waitFor(() => expect([...orca.ofType('s1', 'branchData'), ...orca.ofType('s2', 'branchData')]).toHaveLength(2));
+    from(other, () => MainPanel.showModalWithPanel(uri, other, { modal: 'fetch' }));
+    await waitFor(() => expect(orca.ofType('s2', 'showModal')).toHaveLength(1));
+    await waitFor(() => expect(orca.calls).toContainEqual(['editor.open', { workspaceId: 'w2', path: viewFileOf(other) }]));
+    expect(orca.ofType('s1', 'showModal')).toEqual([]);
+  });
+
+  it('opens the tab it needs, also one that only has to reconnect', async () => {
+    const orca = await start();
+    from(repo, () => MainPanel.showModalWithPanel(uri, repo, { modal: 'fetch' }));
+    await waitFor(() => expect(orca.calls).toContainEqual(['editor.open', { workspaceId: 'w1', path: viewFileOf(repo) }]));
+    // The webview was running already: it sends no getBranches of its own.
+    await orca.open('s1', 'p1', { getLog: null, repo });
+    await waitFor(() => expect(orca.ofType('s1', 'showModal')).toHaveLength(1));
+    await orca.send('p1', 's1', { type: 'getBranches' });
+    await waitFor(() => expect(orca.ofType('s1', 'branchData')).not.toHaveLength(0));
+    expect(orca.ofType('s1', 'showModal')).toHaveLength(1);
+  });
+
+  it('opens the tab on the repository asked for, not the one the folder opens with', async () => {
+    const inner = join(repo, 'inner');
+    initRepo(inner);
+    const orca = await start();
+    from(repo, () => MainPanel.showModalWithPanel(uri, inner, { modal: 'fetch' }));
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'getBranches' });
+    await waitFor(() => expect(orca.ofType('s1', 'showModal')).toHaveLength(1));
+    await waitFor(() => expect(orca.ofType('s1', 'repoList').at(-1)?.payload).toMatchObject({ active: inner }));
   });
 });
 

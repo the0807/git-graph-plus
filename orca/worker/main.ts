@@ -8,17 +8,17 @@ import { setLogSink } from '../../src/utils/log';
 import { samePath } from '../../src/utils/path';
 import { userCacheDir } from './cache-dir';
 import { PostQueue, WorkerChannel } from './channel';
-import type { OrcaWorkerApi, OrcaWorkspace, PanelRequestContext } from './orca-api';
+import { GraphTabs, isLocal } from './graph-tabs';
+import type { OrcaWorkerApi, PanelRequestContext } from './orca-api';
 import type { Events, Requests } from './protocol';
 import { GraphSession } from './session';
 import { Sessions } from './sessions';
 import { connectSettings, JSON_SETTINGS, type JsonSetting, type SettingProblem } from './settings';
 import { loadMemento } from './state';
 import { text, type StringKey } from './strings';
-import { ensureViewFile, LinkedViewFileError } from './view-file';
 import { ColorThemeKind, connectHost, EventEmitter, setLanguage, Uri, type CompatHost } from './vscode';
 import { runInScope, type PanelScope } from './vscode/scope';
-import { findRepo, mayOpen } from './workspace-repo';
+import { mayOpen } from './workspace-repo';
 
 /** The plugin folder: the bundle is at its root. */
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -27,8 +27,6 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const LANGUAGE_KEY = 'language';
 
 const THEME_KIND = { light: ColorThemeKind.Light, dark: ColorThemeKind.Dark };
-
-const isLocal = (workspace: OrcaWorkspace) => workspace.hostId === null || workspace.hostId === 'local';
 
 /** Orca passes `code` on to the tab, which then reconnects. */
 const sessionOver = () => Object.assign(new Error('The session is over'), { code: 'conflict' });
@@ -84,6 +82,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   });
 
   const fail = (key: StringKey) => new Error(text(key, host.language));
+  const tabs = new GraphTabs(orca, sessions, fail);
+  MainPanel.setPanelHost(tabs);
 
   handle('gg.open', async (request, { panel }) => {
     if (request.language !== host.language) {
@@ -96,13 +96,17 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (!workspaces.some(w => isLocal(w) && samePath(w.path, request.folder))) throw fail('unknownRepository');
     if (!await mayOpen(request.folder, request.repo)) throw fail('unknownRepository');
     const { resume } = request;
+    const wanted = tabs.takeWanted(request.folder);
     // The dropdown leads to what is in the folder and in the repository.
-    const canResume = resume && (await mayOpen(request.folder, resume.repo) || await mayOpen(request.repo, resume.repo));
-    const repo = canResume ? resume.repo : request.repo;
+    const leadsTo = async (path: string) => await mayOpen(request.folder, path) || mayOpen(request.repo, path);
+    const other = wanted ?? resume?.repo;
+    const repo = other && await leadsTo(other) ? other : request.repo;
 
     sessions.ofTab(panel.id)?.dispose();
     const { session: id } = request;
     const session = new GraphSession(id, panel.id, new WorkerChannel(id, queue), () => {
+      runInBackground(tabs.openFolder(request.folder), 'showing the graph tab');
+    }, () => {
       queue.drop(id);
       sessions.remove(id);
     });
@@ -116,6 +120,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     session.scope = scope;
     runInScope(scope, () => {
       const graph = MainPanel.openPanel(session.panel, Uri.file(ROOT), repo);
+      session.graph = graph;
       if (!resume) return;
       if (repo !== resume.repo) {
         graph.post({ type: 'repoChanged', payload: { what: 'repo' } });
@@ -123,6 +128,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
         // Before the refresh: it sets the filters the refresh uses.
         void session.deliver(resume.getLog);
       }
+      graph.resumeMounted();
       runInBackground(graph.postRefresh(), 'refresh after a reconnect');
     });
     if (!resume) {
@@ -159,11 +165,6 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const workspace = workspaces.find(w => w.id === context?.workspaceId);
     if (!workspace) throw fail('noWorkspace');
     if (!isLocal(workspace)) throw fail(workspace.hostId?.startsWith('ssh:') ? 'sshNotSupportedYet' : 'notSupportedYet');
-    const repo = await findRepo(workspace.path);
-    if (!repo) throw fail('notARepository');
-    const path = await ensureViewFile(workspace.path, repo).catch((err: unknown) => {
-      throw err instanceof LinkedViewFileError ? fail('viewFileIsLink') : err;
-    });
-    await orca.host.call('editor.open', { workspaceId: workspace.id, path });
+    await tabs.openWorkspace(workspace);
   });
 }

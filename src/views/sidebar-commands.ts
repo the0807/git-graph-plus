@@ -64,7 +64,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
   function runSidebarOp(op: () => Promise<unknown>, success?: string): Promise<void> {
     return op().then(() => {
       deps.refreshSidebar();
-      runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
+      runInBackground(MainPanel.refreshShowing(deps.repoPath()), 'graph refresh');
       if (success) void vscode.window.showInformationMessage(success);
     }, async (err: unknown) => {
       showOpError(err);
@@ -72,7 +72,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       const conflicts = await git().getConflictFiles().catch(() => []);
       if (conflicts.length === 0) return;
       // It changed the working tree on the way to the conflict.
-      runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
+      runInBackground(MainPanel.refreshShowing(deps.repoPath()), 'graph refresh');
       MainPanel.showConflictsWithPanel(deps.extensionUri, deps.repoPath());
     });
   }
@@ -80,7 +80,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
   return [
     vscode.commands.registerCommand('gitGraphPlus.refresh', () => {
       deps.refreshSidebar();
-      runInBackground(MainPanel.currentPanel?.postRefresh(), 'graph refresh');
+      runInBackground(MainPanel.refreshShowing(deps.repoPath()), 'graph refresh');
     }),
     vscode.commands.registerCommand('gitGraphPlus.fetch', () => {
       showModal({ modal: 'fetch' });
