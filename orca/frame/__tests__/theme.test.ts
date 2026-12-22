@@ -16,6 +16,10 @@ describe('themeCss', () => {
     expect([...used].filter(name => !css.includes(`${name}:`))).toEqual([]);
   });
 
+  it("has the background of Orca's cards, not of its canvas, which a theme can paint darker than an editor", () => {
+    expect(themeCss()).toContain('--vscode-editor-background:var(--orca-card);');
+  });
+
   it('shows what is selected or checked in blue, not in the text color as Orca draws its buttons', () => {
     const [dark, light] = themeCss().split(':root.light');
     expect(dark).toContain('--vscode-button-background:#0078d4;');

@@ -9,7 +9,10 @@ const FROM_ORCA: Record<string, string> = {
   'descriptionForeground': 'muted-foreground',
   'errorForeground': 'destructive',
   'focusBorder': 'ring',
-  'editor-background': 'background',
+  // Not `background`, the canvas behind everything: a theme can give its editors
+  // another color (`--editor-surface`), which Orca doesn't tell a frame. Its
+  // cards are the nearest.
+  'editor-background': 'card',
   'sideBar-background': 'card',
   'panel-border': 'border',
   'editorWidget-background': 'popover',
