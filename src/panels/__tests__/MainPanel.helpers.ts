@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, vi } from 'vitest';
+import { panelStorage } from '../panel-storage';
 import { MainPanel } from '../MainPanel';
 import { setHostActions } from '../../host/host-actions';
 import { vscodeHostActions } from '../../host/vscode-host-actions';
@@ -65,8 +66,8 @@ export function useMainPanelHarness(): void {
     Object.assign(MainPanel as unknown as Record<string, unknown>, {
       savedGraph: { simplify: false, collapsedMerges: [] },
       onSidebarRefresh: null,
-      avatarCache: undefined,
     });
+    Object.assign(panelStorage, { avatarCache: null });
     H.config = {};
     H.configScopes = {};
     H.gitApiRepos = [];

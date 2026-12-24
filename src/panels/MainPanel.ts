@@ -6,11 +6,9 @@ import type { RefreshOptions, RefreshScope } from './refresh-queue';
 import { samePath } from '../utils/path';
 import { readTimeoutMs, readDiffEncoding, readAutoWriteCommitGraph, readAutoRefresh, readBranchColorsSetting } from '../utils/config';
 import type { BranchData, RepoChange, SavedUiPrefs } from '../git/types';
-import { resolveUiPrefs } from '../utils/ui-prefs';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { createGitService } from '../services/git-service-factory';
 import { createRepoWatcher, type RepoWatcher } from '../services/repo-watcher';
-import { AvatarCache } from '../services/avatar-cache';
 import { shouldRefreshGraph } from '../services/file-watcher-helpers';
 import { LfsCache } from './lfs-cache';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
@@ -19,27 +17,22 @@ import {
   assertSafeArgPath as assertSafeArgPathUtil,
 } from '../utils/path-validation';
 import { homeDir } from '../utils/home';
-import { MESSAGE_HANDLERS, type PanelContext } from './handlers';
-import { pinnedToRepo } from './repo-pinned';
+import { defaultRepoPath } from './default-repo-path';
+import { abbrevRef, dispatchMessage } from './message-dispatch';
 import { ConflictPredictions } from './conflict-predictions';
 import { ConflictView } from './conflict-view';
 import { GraphLog, type SavedGraph } from './graph-log';
-import { HEAD_MOVING, reportErrorOfLeftRepo, reportOperationError } from './operation-error';
 import { baseResourceRoots, panelHtml, resolveLocale } from './panel-html';
 import { PanelLinkRules } from './panel-link-rules';
 import { PanelRefresh } from './panel-refresh';
 import { PanelRepos } from './panel-repos';
 import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
+import { panelStorage } from './panel-storage';
 import { PanelAppearance } from './panel-appearance';
 import { t } from '../utils/l10n';
 import { HOST_FEATURES, WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { runInBackground } from '../utils/background';
-import { isFullHash } from '../git/commit-hash';
 import { hostActions } from '../host/host-actions';
-import { shortRefName } from '../git/ref-names';
-
-const abbrevRef = async (git: GitService, ref: string): Promise<string> =>
-  isFullHash(ref) ? git.shortHash(ref) : shortRefName(ref);
 
 /** Which panel serves a request from outside the panels (the sidebar). */
 export interface PanelHost {
@@ -65,12 +58,6 @@ export class MainPanel {
   private static readonly waiting = new WaitingRequests();
   private readonly requests: PanelRequests;
   private static readonly viewType = 'gitGraphPlus';
-  // Shared across panels in this extension host. The on-disk cache lives under
-  // globalStorage so every VS Code window reuses the same avatars instead of
-  // each one re-fetching from gravatar.com (issue #38).
-  private static avatarCacheDir: string | undefined = undefined;
-  private static avatarCache: AvatarCache | undefined = undefined;
-
   /** What the last `currentPanel` left for the next one. */
   private static savedGraph: SavedGraph = { simplify: false, collapsedMerges: [] };
 
@@ -135,23 +122,11 @@ export class MainPanel {
 
   /** Directory for the persistent avatar cache (typically under globalStorage). */
   public static setAvatarCacheDir(dir: string): void {
-    this.avatarCacheDir = dir;
+    panelStorage.setAvatarCacheDir(dir);
   }
 
-  private static globalState: vscode.Memento | undefined;
   public static setGlobalState(memento: vscode.Memento): void {
-    MainPanel.globalState = memento;
-  }
-
-  private static readUiPrefs(): SavedUiPrefs {
-    return resolveUiPrefs(MainPanel.globalState?.get<unknown>('gitGraphPlus.uiPrefs'));
-  }
-
-  private static getAvatarCache(): AvatarCache {
-    if (!this.avatarCache) {
-      this.avatarCache = new AvatarCache(this.avatarCacheDir ?? null);
-    }
-    return this.avatarCache;
+    panelStorage.setGlobalState(memento);
   }
 
   resolveRepoRelativePath(rel: unknown, op: string): string {
@@ -241,7 +216,7 @@ export class MainPanel {
     this.postSettings();
 
     this.panel.webview.onDidReceiveMessage(
-      (message: WebviewMessage) => this.handleMessage(message),
+      (message: WebviewMessage) => dispatchMessage(this, message),
       null,
       this.disposables
     );
@@ -274,24 +249,7 @@ export class MainPanel {
   }
 
   public static createOrShow(extensionUri: vscode.Uri, repoPathHint?: string): void {
-    let repoPath: string | undefined = repoPathHint;
-
-    if (!repoPath) {
-      // Try to find the repo associated with the active editor
-      const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor) {
-        const workspaceFolder = vscode.workspace.getWorkspaceFolder(activeEditor.document.uri);
-        if (workspaceFolder) {
-          repoPath = workspaceFolder.uri.fsPath;
-        }
-      }
-    }
-
-    // Fallback to first workspace folder
-    if (!repoPath) {
-      repoPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    }
-
+    const repoPath = repoPathHint ?? defaultRepoPath();
     if (!repoPath) {
       void vscode.window.showWarningMessage(t('noWorkspaceFolder'));
       return;
@@ -549,7 +507,7 @@ export class MainPanel {
     const locale = resolveLocale();
     this.post({ type: 'setLocale', payload: { locale, homeDir: homeDir() } });
     for (const setting of WEBVIEW_SETTINGS) this.post(setting.message());
-    this.post({ type: 'setUiPrefs', payload: MainPanel.readUiPrefs() });
+    this.post({ type: 'setUiPrefs', payload: panelStorage.readUiPrefs() });
     this.appearance.postTreeSettings();
   }
 
@@ -564,40 +522,12 @@ export class MainPanel {
 
   /** A Gravatar (or the cached miss) for `email`, as a data URI. */
   fetchOnlineAvatar(email: string): Promise<string | null> {
-    return MainPanel.getAvatarCache().get(email);
+    return panelStorage.avatars.get(email);
   }
 
   /** Merge changed diff/file-list view preferences into the saved ones. */
   saveUiPrefs(change: Partial<SavedUiPrefs>): void {
-    // The change comes from the webview: a value that isn't a known one is ignored.
-    runInBackground(
-      Promise.resolve(MainPanel.globalState?.update('gitGraphPlus.uiPrefs', resolveUiPrefs(change, MainPanel.readUiPrefs()))),
-      'saving UI preferences',
-    );
-  }
-
-  private async handleMessage(message: WebviewMessage): Promise<void> {
-    const { gitService, repoPath, repoGeneration } = this;
-    const left = () => this.repoGeneration !== repoGeneration;
-    const ctx = pinnedToRepo(this, {
-      gitService,
-      repoPath,
-      abbrev: ref => abbrevRef(gitService, ref),
-      resolveRepoRelativePath: (rel, op) => resolveRepoRelativePathUtil(repoPath, rel, op),
-    }, left);
-    try {
-      // Narrowed per message type in the table; TypeScript can't relate the
-      // looked-up handler to this message's type, hence the cast.
-      const handler = MESSAGE_HANDLERS[message.type] as (ctx: PanelContext, message: WebviewMessage) => Promise<void> | void;
-      await handler(ctx, message);
-      if (HEAD_MOVING.has(message.type) && !left()) await this.conflicts.show();
-    } catch (err: unknown) {
-      if (left()) await reportErrorOfLeftRepo(err, message, { gitService, repoPath }, msg => this.post(msg));
-      else await reportOperationError(this, err, message);
-    }
-    // The end of an operation in the repository it left also dismisses the
-    // conflict shown for the current one.
-    if (left() && message.type !== 'switchRepo') await this.conflicts.sync();
+    runInBackground(panelStorage.saveUiPrefs(change), 'saving UI preferences');
   }
 
   /** Show the conflict UI for an operation run outside the panel (a sidebar
@@ -661,4 +591,3 @@ export class MainPanel {
     MainPanel.currentPanel = undefined;
   }
 }
-
