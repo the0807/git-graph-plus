@@ -108,9 +108,9 @@ describe('what is kept per repository', () => {
   it('is not shared between two machines with the same path', async () => {
     const git = (name: string) => server({ id: `ssh:${name}`, runGit: async args => (args[0] === 'remote' ? `${name}\n` : '') });
     const services = ['a', 'b'].map(name => new GitService('/srv/same', git(name)));
-    const remotes = await Promise.all(services.map(service => service['getRemoteNames']()));
+    const remotes = await Promise.all(services.map(service => service['refs'].getRemoteNames()));
     expect(remotes).toEqual([['a'], ['b']]);
-    const reads = await Promise.all(services.map((service, i) => service['dedupe']('x', async () => i)));
+    const reads = await Promise.all(services.map((service, i) => service['sharedReads'].dedupe('x', async () => i)));
     expect(reads).toEqual([0, 1]);
   });
 });

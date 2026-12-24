@@ -1,6 +1,5 @@
 import { mayRunLong } from './long-running';
 import { assertPlainArg } from './arg-safety';
-import { parseBatchCheck } from './cat-file';
 import { isHashLike } from './commit-hash';
 import { resolveFallbackEncoding } from './text-decoding';
 import { currentRepoHost } from './current-host';
@@ -25,11 +24,12 @@ import { GitBisect } from './git-bisect';
 import { GitStash } from './git-stash';
 import { GitOperation } from './git-operation';
 import { GitSignatures } from './git-signatures';
+import { GitRefs } from './git-refs';
+import { GitStatus } from './git-status';
+import { SharedReads } from './shared-reads';
 import { GitReflog } from './git-reflog';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
-import { parseStatusPorcelainZ, splitStatus, parseBranches, parseTags, parseRemotes, parseStashList } from './git-parser';
-import type { BranchInfo, FlowStatus, TagInfo, RemoteInfo, StashEntry, CommitSignature, HeadInfo, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowBranches, ConflictPrediction, ReflogEntry, OperationState, ChangedFile, LfsFile, LfsLock, BisectState } from './types';
-import { remoteBranchRef } from './ref-names';
+import type { FlowStatus, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowBranches, ConflictPrediction, ReflogEntry, OperationState, LfsFile, LfsLock, BisectState } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
@@ -42,14 +42,6 @@ export type { NoPushRemoteReason, RefusalReason };
 export type { PushOutcome } from './git-push';
 
 export class GitService {
-  // `git remote` output per repo path, shared by every instance (the sidebar
-  // and the panel each own one): a remote added or removed through either
-  // drops the list for both. `reads` holds the call in flight.
-  private static remoteNames = {
-    cache: new Map<string, { names: string[]; time: number }>(),
-    reads: new Map<string, Promise<string[]>>(),
-  };
-  private static readonly REMOTE_NAMES_TTL_MS = 30_000;
   private extraEnv: Record<string, string> = {};
   // Default per-command timeout (ms). Callers can override per call via the
   // `timeout` option; this is the fallback used when they don't. Configurable
@@ -59,42 +51,11 @@ export class GitService {
   private fallbackEncoding: string | null = null;
   private warningHandler: ((message: string) => void) | null = null;
   private authRetryHandler: ((remote?: string) => Promise<boolean>) | null = null;
-  // In-flight read-only operations, keyed by repo path + op name and shared by
-  // every GitService instance (the sidebar and the graph panel each own one
-  // for the same repo). Calls made while one is running, within one refresh
-  // or across instances, share its git subprocess instead of starting another.
-  private static inflight = new Map<string, Promise<unknown>>();
-  /** Per repo path, bumped by invalidateReads(): part of every dedupe key, so
-   *  a read started before the bump is never joined after it. */
-  private static readGeneration = new Map<string, number>();
-
-  /**
-   * Stop sharing the ref reads already in flight: later calls start their
-   * own. A refresh calls this before reading, because a read started before
-   * the change it reacts to (a sidebar refresh that ran halfway through a
-   * rebase, say) would hand it the refs from before that change.
-   */
-  invalidateReads(): void {
-    const generations = GitService.readGeneration;
-    generations.set(this.repoKey, (generations.get(this.repoKey) ?? 0) + 1);
-  }
-
-  private dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const generation = GitService.readGeneration.get(this.repoKey) ?? 0;
-    const fullKey = `${this.repoKey}\0${generation}\0${key}`;
-    const existing = GitService.inflight.get(fullKey) as Promise<T> | undefined;
-    if (existing) return existing;
-    const p = fn().finally(() => { GitService.inflight.delete(fullKey); });
-    GitService.inflight.set(fullKey, p);
-    return p;
-  }
-
-  /** The repository in what all instances share: a path can be on several machines. */
-  private get repoKey(): string {
-    return `${this.repoHost.id}\0${this.repoPath}`;
-  }
+  private readonly sharedReads: SharedReads;
 
   private readonly host: GitHost;
+  private readonly refs: GitRefs;
+  private readonly status: GitStatus;
   private readonly difftool: GitDifftool;
   private readonly objects: GitObjects;
   private readonly worktrees: GitWorktrees;
@@ -117,6 +78,9 @@ export class GitService {
   private readonly flow: GitFlow;
 
   constructor(private repoPath: string, readonly repoHost: RepoHost = currentRepoHost()) {
+    // What all instances share is kept per repository: a path can be on several machines.
+    const repoKey = `${repoHost.id}\0${repoPath}`;
+    this.sharedReads = new SharedReads(repoKey);
     // Each call goes back through `this`, so a test that stubs exec (or
     // branches, ...) on this instance reaches every module.
     this.host = {
@@ -131,9 +95,9 @@ export class GitService {
       warn: (what, err) => this.warn(what, err),
       gitDir: () => this.gitDir(),
       longTimeoutMs: () => this.longTimeoutMs(),
-      dedupe: (key, fn) => this.dedupe(key, fn),
-      getRemoteNames: () => this.getRemoteNames(),
-      invalidateRemoteNames: () => this.invalidateRemoteNames(),
+      dedupe: (key, fn) => this.sharedReads.dedupe(key, fn),
+      getRemoteNames: () => this.refs.getRemoteNames(),
+      invalidateRemoteNames: () => this.refs.invalidateRemoteNames(),
       branches: () => this.branches(),
       stashList: () => this.stashList(),
       worktreeList: () => this.worktreeList(),
@@ -143,6 +107,8 @@ export class GitService {
       resolveDiffBaseRef: hash => this.resolveDiffBaseRef(hash),
       processEnv: () => gitEnv(this.extraEnv),
     };
+    this.refs = new GitRefs(this.host, repoKey);
+    this.status = new GitStatus(this.host);
     this.reflog = new GitReflog(this.host);
     this.signatures = new GitSignatures(this.host);
     this.diffs = new GitDiff(this.host);
@@ -217,8 +183,9 @@ export class GitService {
   }
 
   // Network operations (fetch/pull/push) and commands that change the
-  // repository (mayRunLong) run on a much longer timeout than the default: a first clone-sized fetch or a slow link routinely
-  // exceeds 60s, and killing it with SIGTERM mid-transfer is worse than waiting.
+  // repository (mayRunLong) run on a much longer timeout than the default: a
+  // first clone-sized fetch or a slow link routinely exceeds 60s, and killing
+  // it with SIGTERM mid-transfer is worse than waiting.
   private static readonly NETWORK_TIMEOUT_MS = 600_000; // 10 minutes
 
   /** The timeout for a long command: a user-raised default if it's larger,
@@ -296,178 +263,21 @@ export class GitService {
     });
   }
 
-  // --- Refs, read here because the modules share them ---
+  // --- Refs, remotes and stashes (see GitRefs) ---
+  existingRefs(...args: Parameters<GitRefs['existingRefs']>): ReturnType<GitRefs['existingRefs']> { return this.refs.existingRefs(...args); }
+  branches(...args: Parameters<GitRefs['branches']>): ReturnType<GitRefs['branches']> { return this.refs.branches(...args); }
+  head(...args: Parameters<GitRefs['head']>): ReturnType<GitRefs['head']> { return this.refs.head(...args); }
+  defaultBranch(...args: Parameters<GitRefs['defaultBranch']>): ReturnType<GitRefs['defaultBranch']> { return this.refs.defaultBranch(...args); }
+  tags(...args: Parameters<GitRefs['tags']>): ReturnType<GitRefs['tags']> { return this.refs.tags(...args); }
+  remotes(...args: Parameters<GitRefs['remotes']>): ReturnType<GitRefs['remotes']> { return this.refs.remotes(...args); }
+  stashList(...args: Parameters<GitRefs['stashList']>): ReturnType<GitRefs['stashList']> { return this.refs.stashList(...args); }
 
-  /**
-   * The subset of `refs` that still name a commit, in their order, from one
-   * `git cat-file --batch-check`. A graph branch filter can outlive its
-   * branch (deleted or renamed, here or in a terminal), and `git log` fails
-   * outright on one unknown revision.
-   */
-  async existingRefs(refs: string[]): Promise<string[]> {
-    const names = refs.filter(r => typeof r === 'string' && r.length > 0 && !/[\r\n]/.test(r));
-    if (names.length === 0) return [];
-    const out = await this.exec(['cat-file', '--batch-check'], { stdin: names.join('\n') + '\n' });
-    const found = parseBatchCheck(out, names.length);
-    return names.filter((_, i) => found[i] !== null);
-  }
-
-  private invalidateRemoteNames(): void {
-    GitService.remoteNames.cache.delete(this.repoKey);
-    // A read already running may have seen the old list; don't let it land.
-    GitService.remoteNames.reads.delete(this.repoKey);
-  }
-
-  private async getRemoteNames(): Promise<string[]> {
-    const { cache, reads } = GitService.remoteNames;
-    const hit = cache.get(this.repoKey);
-    if (hit && Date.now() - hit.time < GitService.REMOTE_NAMES_TTL_MS) return hit.names;
-    // Concurrent callers share one `git remote` process.
-    const running = reads.get(this.repoKey);
-    if (running) return running;
-    const read: Promise<string[]> = this.readRemoteNames(() => reads.get(this.repoKey) === read);
-    reads.set(this.repoKey, read);
-    return read;
-  }
-
-  /** One `git remote` run. `isCurrent` says whether no invalidation happened
-   *  meanwhile, so a list read before a remote change is never cached. */
-  private async readRemoteNames(isCurrent: () => boolean): Promise<string[]> {
-    const { cache, reads } = GitService.remoteNames;
-    try {
-      const names = (await this.exec(['remote'])).trim().split('\n').filter(Boolean);
-      if (isCurrent()) cache.set(this.repoKey, { names, time: Date.now() });
-      return names;
-    } catch (err) {
-      this.warn('failed to get remote names', err);
-      return [];
-    } finally {
-      if (isCurrent()) reads.delete(this.repoKey);
-    }
-  }
-
-  /** Local and remote branches, with each local branch's upstream and how far it is ahead/behind. */
-  async branches(): Promise<BranchInfo[]> {
-    return this.dedupe('branches', async () => {
-      // for-each-ref rather than `git branch -a`: the latter also prints the
-      // HEAD state as a pseudo-branch ("(HEAD detached at …)", "(no branch,
-      // rebasing main)"), which is display text, not a ref. HEAD state comes
-      // from head() instead.
-      const [raw, remoteNames] = await Promise.all([
-        this.exec([
-          'for-each-ref',
-          '--format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)%00%(push:remotename)',
-          'refs/heads', 'refs/remotes',
-        ]),
-        this.getRemoteNames(),
-      ]);
-      return parseBranches(raw, remoteNames);
-    });
-  }
-
-  /**
-   * Where HEAD points: its full hash, and whether it is detached (also true
-   * while a rebase or bisect is in progress). An unborn HEAD (no commits yet)
-   * reports `{ detached: false, hash: '' }`.
-   */
-  async head(): Promise<HeadInfo> {
-    return this.dedupe('head', async () => {
-      try {
-        const out = await this.exec(['rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD']);
-        const [hash = '', ref = ''] = out.trim().split('\n');
-        return { detached: ref.trim() === 'HEAD', hash: hash.trim() };
-      } catch {
-        return { detached: false, hash: '' };
-      }
-    });
-  }
-
-  /**
-   * Resolve the repository's default ("main") branch as a local branch name.
-   * Tries origin/HEAD first (e.g. refs/remotes/origin/main → "main") and only
-   * accepts it if that local branch exists, then falls back to the first of
-   * main / master / develop that exists locally. Returns null if none match.
-   */
-  async defaultBranch(): Promise<string | null> {
-    // Read the full name: `--short` turns into `remotes/origin/main` when a
-    // local branch `origin/main` exists, and cutting that at the first '/'
-    // picked the wrong branch. No origin/HEAD configured reads as ''.
-    const [branches, ref] = await Promise.all([
-      this.branches(),
-      this.exec(['symbolic-ref', remoteBranchRef('origin', 'HEAD')]).then(out => out.trim(), () => ''),
-    ]);
-    const locals = new Set(branches.filter(b => !b.remote).map(b => b.name));
-    const prefix = remoteBranchRef('origin', '');
-    const name = ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
-    if (name && locals.has(name)) return name;
-    for (const candidate of ['main', 'master', 'develop']) {
-      if (locals.has(candidate)) return candidate;
-    }
-    return null;
-  }
-
-  async tags(): Promise<TagInfo[]> {
-    return this.dedupe('tags', async () => {
-      const raw = await this.exec([
-        // --no-column: column.ui=always would lay the records out side by side.
-        'tag', '-l', '--no-column', '--sort=-creatordate',
-        // lstrip, not :short: a tag sharing its name with a branch would read `tags/v1`.
-        '--format=%(refname:lstrip=2)%00%(if)%(*objectname:short)%(then)%(*objectname:short)%(else)%(objectname:short)%(end)%00%(objecttype)%00%(contents:subject)%00%(contents:body)%01%02%03',
-      ]);
-      return parseTags(raw);
-    });
-  }
-
-  async remotes(): Promise<RemoteInfo[]> {
-    return this.dedupe('remotes', async () => {
-      const raw = await this.exec(['remote', '-v']);
-      return parseRemotes(raw);
-    });
-  }
-
-  async stashList(): Promise<StashEntry[]> {
-    return this.dedupe('stashList', async () => {
-      try {
-        const raw = await this.exec([
-          'stash', 'list', '--format=%gd%x00%gs%x00%aI%x00%P%x00%H',
-        ]);
-        return parseStashList(raw);
-      } catch (err) {
-        logWarning('failed to list stashes', err);
-        return [];
-      }
-    });
-  }
-
-  // --- Working tree status ---
-
-  /**
-   * Which of `paths` (repo-relative, '/'-separated) .gitignore excludes, from
-   * one `git check-ignore`. A tracked file is never reported, whatever the
-   * patterns say, since ignore rules don't apply to it.
-   */
-  async ignoredPaths(paths: string[]): Promise<Set<string>> {
-    const names = paths.filter(p => p.length > 0 && !p.includes('\0'));
-    if (names.length === 0) return new Set();
-    try {
-      const out = await this.exec(['check-ignore', '-z', '--stdin'], { stdin: names.join('\0') + '\0' });
-      return new Set(out.split('\0').filter(Boolean));
-    } catch (err) {
-      // Exit 1 just means none of them is ignored.
-      if (err instanceof GitError && err.exitCode === 1) return new Set();
-      throw err;
-    }
-  }
-
-  async isDirty(): Promise<boolean> {
-    const raw = await this.exec(['status', '--porcelain', '-uno']);
-    return raw.trim().length > 0;
-  }
-
-  async getUncommittedDiff(): Promise<{ staged: ChangedFile[]; unstaged: ChangedFile[] }> {
-    const raw = await this.exec(['status', '--porcelain', '-z', '-uall']);
-    return splitStatus(parseStatusPorcelainZ(raw));
-  }
+  // --- Working tree (see GitStatus) ---
+  ignoredPaths(...args: Parameters<GitStatus['ignoredPaths']>): ReturnType<GitStatus['ignoredPaths']> { return this.status.ignoredPaths(...args); }
+  isDirty(...args: Parameters<GitStatus['isDirty']>): ReturnType<GitStatus['isDirty']> { return this.status.isDirty(...args); }
+  getUncommittedDiff(...args: Parameters<GitStatus['uncommitted']>): ReturnType<GitStatus['uncommitted']> { return this.status.uncommitted(...args); }
+  /** Stop sharing the ref reads already in flight (see SharedReads). */
+  invalidateReads(): void { this.sharedReads.invalidate(); }
 
   // --- Statistics and hash abbreviation ---
 

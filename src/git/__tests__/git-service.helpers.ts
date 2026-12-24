@@ -1,4 +1,5 @@
-import { GitService } from '../git-service';
+import { GitRefs } from '../git-refs';
+import type { GitService } from '../git-service';
 import type { BranchInfo } from '../types';
 
 type Exec = (args: string[], opts?: never) => Promise<string>;
@@ -6,12 +7,13 @@ type SharedRemoteNames = { remoteNames: { cache: Map<string, unknown>; reads: Ma
 
 const seededRemotes = new WeakMap<GitService, string[]>();
 
-/** Forget the `git remote` list GitService shares per repo path, so one
+/** Forget the `git remote` list GitRefs shares per repo path, so one
  *  test's fake git doesn't answer for the next one on the same path. */
 function forgetRemoteNames(service: GitService): void {
-  const shared = (GitService as unknown as SharedRemoteNames).remoteNames;
-  shared.cache.delete(service['repoKey']);
-  shared.reads.delete(service['repoKey']);
+  const shared = (GitRefs as unknown as SharedRemoteNames).remoteNames;
+  const key = `${service.repoHost.id}\0${service.rootPath}`;
+  shared.cache.delete(key);
+  shared.reads.delete(key);
 }
 
 /** Replaces GitService's private exec so a test can answer each git call.
