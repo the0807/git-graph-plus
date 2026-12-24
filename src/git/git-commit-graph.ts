@@ -20,7 +20,8 @@ type CommitGraphResult =
   | 'managed-chain'
   | 'failed';
 
-// One commit-graph write per repository at a time, across GitService instances.
+// One commit-graph write per repository at a time, across GitService
+// instances. Keyed by host too: the same path can be on two machines.
 const commitGraphWrites = new Map<string, Promise<CommitGraphResult>>();
 
 /** The git access GitCommitGraph needs, provided by GitService. */
@@ -50,7 +51,7 @@ export class GitCommitGraph {
    * Never throws; a failed write is only logged to the output channel.
    */
   async ensureCommitGraph(maxAgeMs = COMMIT_GRAPH_MAX_AGE_MS): Promise<CommitGraphResult> {
-    const key = this.git.repoPath;
+    const key = `${this.git.repoHost.id}\0${this.git.repoPath}`;
     const running = commitGraphWrites.get(key);
     if (running) return running;
     const p = this.doEnsureCommitGraph(maxAgeMs).finally(() => commitGraphWrites.delete(key));

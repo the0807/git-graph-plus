@@ -3,6 +3,7 @@ import { existsSync, statSync, writeFileSync, chmodSync, mkdtempSync, rmSync, ut
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { GitService } from '../../git-service';
+import type { RepoHost } from '../../repo-host';
 import { getGitBinaryPath, setGitBinaryPath } from '../../git-binary';
 import { TempRepo, commit, createTempRepo, runGit } from './helpers';
 
@@ -41,6 +42,19 @@ describe('GitService.ensureCommitGraph', () => {
     utimesSync(graphFile(), old, old);
     expect(await svc.ensureCommitGraph()).toBe('written');
     expect(statSync(graphFile()).mtimeMs).toBeGreaterThan(old.getTime());
+  });
+
+  it('writes on each of two machines that have the repository at the same path', async () => {
+    const otherHost = Object.create(svc.repoHost, { id: { value: 'ssh:other' } }) as RepoHost;
+    const other = new GitService(repo.path, otherHost);
+    const writes: GitService[] = [];
+    for (const s of [svc, other]) {
+      const target = s as unknown as { exec: (args: string[], ...rest: unknown[]) => Promise<string> };
+      const exec = target.exec.bind(s);
+      target.exec = (args, ...rest) => { if (args[0] === 'commit-graph') writes.push(s); return exec(args, ...rest); };
+    }
+    await Promise.all([svc.ensureCommitGraph(), other.ensureCommitGraph()]);
+    expect(new Set(writes).size).toBe(2);
   });
 
   it('collapses concurrent calls into one write', async () => {
