@@ -59,7 +59,7 @@ describe('connectSettings', () => {
     ['branchColors', '[{ "patern": "^main$", "color": "#fff" }]', '{"patern":"^main$","color":"#fff"}'],
     ['branchColors', '[{ "pattern": "(", "color": "#fff" }]', '{"pattern":"(","color":"#fff"}'],
     ['commitMessageLinks', '[{ "pattern": "a" }]', '{"pattern":"a"}'],
-    ['repoLinkHosts', '{ "a.com": "gitlab", "b.com": "gitea" }', '"b.com": "gitea"'],
+    ['repoLinkHosts', '{ "a.com": "gitlab", "b.com": "svn" }', '"b.com": "svn"'],
   ])('uses the rest of %s in %s, and names the entry it cannot use', async (key, value, entry) => {
     const { onInvalid, link } = await connect({ [key]: value });
     expect(config().get(key)).toEqual(JSON.parse(value));

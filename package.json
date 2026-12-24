@@ -1008,7 +1008,8 @@
               "type": "string",
               "enum": [
                 "github",
-                "gitlab"
+                "gitlab",
+                "gitea"
               ]
             },
             "markdownDescription": "%config.repoLinkHosts%",

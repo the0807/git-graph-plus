@@ -29,7 +29,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 - **Fixup, Squash & Amend Workflow** - Create `fixup!`/`squash!`/`amend!` commits from the graph, then fold them in with the interactive-rebase autosquash toggle
 - **Conflict Prediction & Resolution** - See which files would conflict before you merge, rebase, cherry-pick, or revert, then resolve in VS Code's merge editor
 - **Built-in Diff Viewer** - Highlighted with your own VS Code color theme, tree or list file view, reverse a file/hunk/lines, image diff (side-by-side, swipe, onion-skin), or hand off to your external diff tool
-- **Readable Commit Messages** - Markdown rendering with a Plain toggle, inline Markdown in graph subjects, plus clickable issue/PR links auto-detected for GitHub and GitLab
+- **Readable Commit Messages** - Markdown rendering with a Plain toggle, inline Markdown in graph subjects, plus clickable issue/PR links auto-detected for GitHub, GitLab, Bitbucket, Azure DevOps, Gitea and Forgejo
 - **Make It Yours** - Rounded or angular graph lines, high-contrast and colorblind-friendly color schemes, online or locally generated avatars, relative or custom-format dates, branch colors by pattern, and English/Korean/Chinese UI
 - **Advanced Git Tooling** - Git Flow, Bisect, LFS file locks, Submodules, Statistics, and Reflog with dangling-commit recovery
 
@@ -53,7 +53,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Three Views**         | **Graph** for visual history, **Reflog** for git reference log history, **Statistics** for analytics                  |
 | **Commit Details**      | Click any commit to view metadata, signature, changed files, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
-| **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub/GitLab auto-detected from `origin`, plus custom regex rules |
+| **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea and Forgejo auto-detected from `origin`, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
 | **Search**              | Find commits by message, author, hash, branch, or tag - with result highlighting and Enter / Shift+Enter navigation |
 | **Jump to HEAD**        | A button beside the search box scrolls to the current HEAD commit (emphasized when off-screen); search also matches the `HEAD` keyword |
@@ -290,8 +290,8 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | Custom `{ pattern, url }` regex rules that turn commit-message text into clickable links |
-| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` issues (github.com, hosts containing `gitlab`, or `repoLinkHosts`) and `!123` GitLab MRs from the `origin` remote |
-| `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github` or `gitlab` so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |
+| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` and `!123` to issues and pull/merge requests from the `origin` remote (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, hosts containing `gitlab`, `gitea` or `forgejo`, or `repoLinkHosts`) |
+| `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github`, `gitlab` or `gitea` (also for Forgejo) so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | Branch badge bar thickness (`thin`, `medium`, `thick`)   |
 | `gitGraphPlus.branchColors`            | `[]`          | Fixed branch colors by name pattern (regex → hex)        |
 | `gitGraphPlus.graphColorScheme`        | `default`     | Built-in colors for rails, modal pills and tag/worktree badges: `default`, `highContrast`, `colorblind` |

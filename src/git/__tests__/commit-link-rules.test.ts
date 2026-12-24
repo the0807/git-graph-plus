@@ -56,6 +56,23 @@ describe('remoteUrlToRepositoryWebUrl', () => {
     expect(remoteUrlToRepositoryWebUrl('http://gitlab.example.com/group/proj.git')).toBe('http://gitlab.example.com/group/proj');
   });
 
+  it('opens the web host for the ssh-over-443 hosts', () => {
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@ssh.github.com:443/o/r.git')).toBe('https://github.com/o/r');
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@altssh.gitlab.com:443/g/s/r.git')).toBe('https://gitlab.com/g/s/r');
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@altssh.bitbucket.org:443/o/r.git')).toBe('https://bitbucket.org/o/r');
+  });
+
+  it('converts every form of an Azure DevOps remote', () => {
+    for (const url of [
+      'https://org@dev.azure.com/org/My%20Proj/_git/repo', 'git@ssh.dev.azure.com:v3/org/My%20Proj/repo',
+      'ssh://git@ssh.dev.azure.com/v3/org/My%20Proj/repo', 'org@vs-ssh.visualstudio.com:v3/org/My%20Proj/repo',
+    ]) {
+      expect(remoteUrlToRepositoryWebUrl(url), url).toBe('https://dev.azure.com/org/My%20Proj/_git/repo');
+    }
+    expect(remoteUrlToRepositoryWebUrl('https://org.visualstudio.com/DefaultCollection/proj/_git/repo'))
+      .toBe('https://org.visualstudio.com/DefaultCollection/proj/_git/repo');
+  });
+
   it('returns null for an unparseable remote URL', () => {
     expect(remoteUrlToRepositoryWebUrl('not a url')).toBeNull();
     expect(remoteUrlToRepositoryWebUrl(null)).toBeNull();
@@ -100,6 +117,41 @@ describe('buildBuiltinRules', () => {
   it('lets repoLinkHosts override the name-based guess', () => {
     expect(buildBuiltinRules('git@gitlab-mirror.corp.com:o/r.git', compileForgeHosts({ 'gitlab-mirror.corp.com': 'github' }))).toContainEqual(
       { pattern: '#(\\d+)', url: 'https://gitlab-mirror.corp.com/o/r/issues/$1' },
+    );
+  });
+  it('links to pull requests on Bitbucket Cloud, which has no issues', () => {
+    expect(buildBuiltinRules('git@bitbucket.org:team/repo.git')).toEqual<LinkRule[]>([
+      { pattern: '#(\\d+)', url: 'https://bitbucket.org/team/repo/pull-requests/$1' },
+    ]);
+  });
+  it('builds issue + pull request rules for Gitea and Forgejo', () => {
+    const rules = (base: string): LinkRule[] => [
+      { pattern: '!(\\d+)', url: `${base}/pulls/$1` },
+      { pattern: '#(\\d+)', url: `${base}/issues/$1` },
+    ];
+    for (const host of ['codeberg.org', 'gitea.com', 'gitea.corp.com', 'forgejo.corp.com']) {
+      expect(buildBuiltinRules(`git@${host}:o/r.git`), host).toEqual(rules(`https://${host}/o/r`));
+    }
+    expect(buildBuiltinRules('https://git.corp.com/o/r.git', compileForgeHosts({ 'git.corp.com': 'gitea' })))
+      .toEqual(rules('https://git.corp.com/o/r'));
+  });
+  it('builds work item + pull request rules for Azure DevOps', () => {
+    const rules = (project: string, repo: string): LinkRule[] => [
+      { pattern: '!(\\d+)', url: `${project}/_git/${repo}/pullrequest/$1` },
+      { pattern: '\\bMerged PR (\\d+)', url: `${project}/_git/${repo}/pullrequest/$1` },
+      { pattern: '#(\\d+)', url: `${project}/_workitems/edit/$1` },
+    ];
+    for (const url of ['https://dev.azure.com/org/proj/_git/repo', 'git@ssh.dev.azure.com:v3/org/proj/repo']) {
+      expect(buildBuiltinRules(url), url).toEqual(rules('https://dev.azure.com/org/proj', 'repo'));
+    }
+    expect(buildBuiltinRules('https://org.visualstudio.com/proj/_git/repo')).toEqual(rules('https://org.visualstudio.com/proj', 'repo'));
+  });
+  it('reads the project from the repository name where an Azure DevOps URL leaves it out', () => {
+    expect(buildBuiltinRules('https://dev.azure.com/org/_git/proj')).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://dev.azure.com/org/proj/_workitems/edit/$1' },
+    );
+    expect(buildBuiltinRules('https://org.visualstudio.com/_git/proj')).toContainEqual(
+      { pattern: '#(\\d+)', url: 'https://org.visualstudio.com/proj/_workitems/edit/$1' },
     );
   });
   it('returns empty for an unparseable remote', () => {
@@ -147,8 +199,8 @@ describe('resolveCommitLinkRules', () => {
 
 describe('compileForgeHosts', () => {
   it('lowercases hosts and skips unknown forges or bad shapes', () => {
-    expect(compileForgeHosts({ ' Lab.Corp.com ': 'gitlab', 'a.com': 'github', 'b.com': 'gitea', 'c.com': 1 }))
-      .toEqual(new Map([['lab.corp.com', 'gitlab'], ['a.com', 'github']]));
+    expect(compileForgeHosts({ ' Lab.Corp.com ': 'gitlab', 'a.com': 'github', 'b.com': 'gitea', 'c.com': 1, 'd.com': 'svn', 'e.com': 'azure' }))
+      .toEqual(new Map([['lab.corp.com', 'gitlab'], ['a.com', 'github'], ['b.com', 'gitea']]));
     expect(compileForgeHosts(null).size).toBe(0);
     expect(compileForgeHosts(['x']).size).toBe(0);
     expect(compileForgeHosts('x').size).toBe(0);
