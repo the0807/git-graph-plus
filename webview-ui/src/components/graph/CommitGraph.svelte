@@ -4,12 +4,10 @@
   import { branchDropMenu, commitContextMenu, openInteractiveRebase } from '../../lib/commit-context-menu';
   import { compareRequest } from '../../lib/compare-selection';
   import { GraphClicks } from '../../lib/graph-clicks';
-  import { mergeFoldState, setMergeCollapsed, type Fold } from '../../lib/graph-fold';
+  import { mergeFoldState, type Fold } from '../../lib/graph-fold';
   import { buildUncommittedMenu } from '../../lib/graph-menus';
-  import { computeJumpTarget, computeNavigationTarget, MAX_JUMP_PATH } from '../../lib/graph-navigation';
-  import { buildPathD } from '../../lib/graph-path';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { buildPathChunks, graphColumns, linksSortedByStart, ROW_HEIGHT, visibleLinks as linksInView, visiblePathIndices, X_SCALE, type GraphColumns } from '../../lib/graph-viewport';
+  import { graphColumns, ROW_HEIGHT, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -25,11 +23,12 @@
   import { createBranchSetsCache } from '../../lib/utils/branch-sets';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { GraphFocus } from '../../lib/utils/graph-focus.svelte';
+  import { GraphDrawing } from '../../lib/utils/graph-drawing.svelte';
+  import { GraphKeyboard } from '../../lib/utils/graph-keyboard.svelte';
   import { GraphScroll } from '../../lib/utils/graph-scroll.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
-  import { afterTick, surfaceFailure } from '../../lib/utils/surface';
-  import { isTypingInField } from '../../lib/utils/typing-target';
+  import { afterTick } from '../../lib/utils/surface';
   import { getVsCodeApi, type ExtensionMessage } from '../../lib/vscode-api';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
@@ -82,8 +81,6 @@
   let isSearchActive = $derived(searchMatchedHashes !== null);
 
   let displayCommits = $derived(commitStore.commits);
-  let displayPaths = $derived(commitStore.paths);
-  let displayLinks = $derived(commitStore.links);
   let displayDots = $derived(commitStore.dots);
   let displayLeftMargin = $derived(commitStore.commitLeftMargin);
   const displayPositions = $derived(new Map(displayCommits.map((c, i) => [c.hash, i])));
@@ -101,6 +98,11 @@
   });
   const focus = new GraphFocus(() => scroll.container);
   $effect(() => focus.listen());
+  const keyboard = new GraphKeyboard({
+    scroll, focus, bisect, foldOf,
+    bisectFound: () => !!bisectCulpritHash,
+    menuOpen: () => contextMenu !== null,
+  });
   const clicks = new GraphClicks({ bisect, select: selectCommit });
   // Drop one branch label on another to rebase/merge (see BranchDrag).
   const branchDrag = new BranchDrag({
@@ -113,10 +115,6 @@
 
   // Hovered row hash, so the row and its pinned meta overlay highlight as one row.
   let hoveredHash = $state<string | null>(null);
-  // Trail of commits visited during the current run of Ctrl/Cmd jumps, so reversing
-  // a jump returns to where we came from. Cleared by any non-jump navigation.
-  let navPath: string[] = [];
-
   // The date column fits the widest date the current format/locale can produce
   // (relative times are much narrower than a full date).
   const DATE_COL = { min: 60, max: 300, fallback: 150 };
@@ -130,7 +128,7 @@
   // Scroll to search result when navigating
   $effect(() => {
     if (searchNavigateHash && scroll.container) {
-      navPath = [];
+      keyboard.endJumps();
       scroll.scrollIntoView(searchNavigateHash, 'center');
     }
   });
@@ -146,7 +144,7 @@
     if (!req || !scroll.container || req.nonce === lastRevealNonce) return;
     if (!displayPositions.has(req.hash) || !scroll.center(req.hash)) return;
     lastRevealNonce = req.nonce;
-    navPath = [];
+    keyboard.endJumps();
   });
 
   // HEAD's row index, recomputed only when the commit set or HEAD changes - not
@@ -193,7 +191,7 @@
   });
   $effect(() => {
     void commitSetKey;
-    navPath = [];
+    keyboard.endJumps();
   });
 
   // Clearing the selection (e.g. Esc deselects the commit and closes the bottom
@@ -204,7 +202,7 @@
   // shows the ring.
   $effect(() => {
     if (uiStore.selectedCommitHash === null) {
-      navPath = [];
+      keyboard.endJumps();
       focus.ring = null;
     }
   });
@@ -242,24 +240,7 @@
     if (focus.ring && !visibleCommits.some(v => v.commit.hash === focus.ring)) focus.ring = null;
   });
 
-  // Rebuilt only when the paths change; a scroll frame then visits only the
-  // chunks on screen instead of scanning every path of a long history.
-  let pathChunks = $derived(buildPathChunks(displayPaths));
-
-  // Path geometry never changes, only which paths are on screen does. Precompute the
-  // SVG "d" string once per path (on data change) so scrolling never rebuilds them.
-  let pathDs = $derived(displayPaths.map(p => buildPathD(p.points, uiStore.graphStyle, X_SCALE, ROW_HEIGHT)));
-
-  let visiblePaths = $derived(visiblePathIndices(pathChunks, range.start, range.end).map(i => {
-    const p = displayPaths[i];
-    return { color: p.color, colorOverride: p.colorOverride, unreachable: p.unreachable, d: pathDs[i] };
-  }));
-
-  let linksSorted = $derived(linksSortedByStart(displayLinks));
-  let visibleLinks = $derived(linksInView(displayLinks, linksSorted, range.start, range.end));
-  // Dots are pushed 1:1 in commit order by the graph builder (dot[i].center.y === i + 0.5),
-  // so slicing by [range.start, range.end) is equivalent to the previous y-range filter.
-  let visibleDots = $derived(displayDots.slice(range.start, range.end));
+  const drawing = new GraphDrawing(() => range);
 
   function foldOf(hash: string): Fold | undefined {
     const i = displayPositions.get(hash);
@@ -323,7 +304,7 @@
   });
 
   function selectCommit(hash: string) {
-    navPath = [];
+    keyboard.endJumps();
     uiStore.selectSingle(hash);
   }
 
@@ -400,78 +381,9 @@
     uiStore.compareRef1 = req.ref1; uiStore.compareRef2 = req.ref2;
     vscode.postMessage(req.message);
   });
-
-  // ←/→ fold and unfold the selected merge (#95), like a tree view.
-  function handleFoldKey(e: KeyboardEvent) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    // A file selected in the commit details takes ←/→ (folder folding).
-    if (uiStore.commitFileSelected) return;
-    if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isTypingInField()) return;
-    const hash = uiStore.selectedCommitHash;
-    if (!hash) return;
-    const fold = foldOf(hash);
-    if (e.key === 'ArrowLeft' && fold === 'expanded') { e.preventDefault(); setMergeCollapsed(hash, true); }
-    else if (e.key === 'ArrowRight' && fold === 'collapsed') { e.preventDefault(); setMergeCollapsed(hash, false); }
-  }
-
-  // Built once per graph change, not on every arrow keypress: a key repeat
-  // over 100k commits would otherwise filter and scan the list each time.
-  const navCommits = $derived(commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH));
-  const navPositions = $derived(new Map(navCommits.map((c, i) => [c.hash, i])));
-
-  function handleGraphNavKey(e: KeyboardEvent) {
-    handleFoldKey(e);
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    // Ignore while a modal is open, a multi-select range is armed, or the user
-    // is typing in an input (e.g. the search box).
-    if (modalStore.anyOpen || uiStore.multiSelectArmed) return;
-    // A file selected in the commit details takes plain ↑/↓ (file navigation).
-    if (uiStore.commitFileSelected && !(e.ctrlKey || e.metaKey)) return;
-    if (isTypingInField()) return;
-
-    const dir = e.key === 'ArrowDown' ? 'down' : 'up';
-    e.preventDefault();
-
-    if (e.ctrlKey || e.metaKey) {
-      const result = computeJumpTarget(navCommits, uiStore.selectedCommitHash, dir, navPath, MAX_JUMP_PATH, navPositions);
-      navPath = result.path;
-      if (result.target) {
-        uiStore.selectSingle(result.target);
-        scroll.scrollIntoView(result.target, 'edge');
-        surfaceFailure(focus.focusRow(result.target));
-      }
-      return;
-    }
-
-    // Plain step abandons the jump exploration path.
-    navPath = [];
-    const target = computeNavigationTarget(navCommits, uiStore.selectedCommitHash, dir, navPositions);
-    if (target) {
-      uiStore.selectSingle(target);
-      scroll.scrollIntoView(target, 'edge');
-      surfaceFailure(focus.focusRow(target));
-    }
-  }
-
 </script>
 
-<svelte:window onresize={scroll.handleResize} onkeydown={(e) => {
-  if (e.key === 'Escape') {
-    // An Esc that closed something else (a modal, a menu, the search field or
-    // its dropdowns) is spent: it must not also reset a bisect or leave the
-    // multi-selection.
-    if (e.defaultPrevented || modalStore.anyOpen || contextMenu) return;
-    // Spent here too, so the app's Esc doesn't also close the details panel.
-    if (bisect.bad) { e.preventDefault(); bisect.bad = null; }
-    else if (bisectCulpritHash) { e.preventDefault(); vscode.postMessage({ type: 'bisectReset' }); }
-    // 1st Esc closes the open bottom panel; 2nd Esc clears the selection.
-    else if (uiStore.multiSelectArmed && uiStore.showBottomPanel) { uiStore.showBottomPanel = false; }
-    else if (uiStore.multiSelectArmed) { uiStore.exitMultiSelect(); }
-  } else {
-    handleGraphNavKey(e);
-  }
-}} />
+<svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />
 
 <div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
@@ -501,16 +413,16 @@
       onpointerleave={() => { hoveredHash = null; }}
     >
       <GraphLines
-        paths={visiblePaths}
-        links={visibleLinks}
-        dots={visibleDots}
+        paths={drawing.paths}
+        links={drawing.links}
+        dots={drawing.dots}
         uncommittedDot={range.start === 0 && displayCommits[0]?.hash === UNCOMMITTED_HASH ? 0 : -1}
         width={columns.graphWidth}
         height={totalHeight}
         rowHeight={ROW_HEIGHT}
       />
 
-      <FoldButtons dots={visibleDots} commits={visibleCommits} width={columns.graphWidth} height={totalHeight} onContextMenu={openContextMenu} />
+      <FoldButtons dots={drawing.dots} commits={visibleCommits} width={columns.graphWidth} height={totalHeight} onContextMenu={openContextMenu} />
 
       <!-- Commit rows -->
       <div
