@@ -1,6 +1,7 @@
 <script module lang="ts">
   // A pick-one choice shown as side-by-side cards, each with a line saying
-  // what it means (unless the modal says it below). A radio group: arrow keys move between the enabled cards.
+  // what it means (unless the modal says it below). A radio group: arrow keys
+  // move between the enabled cards.
   export interface ChoiceCard<T extends string> {
     value: T;
     /** A codicon class, or the URL of an image for a logo codicons lack. */
@@ -27,6 +28,10 @@
 
   let { options, value, onChange, labelledby, ariaLabel }: Props = $props();
 
+  // The group's one tab stop: the picked card, or the first that can be when
+  // none is (or it is disabled), so Tab always reaches the group.
+  const tabStop = $derived((options.find(o => o.value === value && !o.disabled) ?? options.find(o => !o.disabled))?.value);
+
   function onKeydown(e: KeyboardEvent) {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
@@ -49,7 +54,7 @@
       class:selected={value === o.value}
       role="radio"
       aria-checked={value === o.value}
-      tabindex={value === o.value ? 0 : -1}
+      tabindex={tabStop === o.value ? 0 : -1}
       disabled={o.disabled}
       data-value={o.value}
       onclick={() => onChange(o.value)}

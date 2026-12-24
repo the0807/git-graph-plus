@@ -1,4 +1,5 @@
 import { tick } from 'svelte';
+import { menuItemForKey } from '../menu-keys';
 
 /** Enabled items of one menu level (top level or the open submenu). */
 export function levelItems(scope: Element | null | undefined): HTMLElement[] {
@@ -56,14 +57,15 @@ export class MenuNavigation {
   onkeydown = (e: KeyboardEvent): void => {
     const inSub = this.activeSubmenu !== null && !!this.submenuEl()?.contains(document.activeElement);
     const items = levelItems(inSub ? this.submenuEl() : this.menu());
-    const i = items.indexOf(document.activeElement as HTMLElement);
     const active = document.activeElement as HTMLElement | null;
     let handled = true;
     switch (e.key) {
-      case 'ArrowDown': focusItem(items[(i + 1) % items.length]); break;
-      case 'ArrowUp': focusItem(items[(i - 1 + items.length) % items.length]); break;
-      case 'Home': focusItem(items[0]); break;
-      case 'End': focusItem(items[items.length - 1]); break;
+      case 'ArrowDown':
+      case 'ArrowUp':
+      case 'Home':
+      case 'End':
+        focusItem(menuItemForKey(e.key, items, active));
+        break;
       case 'ArrowRight':
         if (!inSub && active?.classList.contains('has-children')) active.click();
         break;

@@ -190,6 +190,32 @@ describe('Toolbar — settings menu', () => {
     expect(modalStore.userDetails.show).toBe(true);
   });
 
+  it('moves through the menu with the arrow keys, from the button too, past disabled items', async () => {
+    uiStore.operating = null;
+    const { container } = render(Toolbar);
+    const gear = iconBtn(container, 'gear');
+    const outside = vi.fn();
+    window.addEventListener('keydown', outside);
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    const focused = () => document.activeElement?.textContent?.trim();
+    gear.focus();
+    await press('ArrowDown');
+    expect(outside).toHaveBeenCalledTimes(1);
+    await fireEvent.click(gear);
+    await press('ArrowDown');
+    expect(focused()).toBe('Extension Settings');
+    await press('ArrowUp');
+    expect(focused()).toBe('User Details');
+    uiStore.operating = 'fetch';
+    await tick();
+    menuItem(container, 'Extension Settings').focus();
+    await press('ArrowDown');
+    expect(focused()).toBe('Extension Settings');
+    // The graph's own arrow keys don't get them.
+    expect(outside).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', outside);
+  });
+
   it('git-running items are disabled while operating; Settings is not', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
@@ -461,6 +487,26 @@ describe('Toolbar — flow buttons', () => {
       await fireEvent.click(item()!);
       expect(openFlowStart).toHaveBeenLastCalledWith(type);
     }
+  });
+
+  it('opens a flyout with → and leaves it with ←', async () => {
+    const { container } = render(Toolbar);
+    await fireEvent.click(getFlow(container));
+    postFromHost('flowStatus', { cli: 'next', initialized: true, config: CLASSIC_FLOW });
+    postFromHost('flowBranches', { feature: ['one', 'two'] });
+    const trigger = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('.flow-submenu-trigger');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    trigger.focus();
+    await fireEvent.keyDown(trigger, { key: 'ArrowRight' });
+    const inside = [...trigger.parentElement!.querySelectorAll<HTMLElement>('.flow-submenu button')];
+    expect(document.activeElement).toBe(inside[0]);
+    await fireEvent.keyDown(inside[0], { key: 'End' });
+    expect(document.activeElement).toBe(inside.at(-1));
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('FlowFinish submenu items open the FlowFinish modal with branch name', async () => {

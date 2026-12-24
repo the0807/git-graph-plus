@@ -121,6 +121,18 @@ describe('InteractiveRebase — action changes', () => {
     expect(document.activeElement).toBe(badges[1]);
   });
 
+  it('closes the action menu when the list scrolls away under it', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    await deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
+    await waitUntil(() => container.querySelector('.todo-item'));
+    await fireEvent.click(container.querySelector('.action-badge')!);
+    const menu = await waitUntil(() => container.querySelector<HTMLElement>('.action-dropdown')!);
+    await fireEvent.scroll(menu);
+    expect(container.querySelector('.action-dropdown')).not.toBeNull();
+    await fireEvent.scroll(container.querySelector('.todo-list')!);
+    expect(container.querySelector('.action-dropdown')).toBeNull();
+  });
+
   it('drop warning appears when at least one row is set to drop', async () => {
     const { container } = render(InteractiveRebase, baseProps);
     await deliverCommits([

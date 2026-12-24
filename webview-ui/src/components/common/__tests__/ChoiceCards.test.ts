@@ -25,4 +25,16 @@ describe('ChoiceCards', () => {
     await fireEvent.keyDown(container.querySelector('[role="radiogroup"]')!, { key: 'ArrowRight' });
     expect(onChange).toHaveBeenCalledWith('c');
   });
+
+  it('can always be reached with Tab: on the picked card, else on the first enabled one', () => {
+    const stops = (value: string, list = options) => {
+      const { container, unmount } = render(ChoiceCards, { options: list, value, onChange: vi.fn(), ariaLabel: 'Pick' });
+      const found = [...container.querySelectorAll<HTMLElement>('[tabindex="0"]')].map(card => card.dataset.value);
+      unmount();
+      return found;
+    };
+    expect(stops('c')).toEqual(['c']);
+    expect(stops('none')).toEqual(['a']);
+    expect(stops('b')).toEqual(['a']);
+  });
 });

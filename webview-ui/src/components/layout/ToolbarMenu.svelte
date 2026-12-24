@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
+  import { menuItemForKey } from '../../lib/menu-keys';
   import type { Dropdown } from '../../lib/utils/dropdown.svelte';
 
   // A toolbar button with a menu under it. Items are `.flow-dropdown-item`
@@ -14,11 +15,30 @@
   }
 
   let { dropdown, kind, trigger, children }: Props = $props();
+
+  // Menu keys, also from the button that opened it: ↑/↓, Home/End, → into a
+  // flyout and ← back. Stopped here so the graph's own arrows don't also fire.
+  function handleKeydown(e: KeyboardEvent & { currentTarget: HTMLElement }) {
+    if (!dropdown.open) return;
+    const active = document.activeElement as HTMLElement | null;
+    const flyout = active?.closest('.flow-submenu') ?? null;
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button.flow-dropdown-item:not(:disabled)')]
+      .filter(item => item.closest('.flow-submenu') === flyout);
+    const wrapper = active?.closest('.flow-submenu-wrapper');
+    const next = e.key === 'ArrowRight' && !flyout ? wrapper?.querySelector<HTMLElement>('.flow-submenu button')
+      : e.key === 'ArrowLeft' && flyout ? wrapper?.querySelector<HTMLElement>('.flow-submenu-trigger')
+      : menuItemForKey(e.key, items, active);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    next.focus();
+  }
 </script>
 
 <svelte:window onkeydown={dropdown.onkeydown} />
 
-<div class="{kind}-wrapper" use:dismissOutside={dropdown.open ? dropdown.close : null}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="{kind}-wrapper" onkeydown={handleKeydown} use:dismissOutside={dropdown.open ? dropdown.close : null}>
   {@render trigger()}
   {#if dropdown.open}
     <div class="flow-dropdown" class:settings-dropdown={kind === 'settings'} role={kind === 'settings' ? 'menu' : undefined}>

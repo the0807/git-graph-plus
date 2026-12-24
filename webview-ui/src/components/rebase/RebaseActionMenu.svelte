@@ -3,6 +3,7 @@
   import { foldsIn } from '../../../../src/git/squash-groups';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
+  import { menuItemForKey } from '../../lib/menu-keys';
   import { REBASE_ACTIONS } from '../../lib/rebase-actions';
   import type { TodoEntry } from '../../lib/rebase-todos';
   import { clampToViewport } from '../../lib/utils/clamp-to-viewport';
@@ -32,6 +33,15 @@
     if (!menuEl) return;
     pos = clampToViewport(pos.x, pos.y, menuEl.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight });
     (menuEl.querySelector<HTMLElement>('.action-option.active:not(:disabled)') ?? options()[0])?.focus();
+    // Placed on the screen, not in the list: once the list scrolls it would
+    // point at another row.
+    const onScroll = (e: Event) => { if (!(e.target instanceof Node && menuEl?.contains(e.target))) onClose(); };
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onClose);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onClose);
+    };
   });
 
   function options(): HTMLElement[] {
@@ -41,18 +51,12 @@
   // Menu keys: ↑/↓ (wrapping), Home/End, Esc closes back to the badge.
   // Stopped here so the list's own ↑/↓ and action letters don't also fire.
   function handleKeydown(e: KeyboardEvent) {
-    const all = options();
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    let next: HTMLElement | undefined;
-    if (e.key === 'ArrowDown') next = all[(at + 1) % all.length];
-    else if (e.key === 'ArrowUp') next = all[(at - 1 + all.length) % all.length];
-    else if (e.key === 'Home') next = all[0];
-    else if (e.key === 'End') next = all[all.length - 1];
-    else if (e.key === 'Escape') {
+    const next = menuItemForKey(e.key, options(), document.activeElement as HTMLElement | null);
+    if (e.key === 'Escape') {
       // Before closing, which takes the opener away.
       opener.focus();
       onClose();
-    } else return;
+    } else if (!next) return;
     e.preventDefault();
     e.stopPropagation();
     next?.focus();
