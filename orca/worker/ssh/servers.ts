@@ -74,9 +74,11 @@ export class Servers {
   async choose(hostId: string, alias: string, folder: string): Promise<void> {
     if (!(await this.options.aliases()).includes(alias)) throw new Error(`${alias} is not in the ssh config`);
     const connection = await this.options.connect(hostId, alias);
-    if (!await connection.host.stat(folder)) {
+    try {
+      if (!await connection.host.stat(folder)) throw new FolderNotOnServerError(folder);
+    } catch (err) {
       connection.dispose();
-      throw new FolderNotOnServerError(folder);
+      throw err;
     }
     this.connections.set(hostId, connection);
     this.chosen.set(hostId, alias);

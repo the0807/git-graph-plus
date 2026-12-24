@@ -53,6 +53,15 @@ describe('the sidebar', () => {
     expect(document.querySelector('select')).not.toBeNull();
   });
 
+  it('drops the rows of the same path on another machine', () => {
+    state({ host: 'ssh:1' });
+    rows('branches', BRANCHES);
+    state({ host: 'ssh:1', hasUpstream: false });
+    expect(item('main')).toBeDefined();
+    state({ host: 'ssh:2' });
+    expect(item('main')).toBeUndefined();
+  });
+
   it('shows the sections and rows as a tree', () => {
     state();
     rows('branches', BRANCHES);

@@ -148,8 +148,9 @@ export type ServerState = {
 
 /** The sidebar session's messages, sent as the graph tab's are. */
 export type SidebarMessage =
-  /** `message`: why no repository is shown. `server`: of an SSH workspace. */
-  | { type: 'sidebar.state'; repo: string | null; message?: string; server?: ServerState; hasUpstream: boolean; collapsed: SidebarView[] }
+  /** `host`: the machine `repo` is on, as two can have the same path.
+   *  `message`: why no repository is shown. `server`: of an SSH workspace. */
+  | { type: 'sidebar.state'; repo: string | null; host?: string; message?: string; server?: ServerState; hasUpstream: boolean; collapsed: SidebarView[] }
   /** `reveal`: the row to scroll to. */
   | { type: 'sidebar.rows'; view: SidebarView; rows: SidebarRow[]; reveal?: string };
 

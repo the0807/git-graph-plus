@@ -44,6 +44,8 @@ function flatten(rows: Partial<Record<SidebarView, SidebarRow[]>>, collapsed: Re
 export class SidebarModel {
   /** Null while no repository is shown. */
   repo = $state<string | null>(null);
+  /** The machine it is on. */
+  private host: string | null = null;
   /** Why there is none; null while it is being opened. */
   problem = $state<string | null>(null);
   /** Of an SSH workspace. */
@@ -62,11 +64,13 @@ export class SidebarModel {
       if (reveal !== undefined) this.revealed = keyOf(view, reveal);
       return;
     }
-    if (message.repo !== this.repo) {
+    const host = message.host ?? null;
+    if (message.repo !== this.repo || host !== this.host) {
       this.rows = {};
       this.revealed = null;
     }
     this.repo = message.repo;
+    this.host = host;
     this.problem = message.message ?? null;
     this.server = message.server ?? null;
     this.hasUpstream = message.hasUpstream;

@@ -1,3 +1,4 @@
+import { currentRepoHost } from '../../src/git/current-host';
 import type { GitService } from '../../src/git/git-service';
 import { createGitService } from '../../src/services/git-service-factory';
 import { createRepoWatcher, type Visibility } from '../../src/services/repo-watcher';
@@ -123,6 +124,6 @@ export class RepoSidebar implements TreeHost {
   }
 
   private sendState(): void {
-    this.options.send({ type: 'sidebar.state', repo: this.repo, server: this.options.server, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed] });
+    this.options.send({ type: 'sidebar.state', repo: this.repo, host: currentRepoHost().id, server: this.options.server, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed] });
   }
 }

@@ -11,12 +11,13 @@ let storage: StorageApi;
 let connections: { alias: string; dispose: ReturnType<typeof vi.fn> }[];
 let failure: Error | null;
 let folders: string[];
+let statFailure: Error | null;
 const connect = vi.fn(async (id: string, alias: string): Promise<ServerConnection> => {
   await Promise.resolve();
   if (failure) throw failure;
   const dispose = vi.fn();
   connections.push({ alias, dispose });
-  const host: RepoHost = { ...localRepoHost, id, stat: async path => (folders.includes(path) ? { size: 0, mtimeMs: 0, isSymbolicLink: false } : null) };
+  const host: RepoHost = { ...localRepoHost, id, stat: async path => { if (statFailure) throw statFailure; return folders.includes(path) ? { size: 0, mtimeMs: 0, isSymbolicLink: false } : null; } };
   return { host, dispose };
 });
 const open = (nameOf: (id: string) => Promise<string | null> = async () => null) =>
@@ -28,6 +29,7 @@ beforeEach(() => {
   connections = [];
   failure = null;
   folders = [FOLDER];
+  statFailure = null;
   storage = {
     get: async key => stored.get(key) ?? null, set: async (key, value) => { stored.set(key, value); },
     delete: async key => { stored.delete(key); }, keys: async () => [...stored.keys()],
@@ -51,6 +53,14 @@ describe('Servers', () => {
     const servers = await open();
     for (const alias of ['-oProxyCommand=touch x', 'other']) await expect(servers.choose('ssh:1', alias, FOLDER)).rejects.toThrow();
     expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('closes the connection when the folder cannot be looked up', async () => {
+    const servers = await open();
+    statFailure = new Error('dropped');
+    await expect(servers.choose('ssh:1', 'web', FOLDER)).rejects.toThrow('dropped');
+    expect(connections[0].dispose).toHaveBeenCalled();
+    expect(servers.chosenFor('ssh:1')).toBeNull();
   });
 
   it('connects once for callers at the same time, and per server', async () => {
