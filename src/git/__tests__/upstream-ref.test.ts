@@ -30,6 +30,11 @@ describe('mainRemote', () => {
     expect(mainRemote(['company', 'fork'])).toBe('company');
     expect(mainRemote([])).toBeNull();
   });
+
+  it('is the one checkout.defaultRemote names, while the repository has it', () => {
+    expect(mainRemote(['company', 'origin'], 'company')).toBe('company');
+    expect(mainRemote(['company', 'origin'], 'gone')).toBe('origin');
+  });
 });
 
 describe('deleteRemoteBranchTarget', () => {

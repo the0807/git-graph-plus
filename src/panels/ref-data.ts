@@ -4,15 +4,16 @@ import { logWarning } from '../utils/log';
 
 /** The ref data a branchData message carries, fetched in parallel. */
 export async function fetchBranchData(git: GitService): Promise<BranchData> {
-  const [head, branches, tags, remotes, stashes, worktrees] = await Promise.all([
+  const [head, branches, tags, remotes, preferredRemote, stashes, worktrees] = await Promise.all([
     git.head(),
     git.branches(),
     git.tags(),
     git.remotes(),
+    git.preferredRemote(),
     git.stashList(),
     git.worktreeList(),
   ]);
-  return { head, branches, tags, remotes, stashes, worktrees };
+  return { head, branches, tags, remotes, preferredRemote, stashes, worktrees };
 }
 
 /** Where the bisect stands, null outside one. On failure the banner just

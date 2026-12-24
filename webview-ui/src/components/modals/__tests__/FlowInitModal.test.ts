@@ -32,6 +32,14 @@ describe('FlowInitModal', () => {
     expect(await submitted(container, onInit)).toBe('company');
   });
 
+  it('starts on the remote the current branch tracks', async () => {
+    setRemotes('company', 'origin');
+    branchStore.branches = [{ name: 'main', current: true, upstream: 'company/main', ahead: 0, behind: 0, hash: 'a' }];
+    const onInit = vi.fn();
+    const { container } = render(FlowInitModal, { ...baseProps, onInit });
+    expect(await submitted(container, onInit)).toBe('company');
+  });
+
   it('takes the only remote without asking', async () => {
     setRemotes('company');
     const onInit = vi.fn();

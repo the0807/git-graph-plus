@@ -1,4 +1,4 @@
-import { mainRemote } from '../../../../src/git/upstream-ref';
+import { mainRemote, splitUpstreamRef } from '../../../../src/git/upstream-ref';
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
 import { t } from '../i18n/index.svelte';
 import { resetToFresh } from './reset-store';
@@ -10,6 +10,7 @@ class BranchStore {
   branches = $state<BranchInfo[]>([]);
   tags = $state<TagInfo[]>([]);
   remotes = $state<RemoteInfo[]>([]);
+  private preferredRemote = $state<string | null>(null);
   stashes = $state<StashEntry[]>([]);
   worktrees = $state<WorktreeInfo[]>([]);
 
@@ -39,10 +40,19 @@ class BranchStore {
     return this._worktreeBranches;
   }
 
-  /** The remote a push or fetch preselects when nothing points to another:
-   *  `origin`, else the first one, or null when the repo has none. */
+  /** The remote preselected when nothing points to another: the one
+   *  `checkout.defaultRemote` names, else `origin`, else the first one, or
+   *  null when the repo has none. */
   get defaultRemote(): string | null {
-    return mainRemote(this.remotes.map(r => r.name));
+    return mainRemote(this.remotes.map(r => r.name), this.preferredRemote);
+  }
+
+  /** The remote the current branch tracks, as a plain `git fetch` takes it,
+   *  else the default one. */
+  get currentRemote(): string | null {
+    const names = this.remotes.map(r => r.name);
+    const { remote } = splitUpstreamRef(this._currentBranch?.upstream ?? '', names);
+    return names.includes(remote) ? remote : this.defaultRemote;
   }
 
   /** The current branch's name for modal text, or a generic label on a detached HEAD. */
@@ -55,6 +65,7 @@ class BranchStore {
     this.branches = data.branches;
     this.tags = data.tags;
     this.remotes = data.remotes;
+    this.preferredRemote = data.preferredRemote ?? null;
     this.stashes = data.stashes;
     this.worktrees = data.worktrees;
   }

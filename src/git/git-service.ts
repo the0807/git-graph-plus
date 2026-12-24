@@ -269,6 +269,7 @@ export class GitService {
   head(...args: Parameters<GitRefs['head']>): ReturnType<GitRefs['head']> { return this.refs.head(...args); }
   defaultBranch(...args: Parameters<GitRefs['defaultBranch']>): ReturnType<GitRefs['defaultBranch']> { return this.refs.defaultBranch(...args); }
   tags(...args: Parameters<GitRefs['tags']>): ReturnType<GitRefs['tags']> { return this.refs.tags(...args); }
+  preferredRemote(): Promise<string | null> { return this.refs.preferredRemote(); }
   remotes(...args: Parameters<GitRefs['remotes']>): ReturnType<GitRefs['remotes']> { return this.refs.remotes(...args); }
   stashList(...args: Parameters<GitRefs['stashList']>): ReturnType<GitRefs['stashList']> { return this.refs.stashList(...args); }
 

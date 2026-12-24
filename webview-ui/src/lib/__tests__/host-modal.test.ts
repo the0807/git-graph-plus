@@ -98,7 +98,7 @@ describe('openHostModal for a sidebar fetch or set upstream', () => {
   it('opens fetch on the default remote when there are several', () => {
     remotes('fork', 'upstream');
     openHostModal({ modal: 'fetch' });
-    expect(modalStore.fetch).toEqual({ show: true, remote: branchStore.defaultRemote });
+    expect(modalStore.fetch).toEqual({ show: true, remote: branchStore.currentRemote });
   });
 
   it('opens the no-remotes notice for a fetch or set upstream without a remote', () => {

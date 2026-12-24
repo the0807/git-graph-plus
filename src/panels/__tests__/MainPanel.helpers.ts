@@ -34,6 +34,7 @@ export function useMainPanelHarness(): void {
     H.git.branches.mockResolvedValue([]);
     H.git.tags.mockResolvedValue([]);
     H.git.remotes.mockResolvedValue([{ name: 'origin' }]);
+    H.git.preferredRemote.mockResolvedValue(null);
     H.git.stashList.mockResolvedValue([]);
     H.git.worktreeList.mockResolvedValue([]);
     H.git.bisectStatus.mockResolvedValue(null);

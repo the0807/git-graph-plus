@@ -41,8 +41,9 @@ export class PanelLinkRules {
     if (autoDetect) {
       try {
         const { gitService } = this.host;
-        const names = (await gitService.remotes()).map(r => r.name);
-        const remote = names.includes(chosen) ? chosen : mainRemote(names);
+        const [remotes, preferred] = await Promise.all([gitService.remotes(), gitService.preferredRemote()]);
+        const names = remotes.map(r => r.name);
+        const remote = names.includes(chosen) ? chosen : mainRemote(names, preferred);
         if (remote) remoteUrl = await gitService.getRemoteWebSourceUrl(remote);
       } catch {
         // The remote has no URL: built-in detection simply yields nothing.

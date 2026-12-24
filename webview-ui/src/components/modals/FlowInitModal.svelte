@@ -11,7 +11,6 @@
   import gitlabLogo from '../../../../node_modules/material-icon-theme/icons/gitlab.svg?inline';
   import ModalWarning from '../common/ModalWarning.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
-  import { mainRemote } from '../../../../src/git/upstream-ref';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { flowStore } from '../../lib/stores/flow.svelte';
 
@@ -42,7 +41,7 @@
   // Null until picked: the list and git-flow's config may arrive after the modal opened.
   let pickedRemote = $state<string | null>(null);
   const remote = $derived([pickedRemote, flowStore.status?.remote].find(r => r && remoteNames.includes(r))
-    ?? mainRemote(remoteNames) ?? undefined);
+    ?? branchStore.currentRemote ?? undefined);
   let firstInput: HTMLInputElement | undefined = $state();
 
   onMount(() => { firstInput?.focus(); });

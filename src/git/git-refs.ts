@@ -1,5 +1,6 @@
 import { logWarning } from '../utils/log';
 import { parseBatchCheck } from './cat-file';
+import { readConfigValue } from './config-value';
 import type { GitHost } from './git-host';
 import { parseBranches, parseRemotes, parseStashList, parseTags } from './git-parser';
 import { remoteBranchRef } from './ref-names';
@@ -67,6 +68,12 @@ export class GitRefs {
     }
   }
 
+  /** The remote git's own config prefers where several would do
+   *  (`checkout.defaultRemote`), or null when it names none. */
+  async preferredRemote(): Promise<string | null> {
+    return this.git.dedupe('preferredRemote', () => readConfigValue(this.git, 'checkout.defaultRemote'));
+  }
+
   /** Local and remote branches, with each local branch's upstream and how far it is ahead/behind. */
   async branches(): Promise<BranchInfo[]> {
     return this.git.dedupe('branches', async () => {
@@ -113,7 +120,7 @@ export class GitRefs {
     // Read the full name: `--short` turns into `remotes/origin/main` when a
     // local branch `origin/main` exists, and cutting that at the first '/'
     // picked the wrong branch. No remote HEAD configured reads as ''.
-    const remote = mainRemote(await this.git.getRemoteNames());
+    const remote = mainRemote(...await Promise.all([this.git.getRemoteNames(), this.preferredRemote()]));
     const [branches, ref] = await Promise.all([
       this.git.branches(),
       remote ? this.git.exec(['symbolic-ref', remoteBranchRef(remote, 'HEAD')]).then(out => out.trim(), () => '') : '',

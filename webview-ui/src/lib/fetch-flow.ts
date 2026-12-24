@@ -6,10 +6,11 @@ import { getVsCodeApi } from './vscode-api';
 /**
  * Fetch from the toolbar, the sidebar or the command palette: say so when
  * there is no remote, fetch a single remote straight away (nothing to
- * choose), and otherwise open the Fetch modal on the default remote.
+ * choose), and otherwise open the Fetch modal on the current
+ * branch's remote.
  */
 export function openFetchFlow(): void {
-  const remote = branchStore.defaultRemote;
+  const remote = branchStore.currentRemote;
   if (!remote) { modalStore.openNoRemotesError(); return; }
   if (branchStore.remotes.length === 1) {
     uiStore.operating = 'fetch';

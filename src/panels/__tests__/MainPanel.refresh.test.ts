@@ -306,6 +306,13 @@ describe('MainPanel refresh inputs', () => {
     }
   });
 
+  it('reads the commit link rules from the remote checkout.defaultRemote names', async () => {
+    H.git.remotes.mockResolvedValue([{ name: 'company' }, { name: 'origin' }]);
+    H.git.preferredRemote.mockResolvedValue('company');
+    await dispatch({ type: 'webviewReady' });
+    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('company'));
+  });
+
   it('reads the commit link rules from the only remote when it is not called origin', async () => {
     H.git.remotes.mockResolvedValue([{ name: 'company' }]);
     await dispatch({ type: 'webviewReady' });

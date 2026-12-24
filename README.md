@@ -292,7 +292,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | Custom `{ pattern, url }` regex rules that turn commit-message text into clickable links |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` and `!123` to issues and pull/merge requests of the remote in `repoLinkRemote` (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, hosts containing `gitlab`, `gitea` or `forgejo`, or `repoLinkHosts`) |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github`, `gitlab`, `gitea` (also for Forgejo) or `bitbucket` (Data Center) so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |
-| `gitGraphPlus.repoLinkRemote`          | `""`          | Remote whose issues and pull requests auto-links open, e.g. `upstream` in a fork. Empty uses `origin`, or the first remote without one |
+| `gitGraphPlus.repoLinkRemote`          | `""`          | Remote whose issues and pull requests auto-links open, e.g. `upstream` in a fork. Empty uses Git's `checkout.defaultRemote`, else `origin`, else the first remote |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | Branch badge bar thickness (`thin`, `medium`, `thick`)   |
 | `gitGraphPlus.branchColors`            | `[]`          | Fixed branch colors by name pattern (regex → hex)        |
 | `gitGraphPlus.graphColorScheme`        | `default`     | Built-in colors for rails, modal pills and tag/worktree badges: `default`, `highContrast`, `colorblind` |

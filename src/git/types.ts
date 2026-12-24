@@ -280,6 +280,8 @@ export interface BranchData {
   branches: BranchInfo[];
   tags: TagInfo[];
   remotes: RemoteInfo[];
+  /** `checkout.defaultRemote`, when set: taken before `origin` where no remote is named. */
+  preferredRemote?: string | null;
   stashes: StashEntry[];
   worktrees: WorktreeInfo[];
 }

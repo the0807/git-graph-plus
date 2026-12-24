@@ -62,6 +62,30 @@ describe('branchStore.defaultRemote', () => {
   });
 });
 
+describe('branchStore.currentRemote', () => {
+  const remotes = ['company', 'origin'].map(name => ({ name, fetchUrl: '', pushUrl: '' }));
+
+  it('is the remote the current branch tracks, else the default one', () => {
+    branchStore.setData({ ...emptyData, remotes, branches: [makeBranch({ current: true, upstream: 'company/main' })] });
+    expect(branchStore.currentRemote).toBe('company');
+    branchStore.setData({ ...emptyData, remotes, branches: [makeBranch({ current: true })] });
+    expect(branchStore.currentRemote).toBe('origin');
+    // A branch tracking a local one, `main`, or a remote that is gone.
+    for (const upstream of ['main', 'gone/main']) {
+      branchStore.setData({ ...emptyData, remotes, branches: [makeBranch({ current: true, upstream })] });
+      expect(branchStore.currentRemote, upstream).toBe('origin');
+    }
+  });
+
+  it('takes the remote checkout.defaultRemote names before origin', () => {
+    branchStore.setData({ ...emptyData, remotes, preferredRemote: 'company' });
+    expect(branchStore.defaultRemote).toBe('company');
+    expect(branchStore.currentRemote).toBe('company');
+    branchStore.setData({ ...emptyData, remotes });
+    expect(branchStore.defaultRemote).toBe('origin');
+  });
+});
+
 describe('branchStore derived getters', () => {
   beforeEach(() => {
     branchStore.setData({
