@@ -594,6 +594,7 @@ export const en = {
   'flow.init.develop': 'Development',
   'flow.init.staging': 'Staging',
   'flow.init.main': 'Main',
+  'flow.init.remote': 'Remote',
   'flow.init.prefixes': 'Prefixes',
   'flow.init.feature': 'Feature',
   'flow.init.bugfix': 'Bugfix',

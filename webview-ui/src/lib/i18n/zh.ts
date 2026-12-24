@@ -596,6 +596,7 @@ export const zh: Record<I18nKey, string> = {
   'flow.init.develop': '开发',
   'flow.init.staging': '预发布',
   'flow.init.main': '主分支',
+  'flow.init.remote': '远程仓库',
   'flow.init.prefixes': '前缀',
   'flow.init.feature': '功能',
   'flow.init.bugfix': '缺陷修复',

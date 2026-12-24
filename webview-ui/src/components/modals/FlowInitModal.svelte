@@ -10,6 +10,10 @@
   import gitLogo from '../../../../node_modules/material-icon-theme/icons/git.svg?inline';
   import gitlabLogo from '../../../../node_modules/material-icon-theme/icons/gitlab.svg?inline';
   import ModalWarning from '../common/ModalWarning.svelte';
+  import ColorSelect from '../common/ColorSelect.svelte';
+  import { mainRemote } from '../../../../src/git/upstream-ref';
+  import { branchStore } from '../../lib/stores/branches.svelte';
+  import { flowStore } from '../../lib/stores/flow.svelte';
 
   interface Props {
     onClose: () => void;
@@ -34,6 +38,11 @@
   let branches = $state(flowInitBranches('classic'));
   let prefixes = $state(Object.fromEntries(KNOWN_FLOW_TYPES.map(type => [type, `${type}/`])) as Record<KnownFlowType, string>);
   let versionTagPrefix = $state('');
+  const remoteNames = $derived(branchStore.remotes.map(r => r.name));
+  // Null until picked: the list and git-flow's config may arrive after the modal opened.
+  let pickedRemote = $state<string | null>(null);
+  const remote = $derived([pickedRemote, flowStore.status?.remote].find(r => r && remoteNames.includes(r))
+    ?? mainRemote(remoteNames) ?? undefined);
   let firstInput: HTMLInputElement | undefined = $state();
 
   onMount(() => { firstInput?.focus(); });
@@ -45,6 +54,7 @@
     branches: Object.fromEntries(spec.branches.map(({ role }) => [role, (branches[role] ?? '').trim()])),
     prefixes: Object.fromEntries(spec.types.map(type => [type, prefixes[type].trim()])),
     versionTagPrefix: spec.tags ? versionTagPrefix.trim() : '',
+    remote,
   });
   const nameError = $derived(flowInitNamesError(names));
   const canInit = $derived(Object.values(names.branches).every(Boolean) && !nameError);
@@ -69,6 +79,18 @@
     <ChoiceCards options={WORKFLOW_CARDS} value={workflow} onChange={pickWorkflow} ariaLabel={t('flow.group')} />
   </div>
   <p class="modal-desc">{t(`flow.init.desc.${workflow}`)}</p>
+
+  {#if remote && remoteNames.length > 1}
+    <div class="modal-form-group">
+      <div class="modal-field-label">{t('flow.init.remote')}</div>
+      <ColorSelect
+        options={remoteNames.map(name => ({ value: name, label: name, color: '' }))}
+        value={remote}
+        onChange={(v) => { pickedRemote = v; }}
+        showDot={false}
+      />
+    </div>
+  {/if}
 
   <div class="flow-fields" role="group" aria-labelledby="flow-branches">
     <span class="flow-fields-title" id="flow-branches">{t('flow.init.branches')}</span>

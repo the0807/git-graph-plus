@@ -1,5 +1,4 @@
 import { FLOW_WORKFLOWS } from '../../../../src/git/flow-workflows';
-import { mainRemote } from '../../../../src/git/upstream-ref';
 import { t } from '../i18n/index.svelte';
 import { branchStore } from '../stores/branches.svelte';
 import type { FlowBranchRole, FlowInitOptions, FlowWorkflow } from '../types';
@@ -17,12 +16,12 @@ export function flowInitBranches(workflow: FlowWorkflow): FlowInitOptions['branc
 
 /** What initializing creates the branch of `role` from, as GitFlow.init does,
  *  or null when there is nothing to create. */
-export function flowInitStartPoint({ workflow, branches }: FlowInitOptions, role: FlowBranchRole): string | null {
+export function flowInitStartPoint({ workflow, branches, remote }: FlowInitOptions, role: FlowBranchRole): string | null {
   const name = branches[role];
   const source = branches[FLOW_WORKFLOWS[workflow].source];
   if (!name || !source || name === source || isLocal(name)) return null;
-  const remote = `${mainRemote(branchStore.remotes.map(r => r.name)) ?? 'origin'}/${name}`;
-  return branchStore.remoteBranches.some(b => b.name === remote) ? remote : source;
+  const remoteBranch = `${remote}/${name}`;
+  return remote && branchStore.remoteBranches.some(b => b.name === remoteBranch) ? remoteBranch : source;
 }
 
 /**

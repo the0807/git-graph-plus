@@ -2,14 +2,55 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import FlowInitModal from '../FlowInitModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
+import { flowStore } from '../../../lib/stores/flow.svelte';
 
 const baseProps = { onClose: vi.fn(), onInit: vi.fn() };
 
 beforeEach(() => {
+  branchStore.remotes = [];
+  flowStore.reset();
   branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'a' }];
 });
 
 describe('FlowInitModal', () => {
+  const setRemotes = (...names: string[]) => { branchStore.remotes = names.map(name => ({ name, fetchUrl: '', pushUrl: '' })); };
+  const submitted = async (container: HTMLElement, onInit: ReturnType<typeof vi.fn>) => {
+    await fireEvent.click(container.querySelector('button.primary')!);
+    return onInit.mock.lastCall![0].remote;
+  };
+
+  it('asks for the remote when there are several, and shows what it has', async () => {
+    setRemotes('company', 'origin');
+    branchStore.branches = [...branchStore.branches, { name: 'company/develop', remote: 'company', current: false, ahead: 0, behind: 0, hash: 'a' }];
+    const onInit = vi.fn();
+    const { container } = render(FlowInitModal, { ...baseProps, onInit });
+    expect(await submitted(container, onInit)).toBe('origin');
+    expect(container.querySelector('#flow-develop-new')?.textContent).toContain("'main'");
+    await fireEvent.click(container.querySelector('.color-select-btn')!);
+    await fireEvent.click([...container.querySelectorAll('.color-select-option')].find(o => o.textContent?.includes('company'))!);
+    expect(container.querySelector('#flow-develop-new')?.textContent).toContain("'company/develop'");
+    expect(await submitted(container, onInit)).toBe('company');
+  });
+
+  it('takes the only remote without asking', async () => {
+    setRemotes('company');
+    const onInit = vi.fn();
+    const { container } = render(FlowInitModal, { ...baseProps, onInit });
+    expect(container.querySelector('.color-select')).toBeNull();
+    expect(await submitted(container, onInit)).toBe('company');
+  });
+
+  it('starts on the remote git-flow is set to use, unless it is gone', async () => {
+    setRemotes('origin', 'upstream');
+    for (const [remote, expected] of [['upstream', 'upstream'], ['gone', 'origin']]) {
+      flowStore.status = { cli: 'next', initialized: false, config: null, remote };
+      const onInit = vi.fn();
+      const { container, unmount } = render(FlowInitModal, { ...baseProps, onInit });
+      expect(await submitted(container, onInit)).toBe(expected);
+      unmount();
+    }
+  });
+
   it('says which branches will be created, as the names are typed', async () => {
     const { container } = render(FlowInitModal, baseProps);
     const created = () => [...container.querySelectorAll('input')].filter(i => i.hasAttribute('aria-describedby')).map(i => i.id);

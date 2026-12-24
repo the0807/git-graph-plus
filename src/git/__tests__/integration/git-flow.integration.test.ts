@@ -158,6 +158,24 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     expect(runGit(repo.path, ['config', 'gitflow.origin']).trim()).toBe('company');
   });
 
+  it('flowInit uses the remote the user picked, and tells git-flow', async () => {
+    const hash = runGit(repo.path, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'remote work']).trim();
+    runGit(repo.path, ['remote', 'add', 'origin', '/nowhere']);
+    runGit(repo.path, ['remote', 'add', 'upstream', '/nowhere']);
+    runGit(repo.path, ['update-ref', 'refs/remotes/upstream/develop', hash]);
+    await svc.flowInit({ ...CLASSIC, remote: 'upstream' });
+    expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
+    expect((await svc.flowStatus()).remote).toBe('upstream');
+    // Back to git-flow's default, which the setting would otherwise hide.
+    await svc.flowInit({ ...CLASSIC, remote: 'origin' });
+    expect((await svc.flowStatus()).remote).toBe('origin');
+  });
+
+  it('flowInit refuses a remote the repository does not have', async () => {
+    await expect(svc.flowInit({ ...CLASSIC, remote: 'gone' })).rejects.toThrow("Remote 'gone' does not exist");
+    expect(localBranches(repo.path)).toEqual(['main']);
+  });
+
   it("flowInit keeps the remote git-flow is already set to use", async () => {
     runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
     runGit(repo.path, ['remote', 'add', 'fork', '/nowhere']);

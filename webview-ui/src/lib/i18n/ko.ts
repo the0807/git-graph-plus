@@ -596,6 +596,7 @@ export const ko: Record<I18nKey, string> = {
   'flow.init.develop': 'Development',
   'flow.init.staging': 'Staging',
   'flow.init.main': 'Main',
+  'flow.init.remote': '리모트',
   'flow.init.prefixes': '접두사',
   'flow.init.feature': 'Feature',
   'flow.init.bugfix': 'Bugfix',

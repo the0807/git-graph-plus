@@ -387,6 +387,8 @@ export interface FlowInitOptions {
   branches: Partial<Record<FlowBranchRole, string>>;
   prefixes: Partial<Record<FlowInitType, string>>;
   versionTagPrefix: string;
+  /** The remote git-flow is to use; absent when the repository has none. */
+  remote?: string;
 }
 
 /** The `git flow` command found: git-flow-next, an older edition the extension
@@ -398,6 +400,8 @@ export interface FlowStatus {
   cli: FlowCli;
   initialized: boolean;
   config: FlowConfig | null;
+  /** The remote git-flow is set to use, when its config names one. */
+  remote?: string;
 }
 
 /** The local branches of each flow type. */

@@ -10,10 +10,7 @@ const setBranches = (...names: string[]) => {
   }));
 };
 
-beforeEach(() => {
-  setBranches('main');
-  branchStore.remotes = [];
-});
+beforeEach(() => setBranches('main'));
 
 describe('flowInitNamesError', () => {
   it('accepts the defaults, existing branch names included', () => {
@@ -40,20 +37,20 @@ describe('flowInitStartPoint', () => {
   it('says what a missing branch is created from: the remote one, else the source', () => {
     const gitlab: FlowInitOptions = { ...defaults, workflow: 'gitlab', branches: { production: 'live', staging: 'pre', main: 'main' } };
     setBranches('main', 'origin/main', 'origin/pre');
-    expect((['production', 'staging', 'main'] as const).map(role => flowInitStartPoint(gitlab, role))).toEqual(['main', 'origin/pre', null]);
+    expect((['production', 'staging', 'main'] as const).map(role => flowInitStartPoint({ ...gitlab, remote: 'origin' }, role))).toEqual(['main', 'origin/pre', null]);
     setBranches('main', 'live', 'pre');
     expect((['production', 'staging', 'main'] as const).map(role => flowInitStartPoint(gitlab, role))).toEqual([null, null, null]);
   });
 });
 
-describe('flowInitStartPoint without an origin', () => {
-  it('looks on the first remote', () => {
-    branchStore.remotes = [{ name: 'company', fetchUrl: '', pushUrl: '' }];
+describe('flowInitStartPoint with a picked remote', () => {
+  it('looks on that remote only', () => {
     branchStore.branches = [
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'a' },
       { name: 'company/develop', remote: 'company', current: false, ahead: 0, behind: 0, hash: 'a' },
     ];
-    expect(flowInitStartPoint(defaults, 'develop')).toBe('company/develop');
+    expect(flowInitStartPoint({ ...defaults, remote: 'company' }, 'develop')).toBe('company/develop');
+    expect(flowInitStartPoint({ ...defaults, remote: 'origin' }, 'develop')).toBe('main');
   });
 });
 

@@ -13,6 +13,12 @@ export interface FlowGitHost {
   getRemoteNames(): Promise<string[]>;
 }
 
+/** The key that names git-flow's remote: `gitflow.origin`, or its other name where only that is set. */
+const remoteKey = (values: Map<string, string>) =>
+  !values.get('gitflow.origin') && values.get('gitflow.remote') ? 'gitflow.remote' : 'gitflow.origin';
+
+const configuredRemote = (values: Map<string, string>) => values.get(remoteKey(values)) || undefined;
+
 /**
  * Git Flow through the `git flow` CLI of git-flow-next (https://git-flow.sh):
  * init, start/finish of feature, release, hotfix, ... branches, and reading the
@@ -47,9 +53,11 @@ export class GitFlow {
   /** Which git-flow is installed, whether the repository is set up for one
    *  (a clone can be while git-flow-next is missing), and its config. */
   async status(): Promise<FlowStatus> {
-    const [cli, config] = await Promise.all([this.cli(), this.config()]);
+    const [cli, values] = await Promise.all([this.cli(), this.configValues()]);
+    const config = flowConfigOf(values);
     const initialized = await this.isInitialized(config);
-    return { cli, initialized, config: initialized ? config : null };
+    const remote = configuredRemote(values);
+    return { cli, initialized, config: initialized ? config : null, ...(remote && { remote }) };
   }
 
   /** `config` saves reading it again when the caller already has it. */
@@ -86,9 +94,17 @@ export class GitFlow {
       throw fail('This repository already has a git-flow setup that Git Graph+ cannot read. Initializing would overwrite it.');
     }
 
+    const remoteNames = await this.git.getRemoteNames();
+    if (options.remote !== undefined && !remoteNames.includes(options.remote)) {
+      throw fail(`Remote '${options.remote}' does not exist.`);
+    }
+    // git-flow fetches from and pushes to `origin` unless told another name.
+    const usedRemote = configuredRemote(before) ?? 'origin';
+    const remote = options.remote
+      ?? (remoteNames.includes(usedRemote) ? usedRemote : mainRemote(remoteNames) ?? usedRemote);
+
     // Created here: git-flow would start a missing branch from its parent even
     // when the remote has one.
-    const remote = mainRemote(await this.git.getRemoteNames()) ?? 'origin';
     for (const name of names) {
       if (await this.localBranchExists(name)) continue;
       await this.git.exec(['branch', name, await this.refExists(remoteBranchRef(remote, name)) ? `${remote}/${name}` : source]);
@@ -97,10 +113,7 @@ export class GitFlow {
     // A re-init would keep what an earlier workflow had and this one doesn't.
     await this.removeBranchSections(branchSections(before));
     await this.git.exec(['flow', 'init', '-f', `--preset=${options.workflow}`, '--no-create-branches']);
-    // git-flow fetches from and pushes to `origin` unless told another name.
-    if (remote !== 'origin' && !before.has('gitflow.origin') && !before.has('gitflow.remote')) {
-      await this.setConfig('gitflow.origin', remote);
-    }
+    if (remote !== usedRemote) await this.setConfig(remoteKey(before), remote);
     await this.renameBases(new Map(branches.filter(b => b.name !== b.preset).map(b => [b.preset, b.name])));
     for (const type of workflow.types) {
       await this.setConfig(`gitflow.branch.${type}.prefix`, options.prefixes[type] ?? '');
