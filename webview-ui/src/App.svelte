@@ -385,9 +385,11 @@
     }});
   }
 
-  /** Reload the graph under the current filters, keeping the loaded window size. */
-  function reloadLog() {
-    commitStore.setLoading(true);
+  /** Reload the graph under the current filters, keeping the loaded window size.
+   *  `keepGraph` leaves the current one up meanwhile: the spinner in its place
+   *  would lose the scroll position. */
+  function reloadLog(keepGraph = false) {
+    if (!keepGraph || commitStore.commits.length === 0) commitStore.setLoading(true);
     requestLog(commitStore.currentLimit || undefined);
   }
 
@@ -462,7 +464,7 @@
    *  server, in case it failed earlier and has since gained lock support (#70). */
   function manualRefresh() {
     uiStore.operating = 'refresh';
-    reloadLog();
+    reloadLog(true);
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList', payload: { rescan: true } });
     vscode.postMessage({ type: 'getLfsFiles', payload: { recheckLocks: true } });

@@ -990,6 +990,19 @@ describe('App — Toolbar refresh action', () => {
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getRepoList', payload: { rescan: true } });
     expect(uiStore.operating).toBe('refresh');
   });
+
+  it('keeps the loaded graph up while refreshing, so the scroll position stays', async () => {
+    render(App);
+    commitStore.setLoading(false);
+    await fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
+    expect(commitStore.loading).toBe(true);
+
+    commitStore.setLoading(false);
+    commitStore.commits = [makeCommit('a1')];
+    uiStore.operating = null;
+    await fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
+    expect(commitStore.loading).toBe(false);
+  });
 });
 
 describe('App — modal action callbacks (exhaustive)', () => {
