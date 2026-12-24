@@ -280,7 +280,7 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     const { act } = await open();
     await act({ type: 'bisectStart', payload: { bad: 'HEAD', good } });
     await act({ type: 'bisectGood', payload: {} });
-    await act({ type: 'bisectSkip' });
+    await act({ type: 'bisectSkip', payload: {} });
     await act({ type: 'bisectBad', payload: {} });
     await act({ type: 'bisectReset' });
     expect(currentBranch(repo)).toBe('main');

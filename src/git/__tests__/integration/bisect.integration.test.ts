@@ -47,6 +47,15 @@ describe('GitService integration — bisect', () => {
     await svc.bisectReset();
   });
 
+  it('marks only the given commit when it is sent twice, as by a double click', async () => {
+    await svc.bisectStart(badSha, goodSha);
+    const tested = head(repo.path);
+    await svc.bisectSkip(tested);
+    await svc.bisectSkip(tested);
+    const skipped = runGit(repo.path, ['for-each-ref', '--format=%(objectname)', 'refs/bisect/skip-*']).trim();
+    expect(skipped).toBe(tested);
+  });
+
   it('refuses a good value that is no commit instead of taking it as a path', async () => {
     await expect(svc.bisectStart(badSha, 'UNCOMMITTED')).rejects.toThrow('UNCOMMITTED');
     expect(await svc.bisectStatus()).toBeNull();

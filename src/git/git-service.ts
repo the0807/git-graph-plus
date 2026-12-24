@@ -618,7 +618,7 @@ export class GitService {
   bisectStart(bad?: string, good?: string): Promise<void> { return this.bisect.start(bad, good); }
   bisectGood(ref?: string): Promise<void> { return this.bisect.mark('good', ref); }
   bisectBad(ref?: string): Promise<void> { return this.bisect.mark('bad', ref); }
-  bisectSkip(): Promise<void> { return this.bisect.skip(); }
+  bisectSkip(ref?: string): Promise<void> { return this.bisect.skip(ref); }
   bisectReset(): Promise<void> { return this.bisect.reset(); }
   bisectStatus(): Promise<BisectState | null> { return this.bisect.status(); }
 

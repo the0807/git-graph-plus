@@ -134,7 +134,7 @@ export type WebviewMessage =
   | { type: 'bisectStart'; payload: { bad?: string; good?: string } }
   | { type: 'bisectGood'; payload: { ref?: string } }
   | { type: 'bisectBad'; payload: { ref?: string } }
-  | { type: 'bisectSkip' }
+  | { type: 'bisectSkip'; payload: { ref?: string } }
   | { type: 'bisectReset' }
   | { type: 'getStats'; payload: { requestId: string; period: StatsPeriod } }
   | { type: 'checkFlowStatus' }

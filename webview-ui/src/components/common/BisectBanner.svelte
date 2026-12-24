@@ -13,16 +13,20 @@
 
   const vscode = getVsCodeApi();
 
+  // The commit on screen, not HEAD: a second click before the banner updates
+  // would mark the next commit, which nobody tested yet.
+  const tested = $derived(state.phase === 'testing' ? { ref: state.current } : {});
+
   function markGood() {
-    vscode.postMessage({ type: 'bisectGood', payload: {} });
+    vscode.postMessage({ type: 'bisectGood', payload: tested });
   }
 
   function markBad() {
-    vscode.postMessage({ type: 'bisectBad', payload: {} });
+    vscode.postMessage({ type: 'bisectBad', payload: tested });
   }
 
   function skip() {
-    vscode.postMessage({ type: 'bisectSkip' });
+    vscode.postMessage({ type: 'bisectSkip', payload: tested });
   }
 </script>
 

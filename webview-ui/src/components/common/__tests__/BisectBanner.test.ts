@@ -6,10 +6,6 @@ import type { BisectState } from '../../../lib/types';
 const testing: BisectState = { phase: 'testing', current: 'abcdef1234567890', steps: 2 };
 const found: BisectState = { phase: 'found', culprit: 'abc1234567890abcdef1234567890abcdef1234567', subject: 'Broke the parser by inverting the condition' };
 
-function types(): string[] {
-  return globalThis.__postedMessages.map(m => (m.data as { type: string }).type);
-}
-
 describe('BisectBanner while testing', () => {
   it('shows the commit under test (short form) and the steps left', () => {
     const { container } = render(BisectBanner, { state: testing, onReset: vi.fn() });
@@ -23,14 +19,17 @@ describe('BisectBanner while testing', () => {
     expect(container.querySelectorAll('button').length).toBe(4);
   });
 
-  it('posts bisectGood, bisectBad and bisectSkip from their buttons', async () => {
+  it('posts bisectGood, bisectBad and bisectSkip for the commit on screen', async () => {
     globalThis.__postedMessages = [];
     const { container } = render(BisectBanner, { state: testing, onReset: vi.fn() });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.success')!);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger')!);
     const skip = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(b => /skip/i.test(b.textContent ?? ''))!;
     await fireEvent.click(skip);
-    expect(types()).toEqual(['bisectGood', 'bisectBad', 'bisectSkip']);
+    const payload = { ref: testing.current };
+    expect(globalThis.__postedMessages.map(m => m.data)).toEqual([
+      { type: 'bisectGood', payload }, { type: 'bisectBad', payload }, { type: 'bisectSkip', payload },
+    ]);
   });
 });
 

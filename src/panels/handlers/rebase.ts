@@ -116,8 +116,8 @@ export const rebaseHandlers = {
     await ctx.refreshAll();
   },
 
-  bisectSkip: async (ctx) => {
-    await ctx.gitService.bisectSkip();
+  bisectSkip: async (ctx, message) => {
+    await ctx.gitService.bisectSkip(message.payload.ref);
     await ctx.refreshAll();
   },
 

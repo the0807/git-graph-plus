@@ -56,9 +56,11 @@ export class GitBisect {
     await this.git.exec(args);
   }
 
-  /** Skips the commit under test. */
-  async skip(): Promise<void> {
-    await this.git.exec(['bisect', 'skip']);
+  /** Skips `ref` (HEAD when omitted). */
+  async skip(ref?: string): Promise<void> {
+    const args = ['bisect', 'skip'];
+    if (ref) { this.git.assertSafeRef(ref, 'bisect skip'); args.push(ref); }
+    await this.git.exec(args);
   }
 
   /** Ends the bisect and returns to where it started. */
