@@ -1,29 +1,19 @@
-<script lang="ts" module>
-  import { fullMessage } from '../../../../src/git/commit-message';
-  /** Plain text instead of Markdown (or back) for one commit's message. */
-  export interface MessageOverride { hash: string; mode: 'markdown' | 'plain' }
-</script>
-
 <script lang="ts">
   // The Commit tab's header: author/committer, refs, SHA, signature, parents
   // and the message.
   import type { Commit, CommitSignature } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { uiStore } from '../../lib/stores/ui.svelte';
-  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
-  import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { displayName } from '../../lib/utils/github-login';
   import { signerDisplay } from '../../lib/signer-display';
   import { showInGraph } from '../../lib/show-in-graph';
   import { detailRefs } from '../../lib/ref-badge';
-  import { hasMarkdown } from '../../lib/markdown-detect';
   import { tooltip } from '../../lib/actions/tooltip';
   import RefBadge from '../common/RefBadge.svelte';
-  import LinkifiedText from '../common/LinkifiedText.svelte';
-  import Markdown from '../common/Markdown.svelte';
+  import CommitMessage, { type MessageOverride } from './CommitMessage.svelte';
+  import CommitPerson from './CommitPerson.svelte';
 
   interface Props {
     commit: Commit;
@@ -40,59 +30,14 @@
   const shownRefs = $derived(detailRefs(commit.refs));
   // Branch badges in the commit's graph lane color, as the graph draws them.
   const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
-
-  // Commit message rendering: auto-detect Markdown per commit. When the message
-  // has no Markdown we show plain text with no toggle. When it does, we default
-  // to Markdown and let the user switch to plain — that choice applies only
-  // while viewing this commit (keyed by hash), so navigating re-detects.
-  const messageText = $derived(fullMessage(commit));
-  const messageHasMarkdown = $derived(hasMarkdown(messageText));
-  const messageMode = $derived<'markdown' | 'plain'>(
-    messageOverride && messageOverride.hash === commit.hash ? messageOverride.mode : 'markdown',
-  );
 </script>
 
 <div class="info-section">
   <div class="info-columns">
-    <!-- Author -->
-    <div class="info-column">
-      <div class="info-label">{t('details.author')}</div>
-      <div class="person-info">
-        {#if avatarStore.enabled}
-          <img class="avatar-lg" src={avatarStore.url(commit.author.email)} alt="" />
-        {/if}
-        <div class="person-details">
-          <div class="person-name">
-            {displayName(commit.author.name, commit.author.email)}
-            <span class="person-email">&lt;{commit.author.email}&gt;</span>
-            {#if signature && signature.status !== 'none'}
-              <i
-                class="codicon codicon-{signature.status === 'good' ? 'pass' : 'question'} sig-glyph sig-glyph-{signature.status}"
-                use:tooltip={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
-              ></i>
-            {/if}
-          </div>
-          <div class="person-date">{dateFormatStore.longWithRelative(commit.author.date)}</div>
-        </div>
-      </div>
-    </div>
-    <!-- Committer (Only show if different from author) -->
+    <CommitPerson label={t('details.author')} person={commit.author} {signature} />
+    <!-- Only when it differs from the author -->
     {#if commit.author.email !== commit.committer.email || commit.author.name !== commit.committer.name}
-      <div class="info-column">
-        <div class="info-label">{t('details.committer')}</div>
-        <div class="person-info">
-          {#if avatarStore.enabled}
-            <img class="avatar-lg" src={avatarStore.url(commit.committer.email)} alt="" />
-          {/if}
-          <div class="person-details">
-            <div class="person-name">
-              {displayName(commit.committer.name, commit.committer.email)}
-              <span class="person-email">&lt;{commit.committer.email}&gt;</span>
-            </div>
-            <div class="person-date">{dateFormatStore.longWithRelative(commit.committer.date)}</div>
-          </div>
-        </div>
-      </div>
+      <CommitPerson label={t('details.committer')} person={commit.committer} />
     {/if}
   </div>
 
@@ -170,33 +115,7 @@
   </div>
 </div>
 
-<!-- Commit message -->
-<div class="message-section">
-  {#if messageHasMarkdown}
-    <div class="message-view-toggle">
-      <button
-        class:active={messageMode === 'markdown'}
-        aria-pressed={messageMode === 'markdown'}
-        onclick={() => { messageOverride = { hash: commit.hash, mode: 'markdown' }; }}
-      >{t('details.viewMarkdown')}</button>
-      <button
-        class:active={messageMode === 'plain'}
-        aria-pressed={messageMode === 'plain'}
-        onclick={() => { messageOverride = { hash: commit.hash, mode: 'plain' }; }}
-      >{t('details.viewPlain')}</button>
-    </div>
-  {/if}
-  {#if messageHasMarkdown && messageMode === 'markdown'}
-    <div class="message-markdown">
-      <Markdown text={messageText} />
-    </div>
-  {:else}
-    <div class="message-subject"><LinkifiedText text={commit.subject} /></div>
-    {#if commit.body}
-      <div class="message-body"><LinkifiedText text={commit.body} /></div>
-    {/if}
-  {/if}
-</div>
+<CommitMessage {commit} bind:messageOverride />
 
 <style>
   .info-section {
@@ -209,68 +128,6 @@
     display: flex;
     gap: 20px;
     margin-bottom: 4px;
-  }
-
-  .info-column {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .info-label {
-    font-size: 0.85em;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    color: var(--text-secondary);
-    margin-bottom: 4px;
-    opacity: 0.8;
-    text-transform: uppercase;
-  }
-
-  .person-info {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  .avatar-lg {
-    width: 2.8em;
-    height: 2.8em;
-    border-radius: 50%;
-    flex-shrink: 0;
-    border: 1px solid var(--border-color);
-  }
-
-  .person-details {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: 2.8em;
-  }
-
-  .person-name {
-    font-weight: 600;
-    line-height: 1.2;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .person-email {
-    font-weight: 400;
-    color: var(--text-secondary);
-    font-size: 0.92em;
-    opacity: 0.7;
-  }
-
-  .person-date {
-    font-size: 0.92em;
-    color: var(--text-secondary);
-    margin-top: 2px;
-    opacity: 0.8;
   }
 
   /* ── Meta rows ── */
@@ -320,22 +177,6 @@
     color: var(--text-secondary);
   }
 
-  /* Inline status glyph shown right after the author email. The single space
-     between the email span and this icon comes from the markup whitespace, so
-     no extra left margin (which would read as a double space). */
-  .sig-glyph {
-    font-size: 0.95em;
-    vertical-align: middle;
-  }
-
-  .sig-glyph-good {
-    color: var(--vscode-testing-iconPassed, #4caf50);
-  }
-
-  .sig-glyph-unverified {
-    color: var(--vscode-editorWarning-foreground, #d7a000);
-  }
-
   .copy-btns {
     display: inline-flex;
     gap: 2px;
@@ -378,60 +219,9 @@
     text-decoration: underline;
   }
 
-  /* Details size; the look is the shared .ref-badge (global.css). */
+  /* Details size; the look is the shared .ref-badge (shared.css). */
   .meta-value :global(.ref-badge) {
     font-size: 0.9em;
     margin-right: 6px;
-  }
-
-  /* ── Message ── */
-  .message-section {
-    margin-top: 8px;
-    background: rgba(128, 128, 128, 0.05);
-    padding: 10px 12px;
-    border-radius: 6px;
-    border: 1px solid rgba(128, 128, 128, 0.1);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .message-section {
-    background: rgba(0, 0, 0, 0.03);
-    border-color: rgba(0, 0, 0, 0.08);
-  }
-
-  .message-subject {
-    font-weight: 700;
-    font-size: 1.05em;
-    line-height: 1.4;
-  }
-
-  .message-body {
-    color: var(--text-primary);
-    white-space: pre-wrap;
-    line-height: 1.5;
-    margin-top: 6px;
-    font-family: var(--vscode-editor-font-family, monospace);
-  }
-
-  .message-view-toggle {
-    display: flex;
-    gap: 2px;
-    margin-bottom: 8px;
-  }
-  .message-view-toggle button {
-    padding: 2px 8px;
-    font-size: 11px;
-    border: 1px solid var(--vscode-panel-border);
-    background: transparent;
-    color: var(--vscode-descriptionForeground);
-    cursor: pointer;
-    border-radius: 3px;
-  }
-  .message-view-toggle button.active {
-    background: var(--vscode-button-secondaryBackground, var(--vscode-toolbar-activeBackground));
-    color: var(--vscode-foreground);
-  }
-  .message-markdown {
-    font-size: var(--vscode-font-size, 13px);
-    line-height: 1.5;
   }
 </style>

@@ -18,7 +18,8 @@
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import CommitFilesPanel from './CommitFilesPanel.svelte';
-  import CommitInfo, { type MessageOverride } from './CommitInfo.svelte';
+  import CommitInfo from './CommitInfo.svelte';
+  import type { MessageOverride } from './CommitMessage.svelte';
   import FileDiffView from './FileDiffView.svelte';
   import FilesResizeHandle from './FilesResizeHandle.svelte';
 
