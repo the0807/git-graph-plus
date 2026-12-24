@@ -110,7 +110,7 @@
     box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
   }
 
-  /* Graph size and behavior; the look is the shared .ref-badge (global.css). */
+  /* Graph size and behavior; the look is the shared .ref-badge (shared.css). */
   .ref-badge {
     gap: 3px;
     padding: 1px 7px 1px calc(var(--badge-bar-width, 4px) + 6px);

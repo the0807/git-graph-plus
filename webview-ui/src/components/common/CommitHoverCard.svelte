@@ -210,7 +210,7 @@
     margin: -4px 0 10px;
   }
 
-  /* Hover card size; the look is the shared .ref-badge (global.css). */
+  /* Hover card size; the look is the shared .ref-badge (shared.css). */
   .ref-line :global(.ref-badge) {
     font-size: 0.85em;
   }

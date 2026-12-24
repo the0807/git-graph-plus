@@ -6,7 +6,7 @@
 //
 // happy-dom does not apply stylesheets, so these assertions read the source:
 // they pin the exact declarations that caused the bug. The badge colors live
-// in global.css, shared by the graph, the details panel and the hover card.
+// in shared.css, shared by the graph, the details panel and the hover card.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -32,7 +32,7 @@ function ruleBody(source: string, selector: string): string {
 }
 
 describe('high-contrast ref badges (#80)', () => {
-  const body = ruleBody(read('../styles/global.css'), 'body.vscode-high-contrast .ref-badge');
+  const body = ruleBody(read('../styles/shared.css'), 'body.vscode-high-contrast .ref-badge');
 
   it('does not hardcode a white text color', () => {
     expect(body).not.toMatch(/color:\s*(#fff\b|#ffffff\b|white\b)/i);

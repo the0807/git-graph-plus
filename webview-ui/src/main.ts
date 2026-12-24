@@ -3,6 +3,7 @@ import { mount } from 'svelte';
 import './styles/modal.css';
 import App from './App.svelte';
 import './styles/global.css';
+import './styles/shared.css';
 import { initLocaleFromDocument } from './lib/i18n/index.svelte';
 
 initLocaleFromDocument();

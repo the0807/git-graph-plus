@@ -1,6 +1,7 @@
 import { mount } from 'svelte';
 import menus from 'virtual:sidebar-menus';
 import '../../webview-ui/src/styles/global.css';
+import '../../webview-ui/src/styles/shared.css';
 import { surfaceFailure } from '../../webview-ui/src/lib/utils/surface';
 import { showNotice } from '../frame/overlay';
 import { applyTheme, isVisible, stylePage } from '../frame/page';
