@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { GitError, GitService } from '../git/git-service';
 import { transportFromRemoteUrl } from '../git/git-error-formatter';
-import { gitHubHost } from '../git/commit-link-rules';
+import { remoteForge } from '../git/commit-link-rules';
 import { mainRemote, splitUpstreamRef } from '../git/upstream-ref';
 import type { WebviewMessage, ExtensionMessage } from '../utils/message-bus';
 import { readCommitLinkSettings } from '../utils/config';
@@ -32,8 +32,18 @@ export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remot
   return 'origin';
 }
 
+/** The command that signs git in to `remoteUrl`'s host, for the forges whose CLI has one. */
+function signInCommand(remoteUrl: string, forgeHosts: unknown): string | null {
+  const remote = remoteForge(remoteUrl, forgeHosts);
+  switch (remote?.forge) {
+    case 'github': return remote.host === 'github.com' ? 'gh auth login' : `gh auth login --hostname ${remote.host}`;
+    case 'gitlab': return `glab auth login --hostname ${remote.host}`;
+    default: return null;
+  }
+}
+
 /** The message, and the fix with the command it names, to show for an auth failure over `remoteUrl`'s transport.
- *  `forgeHosts` is `gitGraphPlus.repoLinkHosts`: which self-hosted hosts run GitHub. */
+ *  `forgeHosts` is `gitGraphPlus.repoLinkHosts`. */
 export function authFailureText(remoteUrl: string, forgeHosts?: unknown): { message: string; hint: string; command?: string } {
   switch (transportFromRemoteUrl(remoteUrl)) {
     case 'ssh': {
@@ -41,10 +51,8 @@ export function authFailureText(remoteUrl: string, forgeHosts?: unknown): { mess
       return { message: t('authFailedSsh'), hint: t('authHintSsh', command), command };
     }
     case 'https': {
-      // `gh` signs in to GitHub only; other hosts have no command in common.
-      const host = gitHubHost(remoteUrl, forgeHosts);
-      if (!host) return { message: t('authFailedHttps'), hint: t('authHintHttpsToken') };
-      const command = host === 'github.com' ? 'gh auth login' : `gh auth login --hostname ${host}`;
+      const command = signInCommand(remoteUrl, forgeHosts);
+      if (!command) return { message: t('authFailedHttps'), hint: t('authHintHttpsToken') };
       return { message: t('authFailedHttps'), hint: t('authHintHttps', command), command };
     }
     default: return { message: t('authRequired'), hint: '' };

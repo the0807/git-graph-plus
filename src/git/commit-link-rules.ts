@@ -132,10 +132,12 @@ function detectForge({ host, owner, sshPort }: RemoteInfo, forgeHosts: Map<strin
   return null;
 }
 
-/** The host of a GitHub remote, or null for any other. `forgeHostsRaw` is `gitGraphPlus.repoLinkHosts`. */
-export function gitHubHost(remoteUrl: string, forgeHostsRaw?: unknown): string | null {
+/** A remote's host and the forge it runs, or null when either is unknown.
+ *  `forgeHostsRaw` is `gitGraphPlus.repoLinkHosts`. */
+export function remoteForge(remoteUrl: string, forgeHostsRaw?: unknown): { host: string; forge: ForgeType } | null {
   const info = parseRemoteHost(remoteUrl);
-  return info && detectForge(info, compileForgeHosts(forgeHostsRaw)) === 'github' ? info.host.toLowerCase() : null;
+  const forge = info && detectForge(info, compileForgeHosts(forgeHostsRaw));
+  return forge && { host: info.host.toLowerCase(), forge };
 }
 
 /** The page of an Azure DevOps project, which holds the work items. A

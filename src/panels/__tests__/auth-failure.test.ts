@@ -62,12 +62,16 @@ describe('authFailureText', () => {
     expect(authFailureText('')).toEqual({ message: 'authRequired', hint: '' });
   });
 
-  it("names GitHub's own command only for a GitHub host", () => {
-    for (const url of ['https://gitlab.com/a/b.git', 'https://bitbucket.org/a/b.git', 'https://git.corp.com/a/b.git', 'https://git.corp.com/b.git']) {
+  it("names the forge's own command for GitHub and GitLab only", () => {
+    for (const url of ['https://bitbucket.org/a/b.git', 'https://git.corp.com/a/b.git', 'https://git.corp.com/b.git']) {
       expect(authFailureText(url), url).toEqual({ message: 'authFailedHttps', hint: 'authHintHttpsToken' });
     }
     expect(authFailureText('https://git.corp.com/a/b.git', { 'git.corp.com': 'github' }))
       .toEqual({ message: 'authFailedHttps', hint: 'authHintHttps', command: 'gh auth login --hostname git.corp.com' });
+    for (const [url, host] of [['https://gitlab.com/a/b.git', 'gitlab.com'], ['https://git.corp.com/a/b.git', 'git.corp.com']]) {
+      expect(authFailureText(url, { 'git.corp.com': 'gitlab' }), url)
+        .toEqual({ message: 'authFailedHttps', hint: 'authHintHttps', command: `glab auth login --hostname ${host}` });
+    }
   });
 });
 
