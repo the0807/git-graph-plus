@@ -49,6 +49,19 @@ describe('branchStore.setData', () => {
   });
 });
 
+describe('branchStore.defaultRemote', () => {
+  it('is origin, else the first remote, else none', () => {
+    const setRemotes = (...names: string[]) =>
+      branchStore.setData({ ...emptyData, remotes: names.map(name => ({ name, fetchUrl: '', pushUrl: '' })) });
+    setRemotes('company', 'origin');
+    expect(branchStore.defaultRemote).toBe('origin');
+    setRemotes('company', 'fork');
+    expect(branchStore.defaultRemote).toBe('company');
+    setRemotes();
+    expect(branchStore.defaultRemote).toBeNull();
+  });
+});
+
 describe('branchStore derived getters', () => {
   beforeEach(() => {
     branchStore.setData({
