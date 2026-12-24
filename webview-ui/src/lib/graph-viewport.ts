@@ -3,6 +3,9 @@ import type { GraphLinkData, GraphPathData } from './types';
 // Which of a long history's graph paths and links are on screen, without
 // scanning all of them on every scroll frame. Rows are graph y units.
 
+/** Height of a commit row, in pixels. */
+export const ROW_HEIGHT = 30;
+
 /** Rows per chunk of the path index. */
 export const PATH_CHUNK_ROWS = 64;
 

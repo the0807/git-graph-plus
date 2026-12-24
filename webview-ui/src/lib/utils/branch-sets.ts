@@ -76,3 +76,21 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
 
   return { currentBranchCommits, currentBranchLocalOnly, currentBranchRemoteAhead };
 }
+
+/**
+ * `computeBranchSets`, kept while the drawn commits are the same ones. A
+ * refresh after a file was saved makes a new array whose commits differ only in
+ * the "Uncommitted changes" row, and the walks cost too much to repeat for it.
+ */
+export function createBranchSetsCache() {
+  let cached: { key: string; value: BranchSets } | null = null;
+  return (commits: readonly Commit[], current: BranchInfo | null | undefined, headHash: string | null, hiddenCount: number): BranchSets => {
+    if (commits.length === 0) return computeBranchSets(commits, null);
+    // HEAD's hash is part of the key: with a dirty tree the first row is always
+    // UNCOMMITTED, so an amend (same length, same ends, same ahead count) would
+    // otherwise reuse the sets from before it and dim the new HEAD commit.
+    const key = `${commits.length}|${hiddenCount}|${headHash ?? ''}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
+    if (cached?.key !== key) cached = { key, value: computeBranchSets(commits, current) };
+    return cached.value;
+  };
+}

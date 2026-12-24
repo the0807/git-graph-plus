@@ -1,51 +1,43 @@
 <script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+  import { branchDropMenu, commitContextMenu, openInteractiveRebase } from '../../lib/commit-context-menu';
+  import { compareRequest } from '../../lib/compare-selection';
+  import { GraphClicks } from '../../lib/graph-clicks';
+  import { mergeFoldState, setMergeCollapsed, type Fold } from '../../lib/graph-fold';
+  import { buildUncommittedMenu } from '../../lib/graph-menus';
+  import { computeJumpTarget, computeNavigationTarget, MAX_JUMP_PATH } from '../../lib/graph-navigation';
+  import { buildPathD } from '../../lib/graph-path';
+  import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
+  import { buildPathChunks, graphColumns, linksSortedByStart, ROW_HEIGHT, visibleLinks as linksInView, visiblePathIndices, X_SCALE, type GraphColumns } from '../../lib/graph-viewport';
+  import { t } from '../../lib/i18n/index.svelte';
+  import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
+  import { branchStore } from '../../lib/stores/branches.svelte';
+  import { commitStore } from '../../lib/stores/commits.svelte';
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
+  import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
+  import { modalStore } from '../../lib/stores/modals.svelte';
+  import { uiStore } from '../../lib/stores/ui.svelte';
+  import type { Commit } from '../../lib/types';
+  import { isNearBottom } from '../../lib/utils/auto-load';
+  import { BisectPick } from '../../lib/utils/bisect-pick.svelte';
+  import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
+  import { createBranchSetsCache } from '../../lib/utils/branch-sets';
+  import { resolveGraphColor } from '../../lib/utils/graph-color';
+  import { GraphFocus } from '../../lib/utils/graph-focus.svelte';
+  import { GraphScroll } from '../../lib/utils/graph-scroll.svelte';
+  import { onHostMessage } from '../../lib/utils/host-request';
+  import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { afterTick, surfaceFailure } from '../../lib/utils/surface';
   import { isTypingInField } from '../../lib/utils/typing-target';
-  import { onHostMessage } from '../../lib/utils/host-request';
-  import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
-  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
-  import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks as linksInView, graphColumns, visibleRowRange, X_SCALE, laneX } from '../../lib/graph-viewport';
-  import { compareRequest } from '../../lib/compare-selection';
-  import GraphLines from './GraphLines.svelte';
-  import type { ExtensionMessage } from '../../lib/vscode-api';
-  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { measureColumnWidth } from '../../lib/utils/measure-column';
-  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
-  import { onMount, tick, untrack } from 'svelte';
-  import { commitStore } from '../../lib/stores/commits.svelte';
-  import { branchStore } from '../../lib/stores/branches.svelte';
-  import { uiStore } from '../../lib/stores/ui.svelte';
-  import { getVsCodeApi } from '../../lib/vscode-api';
-  import { t } from '../../lib/i18n/index.svelte';
-  import { displayName, personTooltip } from '../../lib/utils/github-login';
-  import { avatarStore } from '../../lib/stores/avatars.svelte';
-  import { signatureStore } from '../../lib/stores/signatures.svelte';
-  import { resolveGraphColor } from '../../lib/utils/graph-color';
-  import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
-  import ContextMenu from '../common/ContextMenu.svelte';
-  import type { MenuItem } from '../common/ContextMenu.svelte';
-  import { modalStore } from '../../lib/stores/modals.svelte';
-  import type { Commit, Ref } from '../../lib/types';
-  import { computeBranchSets, type BranchSets } from '../../lib/utils/branch-sets';
-  import { sortRefsForMenu, joinMenuGroups, MENU_SEPARATOR } from '../../lib/menu';
-  import { buildRefMenuItems } from '../../lib/ref-menu';
-  import { commitFlowMenu } from '../../lib/flow-menu';
-  import { buildCommitMenuGroups } from '../../lib/commit-menu';
-  import { buildMultiSelectMenu, buildUncommittedMenu } from '../../lib/graph-menus';
-  import { buildPathD } from '../../lib/graph-path';
-  import { tooltip } from '../../lib/actions/tooltip';
-  import { resolveDrop } from '../../lib/utils/dragDrop';
-  import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
-  import { computeNavigationTarget, computeScrollTop, computeJumpTarget, isRowOffscreen, MAX_JUMP_PATH, type ScrollAlign } from '../../lib/graph-navigation';
-  import { isNearBottom } from '../../lib/utils/auto-load';
-  import LinkifiedText from '../common/LinkifiedText.svelte';
-  import InlineMarkdown from '../common/InlineMarkdown.svelte';
+  import { getVsCodeApi, type ExtensionMessage } from '../../lib/vscode-api';
+  import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
-  import { parseInlineMarkdown } from '../../lib/inline-markdown';
-  import { dispatchInteractiveRebase } from '../../lib/interactive-rebase';
-  import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutTag, checkoutRefBadge } from '../../lib/checkout-flow';
-  import { isRemoteHead, isWorktreeRef, refBadgeColor, refLabel, graphRefBadges } from '../../lib/ref-badge';
+  import BisectIndicator from './BisectIndicator.svelte';
+  import CommitRow from './CommitRow.svelte';
+  import FoldButtons from './FoldButtons.svelte';
+  import GraphLines from './GraphLines.svelte';
+  import PinnedMeta from './PinnedMeta.svelte';
 
   interface Props {
     searchMatchedHashes?: Set<string> | null;
@@ -66,58 +58,25 @@
   const vscode = getVsCodeApi();
 
   let contextMenu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  // The right-clicked commit, outlined while its menu or a modal opened from
+  // it is showing.
   let contextMenuHash = $state<string | null>(null);
-  const worktreeBranches = $derived(branchStore.worktreeBranches);
+  $effect(() => {
+    if (!modalStore.anyOpen) { contextMenuHash = null; }
+  });
 
   // Maps for O(1) local branch lookup (replaces repeated branches.find())
   const localBranchMap = $derived(new Map(branchStore.branches.filter(b => !b.remote).map(b => [b.name, b])));
 
-  // Cache key fingerprint avoids rerunning BFS when commits array is recreated
-  // but logically identical (e.g., file watcher refresh while only the synthesized
-  // "Uncommitted changes" virtual node body changes — first/last hash, length, and
-  // branch sync state stay stable).
-  let branchSetsCache: { fp: string; value: BranchSets } | null = null;
+  // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
+  const cachedBranchSets = createBranchSetsCache();
+  const branchSets = $derived(cachedBranchSets(
+    commitStore.graphCommits, branchStore.currentBranch, commitStore.headHash, commitStore.hiddenHashes.size,
+  ));
 
-  const branchSets = $derived.by<BranchSets>(() => {
-    // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
-    const commits = commitStore.graphCommits;
-    if (commits.length === 0) return computeBranchSets(commits, null);
-
-    const current = branchStore.currentBranch;
-    // HEAD's hash is part of the key: with a dirty tree the first row is always
-    // UNCOMMITTED, so an amend (same length, same ends, same ahead count) would
-    // otherwise reuse the sets from before it and dim the new HEAD commit.
-    const fp = `${commits.length}|${commitStore.hiddenHashes.size}|${commitStore.headHash ?? ''}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
-    if (branchSetsCache && branchSetsCache.fp === fp) return branchSetsCache.value;
-
-    const value = computeBranchSets(commits, current);
-    branchSetsCache = { fp, value };
-    return value;
-  });
-
-  const currentBranchCommits = $derived(branchSets.currentBranchCommits);
-  const currentBranchLocalOnly = $derived(branchSets.currentBranchLocalOnly);
-  const currentBranchRemoteAhead = $derived(branchSets.currentBranchRemoteAhead);
-
-  let bisectBadCommit = $state<string | null>(null);
-  let bisectStartBad = $state<string | null>(null);
-  let bisectStartGood = $state<string | null>(null);
-
+  const bisect = new BisectPick();
   $effect(() => {
-    if (!bisectActive) {
-      bisectBadCommit = null;
-      bisectStartBad = null;
-      bisectStartGood = null;
-    }
-  });
-  // The row a plain single click just selected, so its double-click may check
-  // it out (#134). Clicks select at once; the second click of a double-click
-  // (MouseEvent.detail >= 2) is ignored instead of toggling the row off again.
-  let dblClickHash: string | null = null;
-  // Keep the right-clicked commit outlined while a follow-up modal opened from
-  // its context menu is showing, then drop the outline once every modal closes.
-  $effect(() => {
-    if (!modalStore.anyOpen) { contextMenuHash = null; }
+    if (!bisectActive) bisect.clear();
   });
 
   let isSearchActive = $derived(searchMatchedHashes !== null);
@@ -127,27 +86,36 @@
   let displayLinks = $derived(commitStore.links);
   let displayDots = $derived(commitStore.dots);
   let displayLeftMargin = $derived(commitStore.commitLeftMargin);
+  const displayPositions = $derived(new Map(displayCommits.map((c, i) => [c.hash, i])));
 
-  const ROW_HEIGHT = 30;
-  // Rows of breathing room kept between the selection and the viewport edge when
-  // stepping with the arrow keys, so context above/below the selection stays visible.
-  const SCROLL_MARGIN_ROWS = 3;
+  const scroll = new GraphScroll({
+    rowCount: () => displayCommits.length,
+    position: hash => displayPositions.get(hash),
+    columns: () => columns,
+    leftMargin: () => displayLeftMargin,
+    onFrame: () => {
+      maybeAutoLoadMore();
+      // Mid-drag wheel scroll: re-resolve the target once the rows re-render.
+      if (branchDrag.source) afterTick(branchDrag.updateTarget);
+    },
+  });
+  const focus = new GraphFocus(() => scroll.container);
+  $effect(() => focus.listen());
+  const clicks = new GraphClicks({ bisect, select: selectCommit });
+  // Drop one branch label on another to rebase/merge (see BranchDrag).
+  const branchDrag = new BranchDrag({
+    scrollContainer: () => scroll.container,
+    onDrop: (source, target, x, y) => {
+      const items = branchDropMenu(source, target, new Set(localBranchMap.keys()));
+      if (items) contextMenu = { x, y, items };
+    },
+  });
 
-  let container: HTMLDivElement | undefined = $state();
-  let scrollTop = $state(0);
   // Hovered row hash, so the row and its pinned meta overlay highlight as one row.
   let hoveredHash = $state<string | null>(null);
-  let viewportHeight = $state(600);
-  // The column header sticks to the top of the scrolling container, so rows
-  // only show in the height below it: a row in the bottom band of that size
-  // is out of sight though it lies within clientHeight.
-  let headerEl: HTMLDivElement | undefined = $state();
-  let headerHeight = $state(0);
-  const rowsHeight = $derived(Math.max(0, viewportHeight - headerHeight));
   // Trail of commits visited during the current run of Ctrl/Cmd jumps, so reversing
   // a jump returns to where we came from. Cleared by any non-jump navigation.
-  let navPath = $state<string[]>([]);
-  let viewportWidth = $state(800);
+  let navPath: string[] = [];
 
   // The date column fits the widest date the current format/locale can produce
   // (relative times are much narrower than a full date).
@@ -157,58 +125,33 @@
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.
-  let RIGHT_COLS_WIDTH = $derived(120 + 75 + dateColWidth);
-
-  // Bring a row into view when it is off-screen. 'edge' (keyboard stepping)
-  // scrolls the minimum amount so the view follows the selection one row at a
-  // time; 'center' (search) centers a distant result.
-  function scrollHashIntoView(hash: string, align: ScrollAlign) {
-    if (!container) return;
-    const idx = displayPositions.get(hash);
-    if (idx === undefined) return;
-    // Keep a few rows of breathing room around the selection when stepping.
-    // Fewer when little is left of the graph: the margin must not push the row
-    // out at the other edge.
-    const roomRows = Math.max(0, Math.floor((rowsHeight / ROW_HEIGHT - 1) / 2));
-    const marginRows = align === 'edge' ? Math.min(SCROLL_MARGIN_ROWS, roomRows) : 0;
-    const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, rowsHeight, align, marginRows);
-    if (next !== null) container.scrollTop = next;
-  }
+  let metaWidth = $derived(120 + 75 + dateColWidth);
 
   // Scroll to search result when navigating
   $effect(() => {
-    if (searchNavigateHash && container) {
+    if (searchNavigateHash && scroll.container) {
       navPath = [];
-      scrollHashIntoView(searchNavigateHash, 'center');
+      scroll.scrollIntoView(searchNavigateHash, 'center');
     }
   });
 
   // Scroll to a revealed commit (Show in Graph / sidebar stash). Keyed on the
-  // nonce so repeating the same reveal re-scrolls; displayCommits is read so a
+  // nonce so repeating the same reveal re-scrolls; displayPositions is read so a
   // reveal that lands with a new (pinned) commit set scrolls once rows exist.
   let lastRevealNonce = 0;
   $effect(() => {
     const req = revealRequest;
     // Re-run on resize so a reveal that arrived while hidden still lands.
-    void viewportHeight;
-    if (!req || !container || req.nonce === lastRevealNonce) return;
-    if (!displayPositions.has(req.hash)) return;
-    // A webview behind another tab has no layout yet (height 0) and ignores
-    // scrollTop; wait for the resize that comes when it becomes visible.
-    const height = container.clientHeight;
-    if (height === 0) return;
+    void scroll.height;
+    if (!req || !scroll.container || req.nonce === lastRevealNonce) return;
+    if (!displayPositions.has(req.hash) || !scroll.center(req.hash)) return;
     lastRevealNonce = req.nonce;
     navPath = [];
-    // The reveal also opens the bottom panel, shrinking the graph before the
-    // ResizeObserver reports it; center against the real height, not a stale one.
-    viewportHeight = height;
-    headerHeight = headerEl?.offsetHeight ?? 0;
-    scrollHashIntoView(req.hash, 'center');
   });
 
   // HEAD's row index, recomputed only when the commit set or HEAD changes - not
   // on every scroll - so the offscreen check below stays O(1) per scroll frame
-  // instead of re-scanning displayCommits each time scrollTop updates.
+  // instead of re-scanning displayCommits each time it updates.
   const headRowIndex = $derived.by(() => {
     const headHash = commitStore.headHash;
     return headHash ? displayPositions.get(headHash) ?? -1 : -1;
@@ -216,11 +159,11 @@
 
   // Tell the toolbar's "jump to HEAD" button whether HEAD is currently off-screen,
   // so it emphasizes itself only when scrolling is actually needed. Recomputed on
-  // scroll (scrollTop), resize (viewportHeight) and data changes (headRowIndex).
+  // scroll (scroll.top), resize (scroll.height) and data changes (headRowIndex).
   // Guarded so we only notify the parent when the boolean actually flips.
   let lastHeadOffscreen: boolean | null = null;
   $effect(() => {
-    const offscreen = isRowOffscreen(headRowIndex, ROW_HEIGHT, scrollTop, rowsHeight);
+    const offscreen = scroll.isOffscreen(headRowIndex);
     if (offscreen !== lastHeadOffscreen) {
       lastHeadOffscreen = offscreen;
       onHeadOffscreenChange(offscreen);
@@ -235,7 +178,7 @@
     if (headJumpNonce !== lastHeadJumpNonce) {
       lastHeadJumpNonce = headJumpNonce;
       const headHash = commitStore.headHash;
-      if (headHash) scrollHashIntoView(headHash, 'center');
+      if (headHash) scroll.scrollIntoView(headHash, 'center');
     }
   });
 
@@ -262,7 +205,7 @@
   $effect(() => {
     if (uiStore.selectedCommitHash === null) {
       navPath = [];
-      focusRingHash = null;
+      focus.ring = null;
     }
   });
 
@@ -270,19 +213,15 @@
 
   // In huge repos (e.g. nixpkgs) hundreds of concurrent branches make the
   // graph wider than the viewport: rows then scroll sideways (see graphColumns).
-  let columns = $derived(graphColumns(displayLeftMargin, viewportWidth, RIGHT_COLS_WIDTH));
-  let graphWidth = $derived(columns.graphWidth);
+  let columns: GraphColumns = $derived(graphColumns(displayLeftMargin, scroll.width, metaWidth));
   let horizontalScroll = $derived(columns.horizontalScroll);
   let contentWidth = $derived(columns.contentWidth);
 
-  let rowRange = $derived(visibleRowRange(scrollTop, viewportHeight, ROW_HEIGHT, displayCommits.length));
-  let startIndex = $derived(rowRange.start);
-  let endIndex = $derived(rowRange.end);
-
+  const range = $derived(scroll.range);
   let visibleCommits = $derived(
-    displayCommits.slice(startIndex, endIndex).map((commit, i) => ({
+    displayCommits.slice(range.start, range.end).map((commit, i) => ({
       commit,
-      index: startIndex + i,
+      index: range.start + i,
     }))
   );
 
@@ -297,60 +236,11 @@
     return visibleCommits[0]?.commit.hash ?? null;
   });
 
-  // Row showing the keyboard focus ring. Decided when focus arrives, from the
-  // last input (key vs. pointer), rather than by CSS :focus-visible: that would
-  // also light up a mouse-clicked row as soon as any key (Esc) is pressed.
-  let focusRingHash = $state<string | null>(null);
-  let lastInputKeyboard = false;
-
-  $effect(() => {
-    const onKey = () => { lastInputKeyboard = true; };
-    const onPointer = () => { lastInputKeyboard = false; };
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onPointer, true);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('pointerdown', onPointer, true);
-    };
-  });
-
-  function handleRowFocus(hash: string) {
-    focusRingHash = lastInputKeyboard ? hash : null;
-  }
-
-  // A badge's ring, decided as the row's is (see focusRingHash).
-  function handleBadgeFocus(e: FocusEvent) {
-    (e.currentTarget as HTMLElement).toggleAttribute('data-focus-ring', lastInputKeyboard);
-  }
-
-  function handleBadgeBlur(e: FocusEvent) {
-    (e.currentTarget as HTMLElement).removeAttribute('data-focus-ring');
-  }
-
-  function handleRowBlur(hash: string) {
-    if (focusRingHash === hash) focusRingHash = null;
-  }
-
   // A focused row scrolled out of the rendered window is destroyed without a
   // blur; drop its ring so it doesn't reappear on an unfocused row later.
   $effect(() => {
-    if (focusRingHash && !visibleCommits.some(v => v.commit.hash === focusRingHash)) focusRingHash = null;
+    if (focus.ring && !visibleCommits.some(v => v.commit.hash === focus.ring)) focus.ring = null;
   });
-
-  // Keyboard selection moves DOM focus along with it, so the focus ring, the
-  // selection and the next Tab/Enter all agree. Only when focus is already in
-  // the graph (or nowhere): ↑/↓ from elsewhere must not steal it.
-  async function focusRow(hash: string) {
-    const active = document.activeElement;
-    if (active && active !== document.body && !container?.contains(active)) return;
-    await tick();
-    const row = container?.querySelector<HTMLElement>(`.commit-row[data-hash="${CSS.escape(hash)}"]`);
-    if (!row) return;
-    row.focus({ preventScroll: true });
-    // Re-selecting the row that already holds DOM focus (Esc, then ↓ landing
-    // on the same top row) fires no focus event, so restore the ring here.
-    if (document.activeElement === row && lastInputKeyboard) focusRingHash = hash;
-  }
 
   // Rebuilt only when the paths change; a scroll frame then visits only the
   // chunks on screen instead of scanning every path of a long history.
@@ -360,52 +250,20 @@
   // SVG "d" string once per path (on data change) so scrolling never rebuilds them.
   let pathDs = $derived(displayPaths.map(p => buildPathD(p.points, uiStore.graphStyle, X_SCALE, ROW_HEIGHT)));
 
-  let visiblePaths = $derived(visiblePathIndices(pathChunks, startIndex, endIndex).map(i => {
+  let visiblePaths = $derived(visiblePathIndices(pathChunks, range.start, range.end).map(i => {
     const p = displayPaths[i];
     return { color: p.color, colorOverride: p.colorOverride, unreachable: p.unreachable, d: pathDs[i] };
   }));
 
   let linksSorted = $derived(linksSortedByStart(displayLinks));
-  let visibleLinks = $derived(linksInView(displayLinks, linksSorted, startIndex, endIndex));
+  let visibleLinks = $derived(linksInView(displayLinks, linksSorted, range.start, range.end));
   // Dots are pushed 1:1 in commit order by the graph builder (dot[i].center.y === i + 0.5),
-  // so slicing by [startIndex, endIndex) is equivalent to the previous y-range filter.
-  let visibleDots = $derived(displayDots.slice(startIndex, endIndex));
+  // so slicing by [range.start, range.end) is equivalent to the previous y-range filter.
+  let visibleDots = $derived(displayDots.slice(range.start, range.end));
 
-  function setMergeCollapsed(hash: string, collapsed: boolean) {
-    vscode.postMessage({ type: 'setMergeCollapsed', payload: { hash, collapsed } });
-  }
-
-  // Which shown merges are open / folded, for the "Collapse/Expand all merges"
-  // menu items: all open → Collapse all only, all folded → Expand all only,
-  // a mix → both.
-  const mergeFoldState = $derived.by(() => {
-    let anyExpanded = false, anyCollapsed = false;
-    for (const d of displayDots) {
-      if (d.fold === 'expanded') anyExpanded = true;
-      else if (d.fold === 'collapsed') anyCollapsed = true;
-      if (anyExpanded && anyCollapsed) break;
-    }
-    return { anyExpanded, anyCollapsed };
-  });
-
-  function foldOf(hash: string): 'collapsed' | 'expanded' | undefined {
+  function foldOf(hash: string): Fold | undefined {
     const i = displayPositions.get(hash);
     return i !== undefined ? displayDots[i]?.fold : undefined;
-  }
-
-  // Commits hidden beneath a row: folded under a collapsed merge plus any
-  // Simplify-hidden run right below it, shown as one +N badge (#95).
-  function hiddenTotal(hash: string): number {
-    return (commitStore.collapsedCount[hash] ?? 0) + (commitStore.simplifiedCount[hash] ?? 0);
-  }
-
-  function hiddenLabel(hash: string): string {
-    const merge = commitStore.collapsedCount[hash] ?? 0;
-    const simplify = commitStore.simplifiedCount[hash] ?? 0;
-    const count = String(merge + simplify);
-    return merge > 0 && simplify > 0
-      ? t('graph.hiddenCommitsSplit', { count, merge: String(merge), simplify: String(simplify) })
-      : t('graph.hiddenCommits', { count });
   }
 
   // Same action as the "Load more commits" button, shared so auto-load sends an
@@ -424,149 +282,11 @@
   // for search results (a fixed, non-paginated set) and while the graph is
   // still loading its first page.
   function maybeAutoLoadMore() {
+    const { container } = scroll;
     if (!container || !uiStore.autoLoadHistory) return;
     if (!commitStore.hasMore || commitStore.loadingMore || commitStore.loading) return;
     if (isSearchActive) return;
     if (isNearBottom(container.scrollTop, container.clientHeight, container.scrollHeight)) loadMore();
-  }
-
-  // Coalesce scroll events into one update per animation frame. High-refresh
-  // displays fire scroll 100+ times/sec; without this every event synchronously
-  // pushed a new scrollTop, re-running the headOffscreen effect and the visible
-  // path/link filters (which scan the full arrays) far more often than the
-  // screen can repaint.
-  let scrollRaf: number | null = null;
-  function handleScroll() {
-    if (scrollRaf !== null) return;
-    scrollRaf = requestAnimationFrame(() => {
-      scrollRaf = null;
-      if (!container) return;
-      // In the frame, not per scroll event: reading scrollHeight forces a layout.
-      maybeAutoLoadMore();
-      const st = container.scrollTop;
-      const verticalChanged = st !== scrollTop;
-      scrollTop = st;
-      // Mid-drag wheel scroll: re-resolve the target once the rows re-render.
-      if (branchDrag.source) afterTick(branchDrag.updateTarget);
-      // Auto-pan horizontally only when the vertical position actually moved, so
-      // the user can still scroll horizontally on their own between vertical
-      // scrolls.
-      if (horizontalScroll && verticalChanged) autoPanHorizontal();
-    });
-  }
-
-  // In horizontal-scroll mode, keep the message start (the graph's right edge) of the
-  // commit at the vertical centre of the viewport aligned to ~1/4 from the left, so
-  // the graph sits in the left quarter and the message gets the right three-quarters.
-  // Margins are interpolated between adjacent rows so the pan follows smoothly.
-  function autoPanHorizontal() {
-    if (!container) return;
-    const centerY = scrollTop + rowsHeight / 2;
-    const f = centerY / ROW_HEIGHT - 0.5; // fractional row index (row i centred at i+0.5)
-    const last = displayCommits.length - 1;
-    if (last < 0) return;
-    const i0 = Math.max(0, Math.min(last, Math.floor(f)));
-    const i1 = Math.min(last, i0 + 1);
-    const t = Math.max(0, Math.min(1, f - i0));
-    const m0 = displayLeftMargin[i0] ?? 0;
-    const m1 = displayLeftMargin[i1] ?? 0;
-    const messageStartX = (m0 + (m1 - m0) * t) * X_SCALE + 4;
-    const maxLeft = Math.max(0, contentWidth - viewportWidth);
-    const target = Math.max(0, Math.min(messageStartX - viewportWidth / 4, maxLeft));
-    if (Math.abs(container.scrollLeft - target) > 0.5) container.scrollLeft = target;
-  }
-
-  /** Read the graph's size. When it got shorter (the details panel opened or
-   *  grew) over the selected row, that row is scrolled back into view. */
-  function handleResize() {
-    if (!container) return;
-    const row = uiStore.selectedCommitHash ? displayPositions.get(uiStore.selectedCommitHash) : undefined;
-    const wasVisible = row !== undefined && !isRowOffscreen(row, ROW_HEIGHT, container.scrollTop, rowsHeight);
-    const before = rowsHeight;
-    viewportHeight = container.clientHeight;
-    headerHeight = headerEl?.offsetHeight ?? 0;
-    viewportWidth = container.clientWidth;
-    // Height 0: the webview is behind another tab.
-    if (!wasVisible || viewportHeight === 0 || rowsHeight >= before) return;
-    if ((row + 1) * ROW_HEIGHT > container.scrollTop + rowsHeight) scrollHashIntoView(uiStore.selectedCommitHash!, 'edge');
-  }
-
-  /** While a bisect waits for its good commit, start it with this row; true
-   *  when the pick is what the click or key was for. The uncommitted row is
-   *  no commit, so the pick stays open. */
-  function pickBisectGood(hash: string): boolean {
-    if (!bisectBadCommit || bisectBadCommit === hash) return false;
-    if (hash === UNCOMMITTED_HASH) return true;
-    const bad = bisectBadCommit;
-    bisectBadCommit = null;
-    bisectStartBad = bad;
-    bisectStartGood = hash;
-    vscode.postMessage({ type: 'bisectStart', payload: { bad, good: hash } });
-    return true;
-  }
-
-  function handleRowClick(commit: typeof displayCommits[0], e?: MouseEvent) {
-    if (!e || e.detail <= 1) dblClickHash = null;
-    if (pickBisectGood(commit.hash)) return;
-    if (commit.hash === UNCOMMITTED_HASH) {
-      openUncommitted();
-      return;
-    }
-
-    // In multi-select mode, only modifier clicks change the set. Shift extends
-    // the range, Ctrl/Cmd toggles membership. A plain click falls through to the
-    // single-select below, which exits the mode and selects just this row.
-    if (uiStore.multiSelectArmed && e && e.shiftKey) {
-      uiStore.selectRange(commit.hash, displayCommits.map(c => c.hash));
-      return;
-    }
-    if (uiStore.multiSelectArmed && e && (e.ctrlKey || e.metaKey)) {
-      uiStore.toggleHash(commit.hash);
-      return;
-    }
-    // Not armed: Ctrl/Cmd or Shift click promotes to multi-select directly.
-    if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) {
-      uiStore.modifierSelect(commit.hash, { range: e.shiftKey, orderedHashes: displayCommits.map(c => c.hash), fallbackAnchor: commitStore.headHash });
-      return;
-    }
-    // Plain click single-selects at once. The second click of a double-click
-    // leaves the selection alone, so the row stays selected for the checkout.
-    if (e && e.detail >= 2) return;
-    // A double-click in selection / compare mode never checks out.
-    const wasMultiSelect = uiStore.multiSelectArmed || uiStore.comparing;
-    selectCommit(commit.hash);
-    if (!wasMultiSelect) dblClickHash = commit.hash;
-  }
-
-  // Ref badges are label actions (double-click = checkout), not commit selection:
-  // a plain click must not bubble to the row, or it selects the commit and opens
-  // the bottom panel (and flashes it during a slower double-click, #117). Clicks
-  // that mean something to the row still pass through: modifier clicks for
-  // multi-select, and picking the good commit while bisect waits for one. With
-  // badge checkout off (#134) a badge is just part of the row, so clicks pass too.
-  // A stash badge has no checkout, so it is always part of the row.
-  function handleRefBadgeClick(e: MouseEvent, ref: Ref) {
-    if (ref.type === 'stash' || !uiStore.dblClickCheckoutRefBadge || bisectBadCommit || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.stopPropagation();
-  }
-
-  // A badge double-click checks out its ref. A stash badge acts as its row
-  // (the row's double-click selects it), and so does every badge with badge
-  // checkout off (#134) or the checked-out branch's, where we already are.
-  function handleRefBadgeDblClick(e: MouseEvent, commit: Commit, ref: Ref) {
-    if (ref.type === 'stash') return;
-    e.stopPropagation();
-    if (!uiStore.dblClickCheckoutRefBadge || !checkoutRefBadge(ref)) handleRowDblClick(commit, false);
-  }
-
-  // Enter or Space on a badge is its double-click. A checkout stops the key
-  // there; with badge checkout off (or a badge with nothing to check out) the
-  // key reaches the row, which selects the commit.
-  function handleRefBadgeKeydown(e: KeyboardEvent, ref: Ref) {
-    if ((e.key === 'Enter' || e.key === ' ') && uiStore.dblClickCheckoutRefBadge && checkoutRefBadge(ref)) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
   }
 
   // Derive the hovered row from the pointer's Y position over the whole scroll
@@ -584,7 +304,7 @@
   const rowState = $derived<RowStateContext>({
     hoveredHash,
     contextMenuHash,
-    focusRingHash,
+    focusRingHash: focus.ring,
     jumpOrigin: uiStore.jumpOrigin,
     selectedCommitHash: uiStore.selectedCommitHash,
     selectedSet,
@@ -594,130 +314,34 @@
     compareRef2: uiStore.compareRef2,
     searchMatchedHashes,
     searchNavigateHash,
-    currentBranchCommits,
+    currentBranchCommits: branchSets.currentBranchCommits,
     bisectActive,
-    bisectBadCommit,
-    bisectStartBad,
-    bisectStartGood,
+    bisectBadCommit: bisect.bad,
+    bisectStartBad: bisect.startBad,
+    bisectStartGood: bisect.startGood,
     bisectCulpritHash,
   });
-
-  /** The uncommitted-changes row opens VS Code's Source Control view (where
-   *  the user stages and commits) instead of the in-graph detail panel. */
-  function openUncommitted() {
-    uiStore.selectedCommitHash = null;
-    vscode.postMessage({ type: 'openScmView' });
-  }
-
-  function handleRowContextMenu(e: MouseEvent, commit: typeof displayCommits[0]) {
-    if (commit.hash === UNCOMMITTED_HASH) onUncommittedContextMenu(e);
-    else onCommitContextMenu(e, commit);
-  }
-
-  function handleRowKeydown(e: KeyboardEvent, commit: typeof displayCommits[0]) {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (e.key === ' ') e.preventDefault(); // it would scroll the graph
-    if (pickBisectGood(commit.hash)) return;
-    if (commit.hash === UNCOMMITTED_HASH) {
-      openUncommitted();
-    } else {
-      selectCommit(commit.hash);
-    }
-  }
-
-  // `checkout` is false for a ref-badge double-click with badge checkout off:
-  // it only keeps the row selected.
-  function handleRowDblClick(commit: typeof displayCommits[0], checkout = uiStore.dblClickCheckoutCommitRow) {
-    // Only a double-click whose first click plainly selected this row counts:
-    // not the uncommitted row, bisect picks, modifier clicks or selection /
-    // compare mode (there a double-click is just two membership toggles).
-    if (dblClickHash !== commit.hash) return;
-    dblClickHash = null;
-    // The first click toggled an already-selected row off; select it back.
-    if (uiStore.selectedCommitHash !== commit.hash) selectCommit(commit.hash);
-    // A stash is not a place to check out: detaching HEAD onto its commit
-    // leaves the graph on a stash's internal merge.
-    if (!checkout || commit.refs.some(r => r.type === 'stash')) return;
-    // HEAD's own row is where we already are: nothing to check out (switch to
-    // another branch on it with its badge or the context menu instead).
-    if (commit.refs.some(r => r.type === 'head')) return;
-    const localRefs = commit.refs.filter(r => r.type === 'branch');
-    if (localRefs.length === 1) {
-      checkoutBranch(localRefs[0].name, false, {}, true);
-    } else if (localRefs.length > 1) {
-      modalStore.openCheckoutCommit(commit.hash);
-    } else {
-      const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && !isRemoteHead(r));
-      if (remoteRef) {
-        checkoutRemoteBranch(refLabel(remoteRef), remoteRef.name);
-      } else {
-        checkoutDetached(commit.hash);
-      }
-    }
-  }
 
   function selectCommit(hash: string) {
     navPath = [];
     uiStore.selectSingle(hash);
   }
 
-  // Drop one branch label on another to rebase/merge (see BranchDrag).
-  const branchDrag = new BranchDrag({
-    scrollContainer: () => container,
-    onDrop: (source, target, x, y) => openBranchDropMenu(source, target, x, y),
-  });
-
-  function openBranchDropMenu(source: string, targetBranch: string, x: number, y: number) {
-    const localNames = new Set(localBranchMap.keys());
-    const res = resolveDrop(source, targetBranch, localNames);
-    if (res.kind === 'ignore') return;
-    const hasUncommitted = commitStore.hasUncommitted;
-    contextMenu = {
-      x,
-      y,
-      items: [
-        {
-          label: t('graph.dragRebaseOnto', { source: res.source, target: res.target }),
-          action: () => { modalStore.runDrag('rebase', res.source, res.target, hasUncommitted); },
-        },
-        {
-          label: t('graph.dragMergeInto', { source: res.source, target: res.target }),
-          action: () => { modalStore.runDrag('merge', res.source, res.target, hasUncommitted); },
-        },
-        MENU_SEPARATOR,
-        { label: t('graph.cancelSelection'), action: () => {} },
-      ],
-    };
-  }
-
-  // Route an interactive-rebase request to the GUI modal or the classic
-  // terminal flow, per the gitGraphPlus.interactiveRebase.mode setting.
-  function openInteractiveRebase(base: string | null) {
-    dispatchInteractiveRebase(base, uiStore.interactiveRebaseMode, {
-      // GUI mode keeps the multi-selection armed while the modal is open (the
-      // modal clears it on close, like squash/cherry-pick). Classic mode hands
-      // off to the terminal with no modal, so clear the selection now.
-      openModal: (b) => { modalStore.openInteractiveRebase(b); },
-      runClassic: (b) => {
-        vscode.postMessage({ type: 'runClassicRebase', payload: { base: b } });
-        uiStore.exitMultiSelect();
-      },
-    });
-  }
-
-  // Entry for "Interactive Rebase selected commits". `chain` is oldest→newest
-  // (getSquashChain); base = parent of the oldest selected commit.
-  function startSelectionRebase(chain: Commit[], candidates: string[]) {
-    const base = chain[0].parents[0];
-    const current = branchStore.currentBranch?.name;
-    if (candidates.length === 1 && candidates[0] === current) {
-      // No branch switch needed: open the editor directly. It warns about
-      // uncommitted changes itself and offers autostash (#131).
-      openInteractiveRebase(base);
-      contextMenuHash = null;
+  function openContextMenu(e: MouseEvent, commit: Commit) {
+    e.preventDefault();
+    let items: MenuItem[];
+    if (commit.hash === UNCOMMITTED_HASH) {
+      items = buildUncommittedMenu(() => { contextMenu = null; });
     } else {
-      modalStore.openRebaseTarget(candidates, base);
+      contextMenuHash = commit.hash;
+      items = commitContextMenu(commit, {
+        branchSets, selectedSet, bisect,
+        fold: foldOf(commit.hash),
+        mergeFoldState: mergeFoldState(displayDots),
+        dropOutline: () => { contextMenuHash = null; },
+      });
     }
+    contextMenu = { x: e.clientX, y: e.clientY, items };
   }
 
   // After the target branch is checked out (with any stash), HEAD is the branch
@@ -741,94 +365,21 @@
     const stopListening = onHostMessage(handleCheckoutForRebase);
     return () => {
       stopListening();
-      if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
+      scroll.dispose();
       branchDrag.end();
     };
   });
-
-  function onCommitContextMenu(e: MouseEvent, commit: Commit) {
-    e.preventDefault();
-    contextMenuHash = commit.hash;
-    // With a detached HEAD (also mid-rebase / bisect) there is no branch name,
-    // so menu labels fall back to the short HEAD SHA.
-    const head = branchStore.head;
-    const currentBranch = head.detached
-      ? (shortHash(head.hash) || 'HEAD')
-      : (branchStore.currentBranch?.name ?? 'HEAD');
-
-    // ── Dedicated multi-select menu ──
-    // When 2+ commits are selected and the right-clicked commit is part of the
-    // selection, show only actions that operate on the whole selection — not the
-    // single-commit menu (whose entries would silently target just this commit).
-    if (uiStore.multiSelectArmed
-      && uiStore.selectedCommitHashes.length >= 2
-      && selectedSet.has(commit.hash)) {
-      contextMenu = { x: e.clientX, y: e.clientY, items: buildMultiSelectMenu({
-        displayCommits,
-        currentBranchCommits,
-        openSquash: chain => {
-          const hasPushedCommits = !!branchStore.currentBranch?.upstream && chain.some(c => !currentBranchLocalOnly.has(c.hash));
-          modalStore.openSquash(chain, hasPushedCommits);
-        },
-        openCherryPick: commits => { modalStore.openCherryPick(commits); },
-        startSelectionRebase,
-      }) };
-      return;
-    }
-
-    const refs = sortRefsForMenu(commit.refs);
-    // Ancestors of HEAD (HEAD included): their changes are already in the
-    // current branch, so merge / cherry-pick / revert are offered only where
-    // they would do something.
-    const isOnCurrentBranch = currentBranchCommits.has(commit.hash);
-    const items = [
-      ...buildRefMenuItems(commit, refs, {
-        headDetached: head.detached,
-        currentBranch,
-        isOnCurrentBranch,
-        checkout: (branch) => checkoutBranch(branch),
-        checkoutRemote: (fullName, branch) => checkoutRemoteBranch(fullName, branch),
-        checkoutTag,
-      }),
-      ...joinMenuGroups([commitFlowMenu(refs, head.detached), ...buildCommitMenuGroups(commit, {
-        currentBranch,
-        isOnCurrentBranch,
-        isUnpushed: currentBranchLocalOnly.has(commit.hash),
-        bisectBadCommit,
-        fold: foldOf(commit.hash),
-        mergeFoldState,
-        openModal: (modal) => { modalStore.openCommitMenuModal(modal); },
-        openInteractiveRebase,
-        checkoutDetached,
-        startBisect: (bad, good) => {
-          bisectBadCommit = null;
-          bisectStartBad = bad;
-          bisectStartGood = good;
-          vscode.postMessage({ type: 'bisectStart', payload: { bad, good } });
-        },
-        setBisectBad: (hash) => { bisectBadCommit = hash; },
-        setMergeCollapsed,
-      })], refs.length > 0),
-    ];
-    contextMenu = { x: e.clientX, y: e.clientY, items };
-  }
-
-  // Context menu for the uncommitted-changes row.
-  function onUncommittedContextMenu(e: MouseEvent) {
-    e.preventDefault();
-    contextMenu = { x: e.clientX, y: e.clientY, items: buildUncommittedMenu(() => { contextMenu = null; }) };
-  }
 
   // Keep the viewport size in sync with the actual container. Its height changes
   // when the bottom panel opens/closes or is resized, which fires no window
   // resize — without this, scroll-into-view would compute against a stale height
   // and could leave the selected row hidden behind the bottom panel.
   $effect(() => {
-    if (!container) return;
-    const el = container;
-    untrack(handleResize);
+    if (!scroll.container) return;
+    const el = scroll.container;
+    untrack(scroll.handleResize);
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(handleResize);
+    const ro = new ResizeObserver(scroll.handleResize);
     ro.observe(el);
     return () => ro.disconnect();
   });
@@ -868,7 +419,6 @@
   // over 100k commits would otherwise filter and scan the list each time.
   const navCommits = $derived(commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH));
   const navPositions = $derived(new Map(navCommits.map((c, i) => [c.hash, i])));
-  const displayPositions = $derived(new Map(displayCommits.map((c, i) => [c.hash, i])));
 
   function handleGraphNavKey(e: KeyboardEvent) {
     handleFoldKey(e);
@@ -888,8 +438,8 @@
       navPath = result.path;
       if (result.target) {
         uiStore.selectSingle(result.target);
-        scrollHashIntoView(result.target, 'edge');
-        surfaceFailure(focusRow(result.target));
+        scroll.scrollIntoView(result.target, 'edge');
+        surfaceFailure(focus.focusRow(result.target));
       }
       return;
     }
@@ -899,21 +449,21 @@
     const target = computeNavigationTarget(navCommits, uiStore.selectedCommitHash, dir, navPositions);
     if (target) {
       uiStore.selectSingle(target);
-      scrollHashIntoView(target, 'edge');
-      surfaceFailure(focusRow(target));
+      scroll.scrollIntoView(target, 'edge');
+      surfaceFailure(focus.focusRow(target));
     }
   }
 
 </script>
 
-<svelte:window onresize={handleResize} onkeydown={(e) => {
+<svelte:window onresize={scroll.handleResize} onkeydown={(e) => {
   if (e.key === 'Escape') {
     // An Esc that closed something else (a modal, a menu, the search field or
     // its dropdowns) is spent: it must not also reset a bisect or leave the
     // multi-selection.
     if (e.defaultPrevented || modalStore.anyOpen || contextMenu) return;
     // Spent here too, so the app's Esc doesn't also close the details panel.
-    if (bisectBadCommit) { e.preventDefault(); bisectBadCommit = null; }
+    if (bisect.bad) { e.preventDefault(); bisect.bad = null; }
     else if (bisectCulpritHash) { e.preventDefault(); vscode.postMessage({ type: 'bisectReset' }); }
     // 1st Esc closes the open bottom panel; 2nd Esc clears the selection.
     else if (uiStore.multiSelectArmed && uiStore.showBottomPanel) { uiStore.showBottomPanel = false; }
@@ -923,7 +473,7 @@
   }
 }} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={container} onscroll={handleScroll} style="--date-col-width: {dateColWidth}px;">
+<div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if commitStore.loading && !isSearchActive}
     <div class="empty-state"><span class="spinner"></span> {t('common.loadingCommits')}</div>
@@ -932,32 +482,8 @@
   {:else if displayCommits.length === 0}
     <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
-    <!-- Author / hash / date cells, shared by the in-row meta (normal mode) and the
-         pinned overlay (horizontal-scroll mode). -->
-    {#snippet metaCells(commit: typeof displayCommits[0])}
-      <div class="col-author" role="gridcell">
-        {#if commit.hash !== UNCOMMITTED_HASH}
-          <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
-            {#if avatarStore.enabled}
-              <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
-            {/if}
-            <span class="author-name truncate">{displayName(commit.author.name, commit.author.email)}</span>
-          </span>
-          {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
-          {#if sig && sig !== 'none'}
-            <i
-              class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
-              use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
-            ></i>
-          {/if}
-        {/if}
-      </div>
-      <div class="col-hash" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? commit.hash : ''}>{commit.hash !== UNCOMMITTED_HASH ? commit.abbreviatedHash : ''}</div>
-      <div class="col-date" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.short(commit.author.date) : ''}</div>
-    {/snippet}
-
     <!-- Column headers -->
-    <div class="graph-header" bind:this={headerEl} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
+    <div class="graph-header" bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
         <div class="col-author">{t('graph.author')}</div>
@@ -978,36 +504,18 @@
         paths={visiblePaths}
         links={visibleLinks}
         dots={visibleDots}
-        uncommittedDot={startIndex === 0 && displayCommits[0]?.hash === UNCOMMITTED_HASH ? 0 : -1}
-        width={graphWidth}
+        uncommittedDot={range.start === 0 && displayCommits[0]?.hash === UNCOMMITTED_HASH ? 0 : -1}
+        width={columns.graphWidth}
         height={totalHeight}
         rowHeight={ROW_HEIGHT}
       />
 
-      <!-- Fold hit targets: the SVG ignores pointer events (rows sit beneath it),
-           so foldable merge dots get their own small buttons on top. -->
-      <div class="fold-hits" style="width: {graphWidth}px; height: {totalHeight}px;">
-        {#each visibleDots as dot, i}
-          {@const hitCommit = displayCommits[startIndex + i]}
-          {#if dot.fold && hitCommit}
-            <button
-              class="fold-hit"
-              style="left: {laneX(dot.center.x) - 7}px; top: {dot.center.y * ROW_HEIGHT - 7}px;"
-              aria-label={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
-              use:tooltip={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
-              onpointerdown={(e) => e.stopPropagation()}
-              onmousedown={(e) => e.stopPropagation()}
-              onclick={(e) => { e.stopPropagation(); setMergeCollapsed(hitCommit.hash, dot.fold !== 'collapsed'); }}
-              oncontextmenu={(e) => { e.stopPropagation(); onCommitContextMenu(e, hitCommit); }}
-            ></button>
-          {/if}
-        {/each}
-      </div>
+      <FoldButtons dots={visibleDots} commits={visibleCommits} width={columns.graphWidth} height={totalHeight} onContextMenu={openContextMenu} />
 
       <!-- Commit rows -->
       <div
         class="visible-rows"
-        style="position: absolute; top: {startIndex * ROW_HEIGHT}px; width: 100%;"
+        style="position: absolute; top: {range.start * ROW_HEIGHT}px; width: 100%;"
         role="grid"
         aria-label={t('toolbar.history')}
         aria-rowcount={displayCommits.length}
@@ -1016,130 +524,29 @@
         {#each visibleCommits as { commit, index } (commit.hash)}
           {@const dot = displayDots[index]}
           {@const nodeColor = dot ? resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride) : '#888'}
-          <div
-            class={['commit-row', rowStateClasses(commit, rowState)]}
-            data-hash={commit.hash}
-            style="height: {ROW_HEIGHT}px;"
-            onclick={(e) => handleRowClick(commit, e)}
-            ondblclick={() => handleRowDblClick(commit)}
-            oncontextmenu={(e) => handleRowContextMenu(e, commit)}
-            use:tooltip={commit.hash === UNCOMMITTED_HASH ? t('graph.clickToOpenScm') : ''}
-            role="row"
-            aria-rowindex={index + 1}
-            aria-selected={rowStateClasses(commit, rowState).selected}
-            aria-owns={horizontalScroll ? `meta-${commit.hash}` : undefined}
-            tabindex={tabStopHash === commit.hash ? 0 : -1}
-            onfocus={() => handleRowFocus(commit.hash)}
-            onblur={() => handleRowBlur(commit.hash)}
-            onkeydown={(e) => handleRowKeydown(e, commit)}
-          >
-            <div class="col-message" role="gridcell" style="padding-left: {(displayLeftMargin[index] ?? 0) * X_SCALE + 4}px;">
-              {#if currentBranchLocalOnly.has(commit.hash)}
-                <span class="local-dot" use:tooltip={t('graph.notPushed')}></span>
-              {:else if currentBranchRemoteAhead.has(commit.hash)}
-                <span class="remote-dot" use:tooltip={t('graph.remoteOnly')}></span>
-              {/if}
-              {#each graphRefBadges(commit.refs, remoteFilter, name => localBranchMap.get(name)?.upstream) as { ref, cloudUpstream }}
-                  {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
-                  {@const badgeColor = refBadgeColor(ref, isWtBranch, nodeColor)}
-                  {@const showCloudOnly = cloudUpstream !== null}
-                  {#if showCloudOnly}
-                    <span
-                      class="ref-badge badge-cloud-only"
-                      style="--badge-color: {badgeColor};"
-                      class:badge-head={ref.type === 'head'}
-                      class:badge-fixed={isWtBranch}
-                      use:tooltip={cloudUpstream ?? ''}
-                      onclick={(e) => handleRefBadgeClick(e, ref)}
-                      ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
-                      role="button"
-                      tabindex={tabStopHash === commit.hash ? 0 : -1}
-                      onkeydown={(e) => handleRefBadgeKeydown(e, ref)} onfocus={handleBadgeFocus} onblur={handleBadgeBlur}
-                    >
-                      <i class="codicon codicon-cloud ref-icon"></i>
-                    </span>
-                  {/if}
-                  <span
-                    class="ref-badge"
-                    style="--badge-color: {badgeColor};{ref.type === 'stash' ? ' --fixed-tint: 28%;' : ''}"
-                    class:badge-fixed={ref.type === 'tag' || ref.type === 'stash' || isWtBranch}
-                    class:badge-head={ref.type === 'head'}
-                    class:badge-no-bar={showCloudOnly}
-                    data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
-                    class:drag-over={branchDrag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
-                    onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') branchDrag.pointerDown(e, ref.name); }}
-                    use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash' ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : ''}
-                    onclick={(e) => handleRefBadgeClick(e, ref)}
-                    ondblclick={(e) => handleRefBadgeDblClick(e, commit, ref)}
-                    role="button"
-                    tabindex={tabStopHash === commit.hash ? 0 : -1}
-                    onkeydown={(e) => handleRefBadgeKeydown(e, ref)} onfocus={handleBadgeFocus} onblur={handleBadgeBlur}
-                  >
-                    {#if ref.type === 'head'}
-                      <i class="codicon codicon-check ref-icon"></i>
-                      {#if worktreeBranches.has(ref.name)}<i class="codicon codicon-worktree ref-icon"></i>{/if}
-                      {ref.name}
-                    {:else if ref.type === 'remote-branch'}
-                      <i class="codicon codicon-cloud ref-icon"></i>
-                      {ref.remote}/{ref.name}
-                    {:else if ref.type === 'tag'}
-                      <i class="codicon codicon-tag ref-icon"></i>
-                      {ref.name}
-                    {:else if ref.type === 'stash'}
-                      <i class="codicon codicon-archive ref-icon"></i>
-                      {ref.name}
-                    {:else}
-                      {#if (ref.type === 'branch') && worktreeBranches.has(ref.name)}<i class="codicon codicon-worktree ref-icon"></i>{/if}
-                      {ref.name}
-                    {/if}
-                  </span>
-                {/each}
-                {#if commit.hash === UNCOMMITTED_HASH}
-                  {@const label = t('graph.uncommitted', { staged: commit.uncommitted?.staged ?? 0, unstaged: commit.uncommitted?.unstaged ?? 0 })}
-                  <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
-                {:else}
-                  <span class="commit-subject truncate" use:tooltip={commit.subject}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>
-                  {#if hiddenTotal(commit.hash) > 0}
-                    {@const foldLabel = hiddenLabel(commit.hash)}
-                    <span class="fold-count" aria-label={foldLabel} use:tooltip={foldLabel}>+{hiddenTotal(commit.hash)}</span>
-                  {/if}
-                {/if}
-            </div>
-              {#if horizontalScroll}
-                <!-- Space is reserved here; the visible meta is the pinned overlay below. -->
-                <div class="col-meta-spacer" style="width: {RIGHT_COLS_WIDTH}px;"></div>
-              {:else}
-                <div class="col-meta">{@render metaCells(commit)}</div>
-              {/if}
-          </div>
+          <CommitRow
+            {commit}
+            {index}
+            classes={rowStateClasses(commit, rowState)}
+            {nodeColor}
+            leftMargin={displayLeftMargin[index] ?? 0}
+            unpushed={branchSets.currentBranchLocalOnly.has(commit.hash)}
+            unpulled={branchSets.currentBranchRemoteAhead.has(commit.hash)}
+            localBranches={localBranchMap}
+            {remoteFilter}
+            tabStop={tabStopHash === commit.hash}
+            {horizontalScroll}
+            {metaWidth}
+            {clicks}
+            {focus}
+            drag={branchDrag}
+            onContextMenu={openContextMenu}
+          />
         {/each}
       </div>
 
-      <!-- Pinned meta columns (horizontal-scroll mode). A direct child of
-           .scroll-content, so its z-index reliably sits above the graph SVG without
-           depending on descendants escaping the rows' stacking context. -->
       {#if horizontalScroll}
-        <div
-          class="meta-overlay"
-          style="height: {totalHeight}px; width: {RIGHT_COLS_WIDTH}px;"
-        >
-          {#each visibleCommits as { commit, index } (commit.hash)}
-            <!-- Not a row of its own: the commit's row owns these cells (aria-owns). -->
-            <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
-            <div
-              id="meta-{commit.hash}"
-              class={['meta-row', rowStateClasses(commit, rowState)]}
-              style="top: {index * ROW_HEIGHT}px; height: {ROW_HEIGHT}px;"
-              tabindex={-1}
-              onclick={(e) => handleRowClick(commit, e)}
-              ondblclick={() => handleRowDblClick(commit)}
-              oncontextmenu={(e) => handleRowContextMenu(e, commit)}
-              onkeydown={(e) => handleRowKeydown(e, commit)}
-            >
-              {@render metaCells(commit)}
-            </div>
-          {/each}
-        </div>
+        <PinnedMeta commits={visibleCommits} {rowState} width={metaWidth} height={totalHeight} {clicks} onContextMenu={openContextMenu} />
       {/if}
 
     </div>
@@ -1150,15 +557,8 @@
   {/if}
 </div>
 
-{#if bisectBadCommit}
-  <div class="bisect-indicator">
-    <i class="codicon codicon-search"></i>
-    <span class="bisect-indicator-label">{t('bisect.clickGoodPrompt')}</span>
-    <span class="bisect-indicator-hash">{shortHash(bisectBadCommit)}</span>
-    <button class="bisect-indicator-cancel" aria-label={t('bisect.cancelSelect')} onclick={() => { bisectBadCommit = null; }}>
-      <i class="codicon codicon-close"></i>
-    </button>
-  </div>
+{#if bisect.bad}
+  <BisectIndicator bad={bisect.bad} onCancel={() => { bisect.bad = null; }} />
 {/if}
 
 {#if contextMenu}
@@ -1199,134 +599,12 @@
     padding: 0 10px;
   }
 
-  .fold-hits {
-    position: absolute;
-    top: 0;
-    /* Clip like the SVG so a marker on a clipped lane can't cover the message column. */
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 4;
-  }
-
-  .fold-hit {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-
-  .fold-hit:focus-visible {
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
-  }
-
-  /* Sits after the subject in .col-message (a flex row with a 5px gap): the
-     subject shrinks with an ellipsis, the badge never does, so long messages
-     can't cover it. */
-  .fold-count {
-    flex-shrink: 0;
-    padding: 0 5px;
-    border-radius: 8px;
-    font-size: 0.85em;
-    opacity: 0.8;
-    background: var(--vscode-badge-background, #4d4d4d);
-    color: var(--vscode-badge-foreground, #fff);
-  }
-
   .visible-rows {
     z-index: 1;
   }
 
-  /* ---- Commit row ---- */
-  .commit-row {
-    display: flex;
-    align-items: center;
-    font-size: inherit;
-    cursor: pointer;
-    transition: background 0.08s;
-    user-select: none;
-  }
-
-  /* Driven by hoveredHash (not :hover) so the row and the pinned meta overlay
-     highlight in the same reactive tick instead of a frame apart. */
-  .commit-row.hovered {
-    background: var(--bg-hover);
-  }
-
-  .commit-row.compare-base {
-    background: rgba(99, 176, 244, 0.12);
-    box-shadow: inset 3px 0 0 #63b0f4;
-  }
-
-  .commit-row.compare-active {
-    background: rgba(99, 176, 244, 0.10);
-    box-shadow: inset 3px 0 0 #63b0f4;
-  }
-
-  .commit-row.compare-mode:hover {
-    background: rgba(99, 176, 244, 0.08);
-  }
-
-  .commit-row.selected {
-    background: var(--bg-selected);
-    color: var(--text-selected);
-  }
-
-  /* Right-click (context menu) highlight. In normal mode this full outline encloses
-     the whole row; in scroll mode the pinned overlay draws the right side (see
-     .meta-row.highlighted) while this covers the message side. */
-  .commit-row.highlighted:not(.selected) {
-    background: var(--bg-hover);
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
-    outline-offset: -1px;
-  }
-  /* The commit a parent link jumped from keeps the right-click outline, so
-     the way back stays visible. */
-  .commit-row.jump-origin {
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
-    outline-offset: -1px;
-  }
-  /* The browser ring is replaced by .focus-ring, set only for keyboard focus
-     (see handleRowFocus); a mouse click shows just the selection background. */
-  .commit-row:focus-visible { outline: none; }
-  .commit-row.focus-ring {
-    outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4));
-    outline-offset: -1px;
-  }
-
-  .commit-row.other-branch .commit-subject,
-  .commit-row.other-branch .col-author,
-  .commit-row.other-branch .col-hash,
-  .commit-row.other-branch .col-date {
-    opacity: 0.6;
-  }
-
-  .commit-row.search-dim {
-    opacity: 0.3;
-  }
-
-  /* Reflog-only commits (#64): nothing but the reflog reaches them. Italic +
-     faded so they read as "history that no longer exists on any ref". */
-  .commit-row.unreachable .commit-subject,
-  .commit-row.unreachable .col-author,
-  .commit-row.unreachable .col-hash,
-  .commit-row.unreachable .col-date,
-  .meta-row.unreachable {
-    opacity: 0.45;
-    font-style: italic;
-  }
-
-  .commit-row.search-current {
-    background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 20%, transparent);
-    box-shadow: inset 3px 0 0 var(--vscode-focusBorder, #007fd4);
-  }
-
   /* ---- Columns ---- */
-  .col-message {
+  .commit-graph :global(.col-message) {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -1357,12 +635,6 @@
     padding: 0;
   }
 
-  /* Reserve the meta width inside each scrolling row. The visible meta is painted
-     by the pinned overlay, which is layered separately above the graph. */
-  .col-meta-spacer {
-    flex-shrink: 0;
-  }
-
   /* Isolate so the graph SVG and the pinned meta overlay resolve their z-index in
      one local context, regardless of any ancestor stacking contexts. */
   .commit-graph.h-scroll .scroll-content {
@@ -1380,96 +652,7 @@
     width: 100%;
   }
 
-  /* Pinned meta columns. A direct child of .scroll-content with a z-index above the
-     graph SVG (3), so it reliably covers the lanes scrolling underneath — no reliance
-     on descendants escaping the rows' stacking context. */
-  .meta-overlay {
-    /* Native sticky pins it to the right edge with zero lag during horizontal
-       scroll. margin-left:auto right-aligns it so its static position is the
-       right of the content (the frozen-column pattern). */
-    position: sticky;
-    right: 0;
-    margin-left: auto;
-    z-index: 6;
-  }
-
-  .meta-row {
-    position: absolute;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    background-color: var(--bg-primary);
-    cursor: pointer;
-    user-select: none;
-    /* Match the commit row's background transition so the message and the pinned
-       author/hash/date highlight in lock-step instead of one snapping early. */
-    transition: background 0.08s;
-  }
-
-  /* The overlay's share of the right-click highlight border: top, bottom and right
-     edges only, so it joins seamlessly with the commit row's outline (which covers
-     the message side and left edge) into one box around the whole row — no seam. */
-  .meta-row.highlighted:not(.selected) {
-    background-color: var(--bg-hover);
-    box-shadow:
-      inset 0 1px 0 var(--vscode-focusBorder, #007fd4),
-      inset 0 -1px 0 var(--vscode-focusBorder, #007fd4),
-      inset -1px 0 0 var(--vscode-focusBorder, #007fd4);
-  }
-  /* No focus ring on click/keyboard focus. */
-  .meta-row:focus-visible { outline: none; }
-  /* Scroll mode: the pinned overlay's share of the jump-origin outline,
-     joining the commit row's like .meta-row.highlighted does. */
-  .meta-row.jump-origin {
-    box-shadow:
-      inset 0 1px 0 var(--vscode-focusBorder, #007fd4),
-      inset 0 -1px 0 var(--vscode-focusBorder, #007fd4),
-      inset -1px 0 0 var(--vscode-focusBorder, #007fd4);
-  }
-  /* Scroll mode: the pinned overlay's share of the keyboard focus ring, joining
-     the commit row's outline like .meta-row.highlighted does. */
-  .meta-row.focus-ring {
-    box-shadow:
-      inset 0 1px 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4)),
-      inset 0 -1px 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4)),
-      inset -1px 0 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4));
-  }
-
-  .meta-row.hovered { background-color: var(--bg-hover); }
-  .meta-row.selected { background-color: var(--bg-selected); }
-  .meta-row.selected .col-author,
-  .meta-row.selected .col-hash,
-  .meta-row.selected .col-date { color: var(--text-selected); opacity: 0.8; }
-  .meta-row.other-branch .col-author,
-  .meta-row.other-branch .col-hash,
-  .meta-row.other-branch .col-date { opacity: 0.6; }
-  .meta-row.search-dim { opacity: 0.3; }
-  .meta-row.search-current { background-color: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 20%, var(--bg-primary)); }
-  .meta-row.compare-base,
-  .meta-row.compare-active { background-color: color-mix(in srgb, #63b0f4 12%, var(--bg-primary)); }
-  .meta-row.bisect-bad,
-  .meta-row.bisect-start-bad { background-color: color-mix(in srgb, var(--status-danger) 12%, var(--bg-primary)); }
-  .meta-row.bisect-start-good { background-color: color-mix(in srgb, var(--status-success) 12%, var(--bg-primary)); }
-  .meta-row.bisect-culprit { background-color: color-mix(in srgb, var(--status-attention) 15%, var(--bg-primary)); }
-
-  .local-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    background: var(--status-info);
-  }
-
-  .remote-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    background: var(--text-secondary, #888);
-  }
-
-  .col-author {
+  .commit-graph :global(.col-author) {
     width: 120px;
     flex-shrink: 0;
     padding: 0 10px;
@@ -1479,37 +662,7 @@
     gap: 4px;
   }
 
-  /* Wraps avatar + name so the author-name tooltip is scoped to them only;
-     the signature icon sits outside as a sibling so hovering it doesn't also
-     trigger this tooltip (which would overlap two tooltips). min-width:0 lets
-     the name truncate while the icon (flex-shrink:0) stays visible. */
-  .author-id {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .avatar-sm {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  /* Flex item must allow shrinking below content size for ellipsis to engage. */
-  .author-name {
-    min-width: 0;
-  }
-
-  .commit-row.selected .col-author,
-  .commit-row.selected .col-date,
-  .commit-row.selected .col-hash {
-    color: var(--text-selected);
-    opacity: 0.8;
-  }
-
-  .col-date {
+  .commit-graph :global(.col-date) {
     width: var(--date-col-width, 150px);
     flex-shrink: 0;
     padding: 0 10px;
@@ -1533,7 +686,7 @@
     pointer-events: none;
   }
 
-  .col-hash {
+  .commit-graph :global(.col-hash) {
     width: 75px;
     flex-shrink: 0;
     padding: 0 10px;
@@ -1549,202 +702,4 @@
   .graph-header .col-hash {
     font-family: inherit;
   }
-
-  .commit-subject {
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* Signature status icon, shown right after the author name (with the
-     col-author flex gap as the single space) when gitGraphPlus.showSignatureStatus
-     is on. Statuses load lazily per visible row via signatureStore (#73). */
-  .sig-icon {
-    flex-shrink: 0;
-    font-size: 0.95em;
-    vertical-align: middle;
-  }
-
-  .sig-icon-good {
-    color: var(--vscode-testing-iconPassed, #4caf50);
-  }
-
-  .sig-icon-unverified {
-    color: var(--vscode-editorWarning-foreground, #d7a000);
-  }
-
-  /* ---- Ref badges ----
-     Branches carry their color through a solid left accent bar (the same color
-     as the commit dot, drawn as a ::before so it follows the badge's rounded
-     corners cleanly instead of a mismatched thick border) over a neutral fill,
-     so a branch's badge color is legible regardless of color vision. Three
-     levels of emphasis share this one visual language: regular branch (no fill)
-     < tag/stash/worktree (light tint) < current branch (strong tint + bold).
-     The bar width is user-configurable via --badge-bar-width (see
-     gitGraphPlus.branchBadgeBarThickness). */
-  /* While a branch label is dragged, show the grabbing cursor everywhere. */
-  :global(body.branch-dragging),
-  :global(body.branch-dragging *) {
-    cursor: grabbing !important;
-  }
-
-  /* Drag-over target uses the same subtle fill as hover. */
-  .ref-badge.drag-over {
-    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge.drag-over {
-    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
-  }
-
-  /* Graph size and behavior; the look is the shared .ref-badge (global.css). */
-  .ref-badge {
-    gap: 3px;
-    padding: 1px 7px 1px calc(var(--badge-bar-width, 4px) + 6px);
-    font-size: 0.95em;
-    flex-shrink: 0;
-    line-height: 17px;
-    cursor: pointer;
-    transition: box-shadow 0.1s;
-  }
-
-  /* No ring from :focus-visible, only from the keyboard (data-focus-ring).
-     Otherwise clicking a badge and then
-     pressing Esc flips it into :focus-visible, drawing an unwanted outline. */
-  .ref-badge:focus-visible { outline: none; }
-  .ref-badge:global([data-focus-ring]) {
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
-    outline-offset: -1px;
-  }
-
-  /* Only the current-branch check mark gets a heavier stroke for emphasis.
-     Other icons (cloud/worktree/tag/…) keep their normal weight — a text-stroke
-     on those glyphs reads as a rendering glitch rather than emphasis. */
-  .ref-badge.badge-head .ref-icon.codicon-check {
-    -webkit-text-stroke: 1px currentColor;
-  }
-
-  /* Paired local badge whose colored bar lives on the cloud companion instead. */
-  .ref-badge.badge-no-bar {
-    padding-left: 7px;
-  }
-  .ref-badge.badge-no-bar::before {
-    content: none;
-  }
-
-  .badge-cloud-only {
-    padding: 1px 5px 1px calc(var(--badge-bar-width, 4px) + 4px);
-    height: calc(17px + 2px + 2px); /* line-height + padding top/bottom + border */
-    box-sizing: border-box;
-  }
-
-  /* Pull the local name badge closer to its cloud companion: tightens the
-     .col-message flex gap (5px) down to 2px for this pair only, so the two
-     read as a single unit. */
-  .badge-cloud-only + .ref-badge {
-    margin-left: -3px;
-  }
-
-  /* Hover highlight: a translucent inset overlay painted below the text and the
-     accent bar, so it stays visible even on the near-transparent regular-branch
-     fill while preserving each badge's tint. Cloud pairs highlight as a unit:
-     hovering either the cloud companion or the local name badge highlights both
-     (:hover covers the directly-hovered one; the other two selectors cover its
-     paired sibling in each direction). */
-  .ref-badge:hover,
-  .badge-cloud-only:hover + .ref-badge,
-  .badge-cloud-only:has(+ .ref-badge:hover) {
-    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge:hover,
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .badge-cloud-only:hover + .ref-badge,
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .badge-cloud-only:has(+ .ref-badge:hover) {
-    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
-  }
-
-  /* ---- Bisect indicator ---- */
-  .bisect-indicator {
-    position: fixed;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: color-mix(in srgb, var(--status-danger) 15%, transparent);
-    border: 1px solid color-mix(in srgb, var(--status-danger) 40%, transparent);
-    color: var(--status-danger);
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: var(--vscode-font-size, 13px);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    z-index: 100;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-    backdrop-filter: blur(8px);
-  }
-
-  .bisect-indicator-label {
-    color: var(--text-secondary);
-    font-size: 0.9em;
-  }
-
-  .bisect-indicator-hash {
-    font-family: var(--vscode-editor-font-family, monospace);
-    color: var(--status-danger);
-  }
-
-  .bisect-indicator-cancel {
-    background: transparent;
-    color: var(--text-secondary);
-    border: none;
-    padding: 2px;
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    font-size: inherit;
-  }
-
-  .bisect-indicator-cancel:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--text-primary);
-  }
-
-  .commit-row.bisect-bad,
-  .commit-row.bisect-start-bad {
-    background: color-mix(in srgb, var(--status-danger) 12%, transparent);
-    box-shadow: inset 3px 0 0 var(--status-danger);
-  }
-
-  .commit-row.bisect-start-good {
-    background: color-mix(in srgb, var(--status-success) 12%, transparent);
-    box-shadow: inset 3px 0 0 var(--status-success);
-  }
-
-  .commit-row.bisect-culprit {
-    background: color-mix(in srgb, var(--status-attention) 15%, transparent);
-    box-shadow: inset 3px 0 0 var(--status-attention);
-  }
-
-  .commit-row.bisect-mode:hover {
-    background: rgba(99, 176, 244, 0.08);
-  }
-
-  /* ---- Light theme overrides ---- */
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .bisect-indicator {
-    background: color-mix(in srgb, var(--status-danger) 8%, transparent);
-    border-color: color-mix(in srgb, var(--status-danger) 30%, transparent);
-    color: var(--status-danger);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .bisect-indicator-cancel:hover {
-    background: rgba(0, 0, 0, 0.06);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-row.compare-base,
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-row.compare-active {
-    background: rgba(40, 100, 180, 0.08);
-    box-shadow: inset 3px 0 0 #1a5fa0;
-  }
-
 </style>
