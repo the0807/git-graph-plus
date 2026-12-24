@@ -11,15 +11,21 @@ interface RemoteInfo {
   repo: string;
   /** Scheme + host (+ port) of the repository's web page, e.g. https://host:8443. */
   webOrigin: string;
+  /** The port of an ssh:// remote that names one. */
+  sshPort?: string;
 }
 
 /** The forges a self-hosted host can be mapped to in `gitGraphPlus.repoLinkHosts`. */
-const SELF_HOSTED_FORGES = ['github', 'gitlab', 'gitea'] as const;
+const SELF_HOSTED_FORGES = ['github', 'gitlab', 'gitea', 'bitbucket'] as const;
 type SelfHostedForge = typeof SELF_HOSTED_FORGES[number];
 
 /** What a host runs, which decides where its issues and pull requests are.
- *  Forgejo (Codeberg) has Gitea's paths. */
-type ForgeType = SelfHostedForge | 'bitbucket' | 'azure';
+ *  Forgejo (Codeberg) has Gitea's paths; `bitbucket` is Bitbucket Server
+ *  (Data Center), whose paths are not those of Bitbucket Cloud. */
+type ForgeType = SelfHostedForge | 'bitbucket-cloud' | 'azure';
+
+/** The port Bitbucket Server takes ssh on unless set otherwise. */
+const BITBUCKET_SERVER_SSH_PORT = '7999';
 
 /** Hosts that only serve ssh (over port 443), and the web host they stand for. */
 const SSH_ONLY_HOSTS: Readonly<Record<string, string>> = {
@@ -32,13 +38,13 @@ const SSH_ONLY_HOSTS: Readonly<Record<string, string>> = {
 const AZURE_SSH_HOSTS: readonly string[] = ['ssh.dev.azure.com', 'vs-ssh.visualstudio.com'];
 
 /** The remote as its web server names it, for an ssh host that isn't one. */
-function sshRemoteInfo(host: string, owner: string, repo: string): RemoteInfo {
+function sshRemoteInfo(host: string, owner: string, repo: string, sshPort?: string): RemoteInfo {
   const lower = host.toLowerCase();
   if (AZURE_SSH_HOSTS.includes(lower)) {
     return { host: 'dev.azure.com', owner: `${owner.replace(/^v3\//, '')}/_git`, repo, webOrigin: 'https://dev.azure.com' };
   }
   const webHost = SSH_ONLY_HOSTS[lower] ?? host;
-  return { host: webHost, owner, repo, webOrigin: `https://${webHost}` };
+  return { host: webHost, owner, repo, webOrigin: `https://${webHost}`, ...(sshPort && { sshPort }) };
 }
 
 /**
@@ -57,7 +63,7 @@ export function parseRemoteHost(url: string): RemoteInfo | null {
     const host = proto[2];
     // An http(s) remote is the web server itself, so keep its scheme and port.
     // Any other port (ssh, git) belongs to that protocol, not to the web UI.
-    if (scheme !== 'http' && scheme !== 'https') return sshRemoteInfo(host, proto[4], proto[5]);
+    if (scheme !== 'http' && scheme !== 'https') return sshRemoteInfo(host, proto[4], proto[5], proto[3]);
     const webOrigin = `${scheme}://${host}${proto[3] ? `:${proto[3]}` : ''}`;
     return { host, owner: proto[4], repo: proto[5], webOrigin };
   }
@@ -74,19 +80,30 @@ export function parseRemoteHost(url: string): RemoteInfo | null {
 
 /**
  * Convert a git remote URL to the repository page that can be opened in a browser.
+ * `forgeHostsRaw` is `gitGraphPlus.repoLinkHosts`.
  */
-export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null): string | null {
+export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null, forgeHostsRaw?: unknown): string | null {
   if (!remoteUrl) return null;
   const info = parseRemoteHost(remoteUrl);
-  return info ? repositoryWebUrl(info) : null;
+  return info ? repositoryWebUrl(info, detectForge(info, compileForgeHosts(forgeHostsRaw))) : null;
 }
 
-function repositoryWebUrl(info: RemoteInfo): string {
+/** Bitbucket Server's http(s) remotes: `[context path/]scm/PROJECT/repo`. */
+const BITBUCKET_SERVER_OWNER = /^(?:(.+)\/)?scm\/([^/]+)$/;
+
+function repositoryWebUrl(info: RemoteInfo, forge: ForgeType | null): string {
+  if (forge === 'bitbucket') {
+    const [, contextPath, project] = BITBUCKET_SERVER_OWNER.exec(info.owner) ?? [undefined, undefined, info.owner];
+    const root = contextPath ? `${info.webOrigin}/${contextPath}` : info.webOrigin;
+    // A personal repository's project is `~user`.
+    const holder = project.startsWith('~') ? `users/${project.slice(1)}` : `projects/${project}`;
+    return `${root}/${holder}/repos/${info.repo}`;
+  }
   return `${info.webOrigin}/${info.owner}/${info.repo}`;
 }
 
 /**
- * Validate `gitGraphPlus.repoLinkHosts` ({ host: "github" | "gitlab" | "gitea" })
+ * Validate `gitGraphPlus.repoLinkHosts` ({ host: "github" | "gitlab" | "gitea" | "bitbucket" })
  * into a lowercase host -> forge map, skipping bad entries.
  */
 export function compileForgeHosts(raw: unknown): Map<string, SelfHostedForge> {
@@ -100,22 +117,24 @@ export function compileForgeHosts(raw: unknown): Map<string, SelfHostedForge> {
   return hosts;
 }
 
-function detectForge(host: string, forgeHosts: Map<string, SelfHostedForge>): ForgeType | null {
+function detectForge({ host, owner, sshPort }: RemoteInfo, forgeHosts: Map<string, SelfHostedForge>): ForgeType | null {
   const lower = host.toLowerCase();
+  // Before the setting, where `bitbucket` means a server of one's own.
+  if (lower === 'bitbucket.org') return 'bitbucket-cloud';
   const configured = forgeHosts.get(lower);
   if (configured) return configured;
   if (lower === 'github.com') return 'github';
-  if (lower === 'bitbucket.org') return 'bitbucket';
   if (lower === 'dev.azure.com' || lower.endsWith('.visualstudio.com')) return 'azure';
   if (lower.includes('gitlab')) return 'gitlab';
   if (lower === 'codeberg.org' || lower.includes('gitea') || lower.includes('forgejo')) return 'gitea';
+  if (lower.includes('bitbucket') || sshPort === BITBUCKET_SERVER_SSH_PORT || BITBUCKET_SERVER_OWNER.test(owner)) return 'bitbucket';
   return null;
 }
 
 /** The host of a GitHub remote, or null for any other. `forgeHostsRaw` is `gitGraphPlus.repoLinkHosts`. */
 export function gitHubHost(remoteUrl: string, forgeHostsRaw?: unknown): string | null {
-  const host = parseRemoteHost(remoteUrl)?.host;
-  return host && detectForge(host, compileForgeHosts(forgeHostsRaw)) === 'github' ? host.toLowerCase() : null;
+  const info = parseRemoteHost(remoteUrl);
+  return info && detectForge(info, compileForgeHosts(forgeHostsRaw)) === 'github' ? info.host.toLowerCase() : null;
 }
 
 /** The page of an Azure DevOps project, which holds the work items. A
@@ -142,10 +161,10 @@ export function buildBuiltinRules(
   if (!remoteUrl) return [];
   const info = parseRemoteHost(remoteUrl);
   if (!info) return [];
-  const base = repositoryWebUrl(info);
   const issue = (url: string): LinkRule => ({ pattern: '#(\\d+)', url });
   const request = (url: string): LinkRule => ({ pattern: '!(\\d+)', url });
-  const forge = detectForge(info.host, forgeHosts);
+  const forge = detectForge(info, forgeHosts);
+  const base = repositoryWebUrl(info, forge);
   switch (forge) {
     case 'github':
       // GitHub redirects /issues/N to the PR when N is a PR, so one rule covers both.
@@ -157,8 +176,9 @@ export function buildBuiltinRules(
     case 'gitea':
       return [request(`${base}/pulls/$1`), issue(`${base}/issues/$1`)];
     case 'bitbucket':
-      // Bitbucket Cloud dropped its issue tracker in August 2026; `#N` is what
-      // its merge commits write: "Merged in feat (pull request #12)".
+    case 'bitbucket-cloud':
+      // Neither has issues (Cloud dropped its tracker in August 2026); `#N` is
+      // what merge commits write: "Merged in feat (pull request #12)".
       return [issue(`${base}/pull-requests/$1`)];
     case 'azure':
       return [

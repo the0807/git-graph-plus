@@ -1009,7 +1009,8 @@
               "enum": [
                 "github",
                 "gitlab",
-                "gitea"
+                "gitea",
+                "bitbucket"
               ]
             },
             "markdownDescription": "%config.repoLinkHosts%",

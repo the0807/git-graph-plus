@@ -19,7 +19,7 @@ describe('parseRemoteHost', () => {
   });
   it('does not mistake an ssh:// port for a path segment', () => {
     expect(parseRemoteHost('ssh://git@gitlab.example.com:2222/group/proj.git')).toEqual({
-      host: 'gitlab.example.com', owner: 'group', repo: 'proj', webOrigin: 'https://gitlab.example.com',
+      host: 'gitlab.example.com', owner: 'group', repo: 'proj', webOrigin: 'https://gitlab.example.com', sshPort: '2222',
     });
   });
   it('takes neither a Windows path nor an insteadOf shorthand for a host', () => {
@@ -73,6 +73,24 @@ describe('remoteUrlToRepositoryWebUrl', () => {
       .toBe('https://org.visualstudio.com/DefaultCollection/proj/_git/repo');
   });
 
+  it('converts Bitbucket Server remotes, known by their URL, their name or repoLinkHosts', () => {
+    const page = 'https://git.corp.com/projects/PROJ/repos/app';
+    expect(remoteUrlToRepositoryWebUrl('https://git.corp.com/scm/PROJ/app.git')).toBe(page);
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@git.corp.com:7999/PROJ/app.git')).toBe(page);
+    expect(remoteUrlToRepositoryWebUrl('git@git.corp.com:PROJ/app.git', { 'git.corp.com': 'bitbucket' })).toBe(page);
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@bitbucket.corp.com/PROJ/app.git')).toBe('https://bitbucket.corp.com/projects/PROJ/repos/app');
+  });
+
+  it('keeps the port and context path of a Bitbucket Server, and opens personal repositories', () => {
+    expect(remoteUrlToRepositoryWebUrl('http://git.corp.com:7990/bitbucket/scm/proj/app.git'))
+      .toBe('http://git.corp.com:7990/bitbucket/projects/proj/repos/app');
+    expect(remoteUrlToRepositoryWebUrl('ssh://git@git.corp.com:7999/~jane/app.git')).toBe('https://git.corp.com/users/jane/repos/app');
+  });
+
+  it('does not take a group called scm on a known forge for a Bitbucket Server', () => {
+    expect(remoteUrlToRepositoryWebUrl('https://gitlab.com/scm/tools/app.git')).toBe('https://gitlab.com/scm/tools/app');
+  });
+
   it('returns null for an unparseable remote URL', () => {
     expect(remoteUrlToRepositoryWebUrl('not a url')).toBeNull();
     expect(remoteUrlToRepositoryWebUrl(null)).toBeNull();
@@ -121,6 +139,16 @@ describe('buildBuiltinRules', () => {
   });
   it('links to pull requests on Bitbucket Cloud, which has no issues', () => {
     expect(buildBuiltinRules('git@bitbucket.org:team/repo.git')).toEqual<LinkRule[]>([
+      { pattern: '#(\\d+)', url: 'https://bitbucket.org/team/repo/pull-requests/$1' },
+    ]);
+  });
+  it('links to pull requests on a Bitbucket Server', () => {
+    expect(buildBuiltinRules('ssh://git@git.corp.com:7999/PROJ/app.git')).toEqual<LinkRule[]>([
+      { pattern: '#(\\d+)', url: 'https://git.corp.com/projects/PROJ/repos/app/pull-requests/$1' },
+    ]);
+  });
+  it('keeps the Cloud paths for bitbucket.org even when repoLinkHosts lists it', () => {
+    expect(buildBuiltinRules('git@bitbucket.org:team/repo.git', compileForgeHosts({ 'bitbucket.org': 'bitbucket' }))).toEqual<LinkRule[]>([
       { pattern: '#(\\d+)', url: 'https://bitbucket.org/team/repo/pull-requests/$1' },
     ]);
   });

@@ -15,7 +15,7 @@ const DESCRIPTIONS = {
   commitMessageLinks: 'Turn matching text in commit messages into clickable links: a JSON list of rules, e.g. [{ "pattern": "([A-Z]+-\\\\d+)", "url": "https://my.tracker/browse/$1" }]. $1, $2, ... stand for the pattern\'s capture groups. Rules are applied in order, before built-in auto-detection. Only http and https URLs are opened.',
   dateLocale: 'Locale used to format dates, as a BCP 47 tag such as en-CA, en-GB or ko-KR. Leave empty to use the default. Invalid tags fall back to the default.',
   renderMarkdownInGraph: 'Render inline Markdown (code, bold, italic, strikethrough and links) in commit subjects in the graph. The Commit Details panel renders the full message as Markdown regardless of this setting.',
-  repoLinkHosts: 'Tell auto-detected links which forge a self-hosted host runs: a JSON map from the remote\'s host name to github, gitlab or gitea (also for Forgejo), e.g. { "lab.company.com": "gitlab" }. Used when Auto Detect Repo Links is on.',
+  repoLinkHosts: 'Tell auto-detected links which forge a self-hosted host runs, also for opening the remote\'s page: a JSON map from the remote\'s host name to github, gitlab, gitea (also for Forgejo) or bitbucket (Data Center), e.g. { "lab.company.com": "gitlab" }. Links are added while Auto Detect Repo Links is on.',
 };
 
 const words = name => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, first => first.toUpperCase());
