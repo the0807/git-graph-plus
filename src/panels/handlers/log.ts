@@ -7,6 +7,7 @@ import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
 import { samePath } from '../../utils/path';
+import { fetchBranchData, readBisectState } from '../ref-data';
 import type { MessageHandlers } from './context';
 
 /** The graph view: loading the log, folding and filtering it, search, reflog, stats, repo switching. */
@@ -17,41 +18,41 @@ export const logHandlers = {
 
   getLog: async (ctx, message) => {
     const requestedLimit = message.payload.limit ?? readInitialCommitCount();
-    ctx.currentLimit = requestedLimit;
-    const { remote: effectiveFilter, branches: effectiveBranchFilter } = ctx.logFilters(message.payload.remoteFilter, message.payload.branches);
-    ctx.isFirstGetLog = false;
-    ctx.restoreGraphState();
-    ctx.currentRemoteFilter = effectiveFilter;
-    ctx.currentBranchFilter = effectiveBranchFilter;
-    const read = await ctx.readLog(requestedLimit, effectiveFilter, effectiveBranchFilter, () => ctx.gitService.branches());
+    ctx.graph.limit = requestedLimit;
+    const { remote: effectiveFilter, branches: effectiveBranchFilter } = ctx.graph.filters(message.payload.remoteFilter, message.payload.branches);
+    ctx.graph.unloaded = false;
+    ctx.graph.restoreView();
+    ctx.graph.remoteFilter = effectiveFilter;
+    ctx.graph.branchFilter = effectiveBranchFilter;
+    const read = await ctx.graph.readLog(requestedLimit, effectiveFilter, effectiveBranchFilter, () => ctx.gitService.branches());
     if (!read.current) return;
     ctx.post({
       type: 'logData',
-      payload: ctx.windowedLogPayload(read.fetched, read.alongside, effectiveFilter, read.filter, requestedLimit),
+      payload: ctx.graph.windowedPayload(read.fetched, read.alongside, effectiveFilter, read.filter, requestedLimit),
     });
   },
 
   setSimplifyGraph: (ctx, message) => {
-    ctx.simplifyGraph = message.payload.enabled === true;
-    ctx.postFilteredLog();
+    ctx.graph.simplify = message.payload.enabled === true;
+    ctx.graph.postFiltered();
   },
 
   setMergeCollapsed: (ctx, message) => {
-    if (message.payload.collapsed) ctx.collapsedMerges.add(message.payload.hash);
-    else ctx.collapsedMerges.delete(message.payload.hash);
-    ctx.postFilteredLog();
+    if (message.payload.collapsed) ctx.graph.collapsedMerges.add(message.payload.hash);
+    else ctx.graph.collapsedMerges.delete(message.payload.hash);
+    ctx.graph.postFiltered();
   },
 
   setAllMergesCollapsed: (ctx, message) => {
-    ctx.collapsedMerges = message.payload.collapsed && ctx.rawLog
-      ? expandableMerges(ctx.rawLog.commits)
+    ctx.graph.collapsedMerges = message.payload.collapsed && ctx.graph.rawLog
+      ? expandableMerges(ctx.graph.rawLog.commits)
       : new Set();
-    ctx.postFilteredLog();
+    ctx.graph.postFiltered();
   },
 
   revealHidden: (ctx, message) => {
-    ctx.unhide(message.payload.hash);
-    ctx.postFilteredLog();
+    ctx.graph.unhide(message.payload.hash);
+    ctx.graph.postFiltered();
   },
 
   revealCommitInGraph: async (ctx, message) => {
@@ -93,7 +94,7 @@ export const logHandlers = {
         // Keep the normal graph's window size, not the slice's: Clear
         // reloads with this limit, so history the user had loaded with
         // "Load more" comes back instead of resetting to the default.
-        currentLimit: ctx.currentLimit || pinnedLimit,
+        currentLimit: ctx.graph.limit || pinnedLimit,
         paths: pinnedGraph.paths,
         links: pinnedGraph.links,
         dots: pinnedGraph.dots,
@@ -108,8 +109,8 @@ export const logHandlers = {
     // reset in a terminal shows/clears the banner like a UI-driven one.
     const repoToken = ctx.repoToken;
     const [branchData, bisect] = await Promise.all([
-      ctx.fetchBranchData(),
-      ctx.readBisectState(),
+      fetchBranchData(ctx.gitService),
+      readBisectState(ctx.gitService),
     ]);
     // A repo switch during the read already posted the new repo's refs. A
     // queued modal or reveal still shows: the webview asks for branches only
@@ -125,7 +126,7 @@ export const logHandlers = {
   getRepoList: async (ctx, message) => {
     // Only a manual refresh rescans the workspace. The webview's request on
     // mount gets the scan the panel already started (or its cached result).
-    await ctx.sendRepoList(message.payload?.rescan === true);
+    await ctx.repos.send(message.payload?.rescan === true);
   },
 
   toggleReflogCommits: async (_ctx, message) => {
@@ -188,7 +189,7 @@ export const logHandlers = {
     if (typeof newPath !== 'string' || newPath.length === 0) {
       throw new Error('Invalid path for switchRepo');
     }
-    const repo = ctx.cachedRepos.find(r => samePath(r.path, newPath));
+    const repo = ctx.repos.known.find(r => samePath(r.path, newPath));
     if (!repo) {
       throw new Error(`Repo not in discovered list: ${newPath}`);
     }

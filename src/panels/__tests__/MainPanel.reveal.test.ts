@@ -192,11 +192,11 @@ describe('MainPanel.openPanel (a tab of its own)', () => {
     expect(MainPanel.currentPanel).toBe(shared);
     expect(own.repoPath).toBe('/other');
 
-    own.currentBranchFilter = ['theirs'];
+    own.graph.branchFilter = ['theirs'];
     MainPanel.showModalWithPanel(extUri, '/repo', { modal: 'deleteBranch', branchName: 'x' } as never);
     (own as unknown as { dispose(): void }).dispose();
     expect(MainPanel.currentPanel).toBe(shared);
-    expect((MainPanel as unknown as { savedBranchFilter: unknown }).savedBranchFilter).toBeUndefined();
+    expect((MainPanel as unknown as { savedGraph: { branchFilter?: string[] } }).savedGraph.branchFilter).toBeUndefined();
     await toShared({ type: 'getBranches' });
     expect(postedOfType('showModal').at(-1)!.payload).toMatchObject({ branchName: 'x' });
   });

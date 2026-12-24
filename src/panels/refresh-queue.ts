@@ -1,5 +1,12 @@
 export type RefreshScope = 'full' | 'status';
 
+export interface RefreshOptions {
+  /** The file watcher asked for it. */
+  fromWatcher?: boolean;
+  /** Scroll the graph to HEAD afterwards. */
+  revealHead?: boolean;
+}
+
 /** The one pass queued behind a running refresh. */
 export interface QueuedRefresh {
   scope: RefreshScope;

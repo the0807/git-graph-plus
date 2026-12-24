@@ -229,7 +229,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   // When workspace folders change (multi-root add/remove), re-discover repos
   // so the repo dropdown in the panel reflects reality. The panel-side
-  // discovery cache is invalidated by sendRepoList(true).
+  // discovery cache is invalidated by the forced scan.
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(e => {
       RepoDiscoveryService.clearCache();
@@ -244,7 +244,7 @@ export function activate(context: vscode.ExtensionContext) {
       const repos = await RepoDiscoveryService.discoverRepos(workspaceFolderPaths());
       if (repos.length > 0) switchToRepo(canonicalFsPath(repos[0].path));
     }
-    await Promise.all([MainPanel.currentPanel?.sendRepoList(true), sidebar.refresh()]);
+    await Promise.all([MainPanel.currentPanel?.repos.send(true), sidebar.refresh()]);
   }
 
   /** Make `repoPath` the repo the sidebar and its file watcher follow. */

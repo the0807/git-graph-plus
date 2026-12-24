@@ -3,6 +3,7 @@ paths:
   - "src/services/file-watcher*.ts"
   - "src/services/repo-*.ts"
   - "src/panels/MainPanel.ts"
+  - "src/panels/panel-refresh.ts"
   - "src/extension.ts"
 ---
 
@@ -12,5 +13,5 @@ Git Graph+ has no fetch timer of its own. Graph/sidebar updates come from `servi
 
 - Two watchers exist: one in `extension.ts` that only refreshes the sidebar (`refsOnly`: no working tree, index or built-in git status, since the sidebar shows refs alone), and one per `MainPanel` that refreshes the graph. Both are gated by `gitGraphPlus.autoRefresh`. After a full refresh the panel hands the refs it read to the sidebar (`onSidebarRefresh` -> `Sidebar.showPanelData`), so the sidebar doesn't re-run the same git calls.
 - `file-watcher-helpers.ts` resolves the real gitdir/commondir for linked worktrees (`.git` is a file there) and classifies changes as `refs | status | operation | unknown`. A `status` change triggers a log-only partial refresh (the uncommitted row: only that row is posted, as `uncommittedRow`, when it stays on screen); `refs`/`unknown` trigger a full refresh.
-- Events are debounced, with a short cooldown after each refresh (values in `file-watcher.ts`). `MainPanel.refreshAll` calls `repoWatcher.suppress()` so the filesystem churn from the panel's own git operations does not cause a second refresh: for the window, ref and unknown changes are dropped (the refresh reads the refs after the operation wrote them), while working-tree, index and operation-state changes are held and delivered once afterwards. A refresh the watcher itself started (`refreshAll(scope, { fromWatcher: true })`) does not suppress, since the change it saw (an external fetch) may still be going on. Do not widen the watch globs carelessly: watching `worktrees/**` once caused a refresh loop from the panel's own `git status`.
+- Events are debounced, with a short cooldown after each refresh (values in `file-watcher.ts`). `MainPanel.refreshAll` (`panel-refresh.ts`) calls `repoWatcher.suppress()` so the filesystem churn from the panel's own git operations does not cause a second refresh: for the window, ref and unknown changes are dropped (the refresh reads the refs after the operation wrote them), while working-tree, index and operation-state changes are held and delivered once afterwards. A refresh the watcher itself started (`refreshAll(scope, { fromWatcher: true })`) does not suppress, since the change it saw (an external fetch) may still be going on. Do not widen the watch globs carelessly: watching `worktrees/**` once caused a refresh loop from the panel's own `git status`.
 - A repository on a server (Orca only) has no watcher: `repo-poller.ts` compares digests of the refs, the operation files and `git status` every few seconds, only while its tab is in view. After `suppress()` it looks at once and takes the refs it finds as known. Whatever else it is to notice goes in `readRepoState`.

@@ -63,13 +63,7 @@ export function useMainPanelHarness(): void {
     // the avatar cache are static too, and dispose() writes the panel's current
     // filters back into them.
     Object.assign(MainPanel as unknown as Record<string, unknown>, {
-      savedSimplifyGraph: false,
-      savedCollapsedMerges: [],
-      savedRemoteFilter: undefined,
-      savedBranchFilter: undefined,
-      pendingModal: null,
-      pendingReveal: null,
-      pendingConflicts: false,
+      savedGraph: { simplify: false, collapsedMerges: [] },
       onSidebarRefresh: null,
       avatarCache: undefined,
     });

@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync } from 'fs';
 import { basename, join } from 'path';
 import { commit, initRepo, runGit } from '../../../src/git/__tests__/integration/helpers';
 import { setGitBinaryPath } from '../../../src/git/git-binary';
+import { ConflictPredictions } from '../../../src/panels/conflict-predictions';
 import { MainPanel } from '../../../src/panels/MainPanel';
 import activate, { deactivate } from '../main';
 import { parseViewFile, type OpenRequest } from '../protocol';
@@ -367,7 +368,7 @@ describe('what only the tab can do', () => {
     await orca.open('s1');
     // Asked from a handler, so in the tab's own scope.
     let asked: Promise<string | undefined> | undefined;
-    const send = vi.spyOn(MainPanel.prototype, 'cancelConflictPrediction').mockImplementation(() => {
+    const send = vi.spyOn(ConflictPredictions.prototype, 'cancel').mockImplementation(() => {
       asked = window.showErrorMessage('Sure?', { modal: true }, 'Yes');
     });
     await orca.send('p1', 's1', { type: 'cancelConflictPrediction', payload: { requestId: 'r' } });

@@ -179,7 +179,9 @@ describe('MainPanel orchestration logic', () => {
   });
 
   it('refreshAll applies the saved filter before the first getLog so it does not flash the full unfiltered graph', async () => {
-    Object.assign(MainPanel as unknown as Record<string, unknown>, { savedRemoteFilter: ['origin'], savedBranchFilter: ['main'] });
+    Object.assign(MainPanel as unknown as Record<string, unknown>, {
+      savedGraph: { remoteFilter: ['origin'], branchFilter: ['main'], simplify: false, collapsedMerges: [] },
+    });
     H.git.log.mockResolvedValue([commit('aaaaaaa1')]);
 
     // An early refresh (file watcher / repo auto-switch / config change) can
@@ -198,7 +200,9 @@ describe('MainPanel orchestration logic', () => {
   });
 
   it('the first getLog applies the saved filter only where it names none, and later ones never', async () => {
-    Object.assign(MainPanel as unknown as Record<string, unknown>, { savedRemoteFilter: ['origin'], savedBranchFilter: ['main'] });
+    Object.assign(MainPanel as unknown as Record<string, unknown>, {
+      savedGraph: { remoteFilter: ['origin'], branchFilter: ['main'], simplify: false, collapsedMerges: [] },
+    });
     H.git.log.mockResolvedValue([commit('aaaaaaa1')]);
     const lastLogArgs = () => H.git.log.mock.calls.at(-1)![0] as { remoteFilter?: unknown; branches?: unknown };
 
@@ -212,7 +216,7 @@ describe('MainPanel orchestration logic', () => {
 });
 
 describe('MainPanel refresh inputs', () => {
-  const panel = () => MainPanel.currentPanel as unknown as { refreshAll(): Promise<void>; currentBranchFilter?: string[] };
+  const panel = () => MainPanel.currentPanel as unknown as { refreshAll(): Promise<void>; graph: { branchFilter?: string[] } };
   const settle = () => new Promise(r => setTimeout(r, 0));
 
   it('a refresh before the first getLog loads initialCommitCount commits', async () => {
@@ -229,13 +233,13 @@ describe('MainPanel refresh inputs', () => {
     await panel().refreshAll();
     expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toEqual(['main']);
     expect((postedOfType('fullRefresh').at(-1)!.payload as { logData: { branches?: string[] } }).logData.branches).toEqual(['main']);
-    expect(panel().currentBranchFilter).toEqual(['main']);
+    expect(panel().graph.branchFilter).toEqual(['main']);
 
     H.git.existingRefs.mockResolvedValueOnce([]);
     await panel().refreshAll();
     expect((H.git.log.mock.calls.at(-1)![0] as { branches?: string[] }).branches).toBeUndefined();
     expect((postedOfType('fullRefresh').at(-1)!.payload as { logData: { branches?: string[] } }).logData.branches).toEqual([]);
-    expect(panel().currentBranchFilter).toBeUndefined();
+    expect(panel().graph.branchFilter).toBeUndefined();
   });
 
   it('settings that need a reload refresh once when they change together', async () => {

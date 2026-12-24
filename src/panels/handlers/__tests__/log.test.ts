@@ -30,11 +30,10 @@ describe('log handlers', () => {
   it('getBranches drops refs a repo switch made stale but still shows a queued modal and reveal', async () => {
     const ctx = h.ctxMocks as unknown as Record<string, unknown>;
     ctx.repoToken = 1;
-    ctx.readBisectState = vi.fn(async () => null);
     ctx.processPendingModal = vi.fn();
     ctx.processPendingReveal = vi.fn();
     // The switch lands while the refs are read.
-    ctx.fetchBranchData = vi.fn(async () => { ctx.repoToken = 2; return { branches: [] }; });
+    (h.gitProxy as Record<string, Mock>).branches.mockImplementation(async () => { ctx.repoToken = 2; return []; });
 
     await send({ type: 'getBranches' });
 
