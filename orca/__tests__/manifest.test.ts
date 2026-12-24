@@ -29,7 +29,7 @@ describe('createManifest', () => {
       execution: 'trusted-worker', pluginApi: 1, main: 'worker.mjs', icon: 'icon.png',
       capabilities: [{ kind: 'workspace:read' }, { kind: 'workspace:write' }, { kind: 'storage:own' }, { kind: 'settings:own' }],
     });
-    expect(manifest.contributes.settings).toHaveLength(63);
+    expect(manifest.contributes.settings).toHaveLength(64);
     expect(manifest.contributes.commands).toEqual([{ id: 'open', title: 'Git Graph+: Open', when: 'workspace' }]);
     expect(manifest.contributes.statusBarItems).toEqual([{ id: 'open', icon: 'branch', tooltip: 'Git Graph+', command: 'open' }]);
     expect(manifest.contributes.panels).toEqual([{ id: 'sidebar', title: 'Git Graph+', icon: panelIcon, entry: 'sidebar/index.html', ui: 'html', whenHidden: 'close' }]);

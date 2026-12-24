@@ -290,8 +290,9 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | 그래프 커밋 제목에 inline Markdown (`code`, 굵게, 기울임, 취소선, 링크) 렌더링 |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | 커밋 메시지 텍스트를 클릭 가능한 링크로 만드는 사용자 정의 `{ pattern, url }` 정규식 규칙 |
-| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `origin` 리모트(없으면 첫 번째 리모트) 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |
+| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `repoLinkRemote`의 리모트 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | 설치형 호스트를 `github`/`gitlab`/`gitea`(Forgejo 포함)/`bitbucket`(Data Center)으로 지정해 `#123`도 자동 링크, 예: `{ "lab.company.com": "gitlab" }` |
+| `gitGraphPlus.repoLinkRemote`          | `""`          | 자동 링크가 열 이슈와 PR의 리모트, 예: fork에서는 `upstream`. 비워 두면 `origin`, 없으면 첫 번째 리모트 |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | 브랜치 배지 색상 바 두께 (`thin`, `medium`, `thick`)  |
 | `gitGraphPlus.branchColors`            | `[]`          | 이름 패턴별 고정 브랜치 색 (정규식 → hex)             |
 | `gitGraphPlus.graphColorScheme`        | `default`     | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 색: `default`, `highContrast`, `colorblind` |

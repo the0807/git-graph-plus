@@ -1016,6 +1016,12 @@
             "markdownDescription": "%config.repoLinkHosts%",
             "order": 3
           },
+          "gitGraphPlus.repoLinkRemote": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "%config.repoLinkRemote%",
+            "order": 4
+          },
           "gitGraphPlus.commitDetails.defaultTab": {
             "type": "string",
             "enum": [
@@ -1028,7 +1034,7 @@
             ],
             "default": "commit",
             "markdownDescription": "%config.commitDetails.defaultTab%",
-            "order": 4
+            "order": 5
           },
           "gitGraphPlus.commitDetails.layout": {
             "type": "string",
@@ -1042,7 +1048,7 @@
             ],
             "default": "tabs",
             "markdownDescription": "%config.commitDetails.layout%",
-            "order": 5
+            "order": 6
           },
           "gitGraphPlus.interactiveRebase.mode": {
             "type": "string",
@@ -1056,13 +1062,13 @@
             ],
             "default": "ui",
             "markdownDescription": "%config.interactiveRebase.mode%",
-            "order": 6
+            "order": 7
           },
           "gitGraphPlus.renderMarkdownInGraph": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.renderMarkdownInGraph%",
-            "order": 7
+            "order": 8
           }
         }
       },

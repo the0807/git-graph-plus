@@ -248,12 +248,13 @@ export function readGraphColorSettings(): GraphColorSettings {
 }
 
 /** The raw settings commit-message link rules are built from. */
-export function readCommitLinkSettings(): { custom: unknown; autoDetect: boolean; forgeHosts: unknown } {
+export function readCommitLinkSettings(): { custom: unknown; autoDetect: boolean; forgeHosts: unknown; remote: string } {
   const c = cfg();
   return {
     custom: c.get('commitMessageLinks'),
     autoDetect: c.get<boolean>('autoDetectRepoLinks', true) !== false,
     forgeHosts: c.get('repoLinkHosts'),
+    remote: c.get<string>('repoLinkRemote', ''),
   };
 }
 

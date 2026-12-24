@@ -17,7 +17,7 @@ const REACTIONS: ReadonlyArray<readonly [ConfigReaction, readonly string[]]> = [
   ['autoRefresh', ['gitGraphPlus.autoRefresh']],
   ['locale', ['gitGraphPlus.locale']],
   ['refresh', ['gitGraphPlus.graphSortOrder', 'gitGraphPlus.showReflogCommits', 'gitGraphPlus.branchColors']],
-  ['commitLinkRules', ['gitGraphPlus.commitMessageLinks', 'gitGraphPlus.autoDetectRepoLinks', 'gitGraphPlus.repoLinkHosts']],
+  ['commitLinkRules', ['gitGraphPlus.commitMessageLinks', 'gitGraphPlus.autoDetectRepoLinks', 'gitGraphPlus.repoLinkHosts', 'gitGraphPlus.repoLinkRemote']],
   ['treeSettings', ['workbench.tree.indent', 'workbench.tree.renderIndentGuides']],
   ['syntaxTheme', [
     'workbench.colorTheme',

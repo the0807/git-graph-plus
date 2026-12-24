@@ -292,6 +292,20 @@ describe('MainPanel refresh inputs', () => {
     expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
   });
 
+  it('reads the commit link rules from the remote repoLinkRemote names, where there is one', async () => {
+    H.config = { repoLinkRemote: 'upstream' };
+    try {
+      H.git.remotes.mockResolvedValue([{ name: 'origin' }, { name: 'upstream' }]);
+      await dispatch({ type: 'webviewReady' });
+      await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenLastCalledWith('upstream'));
+      H.git.remotes.mockResolvedValue([{ name: 'origin' }]);
+      H.configListener!({ affectsConfiguration: key => key === 'gitGraphPlus.repoLinkRemote' });
+      await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenLastCalledWith('origin'));
+    } finally {
+      H.config = {};
+    }
+  });
+
   it('reads the commit link rules from the only remote when it is not called origin', async () => {
     H.git.remotes.mockResolvedValue([{ name: 'company' }]);
     await dispatch({ type: 'webviewReady' });

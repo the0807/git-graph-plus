@@ -34,14 +34,15 @@ export class PanelLinkRules {
     return (await this.configMtime()) !== this.postedConfigMtime;
   }
 
-  // Resolve commit-message link rules from settings + the main remote's URL.
+  // Resolve commit-message link rules from settings + the URL of the remote they name, else the main one.
   private async resolve(): Promise<LinkRule[]> {
-    const { custom, autoDetect, forgeHosts } = readCommitLinkSettings();
+    const { custom, autoDetect, forgeHosts, remote: chosen } = readCommitLinkSettings();
     let remoteUrl: string | null = null;
     if (autoDetect) {
       try {
         const { gitService } = this.host;
-        const remote = mainRemote((await gitService.remotes()).map(r => r.name));
+        const names = (await gitService.remotes()).map(r => r.name);
+        const remote = names.includes(chosen) ? chosen : mainRemote(names);
         if (remote) remoteUrl = await gitService.getRemoteWebSourceUrl(remote);
       } catch {
         // The remote has no URL: built-in detection simply yields nothing.
