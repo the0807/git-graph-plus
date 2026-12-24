@@ -8,7 +8,8 @@ export const BOTTOM_PANEL_MAX_RATIO = 0.7;
 
 class UiStore {
   selectedCommitHash = $state<string | null>(null);
-  selectedCommitHashes = $state<string[]>([]);
+  /** Raw, as it is only ever replaced: a proxy costs a signal per commit of a long range. */
+  selectedCommitHashes = $state.raw<string[]>([]);
   anchorHash = $state<string | null>(null);
   multiSelectArmed = $state(false);
   commitDetailFullscreen = $state(false);
