@@ -174,13 +174,13 @@ export class GitPush {
   }
 
   /**
-   * Publishes a specific branch to the default remote with -u, used by the
-   * "publish to remote" follow-up when creating a branch. Works whether or not
+   * Publishes a specific branch with -u to `remote`, else the default one, used
+   * by the "publish to remote" follow-up when creating a branch. Works whether or not
    * the branch is currently checked out. Skipped when no remotes are configured.
    */
-  async publishBranch(name: string): Promise<PushOutcome> {
+  async publishBranch(name: string, remote?: string): Promise<PushOutcome> {
     this.git.assertSafeRef(name, 'push -u');
-    const target = await this.defaultPushRemote();
+    const target = remote ? { remote } : await this.defaultPushRemote();
     if ('reason' in target) return { pushed: false, reason: target.reason };
     await this.push(target.remote, name, { setUpstream: true });
     return { pushed: true };

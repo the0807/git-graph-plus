@@ -48,6 +48,7 @@ export const en = {
   'createBranch.namePlaceholder': 'Enter Branch Name',
   'createBranch.checkout': 'Check out after create',
   'createBranch.publish': 'Publish to remote and set upstream',
+  'createBranch.remote': 'Remote',
   'createBranch.create': 'Create',
   'createBranch.createAndCheckout': 'Create and Checkout',
   'createBranch.branchExists': 'A branch named \'{name}\' already exists.',

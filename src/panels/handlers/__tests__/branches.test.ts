@@ -90,6 +90,12 @@ describe('branches handlers', () => {
     ]);
   });
 
+  it('publishes a new branch on the remote picked', async () => {
+    gitReturns('publishBranch', { pushed: true });
+    await send({ type: 'createBranch', payload: { name: 'feat', publish: true, publishRemote: 'fork' } });
+    expect(h.git.publishBranch).toHaveBeenCalledWith('feat', 'fork');
+  });
+
   it('publishing a new branch with several unconfigured remotes reports why it was skipped', async () => {
     gitReturns('publishBranch', { pushed: false, reason: 'ambiguous-remote' });
     await send({ type: 'createBranch', payload: { name: 'feat', publish: true } });

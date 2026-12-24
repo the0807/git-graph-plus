@@ -197,6 +197,8 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     await act({ type: 'addRemote', payload: { name: 'second', url: 'https://example.com/o/a.git' } });
     await act({ type: 'setRemoteUrl', payload: { name: 'second', url: 'https://example.com/o/b.git' } });
     expect(git('remote', 'get-url', 'second')).toBe('https://example.com/o/b.git');
+    await act({ type: 'createBranch', payload: { name: 'picked', publish: true, publishRemote: 'origin' } });
+    expect(git('rev-parse', '--abbrev-ref', 'picked@{u}')).toBe('origin/picked');
     await act({ type: 'openRemoteInBrowser', payload: { remote: 'second' } });
     await act({ type: 'removeRemote', payload: { name: 'second' } });
     expect(git('remote')).toBe('origin');

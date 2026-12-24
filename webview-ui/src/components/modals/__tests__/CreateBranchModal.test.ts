@@ -46,7 +46,32 @@ describe('CreateBranchModal', () => {
     expect(submit.disabled).toBe(false);
     await fireEvent.click(submit);
     await fireEvent.keyDown(nameInput, { key: 'Enter' });
-    expect(onCreate.mock.calls).toEqual([['feature/x', 'main', true, false], ['feature/x', 'main', true, false]]);
+    expect(onCreate.mock.calls).toEqual([['feature/x', 'main', true, false, undefined], ['feature/x', 'main', true, false, undefined]]);
+  });
+
+  it('asks where to publish when there are several remotes, starting on the one git pushes to', async () => {
+    branchStore.setData({
+      head: { detached: false, hash: '' }, tags: [], stashes: [], worktrees: [],
+      branches: [{ ...makeBranch('main'), current: true, pushRemote: 'company' }],
+      remotes: ['company', 'fork', 'origin'].map(name => ({ name, fetchUrl: '', pushUrl: '' })),
+    });
+    defaultsStore.current.createBranch = { checkout: true, publish: false };
+    const onCreate = vi.fn();
+    const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate });
+    await fireEvent.input(container.querySelector('#create-branch-name')!, { target: { value: 'x' } });
+    const submit = () => fireEvent.click(container.querySelector('button.primary')!);
+    // Nothing to ask until it is to be published.
+    expect(container.querySelector('.color-select')).toBeNull();
+    await submit();
+    expect(onCreate).toHaveBeenLastCalledWith('x', 'main', true, false, undefined);
+
+    await fireEvent.click(container.querySelectorAll('.modal-checkbox input')[1]!);
+    await submit();
+    expect(onCreate).toHaveBeenLastCalledWith('x', 'main', true, true, 'company');
+    await fireEvent.click(container.querySelector('.color-select-btn')!);
+    await fireEvent.click([...container.querySelectorAll('.color-select-option')].find(o => o.textContent?.includes('fork'))!);
+    await submit();
+    expect(onCreate).toHaveBeenLastCalledWith('x', 'main', true, true, 'fork');
   });
 
   it('refuses a name a branch or tag already has, or that git would reject', async () => {
@@ -72,7 +97,7 @@ describe('CreateBranchModal', () => {
     const submit = container.querySelector<HTMLButtonElement>('button.primary');
     await fireEvent.click(submit!);
 
-    expect(onCreate).toHaveBeenCalledWith('wip', 'HEAD', true, false);
+    expect(onCreate).toHaveBeenCalledWith('wip', 'HEAD', true, false, undefined);
   });
 
   it('passes the checkout and publish choices', async () => {
@@ -86,6 +111,6 @@ describe('CreateBranchModal', () => {
     await fireEvent.click(checkout);
     await fireEvent.click(publish);
     await fireEvent.click(submit);
-    expect(onCreate.mock.calls).toEqual([['feature/x', 'main', false, false], ['feature/x', 'main', true, true]]);
+    expect(onCreate.mock.calls).toEqual([['feature/x', 'main', false, false, undefined], ['feature/x', 'main', true, true, undefined]]);
   });
 });

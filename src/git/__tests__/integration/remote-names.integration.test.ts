@@ -66,6 +66,24 @@ describe.each([[['origin1']], [['origin1', 'origin2']]])('GitService integration
     expect(refs('origin1')).toEqual(names.length === 1 ? ['refs/heads/topic'] : []);
   });
 
+  it('publishes a new branch on the remote named', async () => {
+    runGit(repo.path, ['branch', 'topic']);
+    expect(await svc.publishBranch('topic', last)).toEqual({ pushed: true });
+    expect(refs(last)).toEqual(['refs/heads/topic']);
+    expect((await svc.branches()).find(b => b.name === 'topic')?.upstream).toBe(`${last}/topic`);
+  });
+
+  it('takes checkout.defaultRemote for the default branch', async () => {
+    expect(await svc.preferredRemote()).toBeNull();
+    runGit(repo.path, ['config', 'checkout.defaultRemote', last]);
+    runGit(repo.path, ['branch', '-m', 'trunk']);
+    runGit(repo.path, ['branch', 'develop']);
+    await svc.push(last, 'trunk');
+    runGit(repo.path, ['remote', 'set-head', last, 'trunk']);
+    expect(await svc.preferredRemote()).toBe(last);
+    expect(await svc.defaultBranch()).toBe('trunk');
+  });
+
   it('pushes and deletes tags and branches on the remote named', async () => {
     runGit(repo.path, ['tag', 'v1']);
     runGit(repo.path, ['branch', 'topic']);

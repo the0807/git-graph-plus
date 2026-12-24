@@ -86,11 +86,11 @@ export const branchesHandlers = {
     } else {
       await ctx.gitService.createBranch(message.payload.name, message.payload.startPoint);
     }
-    // Optional follow-up: publish the new branch to the default remote
-    // with -u. Non-fatal — the branch already exists locally.
+    // Optional follow-up: publish the new branch with -u, to the remote
+    // picked or the default one. Non-fatal — the branch already exists locally.
     if (message.payload.publish) {
       try {
-        assertPushed(await ctx.gitService.publishBranch(message.payload.name));
+        assertPushed(await ctx.gitService.publishBranch(message.payload.name, message.payload.publishRemote));
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, errorMessageOf(err)) } });
       }

@@ -50,6 +50,7 @@ export const zh: Record<I18nKey, string> = {
   'createBranch.namePlaceholder': '输入分支名',
   'createBranch.checkout': '创建后 checkout',
   'createBranch.publish': '发布到远程并设置 upstream',
+  'createBranch.remote': '远程仓库',
   'createBranch.create': '创建',
   'createBranch.createAndCheckout': '创建并 checkout',
   'createBranch.branchExists': '名为“{name}”的分支已存在。',

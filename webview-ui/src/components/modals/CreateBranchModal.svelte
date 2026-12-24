@@ -5,23 +5,31 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import ColorSelect from '../common/ColorSelect.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
+  import { branchStore } from '../../lib/stores/branches.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
     startPoint: string;
     onClose: () => void;
-    onCreate: (name: string, startPoint: string, checkout: boolean, publish: boolean) => void;
+    onCreate: (name: string, startPoint: string, checkout: boolean, publish: boolean, publishRemote?: string) => void;
   }
 
   let { startPoint, onClose, onCreate }: Props = $props();
   let name = $state('');
   let checkout = $state(defaultsStore.current.createBranch.checkout);
   let publish = $state(defaultsStore.current.createBranch.publish);
+  const remoteNames = $derived(branchStore.remotes.map(r => r.name));
+  const asksRemote = $derived(publish && remoteNames.length > 1);
+  // Null until picked: the remotes may arrive after the modal opened.
+  let pickedRemote = $state<string | null>(null);
+  const publishRemote = $derived([pickedRemote, branchStore.currentBranch?.pushRemote].find(r => r && remoteNames.includes(r))
+    ?? branchStore.currentRemote ?? undefined);
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(isCommitHash(startPoint));
   const commitItem = $derived(commitListItem(startPoint));
@@ -32,7 +40,7 @@
   function handleSubmit() {
     const trimmed = name.trim();
     if (!trimmed || nameError) { return; }
-    onCreate(trimmed, startPoint.trim() || 'HEAD', checkout, publish);
+    onCreate(trimmed, startPoint.trim() || 'HEAD', checkout, publish, asksRemote ? publishRemote : undefined);
   }
 </script>
 
@@ -69,6 +77,17 @@
       <span class="modal-flag-badge">-u</span>
     </label>
   </div>
+  {#if asksRemote && publishRemote}
+    <div class="modal-form-group">
+      <div class="modal-field-label">{t('createBranch.remote')}</div>
+      <ColorSelect
+        options={remoteNames.map(name => ({ value: name, label: name, color: '' }))}
+        value={publishRemote}
+        onChange={(v) => { pickedRemote = v; }}
+        showDot={false}
+      />
+    </div>
+  {/if}
   {#if nameError}
     <ModalWarning text={nameError} />
   {/if}

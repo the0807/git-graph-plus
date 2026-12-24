@@ -53,7 +53,7 @@
   <CreateBranchModal
     startPoint={modalStore.createBranch.startPoint}
     onClose={() => { modalStore.closeCreateBranch(); }}
-    onCreate={(name, startPoint, checkout, publish) => { modalStore.closeCreateBranch(); vscode.postMessage({ type: 'createBranch', payload: { name, startPoint: startRef(startPoint), checkout, publish } }); }}
+    onCreate={(name, startPoint, checkout, publish, publishRemote) => { modalStore.closeCreateBranch(); vscode.postMessage({ type: 'createBranch', payload: { name, startPoint: startRef(startPoint), checkout, publish, publishRemote } }); }}
   />
 {/if}
 

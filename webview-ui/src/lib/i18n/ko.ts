@@ -50,6 +50,7 @@ export const ko: Record<I18nKey, string> = {
   'createBranch.namePlaceholder': '브랜치 이름 입력',
   'createBranch.checkout': '생성 후 checkout',
   'createBranch.publish': '리모트에 게시하고 upstream 설정',
+  'createBranch.remote': '리모트',
   'createBranch.create': '생성',
   'createBranch.createAndCheckout': '생성 및 Checkout',
   'createBranch.branchExists': '\'{name}\' 이름의 브랜치가 이미 존재합니다.',
