@@ -76,8 +76,7 @@ export class GitPush {
    * rebase/merge/…" follow-up actions. Mirrors the PushModal convention: when
    * the branch has an upstream we push with no remote/refspec (git resolves it
    * from the upstream); when it doesn't, we set upstream (-u) on the default
-   * remote (origin if present, else the first remote). With no remotes
-   * configured the push is skipped.
+   * remote (see defaultPushRemote). Without one the push is skipped.
    *
    * `git branch -m old new` keeps the upstream config pointing at the old
    * branch (`branch.new.merge = refs/heads/old`), so a bare `git push` fails
