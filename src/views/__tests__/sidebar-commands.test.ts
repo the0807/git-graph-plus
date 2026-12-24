@@ -69,6 +69,8 @@ const git = {
   worktreePrune: vi.fn(async () => {}),
 };
 const refreshSidebar = vi.fn();
+let repoPath = '/repo';
+let activeGit = git;
 const extensionUri = { fsPath: '/ext' };
 
 function run(id: string, ...args: unknown[]): Promise<unknown> {
@@ -78,10 +80,12 @@ function run(id: string, ...args: unknown[]): Promise<unknown> {
 beforeEach(() => {
   vi.clearAllMocks();
   H.commands.clear();
+  repoPath = '/repo';
+  activeGit = git;
   registerSidebarCommands({
     extensionUri: extensionUri as never,
-    gitService: () => git as never,
-    repoPath: () => '/repo',
+    gitService: () => activeGit as never,
+    repoPath: () => repoPath,
     refreshSidebar,
   });
 });
@@ -126,6 +130,29 @@ describe('sidebar commands', () => {
     H.showWarningMessage.mockResolvedValueOnce('Remove');
     await run('gitGraphPlus.removeRemote', { remote: { name: 'origin' } });
     expect(git.removeRemote).toHaveBeenCalledWith('origin');
+  });
+
+  it('stays with the repository it started on when the sidebar moves to another', async () => {
+    const other = { ...git, removeRemote: vi.fn(async () => {}), getConflictFiles: vi.fn(async () => ['x']) };
+    const moveAway = () => { repoPath = '/other'; activeGit = other; };
+    H.showWarningMessage.mockImplementationOnce(async () => { moveAway(); return 'Remove'; });
+    await run('gitGraphPlus.removeRemote', { remote: { name: 'origin' } });
+    expect(git.removeRemote).toHaveBeenCalledWith('origin');
+    expect(other.removeRemote).not.toHaveBeenCalled();
+    expect(H.refreshShowing).toHaveBeenCalledWith('/repo');
+
+    repoPath = '/repo';
+    activeGit = git;
+    H.resolveDefaultWorktreePath.mockImplementationOnce(async () => { moveAway(); return '/repo-wt'; });
+    await run('gitGraphPlus.addWorktree');
+    expect(H.showModalWithPanel).toHaveBeenLastCalledWith(extensionUri, '/repo', { modal: 'addWorktree', defaultPath: '/repo-wt' });
+
+    repoPath = '/repo';
+    activeGit = git;
+    git.stashApply.mockImplementationOnce(async () => { moveAway(); throw new Error('conflict'); });
+    git.getConflictFiles.mockResolvedValueOnce(['a.ts']);
+    await run('gitGraphPlus.stashApply', { stash: { hash: 'h' } });
+    expect(H.showConflictsWithPanel).toHaveBeenCalledWith(extensionUri, '/repo');
   });
 
   it('reveals a sidebar ref by its full hash when it can be resolved', async () => {

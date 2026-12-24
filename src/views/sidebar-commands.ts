@@ -55,25 +55,30 @@ export interface SidebarCommandDeps {
 export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Disposable[] {
   const git = deps.gitService;
 
+  /** The repository a command was started on. The sidebar can move to another
+   *  while the command waits (for git, for an answer of the user), so what
+   *  comes after a wait goes to this one. */
+  const startedOn = () => ({ git: deps.gitService(), repoPath: deps.repoPath() });
+
   /** A modal in the graph of the repo the sidebar shows. */
-  const showModal = (payload: ShowModalPayload) => MainPanel.showModalWithPanel(deps.extensionUri, deps.repoPath(), payload);
+  const showModal = (payload: ShowModalPayload, repoPath = deps.repoPath()) => MainPanel.showModalWithPanel(deps.extensionUri, repoPath, payload);
 
   /** Run a git operation started from the sidebar: refresh the sidebar and
    *  the graph after it, show `success` if given, and report a failure. A
    *  failure that left conflicts (a stash apply) opens the conflict UI. */
-  function runSidebarOp(op: () => Promise<unknown>, success?: string): Promise<void> {
-    return op().then(() => {
+  function runSidebarOp(op: (git: GitService) => Promise<unknown>, success?: string, { git, repoPath } = startedOn()): Promise<void> {
+    return op(git).then(() => {
       deps.refreshSidebar();
-      runInBackground(MainPanel.refreshShowing(deps.repoPath()), 'graph refresh');
+      runInBackground(MainPanel.refreshShowing(repoPath), 'graph refresh');
       if (success) void vscode.window.showInformationMessage(success);
     }, async (err: unknown) => {
       showOpError(err);
       // A failed check only leaves the error above as the whole report.
-      const conflicts = await git().getConflictFiles().catch(() => []);
+      const conflicts = await git.getConflictFiles().catch(() => []);
       if (conflicts.length === 0) return;
       // It changed the working tree on the way to the conflict.
-      runInBackground(MainPanel.refreshShowing(deps.repoPath()), 'graph refresh');
-      MainPanel.showConflictsWithPanel(deps.extensionUri, deps.repoPath());
+      runInBackground(MainPanel.refreshShowing(repoPath), 'graph refresh');
+      MainPanel.showConflictsWithPanel(deps.extensionUri, repoPath);
     });
   }
 
@@ -97,7 +102,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: BranchArg) => {
       const ref = item?.branch?.name;
       if (ref) {
-        return runSidebarOp(() => git().checkout(ref));
+        return runSidebarOp(git => git.checkout(ref));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutTag', (item: TagArg) => {
@@ -105,7 +110,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       // branch from winning the lookup.
       const name = item?.tag?.name;
       if (name) {
-        return runSidebarOp(() => git().checkout(tagRef(name)));
+        return runSidebarOp(git => git.checkout(tagRef(name)));
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {
@@ -136,7 +141,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       // back to stash@{0} and apply a stash the user never picked.
       const hash = stashItem?.stash?.hash;
       if (!hash) return;
-      return runSidebarOp(() => git().stashApply(hash));
+      return runSidebarOp(git => git.stashApply(hash));
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashPop', (stashItem: StashArg) => {
       const stash = stashItem?.stash;
@@ -221,8 +226,9 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.addWorktree', async (branchItem: BranchArg) => {
       // From a branch's menu the new worktree starts on that branch.
       const startPoint = branchItem?.branch?.name;
-      const defaultPath = await resolveDefaultWorktreePath(git(), deps.repoPath());
-      showModal({ modal: 'addWorktree', defaultPath, ...(startPoint ? { startPoint } : {}) });
+      const { git, repoPath } = startedOn();
+      const defaultPath = await resolveDefaultWorktreePath(git, repoPath);
+      showModal({ modal: 'addWorktree', defaultPath, ...(startPoint ? { startPoint } : {}) }, repoPath);
     }),
     vscode.commands.registerCommand('gitGraphPlus.manageRemotes', () => {
       showModal({ modal: 'manageRemotes' });
@@ -239,6 +245,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem: RemoteArg) => {
       const name = remoteItem?.remote?.name;
       if (!name) return;
+      const repo = startedOn();
       const removeLabel = t('removeRemoteButton');
       const choice = await vscode.window.showWarningMessage(
         t('confirmRemoveRemote', name),
@@ -246,10 +253,10 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         removeLabel,
       );
       if (choice !== removeLabel) return;
-      await runSidebarOp(() => git().removeRemote(name), t('remoteRemoved', name));
+      await runSidebarOp(git => git.removeRemote(name), t('remoteRemoved', name), repo);
     }),
     vscode.commands.registerCommand('gitGraphPlus.pruneWorktrees', () => {
-      return runSidebarOp(() => git().worktreePrune(), t('worktreesPruned'));
+      return runSidebarOp(git => git.worktreePrune(), t('worktreesPruned'));
     }),
     // Sidebar branch/remote branch/tag click: show its commit in the graph.
     // Tree data carries abbreviated hashes; resolve the full one so a commit
