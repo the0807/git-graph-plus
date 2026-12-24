@@ -25,7 +25,7 @@ export interface FileInfo {
  * through this, so a repository need not be on this machine.
  */
 export interface RepoHost {
-  /** 'local', or 'ssh:<id>': what tells one path on two machines apart. */
+  /** 'local', 'ssh:<id>' or 'wsl:<distribution>': what tells one path on two machines apart. */
   readonly id: string;
   /** Whether its paths are the same in any case. */
   readonly ignoresCase: boolean;

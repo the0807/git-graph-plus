@@ -372,7 +372,6 @@
   }
 </script>
 
-<!-- Two lines can differ only in this, and would look the same without it. -->
 <!-- Stands in for the other side's lines. Its gutter is an empty one, which
      covers the hatching scrolled under it as a line's gutter covers code. -->
 {#snippet fillerRows(rows: number)}
@@ -382,6 +381,7 @@
   </div>
 {/snippet}
 
+<!-- Two lines can differ only in this, and would look the same without it. -->
 {#snippet noNewlineMark()}<span class="no-newline">{t('details.noNewline')}</span>{/snippet}
 
 <div class="diff-wrapper" class:stacked style:tab-size={uiStore.tabSize}>

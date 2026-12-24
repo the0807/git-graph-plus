@@ -21,8 +21,8 @@ export interface OperationState {
 
 /**
  * Where a bisect stands, read from the repository: waiting for both a good
- * and a bad commit, testing `current` with `remaining` revisions (roughly
- * `steps` steps) left after it, or finished with its first bad commit.
+ * and a bad commit, testing `current` with roughly `steps` steps left
+ * after it, or finished with its first bad commit.
  */
 export type BisectState =
   | { phase: 'waiting' }

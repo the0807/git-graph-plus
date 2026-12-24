@@ -491,8 +491,6 @@
     if ((row + 1) * ROW_HEIGHT > container.scrollTop + rowsHeight) scrollHashIntoView(uiStore.selectedCommitHash!, 'edge');
   }
 
-  // Row click / double-click behaviour, shared by the commit rows and the pinned
-  // meta overlay so clicking the author/date area behaves the same as the row.
   /** While a bisect waits for its good commit, start it with this row; true
    *  when the pick is what the click or key was for. The uncommitted row is
    *  no commit, so the pick stays open. */

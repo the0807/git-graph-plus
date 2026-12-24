@@ -81,7 +81,6 @@ export class GitObjects {
   async getImageBase64(ref: string, filePath: string): Promise<string> {
     this.git.assertSafeRef(ref, 'show');
     this.git.assertSafePath(filePath, 'show');
-    // Silent: loading a picture for the diff view is not a command the user ran.
     return this.git.exec(['show', `${ref}:${filePath}`], {
       decode: 'base64',
       maxBufferBytes: MAX_IMAGE_BYTES,

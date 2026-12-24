@@ -33,11 +33,12 @@
 
   const remoteOptions = $derived(remoteNames.map(r => ({ value: r, label: r, color: '' })));
 
-  // Worded like the Push modal's target. The name a new remote branch gets: the current upstream's (gone from the
+  // The name a new remote branch gets: the current upstream's (gone from the
   // remote), else the branch's own. A different name is a push, not this modal.
   // svelte-ignore state_referenced_locally
   const newBranchName = parsed.branch || branchName;
   const newBranchOffered = $derived(!!newBranchName && !remoteBranchesForRemote.includes(newBranchName));
+  // The new one is worded like the Push modal's target.
   const branchOptions = $derived([
     ...(newBranchOffered
       ? [{ value: newBranchName, label: t('push.new', { target: `${selectedRemote}/${newBranchName}` }), color: '' }]
