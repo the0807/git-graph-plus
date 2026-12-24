@@ -112,6 +112,12 @@ function detectForge(host: string, forgeHosts: Map<string, SelfHostedForge>): Fo
   return null;
 }
 
+/** The host of a GitHub remote, or null for any other. `forgeHostsRaw` is `gitGraphPlus.repoLinkHosts`. */
+export function gitHubHost(remoteUrl: string, forgeHostsRaw?: unknown): string | null {
+  const host = parseRemoteHost(remoteUrl)?.host;
+  return host && detectForge(host, compileForgeHosts(forgeHostsRaw)) === 'github' ? host.toLowerCase() : null;
+}
+
 /** The page of an Azure DevOps project, which holds the work items. A
  *  repository named like its project has a URL without the project. */
 function azureProjectUrl({ host, owner, repo, webOrigin }: RemoteInfo): string {

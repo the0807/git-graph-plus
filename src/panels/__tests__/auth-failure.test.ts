@@ -6,8 +6,9 @@ const W = vi.hoisted(() => ({
   showErrorMessage: vi.fn(async (): Promise<string | undefined> => undefined),
   showInformationMessage: vi.fn(),
   writeText: vi.fn(async (_text: string) => {}),
+  settings: {} as Record<string, unknown>,
 }));
-vi.mock('vscode', () => ({ l10n: { t: (key: string) => key }, window: W, commands: {}, env: { clipboard: { writeText: W.writeText } } }));
+vi.mock('vscode', () => ({ l10n: { t: (key: string) => key }, window: W, commands: {}, workspace: { getConfiguration: () => ({ get: (key: string, fallback?: unknown) => W.settings[key] ?? fallback }) }, env: { clipboard: { writeText: W.writeText } } }));
 vi.mock('../../utils/l10n', () => ({ t: (key: string) => key }));
 
 import { authFailureText, remoteOfFailedOp, showAuthFailure } from '../auth-failure';
@@ -56,6 +57,14 @@ describe('authFailureText', () => {
     expect(authFailureText('https://github.com/a/b.git')).toEqual({ message: 'authFailedHttps', hint: 'authHintHttps', command: 'gh auth login' });
     expect(authFailureText('')).toEqual({ message: 'authRequired', hint: '' });
   });
+
+  it("names GitHub's own command only for a GitHub host", () => {
+    for (const url of ['https://gitlab.com/a/b.git', 'https://bitbucket.org/a/b.git', 'https://git.corp.com/a/b.git', 'https://git.corp.com/b.git']) {
+      expect(authFailureText(url), url).toEqual({ message: 'authFailedHttps', hint: 'authHintHttpsToken' });
+    }
+    expect(authFailureText('https://git.corp.com/a/b.git', { 'git.corp.com': 'github' }))
+      .toEqual({ message: 'authFailedHttps', hint: 'authHintHttps', command: 'gh auth login --hostname git.corp.com' });
+  });
 });
 
 describe('showAuthFailure', () => {
@@ -85,6 +94,20 @@ describe('showAuthFailure', () => {
       await showAuthFailure({ ...git([], ['origin']), getRemoteUrl: vi.fn(async () => '') }, '/repo', vi.fn(), new GitError('denied', 128, ['fetch']), fetchMsg('origin'));
       expect(W.showErrorMessage).toHaveBeenCalledWith('authRequired', 'showError');
     } finally {
+      setHostActions(vscodeHostActions);
+    }
+  });
+
+  it('reads which hosts run GitHub from the settings', async () => {
+    W.settings = { repoLinkHosts: { 'git.corp.com': 'github' } };
+    setHostActions({ ...vscodeHostActions, runInTerminal: null });
+    try {
+      W.showErrorMessage.mockResolvedValueOnce('copyCommand');
+      const g = { ...git([], ['origin']), getRemoteUrl: vi.fn(async () => 'https://git.corp.com/a/b.git') };
+      await showAuthFailure(g, '/repo', vi.fn(), new GitError('denied', 128, ['fetch']), fetchMsg('origin'));
+      expect(W.writeText).toHaveBeenLastCalledWith('gh auth login --hostname git.corp.com');
+    } finally {
+      W.settings = {};
       setHostActions(vscodeHostActions);
     }
   });

@@ -87,6 +87,7 @@
   "authFailedHttps": "HTTPS 身份验证失败。您的凭据可能已过期。",
   "authHintSsh": "{0}  （或你的密钥路径）",
   "authHintHttps": "{0}  （或重新配置凭据助手）",
+  "authHintHttpsToken": "请重新登录，或更新凭据助手中保存的密码或访问令牌",
   "authRequired": "需要身份验证。请配置您的 Git 凭据。",
   "openTerminal": "打开终端",
   "showError": "显示错误",

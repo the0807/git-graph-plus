@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
 import type { GitError, GitService } from '../git/git-service';
 import { transportFromRemoteUrl } from '../git/git-error-formatter';
+import { gitHubHost } from '../git/commit-link-rules';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import type { WebviewMessage, ExtensionMessage } from '../utils/message-bus';
+import { readCommitLinkSettings } from '../utils/config';
 import { t } from '../utils/l10n';
 import { hostActions } from '../host/host-actions';
 import { copyCommand } from '../host/offer-command';
@@ -28,15 +30,19 @@ export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remot
   return 'origin';
 }
 
-/** The message, and the fix with the command it names, to show for an auth failure over `remoteUrl`'s transport. */
-export function authFailureText(remoteUrl: string): { message: string; hint: string; command?: string } {
+/** The message, and the fix with the command it names, to show for an auth failure over `remoteUrl`'s transport.
+ *  `forgeHosts` is `gitGraphPlus.repoLinkHosts`: which self-hosted hosts run GitHub. */
+export function authFailureText(remoteUrl: string, forgeHosts?: unknown): { message: string; hint: string; command?: string } {
   switch (transportFromRemoteUrl(remoteUrl)) {
     case 'ssh': {
       const command = 'ssh-add ~/.ssh/id_ed25519';
       return { message: t('authFailedSsh'), hint: t('authHintSsh', command), command };
     }
     case 'https': {
-      const command = 'gh auth login';
+      // `gh` signs in to GitHub only; other hosts have no command in common.
+      const host = gitHubHost(remoteUrl, forgeHosts);
+      if (!host) return { message: t('authFailedHttps'), hint: t('authHintHttpsToken') };
+      const command = host === 'github.com' ? 'gh auth login' : `gh auth login --hostname ${host}`;
       return { message: t('authFailedHttps'), hint: t('authHintHttps', command), command };
     }
     default: return { message: t('authRequired'), hint: '' };
@@ -59,7 +65,7 @@ export async function showAuthFailure(
     remoteUrl = await git.getRemoteUrl(await remoteOfFailedOp(git, message));
   } catch { /* no such remote: the generic hint below still applies */ }
 
-  const { message: msg, hint, command } = authFailureText(remoteUrl);
+  const { message: msg, hint, command } = authFailureText(remoteUrl, readCommitLinkSettings().forgeHosts);
   const { runInTerminal } = hostActions();
   const fix = runInTerminal ? t('openTerminal') : command && t('copyCommand');
   post({ type: 'error', payload: { message: msg } });

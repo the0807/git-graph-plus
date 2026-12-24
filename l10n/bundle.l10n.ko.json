@@ -87,6 +87,7 @@
   "authFailedHttps": "HTTPS 인증에 실패했습니다. 자격 증명이 만료되었을 수 있습니다.",
   "authHintSsh": "{0}  (또는 사용 중인 키 경로)",
   "authHintHttps": "{0}  (또는 credential helper 재설정)",
+  "authHintHttpsToken": "다시 로그인하거나 credential helper에 저장된 비밀번호 또는 액세스 토큰을 갱신하세요",
   "authRequired": "인증이 필요합니다. Git 자격 증명을 설정하세요.",
   "openTerminal": "터미널 열기",
   "showError": "오류 보기",
