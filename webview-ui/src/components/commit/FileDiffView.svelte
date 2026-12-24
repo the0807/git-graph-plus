@@ -194,7 +194,11 @@
   }
 
   // Syntax highlighting
-  let highlightedLines = $state<Map<string, string>>(new Map());
+  // With the diff the lines are of: the component is kept when another file is
+  // opened, whose lines have the same numbers.
+  let highlighted = $state.raw<{ diff: DiffData; lines: Map<string, string> } | null>(null);
+  const NOT_HIGHLIGHTED: ReadonlyMap<string, string> = new Map();
+  const highlightedLines = $derived(highlighted && highlighted.diff === diff ? highlighted.lines : NOT_HIGHLIGHTED);
   let sbsLeftEl = $state<HTMLElement | undefined>();
   let sbsRightEl = $state<HTMLElement | undefined>();
   let isSyncing = false;
@@ -304,7 +308,7 @@
   $effect(() => {
     if (!diff || diff.isBinary) return;
     if (totalDiffLines > MAX_HIGHLIGHT_LINES) {
-      highlightedLines = new Map();
+      highlighted = null;
       return;
     }
     const target = diff;
@@ -325,7 +329,7 @@
       .then(h => stale() ? null : highlightDiff(h, target, {
         hunks: visibleHunks, mode, userTheme, fallbackTheme, languages, requestGrammar, stale,
       }))
-      .then(map => { if (map && !stale()) highlightedLines = map; })
+      .then(map => { if (map && !stale()) highlighted = { diff: target, lines: map }; })
       // Highlighting is cosmetic: on failure the diff stays as plain text.
       .catch(() => {});
     return () => { cancelled = true; };

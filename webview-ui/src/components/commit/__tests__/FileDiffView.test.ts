@@ -722,3 +722,16 @@ describe('FileDiffView tab width', () => {
     expect(container.querySelector<HTMLElement>('.diff-wrapper')!.style.getPropertyValue('tab-size')).toBe('2');
   });
 });
+
+describe('FileDiffView syntax highlighting', () => {
+  it("never shows the previous file's lines under the next one", async () => {
+    const oneLine = (file: string, content: string): DiffData => ({
+      file, isBinary: false, isImage: false,
+      hunks: [{ header: '@@ -0,0 +1 @@', oldStart: 0, oldLines: 0, newStart: 1, newLines: 1, lines: [{ type: 'add', content, newLineNumber: 1 }] }],
+    });
+    const { container, rerender } = render(FileDiffView, { diff: oneLine('a.ts', 'const first = 1;'), commitHash: 'x' });
+    await waitUntil(() => container.querySelector('.line-content span[style*="color"]'), { timeout: 10_000 });
+    await rerender({ diff: oneLine('b.ts', 'const second = 2;') });
+    expect(container.querySelector('.line-content')?.textContent).toBe('const second = 2;');
+  }, 15_000);
+});
