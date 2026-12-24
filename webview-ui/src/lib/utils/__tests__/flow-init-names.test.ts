@@ -10,7 +10,10 @@ const setBranches = (...names: string[]) => {
   }));
 };
 
-beforeEach(() => setBranches('main'));
+beforeEach(() => {
+  setBranches('main');
+  branchStore.remotes = [];
+});
 
 describe('flowInitNamesError', () => {
   it('accepts the defaults, existing branch names included', () => {
@@ -40,6 +43,17 @@ describe('flowInitStartPoint', () => {
     expect((['production', 'staging', 'main'] as const).map(role => flowInitStartPoint(gitlab, role))).toEqual(['main', 'origin/pre', null]);
     setBranches('main', 'live', 'pre');
     expect((['production', 'staging', 'main'] as const).map(role => flowInitStartPoint(gitlab, role))).toEqual([null, null, null]);
+  });
+});
+
+describe('flowInitStartPoint without an origin', () => {
+  it('looks on the first remote', () => {
+    branchStore.remotes = [{ name: 'company', fetchUrl: '', pushUrl: '' }];
+    branchStore.branches = [
+      { name: 'main', current: true, ahead: 0, behind: 0, hash: 'a' },
+      { name: 'company/develop', remote: 'company', current: false, ahead: 0, behind: 0, hash: 'a' },
+    ];
+    expect(flowInitStartPoint(defaults, 'develop')).toBe('company/develop');
   });
 });
 

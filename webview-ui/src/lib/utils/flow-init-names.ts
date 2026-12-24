@@ -1,4 +1,5 @@
 import { FLOW_WORKFLOWS } from '../../../../src/git/flow-workflows';
+import { mainRemote } from '../../../../src/git/upstream-ref';
 import { t } from '../i18n/index.svelte';
 import { branchStore } from '../stores/branches.svelte';
 import type { FlowBranchRole, FlowInitOptions, FlowWorkflow } from '../types';
@@ -20,7 +21,7 @@ export function flowInitStartPoint({ workflow, branches }: FlowInitOptions, role
   const name = branches[role];
   const source = branches[FLOW_WORKFLOWS[workflow].source];
   if (!name || !source || name === source || isLocal(name)) return null;
-  const remote = `origin/${name}`;
+  const remote = `${mainRemote(branchStore.remotes.map(r => r.name)) ?? 'origin'}/${name}`;
   return branchStore.remoteBranches.some(b => b.name === remote) ? remote : source;
 }
 

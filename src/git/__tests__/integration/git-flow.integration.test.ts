@@ -149,6 +149,30 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
   });
 
+  it('flowInit takes the remote that stands in for a missing origin, and tells git-flow', async () => {
+    const hash = runGit(repo.path, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'remote work']).trim();
+    runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
+    runGit(repo.path, ['update-ref', 'refs/remotes/company/develop', hash]);
+    await svc.flowInit(CLASSIC);
+    expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
+    expect(runGit(repo.path, ['config', 'gitflow.origin']).trim()).toBe('company');
+  });
+
+  it("flowInit keeps the remote git-flow is already set to use", async () => {
+    runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
+    runGit(repo.path, ['remote', 'add', 'fork', '/nowhere']);
+    runGit(repo.path, ['config', 'gitflow.origin', 'fork']);
+    await svc.flowInit(CLASSIC);
+    expect(runGit(repo.path, ['config', 'gitflow.origin']).trim()).toBe('fork');
+  });
+
+  it("flowInit leaves git-flow's default remote alone when there is an origin", async () => {
+    runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
+    runGit(repo.path, ['remote', 'add', 'origin', '/nowhere']);
+    await svc.flowInit(CLASSIC);
+    expect(runGit(repo.path, ['config', '--get-regexp', '^gitflow\\.'])).not.toMatch(/^gitflow\.origin/m);
+  });
+
   it('starts and finishes a bugfix and a type the repository defines itself', async () => {
     await svc.flowInit(CLASSIC);
     runGit(repo.path, ['flow', 'config', 'add', 'topic', 'My.Task', 'develop', '--prefix=task/', '--tag=true']);

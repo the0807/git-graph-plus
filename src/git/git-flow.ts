@@ -1,7 +1,8 @@
 import { GitError } from './git-error';
 import type { BranchInfo, FlowBranches, FlowBase, FlowCli, FlowConfig, FlowInitOptions, FlowStatus, FlowTopic } from './types';
 import { logWarning } from '../utils/log';
-import { headRef } from './ref-names';
+import { headRef, remoteBranchRef } from './ref-names';
+import { mainRemote } from './upstream-ref';
 import { FLOW_WORKFLOWS, isFlowWorkflow } from './flow-workflows';
 
 /** The git access GitFlow needs, provided by GitService. */
@@ -9,6 +10,7 @@ export interface FlowGitHost {
   exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   branches(): Promise<BranchInfo[]>;
+  getRemoteNames(): Promise<string[]>;
 }
 
 /**
@@ -86,15 +88,19 @@ export class GitFlow {
 
     // Created here: git-flow would start a missing branch from its parent even
     // when the remote has one.
+    const remote = mainRemote(await this.git.getRemoteNames()) ?? 'origin';
     for (const name of names) {
       if (await this.localBranchExists(name)) continue;
-      const remote = `origin/${name}`;
-      await this.git.exec(['branch', name, await this.refExists(`refs/remotes/${remote}`) ? remote : source]);
+      await this.git.exec(['branch', name, await this.refExists(remoteBranchRef(remote, name)) ? `${remote}/${name}` : source]);
     }
 
     // A re-init would keep what an earlier workflow had and this one doesn't.
     await this.removeBranchSections(branchSections(before));
     await this.git.exec(['flow', 'init', '-f', `--preset=${options.workflow}`, '--no-create-branches']);
+    // git-flow fetches from and pushes to `origin` unless told another name.
+    if (remote !== 'origin' && !before.has('gitflow.origin') && !before.has('gitflow.remote')) {
+      await this.setConfig('gitflow.origin', remote);
+    }
     await this.renameBases(new Map(branches.filter(b => b.name !== b.preset).map(b => [b.preset, b.name])));
     for (const type of workflow.types) {
       await this.setConfig(`gitflow.branch.${type}.prefix`, options.prefixes[type] ?? '');
