@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
+import { menus } from './orca/sidebar/menus-plugin.mjs';
 
 export default defineConfig({
   test: {
@@ -85,7 +86,7 @@ export default defineConfig({
       {
         // Orca's sidebar panel: Svelte like the webview, whose components it uses.
         extends: true,
-        plugins: [svelte({ hot: false })],
+        plugins: [svelte({ hot: false }), menus],
         resolve: {
           conditions: ['browser'],
           // The webview's components find another copy in webview-ui/node_modules.
