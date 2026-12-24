@@ -1,15 +1,13 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
-  import { branchDropMenu, commitContextMenu, openInteractiveRebase } from '../../lib/commit-context-menu';
-  import { compareRequest } from '../../lib/compare-selection';
+  import { branchDropMenu, commitContextMenu } from '../../lib/commit-context-menu';
   import { GraphClicks } from '../../lib/graph-clicks';
   import { mergeFoldState, type Fold } from '../../lib/graph-fold';
   import { buildUncommittedMenu } from '../../lib/graph-menus';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
   import { graphColumns, ROW_HEIGHT, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
-  import { rebaseAfterCheckoutStep } from '../../lib/rebase-after-checkout';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -25,11 +23,12 @@
   import { GraphFocus } from '../../lib/utils/graph-focus.svelte';
   import { GraphDrawing } from '../../lib/utils/graph-drawing.svelte';
   import { GraphKeyboard } from '../../lib/utils/graph-keyboard.svelte';
+  import { followGraphJumps } from '../../lib/utils/graph-jumps.svelte';
+  import { loadSelectedComparison } from '../../lib/utils/compare-loader.svelte';
+  import { resumeRebaseAfterCheckout } from '../../lib/rebase-resume';
   import { GraphScroll } from '../../lib/utils/graph-scroll.svelte';
-  import { onHostMessage } from '../../lib/utils/host-request';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { afterTick } from '../../lib/utils/surface';
-  import { getVsCodeApi, type ExtensionMessage } from '../../lib/vscode-api';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
   import BisectIndicator from './BisectIndicator.svelte';
@@ -53,8 +52,6 @@
   }
 
   let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], onLoadMore, headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
-
-  const vscode = getVsCodeApi();
 
   let contextMenu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   // The right-clicked commit, outlined while its menu or a modal opened from
@@ -103,6 +100,14 @@
     bisectFound: () => !!bisectCulpritHash,
     menuOpen: () => contextMenu !== null,
   });
+  followGraphJumps({
+    scroll, keyboard,
+    position: hash => displayPositions.get(hash),
+    searchHash: () => searchNavigateHash,
+    reveal: () => revealRequest,
+    headJumpNonce: () => headJumpNonce,
+    onHeadOffscreenChange: offscreen => onHeadOffscreenChange(offscreen),
+  });
   const clicks = new GraphClicks({ bisect, select: selectCommit });
   // Drop one branch label on another to rebase/merge (see BranchDrag).
   const branchDrag = new BranchDrag({
@@ -124,61 +129,6 @@
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.
   let metaWidth = $derived(120 + 75 + dateColWidth);
-
-  // Scroll to search result when navigating
-  $effect(() => {
-    if (searchNavigateHash && scroll.container) {
-      keyboard.endJumps();
-      scroll.scrollIntoView(searchNavigateHash, 'center');
-    }
-  });
-
-  // Scroll to a revealed commit (Show in Graph / sidebar stash). Keyed on the
-  // nonce so repeating the same reveal re-scrolls; displayPositions is read so a
-  // reveal that lands with a new (pinned) commit set scrolls once rows exist.
-  let lastRevealNonce = 0;
-  $effect(() => {
-    const req = revealRequest;
-    // Re-run on resize so a reveal that arrived while hidden still lands.
-    void scroll.height;
-    if (!req || !scroll.container || req.nonce === lastRevealNonce) return;
-    if (!displayPositions.has(req.hash) || !scroll.center(req.hash)) return;
-    lastRevealNonce = req.nonce;
-    keyboard.endJumps();
-  });
-
-  // HEAD's row index, recomputed only when the commit set or HEAD changes - not
-  // on every scroll - so the offscreen check below stays O(1) per scroll frame
-  // instead of re-scanning displayCommits each time it updates.
-  const headRowIndex = $derived.by(() => {
-    const headHash = commitStore.headHash;
-    return headHash ? displayPositions.get(headHash) ?? -1 : -1;
-  });
-
-  // Tell the toolbar's "jump to HEAD" button whether HEAD is currently off-screen,
-  // so it emphasizes itself only when scrolling is actually needed. Recomputed on
-  // scroll (scroll.top), resize (scroll.height) and data changes (headRowIndex).
-  // Guarded so we only notify the parent when the boolean actually flips.
-  let lastHeadOffscreen: boolean | null = null;
-  $effect(() => {
-    const offscreen = scroll.isOffscreen(headRowIndex);
-    if (offscreen !== lastHeadOffscreen) {
-      lastHeadOffscreen = offscreen;
-      onHeadOffscreenChange(offscreen);
-    }
-  });
-
-  // Scroll HEAD into view (centered) when the toolbar button is clicked. The nonce
-  // (not the hash) drives this so repeated clicks re-scroll even when HEAD hasn't
-  // changed. The initial value (0) is skipped so opening the graph never jumps.
-  let lastHeadJumpNonce = 0;
-  $effect(() => {
-    if (headJumpNonce !== lastHeadJumpNonce) {
-      lastHeadJumpNonce = headJumpNonce;
-      const headHash = commitStore.headHash;
-      if (headHash) scroll.scrollIntoView(headHash, 'center');
-    }
-  });
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
@@ -325,25 +275,8 @@
     contextMenu = { x: e.clientX, y: e.clientY, items };
   }
 
-  // After the target branch is checked out (with any stash), HEAD is the branch
-  // tip; open the editor with the held base so getRebaseCommits(base)→base..HEAD
-  // resolves correctly.
   onMount(() => {
-    function handleCheckoutForRebase(msg: ExtensionMessage) {
-      const resumeBase = modalStore.rebaseAfterCheckout;
-      if (!resumeBase) { return; }
-      const step = rebaseAfterCheckoutStep(msg);
-      if (step === 'open') {
-        modalStore.rebaseAfterCheckout = null;
-        openInteractiveRebase(resumeBase);
-        contextMenuHash = null;
-      } else if (step === 'cancel') {
-        modalStore.rebaseAfterCheckout = null;
-        uiStore.exitMultiSelect();
-        contextMenuHash = null;
-      }
-    }
-    const stopListening = onHostMessage(handleCheckoutForRebase);
+    const stopListening = resumeRebaseAfterCheckout(() => { contextMenuHash = null; });
     return () => {
       stopListening();
       scroll.dispose();
@@ -365,22 +298,7 @@
     return () => ro.disconnect();
   });
 
-  // Orchestration: when armed selection changes, request the right compare data.
-  let lastCompareKey = '';
-  $effect(() => {
-    // Only fetch the comparison while the bottom panel is open — the panel hosts
-    // CommitDetails, which is the listener for the compare/section responses.
-    // Opening it via "View Changes" re-runs this effect and (re)loads the data.
-    if (!uiStore.multiSelectArmed || !uiStore.showBottomPanel) { lastCompareKey = ''; return; }
-    const req = compareRequest(uiStore.selectedCommitHashes, displayCommits);
-    if (!req) { lastCompareKey = ''; return; }
-    if (req.key === lastCompareKey) return;
-    lastCompareKey = req.key;
-    uiStore.comparing = true;
-    uiStore.selectedCommitHash = null;
-    uiStore.compareRef1 = req.ref1; uiStore.compareRef2 = req.ref2;
-    vscode.postMessage(req.message);
-  });
+  loadSelectedComparison();
 </script>
 
 <svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />

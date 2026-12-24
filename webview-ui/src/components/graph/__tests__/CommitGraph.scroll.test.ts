@@ -1,0 +1,248 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, fireEvent } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import ModalHost from '../../modals/ModalHost.svelte';
+import { commitStore } from '../../../lib/stores/commits.svelte';
+import { uiStore } from '../../../lib/stores/ui.svelte';
+import type { CommitGraphData } from '../../../lib/types';
+import { renderCommitGraph, makeCommit, makeGraphData } from './CommitGraph.helpers';
+
+beforeEach(() => {
+  // The shared setup resets the stores; only what differs from their defaults
+  // is set here (a scroll test turns auto-load back on).
+  uiStore.autoLoadHistory = false;
+  // The modals the graph opens render in ModalHost, as in the app.
+  render(ModalHost, { flowConfig: null });
+});
+
+describe('CommitGraph auto-load history (issue #61)', () => {
+  function graphDataWithMore(): CommitGraphData {
+    const data = makeGraphData([
+      makeCommit('h1', 'first'),
+      makeCommit('h2', 'second', ['h1']),
+    ]);
+    data.hasMore = true;
+    data.currentLimit = 100;
+    return data;
+  }
+
+  // happy-dom reports 0 for layout metrics, so pin a realistic
+  // scrolled-to-the-bottom state before dispatching the scroll event.
+  function scrollToBottom(container: HTMLElement): HTMLElement {
+    const graph = container.querySelector<HTMLElement>('.commit-graph');
+    expect(graph).toBeTruthy();
+    Object.defineProperty(graph, 'clientHeight', { value: 300, configurable: true });
+    Object.defineProperty(graph, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(graph, 'scrollTop', { value: 2800, configurable: true });
+    return graph!;
+  }
+
+  // The scroll handler checks for the bottom in its animation frame.
+  const nextFrame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
+
+  // App sends the getLog, with the filters, for the limit asked here.
+  let onLoadMore = vi.fn<(limit: number) => void>();
+  beforeEach(() => { onLoadMore = vi.fn<(limit: number) => void>(); });
+
+  it('asks for the next chunk on a scroll near the bottom when enabled', async () => {
+    commitStore.setData(graphDataWithMore());
+    uiStore.autoLoadHistory = true;
+    const { container } = renderCommitGraph({ onLoadMore });
+    await tick();
+
+    await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
+    await tick();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    // Same request as the "Load more" button: currentLimit + loadMoreCount.
+    expect(onLoadMore).toHaveBeenCalledWith(150);
+    expect(commitStore.loadingMore).toBe(true);
+  });
+
+  it('does nothing on scroll when the setting is disabled', async () => {
+    commitStore.setData(graphDataWithMore());
+    uiStore.autoLoadHistory = false;
+    const { container } = renderCommitGraph({ onLoadMore });
+    await tick();
+
+    await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
+    await tick();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(0);
+    expect(commitStore.loadingMore).toBe(false);
+  });
+
+  it('does not auto-load while a load-more request is already in flight', async () => {
+    commitStore.setData(graphDataWithMore());
+    uiStore.autoLoadHistory = true;
+    const { container } = renderCommitGraph({ onLoadMore });
+    await tick();
+    const graph = scrollToBottom(container);
+
+    await fireEvent.scroll(graph);
+    await nextFrame();
+    await tick();
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    await fireEvent.scroll(graph);
+    await nextFrame();
+    await tick();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not auto-load when there is no more history', async () => {
+    const data = graphDataWithMore();
+    data.hasMore = false;
+    commitStore.setData(data);
+    uiStore.autoLoadHistory = true;
+    const { container } = renderCommitGraph({ onLoadMore });
+    await tick();
+
+    await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
+    await tick();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(0);
+    expect(commitStore.loadingMore).toBe(false);
+  });
+
+  it('does not auto-load while a search is active', async () => {
+    commitStore.setData(graphDataWithMore());
+    uiStore.autoLoadHistory = true;
+    const { container } = renderCommitGraph({ onLoadMore, searchMatchedHashes: new Set(['h1']) });
+    await tick();
+
+    await fireEvent.scroll(scrollToBottom(container));
+    await nextFrame();
+    await tick();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(0);
+    expect(commitStore.loadingMore).toBe(false);
+  });
+});
+
+describe('CommitGraph revealRequest', () => {
+  it('scrolls the revealed commit into view without the search highlight', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = renderCommitGraph({ revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    Object.defineProperty(graph, 'clientHeight', { configurable: true, get: () => 400 });
+    expect(graph.scrollTop).toBe(0);
+
+    await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
+    await tick();
+
+    expect(graph.scrollTop).toBeGreaterThan(0);
+    expect(container.querySelector('.search-current')).toBeNull();
+  });
+
+  function setHeight(el: HTMLElement, h: number) {
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => h });
+  }
+
+  it('outlines the row a parent link jumped from while the parent is selected', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'child', ['h2']), makeCommit('h2', 'parent')]));
+    const { container } = renderCommitGraph();
+    await tick();
+    uiStore.noteJump('h1', 'h2');
+    uiStore.selectCommit('h2');
+    await tick();
+    const rows = container.querySelectorAll('.commit-row');
+    expect(rows[0].classList.contains('jump-origin')).toBe(true);
+    expect(rows[1].classList.contains('jump-origin')).toBe(false);
+    uiStore.selectCommit('h1');
+    await tick();
+    expect(container.querySelector('.jump-origin')).toBeNull();
+  });
+
+  it('waits until a hidden graph is laid out before scrolling', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = renderCommitGraph({ revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+
+    // Webview hidden behind another tab: no layout yet.
+    setHeight(graph, 0);
+    await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
+    await tick();
+    expect(graph.scrollTop).toBe(0);
+
+    // Panel becomes visible and gets its size.
+    setHeight(graph, 400);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+    expect(graph.scrollTop).toBe(50 * 30 - 400 / 2 + 30 / 2);
+  });
+
+  it('scrolls to a row hidden under the bottom edge by the sticky column header', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = renderCommitGraph({ revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    Object.defineProperty(container.querySelector('.graph-header')!, 'offsetHeight', { configurable: true, get: () => 33 });
+    setHeight(graph, 300);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+
+    // Row 9 spans 270-300 of the rows: within clientHeight (300), but the
+    // 33px header leaves only 267 for rows, so it is out of sight.
+    await rerender({ revealRequest: { hash: 'h9', nonce: 1 } });
+    await tick();
+    expect(graph.scrollTop).toBe(9 * 30 - (300 - 33) / 2 + 30 / 2);
+  });
+
+  it('scrolls up the selected row the details panel would cover, and only that', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container } = renderCommitGraph();
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    const resize = async (height: number) => {
+      setHeight(graph, height);
+      window.dispatchEvent(new Event('resize'));
+      await tick();
+    };
+    // Rows are 30px; the panel leaves 300 of 600px, so rows 0-9 stay in sight.
+    for (const [why, hash, height, scrollTop] of [
+      ['covered: just above the panel, with a margin', 'h15', 300, 16 * 30 - 300 + 3 * 30],
+      ['still visible', 'h5', 300, 0],
+      ['scrolled away before', 'h40', 300, 0],
+      ['a very short graph keeps the row itself in view', 'h15', 60, 16 * 30 - 60],
+      ['behind another tab', 'h15', 0, 0],
+    ] as const) {
+      graph.scrollTop = 0;
+      uiStore.selectCommit(hash);
+      await resize(600);
+      await resize(height);
+      expect(graph.scrollTop, why).toBe(scrollTop);
+    }
+    // Closing the panel leaves the scroll where it is.
+    graph.scrollTop = 270;
+    await resize(600);
+    expect(graph.scrollTop).toBe(270);
+  });
+
+  it('centers against the current height, not a stale one (bottom panel just opened)', async () => {
+    const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+    commitStore.setData(makeGraphData(commits));
+    const { container, rerender } = renderCommitGraph({ revealRequest: null });
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    setHeight(graph, 800);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+
+    // The bottom panel opens with the reveal; the graph shrinks before any resize event.
+    setHeight(graph, 300);
+    await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
+    await tick();
+    expect(graph.scrollTop).toBe(50 * 30 - 300 / 2 + 30 / 2);
+  });
+});
