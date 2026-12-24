@@ -67,6 +67,7 @@
   let dirty = $state(false);
   let autostash = $state(true);
   let starting = false;
+  let closed = false;
   const blocked = $derived(dirty && !autostash);
   const startTooltip = $derived(!hasChanges ? t('rebase.noChanges') : blocked ? t('rebase.dirtyBlockedTooltip') : '');
 
@@ -174,6 +175,7 @@
     window.addEventListener('keydown', handleKeydown);
 
     return () => {
+      closed = true;
       stopListening();
       req.cancel();
       window.removeEventListener('click', handleClickOutside);
@@ -255,6 +257,8 @@
     starting = true;
     // Re-check right before starting: the last refresh may predate the click.
     await refreshDirty();
+    // Cancelled while the check ran.
+    if (closed) return;
     if (blocked) { starting = false; return; }
     const allTodos = todos.map(t => ({
       action: t.action,

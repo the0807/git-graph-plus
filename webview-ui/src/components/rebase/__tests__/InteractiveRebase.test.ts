@@ -809,6 +809,14 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('does not start when cancelled while the last dirty check runs', async () => {
+    const { container, unmount } = await setup(false);
+    await fireEvent.click(startBtn(container));
+    unmount();
+    await answerDirty(false);
+    expect(rebaseRequest()).toBeUndefined();
+  });
+
   it('double-clicking Start posts interactiveRebase once', async () => {
     const { container } = await setup(false);
     await fireEvent.click(startBtn(container));
