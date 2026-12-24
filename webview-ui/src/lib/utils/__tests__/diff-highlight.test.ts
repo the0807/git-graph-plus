@@ -3,9 +3,13 @@ import type { HighlighterCore } from 'shiki';
 import type { DiffData } from '../../types';
 
 // Shiki itself is out of scope here: a highlight is the line wrapped in <b>.
-vi.mock('../highlighter', () => ({
+vi.mock('../highlighter-languages', () => ({
   ensureFileLanguage: vi.fn(async (_h: unknown, path: string) => (path.endsWith('.ts') ? 'ts' : null)),
+}));
+vi.mock('../highlighter-theme', () => ({
   ensureSyntaxTheme: vi.fn(async () => 'user-theme'),
+}));
+vi.mock('../highlight-tokens', () => ({
   highlightFileLines: vi.fn(async (_h: unknown, text: string, _l: string, _t: string, wanted: Set<number>) => {
     const lines = text.split('\n');
     return new Map([...wanted].map(n => [n, `<b>${lines[n - 1]}</b>`]));

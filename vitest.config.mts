@@ -38,6 +38,7 @@ export default defineConfig({
         'webview-ui/src/main.ts',
         'webview-ui/src/components/graph/**',
         'webview-ui/src/lib/utils/highlighter.ts',
+        'webview-ui/src/lib/utils/highlighter-languages.ts',
       ],
     },
     projects: [

@@ -1,15 +1,9 @@
 import type { HighlighterCore } from 'shiki';
 import type { DiffData, DiffMode } from '../types';
-import {
-  ensureFileLanguage,
-  ensureSyntaxTheme,
-  highlightFileLines,
-  highlightLineSync,
-  yieldToEventLoop,
-  type GrammarRequester,
-  type LanguageMaps,
-  type SyntaxTheme,
-} from './highlighter';
+import type { LanguageMaps, SyntaxTheme } from '../../../../src/utils/theme-types';
+import { highlightFileLines, highlightLineSync, yieldToEventLoop } from './highlight-tokens';
+import { ensureFileLanguage, type GrammarRequester } from './highlighter-languages';
+import { ensureSyntaxTheme } from './highlighter-theme';
 
 /** Past this many diff lines the diff is shown as plain text. */
 export const MAX_HIGHLIGHT_LINES = 5000;

@@ -1,4 +1,4 @@
-import type { LanguageMaps, SyntaxTheme } from '../utils/highlighter';
+import type { LanguageMaps, SyntaxTheme } from '../../../../src/utils/theme-types';
 
 // The user's color theme and language maps sent by the extension (issue #60).
 // $state.raw: both are large read-only tables; FileDiffView re-highlights when
