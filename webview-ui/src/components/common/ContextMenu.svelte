@@ -246,7 +246,7 @@
      (the 2px margin plus the menu's border). Without it, the cursor crossing
      the gap leaves .submenu-wrapper, whose mouseleave closes the submenu
      before the pointer reaches it (issue #132). Same fix as the Git Flow
-     flyout in Toolbar.svelte. */
+     flyout in FlowMenu.svelte. */
   .submenu::before {
     content: '';
     position: absolute;

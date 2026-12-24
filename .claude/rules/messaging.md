@@ -5,6 +5,8 @@ paths:
   - "src/git/types.ts"
   - "src/panels/**"
   - "webview-ui/src/App.svelte"
+  - "webview-ui/src/lib/store-messages.ts"
+  - "webview-ui/src/lib/utils/app-messages.svelte.ts"
   - "webview-ui/src/lib/vscode-api.ts"
   - "webview-ui/src/lib/types.ts"
   - "webview-ui/src/lib/utils/host-request.ts"
@@ -14,6 +16,6 @@ paths:
 # Extension <-> webview messaging
 
 - **`utils/message-bus.ts`** is the typed protocol. `WebviewMessage` (webview -> extension) and `ExtensionMessage` (extension -> webview) are discriminated unions, type-checked on both sides (`MainPanel.post`, the webview's `postMessage` and its `MessageEvent<ExtensionMessage>` listeners).
-- **Adding a message** means updating `message-bus.ts`, a handler in `panels/handlers/`, and the webview handler (`App.svelte`'s `handleMessage` or the relevant component).
-- **Routing**: `MainPanel.handleMessage` dispatches each `WebviewMessage` to a handler in `panels/handlers/` (one module per area; `handlers/index.ts` builds the table). Handlers get a `PanelContext`, an explicit `Pick` of the MainPanel members they may use, call GitService and post results back. `MESSAGE_HANDLERS` must cover every message type (`satisfies Required<...>`), so a message without a handler does not compile. After a mutating op a handler usually posts `operationComplete` and calls `refreshAll()`.
+- **Adding a message** means updating `message-bus.ts`, a handler in `panels/handlers/`, and the webview handler (`lib/store-messages.ts` for a store's data, `lib/utils/app-messages.svelte.ts` for the app's view state, or the relevant component).
+- **Routing**: `dispatchMessage` (`panels/message-dispatch.ts`) hands each `WebviewMessage` to a handler in `panels/handlers/` (one module per area; `handlers/index.ts` builds the table). Handlers get a `PanelContext`, an explicit `Pick` of the MainPanel members they may use, call GitService and post results back. `MESSAGE_HANDLERS` must cover every message type (`satisfies Required<...>`), so a message without a handler does not compile. After a mutating op a handler usually posts `operationComplete` and calls `refreshAll()`.
 - **Payload types** come from `git/types.ts` and `utils/modal-defaults.ts`, which the webview imports directly, so they must not import `vscode`. A type both sides need is defined once in such a vscode-free module and imported by the webview. Never copy it with a "Mirrors ..." comment: copies drift.
