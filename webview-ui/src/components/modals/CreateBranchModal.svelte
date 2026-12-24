@@ -25,6 +25,7 @@
   let checkout = $state(defaultsStore.current.createBranch.checkout);
   let publish = $state(defaultsStore.current.createBranch.publish);
   const remoteNames = $derived(branchStore.remotes.map(r => r.name));
+  const asksRemote = $derived(publish && remoteNames.length > 1);
   // Null until picked: the remotes may arrive after the modal opened.
   let pickedRemote = $state<string | null>(null);
   const publishRemote = $derived([pickedRemote, branchStore.currentBranch?.pushRemote].find(r => r && remoteNames.includes(r))
@@ -39,7 +40,7 @@
   function handleSubmit() {
     const trimmed = name.trim();
     if (!trimmed || nameError) { return; }
-    onCreate(trimmed, startPoint.trim() || 'HEAD', checkout, publish, publish && remoteNames.length > 1 ? publishRemote : undefined);
+    onCreate(trimmed, startPoint.trim() || 'HEAD', checkout, publish, asksRemote ? publishRemote : undefined);
   }
 </script>
 
@@ -51,6 +52,17 @@
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createBranch.commit')} />{/if}
+  {#if asksRemote && publishRemote}
+    <div class="modal-form-group">
+      <div class="modal-field-label">{t('createBranch.remote')}</div>
+      <ColorSelect
+        options={remoteNames.map(name => ({ value: name, label: name, color: '' }))}
+        value={publishRemote}
+        onChange={(v) => { pickedRemote = v; }}
+        showDot={false}
+      />
+    </div>
+  {/if}
   <div class="modal-form-group">
     <label class="modal-field-label" for="create-branch-name">{t('createBranch.name')}</label>
     <input
@@ -63,18 +75,6 @@
       onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
-  {#if publishRemote && remoteNames.length > 1}
-    <div class="modal-form-group">
-      <div class="modal-field-label">{t('createBranch.remote')}</div>
-      <ColorSelect
-        options={remoteNames.map(name => ({ value: name, label: name, color: '' }))}
-        value={publishRemote}
-        onChange={(v) => { pickedRemote = v; }}
-        showDot={false}
-        disabled={!publish}
-      />
-    </div>
-  {/if}
   <div class="modal-form-group">
     <label class="modal-checkbox">
       <input type="checkbox" bind:checked={checkout} />
