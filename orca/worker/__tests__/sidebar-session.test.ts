@@ -114,7 +114,7 @@ describe('the sidebar panel', () => {
     const empty = join(root, 'empty');
     mkdirSync(empty);
     orca.state.workspaces.push({ id: 'w2', path: empty, hostId: 'local' }, { id: 'w3', path: repo, hostId: 'other:x' });
-    for (const [id, key] of [[null, 'noWorkspace'], ['w2', 'notARepository'], ['w3', 'notSupportedYet']] as const) {
+    for (const [id, key] of [[null, 'noWorkspace'], ['w2', 'notARepository'], ['w3', 'workspaceNotSupported']] as const) {
       await orca.openSidebar(`side-${id}`, id);
       await waitFor(() => expect(orca.stateOf(`side-${id}`)).toMatchObject({ repo: null, message: text(key, 'ko') }));
     }

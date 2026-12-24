@@ -53,7 +53,7 @@ export function deactivate(): void {
 
 /** Orca starts the worker for the plugin's first command or graph tab. */
 export default function activate(orca: OrcaWorkerApi): Promise<void> {
-  return start(orca, { cli: orcaCli(findOrcaCli(process.env, process.platform)) });
+  return start(orca, { cli: orcaCli(findOrcaCli(process.env, process.platform, (process as { resourcesPath?: string }).resourcesPath)) });
 }
 
 /** What the tests replace. */
@@ -214,7 +214,7 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     try {
       const workspace = workspaceId === null ? null : await located(workspaces.byId(workspaceId));
       if (!workspace) return nothing('noWorkspace');
-      if (!workspace.place) return nothing('notSupportedYet');
+      if (!workspace.place) return nothing('workspaceNotSupported');
       ({ place } = workspace);
     } catch (err) {
       return { place: null, repoHost: null, repo: null, message: errorMessageOf(err) };
@@ -334,7 +334,7 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     const id = await workspaceInView();
     const workspace = id === null ? null : await located(workspaces.byId(id));
     if (!workspace) throw fail('noWorkspace');
-    if (!workspace.place) throw fail('notSupportedYet');
+    if (!workspace.place) throw fail('workspaceNotSupported');
     await tabs.openWorkspace(workspace.id, workspace.place);
   });
 }

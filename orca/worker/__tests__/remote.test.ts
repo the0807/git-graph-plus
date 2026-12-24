@@ -276,8 +276,8 @@ describe.skipIf(!sh)('an SSH workspace', () => {
   it('is not one on a paired server or WSL', async () => {
     const orca = await start({ hostId: 'runtime:wsl%3Aubuntu', cli: { ...NO_CLI, environments: async () => [{ id: 'wsl:ubuntu', sshTarget: null }] } });
     await orca.openSidebar();
-    await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, message: text('notSupportedYet', 'en') }));
-    await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('notSupportedYet', 'en'));
+    await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, message: text('workspaceNotSupported', 'en') }));
+    await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('workspaceNotSupported', 'en'));
   });
 });
 

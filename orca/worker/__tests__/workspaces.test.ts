@@ -55,6 +55,18 @@ describe('Workspaces', () => {
     await expect(workspaces.on('ssh:t1')).rejects.toThrow('no CLI');
   });
 
+  it('finds one in WSL or on a paired server, which has no place', async () => {
+    const workspaces = listed(cli({ worktrees: async env => (env === 'wsl:ubuntu' ? [{ id: 'r::/home/a', path: '/home/a' }] : []) }));
+    expect(await workspaces.byId('r::/home/a')).toEqual({ id: 'r::/home/a', place: null });
+  });
+
+  it('does not wait for the other servers once it is found', async () => {
+    const workspaces = listed(cli({
+      worktrees: env => (env === 'env 1' ? Promise.resolve([{ id: 'x', path: '/x' }]) : new Promise(() => {})),
+    }));
+    expect(await workspaces.byId('x')).toMatchObject({ place: { host: 'ssh:t1' } });
+  });
+
   it('is not held up by one server that does not answer', async () => {
     const workspaces = listed(cli({
       environments: async () => [{ id: 'off', sshTarget: 't9' }, { id: 'env 1', sshTarget: 't1' }],
@@ -88,6 +100,12 @@ describe('orcaCli', () => {
     expect(findOrcaCli(env, 'linux')).toBe(join(dir, 'bin', 'orca-ide'));
     expect(findOrcaCli(env, 'win32')).toBe(join(dir, 'bin', 'orca.exe'));
     expect(findOrcaCli({}, 'darwin')).toBeNull();
+  });
+
+  it('is found through Electron when Orca does not name its folder', () => {
+    writeFileSync(join(dir, 'bin', 'orca.exe'), '');
+    expect(findOrcaCli({}, 'win32', dir)).toBe(join(dir, 'bin', 'orca.exe'));
+    expect(findOrcaCli({ ORCA_APP_RESOURCES_PATH: dir }, 'win32', join(dir, 'other'))).toBe(join(dir, 'bin', 'orca.exe'));
   });
 
   it.skipIf(process.platform === 'win32')('reads what it prints', async () => {

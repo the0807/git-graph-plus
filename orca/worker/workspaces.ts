@@ -72,18 +72,32 @@ export class Workspaces {
     return target ? { host: SSH + target, folder: path } : null;
   }
 
-  /** The first that `matches` among the workspaces of the servers `asks` for. */
-  private async search(asks: (host: string) => boolean, matches: (workspace: Workspace) => boolean): Promise<Workspace | undefined> {
-    const servers = (await this.cli.environments()).filter(({ sshTarget }) => sshTarget !== null && asks(SSH + sshTarget));
-    const answers = await Promise.allSettled(servers.map(({ id, sshTarget }) => this.ofServer(id, SSH + sshTarget)));
-    const found = answers.flatMap(answer => (answer.status === 'fulfilled' ? answer.value : [])).find(matches);
-    const failed = answers.find(answer => answer.status === 'rejected');
-    // It may be on the one that didn't answer.
-    if (!found && failed) throw failed.reason;
-    return found;
+  /** The first that `matches` among the workspaces of the servers `asks` for;
+   *  the host of one that SSH doesn't reach is null. */
+  private async search(asks: (host: string | null) => boolean, matches: (workspace: Workspace) => boolean): Promise<Workspace | undefined> {
+    const servers = (await this.cli.environments())
+      .map(({ id, sshTarget }) => ({ id, host: sshTarget === null ? null : SSH + sshTarget }))
+      .filter(({ host }) => asks(host));
+    const failures: unknown[] = [];
+    // One that is off must not hold up what another has.
+    return new Promise((resolve, reject) => {
+      const asked = servers.map(async ({ id, host }) => {
+        try {
+          const found = (await this.ofServer(id, host)).find(matches);
+          if (found) resolve(found);
+        } catch (err) {
+          failures.push(err);
+        }
+      });
+      void Promise.all(asked).then(() => {
+        // It may be on the one that didn't answer.
+        if (failures.length > 0) reject(failures[0]);
+        else resolve(undefined);
+      });
+    });
   }
 
-  private async ofServer(environment: string, host: string): Promise<Workspace[]> {
-    return (await this.cli.worktrees(environment)).map(({ id, path }) => ({ id, place: { host, folder: path } }));
+  private async ofServer(environment: string, host: string | null): Promise<Workspace[]> {
+    return (await this.cli.worktrees(environment)).map(({ id, path }) => ({ id, place: host === null ? null : { host, folder: path } }));
   }
 }

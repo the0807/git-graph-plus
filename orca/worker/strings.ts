@@ -2,7 +2,6 @@
 // the shared code shows come from l10n/ and webview-ui/src/lib/i18n/.
 
 const en = {
-  notSupportedYet: 'This is not available in Orca yet.',
   notARepository: 'This workspace is not a Git repository.',
   connectionLost: 'The connection to the server was lost, so the result is unknown. Refresh to see the current state before you try again.',
   notConnected: 'Could not connect to the server.',
@@ -26,6 +25,7 @@ const en = {
   serverFailed: 'Could not use the server.',
   revealOnServer: 'This is on the server, so it can\'t be shown in this computer\'s file manager: {0}',
   workspaceNotFound: 'Could not find out where this workspace is.',
+  workspaceNotSupported: 'Workspaces in WSL or on a paired Orca server are not supported yet.',
   noWorkspace: 'Open a workspace first.',
   unknownRepository: 'This repository is not an open workspace in Orca.',
   reopenHere: 'Open here',
@@ -59,7 +59,6 @@ export type StringKey = keyof typeof en;
 export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
   en,
   ko: {
-    notSupportedYet: 'Orca에서는 아직 사용할 수 없는 기능입니다.',
     notARepository: '이 작업 공간은 Git 레포지토리가 아닙니다.',
     connectionLost: '서버와의 연결이 끊겨 결과를 알 수 없습니다. 다시 시도하기 전에 새로 고쳐 현재 상태를 확인하세요.',
     notConnected: '서버에 연결하지 못했습니다.',
@@ -83,6 +82,7 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     serverFailed: '서버를 사용할 수 없습니다.',
     revealOnServer: '서버에 있어 이 컴퓨터의 파일 관리자에서 볼 수 없습니다: {0}',
     workspaceNotFound: '이 작업 공간이 어디에 있는지 알 수 없습니다.',
+    workspaceNotSupported: 'WSL이나 페어링한 Orca 서버에 있는 작업 공간은 아직 지원하지 않습니다.',
     noWorkspace: '먼저 작업 공간을 여세요.',
     unknownRepository: 'Orca에 열려 있는 작업 공간의 레포지토리가 아닙니다.',
     reopenHere: '여기에서 열기',
@@ -111,7 +111,6 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     gitNotFound: 'Git을 찾을 수 없습니다. Git을 설치한 뒤 Orca를 다시 시작하세요.',
   },
   zh: {
-    notSupportedYet: '此功能在 Orca 中尚不可用。',
     notARepository: '此工作区不是 Git 仓库。',
     connectionLost: '与服务器的连接已断开，结果未知。请先刷新查看当前状态，然后再重试。',
     notConnected: '无法连接到服务器。',
@@ -135,6 +134,7 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     serverFailed: '无法使用该服务器。',
     revealOnServer: '它位于服务器上，无法在此计算机的文件管理器中显示：{0}',
     workspaceNotFound: '无法确定此工作区的位置。',
+    workspaceNotSupported: '尚不支持 WSL 或已配对 Orca 服务器上的工作区。',
     noWorkspace: '请先打开一个工作区。',
     unknownRepository: '此仓库不是 Orca 中已打开的工作区。',
     reopenHere: '在此处打开',
