@@ -1,11 +1,23 @@
 import { samePath } from '../../src/utils/path';
+import { parseWslPath, wslHost } from './wsl/wsl-path';
 
 export const LOCAL = 'local';
 
-/** A folder, and the machine it is on: `local`, or `ssh:<Orca's id of the server>`. */
+/** A folder, and the machine it is on: `local`, `ssh:<Orca's id of the
+ *  server>` or `wsl:<distribution>`. */
 export interface Place { readonly host: string; readonly folder: string }
 
+const SSH = 'ssh:';
+
+export const isOnServer = ({ host }: Pick<Place, 'host'>) => host.startsWith(SSH);
 export const isLocal = ({ host }: Pick<Place, 'host'>) => host === LOCAL;
+
+/** Where a path that Orca has for this computer is: Windows' paths into WSL are
+ *  in the distribution. */
+export function placeOnThisComputer(folder: string, platform: NodeJS.Platform): Place {
+  const inWsl = platform === 'win32' ? parseWslPath(folder) : null;
+  return inWsl ? { host: wslHost(inWsl.distro), folder: inWsl.path } : { host: LOCAL, folder };
+}
 
 const withoutSlash = (path: string) => path.replace(/(?<=.)\/+$/, '');
 

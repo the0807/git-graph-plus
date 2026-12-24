@@ -5,10 +5,10 @@ import { GitError } from '../../../src/git/git-error';
 import { gitArgs, PINNED_GIT_ENV } from '../../../src/git/git-process';
 import { DEFAULT_MAX_BUFFER_BYTES, gitOutput, overflowError, timeoutError } from '../../../src/git/git-run-output';
 import type { FileInfo, RepoHost } from '../../../src/git/repo-host';
-import { text } from '../strings';
+import { text, type StringKey } from '../strings';
 import { shellQuote as q } from './quote';
 import { ConnectionLostError, RemoteOverflowError, RemoteTimeoutError } from './remote-shell';
-import type { ShellPool } from './shell-pool';
+import type { RemoteRun, ShellPool } from './shell-pool';
 
 export class NoGitOnServerError extends Error {}
 export class UnsupportedServerError extends Error {}
@@ -18,11 +18,22 @@ const FILE_TIMEOUT_MS = 30_000;
 /** What `stat` takes: GNU and busybox, or macOS and BSD. */
 const STAT = { gnu: "-c '%s %Y'", bsd: "-f '%z %m'" };
 
-/** A repository's machine reached over SSH, a Unix one. */
-export async function connectSshHost(id: string, pool: ShellPool): Promise<RepoHost> {
+/** What is said about a connection that ended while a command ran, or that
+ *  could not be made. */
+export interface ConnectionTexts { lost: StringKey; notConnected: StringKey; reason(err: ConnectionLostError): string }
+
+const SERVER_TEXTS: ConnectionTexts = { lost: 'connectionLost', notConnected: 'notConnected', reason: err => err.stderr };
+
+/** A repository's machine reached through a shell, a Unix one. */
+export async function connectShellHost(id: string, pool: ShellPool, says = SERVER_TEXTS): Promise<RepoHost> {
+  const run = (script: string, options: RemoteRun) => pool.run(script, options).catch((err: unknown) => {
+    if (!(err instanceof ConnectionLostError)) throw err;
+    const message = err.started ? text(says.lost, editor.language) : `${text(says.notConnected, editor.language)} ${says.reason(err)}`.trim();
+    throw Object.assign(new ConnectionLostError(err.stderr, err.started, err.notFound, err.stdout), { message });
+  });
   /** The stdout of a small script; rejects with its stderr when it fails. */
   const sh = async (script: string, stdin?: string): Promise<Buffer> => {
-    const { code, stdout, stderr } = await pool.run(script, { stdin, timeoutMs: FILE_TIMEOUT_MS, maxBytes: DEFAULT_MAX_BUFFER_BYTES });
+    const { code, stdout, stderr } = await run(script, { stdin, timeoutMs: FILE_TIMEOUT_MS, maxBytes: DEFAULT_MAX_BUFFER_BYTES });
     if (code !== 0) throw new Error(stderr.toString().trim() || `Failed with code ${code}`);
     return stdout;
   };
@@ -71,13 +82,11 @@ true`).then(out => {
       // `exec`, so that the process that gets ended is git.
       const script = `cd ${q(cwd)} && exec env ${variables.join(' ')} git ${gitArgs(args).map(q).join(' ')}`;
       try {
-        return gitOutput(args, await pool.run(script, { stdin, timeoutMs, maxBytes: maxBufferBytes }), decoding);
+        return gitOutput(args, await run(script, { stdin, timeoutMs, maxBytes: maxBufferBytes }), decoding);
       } catch (err) {
         if (err instanceof RemoteTimeoutError) throw timeoutError(args, timeoutMs);
         if (err instanceof RemoteOverflowError) throw overflowError(args, err.stream, maxBufferBytes);
-        if (err instanceof ConnectionLostError) {
-          throw new GitError(err.started ? text('connectionLost', editor.language) : `${text('notConnected', editor.language)} ${err.stderr}`.trim(), null, args);
-        }
+        if (err instanceof ConnectionLostError) throw new GitError(err.message, null, args);
         throw err;
       }
     },

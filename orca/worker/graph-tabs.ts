@@ -9,7 +9,7 @@ import type { Sessions } from './sessions';
 import type { StringKey } from './strings';
 import { ensureViewFile, LinkedViewFileError } from './view-file';
 import { currentScope, type PanelScope } from './vscode/scope';
-import type { Workspaces } from './workspaces';
+import { inEditor, type Workspace, type Workspaces } from './workspaces';
 import { findRepo } from './workspace-repo';
 
 export const placeOfScope = ({ host, folder }: Pick<PanelScope, 'host' | 'folder'>): Place => ({ host: host.id, folder });
@@ -71,12 +71,12 @@ export class GraphTabs implements PanelHost {
 
   /** Open the tab of a folder open in Orca, or bring it to the front. */
   async openFolder(place: Place): Promise<void> {
-    const workspace = await this.options.workspaces.at(place);
+    const workspace = await this.options.workspaces.toOpen(place);
     if (!workspace) throw this.options.fail('noWorkspace');
-    await this.openWorkspace(workspace.id, place);
+    await this.openWorkspace(workspace, place);
   }
 
-  async openWorkspace(workspaceId: string, place: Place): Promise<void> {
+  async openWorkspace(workspace: Workspace, place: Place): Promise<void> {
     const { orca, onPlace, fail } = this.options;
     const { folder } = place;
     const path = await onPlace(place, async () => {
@@ -86,7 +86,7 @@ export class GraphTabs implements PanelHost {
         throw err instanceof LinkedViewFileError ? fail('viewFileIsLink') : err;
       });
     });
-    await orca.host.call('editor.open', { workspaceId, path });
+    await orca.host.call('editor.open', inEditor(workspace, path));
   }
 
   /** The graph tabs with repositories on the machine the code runs for. */

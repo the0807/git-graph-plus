@@ -251,7 +251,8 @@ The graph and its features are the same as in VS Code. What differs:
 
 | In Orca | |
 | --- | --- |
-| **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers, WSL and paired Orca servers are not supported. |
+| **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers and paired Orca servers are not supported. |
+| **WSL workspaces** | Open like local ones, with nothing to set up. Git has to be installed in the distribution. The external diff tool is not available, and changes made outside Git Graph+ show up within about 5 seconds. |
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |

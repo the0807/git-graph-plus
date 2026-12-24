@@ -9,7 +9,8 @@ import { LOCAL } from './place';
 import { revealFile } from './reveal-file';
 import { text, type StringKey } from './strings';
 import { currentScope } from './vscode/scope';
-import type { Workspaces } from './workspaces';
+import { inEditor, type Workspaces } from './workspaces';
+import { distroOf, toWslUnc } from './wsl/wsl-path';
 
 /** What Orca's save dialog takes. */
 const MAX_SAVE_BYTES = 64 * 1024 * 1024;
@@ -28,15 +29,18 @@ async function offerPath(message: string, path: string): Promise<void> {
 
 export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: Workspaces): HostActions {
   /** Those on the machine the running code is about, with their folders. */
-  const workspacesHere = async () => (await workspaces.on(currentRepoHost().id)).flatMap(({ id, place }) => (place ? [{ id, folder: place.folder }] : []));
+  const workspacesHere = async () => (await workspaces.on(currentRepoHost().id)).flatMap(workspace => (workspace.place ? [{ ...workspace, folder: workspace.place.folder }] : []));
 
-  /** The innermost workspace that holds a file, and the file's path in it. */
+  /** The innermost workspace that holds a file, and the file's path in it. The
+   *  one in view comes first: Orca can have a folder in WSL twice. */
   async function placeOf(fullPath: string): Promise<{ workspaceId: string; path: string } | null> {
     const { path } = currentRepoHost();
     const file = await canonical(fullPath);
-    const roots = await Promise.all((await workspacesHere()).map(async ({ id, folder }) => ({ workspaceId: id, root: await canonical(folder) })));
-    const [innermost] = roots.filter(({ root }) => pathBelow(file, root)).sort((a, b) => b.root.length - a.root.length);
-    return innermost ? { workspaceId: innermost.workspaceId, path: path.relative(innermost.root, file).split(path.sep).join('/') } : null;
+    const [here, inView] = await Promise.all([workspacesHere(), workspaces.inView()]);
+    const roots = await Promise.all(here.map(async workspace => ({ workspace, root: await canonical(workspace.folder) })));
+    const [innermost] = roots.filter(({ root }) => pathBelow(file, root))
+      .sort((a, b) => b.root.length - a.root.length || Number(b.workspace.id === inView) - Number(a.workspace.id === inView));
+    return innermost ? inEditor(innermost.workspace, path.relative(innermost.root, file).split(path.sep).join('/')) : null;
   }
 
   async function openInEditor(fullPath: string): Promise<void> {
@@ -70,7 +74,10 @@ export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: W
     },
 
     revealInFileManager: async path => {
-      if (currentRepoHost().id === LOCAL) await revealFile(path);
+      const { id } = currentRepoHost();
+      const distro = distroOf(id);
+      if (id === LOCAL) await revealFile(path);
+      else if (distro !== null) await revealFile(toWslUnc(distro, path));
       else await offerPath(say('revealOnServer', path), path);
     },
 

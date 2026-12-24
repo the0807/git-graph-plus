@@ -1,6 +1,6 @@
 import { ConnectionLostError, RemoteTimeoutError } from './remote-shell';
 import { FolderNotOnServerError } from './servers';
-import { NoGitOnServerError, UnsupportedServerError } from './ssh-repo-host';
+import { NoGitOnServerError, UnsupportedServerError } from './shell-repo-host';
 
 export type SshProblem =
   | 'sshNotFound' | 'hostKeyUnknown' | 'hostKeyChanged' | 'loginRefused' | 'unreachable'

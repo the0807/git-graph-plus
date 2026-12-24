@@ -16,7 +16,7 @@ import { PostQueue, WorkerChannel } from './channel';
 import { GraphTabs, placeOfScope } from './graph-tabs';
 import { findOrcaCli, OrcaCliError, orcaCli, type OrcaCli } from './orca-cli';
 import type { OrcaWorkerApi, PanelRequestContext } from './orca-api';
-import { isLocal, LOCAL, samePlace, type Place } from './place';
+import { isLocal, isOnServer, placeOnThisComputer, samePlace, type Place } from './place';
 import type { Events, OpenRequest, Requests, ServerState } from './protocol';
 import { onPlaceOf, serverProblem, ServerUnavailableError } from './server-problem';
 import { GraphSession } from './session';
@@ -32,6 +32,7 @@ import { ColorThemeKind, connectHost, EventEmitter, setLanguage, Uri, type Compa
 import { currentHost, currentScope, runInScope, type PanelScope } from './vscode/scope';
 import { Workspaces } from './workspaces';
 import { findRepo, mayOpen } from './workspace-repo';
+import { WslHosts } from './wsl/wsl-hosts';
 
 /** The plugin folder: the bundle is at its root. */
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -57,15 +58,20 @@ export default function activate(orca: OrcaWorkerApi): Promise<void> {
 }
 
 /** What the tests replace. */
-interface StartOptions extends Omit<ServerOptions, 'nameOf'> { cli: OrcaCli }
+interface StartOptions extends Omit<ServerOptions, 'nameOf'> {
+  cli: OrcaCli;
+  connectWsl?: ConstructorParameters<typeof WslHosts>[0];
+  platform?: NodeJS.Platform;
+}
 
-export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOptions): Promise<void> {
+export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = process.platform, ...connecting }: StartOptions): Promise<void> {
   setLogSink(message => orca.log(message));
   const nameOf = async (hostId: string) => (await cli.sshHosts()).find(({ id }) => `ssh:${id}` === hostId)?.name ?? null;
   const [memento, language, layouts, servers] = await Promise.all([
     loadMemento(orca.storage), orca.storage.get(LANGUAGE_KEY), SidebarLayouts.load(orca.storage), Servers.load(orca.storage, { nameOf, ...connecting }),
   ]);
-  const workspaces = new Workspaces(orca, cli);
+  const wsl = new WslHosts(connectWsl);
+  const workspaces = new Workspaces(orca, cli, platform);
 
   const post = <K extends keyof Events>(event: K, payload: Events[K], panel: string) => orca.panels.post(event, payload, { panel });
   const handle = <K extends keyof Requests>(
@@ -76,6 +82,7 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
   endSessions = () => {
     sessions.dispose();
     servers.dispose();
+    wsl.dispose();
   };
   const queue = new PostQueue(chunks => {
     const session = sessions.get(chunks[0].session);
@@ -115,7 +122,7 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
   const located = <T>(search: Promise<T>): Promise<T> => search.catch((err: unknown) => {
     throw err instanceof OrcaCliError ? new Error(`${text('workspaceNotFound', host.language)} ${err.message}`) : err;
   });
-  const onPlace = onPlaceOf(servers, () => host.language);
+  const onPlace = onPlaceOf({ servers, wsl }, () => host.language);
   const tabs = new GraphTabs({ orca, sessions, workspaces, onPlace, fail });
   MainPanel.setPanelHost(tabs);
 
@@ -141,9 +148,13 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
     opening.set(panel.id, request.session);
     // The path comes from a file anyone could have committed: open only what
     // the user has open in Orca.
-    const place: Place = { host: request.host ?? LOCAL, folder: request.folder };
+    const { host: on, resume } = request;
+    const locate = (folder: string): Place => (on === undefined ? placeOnThisComputer(folder, platform) : { host: on, folder });
+    const place = locate(request.folder);
     if (!await located(workspaces.at(place))) throw fail('unknownRepository');
-    return onPlace(place, () => openGraph(request, panel.id, place));
+    return onPlace(place, () => openGraph({
+      ...request, folder: place.folder, repo: locate(request.repo).folder, ...(resume && { resume: { ...resume, repo: locate(resume.repo).folder } }),
+    }, panel.id, place));
   });
 
   /** Runs on the host of `place`. */
@@ -227,19 +238,19 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
         const repoHost = currentRepoHost();
         const shown = sessions.all().find(({ graph, scope }) => graph && scope && samePlace(placeOfScope(scope), place))?.graph?.repoPath;
         const repo = shown ?? await findRepo(folder);
-        if (repo) return { place, repoHost, repo, server: isLocal(place) ? undefined : { aliases: [], suggested: null, chosen } };
+        if (repo) return { place, repoHost, repo, server: isOnServer(place) ? { aliases: [], suggested: null, chosen } : undefined };
         // It may be another server than the one Orca means.
         if (!isLocal(place) && !await repoHost.stat(folder)) throw new FolderNotOnServerError(folder);
         return { place, repoHost, repo, message: text('notARepository', host.language) };
       });
     } catch (err) {
       if (!(err instanceof ServerUnavailableError)) throw err;
+      if (!isOnServer(place)) return { place, repoHost: null, repo: null, message: err.message };
       return { place, repoHost: null, repo: null, server: { ...await servers.choices(place.host), problem: err.problem } };
     }
   };
 
-  const workspaceInView = async () => (await orca.host.call('workspace.readContext'))?.workspaceId ?? null;
-  handle('gg.sidebar.workspace', workspaceInView);
+  handle('gg.sidebar.workspace', () => workspaces.inView());
 
   handle('gg.sidebar.open', async ({ session: id, workspaceId, language: next }, { panel }) => {
     useLanguage(next);
@@ -274,7 +285,7 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
   };
   handle('gg.sidebar.server', async ({ session, alias }) => {
     const { place } = sidebarOf(session);
-    if (!place || isLocal(place)) throw sessionOver();
+    if (!place || !isOnServer(place)) throw sessionOver();
     try {
       if (alias === null) await servers.forget(place.host);
       else await servers.choose(place.host, alias, place.folder);
@@ -331,10 +342,10 @@ export async function start(orca: OrcaWorkerApi, { cli, ...connecting }: StartOp
   });
 
   orca.commands.register('open', async () => {
-    const id = await workspaceInView();
+    const id = await workspaces.inView();
     const workspace = id === null ? null : await located(workspaces.byId(id));
     if (!workspace) throw fail('noWorkspace');
     if (!workspace.place) throw fail('workspaceNotSupported');
-    await tabs.openWorkspace(workspace.id, workspace.place);
+    await tabs.openWorkspace(workspace, workspace.place);
   });
 }

@@ -30,7 +30,7 @@ const NOT_RUN: Partial<Record<ActionType, string>> = {
 /** Which button to press, or `done` for the rest. */
 type Answer = (task: FrameTask) => string | null;
 
-describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, machine, options }) => {
+describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, viewHost = hostId, machine, options }) => {
   const { git: runGit, commit, join, write, read, exists, hasFlow } = machine;
   const head = (path: string) => runGit(path, ['rev-parse', 'HEAD']).trim();
   const currentBranch = (path: string) => runGit(path, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
@@ -57,7 +57,7 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, m
   async function open(answer: Answer = task => (task.kind === 'ask' ? null : 'done')) {
     const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], { sshServers: { [HOST_ID]: 'server' } }, { autoRefresh: false });
     await start(orca.api, options);
-    await orca.request('p', 'gg.open', { session: 's', repo, folder: repo, ...(hostId !== 'local' && { host: hostId }), language: 'en', theme: 'dark' });
+    await orca.request('p', 'gg.open', { session: 's', repo, folder: repo, ...(hostId !== 'local' && { host: viewHost }), language: 'en', theme: 'dark' });
     // As the app does when it starts; what is to be shown waits for it.
     await orca.send('p', 's', { type: 'getBranches' });
     await vi.waitFor(() => expect(orca.messages('s').some(m => m.type === 'branchData')).toBe(true), { timeout: 20_000 });

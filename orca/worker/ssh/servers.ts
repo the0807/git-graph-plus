@@ -1,15 +1,14 @@
 import type { RepoHost } from '../../../src/git/repo-host';
 import type { StorageApi } from '../orca-api';
+import { Connections, type ServerConnection } from './connections';
 import { ShellPool, sshArgs } from './shell-pool';
 import { sshAliases } from './ssh-config';
-import { connectSshHost } from './ssh-repo-host';
+import { connectShellHost } from './shell-repo-host';
 
 /** The user has not said yet which server a workspace is on. */
 export class ServerNotChosenError extends Error {}
 /** The server has no such folder: it is likely another one. */
 export class FolderNotOnServerError extends Error {}
-
-export interface ServerConnection { host: RepoHost; dispose(): void }
 
 export interface ServerOptions {
   aliases?: () => Promise<string[]>;
@@ -23,7 +22,7 @@ const KEY = 'sshServers';
 async function connectOverSsh(hostId: string, alias: string): Promise<ServerConnection> {
   const pool = new ShellPool('ssh', sshArgs(alias));
   try {
-    return { host: await connectSshHost(hostId, pool), dispose: () => pool.dispose() };
+    return { host: await connectShellHost(hostId, pool), dispose: () => pool.dispose() };
   } catch (err) {
     pool.dispose();
     throw err;
@@ -36,7 +35,7 @@ async function connectOverSsh(hostId: string, alias: string): Promise<ServerConn
  * config. Nothing is connected to before that.
  */
 export class Servers {
-  private readonly connections = new Map<string, Promise<ServerConnection>>();
+  private readonly connections = new Connections();
 
   private constructor(
     private readonly storage: StorageApi,
@@ -55,8 +54,7 @@ export class Servers {
   async host(hostId: string): Promise<RepoHost> {
     const alias = this.chosen.get(hostId);
     if (alias === undefined) throw new ServerNotChosenError();
-    const connection = this.connections.get(hostId) ?? this.keep(hostId, this.options.connect(hostId, alias));
-    return (await connection).host;
+    return this.connections.get(hostId, () => this.options.connect(hostId, alias));
   }
 
   chosenFor(hostId: string): string | null {
@@ -80,32 +78,19 @@ export class Servers {
       connection.dispose();
       throw new FolderNotOnServerError(folder);
     }
-    this.close(hostId);
-    void this.keep(hostId, Promise.resolve(connection));
+    this.connections.set(hostId, connection);
     this.chosen.set(hostId, alias);
     await this.save();
   }
 
   async forget(hostId: string): Promise<void> {
-    this.close(hostId);
+    this.connections.close(hostId);
     this.chosen.delete(hostId);
     await this.save();
   }
 
   dispose(): void {
-    for (const hostId of [...this.connections.keys()]) this.close(hostId);
-  }
-
-  private keep(hostId: string, connection: Promise<ServerConnection>): Promise<ServerConnection> {
-    this.connections.set(hostId, connection);
-    connection.catch(() => { if (this.connections.get(hostId) === connection) this.connections.delete(hostId); });
-    return connection;
-  }
-
-  private close(hostId: string): void {
-    // One that fails has closed itself.
-    this.connections.get(hostId)?.then(connection => connection.dispose(), () => {});
-    this.connections.delete(hostId);
+    this.connections.dispose();
   }
 
   private save(): Promise<void> {

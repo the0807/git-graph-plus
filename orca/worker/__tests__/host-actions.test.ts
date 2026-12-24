@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setRepoHostSource } from '../../../src/git/current-host';
 import { localRepoHost } from '../../../src/git/local-repo-host';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -8,10 +9,13 @@ import { initL10n } from '../../../src/utils/l10n';
 import { orcaHostActions } from '../host-actions';
 import { text } from '../strings';
 import { ColorThemeKind, connectHost, EventEmitter } from '../vscode';
-import { runInScope, type PanelScope } from '../vscode/scope';
+import { currentHost, runInScope, type PanelScope } from '../vscode/scope';
 import { orcaCli } from '../orca-cli';
 import { Workspaces } from '../workspaces';
 import { fakeOrca } from './fake-orca';
+import { revealFile } from '../reveal-file';
+
+vi.mock('../reveal-file', () => ({ revealFile: vi.fn() }));
 
 let root: string;
 let orca: ReturnType<typeof fakeOrca>;
@@ -28,14 +32,15 @@ beforeEach(() => {
   writeFileSync(join(root, 'outside.ts'), '');
   orca = fakeOrca([{ id: 'outer', path: join(root, 'repo'), hostId: null }, { id: 'inner', path: join(root, 'repo', 'inner'), hostId: 'local' }]);
   connectHost({ language: 'en', root: '', openSourceControl: async () => {}, log: () => {} });
+  setRepoHostSource(currentHost);
   initL10n(join(__dirname, '../../..'));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const editorHost = { resolveRepoRelativePath: (file: string) => join(root, 'repo', file), post } as unknown as EditorHost;
-const inTab = <T>(run: (actions: ReturnType<typeof orcaHostActions>) => T) =>
-  runInScope({ folder: join(root, 'repo'), host: localRepoHost, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api, new Workspaces(orca.api, orcaCli(null)))));
-const opened = () => orca.calls.filter(([method]) => method !== 'workspace.list');
+const inTab = <T>(run: (actions: ReturnType<typeof orcaHostActions>) => T, host = localRepoHost) =>
+  runInScope({ folder: join(root, 'repo'), host, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api, new Workspaces(orca.api, orcaCli(null)))));
+const opened = () => orca.calls.filter(([method]) => !['workspace.list', 'workspace.readContext'].includes(method));
 
 describe('orcaHostActions', () => {
   it('opens a file in the innermost workspace that holds it', async () => {
@@ -69,6 +74,15 @@ describe('orcaHostActions', () => {
     expect(opened()).toEqual([['workspace.open', { workspaceId: 'inner' }]]);
     await inTab(a => a.openWorktree('/elsewhere'));
     expect(runTask).toHaveBeenCalledWith(expect.objectContaining({ message: text('worktreeNotOpen', 'en', '/elsewhere') }));
+  });
+
+  it('shows a file in WSL in the file manager, but not one on a server', async () => {
+    const on = (id: string) => inTab(a => a.revealInFileManager('/srv/a'), { ...localRepoHost, id });
+    await on('wsl:ubuntu');
+    expect(revealFile).toHaveBeenCalledExactlyOnceWith('\\\\wsl.localhost\\ubuntu\\srv\\a');
+    await on('ssh:t1');
+    expect(revealFile).toHaveBeenCalledTimes(1);
+    expect(runTask).toHaveBeenCalledWith(expect.objectContaining({ message: text('revealOnServer', 'en', '/srv/a') }));
   });
 
   it('hands over a patch byte for byte, but not one Orca would refuse', async () => {

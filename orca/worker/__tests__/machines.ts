@@ -6,8 +6,10 @@ import * as here from '../../../src/git/__tests__/integration/helpers';
 import { shellQuote as q } from '../ssh/quote';
 import { ShellPool, sshArgs } from '../ssh/shell-pool';
 import type { OrcaCli } from '../orca-cli';
+import type { ServerConnection } from '../ssh/connections';
 import type { ServerOptions } from '../ssh/servers';
-import { connectSshHost } from '../ssh/ssh-repo-host';
+import { connectDistro } from '../wsl/wsl-hosts';
+import { connectShellHost } from '../ssh/shell-repo-host';
 import { localSh, SSH_CONFIG, SSH_SERVERS } from './ssh/test-shell';
 import { makeTempDir } from '../../__tests__/temp-dir';
 
@@ -30,9 +32,11 @@ export interface Machine {
 export interface Place {
   name: string;
   hostId: string;
+  /** The host in the view file, when it isn't `hostId`. */
+  viewHost?: string;
   machine: Machine;
   /** For `start` of the worker. */
-  options: Omit<ServerOptions, 'nameOf'> & { cli: OrcaCli };
+  options: Omit<ServerOptions, 'nameOf'> & { cli: OrcaCli; connectWsl?: (hostId: string) => Promise<ServerConnection> };
 }
 
 const succeeds = (run: () => unknown) => { try { run(); return true; } catch { return false; } };
@@ -83,7 +87,7 @@ const through = (command: string, args: string[]): Place['options'] => ({
   cli,
   connect: async id => {
     const pool = new ShellPool(command, args);
-    return { host: await connectSshHost(id, pool), dispose: () => pool.dispose() };
+    return { host: await connectShellHost(id, pool), dispose: () => pool.dispose() };
   },
 });
 
@@ -94,7 +98,10 @@ const sh = process.platform === 'win32' ? null : localSh();
  *  when they run (ssh/server/start.mjs). */
 export const PLACES: Place[] = [
   { name: 'this computer', hostId: 'local', machine: thisMachine, options: { cli } },
-  ...(sh ? [{ name: 'a server', hostId: HOST_ID, machine: thisMachine, options: through(sh, []) }] : []),
+  ...(sh ? [{ name: 'a server', hostId: HOST_ID, machine: thisMachine, options: through(sh, []) }, {
+    name: 'a WSL distribution', hostId: 'runtime:wsl%3Aubuntu', viewHost: 'wsl:ubuntu', machine: thisMachine,
+    options: { cli, connectWsl: (id: string) => connectDistro(id, { command: sh, args: [], env: process.env }) },
+  }] : []),
   ...SSH_SERVERS.map(alias => ({
     name: alias, hostId: HOST_ID, machine: overSsh(alias), options: through('ssh', ['-F', SSH_CONFIG!, ...sshArgs(alias)]),
   })),

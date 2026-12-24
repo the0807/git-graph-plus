@@ -13,6 +13,9 @@ export class ConnectionLostError extends Error {
     readonly started: boolean,
     /** There is no `ssh` on this computer. */
     readonly notFound = false,
+    /** What came on stdout before the shell answered: `wsl.exe` writes its
+     *  errors there. */
+    readonly stdout = '',
   ) {
     super(started ? 'The connection to the server was lost' : `Could not connect to the server. ${stderr}`.trim());
   }
@@ -23,6 +26,9 @@ export class RemoteOverflowError extends Error {
 }
 
 const MAX_NOTES = 4_000;
+
+/** Windows' own programs can write UTF-16. */
+const decode = (bytes: Buffer) => bytes.toString(bytes.includes(0) ? 'utf16le' : 'utf8');
 
 /** `base64 -d` is `-D` on older macOS. The folders are where git-lfs and
  *  git-flow often are, and what a shell without a login doesn't look in. */
@@ -41,7 +47,7 @@ interface Job {
   onPid: (() => void) | null;
   out(chunk: Buffer): void;
   err(chunk: Buffer): void;
-  /** The connection ended: the last output is what `ssh` said about it. */
+  /** The connection ended: the last output is what was said about it. */
   flush(): void;
   fail(error: Error): void;
   readonly ended: Promise<void>;
@@ -53,6 +59,7 @@ export class RemoteShell {
   private job: Job | null = null;
   /** What came on stderr outside a command: `ssh`'s own messages. */
   private notes = '';
+  private greeting = Buffer.alloc(0);
   private connected = false;
   private lost: ConnectionLostError | null = null;
   private readonly ready: Promise<void>;
@@ -70,7 +77,7 @@ export class RemoteShell {
     this.closed = new Promise(resolve => {
       const end = (notFound: boolean) => {
         this.job?.flush();
-        this.lost ??= new ConnectionLostError(this.notes, this.job?.written ?? false, notFound);
+        this.lost ??= new ConnectionLostError(this.notes, this.job?.written ?? false, notFound, decode(this.greeting));
         this.job?.fail(this.lost);
         resolve();
       };
@@ -137,7 +144,7 @@ printf '%s E\\n' ${mark} >&2
   }
 
   private execute(script: (mark: string) => string, maxBytes: number): Promise<RemoteResult> {
-    if (this.lost) return Promise.reject(new ConnectionLostError(this.lost.stderr, false, this.lost.notFound));
+    if (this.lost) return Promise.reject(new ConnectionLostError(this.lost.stderr, false, this.lost.notFound, this.lost.stdout));
     const mark = randomBytes(16).toString('hex');
     return new Promise((resolve, reject) => {
       const parts = { stdout: [] as Buffer[], stderr: [] as Buffer[] };
@@ -151,6 +158,7 @@ printf '%s E\\n' ${mark} >&2
         // Before the start: from the startup files, or a leftover of the last command.
         if (!begun[stream]) {
           if (stream === 'stderr') this.note(bytes);
+          else if (!this.connected) this.greeting = Buffer.concat([this.greeting, bytes]).subarray(0, MAX_NOTES);
           return;
         }
         sizes[stream] += bytes.length;
@@ -191,7 +199,10 @@ printf '%s E\\n' ${mark} >&2
       const job: Job = {
         written: this.connected, pid: null, onPid: null, ended,
         out: chunk => out.push(chunk), err: chunk => err.push(chunk),
-        flush: () => err.end(),
+        flush: () => {
+          out.end();
+          err.end();
+        },
         fail: error => {
           this.job = null;
           job.onPid?.();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ConnectionLostError, RemoteTimeoutError } from '../../ssh/remote-shell';
 import { sshProblem } from '../../ssh/ssh-error';
-import { NoGitOnServerError, UnsupportedServerError } from '../../ssh/ssh-repo-host';
+import { NoGitOnServerError, UnsupportedServerError } from '../../ssh/shell-repo-host';
 
 describe('sshProblem', () => {
   it.each([

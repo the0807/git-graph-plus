@@ -184,6 +184,16 @@ describe('sshArgs', () => {
   });
 });
 
+describe.skipIf(!sh)('a shell that never answers', () => {
+  it.each([['UTF-8', 'no such distro'], ['UTF-16', 'n\\000o\\000']])('gives what came on stdout, in %s', async (encoding, output) => {
+    const pool = new ShellPool(sh!, ['-c', `printf '${output}'; exit 1`]);
+    const failure = await pool.run('true', { timeoutMs: 20_000, maxBytes: 1_000 }).catch((err: unknown) => err);
+    pool.dispose();
+    expect(failure).toBeInstanceOf(ConnectionLostError);
+    expect(failure).toMatchObject({ stderr: '', stdout: encoding === 'UTF-16' ? 'no' : output, started: false });
+  });
+});
+
 describe('sshEnv', () => {
   it("fills in what Windows' ssh fails without, and nothing elsewhere", () => {
     expect(sshEnv({ PATH: 'p' }, 'linux', '/home/a')).toEqual({ PATH: 'p' });

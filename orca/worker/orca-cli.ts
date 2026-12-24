@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { distroOf, wslHost } from './wsl/wsl-path';
 
 // What Orca's plugin API leaves out: in 1.4.318 its `workspace.list` lacks the
 // workspaces of a server Orca runs on, and nothing names an SSH server.
@@ -12,9 +13,9 @@ export class OrcaCliError extends Error {}
 export interface OrcaCli {
   /** The SSH servers set up in Orca. */
   sshHosts(): Promise<{ id: string; name: string }[]>;
-  /** The Orcas that run on other machines or in WSL, with the SSH server each
-   *  was put on by this one. */
-  environments(): Promise<{ id: string; sshTarget: string | null }[]>;
+  /** The Orcas that run on other machines or in WSL. `host`: how to reach that
+   *  machine without Orca (`ssh:<id>` or `wsl:<distribution>`), if it can be. */
+  environments(): Promise<{ id: string; host: string | null }[]>;
   worktrees(environment: string): Promise<{ id: string; path: string }[]>;
 }
 
@@ -57,7 +58,8 @@ export function orcaCli(command: string | null): OrcaCli {
       .map(({ id, name }) => ({ id: String(id), name: String(name) })),
     environments: async () => (await run('environments', ['environment', 'list'])).map(({ id, orcadDeployment }) => {
       const target = (orcadDeployment as { sshTargetId?: unknown } | null | undefined)?.sshTargetId;
-      return { id: String(id), sshTarget: typeof target === 'string' ? target : null };
+      const distro = distroOf(String(id));
+      return { id: String(id), host: typeof target === 'string' ? `ssh:${target}` : distro && wslHost(distro) };
     }),
     worktrees: async environment => (await run('worktrees', ['worktree', 'list', '--environment', environment]))
       .map(({ id, path }) => ({ id: String(id), path: String(path) })),

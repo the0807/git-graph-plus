@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest';
 import { setRepoHostSource } from '../../../../src/git/current-host';
-import { connectSshHost } from '../../ssh/ssh-repo-host';
+import { connectShellHost } from '../../ssh/shell-repo-host';
 import { ShellPool } from '../../ssh/shell-pool';
 import { connectHost } from '../../vscode';
 import { localSh } from './test-shell';
@@ -9,6 +9,6 @@ import { localSh } from './test-shell';
 // repositories as those on a server, through a shell on this machine.
 connectHost({ language: 'en', root: '/', openSourceControl: async () => {}, log: () => {} });
 const pool = new ShellPool(localSh()!, []);
-const host = await connectSshHost('ssh:test', pool);
+const host = await connectShellHost('ssh:test', pool);
 setRepoHostSource(() => host);
 afterAll(() => pool.dispose());

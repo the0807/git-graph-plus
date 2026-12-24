@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { localRepoHost } from '../../../../src/git/local-repo-host';
 import type { RepoHost } from '../../../../src/git/repo-host';
 import type { JsonValue, StorageApi } from '../../orca-api';
-import { FolderNotOnServerError, ServerNotChosenError, Servers, type ServerConnection } from '../../ssh/servers';
+import type { ServerConnection } from '../../ssh/connections';
+import { FolderNotOnServerError, ServerNotChosenError, Servers } from '../../ssh/servers';
 
 const FOLDER = '/srv/repo';
 let stored: Map<string, JsonValue>;

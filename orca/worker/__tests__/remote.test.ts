@@ -7,9 +7,9 @@ import { deactivate, start as startWorker } from '../main';
 import { OrcaCliError, type OrcaCli } from '../orca-cli';
 import type { SidebarMessage } from '../protocol';
 import { ConnectionLostError } from '../ssh/remote-shell';
-import type { ServerConnection } from '../ssh/servers';
+import type { ServerConnection } from '../ssh/connections';
 import { ShellPool, sshArgs } from '../ssh/shell-pool';
-import { connectSshHost } from '../ssh/ssh-repo-host';
+import { connectShellHost } from '../ssh/shell-repo-host';
 import { text } from '../strings';
 import { fakeOrca } from './fake-orca';
 import { localSh, SSH_CONFIG, SSH_SERVERS } from './ssh/test-shell';
@@ -29,7 +29,7 @@ let failure: Error | null;
 const overSh = async (id: string): Promise<ServerConnection> => {
   if (failure) throw failure;
   const pool = new ShellPool(sh!, []);
-  return { host: await connectSshHost(id, pool), dispose: () => pool.dispose() };
+  return { host: await connectShellHost(id, pool), dispose: () => pool.dispose() };
 };
 const connect = vi.fn((id: string, _alias: string) => overSh(id));
 
@@ -247,7 +247,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
   it('is found by the CLI when Orca does not list it', async () => {
     const cli: OrcaCli = {
       sshHosts: async () => [{ id: 't1', name: 'db' }],
-      environments: async () => [{ id: 'e1', sshTarget: 't1' }],
+      environments: async () => [{ id: 'e1', host: 'ssh:t1' }],
       worktrees: async () => [{ id: 'w1', path: repo }],
     };
     const orca = await start({ listed: false, cli, stored: {} });
@@ -273,8 +273,8 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('workspaceNotFound', 'en'));
   });
 
-  it('is not one on a paired server or WSL', async () => {
-    const orca = await start({ hostId: 'runtime:wsl%3Aubuntu', cli: { ...NO_CLI, environments: async () => [{ id: 'wsl:ubuntu', sshTarget: null }] } });
+  it('is not one on a paired server', async () => {
+    const orca = await start({ hostId: 'runtime:mac', cli: { ...NO_CLI, environments: async () => [{ id: 'mac', host: null }] } });
     await orca.openSidebar();
     await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, message: text('workspaceNotSupported', 'en') }));
     await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('workspaceNotSupported', 'en'));
@@ -286,7 +286,7 @@ describe.each(SSH_SERVERS)('a workspace on %s', alias => {
   it('opens in the graph and the sidebar', async () => {
     connect.mockImplementationOnce(async (id: string) => {
       const pool = new ShellPool('ssh', ['-F', SSH_CONFIG!, ...sshArgs(alias)]);
-      return { host: await connectSshHost(id, pool), dispose: () => pool.dispose() };
+      return { host: await connectShellHost(id, pool), dispose: () => pool.dispose() };
     });
     const orca = await start({ path: '/srv/repos/demo' });
     await orca.commands.get('open')!();

@@ -7,7 +7,7 @@ import { GitError } from '../../../../src/git/git-error';
 import { localRepoHost } from '../../../../src/git/local-repo-host';
 import type { RepoHost, RepoGitRun } from '../../../../src/git/repo-host';
 import { ShellPool } from '../../ssh/shell-pool';
-import { connectSshHost, NoGitOnServerError, UnsupportedServerError } from '../../ssh/ssh-repo-host';
+import { connectShellHost, NoGitOnServerError, UnsupportedServerError } from '../../ssh/shell-repo-host';
 import { connectHost } from '../../vscode';
 import { localSh } from './test-shell';
 
@@ -25,7 +25,7 @@ describe.skipIf(!sh)('SSH repository host', () => {
   beforeAll(async () => {
     connectHost({ language: 'en', root: '/', openSourceControl: async () => {}, log: () => {} });
     pool = new ShellPool(sh!, []);
-    host = await connectSshHost('ssh:t1', pool);
+    host = await connectShellHost('ssh:t1', pool);
   });
   afterAll(() => pool.dispose());
   beforeEach(() => {
@@ -154,7 +154,7 @@ describe.skipIf(!sh)('SSH repository host', () => {
 
   it('says that the result is unknown when the connection drops', async () => {
     const own = new ShellPool(sh!, [], { max: 1 });
-    const other = await connectSshHost('ssh:t2', own);
+    const other = await connectShellHost('ssh:t2', own);
     // The parent of git's own shell is git, and its parent the connection.
     const error = await other.runGit(...run(['-c', 'alias.cut=!kill -9 $(ps -o ppid= -p $PPID); sleep 1', 'cut'])).catch((err: unknown) => err);
     expect(error).toBeInstanceOf(GitError);
@@ -165,7 +165,7 @@ describe.skipIf(!sh)('SSH repository host', () => {
   it('refuses a server without git, and one that is not a Unix', async () => {
     const connect = async (setup: string) => {
       const own = new ShellPool(sh!, ['-c', `${setup}; exec ${sh}`]);
-      try { return await connectSshHost('ssh:t3', own); } finally { own.dispose(); }
+      try { return await connectShellHost('ssh:t3', own); } finally { own.dispose(); }
     };
     const bin = join(dir, 'bin');
     mkdirSync(bin);
