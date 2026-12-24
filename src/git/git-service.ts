@@ -33,6 +33,7 @@ import { remoteBranchRef } from './ref-names';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
+import type { MultiCommitDiff } from './multi-commit-diff';
 import { aggregateStats, periodArgs, type RepoStats, type StatsPeriod } from './git-stats';
 
 export { GitError, NoPushRemoteError, RefusedError };
@@ -520,8 +521,8 @@ export class GitService {
   getStashDiffEntries(...args: Parameters<GitDiff['getStashDiffEntries']>): ReturnType<GitDiff['getStashDiffEntries']> { return this.diffs.getStashDiffEntries(...args); }
   showCommitDiff(...args: Parameters<GitDiff['showCommitDiff']>): ReturnType<GitDiff['showCommitDiff']> { return this.diffs.showCommitDiff(...args); }
   reverseCommitChanges(...args: Parameters<GitDiff['reverseCommitChanges']>): ReturnType<GitDiff['reverseCommitChanges']> { return this.diffs.reverseCommitChanges(...args); }
-  multiCommitFiles(...args: Parameters<GitDiff['multiCommitFiles']>): ReturnType<GitDiff['multiCommitFiles']> { return this.diffs.multiCommitFiles(...args); }
-  multiCommitFileSections(...args: Parameters<GitDiff['multiCommitFileSections']>): ReturnType<GitDiff['multiCommitFileSections']> { return this.diffs.multiCommitFileSections(...args); }
+  multiCommitFiles(...args: Parameters<MultiCommitDiff['multiCommitFiles']>): ReturnType<MultiCommitDiff['multiCommitFiles']> { return this.diffs.multi.multiCommitFiles(...args); }
+  multiCommitFileSections(...args: Parameters<MultiCommitDiff['multiCommitFileSections']>): ReturnType<MultiCommitDiff['multiCommitFileSections']> { return this.diffs.multi.multiCommitFileSections(...args); }
   diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
 
   // --- Objects at refs (see GitObjects) ---

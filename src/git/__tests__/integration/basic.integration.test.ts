@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, writeFileSync, statSync, utimesSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
-import { MAX_DIFF_CONTENT_BYTES } from '../../git-diff';
+import { MAX_DIFF_CONTENT_BYTES } from '../../diff-content';
 import { isFullHash } from '../../commit-hash';
 import { UNCOMMITTED_HASH } from '../../uncommitted';
 import { TempRepo, commit, createTempRepo, runGit, seedBranches, currentBranch, head } from './helpers';

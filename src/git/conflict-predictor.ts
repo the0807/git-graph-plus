@@ -1,6 +1,6 @@
 import { GitError } from './git-error';
 import { isHashLike } from './commit-hash';
-import { unescapeGitPath } from './git-parser';
+import { unescapeGitPath } from './diff-parser';
 import type { ConflictPrediction } from './types';
 import { logWarning } from '../utils/log';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildReversePatch } from '../patch-builder';
-import { parseDiff } from '../git-parser';
+import { parseDiff } from '../diff-parser';
 
 // A replace hunk (delete + two adds) plus surrounding context, the shape the
 // webview hands back line indices for.

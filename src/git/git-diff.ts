@@ -1,18 +1,11 @@
-import { literalPaths } from './pathspec';
-import { mapLimit } from '../utils/map-limit';
+import { DiffContent, type FileContentSource } from './diff-content';
+import { mergeNameStatus, parseDiff, parseNameStatus } from './diff-parser';
 import { GitError } from './git-error';
-import { parseDiff } from './git-parser';
+import { MultiCommitDiff } from './multi-commit-diff';
 import { buildReversePatch } from './patch-builder';
+import { literalPaths } from './pathspec';
 import type { RepoHost } from './repo-host';
-import { decodeContent } from './text-decoding';
-import type { ChangedFile, DiffData, MultiCommitFile, MultiCommitFileCommit, StashEntry } from './types';
-import { CAT_FILE_FOUND_RE, parseBatchCheck } from './cat-file';
-
-/** Largest file side whose full text rides along with a diff (for whole-file
- *  syntax highlighting). The webview stops highlighting whole files at a few
- *  thousand lines anyway, so bigger files are sent as hunks only instead of
- *  shipping megabytes over IPC. */
-export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
+import type { ChangedFile, DiffData, StashEntry } from './types';
 
 /**
  * Output flags for every diff whose patch text is parsed or fed back to
@@ -28,25 +21,7 @@ export const MAX_DIFF_CONTENT_BYTES = 2 * 1024 * 1024;
  * - `--submodule=short`: `diff.submodule` = `log` or `diff` prints a commit
  *   list or the submodule's own diff instead of the pointer change.
  */
-const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'];
-
-/** Room per blob in `cat-file --batch` output beyond its spec and content:
- *  the type, size and separators of its header line, and the trailing newline. */
-const BLOB_HEADER_SLACK = 64;
-
-/** Max working-tree reads (or `git show` fallbacks) for one diff at a time. */
-const DIFF_CONTENT_CONCURRENCY = 8;
-/** Commits a multi-commit selection reads at once (file lists, or one file's
- *  diffs); each file diff also reads file text 8 at a time. */
-const MULTI_COMMIT_CONCURRENCY = 3;
-/** Starts each commit's record in {@link GitDiff.fileDiffBatch}: control bytes
- *  no diff line begins with together. */
-const FILE_DIFF_RECORD = '\x01\x02\x03';
-
-type FileContentSource =
-  | { kind: 'empty' }
-  | { kind: 'ref'; ref: string }
-  | { kind: 'working' };
+export const DIFF_OUTPUT_FLAGS = ['--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'];
 
 type CommitFileDiffResult = {
   raw: string;
@@ -77,31 +52,6 @@ function rawDiffOfFile(raw: string, file: string): string {
   return own.length > 0 ? own.join('') : raw;
 }
 
-/**
- * Parse `git diff --name-status -z`: renames and copies expose the new path
- * and `oldPath`. NUL-separated, because without -z git C-quotes a path with
- * `"`, `\\`, a tab or a newline in it (core.quotePath only covers non-ASCII),
- * and the quoted name no longer names the file.
- */
-export function parseNameStatus(raw: string): ChangedFile[] {
-  const tokens = raw.split('\0');
-  const out: ChangedFile[] = [];
-  for (let i = 0; i < tokens.length;) {
-    const field = tokens[i].trim();
-    if (!field) { i++; continue; }
-    const status = field.charAt(0);
-    // Renames/copies: `R<score>\0<old>\0<new>`.
-    if (status === 'R' || status === 'C') {
-      out.push({ path: tokens[i + 2] ?? '', status, oldPath: tokens[i + 1] ?? '' });
-      i += 3;
-    } else {
-      out.push({ path: tokens[i + 1] ?? '', status });
-      i += 2;
-    }
-  }
-  return out.filter(f => f.path !== '');
-}
-
 /** The git access GitDiff needs, provided by GitService. */
 export interface DiffGitHost {
   readonly repoPath: string;
@@ -124,146 +74,17 @@ export interface DiffGitHost {
 
 /**
  * Diffs and changed-file lists: a commit against its parent (stashes
- * included), two refs, a ref and the working tree, and several commits at once. Each
- * diff carries both sides' full text when it is small enough.
+ * included), two refs, or a ref and the working tree. Each diff
+ * carries both sides' full text when it is small enough.
  */
 export class GitDiff {
-  constructor(private readonly git: DiffGitHost) {}
+  private readonly content: DiffContent;
+  /** The same for a selection of several commits. */
+  readonly multi: MultiCommitDiff;
 
-  /** The object name `git cat-file`/`git show` reads one side from; null for a side not in git. */
-  private blobSpec(source: FileContentSource, file: string): string | null {
-    if (source.kind === 'ref') return `${source.ref}:${file}`;
-    return null;
-  }
-
-  /**
-   * Text of many blobs from one `git cat-file --batch`, instead of a `git show`
-   * per file and side. A missing object (the absent side of an added or deleted
-   * file) reads as '', a blob over {@link MAX_DIFF_CONTENT_BYTES} as null. A
-   * spec with a line break can't go through the line protocol and is left out:
-   * {@link readFileContent} reads it on its own.
-   */
-  private async readBlobs(specs: string[]): Promise<Map<string, string | null>> {
-    const batch = [...new Set(specs)].filter(spec => !/[\r\n]/.test(spec));
-    const blobs = new Map<string, string | null>();
-    if (batch.length === 0) return blobs;
-    // latin1: one char per byte, so blob sizes index the output directly.
-    // --batch prints every blob in full, oversized ones too: cap the output
-    // at what blobs within the limit can fill, so one huge file stops git
-    // early instead of streaming up to the default buffer only to be dropped.
-    const read = (list: string[]) => this.git.exec(['cat-file', '--batch'], {
-      stdin: list.join('\n') + '\n',
-      decode: 'binary',
-      maxBufferBytes: list.reduce((n, spec) => n + MAX_DIFF_CONTENT_BYTES + spec.length + BLOB_HEADER_SLACK, 0),
-    });
-    let list = batch;
-    let raw: string;
-    try {
-      raw = await read(list);
-    } catch {
-      // A blob far over the cap stopped the read. Size them all with one more
-      // call, set the oversized and the missing aside, and read the rest, so
-      // one big file doesn't send every other side to a `git show` of its own.
-      try {
-        list = await this.blobsWithinCap(batch, blobs);
-        if (list.length === 0) return blobs;
-        raw = await read(list);
-      } catch {
-        return blobs; // each side then falls back to its own (size-capped) read
-      }
-    }
-    let pos = 0;
-    for (const spec of list) {
-      const eol = raw.indexOf('\n', pos);
-      if (eol < 0) break;
-      // A found object is `<oid> <type> <size>`. Anything else (`<spec> missing`,
-      // `<spec> ambiguous`) has no body, and its spec may hold spaces, so it is
-      // told apart by shape rather than by counting fields.
-      const header = CAT_FILE_FOUND_RE.exec(raw.slice(pos, eol));
-      pos = eol + 1;
-      if (!header) { blobs.set(spec, ''); continue; }
-      const size = Number(header[2]);
-      const body = raw.slice(pos, pos + size);
-      pos += size + 1;
-      if (header[1] !== 'blob') blobs.set(spec, '');
-      else if (size > MAX_DIFF_CONTENT_BYTES) blobs.set(spec, null);
-      else blobs.set(spec, decodeContent(Buffer.from(body, 'latin1'), this.git.fallbackEncoding()));
-    }
-    return blobs;
-  }
-
-  /** The specs in `batch` whose blob fits {@link MAX_DIFF_CONTENT_BYTES}, by
-   *  `cat-file --batch-check`; the others get their result in `blobs` (null
-   *  for an oversized blob, '' for a missing object or a non-blob). */
-  private async blobsWithinCap(batch: string[], blobs: Map<string, string | null>): Promise<string[]> {
-    const raw = await this.git.exec(['cat-file', '--batch-check'], { stdin: batch.join('\n') + '\n' });
-    const found = parseBatchCheck(raw, batch.length);
-    const small: string[] = [];
-    batch.forEach((spec, i) => {
-      const object = found[i];
-      if (!object || object.type !== 'blob') blobs.set(spec, '');
-      else if (object.size > MAX_DIFF_CONTENT_BYTES) blobs.set(spec, null);
-      else small.push(spec);
-    });
-    return small;
-  }
-
-  /** File text for one side of a diff; null when it is larger than
-   *  {@link MAX_DIFF_CONTENT_BYTES} (the diff is then sent without content). */
-  private async readFileContent(source: FileContentSource, file: string, blobs: Map<string, string | null>): Promise<string | null> {
-    try {
-      if (source.kind === 'empty') return '';
-      if (source.kind === 'working') {
-        const { repoHost } = this.git;
-        const full = repoHost.path.join(this.git.repoPath, file);
-        const info = await repoHost.lstat(full);
-        // Gone since git listed it: that side is empty.
-        if (!info) return '';
-        // git diffs a symlink as the path it holds, not the file it leads to.
-        if (info.isSymbolicLink) return await repoHost.readLink(full);
-        if (info.size > MAX_DIFF_CONTENT_BYTES) return null;
-        return decodeContent(await repoHost.readFile(full), this.git.fallbackEncoding());
-      }
-      const spec = this.blobSpec(source, file)!;
-      const batched = blobs.get(spec);
-      if (batched !== undefined) return batched;
-      return await this.git.exec(['show', spec], { decode: 'content', maxBufferBytes: MAX_DIFF_CONTENT_BYTES });
-    } catch (err) {
-      if (err instanceof GitError && err.exitCode === null && / exceeded \d+ bytes$/.test(err.stderr)) return null;
-      // Added/deleted/renamed files may be absent on one side. Treat that side as
-      // empty so full-file tokenization can still map the present side accurately.
-      return '';
-    }
-  }
-
-  private async attachDiffContent(
-    diffs: DiffData[],
-    oldSource: FileContentSource,
-    newSource: FileContentSource,
-  ): Promise<DiffData[]> {
-    for (const source of [oldSource, newSource]) {
-      if (source.kind === 'ref') this.git.assertSafeRef(source.ref, 'read file content');
-    }
-    const sides = diffs.filter(diff => !diff.isBinary).map(diff => {
-      const oldPath = diff.oldFile ?? diff.file;
-      const newPath = diff.newFile ?? diff.file;
-      this.git.assertSafePath(oldPath, 'read file content');
-      this.git.assertSafePath(newPath, 'read file content');
-      return { diff, oldPath, newPath };
-    });
-    const blobs = await this.readBlobs(sides.flatMap(({ oldPath, newPath }) =>
-      [this.blobSpec(oldSource, oldPath), this.blobSpec(newSource, newPath)].filter((spec): spec is string => spec !== null)));
-    const withContent = new Map(await mapLimit(sides, DIFF_CONTENT_CONCURRENCY, async ({ diff, oldPath, newPath }) => {
-      const [oldText, newText] = await Promise.all([
-        this.readFileContent(oldSource, oldPath, blobs),
-        this.readFileContent(newSource, newPath, blobs),
-      ]);
-      const result: DiffData = oldText === null || newText === null
-        ? diff
-        : { ...diff, content: { oldText, newText, oldPath, newPath } };
-      return [diff, result] as const;
-    }));
-    return diffs.map(diff => withContent.get(diff) ?? diff);
+  constructor(private readonly git: DiffGitHost) {
+    this.content = new DiffContent(git);
+    this.multi = new MultiCommitDiff(git, this, this.content);
   }
 
   /** Diff between two refs; `paths` narrows it to those files (pass a
@@ -278,7 +99,7 @@ export class GitDiff {
       args.push(...literalPaths(paths));
     }
     const raw = await this.git.exec(args, { decode: 'content' });
-    return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
+    return this.content.attach(parseDiff(raw), { kind: 'ref', ref: ref1 }, { kind: 'ref', ref: ref2 });
   }
 
   async diffFiles(ref1: string, ref2?: string): Promise<ChangedFile[]> {
@@ -289,22 +110,6 @@ export class GitDiff {
     args.push('--');
     const raw = await this.git.exec(args);
     return parseNameStatus(raw);
-  }
-
-  private mergeNameStatus(
-    lists: Array<ChangedFile[]>,
-  ): ChangedFile[] {
-    const priority: Record<string, number> = { R: 5, C: 4, A: 3, D: 2, M: 1 };
-    const merged = new Map<string, ChangedFile>();
-    for (const entries of lists) {
-      for (const e of entries) {
-        const existing = merged.get(e.path);
-        if (!existing || (priority[e.status] ?? 0) > (priority[existing.status] ?? 0)) {
-          merged.set(e.path, e);
-        }
-      }
-    }
-    return Array.from(merged.values());
   }
 
   /**
@@ -330,7 +135,7 @@ export class GitDiff {
 
   /** Tells a stash commit by its hash, full or abbreviated, so every path
    *  that special-cases stashes agrees on which commits are stashes. */
-  private async stashMatcher(): Promise<(hash: string) => boolean> {
+  async stashMatcher(): Promise<(hash: string) => boolean> {
     const stashHashes = (await this.git.stashList()).flatMap(s => (s.hash ? [s.hash] : []));
     const full = new Set(stashHashes);
     return hash => full.has(hash) || stashHashes.some(s => s.startsWith(hash) || hash.startsWith(s));
@@ -383,7 +188,7 @@ export class GitDiff {
     parents: string[],
   ): Promise<ChangedFile[]> {
     const { tracked, untracked } = await this.stashFileLists(hash, parents);
-    return this.mergeNameStatus([tracked, untracked]);
+    return mergeNameStatus([tracked, untracked]);
   }
 
   /** A stash's tracked changes (base to stash) and, when it was made with
@@ -452,7 +257,7 @@ export class GitDiff {
       return this.showStashDiff(hash, parents, paths);
     }
     const result = await this.commitFileDiff(hash, paths, 'content', { parents, firstParent });
-    return this.attachDiffContent(result.parsed, result.oldSource, result.newSource);
+    return this.content.attach(result.parsed, result.oldSource, result.newSource);
   }
 
   /**
@@ -544,7 +349,7 @@ export class GitDiff {
   private async showStashDiff(hash: string, parents: string[], paths: string[]): Promise<DiffData[]> {
     this.git.assertSafeRef(parents[0], 'diff');
     const trackedArgs = ['diff', ...DIFF_OUTPUT_FLAGS, `${parents[0]}..${hash}`, '--', ...literalPaths(paths)];
-    const tracked = await this.attachDiffContent(
+    const tracked = await this.content.attach(
       parseDiff(await this.git.exec(trackedArgs, { decode: 'content' })),
       { kind: 'ref', ref: parents[0] },
       { kind: 'ref', ref: hash },
@@ -557,7 +362,7 @@ export class GitDiff {
     if (parents.length >= 3) {
       this.git.assertSafeRef(parents[2], 'diff');
       const untrackedArgs = ['show', '--root', ...DIFF_OUTPUT_FLAGS, '--format=', parents[2], '--', ...literalPaths(paths)];
-      untracked = await this.attachDiffContent(
+      untracked = await this.content.attach(
         parseDiff(await this.git.exec(untrackedArgs, { decode: 'content' })),
         { kind: 'empty' },
         { kind: 'ref', ref: parents[2] },
@@ -565,131 +370,6 @@ export class GitDiff {
     }
 
     return untracked;
-  }
-
-  /**
-   * The changed files of a 3+ commit selection (`hashes` newest first): the
-   * union of their file lists, each with the commits that changed it. Diffs
-   * are read per file when it is opened ({@link multiCommitFileSections}),
-   * like a two-commit compare: reading every commit's whole diff with both
-   * sides' text up front could move hundreds of MB for a large selection.
-   */
-  async multiCommitFiles(hashes: string[]): Promise<MultiCommitFile[]> {
-    if (hashes.length === 0) throw new GitError('multiCommitFiles requires at least one commit', null, []);
-    for (const h of hashes) this.git.assertSafeRef(h, 'diff');
-    const batch = await this.commitFilesBatch(hashes);
-    // A stash, or a commit the batch didn't list, is read on its own.
-    const perCommit = await mapLimit(hashes, MULTI_COMMIT_CONCURRENCY, async commit =>
-      ({ commit, files: batch.get(commit) ?? await this.showCommitFiles(commit) }));
-    const merged = this.mergeNameStatus(perCommit.map(p => p.files));
-    const commitsByPath = new Map<string, MultiCommitFile['commits']>();
-    for (const { commit, files } of perCommit) {
-      for (const f of files) {
-        let list = commitsByPath.get(f.path);
-        if (!list) commitsByPath.set(f.path, list = []);
-        list.push(f.oldPath && f.oldPath !== f.path ? { commit, oldPath: f.oldPath } : { commit });
-      }
-    }
-    return merged.map(f => ({ ...f, commits: commitsByPath.get(f.path) ?? [] }));
-  }
-
-  /**
-   * The changed files of each commit in `hashes`, in one `git log` instead of
-   * a git call or two per commit (a large selection ran thousands): like
-   * {@link showCommitFiles}, against the first parent and a root against the
-   * empty tree. Stashes are left out (their files need their other parents),
-   * as is every commit when the call fails (e.g. a git without
-   * `--diff-merges`): the caller reads those one by one.
-   */
-  private async commitFilesBatch(hashes: string[]): Promise<Map<string, ChangedFile[]>> {
-    const out = new Map<string, ChangedFile[]>();
-    let raw: string;
-    try {
-      const isStash = await this.stashMatcher();
-      const plain = hashes.filter(h => !isStash(h));
-      if (plain.length === 0) return out;
-      raw = await this.git.exec(
-        ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', '--name-status', '-z', '--no-color', '--format=%x01%H', '--'],
-        { stdin: plain.join('\n') + '\n' },
-      );
-    } catch {
-      // Expected on an old git; the per-commit path reports any real error.
-      return out;
-    }
-    // Each record: \x01<hash>\0, then its name-status tokens.
-    for (const record of raw.split('\x01')) {
-      const nul = record.indexOf('\0');
-      const hash = (nul < 0 ? record : record.slice(0, nul)).trim();
-      if (hash) out.set(hash, nul < 0 ? [] : parseNameStatus(record.slice(nul + 1)));
-    }
-    return out;
-  }
-
-  /** `file`'s diff in each of `commits` (as {@link multiCommitFiles} listed
-   *  them), in their order; a commit whose diff comes back empty is left out. */
-  async multiCommitFileSections(
-    file: string,
-    commits: MultiCommitFileCommit[],
-  ): Promise<Array<{ commit: string; diff: DiffData }>> {
-    this.git.assertSafePath(file, 'diff');
-    for (const { commit, oldPath } of commits) {
-      this.git.assertSafeRef(commit, 'diff');
-      if (oldPath) this.git.assertSafePath(oldPath, 'diff');
-    }
-    const batch = await this.fileDiffBatch(file, commits);
-    const sections = await mapLimit(commits, MULTI_COMMIT_CONCURRENCY, async ({ commit, oldPath }) => {
-      const hit = batch.get(commit);
-      // The batch's pathspec holds every commit's old path: keep only this
-      // commit's own file, so diffForFile can't fall back to another one.
-      const own = (d: DiffData) => d.file === file || d.newFile === file;
-      const diffs = hit
-        ? await this.attachDiffContent(
-          parseDiff(hit.raw).filter(own),
-          hit.parent ? { kind: 'ref', ref: hit.parent } : { kind: 'empty' },
-          { kind: 'ref', ref: commit },
-        )
-        : await this.showCommitDiff(commit, file, oldPath);
-      const diff = diffForFile(diffs, file);
-      return diff ? { commit, diff } : null;
-    });
-    return sections.filter((s): s is { commit: string; diff: DiffData } => s !== null);
-  }
-
-  /**
-   * `file`'s diff in each of `commits`, in one `git log -p` instead of two to
-   * four git calls per commit: against the first parent, a root against the
-   * empty tree, as {@link showCommitDiff} does. The pathspec holds every old
-   * path too, so a rename still pairs; another file a commit touched under
-   * one of those names is dropped later by diffForFile. Stashes are left out
-   * (their diff needs their other parents), as is every commit when the call
-   * fails: the caller reads those one by one.
-   */
-  private async fileDiffBatch(
-    file: string,
-    commits: MultiCommitFileCommit[],
-  ): Promise<Map<string, { raw: string; parent: string | null }>> {
-    const out = new Map<string, { raw: string; parent: string | null }>();
-    let raw: string;
-    try {
-      const isStash = await this.stashMatcher();
-      const plain = commits.map(c => c.commit).filter(h => !isStash(h));
-      if (plain.length === 0) return out;
-      const paths = [...new Set([file, ...commits.map(c => c.oldPath).filter((p): p is string => !!p)])];
-      raw = await this.git.exec(
-        ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', '-p', ...DIFF_OUTPUT_FLAGS,
-          `--format=${FILE_DIFF_RECORD}%H %P`, '--', ...literalPaths(paths)],
-        { stdin: plain.join('\n') + '\n', decode: 'content' },
-      );
-    } catch {
-      // Expected on an old git; the per-commit path reports any real error.
-      return out;
-    }
-    for (const record of raw.split(FILE_DIFF_RECORD)) {
-      const eol = record.indexOf('\n');
-      const [hash, parent] = (eol < 0 ? record : record.slice(0, eol)).trim().split(' ');
-      if (hash) out.set(hash, { raw: eol < 0 ? '' : record.slice(eol + 1), parent: parent || null });
-    }
-    return out;
   }
 
   /** Diff from `hash` to the working tree; `paths` narrows it like {@link diffCommits}. */
@@ -701,6 +381,6 @@ export class GitDiff {
       args.push(...literalPaths(paths));
     }
     const raw = await this.git.exec(args, { decode: 'content' });
-    return this.attachDiffContent(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
+    return this.content.attach(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
   }
 }
