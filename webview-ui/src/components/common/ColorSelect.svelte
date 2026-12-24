@@ -38,6 +38,15 @@
       ?? { label: '', color: '' }
   );
 
+  // The sizer keeps the button as wide as its widest option. Text length stands
+  // in for width, so only the longest few are drawn: a repository can have
+  // thousands of branches to pick from.
+  const SIZER_OPTIONS = 20;
+  const textLength = (o: Option) => o.label.length + (o.flag?.length ?? 0);
+  const widestOptions = $derived(
+    options.length <= SIZER_OPTIONS ? options : [...options].sort((a, b) => textLength(b) - textLength(a)).slice(0, SIZER_OPTIONS)
+  );
+
   /** The dropdown's height cap (`max-height` below). */
   const DROPDOWN_MAX_HEIGHT = 240;
 
@@ -133,9 +142,9 @@
 <!-- Outside press, wheel or window blur closes it; a press on another
      ColorSelect is outside this one, so only one is open at a time. -->
 <div class="color-select" class:open bind:this={rootEl} use:dismissOutside={open ? close : null}>
-  <!-- Hidden sizer: renders all options to establish max width -->
+  <!-- Hidden sizer: renders the widest options to establish max width -->
   <div class="color-select-sizer" aria-hidden="true">
-    {#each options as opt}
+    {#each widestOptions as opt}
       <span class="sizer-item">
         {#if showDot}<span class="dot" style="background: transparent"></span>{/if}
         {#if opt.icon}<i class="codicon {opt.icon} option-icon"></i>{/if}

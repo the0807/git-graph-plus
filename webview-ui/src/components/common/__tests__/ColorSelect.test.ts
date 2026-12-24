@@ -24,6 +24,15 @@ function hoverProbe(probe: HTMLElement) {
 }
 
 describe('ColorSelect', () => {
+  it('sizes the button from the longest options only when there are many', () => {
+    const many = Array.from({ length: 3000 }, (_, i) => ({ value: `b${i}`, label: `b${i}`, color: '' }));
+    many[1500].label = 'the-longest-branch-name';
+    const { container } = render(ColorSelect, { options: many, value: 'b0', onChange: vi.fn() });
+    const sized = [...container.querySelectorAll('.sizer-item')].map(el => el.textContent?.trim());
+    expect(sized.length).toBeLessThan(100);
+    expect(sized).toContain('the-longest-branch-name');
+  });
+
   it('shows the option matching `value` as the current selection', () => {
     const { container } = render(ColorSelect, {
       options, value: 'develop', onChange: vi.fn(),
