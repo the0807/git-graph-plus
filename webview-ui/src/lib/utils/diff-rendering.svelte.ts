@@ -6,7 +6,9 @@ import { highlightDiff, MAX_HIGHLIGHT_LINES } from './diff-highlight';
 import { requestGrammar } from './grammar-request';
 import { activeShikiTheme, getHighlighter } from './highlighter';
 import { escapeHtml } from './html';
-import { createWordDiffBudget, hunkWordRanges, markRanges, type LineMarks } from './wordDiff';
+import { markRanges } from './mark-ranges';
+import { createWordDiffBudget } from './word-diff-algorithms';
+import { hunkWordRanges, type LineMarks } from './wordDiff';
 
 type DiffHunk = DiffData['hunks'][number];
 type DiffLine = DiffHunk['lines'][number];
