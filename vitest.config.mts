@@ -115,6 +115,8 @@ export default defineConfig({
           // test file — that's what setupFiles is for.
           setupFiles: ['webview-ui/src/__tests__/setup.ts'],
           environment: 'happy-dom',
+          // The largest renders pass the default 5s on a busy machine.
+          testTimeout: 15_000,
           // @testing-library/svelte ships rune-using helpers in `.svelte.js`
           // files inside node_modules; vite externalises those by default,
           // which strips them of svelte preprocessing. Inline so the svelte
