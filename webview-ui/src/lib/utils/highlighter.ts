@@ -411,3 +411,19 @@ export async function highlightFileLines(
   }
   return isCancelled() ? null : out;
 }
+
+/** Load the grammars of common component files once the page is idle. Returns
+ *  what cancels it. */
+export function scheduleHighlighterWarmup(): () => void {
+  const run = () => warmHighlighterLanguages(['vue', 'svelte', 'astro']);
+  const win = window as Window & {
+    requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  if (win.requestIdleCallback) {
+    const handle = win.requestIdleCallback(run, { timeout: 2500 });
+    return () => win.cancelIdleCallback?.(handle);
+  }
+  const handle = window.setTimeout(run, 1000);
+  return () => window.clearTimeout(handle);
+}
