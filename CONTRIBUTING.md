@@ -72,7 +72,7 @@ Backend tests run against the real `git` CLI. The Git Flow integration tests are
 
 ## Guidelines
 
-- **Cross-platform**: code must work on Windows, macOS and Linux. Use the helpers in `src/utils/path.ts` for paths.
+- **Cross-platform**: code must work on Windows, WSL, macOS and Linux. Use the helpers in `src/utils/path.ts` for paths.
 - **`src/git/` must not import `vscode`**: it is tested directly against git. VS Code-specific code lives in `extension.ts`, `panels/` or a bridge module.
 - **Both apps**: a change to shared code has to work in VS Code and in Orca. What the two do differently, such as opening a file or a terminal, goes through `hostActions()` (`src/host/host-actions.ts`).
 - **Follow existing patterns**: reuse the project's mechanisms for messaging, state, modals and errors instead of adding a parallel one. Search for an existing helper before writing a new one.

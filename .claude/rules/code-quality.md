@@ -37,7 +37,10 @@
   plus lint and type checks, before calling it done.
   When a bug comes from a pattern, search for the same pattern elsewhere
   and fix every copy, not just the one reported.
-- **Cross-platform.** Code must work on Windows, macOS and Linux.
+- **Cross-platform.** Code must work on Windows, WSL, macOS and Linux, in both
+  apps. With WSL the app runs on Windows and the repository is in the distro:
+  VS Code runs the extension host inside the distro, but Orca runs the plugin
+  on Windows, so the repository is on another machine for it.
 - **Both apps.** VS Code is the reference: design and build a feature for it,
   and make it work in Orca in the same change. Shared code (`src/`,
   `webview-ui/`) goes through `hostActions()` for what the two do differently,
