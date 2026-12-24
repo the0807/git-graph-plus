@@ -49,6 +49,12 @@
   list the difference in the READMEs. A change to shared code also passes
   `npm run typecheck:orca` and the `orca` and `orca-sidebar` tests; a new
   webview message is covered in `orca/worker/__tests__/actions.test.ts`.
+- **Any git host, any remote.** Don't assume GitHub or GitLab, nor a remote
+  called `origin`. What depends on the host goes through `detectForge()`
+  (`src/git/commit-link-rules.ts`), with something sensible for an unknown
+  one. An action on a remote lets the user pick it when there are several, as
+  the Push modal does; the preselected or automatic one is `mainRemote()`
+  (`src/git/upstream-ref.ts`), after what git's or our config names.
 - **Assume a large repo.** Code on the commit list must scale to 100k+
   commits: batch git calls instead of one per commit, and avoid quadratic
   loops over commits or refs.
