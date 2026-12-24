@@ -22,7 +22,7 @@ type SelfHostedForge = typeof SELF_HOSTED_FORGES[number];
 /** What a host runs, which decides where its issues and pull requests are.
  *  Forgejo (Codeberg) has Gitea's paths; `bitbucket` is Bitbucket Server
  *  (Data Center), whose paths are not those of Bitbucket Cloud. */
-type ForgeType = SelfHostedForge | 'bitbucket-cloud' | 'azure';
+type ForgeType = SelfHostedForge | 'bitbucket-cloud' | 'azure' | 'gitee';
 
 /** The port Bitbucket Server takes ssh on unless set otherwise. */
 const BITBUCKET_SERVER_SSH_PORT = '7999';
@@ -124,6 +124,7 @@ function detectForge({ host, owner, sshPort }: RemoteInfo, forgeHosts: Map<strin
   const configured = forgeHosts.get(lower);
   if (configured) return configured;
   if (lower === 'github.com') return 'github';
+  if (lower === 'gitee.com') return 'gitee';
   if (lower === 'dev.azure.com' || lower.endsWith('.visualstudio.com')) return 'azure';
   if (lower.includes('gitlab')) return 'gitlab';
   if (lower === 'codeberg.org' || lower.includes('gitea') || lower.includes('forgejo')) return 'gitea';
@@ -175,6 +176,9 @@ export function buildBuiltinRules(
       return [request(`${base}/-/merge_requests/$1`), issue(`${base}/-/issues/$1`)];
     case 'gitea':
       return [request(`${base}/pulls/$1`), issue(`${base}/issues/$1`)];
+    case 'gitee':
+      // An issue number there is a code such as `I5ABC1`.
+      return [request(`${base}/pulls/$1`), { pattern: '#(I[0-9A-Z]{4,})\\b', url: `${base}/issues/$1` }];
     case 'bitbucket':
     case 'bitbucket-cloud':
       // Neither has issues (Cloud dropped its tracker in August 2026); `#N` is

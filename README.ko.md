@@ -29,7 +29,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 - **Fixup, Squash & Amend 워크플로우** - 그래프에서 `fixup!`/`squash!`/`amend!` 커밋을 생성하고, interactive rebase의 autosquash 토글로 대상에 접어 넣기
 - **충돌 예측 & 해결** - merge, rebase, cherry-pick, revert 실행 전에 충돌 파일을 미리 확인하고, VS Code 병합 편집기로 해결
 - **내장 Diff 뷰어** - 사용 중인 VS Code 색 테마로 구문 강조, 트리/목록 파일 보기, 파일/hunk/줄 단위 되돌리기, 이미지 diff (나란히 보기, 스와이프, 오니언 스킨), 외부 diff 도구 연동
-- **읽기 쉬운 커밋 메시지** - 마크다운 렌더링과 일반 텍스트 토글, 그래프 커밋 제목의 inline 마크다운, GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo 자동 감지 이슈/PR 링크
+- **읽기 쉬운 커밋 메시지** - 마크다운 렌더링과 일반 텍스트 토글, 그래프 커밋 제목의 inline 마크다운, GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 이슈/PR 링크
 - **내 취향대로** - 곡선 또는 직각 그래프 선, 고대비·색각 이상 대응 색 구성, 온라인 또는 로컬 생성 아바타, 상대/사용자 정의 형식 날짜, 패턴별 브랜치 색상, 영어/한국어/중국어 UI
 - **고급 Git 도구** - Git Flow, Bisect, LFS 파일 잠금, 서브모듈, 통계, dangling 커밋 복구가 포함된 Reflog
 
@@ -53,7 +53,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **세 가지 뷰**    | **그래프**로 시각적 히스토리, **Reflog**로 git 참조 로그 탐색, **통계**로 분석            |
 | **커밋 상세**     | 커밋 클릭으로 메타데이터, 서명, 변경 파일, 전체 diff를 크기 조절 가능한 하단 패널에서 탭 또는 나란히 놓인 화면으로 확인, 부모 SHA에 마우스를 올리면 미리보기 카드 표시 |
 | **마크다운 메시지** | 마크다운이 포함된 커밋 메시지를 상세 패널에서 서식 렌더링, 마크다운/일반 텍스트 토글 제공, 그래프 커밋 제목도 inline 마크다운으로 렌더링 |
-| **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - `origin`에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo 자동 감지 및 사용자 정의 정규식 규칙 지원 |
+| **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - `origin`에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
 | **커밋 비교**     | 기준 커밋 선택 후 다른 커밋 클릭으로 비교 - 여러 커밋을 선택해 합쳐진 변경 패널 토글, 또는 커밋과 작업 트리 비교 |
 | **검색**          | 메시지, 작성자, 해시, 브랜치, 태그로 커밋 검색 - 결과 하이라이트 및 Enter / Shift+Enter 탐색 |
 | **HEAD로 이동**   | 검색창 옆 버튼으로 현재 HEAD 커밋으로 스크롤 (화면 밖일 때 강조), 검색에서도 `HEAD` 키워드 매칭 |
@@ -290,7 +290,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | 그래프 커밋 제목에 inline Markdown (`code`, 굵게, 기울임, 취소선, 링크) 렌더링 |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | 커밋 메시지 텍스트를 클릭 가능한 링크로 만드는 사용자 정의 `{ pattern, url }` 정규식 규칙 |
-| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `origin` 리모트(없으면 첫 번째 리모트) 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |
+| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `origin` 리모트(없으면 첫 번째 리모트) 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | 설치형 호스트를 `github`/`gitlab`/`gitea`(Forgejo 포함)/`bitbucket`(Data Center)으로 지정해 `#123`도 자동 링크, 예: `{ "lab.company.com": "gitlab" }` |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | 브랜치 배지 색상 바 두께 (`thin`, `medium`, `thick`)  |
 | `gitGraphPlus.branchColors`            | `[]`          | 이름 패턴별 고정 브랜치 색 (정규식 → hex)             |

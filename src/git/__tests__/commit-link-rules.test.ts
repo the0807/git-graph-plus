@@ -163,6 +163,16 @@ describe('buildBuiltinRules', () => {
     expect(buildBuiltinRules('https://git.corp.com/o/r.git', compileForgeHosts({ 'git.corp.com': 'gitea' })))
       .toEqual(rules('https://git.corp.com/o/r'));
   });
+  it('builds pull request + issue rules for Gitee, whose issues have letters in their number', () => {
+    const rules = buildBuiltinRules('git@gitee.com:o/r.git');
+    expect(rules).toEqual<LinkRule[]>([
+      { pattern: '!(\\d+)', url: 'https://gitee.com/o/r/pulls/$1' },
+      { pattern: '#(I[0-9A-Z]{4,})\\b', url: 'https://gitee.com/o/r/issues/$1' },
+    ]);
+    const issue = new RegExp(rules[1].pattern);
+    expect(issue.exec('fix #I5ABC1: crash')?.[1]).toBe('I5ABC1');
+    expect(issue.test('see #Interface and #123')).toBe(false);
+  });
   it('builds work item + pull request rules for Azure DevOps', () => {
     const rules = (project: string, repo: string): LinkRule[] => [
       { pattern: '!(\\d+)', url: `${project}/_git/${repo}/pullrequest/$1` },
