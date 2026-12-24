@@ -44,6 +44,10 @@ describe('remoteOfFailedOp', () => {
     expect(await remoteOfFailedOp(g, fetchMsg())).toBe('origin');
   });
 
+  it('falls back to the only remote when there is no origin', async () => {
+    expect(await remoteOfFailedOp(git([{ name: 'main', current: true }], ['company']), fetchMsg())).toBe('company');
+  });
+
   it('falls back to origin without an upstream or when reading refs fails', async () => {
     expect(await remoteOfFailedOp(git([{ name: 'main', current: true }], ['origin']), fetchMsg())).toBe('origin');
     const failing = { branches: vi.fn(async () => { throw new Error('x'); }), remotes: vi.fn(async () => []) };

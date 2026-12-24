@@ -18,6 +18,12 @@ export function splitUpstreamRef(upstream: string, remoteNames: readonly string[
   return { remote, branch: upstream.slice(remote.length + 1) };
 }
 
+/** The remote that stands for the repository where none is named: `origin`,
+ *  else the first one. Null without remotes. */
+export function mainRemote(remoteNames: readonly string[]): string | null {
+  return remoteNames.includes('origin') ? 'origin' : remoteNames[0] ?? null;
+}
+
 /** What deleteRemoteBranchTarget needs of a branch (BranchInfo fits). */
 interface BranchLike { name: string; remote?: string; upstream?: string }
 
@@ -36,7 +42,6 @@ export function deleteRemoteBranchTarget(
   const exists = (full: string) => branches.some(b => b.remote && b.name === full);
   const upstream = branches.find(b => !b.remote && b.name === name)?.upstream;
   if (upstream && exists(upstream)) return splitUpstreamRef(upstream, remoteNames);
-  const holders = remoteNames.filter(r => exists(`${r}/${name}`));
-  const remote = holders.includes('origin') ? 'origin' : holders[0];
+  const remote = mainRemote(remoteNames.filter(r => exists(`${r}/${name}`)));
   return remote ? { remote, branch: name } : null;
 }

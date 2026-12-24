@@ -3,6 +3,7 @@ import { parseBatchCheck } from './cat-file';
 import type { GitHost } from './git-host';
 import { parseBranches, parseRemotes, parseStashList, parseTags } from './git-parser';
 import { remoteBranchRef } from './ref-names';
+import { mainRemote } from './upstream-ref';
 import type { BranchInfo, HeadInfo, RemoteInfo, StashEntry, TagInfo } from './types';
 
 /** The refs, remotes and stashes the other modules share. */
@@ -104,21 +105,22 @@ export class GitRefs {
 
   /**
    * Resolve the repository's default ("main") branch as a local branch name.
-   * Tries origin/HEAD first (e.g. refs/remotes/origin/main → "main") and only
+   * Tries the main remote's HEAD first (e.g. refs/remotes/origin/main → "main") and only
    * accepts it if that local branch exists, then falls back to the first of
    * main / master / develop that exists locally. Returns null if none match.
    */
   async defaultBranch(): Promise<string | null> {
     // Read the full name: `--short` turns into `remotes/origin/main` when a
     // local branch `origin/main` exists, and cutting that at the first '/'
-    // picked the wrong branch. No origin/HEAD configured reads as ''.
+    // picked the wrong branch. No remote HEAD configured reads as ''.
+    const remote = mainRemote(await this.git.getRemoteNames());
     const [branches, ref] = await Promise.all([
       this.git.branches(),
-      this.git.exec(['symbolic-ref', remoteBranchRef('origin', 'HEAD')]).then(out => out.trim(), () => ''),
+      remote ? this.git.exec(['symbolic-ref', remoteBranchRef(remote, 'HEAD')]).then(out => out.trim(), () => '') : '',
     ]);
     const locals = new Set(branches.filter(b => !b.remote).map(b => b.name));
-    const prefix = remoteBranchRef('origin', '');
-    const name = ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
+    const prefix = remote && remoteBranchRef(remote, '');
+    const name = prefix && ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
     if (name && locals.has(name)) return name;
     for (const candidate of ['main', 'master', 'develop']) {
       if (locals.has(candidate)) return candidate;

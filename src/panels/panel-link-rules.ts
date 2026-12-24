@@ -1,4 +1,5 @@
 import type { GitService } from '../git/git-service';
+import { mainRemote } from '../git/upstream-ref';
 import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
 import { readCommitLinkSettings } from '../utils/config';
 import type { ExtensionMessage } from '../utils/message-bus';
@@ -33,15 +34,17 @@ export class PanelLinkRules {
     return (await this.configMtime()) !== this.postedConfigMtime;
   }
 
-  // Resolve commit-message link rules from settings + the origin remote URL.
+  // Resolve commit-message link rules from settings + the main remote's URL.
   private async resolve(): Promise<LinkRule[]> {
     const { custom, autoDetect, forgeHosts } = readCommitLinkSettings();
     let remoteUrl: string | null = null;
     if (autoDetect) {
       try {
-        remoteUrl = await this.host.gitService.getRemoteWebSourceUrl('origin');
+        const { gitService } = this.host;
+        const remote = mainRemote((await gitService.remotes()).map(r => r.name));
+        if (remote) remoteUrl = await gitService.getRemoteWebSourceUrl(remote);
       } catch {
-        // No origin (or no remote) — built-in detection simply yields nothing.
+        // The remote has no URL: built-in detection simply yields nothing.
         remoteUrl = null;
       }
     }

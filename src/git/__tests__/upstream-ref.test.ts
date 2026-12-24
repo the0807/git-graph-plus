@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitUpstreamRef, deleteRemoteBranchTarget } from '../upstream-ref';
+import { splitUpstreamRef, mainRemote, deleteRemoteBranchTarget } from '../upstream-ref';
 
 describe('splitUpstreamRef', () => {
   it('splits remote from a simple branch', () => {
@@ -21,6 +21,14 @@ describe('splitUpstreamRef', () => {
 
   it('returns no remote for a name without a slash', () => {
     expect(splitUpstreamRef('main')).toEqual({ remote: '', branch: 'main' });
+  });
+});
+
+describe('mainRemote', () => {
+  it('is origin, else the first remote, else none', () => {
+    expect(mainRemote(['fork', 'origin'])).toBe('origin');
+    expect(mainRemote(['company', 'fork'])).toBe('company');
+    expect(mainRemote([])).toBeNull();
   });
 });
 

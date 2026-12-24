@@ -17,7 +17,7 @@ function makeH() {
     branches: vi.fn(async () => []),
     head: vi.fn(async () => ({ detached: false, hash: '' })),
     tags: vi.fn(async () => []),
-    remotes: vi.fn(async () => []),
+    remotes: vi.fn(async () => [{ name: 'origin' }]),
     stashList: vi.fn(async () => []),
     worktreeList: vi.fn(async () => []),
     bisectStatus: vi.fn(async () => null as BisectState | null),

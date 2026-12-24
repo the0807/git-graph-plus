@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { GitError, GitService } from '../git/git-service';
 import { transportFromRemoteUrl } from '../git/git-error-formatter';
 import { gitHubHost } from '../git/commit-link-rules';
-import { splitUpstreamRef } from '../git/upstream-ref';
+import { mainRemote, splitUpstreamRef } from '../git/upstream-ref';
 import type { WebviewMessage, ExtensionMessage } from '../utils/message-bus';
 import { readCommitLinkSettings } from '../utils/config';
 import { t } from '../utils/l10n';
@@ -12,7 +12,7 @@ import { copyCommand } from '../host/offer-command';
 /**
  * The remote a failed network op talked to, for picking the SSH/HTTPS auth
  * hint: the one the message named, else the one a bare push goes to or, for a
- * fetch or pull, the current branch's upstream remote, else origin.
+ * fetch or pull, the current branch's upstream remote, else the main remote.
  */
 export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remotes'>, message: WebviewMessage): Promise<string> {
   const payload = 'payload' in message ? message.payload as { remote?: unknown } | undefined : undefined;
@@ -21,11 +21,13 @@ export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remot
     const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
     const current = branches.find(b => b.current && !b.remote);
     if (message.type === 'push' && current?.pushRemote) return current.pushRemote;
+    const names = remotes.map(r => r.name);
     const upstream = current?.upstream;
     if (upstream) {
-      const { remote } = splitUpstreamRef(upstream, remotes.map(r => r.name));
+      const { remote } = splitUpstreamRef(upstream, names);
       if (remote) return remote;
     }
+    return mainRemote(names) ?? 'origin';
   } catch { /* fall back to origin */ }
   return 'origin';
 }

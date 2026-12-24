@@ -292,6 +292,12 @@ describe('MainPanel refresh inputs', () => {
     expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
   });
 
+  it('reads the commit link rules from the only remote when it is not called origin', async () => {
+    H.git.remotes.mockResolvedValue([{ name: 'company' }]);
+    await dispatch({ type: 'webviewReady' });
+    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('company'));
+  });
+
   it('reads the new repo\'s commit link rules on a repo switch', async () => {
     await dispatch({ type: 'webviewReady' });
     H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];

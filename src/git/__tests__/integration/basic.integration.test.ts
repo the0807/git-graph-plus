@@ -842,6 +842,17 @@ describe('GitService integration — basic queries', () => {
       expect(result).toBe(currentBranch(repo.path));
     });
 
+    it('resolves the HEAD of the only remote when it is not called origin', async () => {
+      commit(repo.path, 'init', { 'a.txt': '1\n' });
+      runGit(repo.path, ['branch', '-m', 'trunk']);
+      runGit(repo.path, ['branch', 'develop']);
+      remote = createTempRepo({ bare: true });
+      runGit(repo.path, ['remote', 'add', 'company', remote.path]);
+      runGit(repo.path, ['push', '-u', 'company', 'trunk']);
+      runGit(repo.path, ['remote', 'set-head', 'company', 'trunk']);
+      expect(await new GitService(repo.path).defaultBranch()).toBe('trunk');
+    });
+
     it('ignores a local branch named like origin/HEAD\'s target', async () => {
       commit(repo.path, 'init', { 'a.txt': '1\n' });
       remote = createTempRepo({ bare: true });

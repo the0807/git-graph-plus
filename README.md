@@ -290,7 +290,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | Custom `{ pattern, url }` regex rules that turn commit-message text into clickable links |
-| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` and `!123` to issues and pull/merge requests from the `origin` remote (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, hosts containing `gitlab`, `gitea` or `forgejo`, or `repoLinkHosts`) |
+| `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` and `!123` to issues and pull/merge requests from the `origin` remote, or the first one without an `origin` (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, hosts containing `gitlab`, `gitea` or `forgejo`, or `repoLinkHosts`) |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github`, `gitlab` or `gitea` (also for Forgejo) so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |
 | `gitGraphPlus.branchBadgeBarThickness` | `thin`        | Branch badge bar thickness (`thin`, `medium`, `thick`)   |
 | `gitGraphPlus.branchColors`            | `[]`          | Fixed branch colors by name pattern (regex → hex)        |
