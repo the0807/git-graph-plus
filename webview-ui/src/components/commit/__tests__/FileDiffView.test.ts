@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
-import FileDiffView, { MAX_RENDER_LINES } from '../FileDiffView.svelte';
+import FileDiffView from '../FileDiffView.svelte';
+import { MAX_RENDER_LINES } from '../../../lib/utils/diff-rendering.svelte';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';

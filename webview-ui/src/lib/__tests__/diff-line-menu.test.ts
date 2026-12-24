@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildDiffLineMenu } from '../diff-line-menu';
-import type { ReverseTarget } from '../../components/commit/FileDiffView.svelte';
+import type { ReverseTarget } from '../diff-line-menu';
 
 const target = (over: Partial<ReverseTarget> = {}): ReverseTarget => ({
   commitHash: 'abc', file: 'a.ts', hunkIndex: 2, selectionText: '', x: 0, y: 0, ...over,

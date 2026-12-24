@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { buildDiffLineMenu } from '../../lib/diff-line-menu';
+  import { buildDiffLineMenu, type ReverseTarget } from '../../lib/diff-line-menu';
   import { buildCommitFileMenu, buildCommitFolderMenu } from '../../lib/file-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
@@ -19,7 +19,7 @@
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import CommitFilesPanel from './CommitFilesPanel.svelte';
   import CommitInfo, { type MessageOverride } from './CommitInfo.svelte';
-  import FileDiffView, { type ReverseTarget } from './FileDiffView.svelte';
+  import FileDiffView from './FileDiffView.svelte';
   import FilesResizeHandle from './FilesResizeHandle.svelte';
 
   interface Props {

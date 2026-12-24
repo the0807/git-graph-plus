@@ -1,3 +1,4 @@
+import { t } from './i18n/index.svelte';
 import type { DiffData } from './types';
 
 type Hunk = DiffData['hunks'][number];
@@ -35,4 +36,9 @@ export function hunkLineRange(hunk: Hunk, bothSides = false): string {
   const newRange = lineRange(hunk.newStart, hunk.newLines);
   if (bothSides && hunk.oldLines > 0 && hunk.newLines > 0) return `${oldRange} → ${newRange}`;
   return hunk.newLines > 0 ? newRange : oldRange;
+}
+
+/** Friendly hunk header label, e.g. "Hunk 1: Lines 1-5" (see hunkLineRange). */
+export function hunkLabel(hunk: DiffData['hunks'][number], hunkIdx: number, bothSides = false): string {
+  return t('file.hunkLabel', { n: hunkIdx + 1, range: hunkLineRange(hunk, bothSides) });
 }
