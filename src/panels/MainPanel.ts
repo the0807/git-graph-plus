@@ -51,7 +51,8 @@ import { shortRefName } from '../git/ref-names';
  *  a failure can come after a step that worked (a pull after the checkout), so
  *  the graph is refreshed then as well. */
 const HEAD_MOVING: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>([
-  'checkout', 'createBranch', 'fastForward', 'pull', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
+  'checkout', 'createBranch', 'fastForward', 'pull', 'merge', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
+  'continueOperation',
 ]);
 
 const abbrevRef = async (git: GitService, ref: string): Promise<string> =>

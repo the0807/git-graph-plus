@@ -619,6 +619,8 @@ describe('MainPanel error handling', () => {
       { type: 'checkout', payload: { ref: 'other', localChanges: 'keep' } },
       { type: 'pull', payload: { stash: true } },
       { type: 'rebase', payload: { onto: 'main', autostash: true } },
+      { type: 'merge', payload: { branch: 'x' } },
+      { type: 'continueOperation' },
     ]) {
       const before = postedOfType('conflictData').length;
       await dispatch(message);
