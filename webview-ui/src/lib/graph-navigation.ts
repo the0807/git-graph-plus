@@ -12,8 +12,9 @@ function positionOf(commits: ReadonlyArray<NavCommit>, hash: string, index?: Rea
  * The commit an arrow key selects next: one row down or up. With Ctrl/Cmd held,
  * see computeJumpTarget.
  *
- * `commits` is the displayed list, newest-first (index 0 = top). Returns the hash to select, or null when there is no valid move (caller keeps
- * the current selection).
+ * `commits` is the displayed list, newest-first (index 0 = top). Returns the
+ * hash to select, or null when there is no valid move (the caller keeps the
+ * current selection).
  */
 export function computeNavigationTarget(
   commits: ReadonlyArray<NavCommit>,

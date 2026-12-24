@@ -170,8 +170,9 @@ body:is(.vscode-light, .vscode-high-contrast-light) .ref-badge.badge-head {
 }
 
 /* High contrast. HC light themes put vscode-high-contrast and
-   vscode-high-contrast-light on <body> (not vscode-light), so this rule supplies the text color while the light rules above
-   supply pale fills - a hardcoded white was unreadable there (#80).
+   vscode-high-contrast-light on <body> (not vscode-light), so this rule
+   supplies the text color while the light rules above supply pale fills - a
+   hardcoded white was unreadable there (#80).
    strongForeground is white in HC dark and black in HC light; the foreground
    fallback covers VS Code builds without strongForeground. */
 body.vscode-high-contrast .ref-badge {

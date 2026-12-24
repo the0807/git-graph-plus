@@ -3,8 +3,9 @@
  *
  * Mirrors `git rebase --autosquash`: `fixup! <subject>` / `squash! <subject>` /
  * `amend! <subject>` commits are moved directly below the commit they target
- * and their action is set to `fixup` / `squash` / `fixup` (with `amendMessage`). The actual rebase is still applied through the
- * existing interactiveRebase path — this only rearranges the todo list.
+ * and their action is set to `fixup` / `squash` / `fixup` (with `amendMessage`).
+ * The rebase itself still runs through the usual interactiveRebase path: this
+ * only rearranges the todo list.
  */
 
 import { fullMessage } from '../../../src/git/commit-message';

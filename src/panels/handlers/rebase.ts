@@ -11,7 +11,8 @@ import { hostActions } from '../../host/host-actions';
 import { runOrOfferCommand } from '../../host/offer-command';
 
 /**
- * Re-posts which of the conflicted files are resolved, or that the conflict is over. Without known conflicts there is nothing to report.
+ * Re-posts which of the conflicted files are resolved, or that the conflict is
+ * over. Without known conflicts there is nothing to report.
  */
 async function postConflictStatus(ctx: PanelContext): Promise<void> {
   if (ctx.allConflictFiles.length === 0) return;

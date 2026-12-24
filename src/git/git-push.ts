@@ -144,7 +144,8 @@ export class GitPush {
    * With `remote` the target is `<remote>/<current branch>`. Without it the
    * target is the upstream, the way a plain push of the branch would resolve it
    * (a renamed branch goes to its own name, see renamedUpstreamRemote, and so
-   * does one pushed to another remote than its upstream's), or the default remote when there is no upstream.
+   * does one pushed to another remote than its upstream's), or the default
+   * remote when there is no upstream.
    * A commit source can't set an upstream, so there is no -u here.
    */
   async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode }): Promise<PushOutcome> {

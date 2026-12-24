@@ -15,8 +15,9 @@ import { commitStore } from './stores/commits.svelte';
 
 /**
  * Apply a host message that only updates a shared store: settings, themes,
- * avatars, signature statuses, the uncommitted row. Returns false for every other message, which
- * App.svelte handles because it touches the app's own view state.
+ * avatars, signature statuses, the uncommitted row. Returns false for every
+ * other message, which app-messages.svelte.ts handles because it touches the
+ * app's own view state.
  */
 export function applyStoreMessage(msg: ExtensionMessage): boolean {
   switch (msg.type) {
