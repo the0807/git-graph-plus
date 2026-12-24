@@ -131,3 +131,20 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
   items.push(MENU_SEPARATOR, ...pathMenuItems(path));
   return items;
 }
+
+/** The context menu of a folder in a commit's changed files. */
+export function buildCommitFolderMenu(folder: string, { hash, subject }: Pick<Commit, 'hash' | 'subject'>, stashIndex: number | null): MenuItem[] {
+  const items: MenuItem[] = [{
+    label: t('file.createPatchFromFolder'),
+    action: () => getVsCodeApi().postMessage({ type: 'saveCommitPatch', payload: { hash, paths: [folder] } }),
+  }];
+  if (stashIndex !== null) {
+    const stash = { hash, index: stashIndex, message: subject };
+    items.push(MENU_SEPARATOR);
+    items.push({
+      label: t('file.restoreStashFromFolder'),
+      action: () => modalStore.openStashRestore(stash, [folder]),
+    });
+  }
+  return items;
+}

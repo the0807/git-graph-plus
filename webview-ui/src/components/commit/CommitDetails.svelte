@@ -1,35 +1,26 @@
 <script lang="ts">
-  import { isTypingInField } from '../../lib/utils/typing-target';
-  import { onHostMessage } from '../../lib/utils/host-request';
-  import { statusColor, statusLabel } from '../../lib/file-status';
-  import type { ExtensionMessage } from '../../lib/vscode-api';
-  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import type { Commit, DiffData, CommitSignature, MultiCommitFileCommit, LfsFile, LfsLock, CommitDetailsTab } from '../../lib/types';
-  import { getVsCodeApi } from '../../lib/vscode-api';
-  import { uiStore } from '../../lib/stores/ui.svelte';
-  import { commitStore } from '../../lib/stores/commits.svelte';
-  import { onMount, onDestroy, untrack } from 'svelte';
-  import { separatorKeyValue } from '../../lib/separator-keys';
-  import { t } from '../../lib/i18n/index.svelte';
-  import { avatarStore } from '../../lib/stores/avatars.svelte';
-  import FileDiffView from './FileDiffView.svelte';
-  import type { ReverseTarget } from './FileDiffView.svelte';
-  import ContextMenu from '../common/ContextMenu.svelte';
-  import type { MenuItem } from '../common/ContextMenu.svelte';
-  import { LruCache } from '../../lib/utils/lru-cache';
-  import { buildDiffLineMenu } from '../../lib/diff-line-menu';
-  import CommitHoverCard from '../common/CommitHoverCard.svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { modalStore } from '../../lib/stores/modals.svelte';
-  import CommitInfo, { type MessageOverride } from './CommitInfo.svelte';
+  import { buildDiffLineMenu } from '../../lib/diff-line-menu';
+  import { buildCommitFileMenu, buildCommitFolderMenu } from '../../lib/file-menu';
+  import { t } from '../../lib/i18n/index.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
-  import { toFlatFileList, type FileSortKey } from '../../lib/utils/fileList';
-  import { buildFileTree, collectFilePaths, allFolderPaths, folderKeysAbove, folderToToggle, type FileTreeNode } from '../../lib/utils/fileTree';
-  import { toggleFileSelection } from '../../lib/file-selection';
-  import FileIcon from '../common/FileIcon.svelte';
-  import { trackDrag } from '../../lib/utils/drag';
-  import { MENU_SEPARATOR } from '../../lib/menu';
-  import { buildCommitFileMenu } from '../../lib/file-menu';
+  import { uiStore } from '../../lib/stores/ui.svelte';
+  import type { Commit, CommitDetailsTab } from '../../lib/types';
+  import { CommitChanges } from '../../lib/utils/commit-changes.svelte';
+  import { CommitFileSelection } from '../../lib/utils/commit-file-selection.svelte';
+  import { CommitPreview } from '../../lib/utils/commit-preview.svelte';
+  import type { FileSortKey } from '../../lib/utils/fileList';
+  import { FileTreeState } from '../../lib/utils/file-tree-state.svelte';
+  import type { FileTreeNode } from '../../lib/utils/fileTree';
+  import { onHostMessage } from '../../lib/utils/host-request';
+  import { getVsCodeApi } from '../../lib/vscode-api';
+  import CommitHoverCard from '../common/CommitHoverCard.svelte';
+  import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
+  import CommitFilesPanel from './CommitFilesPanel.svelte';
+  import CommitInfo, { type MessageOverride } from './CommitInfo.svelte';
+  import FileDiffView, { type ReverseTarget } from './FileDiffView.svelte';
+  import FilesResizeHandle from './FilesResizeHandle.svelte';
 
   interface Props {
     commit?: Commit;
@@ -41,80 +32,13 @@
 
   const vscode = getVsCodeApi();
 
-  interface CommitFile {
-    path: string;
-    status: string; // A=added, M=modified, D=deleted, R=renamed, C=copied
-    oldPath?: string;
-  }
+  const changes = new CommitChanges(() => commit);
+  const tree = new FileTreeState(() => changes.files);
+  const selection = new CommitFileSelection({ multiple: () => !!commit, opensInEditor: () => combined, open: openFileDiff });
+  const preview = new CommitPreview();
 
-  // Raw: replaced whole, never edited in place, and a large commit's diffs
-  // (every line of every hunk) are too big to proxy deeply.
-  let files = $state.raw<CommitFile[]>([]);
-  let diffs = $state.raw<DiffData[]>([]);
-  // A 3+ commit selection: which selected commits changed each file (null
-  // outside that mode), and the per-commit diffs of the files opened so far.
-  let multiFileCommits = $state.raw<Map<string, MultiCommitFileCommit[]> | null>(null);
-  let sectionCache = $state.raw(new Map<string, Array<{ commit: string; diff: DiffData }>>());
-
-  function resetMultiCommit() {
-    multiFileCommits = null;
-    sectionCache = new Map();
-  }
-  let selectedFile = $state<string | null>(null);
-  // Files Ctrl/Cmd-clicked for "Create Patch from selected" (committed view only).
-  let selectedPatchFiles = $state<Set<string>>(new Set());
-  let lfsFiles = $state<LfsFile[]>([]);
-  let lfsLocks = $state<LfsLock[]>([]);
-  // On-demand signature for the selected commit, fetched independently of the
-  // graph-wide setting so the panel always shows verification status.
-  let signature = $state<CommitSignature | null>(null);
-
-  let fileContextMenu = $state<{ x: number; y: number; items: MenuItem[]; compact?: boolean } | null>(null);
-  // The row a context menu is currently open on, so it stays outlined (like the
-  // commit graph's right-click highlight) until the menu closes. Keyed by path.
-  let contextMenuRowKey = $state<string | null>(null);
-
-  // Single entry point for every reverse action. Omitting hunkIndex reverses the
-  // whole file; omitting lineIndices reverses the whole hunk (see patch-builder).
-  function postReverse(commit: string, file: string, hunkIndex?: number, lineIndices?: number[]) {
-    vscode.postMessage({ type: 'reverseCommitChanges', payload: { commit, file, oldPath: oldPathOf(file), hunkIndex, lineIndices } });
-  }
-
-  /** A renamed file's path before the change. git pairs the two sides as a
-   *  rename only when it is given both paths; with the new one alone the file
-   *  reads as wholly added. */
-  function oldPathOf(file: string): string | undefined {
-    return files.find(f => f.path === file)?.oldPath;
-  }
-
-  // Right-click on a diff line (committed view). FileDiffView hands us the
-  // location and the hunk; the menu lives here, with the file tree's.
-  function handleDiffReverse(target: ReverseTarget) {
-    const items = buildDiffLineMenu(target, {
-      copy: text => { vscode.postMessage({ type: 'copyToClipboard', payload: { text } }); fileContextMenu = null; },
-      reverse: lineIndices => { postReverse(target.commitHash, target.file, target.hunkIndex, lineIndices); fileContextMenu = null; },
-    });
-    fileContextMenu = { x: target.x, y: target.y, items };
-  }
-
-  // The per-hunk header "Reverse Hunk" button reverses immediately (no menu).
-  function handleHunkReverse(target: Pick<ReverseTarget, 'commitHash' | 'file' | 'hunkIndex'>) {
-    postReverse(target.commitHash, target.file, target.hunkIndex);
-  }
-
-  // The "Reverse Selected Lines" button reverses just the dragged changed lines.
-  function handleLinesReverse(target: Pick<ReverseTarget, 'commitHash' | 'file' | 'hunkIndex'> & { lineIndices: number[] }) {
-    postReverse(target.commitHash, target.file, target.hunkIndex, target.lineIndices);
-  }
-  let previewCommit = $state<Commit | null>(null);
-  let previewPos = $state<{ x: number; y: number } | null>(null);
-  let hoveredHash = $state<string | null>(null);
-  // Bounded LRU so hover previews over many commits don't grow the cache without limit.
-  const previewCache = new LruCache<string, Commit>(100);
-  let previewTimeout: ReturnType<typeof setTimeout> | null = null;
-
-  const lfsFileSet = $derived(new Set(lfsFiles.map(f => f.path)));
-  const lfsLockMap = $derived(new Map(lfsLocks.map(l => [l.path, l.owner])));
+  /** The open context menu; `row` is the file or folder it is about. */
+  let menu = $state<{ x: number; y: number; items: MenuItem[]; compact?: boolean; row?: string } | null>(null);
 
   // The stash this commit represents, if any (graph rows for stashes carry a
   // ref of type 'stash' named `stash@{N}`).
@@ -127,13 +51,9 @@
   // Reversing against the working tree is offered only for a real commit that
   // isn't a stash (stashes offer "restore" instead). Gates every reverse callback
   // passed to FileDiffView and the tree's "Reverse File" action.
-  const canReverseInThisView = $derived(!!commit && stashIndex === null);
+  const canReverse = $derived(!!commit && stashIndex === null);
 
-  const FILES_PANEL_MIN = 120;
-  const FILES_PANEL_MAX = 480;
   let filesPanelWidth = $state(300);
-  // Ends the files-panel resize drag; set while one is in progress.
-  let endResize = $state<(() => void) | null>(null);
   // svelte-ignore state_referenced_locally
   let activeTab = $state<CommitDetailsTab>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
   // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
@@ -141,72 +61,27 @@
   // editor. A comparison has no details to show, so it keeps the tabbed view.
   const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit && !(uiStore.commitDetailFullscreen && uiStore.fullscreenForDiff));
 
-  let activeHash = $state('');
+  const selectedDiff = $derived(changes.diffOf(selection.current));
+  const selectedSections = $derived(changes.sectionsOf(selection.current));
 
-  let selectedDiff = $derived(diffs.find(d => d.file === (selectedFile ?? '')) ?? null);
-
-  let selectedSections = $derived.by(() => {
-    if (!selectedFile) return [];
-    return (sectionCache.get(selectedFile) ?? [])
-      .map(s => ({ ...s, shortHash: shortHash(s.commit), subject: commitStore.getCommit(s.commit)?.subject ?? '' }));
-  });
-
-  // The files panel is on the left in the tabbed view and on the right in the
-  // combined one, where dragging the handle left widens it.
-  function startResize(e: MouseEvent) {
-    const startWidth = filesPanelWidth;
-    const sign = combined ? -1 : 1;
-    endResize = trackDrag(e, (dx) => {
-      filesPanelWidth = Math.min(FILES_PANEL_MAX, Math.max(FILES_PANEL_MIN, startWidth + sign * dx));
-    }, { cursor: 'col-resize', onEnd: () => { endResize = null; } });
-  }
-
-  function handleResizeKey(e: KeyboardEvent) {
-    const next = separatorKeyValue(e, {
-      value: filesPanelWidth, min: FILES_PANEL_MIN, max: FILES_PANEL_MAX, step: 20, increase: combined ? 'ArrowLeft' : 'ArrowRight',
-    });
-    if (next !== null) filesPanelWidth = next;
-  }
-
-  // A click on the already-open file collapses its inline diff, but the first
-  // click of a double-click must not: the double-click opens the editor diff and
-  // should leave the inline diff open. So collapsing waits out the double-click
-  // window, and a double-click cancels it (no close-then-reopen flicker).
-  const COLLAPSE_DELAY_MS = 250;
-  let pendingCollapse: ReturnType<typeof setTimeout> | null = null;
-  function deferCollapse(collapse: () => void) {
-    cancelPendingCollapse();
-    pendingCollapse = setTimeout(() => {
-      pendingCollapse = null;
-      collapse();
-    }, COLLAPSE_DELAY_MS);
-  }
-  function cancelPendingCollapse() {
-    if (pendingCollapse) {
-      clearTimeout(pendingCollapse);
-      pendingCollapse = null;
-    }
-  }
+  onMount(() => onHostMessage(msg => {
+    if (msg.type === 'commitData') preview.receive(msg.payload.commit);
+    else changes.receive(msg);
+  }));
 
   onDestroy(() => {
-    cancelPendingCollapse();
-    endResize?.();
+    selection.cancelCollapse();
     // A hover-preview timer may still be pending when the panel closes; without
     // this it fires post-unmount and posts a now-pointless getCommitData.
-    if (previewTimeout) clearTimeout(previewTimeout);
+    preview.leave();
   });
 
   // Request commit diff only when hash actually changes (not on object reference changes from fullRefresh)
   $effect(() => {
     const hash = commit?.hash ?? '';
-    if (hash !== activeHash) {
-      activeHash = hash;
-      files = [];
-      diffs = [];
-      resetMultiCommit();
-      selectedFile = null;
-      selectedPatchFiles = new Set();
-      signature = null;
+    if (hash !== changes.hash) {
+      changes.load(hash);
+      selection.select(null);
       if (hash) {
         // A pending tab request for this commit wins; a stash opens on its
         // changes (as from the sidebar); otherwise
@@ -221,9 +96,6 @@
         } else {
           activeTab = untrack(() => uiStore.commitDetailsDefaultTab);
         }
-        vscode.postMessage({ type: 'getCommitDiff', payload: { hash } });
-        vscode.postMessage({ type: 'getLfsFiles' });
-        vscode.postMessage({ type: 'getCommitSignature', payload: { hash } });
       }
     }
   });
@@ -233,7 +105,7 @@
   // it up once that commit is selected.
   $effect(() => {
     const req = uiStore.detailsTabRequest;
-    if (req && activeHash && sameCommit(req.hash, activeHash)) {
+    if (req && changes.hash && sameCommit(req.hash, changes.hash)) {
       activeTab = req.tab;
       uiStore.detailsTabRequest = null;
     }
@@ -243,19 +115,18 @@
     const file = uiStore.fileDiffRequest;
     if (file === null) return;
     uiStore.fileDiffRequest = null;
-    if (files.some(f => f.path === file)) showDiffOf(file);
+    if (changes.files.some(f => f.path === file)) showDiffOf(file);
   });
 
   // Opened for its diff, but of no file in particular (a stash).
   $effect(() => {
-    if (!uiStore.commitDetailFullscreen || !uiStore.fullscreenForDiff || files.length === 0) return;
-    untrack(() => { if (selectedFile === null) showDiffOf(files[0].path); });
+    if (!uiStore.commitDetailFullscreen || !uiStore.fullscreenForDiff || changes.files.length === 0) return;
+    untrack(() => { if (selection.current === null) showDiffOf(changes.files[0].path); });
   });
 
   function showDiffOf(file: string) {
     activeTab = 'changes';
-    selectedFile = file;
-    selectedPatchFiles = new Set([file]);
+    selection.select(file);
   }
 
   // Hashes may arrive abbreviated on one side.
@@ -263,7 +134,7 @@
     return a.startsWith(b) || b.startsWith(a);
   }
 
-  // Compare mode keeps activeHash === '' across successive comparisons, so the
+  // Compare mode keeps changes.hash === '' across successive comparisons, so the
   // hash-based reset above never fires when the user switches compare target.
   // Clear the stale file list/diffs the moment the compare refs change, so the
   // panel doesn't show the previous comparison's files until the new data lands.
@@ -274,255 +145,23 @@
     if (!commit && uiStore.comparing) {
       // Read r1/r2 above so this effect re-runs whenever they change.
       void r1; void r2;
-      files = [];
-      diffs = [];
-      resetMultiCommit();
-      selectedFile = null;
-      selectedPatchFiles = new Set();
+      changes.clear();
+      selection.select(null);
     }
   });
 
-  $effect(() => {
-    // The combined layout has no inline diff to fill.
-    if (selectedFile && activeHash && !combined) {
-      // Check if we already have the diff
-      if (!diffs.some(d => d.file === selectedFile)) {
-         vscode.postMessage({ type: 'getFileDiff', payload: { hash: activeHash, file: selectedFile, oldPath: oldPathOf(selectedFile) } });
-      }
-    }
-  });
-
-  // Compare mode (two commits, or a commit vs the working tree) gets only the
-  // file list up front; fetch the opened file's diff on demand. The 3+ commit
-  // selection has its own per-file request below.
-  $effect(() => {
-    const file = selectedFile;
-    const ref1 = uiStore.compareRef1;
-    if (!file || commit || !uiStore.comparing || !ref1 || multiFileCommits) return;
-    if (diffs.some(d => d.file === file)) return;
-    vscode.postMessage({ type: 'getCompareFileDiff', payload: { ref1, ref2: uiStore.compareRef2, file, oldPath: oldPathOf(file) } });
-  });
-
-  // A 3+ commit selection reads an opened file's per-commit diffs on demand.
-  $effect(() => {
-    const file = selectedFile;
-    const byFile = multiFileCommits;
-    if (!file || !byFile || commit || !uiStore.comparing || sectionCache.has(file)) return;
-    const commits = byFile.get(file);
-    if (commits) vscode.postMessage({ type: 'getMultiCommitFileSections', payload: { file, commits } });
-  });
-
-  function commitKey(commits: MultiCommitFileCommit[]): string {
-    return commits.map(c => `${c.commit}:${c.oldPath ?? ''}`).join(',');
-  }
-
-  onMount(() => {
-    function handleMessage(msg: ExtensionMessage) {
-      if (msg.type === 'multiCommitFilesData') {
-        if (commit || !uiStore.comparing) return; // only valid in compare mode
-        files = msg.payload.files.map(({ commits: _commits, ...f }) => f);
-        diffs = [];
-        multiFileCommits = new Map(msg.payload.files.map(f => [f.path, f.commits]));
-        sectionCache = new Map();
-      }
-      if (msg.type === 'multiCommitFileSectionsData') {
-        // Sections for a selection the user has since changed are dropped.
-        const current = multiFileCommits?.get(msg.payload.file);
-        if (!current || commitKey(current) !== commitKey(msg.payload.commits)) return;
-        const next = new Map(sectionCache);
-        next.set(msg.payload.file, msg.payload.sections);
-        sectionCache = next;
-      }
-      if (msg.type === 'commitDiffData') {
-        // Discard stale responses from previous commit selections
-        if (msg.payload.hash !== activeHash) return;
-        files = msg.payload.files;
-        resetMultiCommit();
-      }
-      if (msg.type === 'fileDiffData') {
-        if (msg.payload.hash !== activeHash) return;
-        // A compare diff for a comparison the user has since left.
-        const cmp = msg.payload.compare;
-        if (cmp && (commit || !uiStore.comparing || cmp.ref1 !== uiStore.compareRef1 || cmp.ref2 !== uiStore.compareRef2)) return;
-        if (msg.payload.diff) {
-          diffs = [...diffs.filter(d => d.file !== msg.payload.file), msg.payload.diff];
-        }
-      }
-      if (msg.type === 'lfsData') {
-        lfsFiles = msg.payload.files;
-        lfsLocks = msg.payload.locks;
-      }
-      if (msg.type === 'commitSignatureData') {
-        // Discard stale responses from previous commit selections.
-        if (msg.payload.hash !== activeHash) return;
-        signature = msg.payload.signature;
-      }
-      if (msg.type === 'commitData') {
-        const c = msg.payload.commit;
-        previewCache.set(c.hash, c);
-        // Warm the cached avatar (resolved by the extension host).
-        avatarStore.url(c.author.email);
-
-        // Only show if still hovering and this is the right hash
-        if (hoveredHash === c.hash && previewPos && !previewCommit) {
-           previewCommit = c;
-        }
-      }
-    }
-    const stopListening = onHostMessage(handleMessage);
-    return stopListening;
-  });
-
-  function handleParentMouseEnter(e: MouseEvent, hash: string) {
-    if (previewTimeout) clearTimeout(previewTimeout);
-    
-    const x = e.clientX;
-    const y = e.clientY;
-    hoveredHash = hash;
-
-    previewTimeout = setTimeout(() => {
-      const cached = previewCache.get(hash) || commitStore.getCommit(hash);
-      if (cached) {
-        // Warm the cached avatar (resolved by the extension host).
-        avatarStore.url(cached.author.email);
-
-        previewCommit = cached;
-        previewPos = { x, y };
-      } else {
-        previewPos = { x, y };
-        vscode.postMessage({ type: 'getCommitData', payload: { hash } });
-      }
-    }, 400);
-  }
-
-  function handleParentMouseLeave() {
-    if (previewTimeout) clearTimeout(previewTimeout);
-    previewTimeout = null;
-    previewCommit = null;
-    previewPos = null;
-    hoveredHash = null;
-  }
-
-  let expandedDirs = $state<Set<string>>(new Set());
-
-  // A collapsed folder counts as selected when every changed file under it is
-  // selected. An expanded folder is never highlighted: its files are visible and
-  // already highlighted individually, so highlighting the folder too is redundant
-  // (and looked wrong for a folder holding a single, plainly-selected file).
-  function isFolderSelected(node: FileTreeNode): boolean {
-    if (selectedPatchFiles.size === 0 || expandedDirs.has(node.path)) return false;
-    const filesUnder = filesUnderFolder.get(node.path) ?? [];
-    return filesUnder.length > 0 && filesUnder.every(p => selectedPatchFiles.has(p));
-  }
-
-  let fileTree = $derived(buildFileTree(files));
-  // Each folder row's changed files, gathered once per tree rather than per
-  // row on every render.
-  const filesUnderFolder = $derived.by(() => {
-    const out = new Map<string, string[]>();
-    const visit = (nodes: readonly FileTreeNode[]) => {
-      for (const node of nodes) {
-        if (node.isFile) continue;
-        out.set(node.path, collectFilePaths(node));
-        visit(node.children);
-      }
-    };
-    visit(fileTree);
-    return out;
-  });
-
-  // Flat list view (issue #60). Derived alongside the trees so toggling is instant.
-  let isListView = $derived(uiPrefs.fileViewMode === 'list');
-  let fileList = $derived(toFlatFileList(files, uiPrefs.fileSortKey));
-
-  // Parent folder of the selected file: its children's guide at that level is
-  // drawn highlighted, as in VS Code trees.
-  let activeGuideDir = $derived.by(() => {
-    if (!selectedFile) return null;
-    const i = selectedFile.lastIndexOf('/');
-    return i >= 0 ? selectedFile.slice(0, i) : null;
-  });
-
-  function toggleFileViewMode(): void {
-    uiPrefs.setFileViewMode(isListView ? 'tree' : 'list');
-  }
-
-  function openSortMenu(e: MouseEvent): void {
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const options: Array<[FileSortKey, string]> = [
-      ['path', t('details.sortByPath')],
-      ['name', t('details.sortByName')],
-      ['status', t('details.sortByStatus')],
-    ];
-    fileContextMenu = {
-      x: rect.left,
-      y: rect.bottom,
-      compact: true,
-      items: options.map(([key, label]) => ({
-        label,
-        icon: uiPrefs.fileSortKey === key ? 'check' : 'blank',
-        action: () => { uiPrefs.setFileSortKey(key); fileContextMenu = null; },
-      })),
-    };
-  }
+  // Fetch the opened file's diff. The combined layout has none to fill.
+  $effect(() => { if (selection.current && !combined) changes.requestDiff(selection.current); });
+  $effect(() => { if (selection.current) changes.requestCompareDiff(selection.current); });
+  $effect(() => { if (selection.current) changes.requestSections(selection.current); });
 
   // Mirror the local file selection into the store so the global Esc handler can
   // tell whether a file is selected. Cleared on unmount so a closed panel never
   // leaves the flag stuck on.
   $effect(() => {
-    uiStore.commitFileSelected = selectedFile !== null;
+    uiStore.commitFileSelected = selection.current !== null;
     return () => { uiStore.commitFileSelected = false; };
   });
-
-  // Keyboard navigation while a file is selected (CommitGraph leaves plain arrows
-  // alone while uiStore.commitFileSelected is set):
-  //   ↑/↓ step through the visible file rows (tree or list order) instead of
-  //       changing the commit.
-  //   ←/→ fold/unfold the folders holding the selected file, like the graph's
-  //       merge folding (#95): ← collapses the innermost visible ancestor folder,
-  //       → expands the outermost collapsed one.
-  let filesListEl = $state<HTMLElement | null>(null);
-
-  // expandedDirs keys of the folder rows above the selected file, outermost first.
-  function selectedFileAncestorKeys(): string[] {
-    return selectedFile && !isListView ? folderKeysAbove(fileTree, selectedFile) : [];
-  }
-
-  function handleFileNavKey(e: KeyboardEvent) {
-    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    if (!selectedFile || !filesListEl) return;
-    if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    if (isTypingInField()) return;
-
-    const ancestors = selectedFileAncestorKeys();
-    const firstCollapsed = ancestors.findIndex(k => !expandedDirs.has(k));
-
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      const dir = folderToToggle(ancestors, expandedDirs, e.key === 'ArrowRight' ? 'expand' : 'collapse');
-      if (dir) toggleDir(dir);
-      return;
-    }
-
-    // The selected row may be hidden in a collapsed folder: step from that
-    // folder's row instead.
-    const rows = Array.from(filesListEl.querySelectorAll<HTMLElement>('[data-file-key], [data-dir-key]'));
-    let idx = rows.findIndex(r => r.dataset.fileKey === selectedFile);
-    if (idx < 0 && firstCollapsed >= 0) {
-      idx = rows.findIndex(r => r.dataset.dirKey === ancestors[firstCollapsed]);
-    }
-    e.preventDefault();
-    const step = e.key === 'ArrowDown' ? 1 : -1;
-    let next: HTMLElement | undefined;
-    for (let i = idx < 0 ? 0 : idx + step; i >= 0 && i < rows.length; i += step) {
-      if (rows[i].dataset.fileKey !== undefined) { next = rows[i]; break; }
-    }
-    if (!next) return;
-    // Reuse the row's click handler so selection and diff loading stay in one place.
-    next.click();
-    next.focus({ preventScroll: true });
-    next.scrollIntoView({ block: 'nearest' });
-  }
 
   // When Esc asks to clear the selection (via the store signal), drop the local
   // selection. The panel stays open; only the file/preview is deselected.
@@ -531,8 +170,7 @@
     const signal = uiStore.clearCommitFileSelectionSignal;
     if (signal !== lastClearSignal) {
       lastClearSignal = signal;
-      selectedFile = null;
-      selectedPatchFiles = new Set();
+      selection.select(null);
       // The clicked file/dir button still holds focus; Esc is a keyboard event,
       // so :focus-visible would draw an outline on it after deselecting. Blur it.
       const active = document.activeElement as HTMLElement | null;
@@ -544,25 +182,13 @@
 
   // Auto-expand all directories when files change
   $effect(() => {
-    if (files.length > 0) expandedDirs = allFolderPaths(files);
+    if (changes.files.length > 0) tree.expandAll();
   });
-
-  function toggleDir(dirPath: string) {
-    const next = new Set(expandedDirs);
-    if (next.has(dirPath)) {
-      next.delete(dirPath);
-    } else {
-      next.add(dirPath);
-    }
-    expandedDirs = next;
-  }
-
-  // ── File list rows ──
 
   /** Open a changed file's diff in the editor, for whatever this view shows:
    *  a commit, a comparison of two refs, a ref against the working tree. */
   function openFileDiff(path: string) {
-    const oldPath = oldPathOf(path);
+    const oldPath = changes.oldPathOf(path);
     if (commit) {
       vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, commitHash: commit.hash } });
     } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
@@ -572,204 +198,77 @@
     }
   }
 
-  function onCommitFileClick(e: MouseEvent, path: string) {
-    // The second click of a double-click: ondblclick handles it.
-    if (e.detail > 1) return;
-    if ((e.ctrlKey || e.metaKey) && commit) {
-      const next = toggleFileSelection({ selected: selectedPatchFiles, current: selectedFile }, path);
-      selectedPatchFiles = next.selected;
-      selectedFile = next.current;
-      return;
-    }
-    if (combined) {
-      // Select the file and open its diff in the editor. A keyboard step
-      // (.click() from the arrow keys, detail 0) only selects, so arrowing
-      // through the list doesn't move focus to the editor at each row.
-      cancelPendingCollapse();
-      selectedFile = path;
-      selectedPatchFiles = new Set([path]);
-      if (e.detail === 1) openFileDiff(path);
-      return;
-    }
-    // Plain click: select just this file (toggle off if it's the sole selection).
-    if (selectedFile === path && selectedPatchFiles.size <= 1) {
-      deferCollapse(() => {
-        if (selectedFile === path && selectedPatchFiles.size <= 1) {
-          selectedFile = null;
-          selectedPatchFiles = new Set();
-        }
-      });
-    } else {
-      cancelPendingCollapse();
-      selectedFile = path;
-      selectedPatchFiles = new Set([path]);
-    }
+  // Single entry point for every reverse action. Omitting hunkIndex reverses the
+  // whole file; omitting lineIndices reverses the whole hunk (see patch-builder).
+  function postReverse({ commitHash, file, hunkIndex, lineIndices }: { commitHash: string; file: string; hunkIndex?: number; lineIndices?: number[] }) {
+    vscode.postMessage({ type: 'reverseCommitChanges', payload: { commit: commitHash, file, oldPath: changes.oldPathOf(file), hunkIndex, lineIndices } });
   }
 
-  function onCommitFileContextMenu(e: MouseEvent, path: string) {
+  // Right-click on a diff line (committed view). FileDiffView hands us the
+  // location and the hunk; the menu lives here, with the file tree's.
+  function openLineMenu(target: ReverseTarget) {
+    const items = buildDiffLineMenu(target, {
+      copy: text => { vscode.postMessage({ type: 'copyToClipboard', payload: { text } }); menu = null; },
+      reverse: lineIndices => { postReverse({ commitHash: target.commitHash, file: target.file, hunkIndex: target.hunkIndex, lineIndices }); menu = null; },
+    });
+    menu = { x: target.x, y: target.y, items };
+  }
+
+  function openSortMenu(e: MouseEvent): void {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const options: Array<[FileSortKey, string]> = [
+      ['path', t('details.sortByPath')],
+      ['name', t('details.sortByName')],
+      ['status', t('details.sortByStatus')],
+    ];
+    menu = {
+      x: rect.left,
+      y: rect.bottom,
+      compact: true,
+      items: options.map(([key, label]) => ({
+        label,
+        icon: uiPrefs.fileSortKey === key ? 'check' : 'blank',
+        action: () => { uiPrefs.setFileSortKey(key); menu = null; },
+      })),
+    };
+  }
+
+  function openFileMenu(e: MouseEvent, path: string) {
     e.preventDefault();
-    contextMenuRowKey = path;
     const items = buildCommitFileMenu(path, {
       commit,
       stashIndex,
-      canReverse: canReverseInThisView,
-      selectedPaths: selectedPatchFiles,
-      lfsFiles: lfsFileSet,
-      lfsLocks: lfsLockMap,
+      canReverse,
+      selectedPaths: selection.paths,
+      lfsFiles: changes.lfsFileSet,
+      lfsLocks: changes.lfsLockMap,
       openDiff: openFileDiff,
-      reverseFile: (hash, file) => postReverse(hash, file),
+      reverseFile: (hash, file) => postReverse({ commitHash: hash, file }),
     });
-    fileContextMenu = { x: e.clientX, y: e.clientY, items };
+    menu = { x: e.clientX, y: e.clientY, items, row: path };
   }
 
-  function onCommitDirClick(e: MouseEvent, node: FileTreeNode) {
-    if ((e.ctrlKey || e.metaKey) && commit) {
-      // Add/remove every changed file under this folder.
-      const filesUnder = collectFilePaths(node);
-      const next = new Set(selectedPatchFiles);
-      const allSelected = filesUnder.length > 0 && filesUnder.every(p => next.has(p));
-      if (allSelected) {
-        for (const p of filesUnder) next.delete(p);
-        if (selectedFile && filesUnder.includes(selectedFile)) {
-          selectedFile = next.size > 0 ? [...next][next.size - 1] : null;
-        }
-      } else {
-        for (const p of filesUnder) next.add(p);
-        if (filesUnder.length > 0) selectedFile = filesUnder[filesUnder.length - 1];
-      }
-      selectedPatchFiles = next;
-      return;
-    }
-    toggleDir(node.path);
-  }
-
-  function onCommitDirContextMenu(e: MouseEvent, node: FileTreeNode) {
+  function openFolderMenu(e: MouseEvent, node: FileTreeNode) {
     e.preventDefault();
     if (!commit) return;
-    const { hash, subject } = commit;
-    contextMenuRowKey = node.path;
-    const items: MenuItem[] = [{
-      label: t('file.createPatchFromFolder'),
-      action: () => vscode.postMessage({ type: 'saveCommitPatch', payload: { hash, paths: [node.path] } }),
-    }];
-    if (stashIndex !== null) {
-      const stash = { hash, index: stashIndex, message: subject };
-      items.push(MENU_SEPARATOR);
-      items.push({
-        label: t('file.restoreStashFromFolder'),
-        action: () => modalStore.openStashRestore(stash, [node.path]),
-      });
-    }
-    fileContextMenu = { x: e.clientX, y: e.clientY, items };
+    menu = { x: e.clientX, y: e.clientY, items: buildCommitFolderMenu(node.path, commit, stashIndex), row: node.path };
   }
 </script>
 
-<svelte:window onkeydown={handleFileNavKey} />
-
 {#snippet filesPanel()}
-      <div class="files-panel" style="width: {filesPanelWidth}px">
-        <div class="files-header">
-          <span class="files-header-label">{t('details.files')}{#if combined}<span class="tab-count">{files.length}</span>{/if}</span>
-          {#if isListView}
-            <button
-              class="files-header-btn files-sort-btn"
-              aria-label={t('details.sortBy')}
-              use:tooltip={t('details.sortBy')}
-              onclick={openSortMenu}
-            >
-              <i class="codicon codicon-list-ordered"></i>
-            </button>
-          {/if}
-          <button
-            class="files-header-btn"
-            aria-label={isListView ? t('details.viewAsTree') : t('details.viewAsList')}
-            use:tooltip={isListView ? t('details.viewAsTree') : t('details.viewAsList')}
-            onclick={toggleFileViewMode}
-          >
-            <i class="codicon" class:codicon-list-flat={!isListView} class:codicon-list-tree={isListView}></i>
-          </button>
-        </div>
-        <div
-          class="files-list"
-          bind:this={filesListEl}
-          class:guides-always={uiStore.treeIndentGuides === 'always'}
-          class:guides-hover={uiStore.treeIndentGuides === 'onHover'}
-        >
-          <!-- VS Code-style indent guides: one line per ancestor tree row, under
-               that row's chevron (twistie box center = 8 + level * indent + 8; the chevron is nudged 3px right, as in VS Code).
-               `ancestors` holds the paths of the folder rows above, not path
-               segments: a compacted chain (a/b/c) is one row, so one guide. -->
-          {#snippet indentGuides(ancestors: string[])}
-            {#if !isListView && uiStore.treeIndentGuides !== 'none'}
-              {#each ancestors as dir, i (dir)}
-                <span class="indent-guide" class:active={dir === activeGuideDir} style="left: {16 + i * uiStore.treeIndent}px;" aria-hidden="true"></span>
-              {/each}
-            {/if}
-          {/snippet}
-          {#snippet commitFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
-            <button
-              class="file-item"
-              data-file-key={node.path}
-              class:selected={selectedPatchFiles.has(node.path)}
-              class:context-active={contextMenuRowKey === node.path}
-              style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
-              onclick={(e) => onCommitFileClick(e, node.path)}
-              ondblclick={() => { if (combined) return; cancelPendingCollapse(); openFileDiff(node.path); }}
-              use:tooltip={combined ? t('details.clickToOpen') : t('details.dblClickToOpen')}
-              oncontextmenu={(e) => onCommitFileContextMenu(e, node.path)}
-            >
-              {@render indentGuides(ancestors)}
-                <span class="twistie"></span>
-                <FileIcon path={node.path} />
-              <span class="file-name truncate">{node.name}</span>
-              {#if dir}
-                <span class="file-dir truncate" title={node.path}>{dir}</span>
-              {/if}
-              {#if lfsFileSet.has(node.path)}
-                <span class="lfs-badge" class:locked={lfsLockMap.has(node.path)} use:tooltip={lfsLockMap.has(node.path) ? t('lfs.locked', { owner: lfsLockMap.get(node.path) ?? '' }) : 'LFS'}>
-                  {#if lfsLockMap.has(node.path)}<i class="codicon codicon-lock"></i>{/if}
-                  LFS
-                </span>
-              {/if}
-              {#if node.status}
-                <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
-              {/if}
-            </button>
-          {/snippet}
-          {#snippet renderTree(nodes: FileTreeNode[], ancestors: string[])}
-            {#each nodes as node}
-              {#if node.isFile}
-                {@render commitFileRow(node, ancestors, null)}
-              {:else}
-                <button
-                  class="dir-item"
-                  data-dir-key={node.path}
-                  class:selected={isFolderSelected(node)}
-                  class:context-active={contextMenuRowKey === node.path}
-                  style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
-                  onclick={(e) => onCommitDirClick(e, node)}
-                  oncontextmenu={(e) => onCommitDirContextMenu(e, node)}
-                >
-                  {@render indentGuides(ancestors)}
-                  <span class="twistie"><i class="codicon" class:codicon-chevron-right={!expandedDirs.has(node.path)} class:codicon-chevron-down={expandedDirs.has(node.path)}></i></span>
-                  <FileIcon path={node.path} folder expanded={expandedDirs.has(node.path)} />
-                  <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
-                </button>
-                {#if expandedDirs.has(node.path)}
-                  {@render renderTree(node.children, [...ancestors, node.path])}
-                {/if}
-              {/if}
-            {/each}
-          {/snippet}
-          {#if isListView}
-            {#each fileList as f (f.path)}
-              {@render commitFileRow(f, [], f.dir)}
-            {/each}
-          {:else}
-            {@render renderTree(fileTree, [])}
-          {/if}
-        </div>
-      </div>
+  <CommitFilesPanel
+    {changes}
+    {tree}
+    {selection}
+    width={filesPanelWidth}
+    {combined}
+    canSelectFolders={!!commit}
+    menuRow={menu?.row ?? null}
+    onOpenDiff={openFileDiff}
+    onSortMenu={openSortMenu}
+    onFileMenu={openFileMenu}
+    onFolderMenu={openFolderMenu}
+  />
 {/snippet}
 
 <div class="commit-details">
@@ -784,7 +283,7 @@
         </button>
       {/if}
       <button class="top-tab" class:active={activeTab === 'changes'} aria-pressed={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
-        {t('details.changes')} <span class="tab-count">{files.length}</span>
+        {t('details.changes')} <span class="tab-count">{changes.files.length}</span>
       </button>
     {/if}
     <div class="tabs-actions">
@@ -797,31 +296,13 @@
     </div>
   </div>
 
-  {#snippet resizeHandle()}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-    <div
-      class="resize-handle"
-      class:handle-left={combined}
-      class:resizing={endResize !== null}
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label={t('details.resizeFiles')}
-      aria-valuenow={filesPanelWidth}
-      aria-valuemin={FILES_PANEL_MIN}
-      aria-valuemax={FILES_PANEL_MAX}
-      onmousedown={startResize}
-      onkeydown={handleResizeKey}
-    ></div>
-  {/snippet}
-
   {#if combined && commit}
     {@const c = commit}
     <div class="combined-content">
       <div class="commit-tab-content combined-info">
-        <CommitInfo commit={c} {signature} bind:messageOverride onParentEnter={handleParentMouseEnter} onParentLeave={handleParentMouseLeave} />
+        <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
       </div>
-      {@render resizeHandle()}
+      <FilesResizeHandle bind:width={filesPanelWidth} {combined} />
       {@render filesPanel()}
     </div>
 
@@ -829,14 +310,14 @@
   {:else if activeTab === 'commit' && commit}
     {@const c = commit}
     <div class="commit-tab-content">
-      <CommitInfo commit={c} {signature} bind:messageOverride onParentEnter={handleParentMouseEnter} onParentLeave={handleParentMouseLeave} />
+      <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
     </div>
 
   <!-- Changes tab -->
   {:else if activeTab === 'changes'}
     <div class="changes-tab-content">
       {@render filesPanel()}
-      {@render resizeHandle()}
+      <FilesResizeHandle bind:width={filesPanelWidth} {combined} />
 
       {#if selectedSections.length > 0}
         <div class="sections-pane">
@@ -846,9 +327,9 @@
               commitHash={sec.commit}
               stacked
               heading={sec.subject ? `${sec.shortHash}  ${sec.subject}` : sec.shortHash}
-              onReverse={canReverseInThisView ? handleDiffReverse : undefined}
-              onReverseHunk={canReverseInThisView ? handleHunkReverse : undefined}
-              onReverseLines={canReverseInThisView ? handleLinesReverse : undefined}
+              onReverse={canReverse ? openLineMenu : undefined}
+              onReverseHunk={canReverse ? postReverse : undefined}
+              onReverseLines={canReverse ? postReverse : undefined}
             />
           {/each}
         </div>
@@ -857,9 +338,9 @@
           diff={selectedDiff}
           commitHash={commit?.hash}
           compare={!commit && uiStore.comparing && uiStore.compareRef1 ? { ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } : undefined}
-          onReverse={canReverseInThisView ? handleDiffReverse : undefined}
-          onReverseHunk={canReverseInThisView ? handleHunkReverse : undefined}
-          onReverseLines={canReverseInThisView ? handleLinesReverse : undefined}
+          onReverse={canReverse ? openLineMenu : undefined}
+          onReverseHunk={canReverse ? postReverse : undefined}
+          onReverseLines={canReverse ? postReverse : undefined}
         />
       {/if}
     </div>
@@ -867,22 +348,22 @@
   {/if}
 </div>
 
-{#if fileContextMenu}
+{#if menu}
   <ContextMenu
-    x={fileContextMenu.x}
-    y={fileContextMenu.y}
-    items={fileContextMenu.items}
-    compact={fileContextMenu.compact}
-    onClose={() => { fileContextMenu = null; contextMenuRowKey = null; }}
+    x={menu.x}
+    y={menu.y}
+    items={menu.items}
+    compact={menu.compact}
+    onClose={() => { menu = null; }}
   />
 {/if}
 
-{#if previewCommit && previewPos}
+{#if preview.shown}
   <CommitHoverCard
-    commit={previewCommit}
-    x={previewPos.x}
-    y={previewPos.y}
-    onClose={handleParentMouseLeave}
+    commit={preview.shown.commit}
+    x={preview.shown.x}
+    y={preview.shown.y}
+    onClose={preview.leave}
   />
 {/if}
 
@@ -992,190 +473,5 @@
     min-width: 0;
   }
 
-  .files-panel {
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .files-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-    height: 24px;
-    padding: 0 4px 0 12px;
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .files-header-label {
-    flex: 1;
-    font-size: 0.85em;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-  }
-
-  .files-header-label .tab-count {
-    margin-left: 5px;
-  }
-
-  .files-header-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    background: transparent;
-    border: none;
-    border-radius: 3px;
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-
-  .files-header-btn:hover {
-    background: rgba(128, 128, 128, 0.2);
-    color: var(--text-primary);
-  }
-
-  .resize-handle {
-    width: 4px;
-    flex-shrink: 0;
-    cursor: col-resize;
-    background: transparent;
-    border-right: 1px solid var(--border-color);
-    transition: background 0.15s;
-  }
-
-  /* Combined layout: the handle sits on the files panel's left edge. */
-  .resize-handle.handle-left {
-    border-right: none;
-    border-left: 1px solid var(--border-color);
-  }
-
-  .resize-handle:focus-visible { outline: none; }
-  .resize-handle:focus-visible,
-  .resize-handle:hover,
-  .resize-handle.resizing {
-    background: var(--vscode-sash-hoverBorder, rgba(128, 128, 128, 0.4));
-  }
-
-  .files-list {
-    overflow-y: auto;
-    flex: 1;
-  }
-
-  .file-item, .dir-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    /* VS Code tree geometry: 16px twistie + 6px, 16px icon + 6px. */
-    gap: 6px;
-    width: 100%;
-    padding: 3px 12px;
-    text-align: left;
-    background: transparent;
-    color: var(--text-primary);
-    border: none;
-    border-radius: 0;
-    cursor: pointer;
-  }
-
-  .file-item:hover, .dir-item:hover { background: var(--bg-hover); }
-  .file-item.selected { background: var(--bg-selected); color: var(--text-selected); }
-  .dir-item.selected { background: var(--bg-selected); color: var(--text-selected); }
-  /* Right-clicked row stays outlined while its context menu is open (mirrors the
-     commit graph's right-click highlight) so it's clear which row the menu acts on. */
-  .file-item.context-active, .dir-item.context-active {
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
-    outline-offset: -1px;
-  }
-
-  .dir-item {
-    color: var(--text-secondary);
-    font-weight: normal;
-    font-size: inherit;
-  }
-
-  .file-name { font-weight: normal; min-width: 0; }
-  .twistie {
-    width: 16px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* VS Code's .monaco-tl-twistie nudges the chevron 3px right (visual only),
-       so the guide at 16 + level * indent sits just left of the chevron center. */
-    transform: translateX(3px);
-  }
-  /* Same rules as VS Code's tree: guides are transparent until the list is
-     hovered ('onHover') or always ('always'), then use the inactive stroke; the
-     selected file's parent guide always shows in the full stroke. */
-  .indent-guide {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 0;
-    border-left: 1px solid transparent;
-    transition: border-color 0.1s linear;
-    pointer-events: none;
-  }
-  .files-list.guides-hover:hover .indent-guide,
-  .files-list.guides-always .indent-guide {
-    border-color: var(--vscode-tree-inactiveIndentGuidesStroke, rgba(88, 88, 88, 0.4));
-  }
-  .files-list .indent-guide.active {
-    border-color: var(--vscode-tree-indentGuidesStroke, #585858);
-  }
-  .file-dir {
-    min-width: 0;
-    font-size: 0.9em;
-    color: var(--vscode-descriptionForeground, var(--text-secondary));
-  }
-  .file-item.selected .file-dir { color: inherit; opacity: 0.8; }
-  /* A compacted chain (a/b/c) can be long: truncate, full path in the tooltip. */
-  .dir-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .file-status {
-    margin-left: auto;
-    font-size: 0.85em;
-    font-weight: 600;
-    font-family: var(--vscode-editor-font-family, monospace);
-    flex-shrink: 0;
-  }
-
-  .lfs-badge {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 0 4px;
-    font-size: 0.7em;
-    font-weight: 600;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--status-purple) 15%, transparent);
-    color: var(--status-purple);
-    margin-left: auto;
-    flex-shrink: 0;
-  }
-
-  .lfs-badge + .file-status {
-    margin-left: 6px;
-  }
-
-  .lfs-badge.locked {
-    background: color-mix(in srgb, var(--status-attention) 15%, transparent);
-    color: var(--status-attention);
-  }
-
-  .lfs-badge i {
-    font-size: 1em;
-  }
-
   .sections-pane { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
-
 </style>
