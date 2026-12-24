@@ -60,12 +60,15 @@ describe('CreateBranchModal', () => {
     const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate });
     await fireEvent.input(container.querySelector('#create-branch-name')!, { target: { value: 'x' } });
     const submit = () => fireEvent.click(container.querySelector('button.primary')!);
-    // Nothing to ask until it is to be published.
-    expect(container.querySelector('.color-select')).toBeNull();
+    // Above the checkboxes, as in the other modals, and off until it is to be published.
+    const select = container.querySelector<HTMLButtonElement>('.color-select-btn')!;
+    expect(select.compareDocumentPosition(container.querySelector('.modal-checkbox')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(select.disabled).toBe(true);
     await submit();
     expect(onCreate).toHaveBeenLastCalledWith('x', 'main', true, false, undefined);
 
     await fireEvent.click(container.querySelectorAll('.modal-checkbox input')[1]!);
+    expect(select.disabled).toBe(false);
     await submit();
     expect(onCreate).toHaveBeenLastCalledWith('x', 'main', true, true, 'company');
     await fireEvent.click(container.querySelector('.color-select-btn')!);

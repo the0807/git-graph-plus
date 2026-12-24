@@ -18,9 +18,10 @@
     value: V;
     onChange: (value: V) => void;
     showDot?: boolean;
+    disabled?: boolean;
   }
 
-  let { options, value, onChange, showDot = true }: Props = $props();
+  let { options, value, onChange, showDot = true, disabled = false }: Props = $props();
 
   let open = $state(false);
   let btnEl: HTMLButtonElement | undefined = $state();
@@ -154,7 +155,7 @@
       </span>
     {/each}
   </div>
-  <button class="color-select-btn" bind:this={btnEl} aria-haspopup="listbox" aria-expanded={open} onclick={(e) => { e.stopPropagation(); toggle(); }} onkeydown={handleButtonKeydown}>
+  <button class="color-select-btn" {disabled} bind:this={btnEl} aria-haspopup="listbox" aria-expanded={open} onclick={(e) => { e.stopPropagation(); toggle(); }} onkeydown={handleButtonKeydown}>
     {#if showDot}<span class="dot" style="background: {current.color}"></span>{/if}
     {#if current.icon}<i class="codicon {current.icon} option-icon"></i>{/if}
     <span class="label">{current.label}</span>
@@ -225,8 +226,13 @@
     text-align: left;
   }
 
-  .color-select-btn:hover {
+  .color-select-btn:hover:not(:disabled) {
     border-color: var(--vscode-focusBorder, #007fd4);
+  }
+
+  .color-select-btn:disabled {
+    background: var(--input-bg);
+    cursor: not-allowed;
   }
 
   .label {
