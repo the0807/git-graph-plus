@@ -88,3 +88,12 @@ export class GitObjects {
     });
   }
 }
+
+/**
+ * The older side of a comparison as a ref git can read. A multi-selection
+ * compares from its oldest commit's parent, written `<commit>^`: resolved as a
+ * commit diff's base, so a root commit's (which has none) is the empty tree.
+ */
+export async function resolveCompareBase(git: Pick<GitObjects, 'resolveDiffBaseRef'>, ref: string): Promise<string> {
+  return ref.endsWith('^') ? git.resolveDiffBaseRef(ref.slice(0, -1)) : ref;
+}

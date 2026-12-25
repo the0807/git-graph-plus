@@ -127,15 +127,15 @@ it('getLog fetches log + branches and posts logData', async () => {
   });
 
   it('openExternalDiff launches the difftool for the commit file', async () => {
-    await dispatch({ type: 'openExternalDiff', payload: { hash: 'h1', file: 'assets/logo.bin' } });
-    expect(H.git.openExternalDiff).toHaveBeenCalledWith('h1', 'assets/logo.bin');
+    await dispatch({ type: 'openExternalDiff', payload: { file: 'assets/logo.bin', target: { hash: 'h1' } } });
+    expect(H.git.openExternalDiff).toHaveBeenCalledWith({ hash: 'h1' }, 'assets/logo.bin', undefined);
   });
 
   it('openExternalDiff warns with setup guidance when no difftool is configured', async () => {
     const vscode = await import('vscode');
     H.git.openExternalDiff.mockResolvedValueOnce('none');
 
-    await dispatch({ type: 'openExternalDiff', payload: { hash: 'h1', file: 'logo.bin' } });
+    await dispatch({ type: 'openExternalDiff', payload: { file: 'logo.bin', target: { hash: 'h1' } } });
 
     expect(vscode.window.showWarningMessage).toHaveBeenCalledWith('externalDiffToolNotConfigured');
     expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ it('getLog fetches log + branches and posts logData', async () => {
   it('openExternalDiff says a terminal-only difftool cannot open from here', async () => {
     const vscode = await import('vscode');
     H.git.openExternalDiff.mockResolvedValueOnce('terminal');
-    await dispatch({ type: 'openExternalDiff', payload: { hash: 'h1', file: 'logo.bin' } });
+    await dispatch({ type: 'openExternalDiff', payload: { file: 'logo.bin', target: { hash: 'h1' } } });
     expect(vscode.window.showWarningMessage).toHaveBeenCalledWith('externalDiffToolTerminalOnly');
   });
 
@@ -152,7 +152,7 @@ it('getLog fetches log + branches and posts logData', async () => {
     const vscode = await import('vscode');
     H.git.openExternalDiff.mockRejectedValueOnce(new Error('spawn git ENOENT'));
 
-    await dispatch({ type: 'openExternalDiff', payload: { hash: 'h1', file: 'logo.bin' } });
+    await dispatch({ type: 'openExternalDiff', payload: { file: 'logo.bin', target: { hash: 'h1' } } });
 
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('externalDiffFailed');
   });

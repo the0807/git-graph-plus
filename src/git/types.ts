@@ -451,3 +451,7 @@ export interface RepoInfo {
   name: string;
   type: RepoType;
 }
+
+/** What an external diff shows: a commit against its first parent, or two refs
+ *  compared (`ref2` null for the working tree). */
+export type ExternalDiffTarget = { hash: string } | { ref1: string; ref2: string | null };

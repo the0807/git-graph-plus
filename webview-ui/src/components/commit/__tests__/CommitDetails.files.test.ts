@@ -317,7 +317,7 @@ describe('CommitDetails — file context menu actions', () => {
     const actions: [string, string, object][] = [
       ['Open File', 'openFile', { file: 'src/a.ts', ref: 'h1' }],
       ['Open Changes', 'openDiff', { file: 'src/a.ts', commitHash: 'h1' }],
-      ['Open with External Diff Tool', 'openExternalDiff', { file: 'src/a.ts', hash: 'h1' }],
+      ['Open with External Diff Tool', 'openExternalDiff', { file: 'src/a.ts', target: { hash: 'h1' } }],
       ['Reveal in File Explorer', 'revealInExplorer', { file: 'src/a.ts' }],
       ['Copy Path', 'copyFilePath', { file: 'src/a.ts' }],
       ['Copy Relative Path', 'copyToClipboard', { text: 'src/a.ts' }],

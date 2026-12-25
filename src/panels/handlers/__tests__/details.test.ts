@@ -93,12 +93,22 @@ describe('details handlers', () => {
 
   it('openExternalDiff warns when no difftool is configured and reports a bad path', async () => {
     gitReturns('openExternalDiff', 'none');
-    await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: 'a.bin' } });
+    await send({ type: 'openExternalDiff', payload: { file: 'a.bin', target: { hash: 'abc' } } });
     expect(V.showWarningMessage).toHaveBeenCalled();
 
-    await send({ type: 'openExternalDiff', payload: { hash: 'abc', file: '../outside' } });
+    await send({ type: 'openExternalDiff', payload: { file: '../outside', target: { hash: 'abc' } } });
     expect(V.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('escapes repository'));
+    await send({ type: 'openExternalDiff', payload: { file: 'a.bin', oldPath: '../outside', target: { hash: 'abc' } } });
+    expect(V.showErrorMessage).toHaveBeenCalledTimes(2);
     expect(h.git.openExternalDiff).toHaveBeenCalledTimes(1);
+  });
+
+  it('openExternalDiff passes a comparison on, and says when the file is the same on both sides', async () => {
+    gitReturns('openExternalDiff', 'unchanged');
+    const target = { ref1: 'old', ref2: 'new' };
+    await send({ type: 'openExternalDiff', payload: { file: 'b.bin', oldPath: 'a.bin', target } });
+    expect(h.git.openExternalDiff).toHaveBeenCalledWith(target, 'b.bin', 'a.bin');
+    expect(V.showInformationMessage).toHaveBeenCalledWith(expect.stringContaining('b.bin'));
   });
 
   it('restoreStashFiles lists at most three names in its toast', async () => {

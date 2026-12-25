@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { access } from 'fs/promises';
+import { resolveCompareBase } from '../git/git-objects';
 import { openPreview } from '../host/file-previews';
 import { t } from '../utils/l10n';
 import { toGitUri } from '../utils/git-uri';
@@ -108,10 +109,7 @@ export async function openCompareDiffInEditor(host: EditorHost, file: string, re
   // before being embedded in the diff editor and the content-provider URI.
   const fullPath = host.resolveRepoRelativePath(file, 'openCompareDiff');
   const left = oldSide(host, file, oldPath, 'openCompareDiff');
-  // A multi-selection compares from its oldest commit's parent, written
-  // `<commit>^`: resolved as a commit diff's base, so a root commit's (which
-  // has none) is the empty tree instead of a ref git can't read.
-  const base = ref1.endsWith('^') ? await host.gitService.resolveDiffBaseRef(ref1.slice(0, -1)) : ref1;
+  const base = await resolveCompareBase(host.gitService, ref1);
   // ref1 = 'working' means compare ref2 against working tree
   if (base === 'working' || ref2 === 'working') {
     const commitRef = base === 'working' ? ref2 : base;

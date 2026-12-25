@@ -136,7 +136,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Syntax Highlighting** | Powered by Shiki using your active VS Code color theme (colors, bold, italic and underline) and installed language grammars, in inline or side-by-side mode; changed characters within modified lines are highlighted |
 | **Image Diff**          | Side-by-side, swipe, and onion-skin comparison for image changes                         |
 | **Patch Export**        | Save any commit, or selected files/folders of it, as a `.patch` file                     |
-| **Open in Editor**      | Right-click any file in the diff viewer to open it, view its changes in VS Code, or open it with your configured external diff tool (`git difftool`) |
+| **Open in Editor**      | Right-click any file in the diff viewer to open it, view its changes in VS Code, or open it with your configured external diff tool (`git difftool`) - for a commit or a comparison of several |
 | **Preview**             | Right-click a Markdown file to preview it as of that commit. Other files, except HTML, work with an extension that adds an optional viewer |
 | **File Path Actions**   | Right-click a file to reveal it in the OS file explorer, copy its absolute path, or copy its repo-relative path |
 | **Reverse Changes**     | Undo a whole file, a single hunk, or gutter-selected lines of a commit against your working tree - and copy selected lines - right from the diff |

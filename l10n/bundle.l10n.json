@@ -73,6 +73,7 @@
   "externalDiffFailed": "Failed to open external diff tool: {0}",
   "externalDiffToolNotConfigured": "No external diff tool is configured. Set one with: git config --global diff.tool <tool> (or diff.guitool)",
   "externalDiffToolRemote": "The diff tool opens on the machine the repository is on, so it can only be used for a local one, not for one on a server or in WSL.",
+  "externalDiffUnchanged": "{0} is the same on both sides of this comparison, so there is nothing to open.",
   "externalDiffToolTerminalOnly": "The configured diff tool runs in a terminal and can't open from here. Set a GUI tool with: git config --global diff.guitool <tool>",
   "fileNotFoundToOpen": "Git Graph+: Cannot open '{0}': the file does not exist in the working tree or at this commit.",
   "fileNotInWorkingTree": "Git Graph+: Cannot show '{0}' in the file explorer: it is not in the current working tree. It may belong to another branch, or have been deleted or renamed.",

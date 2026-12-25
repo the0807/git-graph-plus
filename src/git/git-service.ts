@@ -104,6 +104,7 @@ export class GitService {
       shortHash: hash => this.shortHash(hash),
       commitParents: hash => this.commitParents(hash),
       getEmptyTreeRef: () => this.getEmptyTreeRef(),
+      fileExistsAtRef: (ref, file) => this.fileExistsAtRef(ref, file),
       resolveDiffBaseRef: hash => this.resolveDiffBaseRef(hash),
       processEnv: () => gitEnv(this.extraEnv),
     };

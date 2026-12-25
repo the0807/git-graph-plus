@@ -26,6 +26,7 @@ export type {
   DiffFileContent,
   DiffHunk,
   DiffLine,
+  ExternalDiffTarget,
   HeadInfo,
   BranchData,
   WorktreeInfo,

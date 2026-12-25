@@ -1,4 +1,4 @@
-import type { CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -117,7 +117,7 @@ export type WebviewMessage =
   | { type: 'removeRemote'; payload: { name: string } }
   | { type: 'setRemoteUrl'; payload: { name: string; url: string } }
   | { type: 'openDiff'; payload: { file: string; oldPath?: string; commitHash?: string; ref1?: string; ref2?: string } }
-  | { type: 'openExternalDiff'; payload: { hash: string; file: string } }
+  | { type: 'openExternalDiff'; payload: { file: string; oldPath?: string; target: ExternalDiffTarget } }
   | { type: 'openFile'; payload: { file: string; ref?: string } }
   | { type: 'openPreview'; payload: { file: string; ref?: string } }
   | { type: 'revealInExplorer'; payload: { file: string } }

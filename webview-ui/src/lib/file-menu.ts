@@ -1,5 +1,5 @@
 import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
-import type { Commit } from './types';
+import type { Commit, ExternalDiffTarget } from './types';
 import { extensionOf } from '../../../src/git/image-types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
@@ -30,8 +30,17 @@ export interface CommitFileMenuContext {
   lfsFiles: ReadonlySet<string>;
   /** Locked LFS files and their lock owners. */
   lfsLocks: ReadonlyMap<string, string>;
+  /** A renamed or copied file's path before the change. */
+  oldPathOf(path: string): string | undefined;
   openDiff(path: string): void;
   reverseFile(hash: string, path: string): void;
+}
+
+/** The two sides an external diff opens for what the panel shows. */
+function externalDiffTarget(commit: Commit | null | undefined): ExternalDiffTarget | null {
+  if (commit) return { hash: commit.hash };
+  const { comparing, compareRef1: ref1, compareRef2: ref2 } = uiStore;
+  return comparing && ref1 ? { ref1, ref2: ref2 === 'working' ? null : ref2 } : null;
 }
 
 /** The menu of a changed file in a commit, stash or ref comparison. */
@@ -68,13 +77,12 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
   items.push({ label: t('file.openChanges'), action: () => ctx.openDiff(path) });
 
   // External diff tool - the escape hatch for binary files the built-in text
-  // diff can't render (#83). Committed view only: the action needs a commit
-  // hash to diff against its parent.
-  if (commit) {
-    const hash = commit.hash;
+  // diff can't render (#83), for the same two sides as Open Changes.
+  const target = externalDiffTarget(commit);
+  if (target) {
     items.push({
       label: t('file.openExternalDiff'),
-      action: () => vscode.postMessage({ type: 'openExternalDiff', payload: { hash, file: path } }),
+      action: () => vscode.postMessage({ type: 'openExternalDiff', payload: { file: path, oldPath: ctx.oldPathOf(path), target } }),
     });
   }
 

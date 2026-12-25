@@ -244,6 +244,7 @@
       selectedPaths: selection.paths,
       lfsFiles: changes.lfsFileSet,
       lfsLocks: changes.lfsLockMap,
+      oldPathOf: file => changes.oldPathOf(file),
       openDiff: openFileDiff,
       reverseFile: (hash, file) => postReverse({ commitHash: hash, file }),
     });

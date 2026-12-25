@@ -73,6 +73,7 @@
   "externalDiffFailed": "打开外部 diff 工具失败：{0}",
   "externalDiffToolNotConfigured": "未配置外部 diff 工具。请使用以下命令设置：git config --global diff.tool <tool>（或 diff.guitool）",
   "externalDiffToolRemote": "外部 diff 工具会在仓库所在的计算机上打开，因此只能用于本地仓库，无法用于服务器或 WSL 中的仓库。",
+  "externalDiffUnchanged": "{0} 在比较的两侧内容相同，没有可打开的更改。",
   "externalDiffToolTerminalOnly": "配置的 diff 工具在终端中运行，无法从这里打开。请设置 GUI 工具: git config --global diff.guitool <tool>",
   "fileNotFoundToOpen": "Git Graph+: 无法打开 '{0}'：该文件在工作区和此 commit 中均不存在。",
   "fileNotInWorkingTree": "Git Graph+: 无法在文件资源管理器中显示 '{0}'：当前工作区中没有该文件。它可能属于其他分支，或已被删除或重命名。",

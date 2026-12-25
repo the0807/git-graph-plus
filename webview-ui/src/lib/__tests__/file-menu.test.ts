@@ -17,6 +17,7 @@ function ctx(over: Partial<CommitFileMenuContext> = {}): CommitFileMenuContext {
     selectedPaths: new Set(),
     lfsFiles: new Set(),
     lfsLocks: new Map(),
+    oldPathOf: () => undefined,
     openDiff: vi.fn(),
     reverseFile: vi.fn(),
     ...over,
@@ -81,9 +82,24 @@ describe('buildCommitFileMenu', () => {
 
   it('leaves out commit-only items when comparing refs', () => {
     const items = labels(buildCommitFileMenu('a.ts', ctx({ commit: null, canReverse: true })));
-    expect(items).not.toContain('Open with External Diff Tool');
     expect(items).not.toContain('Reverse File');
     expect(items).not.toContain('Create Patch');
+  });
+
+  it('opens the external diff tool on the same sides as the panel shows (#138)', () => {
+    const open = (over: Partial<CommitFileMenuContext>) =>
+      click(buildCommitFileMenu('b.ts', ctx({ oldPathOf: () => 'a.ts', ...over })), 'Open with External Diff Tool');
+    open({});
+    uiStore.comparing = true;
+    uiStore.compareRef1 = 'old';
+    uiStore.compareRef2 = 'new';
+    open({ commit: null });
+    uiStore.compareRef2 = null;
+    open({ commit: null });
+    uiStore.comparing = false;
+    expect(posted()).toEqual([{ hash: 'c1' }, { ref1: 'old', ref2: 'new' }, { ref1: 'old', ref2: null }]
+      .map(target => ({ type: 'openExternalDiff', payload: { file: 'b.ts', oldPath: 'a.ts', target } })));
+    expect(labels(buildCommitFileMenu('b.ts', ctx({ commit: null })))).not.toContain('Open with External Diff Tool');
   });
 
   it('offers Reverse File as a danger item only when reversing is possible', () => {

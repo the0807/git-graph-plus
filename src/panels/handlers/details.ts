@@ -78,13 +78,17 @@ export const detailsHandlers = {
     try {
       const file = ctx.assertSafeArgPath(message.payload.file, 'openExternalDiff');
       ctx.resolveRepoRelativePath(file, 'openExternalDiff');
-      const outcome = await ctx.gitService.openExternalDiff(message.payload.hash, file);
+      const { target, oldPath } = message.payload;
+      if (oldPath) ctx.resolveRepoRelativePath(oldPath, 'openExternalDiff');
+      const outcome = await ctx.gitService.openExternalDiff(target, file, oldPath);
       if (outcome === 'none') {
         void vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
       } else if (outcome === 'terminal') {
         void vscode.window.showWarningMessage(t('externalDiffToolTerminalOnly'));
       } else if (outcome === 'remote') {
         void vscode.window.showWarningMessage(t('externalDiffToolRemote'));
+      } else if (outcome === 'unchanged') {
+        void vscode.window.showInformationMessage(t('externalDiffUnchanged', file));
       }
     } catch (err) {
       void vscode.window.showErrorMessage(

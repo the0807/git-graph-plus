@@ -143,7 +143,7 @@ describe('repository discovery', () => {
 describe('what only works on this machine', () => {
   it('does not start a difftool for a repository elsewhere', async () => {
     const runGit = vi.fn<RepoHost['runGit']>(async () => 'meld\n');
-    expect(await new GitService('/srv/repo', server({ runGit })).openExternalDiff('abc1234', 'a.txt')).toBe('remote');
+    expect(await new GitService('/srv/repo', server({ runGit })).openExternalDiff({ hash: 'abc1234' }, 'a.txt')).toBe('remote');
     expect(runGit).not.toHaveBeenCalled();
   });
 
