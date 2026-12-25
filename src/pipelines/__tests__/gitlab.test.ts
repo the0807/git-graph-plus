@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from 'vitest';
+import { gitlabApi } from '../gitlab';
+import { projectFor } from '../project';
+import type { ApiRequest } from '../types';
+
+const project = projectFor('git@gitlab.com:a/b/c.git')!;
+const P = '/projects/a%2Fb%2Fc';
+const PIPE = { id: 7, name: null, status: 'success', ref: 'main', sha: 'abc', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:02:00Z', web_url: 'https://gitlab.com/a/b/c/-/pipelines/7' };
+function api(answer: (r: ApiRequest) => unknown) {
+  const send = vi.fn(async (r: ApiRequest) => { const a = answer(r); return typeof a === 'string' ? a : JSON.stringify(a); });
+  return { send, api: gitlabApi(project, send, ref => ref === 'v1') };
+}
+
+describe('gitlabApi', () => {
+  it('lists pipelines, naming a merge request by its number', async () => {
+    const { send, api: gl } = api(() => [PIPE, { ...PIPE, id: 8, status: 'running', ref: 'v1' }, { ...PIPE, id: 9, ref: 'refs/merge-requests/12/head' }]);
+    const { runs } = await gl.listRuns({ hash: 'abc' });
+    expect(send.mock.calls[0][0]).toEqual({ method: 'GET', path: `${P}/pipelines?per_page=50&page=1&sha=abc` });
+    expect(runs[0]).toEqual({
+      id: '7', name: '', number: '7', state: 'passed', ref: 'main', refKind: 'branch', hash: 'abc', title: '', actor: '',
+      startedAt: PIPE.created_at, finishedAt: PIPE.updated_at, url: PIPE.web_url, workflow: '',
+    });
+    expect(runs.slice(1).map(r => [r.ref, r.refKind, r.finishedAt])).toEqual([['v1', 'tag', null], ['!12', 'request', PIPE.updated_at]]);
+  });
+
+  it('asks for the pipelines of many commits, no more at once than GitLab takes', async () => {
+    const hashes = Array.from({ length: 16 }, (_, i) => i.toString(16).padStart(40, '0'));
+    const { send, api: gl } = api(() => ({ data: { project: { c0: { nodes: [
+      { id: 'gid://gitlab/Ci::Pipeline/7', status: 'SUCCESS', ref: 'refs/merge-requests/12/head', createdAt: 'a', finishedAt: 'b' },
+      { id: 'gid://gitlab/Ci::Pipeline/6', status: 'RUNNING', ref: 'v1', createdAt: 'a', finishedAt: null },
+    ] } } } }));
+    const runs = await gl.runsOfCommits(hashes);
+    expect(send.mock.calls.map(([r]) => [r.method, r.path])).toEqual([['POST', '/graphql'], ['POST', '/graphql']]);
+    expect(send.mock.calls[0][0].body!.query).toContain('project(fullPath: "a/b/c")');
+    expect(runs.slice(0, 2)).toEqual([
+      { id: '7', name: '', number: '7', state: 'passed', ref: '!12', refKind: 'request', hash: hashes[0], title: '', actor: '', startedAt: 'a', finishedAt: 'b', url: 'https://gitlab.com/a/b/c/-/pipelines/7', workflow: '' },
+      { id: '6', name: '', number: '6', state: 'running', ref: 'v1', refKind: 'tag', hash: hashes[0], title: '', actor: '', startedAt: 'a', finishedAt: null, url: 'https://gitlab.com/a/b/c/-/pipelines/6', workflow: '' },
+    ]);
+  });
+
+  it('knows a pipeline that waits for somebody', async () => {
+    const { api: gl } = api(() => [{ ...PIPE, status: 'manual' }, { ...PIPE, status: 'created' }]);
+    expect((await gl.listRuns({})).runs.map(r => [r.state, r.onHold ?? false])).toEqual([['pending', true], ['pending', false]]);
+  });
+
+  it('lists jobs in the order they run', async () => {
+    const { api: gl } = api(() => [
+      { id: 3, name: 'deploy', stage: 'deploy', status: 'manual', web_url: 'u' },
+      { id: 1, name: 'lint', stage: 'test', status: 'failed', allow_failure: true, started_at: 'a', finished_at: 'b', web_url: 'u' },
+    ]);
+    expect(await gl.jobs('7')).toEqual([
+      { id: '1', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
+      { id: '3', name: 'deploy', stage: 'deploy', state: 'pending', onHold: true, allowFailure: false, startedAt: null, finishedAt: null, url: 'u', steps: [] },
+    ]);
+  });
+
+  it('retries the failed jobs, or starts a new pipeline on the ref', async () => {
+    const { send, api: gl } = api(() => ({}));
+    const [branch, , request] = (await api(() => [PIPE, PIPE, { ...PIPE, ref: 'refs/merge-requests/12/merge' }]).api.listRuns({})).runs;
+    await gl.rerun(branch, 'failed');
+    await gl.rerun(branch, 'all');
+    await gl.rerun(request, 'failed');
+    await gl.cancel('7');
+    expect(send.mock.calls.map(([r]) => r)).toEqual([
+      { method: 'POST', path: `${P}/pipelines/7/retry` }, { method: 'POST', path: `${P}/pipeline`, body: { ref: 'main' } },
+      { method: 'POST', path: `${P}/pipelines/7/retry` }, { method: 'POST', path: `${P}/pipelines/7/cancel` },
+    ]);
+    await expect(gl.rerun(request, 'all')).rejects.toThrow();
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it('refuses an id that is not a number before it asks', async () => {
+    const { send, api: gl } = api(() => ({}));
+    for (const id of ['', '../1', '1?x']) {
+      await expect(gl.jobs(id)).rejects.toThrow();
+      await expect(gl.log(id)).rejects.toThrow();
+      await expect(gl.cancel(id)).rejects.toThrow();
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+});

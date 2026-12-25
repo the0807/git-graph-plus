@@ -54,6 +54,8 @@ export class Connection {
   private waiting: Waiting[] = [];
   private pumping = false;
   private lastGetLog: Message | null = null;
+  /** Sent while the Pipelines view is open; a new session has to know too. */
+  private pipelinesInView: Message | null = null;
   /** The actions sent whose end the worker has not told of, by number. */
   private readonly running = new Set<number>();
   private retryMs = RETRY_MS;
@@ -87,6 +89,7 @@ export class Connection {
   /** The webview app's postMessage. */
   send(message: Message): void {
     if (message.type === 'getLog') this.lastGetLog = message;
+    if (message.type === 'setPipelinesInView') this.pipelinesInView = (message as { payload?: { inView?: boolean } }).payload?.inView ? message : null;
     if (this.state === 'lost') void this.reopen();
     if (this.state !== 'open' && !isViewMessage(message.type)) {
       // After the app is done posting: it may show a spinner for it next.
@@ -148,6 +151,7 @@ export class Connection {
     this.state = 'open';
     void this.syncTheme();
     void this.session?.syncVisible();
+    if (this.pipelinesInView) this.waiting.unshift({ message: this.pipelinesInView });
     void this.pump();
   }
 

@@ -12,6 +12,7 @@ import { fileIconStore } from './stores/fileIcons.svelte';
 import { syntaxStore } from './stores/syntax.svelte';
 import { statsStore } from './stores/stats.svelte';
 import { commitStore } from './stores/commits.svelte';
+import { pipelineStore } from './stores/pipelines.svelte';
 
 /**
  * Apply a host message that only updates a shared store: settings, themes,
@@ -62,6 +63,18 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setShowSignatureStatus':
       uiStore.showSignatureStatus = msg.payload.enabled;
       return true;
+    case 'setShowPipelineStatus':
+      uiStore.showPipelineStatus = msg.payload.enabled;
+      return true;
+    case 'pipelinesData':
+      pipelineStore.receive(msg.payload);
+      return true;
+    case 'commitPipelines':
+      pipelineStore.receiveFound(msg.payload.remote, msg.payload.hashes, msg.payload.runs);
+      return true;
+    case 'pipelinesPolled':
+      pipelineStore.polls++;
+      return true;
     case 'setAvatarMode':
       avatarStore.setMode(msg.payload.mode);
       return true;
@@ -106,8 +119,18 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setUiPrefs':
       uiPrefs.hydrate(msg.payload);
       return true;
+    // The app shows an error, and other views follow these too.
+    case 'operationComplete':
+      pipelineStore.settled(msg.payload.operation);
+      return false;
+    case 'error':
+      pipelineStore.settled(msg.payload.source);
+      return false;
     case 'repoChanged':
-      if (msg.payload.what === 'repo') statsStore.clear();
+      if (msg.payload.what === 'repo') {
+        statsStore.clear();
+        pipelineStore.clear();
+      }
       // The open view reloads itself on this message too.
       return false;
     default:

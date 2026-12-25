@@ -22,6 +22,7 @@ describe('push after an operation', () => {
     gitReturns('pushCurrentBranch', { pushed: true });
     await send(message);
     expect(h.git.pushCurrentBranch).toHaveBeenCalledWith({ force });
+    expect(h.ctxMocks.onPushed).toHaveBeenCalledWith(['HEAD']);
     expect(V.showInformationMessage).toHaveBeenCalledWith(expect.stringMatching(/ and pushed$/));
   });
 
@@ -48,6 +49,7 @@ describe('push after an operation', () => {
     // Not the raw "git push failed (exit 1): fatal: rejected" text.
     expect(error).toMatchObject({ payload: { message: expect.stringMatching(/the follow-up push failed: rejected$/) } });
     expect(V.showInformationMessage).toHaveBeenCalledWith(done);
+    expect(h.ctxMocks.onPushed).not.toHaveBeenCalled();
   });
 
   it('does not push after a cherry-pick or revert that made no commit', async () => {

@@ -24,6 +24,7 @@ import { ConflictView } from './conflict-view';
 import { GraphLog, type SavedGraph } from './graph-log';
 import { baseResourceRoots, panelHtml, resolveLocale } from './panel-html';
 import { PanelLinkRules } from './panel-link-rules';
+import { PanelPipelines } from './panel-pipelines';
 import { PanelRefresh } from './panel-refresh';
 import { PanelRepos } from './panel-repos';
 import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
@@ -81,6 +82,7 @@ export class MainPanel {
   readonly repos: PanelRepos;
   readonly conflicts: ConflictView;
   readonly predictions: ConflictPredictions;
+  readonly pipelines: PanelPipelines;
   private readonly refresh: PanelRefresh;
   private readonly linkRules: PanelLinkRules;
   /** The files of the conflict on screen. Set here rather than in `conflicts`,
@@ -190,6 +192,8 @@ export class MainPanel {
     this.predictions = new ConflictPredictions(msg => this.post(msg));
     this.refresh = new PanelRefresh(this);
     this.linkRules = new PanelLinkRules(this);
+    this.pipelines = new PanelPipelines(this);
+    this.disposables.push(this.pipelines, panel.onDidChangeViewState(() => this.pipelines.onVisibility()));
 
     this.repoWatcher = this.createRepoWatcher(repoPath);
     this.disposables.push(this.repoWatcher);
@@ -238,6 +242,7 @@ export class MainPanel {
         case 'locale': this.post({ type: 'setLocale', payload: { locale: resolveLocale() } }); break;
         case 'refresh': runInBackground(this.refreshAll(), 'refresh'); break;
         case 'commitLinkRules': runInBackground(this.linkRules.post(), 'commit link rules'); break;
+        case 'pipelines': this.pipelines.onSettingChanged(); break;
         case 'treeSettings': this.appearance.postTreeSettings(); break;
         case 'syntaxTheme': runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load'); break;
         case 'fileIconTheme': runInBackground(this.appearance.postFileIconTheme(), 'file icon theme load'); break;
@@ -328,6 +333,7 @@ export class MainPanel {
   public resumeMounted(): void {
     this.processPendingModal();
     this.processPendingReveal();
+    this.pipelines.onGraphShown();
   }
 
   /**
@@ -352,6 +358,7 @@ export class MainPanel {
 
     this.conflicts.reset();
     this.graph.reset();
+    this.pipelines.reset();
 
     const oldWatcher = this.repoWatcher;
     oldWatcher.dispose();
@@ -461,11 +468,19 @@ export class MainPanel {
 
   onRefsRead(data: BranchData): void {
     MainPanel.onSidebarRefresh?.(data, this.repoPath);
+    // The graph was sent just before its refs.
+    this.pipelines.onRefs(data);
+    this.pipelines.onGraphShown();
   }
 
   /** Tell the webview an operation succeeded (closes its modal / progress). */
   postOperationComplete(operation: CompletedOperation): void {
     this.post({ type: 'operationComplete', payload: { operation } });
+  }
+
+  /** `refs` were pushed: follow the pipelines that starts (see PanelPipelines). */
+  onPushed(refs: string[]): void {
+    runInBackground(this.pipelines.onPushed(refs), 'pipeline status');
   }
 
   /** A full commit hash shortened like git's `%h`, a full tag ref as its tag

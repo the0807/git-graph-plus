@@ -339,6 +339,8 @@ export interface SavedUiPrefs {
   diffMode: DiffMode;
   fileViewMode: FileViewMode;
   fileSortKey: FileSortKey;
+  /** In pixels. */
+  pipelineListWidth: number;
 }
 
 /** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */

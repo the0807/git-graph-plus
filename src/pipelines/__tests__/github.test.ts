@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from 'vitest';
+import { githubApi } from '../github';
+import { ForgeError } from '../http';
+import { projectFor } from '../project';
+import type { ApiRequest } from '../types';
+
+const project = projectFor('git@github.com:o/r.git')!;
+const RUN = {
+  id: 7, name: 'CI', run_number: 42, status: 'completed', conclusion: 'failure', head_branch: 'v1', head_sha: 'abc', display_title: 'Fix it',
+  actor: { login: 'ann' }, run_started_at: '2026-01-01T00:00:00Z', created_at: '2025-12-31T00:00:00Z', updated_at: '2026-01-01T00:02:00Z', html_url: 'https://github.com/o/r/actions/runs/7', workflow_id: 9,
+};
+function api(answer: (r: ApiRequest) => unknown) {
+  const send = vi.fn(async (r: ApiRequest) => { const a = answer(r); return typeof a === 'string' ? a : JSON.stringify(a); });
+  return { send, api: githubApi(project, send, (ref, hash) => ref === 'v1' && hash === 'abc') };
+}
+
+describe('githubApi', () => {
+  it('lists runs with one request', async () => {
+    const { send, api: gh } = api(() => ({ workflow_runs: [RUN, { ...RUN, id: 8, status: 'in_progress', conclusion: null, head_branch: 'main', actor: null }] }));
+    const { runs, hasMore } = await gh.listRuns({ page: 2 });
+    expect(send.mock.calls).toEqual([[{ method: 'GET', path: '/repos/o/r/actions/runs?per_page=50&page=2' }]]);
+    expect(hasMore).toBe(false);
+    expect(runs[0]).toEqual({
+      id: '7', name: 'CI', number: '42', state: 'failed', ref: 'v1', refKind: 'tag', hash: 'abc', title: 'Fix it', actor: 'ann',
+      startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:02:00Z', url: RUN.html_url, workflow: '9',
+    });
+    expect(runs[1]).toMatchObject({ state: 'running', refKind: 'branch', finishedAt: null, actor: '' });
+  });
+
+  it('does not take the day GitHub cleaned a run up for its end', async () => {
+    const { api: gh } = api(() => ({ workflow_runs: [{ ...RUN, updated_at: '2026-04-01T00:00:00Z' }] }));
+    expect((await gh.listRuns({})).runs[0]).toMatchObject({ state: 'failed', finishedAt: null });
+  });
+
+  it('knows a run that waits for somebody', async () => {
+    const { api: gh } = api(() => ({ workflow_runs: [{ ...RUN, status: 'waiting', conclusion: null }, { ...RUN, conclusion: 'action_required' }, { ...RUN, status: 'queued', conclusion: null }] }));
+    expect((await gh.listRuns({})).runs.map(r => [r.state, r.onHold ?? false])).toEqual([['pending', true], ['pending', true], ['pending', false]]);
+  });
+
+  it('asks for the runs of one commit', async () => {
+    const { send, api: gh } = api(() => ({ workflow_runs: [] }));
+    await gh.listRuns({ hash: 'abc' });
+    expect(send.mock.calls[0][0].path).toBe('/repos/o/r/actions/runs?per_page=50&page=1&head_sha=abc');
+  });
+
+  it('asks for the runs of many commits in one query, 40 at a time', async () => {
+    const hashes = Array.from({ length: 41 }, (_, i) => i.toString(16).padStart(40, '0'));
+    const suite = {
+      status: 'COMPLETED', conclusion: 'FAILURE', branch: { name: 'main' },
+      workflowRun: { databaseId: 7, runNumber: 42, runAttempt: 1, url: 'u', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:02:00Z', workflow: { name: 'CI', databaseId: 9 } },
+    };
+    const { send, api: gh } = api(() => ({ data: { repository: { c0: { checkSuites: { nodes: [suite, { ...suite, workflowRun: null }] } }, c1: null, c2: {} } } }));
+    const runs = await gh.runsOfCommits(hashes);
+    expect(send.mock.calls.map(([r]) => [r.method, r.path])).toEqual([['POST', '/graphql'], ['POST', '/graphql']]);
+    const query = send.mock.calls[0][0].body!.query;
+    expect(query).toContain('repository(owner: "o", name: "r")');
+    expect(query).toContain(`c39: object(oid: "${hashes[39]}")`);
+    expect(query).not.toContain(hashes[40]);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toEqual({
+      id: '7', name: 'CI', number: '42', state: 'failed', ref: 'main', refKind: 'branch', hash: hashes[0], title: '', actor: '',
+      startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:02:00Z', url: 'u', workflow: '9',
+    });
+  });
+
+  it('does not count a rerun from when the run was first made', async () => {
+    const workflowRun = { databaseId: 7, runNumber: 42, runAttempt: 2, url: 'u', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:19:00Z', workflow: { name: 'CI', databaseId: 9 } };
+    const { api: gh } = api(() => ({ data: { repository: { c0: { checkSuites: { nodes: [{ status: 'COMPLETED', conclusion: 'SUCCESS', branch: null, workflowRun }] } } } } }));
+    expect((await gh.runsOfCommits(['a'.repeat(40)]))[0]).toMatchObject({ state: 'passed', finishedAt: null });
+  });
+
+  it('does not ask a GitHub server for a field only the cloud has', async () => {
+    const asks = async (url: string) => {
+      const workflowRun = { databaseId: 7, runNumber: 42, url: 'u', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:02:00Z', workflow: { name: 'CI', databaseId: 9 } };
+      const send = vi.fn(async (_: ApiRequest) => JSON.stringify({ data: { repository: { c0: { checkSuites: { nodes: [{ status: 'COMPLETED', conclusion: 'SUCCESS', branch: null, workflowRun }] } } } } }));
+      const [found] = await githubApi(projectFor(url, { 'ghe.corp.com': 'github', 'corp.ghe.com': 'github' })!, send, () => false).runsOfCommits(['a'.repeat(40)]);
+      return [send.mock.calls[0][0].body!.query.includes('runAttempt'), found.finishedAt === null];
+    };
+    expect(await asks('https://ghe.corp.com/o/r')).toEqual([false, true]);
+    expect((await asks('https://corp.ghe.com/o/r'))[0]).toBe(true);
+  });
+
+  it('fails when the query does', async () => {
+    const { api: gh } = api(() => ({ data: { repository: null }, errors: [{ message: 'x' }] }));
+    await expect(gh.runsOfCommits(['a'.repeat(40)])).rejects.toThrow(ForgeError);
+  });
+
+  it('reads every page of jobs, with their steps', async () => {
+    const job = (id: number) => ({ id, name: `j${id}`, status: 'completed', conclusion: 'success', started_at: 'a', completed_at: 'b', html_url: 'u', steps: [{ name: 's', status: 'queued', conclusion: null }] });
+    const { send, api: gh } = api(r => ({ jobs: r.path.endsWith('page=1') ? Array.from({ length: 100 }, (_, i) => job(i + 1)) : [job(101)] }));
+    const jobs = await gh.jobs('7');
+    expect(jobs).toHaveLength(101);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(jobs[0]).toEqual({ id: '1', name: 'j1', stage: null, state: 'passed', allowFailure: false, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [{ name: 's', state: 'pending', startedAt: null, finishedAt: null }] });
+  });
+
+  it('reads a log, reruns and cancels', async () => {
+    const { send, api: gh } = api(() => 'text');
+    expect(await gh.log('5')).toBe('text');
+    const [run] = (await api(() => ({ workflow_runs: [RUN] })).api.listRuns({})).runs;
+    await gh.rerun(run, 'failed');
+    await gh.rerun(run, 'all');
+    await gh.cancel('7');
+    expect(send.mock.calls.map(([r]) => `${r.method} ${r.path}`)).toEqual([
+      'GET /repos/o/r/actions/jobs/5/logs', 'POST /repos/o/r/actions/runs/7/rerun-failed-jobs',
+      'POST /repos/o/r/actions/runs/7/rerun', 'POST /repos/o/r/actions/runs/7/cancel',
+    ]);
+  });
+
+  it('refuses an id that is not a number before it asks', async () => {
+    const { send, api: gh } = api(() => ({}));
+    for (const id of ['', '../1', '1?x', '-1']) {
+      await expect(gh.jobs(id)).rejects.toThrow();
+      await expect(gh.log(id)).rejects.toThrow();
+      await expect(gh.cancel(id)).rejects.toThrow();
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+});

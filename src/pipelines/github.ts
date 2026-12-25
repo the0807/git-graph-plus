@@ -1,0 +1,134 @@
+import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
+import { askCommits, quoted } from './graphql';
+import { isGithubCloud } from './project';
+import { githubState, isActive } from './status';
+import type { IsTag, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, Send } from './types';
+
+/** The fields we read of a workflow run. */
+interface Run {
+  id: number;
+  name: string | null;
+  run_number: number;
+  status: string;
+  conclusion: string | null;
+  head_branch: string | null;
+  head_sha: string;
+  display_title: string;
+  actor: { login: string } | null;
+  run_started_at?: string;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+  workflow_id: number;
+}
+
+interface Step {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+
+interface Job extends Step {
+  id: number;
+  html_url: string | null;
+  steps?: Step[];
+}
+
+/** The fields we ask of a commit's check suite; other apps' have no run. */
+interface Suite {
+  status: string;
+  conclusion: string | null;
+  /** Null for a tag. */
+  branch: { name: string } | null;
+  workflowRun: { databaseId: number; runNumber: number; runAttempt?: number; url: string; createdAt: string; updatedAt: string; workflow: { name: string; databaseId: number } } | null;
+}
+
+/** It answers more too, but takes over 4 seconds for 100. */
+const COMMITS_PER_QUERY = 40;
+/** `runAttempt` is only in the cloud's schema: a server refuses the query. */
+const suitesQuery = (cloud: boolean) =>
+  `checkSuites(first: 50) { nodes { status conclusion branch { name } workflowRun { databaseId runNumber ${cloud ? 'runAttempt ' : ''}url createdAt updatedAt workflow { name databaseId } } } }`;
+
+/** Waits for an approval; GitHub ends a run of a new contributor for that. */
+const onHold = (status: string, conclusion: string | null | undefined) => (status === 'waiting' || conclusion === 'action_required') && { onHold: true };
+
+const DAY_MS = 86_400_000;
+
+/** When a run ended. GitHub says only when it last changed, which is months
+ *  later once its logs are cleaned up (after a day at the earliest). */
+function endOf(state: PipelineState, startedAt: string, updatedAt: string): string | null {
+  return isActive(state) || Date.parse(updatedAt) - Date.parse(startedAt) > DAY_MS ? null : updatedAt;
+}
+
+const timed = (step: Step) => ({
+  name: step.name,
+  state: githubState(step.status, step.conclusion),
+  startedAt: step.started_at ?? null,
+  finishedAt: step.completed_at ?? null,
+});
+
+/** GitHub Actions. */
+export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineApi {
+  const actions = `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}/actions`;
+  const get = async <T>(path: string) => JSON.parse(await send({ method: 'GET', path: `${actions}${path}` })) as T;
+  const post = async (path: string) => { await send({ method: 'POST', path: `${actions}${path}` }); };
+
+  const toRun = (run: Run): PipelineRun => {
+    const state = githubState(run.status, run.conclusion);
+    const ref = run.head_branch ?? '';
+    return {
+      id: String(run.id),
+      name: run.name ?? '',
+      number: String(run.run_number),
+      state,
+      ...onHold(run.status, run.conclusion),
+      ref,
+      refKind: isTag(ref, run.head_sha) ? 'tag' : 'branch',
+      hash: run.head_sha,
+      title: run.display_title,
+      actor: run.actor?.login ?? '',
+      startedAt: run.run_started_at ?? run.created_at,
+      finishedAt: endOf(state, run.run_started_at ?? run.created_at, run.updated_at),
+      url: run.html_url,
+      workflow: String(run.workflow_id),
+    };
+  };
+
+  const suiteRuns = (hash: string, suites: readonly Suite[]) => suites.flatMap(({ status, conclusion, branch, workflowRun: run }): PipelineRun[] => {
+    if (!run) return [];
+    const state = githubState(status.toLowerCase(), conclusion?.toLowerCase());
+    return [{
+      id: String(run.databaseId), name: run.workflow.name, number: String(run.runNumber), state, ...onHold(status.toLowerCase(), conclusion?.toLowerCase()), ref: branch?.name ?? '', refKind: 'branch', hash, title: '', actor: '',
+      // When a rerun started isn't told, so how long it took isn't known. Nor
+      // whether it is one, on a server.
+      startedAt: run.createdAt, finishedAt: run.runAttempt === 1 ? endOf(state, run.createdAt, run.updatedAt) : null, url: run.url, workflow: String(run.workflow.databaseId),
+    }];
+  });
+
+  return {
+    async runsOfCommits(hashes) {
+      const [name, ...owner] = project.path.split('/').reverse();
+      const found = await askCommits<{ checkSuites?: { nodes: Suite[] } }>(send, hashes, COMMITS_PER_QUERY, 'repository',
+        fields => `query { repository(owner: ${quoted(owner.reverse().join('/'))}, name: ${quoted(name)}) {\n${fields}\n} }\nfragment Runs on Commit { ${suitesQuery(isGithubCloud(project.host))} }`,
+        hash => `object(oid: ${quoted(hash)}) { ...Runs }`);
+      return found.flatMap(({ hash, value }) => suiteRuns(hash, value.checkSuites?.nodes ?? []));
+    },
+    async listRuns({ page = 1, hash }) {
+      const commit = hash ? `&head_sha=${encodeURIComponent(hash)}` : '';
+      const { workflow_runs: runs } = await get<{ workflow_runs: Run[] }>(`/runs?per_page=${RUNS_PER_PAGE}&page=${page}${commit}`);
+      return { runs: runs.map(toRun), hasMore: runs.length === RUNS_PER_PAGE };
+    },
+    async jobs(runId) {
+      const id = assertId(runId);
+      const jobs = await readAllPages(async query => (await get<{ jobs: Job[] }>(`/runs/${id}/jobs?${query}`)).jobs);
+      return jobs.map((job): PipelineJob => ({
+        ...timed(job), ...onHold(job.status, job.conclusion), id: String(job.id), stage: null, allowFailure: false, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
+      }));
+    },
+    log: async jobId => send({ method: 'GET', path: `${actions}/jobs/${assertId(jobId)}/logs` }),
+    rerun: async (run, scope) => post(`/runs/${assertId(run.id)}/${scope === 'failed' ? 'rerun-failed-jobs' : 'rerun'}`),
+    cancel: async runId => post(`/runs/${assertId(runId)}/cancel`),
+  };
+}

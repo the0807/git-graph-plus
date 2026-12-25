@@ -3,8 +3,12 @@ const MAX_SETTINGS = 64;
 
 const PREFIX = 'gitGraphPlus.';
 
-/** Replaced by `avatars`, and kept in VS Code only for those who still set it. */
-const LEFT_OUT = new Set(['showAvatars']);
+const LEFT_OUT = new Set([
+  // Replaced by `avatars`, and kept in VS Code only for those who still set it.
+  'showAvatars',
+  // One more than Orca takes, and the one missed least: scrolling loads on.
+  'loadMoreCommitCount',
+]);
 
 /** Descriptions that explain VS Code's own ways. */
 const DESCRIPTIONS = {
@@ -13,6 +17,7 @@ const DESCRIPTIONS = {
   graphColors: 'Custom color palette for graph rails, replacing Graph Color Scheme: a JSON list of hex colors, e.g. ["#e6194b", "#3cb44b", "#4363d8"]. When there are more branches than colors, the palette cycles. Branch Colors rules take precedence over it. Empty uses the scheme.',
   branchColors: 'Assign fixed colors to branches by name pattern in the graph: a JSON list of rules, e.g. [{ "pattern": "^main$", "color": "#e6194b" }]. Patterns are regular expressions and match anywhere in the name unless anchored; the first matching rule wins.',
   commitMessageLinks: 'Turn matching text in commit messages into clickable links: a JSON list of rules, e.g. [{ "pattern": "([A-Z]+-\\\\d+)", "url": "https://my.tracker/browse/$1" }]. $1, $2, ... stand for the pattern\'s capture groups. Rules are applied in order, before built-in auto-detection. Only http and https URLs are opened.',
+  showPipelineStatus: 'Show the status of CI pipelines (GitHub Actions, GitLab CI/CD) next to their commit in the graph. While the graph is in view, it asks the remote\'s own host for its recent pipelines with a login this computer already has (gh, glab or the one Git has saved). When off, only the Pipelines view asks.',
   dateLocale: 'Locale used to format dates, as a BCP 47 tag such as en-CA, en-GB or ko-KR. Leave empty to use the default. Invalid tags fall back to the default.',
   renderMarkdownInGraph: 'Render inline Markdown (code, bold, italic, strikethrough and links) in commit subjects in the graph. The Commit Details panel renders the full message as Markdown regardless of this setting.',
   repoLinkRemote: 'Remote whose issues and pull requests the auto-detected links open, e.g. upstream when you work in forks. Empty, or a name the repository has no remote for, uses the one in Git\'s checkout.defaultRemote, else origin, else the first remote.',

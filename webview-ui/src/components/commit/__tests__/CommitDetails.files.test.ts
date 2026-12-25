@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { DEFAULT_UI_PREFS } from '../../../../../src/utils/ui-prefs';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -399,7 +400,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   });
 
   it('honors a stored list mode on mount', async () => {
-    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
+    uiPrefs.hydrate({ ...DEFAULT_UI_PREFS, fileViewMode: 'list' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
     await openChangesTab(container);
@@ -408,7 +409,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   });
 
   it('omits the dir label for root-level files in list view', async () => {
-    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
+    uiPrefs.hydrate({ ...DEFAULT_UI_PREFS, fileViewMode: 'list' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'README.md', status: 'M' }]);
     await openChangesTab(container);
@@ -417,7 +418,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   });
 
   it('selects a file clicked in list view', async () => {
-    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
+    uiPrefs.hydrate({ ...DEFAULT_UI_PREFS, fileViewMode: 'list' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', twoFiles);
     await openChangesTab(container);
@@ -436,7 +437,7 @@ describe('CommitDetails — file list/tree toggle', () => {
   });
 
   it('re-sorts the list when a sort key is picked from the menu', async () => {
-    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
+    uiPrefs.hydrate({ ...DEFAULT_UI_PREFS, fileViewMode: 'list' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [
       { path: 'src/z.ts', status: 'D' },
@@ -554,7 +555,7 @@ describe('CommitDetails — tree indentation and guides', () => {
   });
 
   it('draws no guides in list view', async () => {
-    uiPrefs.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path' });
+    uiPrefs.hydrate({ ...DEFAULT_UI_PREFS, fileViewMode: 'list' });
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }]);
     expect(container.querySelector('.indent-guide')).toBeNull();

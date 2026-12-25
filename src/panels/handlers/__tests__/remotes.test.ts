@@ -35,12 +35,15 @@ describe('remotes handlers', () => {
 
     await send({ type: 'push', payload: { remote: 'fork', branch: 'feat', setUpstream: true } });
     expect(h.git.push).toHaveBeenCalledWith('fork', 'feat', { force: undefined, setUpstream: true });
+    // Whose pipelines are followed.
+    expect(h.ctxMocks.onPushed.mock.calls).toEqual([[['abc']], [['HEAD']], [['refs/heads/feat']]]);
   });
 
   it('push fails instead of reporting success when no remote could be picked', async () => {
     gitReturns('pushCurrentBranch', { pushed: false, reason: 'ambiguous-remote' });
     await expect(send({ type: 'push', payload: {} })).rejects.toMatchObject({ reason: 'ambiguous-remote' });
     expect(V.showInformationMessage).not.toHaveBeenCalled();
+    expect(h.ctxMocks.onPushed).not.toHaveBeenCalled();
   });
 
   it('push with all tags pushes the tags only after the branch went', async () => {
@@ -69,6 +72,7 @@ describe('remotes handlers', () => {
   it('push all tags goes to the chosen remote and confirms', async () => {
     await send({ type: 'pushAllTags', payload: { remote: 'fork' } });
     expect(h.git.pushAllTags).toHaveBeenCalledWith('fork');
+    expect(h.ctxMocks.onPushed).toHaveBeenCalledWith([]);
     expect(V.showInformationMessage).toHaveBeenCalledWith('Pushed all tags');
   });
 
@@ -78,6 +82,7 @@ describe('remotes handlers', () => {
     expect(h.git.pushTag).toHaveBeenCalledWith('v1', 'origin');
     expect(h.git.pushTagToAllRemotes).toHaveBeenCalledWith('v2');
     expect(V.showInformationMessage).toHaveBeenCalledWith("Pushed tag 'v1'");
+    expect(h.ctxMocks.onPushed.mock.calls).toEqual([[['refs/tags/v1']], [['refs/tags/v2']]]);
 
     await send({ type: 'deleteRemoteTag', payload: { name: 'v1', remote: 'origin' } });
     await send({ type: 'deleteRemoteTag', payload: { name: 'v2' } });

@@ -20,7 +20,10 @@ export async function pushAfter(
 ): Promise<PushAfterOutcome> {
   try {
     const result = await ctx.gitService.pushCurrentBranch({ force });
-    if (result.pushed) return 'pushed';
+    if (result.pushed) {
+      ctx.onPushed(['HEAD']);
+      return 'pushed';
+    }
     // Several remotes and none configured: let the user pick in the Push modal.
     if (result.reason === 'ambiguous-remote') ctx.postShowModal({ modal: 'push' });
     return result.reason;

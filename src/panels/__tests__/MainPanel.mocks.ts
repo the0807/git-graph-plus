@@ -44,6 +44,7 @@ function makeH() {
     stashSave: vi.fn(async () => {}),
     stashTop: vi.fn(async () => null as string | null),
     existingRefs: vi.fn(async (refs: string[]) => refs),
+    commitHashes: vi.fn(async (refs: string[]) => refs),
     checkout: vi.fn(async () => {}),
     pull: vi.fn(async () => {}),
     push: vi.fn(async () => ''),
@@ -104,6 +105,8 @@ export function vscodeMock() {
     const panel = {
       webview,
       onDidDispose: () => ({ dispose() {} }),
+      visible: true,
+      onDidChangeViewState: () => ({ dispose() {} }),
       reveal: vi.fn(),
       dispose: vi.fn(),
       iconPath: undefined as unknown,

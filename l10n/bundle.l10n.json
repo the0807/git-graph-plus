@@ -120,5 +120,13 @@
   "flowInstallRestart": "Restart VS Code afterwards if Git Flow still shows as not installed.",
   "flowInstallManual": "No supported package manager was found. Download git-flow-next and put it in a folder on your PATH.",
   "flowInstallRun": "Install",
-  "flowInstallDownload": "Open Download Page"
+  "flowInstallDownload": "Open Download Page",
+  "pipelineUnauthorized": "Sign in to do this: {0}",
+  "pipelineForbidden": "Your account isn't allowed to do this. It needs write access to the repository ({0}).",
+  "pipelineNotFound": "The pipeline or its log no longer exists, or your account can't see it ({0}).",
+  "pipelineConflict": "The pipeline can't be changed now: it is already being processed or has ended.",
+  "pipelineRateLimited": "Too many requests to the host. Try again later.",
+  "pipelineOffline": "The host can't be reached. Check your connection.",
+  "pipelineFailed": "The host refused the request: {0}",
+  "pipelineGone": "This pipeline is no longer on the list. Refresh and try again."
 }

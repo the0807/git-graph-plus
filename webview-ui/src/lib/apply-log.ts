@@ -1,4 +1,5 @@
 import { commitStore } from './stores/commits.svelte';
+import { pipelineStore } from './stores/pipelines.svelte';
 import { signatureStore } from './stores/signatures.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { CommitGraphData } from './types';
@@ -44,12 +45,13 @@ export function revealHeadAfterOperation(selectionDropped: boolean, jumpToHead: 
   });
 }
 
-/** Show a new log: drop a selection it no longer holds, and let a failed
- *  signature batch retry for rows still on screen. True when the selection
+/** Show a new log: drop a selection it no longer holds, and let failed
+ *  signatures and pipelines be asked for again for rows still on screen. True when the selection
  *  was dropped. */
 export function applyLog(data: CommitGraphData): boolean {
   commitStore.setData(data);
   const selectionDropped = pruneInvalidSelection();
   signatureStore.retryFailed();
+  pipelineStore.commits.retry();
   return selectionDropped;
 }

@@ -50,14 +50,14 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Simplify & Merge 접기** | Simplify는 일직선 구간을 숨기고 브랜치 끝, merge, 분기점만 유지; merge를 개별(점 클릭 또는 ←/→) 또는 한 번에 모두 접기, 숨겨진 커밋은 `+N` 배지로 표시 |
 | **Reflog 커밋**   | reflog에만 남은 커밋(rebase 전 원본 등)을 회색 선과 점선 노드로 그래프에 표시 (선택) |
 | **커밋 정렬**     | Fork와 같은 위상순 정렬로 명확한 브랜치 히스토리 표시                                     |
-| **세 가지 뷰**    | **그래프**로 시각적 히스토리, **Reflog**로 git 참조 로그 탐색, **통계**로 분석            |
+| **네 가지 뷰**    | **그래프**로 시각적 히스토리, **Pipelines**로 CI, **Reflog**로 git 참조 로그 탐색, **통계**로 분석            |
 | **커밋 상세**     | 커밋 클릭으로 메타데이터, 서명, 변경 파일, 전체 diff를 크기 조절 가능한 하단 패널에서 탭 또는 나란히 놓인 화면으로 확인, 부모 SHA에 마우스를 올리면 미리보기 카드 표시 |
 | **마크다운 메시지** | 마크다운이 포함된 커밋 메시지를 상세 패널에서 서식 렌더링, 마크다운/일반 텍스트 토글 제공, 그래프 커밋 제목도 inline 마크다운으로 렌더링 |
 | **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - `origin`에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
 | **커밋 비교**     | 기준 커밋 선택 후 다른 커밋 클릭으로 비교 - 여러 커밋을 선택해 합쳐진 변경 패널 토글, 또는 커밋과 작업 트리 비교 |
 | **검색**          | 메시지, 작성자, 해시, 브랜치, 태그로 커밋 검색 - 결과 하이라이트 및 Enter / Shift+Enter 탐색 |
 | **HEAD로 이동**   | 검색창 옆 버튼으로 현재 HEAD 커밋으로 스크롤 (화면 밖일 때 강조), 검색에서도 `HEAD` 키워드 매칭 |
-| **키보드 탐색**   | 방향키로 그래프 선택 이동, Ctrl/Cmd로 첫 부모 또는 최신 자식으로 점프하며 돌아올 경로 기억. Ctrl/Cmd+1/2/3 뷰 전환, Ctrl/Cmd+F 검색, Ctrl/Cmd+R 새로고침 |
+| **키보드 탐색**   | 방향키로 그래프 선택 이동, Ctrl/Cmd로 첫 부모 또는 최신 자식으로 점프하며 돌아올 경로 기억. Ctrl/Cmd+1/2/3/4 뷰 전환, Ctrl/Cmd+F 검색, Ctrl/Cmd+R 새로고침 |
 | **브랜치 필터**   | 현재 브랜치 또는 선택한 하나 이상의 브랜치에서 도달 가능한 커밋만 표시하거나, 로컬/리모트 소스로 필터링     |
 | **미커밋 변경사항** | 미커밋 변경사항을 가상 노드로 표시합니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
 | **Push 상태**     | 로컬 전용 커밋은 파란 점 (push 안 됨), 리모트 전용 커밋은 회색 점 (리모트가 앞서감)       |
@@ -176,6 +176,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Git Bisect** | 시각적 bisect UI - 시작, good/bad 표시, skip, reset                                                                                     |
 | **Git LFS**    | LFS 추적 파일에 배지 표시, 잠금/잠금 해제/강제 잠금 해제                                                                                |
 | **서브모듈**   | 서브모듈을 탐색하고 리포지토리 드롭다운에서 서브모듈 그래프로 전환                                                                      |
+| **Pipelines**  | GitHub Actions와 GitLab CI 지원. 그래프에 커밋별 상태를 표시하고, 전용 화면에서 실행별 job, step, 로그를 확인. push하거나 새 태그를 올리면 자동으로 갱신. 오래된 커밋의 상태는 스크롤해서 보일 때 조회(GitHub은 로그인 필요). 로그의 오류 줄로 이동, 실패한 job만 또는 전체 재실행, 취소 가능. VS Code의 GitHub 계정, `gh`나 `glab`, Git에 저장된 로그인을 사용하며 공개 GitHub 리포지토리는 로그인 없이도 표시 |
 | **통계**       | 작성자별 커밋 통계 (아바타 포함), 요일×시간 활동 히트맵, 기간 선택(전체, 최근 1년, 1개월)                                                                                 |
 | **Reflog**     | 시맨틱 컬러가 적용된 상세 액션(amend, squash 등)과 검색/액션 필터, 브랜치별 보기를 갖춘 git 참조 로그 탐색, 항목을 더블클릭해 커밋을 그래프에서 보기 - 과거 상태 복구 및 Dangling 커밋 감지 지원 |
 
@@ -254,11 +255,12 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **SSH 작업 공간** | 사이드바 패널에서 `~/.ssh/config`의 서버를 한 번 선택합니다. 비밀번호 없이 로그인되는 키나 agent가 필요합니다. 외부 diff 도구와 파일 관리자에서 보기는 로컬 리포지토리에서만 됩니다. Windows 서버와 페어링한 Orca 서버는 지원하지 않습니다. |
 | **WSL 작업 공간** | 로컬처럼 설정 없이 열립니다. 배포판에 Git이 설치되어 있어야 합니다. 외부 diff 도구는 쓸 수 없고, Git Graph+ 밖에서 바뀐 내용은 약 5초 안에 표시됩니다. |
 | **리모트 로그인** | Git Graph+가 비밀번호를 물어볼 수 없으므로 Git credential helper나 SSH agent를 사용합니다 |
+| **Pipelines** | GitHub 로그인 버튼이 없으므로 `gh`, `glab` 또는 Git에 저장된 로그인을 사용합니다. SSH와 WSL 작업 공간에서도 `gh`와 `glab`은 이 컴퓨터에 있어야 합니다. |
 | **충돌** | 충돌 파일은 Orca 편집기에서 열리며, 3-way 병합 화면은 없습니다 |
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |
 | **터미널 명령** | classic rebase와 git-flow-next 설치는 명령을 실행하지 않고, 복사할 수 있게 보여 줍니다 |
 | **색과 아이콘** | 화면은 Orca 테마를 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
-| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. |
+| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. Orca의 플러그인 설정 개수 제한 때문에 `loadMoreCommitCount`는 바꿀 수 없습니다. |
 
 ---
 
@@ -273,7 +275,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | branch/tag badge 더블클릭 시 Checkout (끄면 badge도 일반 행 클릭처럼 동작) |
 | `gitGraphPlus.initialCommitCount`      | `200`         | 첫 렌더링/새로고침 시 로드할 커밋 수 (큰 리포지토리는 낮추면 빨라짐) |
 | `gitGraphPlus.loadMoreCommitCount`     | `50`          | **Load more commits** 클릭당 추가로 가져올 커밋 수    |
-| `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프 하단 근처로 스크롤하면 커밋을 자동으로 더 불러오기 |
+| `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프나 Pipelines 목록의 하단 근처로 스크롤하면 커밋이나 pipeline을 자동으로 더 불러오기 |
 | `gitGraphPlus.showReflogCommits`       | `false`       | reflog에만 남은 커밋(rebase 전 원본 등)도 흐리게 표시, 그래프 검색바에서도 전환 가능 |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | 저장소의 commit-graph 색인(`git gc`가 만드는 파일)을 백그라운드에서 생성/갱신해 큰 히스토리를 약 10배 빠르게 로딩, Git 2.37.2 이상, shallow clone과 비활성화한 저장소는 제외 |
 | `gitGraphPlus.commitDetails.defaultTab` | `commit`     | 커밋 선택 시 상세 패널에서 먼저 열 탭 (`commit`, `changes`) |
@@ -288,6 +290,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.dateFormatPattern`      | `YYYY-MM-DD HH:mm` | 사용자 정의 날짜 패턴 (`YYYY MM DD HH mm ss A` 등의 토큰, `[text]`는 그대로 출력) |
 | `gitGraphPlus.dateLocale`             | `""`          | 날짜 로케일 (예: `en-CA`), 비우면 VS Code 기본값 사용 |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
+| `gitGraphPlus.showPipelineStatus`      | `true`        | 그래프에 커밋별 CI 상태 표시. 리모트의 GitHub 또는 GitLab 호스트 API에 요청하며, 끄면 Pipelines 화면에서만 요청 |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | 그래프 커밋 제목에 inline Markdown (`code`, 굵게, 기울임, 취소선, 링크) 렌더링 |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | 커밋 메시지 텍스트를 클릭 가능한 링크로 만드는 사용자 정의 `{ pattern, url }` 정규식 규칙 |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `repoLinkRemote`의 리모트 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |

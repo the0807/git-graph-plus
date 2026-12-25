@@ -27,6 +27,7 @@ export function pinnedToRepo(panel: PanelContext, pinned: Partial<PanelContext>,
     ...pinned,
     post: msg => { if (!left() || !DESCRIBES_REPO.has(msg.type)) panel.post(msg); },
     postShowModal: payload => { if (!left()) panel.postShowModal(payload); },
+    onPushed: refs => { if (!left()) panel.onPushed(refs); },
     refreshAll: async (scope, options) => { if (!left()) await panel.refreshAll(scope, options); },
   };
   return new Proxy(panel, {

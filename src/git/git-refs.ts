@@ -34,6 +34,16 @@ export class GitRefs {
     return names.filter((_, i) => found[i] !== null);
   }
 
+  /** The full hashes of the commits `refs` name, a tag's being the commit it
+   *  points at. One that names none is left out. */
+  async commitHashes(refs: string[]): Promise<string[]> {
+    const names = refs.filter(r => r.length > 0 && !/[\r\n]/.test(r));
+    if (names.length === 0) return [];
+    const out = await this.git.exec(['cat-file', '--batch-check'], { stdin: names.map(r => `${r}^{commit}\n`).join('') });
+    const lines = out.split('\n');
+    return parseBatchCheck(out, names.length).flatMap((found, i) => (found ? [lines[i].split(' ', 1)[0]] : []));
+  }
+
   invalidateRemoteNames(): void {
     GitRefs.remoteNames.cache.delete(this.repoKey);
     // A read already running may have seen the old list; don't let it land.

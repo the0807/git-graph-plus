@@ -73,6 +73,7 @@ import { commitLinkRulesStore } from '../lib/stores/commit-link-rules.svelte';
 import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
 import { syntaxStore } from '../lib/stores/syntax.svelte';
 import { statsStore } from '../lib/stores/stats.svelte';
+import { pipelineStore } from '../lib/stores/pipelines.svelte';
 import { i18n } from '../lib/i18n/index.svelte';
 import { setAbbrevLength } from '../lib/utils/hash-abbrev.svelte';
 beforeEach(() => {
@@ -95,6 +96,7 @@ beforeEach(() => {
   syntaxStore.set(null, null);
   statsStore.clear();
   statsStore.period = 'all';
+  pipelineStore.clear();
   i18n.setLocale('en');
   setAbbrevLength(7);
 });

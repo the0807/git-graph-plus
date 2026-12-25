@@ -30,6 +30,9 @@ export interface HostActions {
   saveFile(file: { folder: string; name: string; content: string; encoding: 'latin1' }): Promise<void>;
   /** Null when the user cancels. The method is null without a folder dialog. */
   readonly pickFolder: ((from: string | undefined) => Promise<string | null>) | null;
+  /** The token of the user's github.com account in the editor, or null without
+   *  one. `interactive` offers to sign in. The method is null where the editor has no accounts. */
+  readonly githubSession: ((interactive: boolean) => Promise<string | null>) | null;
   /** Show a terminal in the repository, running `command` if given; null without one. */
   readonly runInTerminal: ((name: string, repoPath: string, command?: string) => void) | null;
 }

@@ -64,6 +64,12 @@ export const vscodeHostActions: HostActions = {
     return picked?.[0]?.fsPath ?? null;
   },
 
+  githubSession: async interactive => {
+    // `repo`: the least that reads a private repository's runs and starts them again.
+    const session = await vscode.authentication.getSession('github', ['repo'], interactive ? { createIfNone: true } : { silent: true });
+    return session?.accessToken ?? null;
+  },
+
   runInTerminal: (name, repoPath, command) => {
     const terminal = repoTerminal(name, repoPath);
     terminal.show();

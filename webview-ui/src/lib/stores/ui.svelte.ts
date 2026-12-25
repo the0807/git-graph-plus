@@ -36,7 +36,7 @@ class UiStore {
   comparing = $state(false);
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);
-  viewMode = $state<'graph' | 'log' | 'stats'>('graph');
+  viewMode = $state<'graph' | 'pipelines' | 'log' | 'stats'>('graph');
   // Non-null while the graph shows a pinned slice fetched from a reflog entry
   // outside the loaded window. Cleared by any normal logData payload or by the
   // banner's Clear action.
@@ -99,6 +99,8 @@ class UiStore {
   // Issue #73: mirrors gitGraphPlus.showSignatureStatus (default on); the graph
   // fetches icons lazily through signatureStore only while this is true.
   showSignatureStatus = $state(true);
+  /** Mirrors gitGraphPlus.showPipelineStatus: the CI status icons in the graph. */
+  showPipelineStatus = $state(true);
   // Issue #133: mirrors gitGraphPlus.renderMarkdownInGraph (default on).
   renderMarkdownInGraph = $state(true);
   // Issue #134: mirror gitGraphPlus.doubleClickCheckout.{commitRow,refBadge} (default on).

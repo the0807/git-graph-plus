@@ -120,5 +120,13 @@
   "flowInstallRestart": "如果安装后 Git Flow 仍显示为未安装，请重启 VS Code。",
   "flowInstallManual": "未找到受支持的包管理器。请下载 git-flow-next 并放入 PATH 中的文件夹。",
   "flowInstallRun": "安装",
-  "flowInstallDownload": "打开下载页面"
+  "flowInstallDownload": "打开下载页面",
+  "pipelineUnauthorized": "需要登录：{0}",
+  "pipelineForbidden": "你的账户无权执行此操作，需要该仓库的写入权限（{0}）。",
+  "pipelineNotFound": "该 pipeline 或其日志已不存在，或你的账户无法查看（{0}）。",
+  "pipelineConflict": "现在无法更改该 pipeline：它正在处理中或已结束。",
+  "pipelineRateLimited": "对主机的请求过多，请稍后再试。",
+  "pipelineOffline": "无法连接到主机，请检查网络。",
+  "pipelineFailed": "主机拒绝了请求：{0}",
+  "pipelineGone": "该 pipeline 已不在列表中，请刷新后重试。"
 }

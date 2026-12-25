@@ -58,6 +58,7 @@ export function useMainPanelHarness(): void {
     H.git.fetch.mockResolvedValue('');
     H.git.stashTop.mockResolvedValue(null);
     H.git.existingRefs.mockImplementation(async (refs: string[]) => refs);
+    H.git.commitHashes.mockImplementation(async (refs: string[]) => refs);
     H.repos = [{ path: '/repo', name: 'repo', type: 'root' }];
     // Graph view state is saved on dispose and restored by the next panel; reset
     // it so one test's Simplify/collapse doesn't leak into the next.

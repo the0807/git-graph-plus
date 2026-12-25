@@ -3,6 +3,7 @@ import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
+import type { ConnectHow, ForgeErrorKind, JobLogText, PipelineJob, PipelineRun, PipelinesData, RerunScope } from '../pipelines/types';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
@@ -19,6 +20,7 @@ export type CompletedOperation =
   | 'amendCommit'
   | 'bisectReset'
   | 'bisectStart'
+  | 'cancelPipeline'
   | 'checkout'
   | 'cherryPick'
   | 'commitAmendFixup'
@@ -48,6 +50,7 @@ export type CompletedOperation =
   | 'removeRemote'
   | 'removeUserDetails'
   | 'renameBranch'
+  | 'rerunPipeline'
   | 'reset'
   | 'restoreStashFiles'
   | 'reverseCommitChanges'
@@ -184,7 +187,19 @@ export type WebviewMessage =
   | { type: 'setMergeCollapsed'; payload: { hash: string; collapsed: boolean } }
   | { type: 'setAllMergesCollapsed'; payload: { collapsed: boolean } }
   | { type: 'revealHidden'; payload: { hash: string } }
-  | { type: 'setUiPref'; payload: Partial<SavedUiPrefs> };
+  | { type: 'setUiPref'; payload: Partial<SavedUiPrefs> }
+  /** Look for new pipelines now: of another remote, older ones too (`more`), or
+   *  also those of an older commit (`hash`). */
+  | { type: 'getPipelines'; payload: { remote?: string; more?: boolean; hash?: string } }
+  /** The pipelines of commits on screen that the list doesn't go back to. */
+  | { type: 'getCommitPipelines'; payload: { remote: string; hashes: string[] } }
+  /** Whether the Pipelines tab is the one shown. */
+  | { type: 'setPipelinesInView'; payload: { inView: boolean } }
+  | { type: 'getPipelineJobs'; payload: { requestId: string; remote: string; runId: string } }
+  | { type: 'getJobLog'; payload: { requestId: string; remote: string; jobId: string } }
+  | { type: 'rerunPipeline'; payload: { remote: string; runId: string; scope: RerunScope } }
+  | { type: 'cancelPipeline'; payload: { remote: string; runId: string } }
+  | { type: 'connectPipelines'; payload: { how: ConnectHow } };
 
 // Messages from Extension → Webview
 export type ExtensionMessage =
@@ -259,6 +274,15 @@ export type ExtensionMessage =
   | { type: 'defaultBranch'; payload: { name: string | null } }
   | { type: 'userDetailsData'; payload: { requestId: string; details: UserDetails | null } }
   | { type: 'commitData'; payload: { commit: Commit } }
+  | { type: 'pipelinesData'; payload: PipelinesData }
+  /** Answers `getCommitPipelines`; `runs` is null when they couldn't be read. */
+  | { type: 'commitPipelines'; payload: { remote: string; hashes: string[]; runs: PipelineRun[] | null } }
+  /** The host has just looked again, whether or not the list changed: the
+   *  jobs and log of a run that is going on may have. */
+  | { type: 'pipelinesPolled' }
+  | { type: 'pipelineJobs'; payload: { requestId: string; jobs: PipelineJob[]; failed?: ForgeErrorKind } }
+  | { type: 'jobLog'; payload: { requestId: string; log: JobLogText | null; failed?: ForgeErrorKind } }
+  | { type: 'setShowPipelineStatus'; payload: { enabled: boolean } }
   | { type: 'showModal'; payload: ShowModalPayload };
 
 /** The stash a modal is about. Actions go by `hash`: `index` moves when

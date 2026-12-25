@@ -52,7 +52,7 @@ describe('i18n key parity', () => {
   // labels that read better untranslated.
   const sameAsEnAllowed: Record<'ko' | 'zh', readonly I18nKey[]> = {
     ko: [
-      'toolbar.history', 'toolbar.log', 'toolbar.pullDesc', 'toolbar.detachedHead',
+      'toolbar.history', 'toolbar.pipelines', 'toolbar.log', 'toolbar.pullDesc', 'toolbar.detachedHead',
       'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'pushTag.push', 'push.new', 'push.upstreamTag',
       'sidebar.checkout', 'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
       'rebase.title', 'rebase.rootBase', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',
@@ -67,7 +67,7 @@ describe('i18n key parity', () => {
       'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls',
     ],
     zh: [
-      'toolbar.history', 'toolbar.log',
+      'toolbar.history', 'toolbar.pipelines', 'toolbar.log',
       'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'push.upstreamTag', 'pushTag.push',
       'sidebar.checkout', 'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit', 'fastForward.titleNoCheckout', 'cherryPick.cherryPick', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend', 'graph.amendRef',
       'rebase.title', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',

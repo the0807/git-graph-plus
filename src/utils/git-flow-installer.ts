@@ -1,16 +1,15 @@
-import { lstatSync } from 'fs';
-import { delimiter, dirname, join } from 'path';
+import { join } from 'path';
 import { currentRepoHost } from '../git/current-host';
+import { exists, findPackageManager } from './package-manager';
 
 /** How to get git-flow-next where there is no package manager we know. */
 export const GIT_FLOW_DOWNLOAD_URL = 'https://github.com/gittower/git-flow-next/releases/latest';
 
-/** Where Homebrew installs itself: a VS Code not started from a shell may lack
- *  its folder on PATH. */
-const BREW_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
-
 /** The Homebrew formulas that own the same `git-flow` command. */
 const OLD_FORMULAS = ['git-flow', 'git-flow-avh'];
+
+/** What the package managers call it. */
+const PACKAGES = { brew: 'git-flow-next', winget: '--id GitTower.GitFlowNext --exact', scoop: 'git-flow-next' };
 
 export interface InstallPlan {
   command: string;
@@ -18,40 +17,21 @@ export interface InstallPlan {
   replaces?: string;
 }
 
-/** lstat, not access: a winget alias on Windows can't be opened, only listed. */
-function exists(path: string): boolean {
-  try {
-    lstatSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** The shell command that installs git-flow-next with the package manager
  *  found here, or null when there is none, or the repository, and so its git,
  *  is on a server. */
 export function gitFlowInstallPlan(
-  platform: NodeJS.Platform = process.platform,
-  pathVar: string = process.env.PATH ?? '',
+  platform?: NodeJS.Platform,
+  pathVar?: string,
   has: (path: string) => boolean = exists,
 ): InstallPlan | null {
   if (currentRepoHost().id !== 'local') return null;
-  const dirs = pathVar.split(delimiter).filter(Boolean);
-  if (platform === 'win32') {
-    const onPath = (...names: string[]) => dirs.some(dir => names.some(name => has(join(dir, name))));
-    if (onPath('winget.exe')) return { command: 'winget install --id GitTower.GitFlowNext --exact' };
-    if (onPath('scoop.cmd', 'scoop.ps1')) return { command: 'scoop install git-flow-next' };
-    return null;
-  }
-
-  const onPath = dirs.find(dir => has(join(dir, 'brew')));
-  const dir = onPath ?? BREW_DIRS.find(d => has(join(d, 'brew')));
-  if (!dir) return null;
-  const brew = onPath ? 'brew' : join(dir, 'brew');
-  const install = `${brew} install git-flow-next`;
+  const manager = findPackageManager({ platform, pathVar, has });
+  if (!manager) return null;
+  const install = `${manager.command} install ${PACKAGES[manager.name]}`;
+  if (manager.name !== 'brew') return { command: install };
   // Homebrew refuses to install it next to a linked old one. Unlinking keeps
   // the old one, so it can be linked again.
-  const replaces = OLD_FORMULAS.find(name => has(join(dirname(dir), 'opt', name)));
-  return replaces ? { command: `${brew} unlink ${replaces} && ${install}`, replaces } : { command: install };
+  const replaces = OLD_FORMULAS.find(name => has(join(manager.prefix, 'opt', name)));
+  return replaces ? { command: `${manager.command} unlink ${replaces} && ${install}`, replaces } : { command: install };
 }

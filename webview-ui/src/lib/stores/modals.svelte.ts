@@ -10,7 +10,11 @@ import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
 import type { CommitMenuModal } from '../commit-menu';
+import type { PipelineForge, PipelineRun, RerunScope } from '../../../../src/pipelines/types';
 import type { StashTarget } from '../../../../src/utils/message-bus';
+
+/** A pipeline to run again; see RerunPipelineModal. */
+export interface RerunTarget { remote: string; forge: PipelineForge; run: PipelineRun; scopes: RerunScope[]; failed: number; total: number }
 
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
 
@@ -236,6 +240,15 @@ class ModalStore {
   openNoRemotesError() { this.noRemotesError = { show: true }; }
   closeNoRemotesError() { this.noRemotesError = { show: false }; }
 
+  // ── CI pipelines ──
+  rerunPipeline = $state.raw<{ show: false } | { show: true; target: RerunTarget }>({ show: false });
+  openRerunPipeline(target: RerunTarget) { this.rerunPipeline = { show: true, target }; }
+  closeRerunPipeline() { this.rerunPipeline = { show: false }; }
+
+  cancelPipeline = $state.raw<{ show: false } | { show: true; target: { remote: string; run: PipelineRun } }>({ show: false });
+  openCancelPipeline(remote: string, run: PipelineRun) { this.cancelPipeline = { show: true, target: { remote, run } }; }
+  closeCancelPipeline() { this.cancelPipeline = { show: false }; }
+
   /** Open the modal a commit context-menu entry asked for. */
   openCommitMenuModal(modal: CommitMenuModal) {
     switch (modal.kind) {
@@ -275,7 +288,7 @@ class ModalStore {
     'userDetails', 'stashDrop', 'stashBranch', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
     'interactiveRebase', 'rebaseTarget', 'reset', 'rebase', 'cherryPick', 'revert',
     'autosquash', 'squash', 'checkoutCommit', 'fastForward', 'worktreeBlocked',
-    'abortConfirm', 'addRemote', 'noRemotesError',
+    'abortConfirm', 'addRemote', 'noRemotesError', 'rerunPipeline', 'cancelPipeline',
   ] as const;
 
   get anyOpen(): boolean {

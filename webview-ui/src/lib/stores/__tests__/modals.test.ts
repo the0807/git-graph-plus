@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 
+import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
 import { modalStore, type ModalKey } from '../modals.svelte';
 
 const posted = () => globalThis.__postedMessages.map(m => m.data);
@@ -84,6 +85,8 @@ describe('modalStore.anyOpen', () => {
       noRemotesError: () => modalStore.openNoRemotesError(),
       setUpstream: () => modalStore.openSetUpstream('x'),
       userDetails: () => modalStore.openUserDetails(),
+      rerunPipeline: () => modalStore.openRerunPipeline({ remote: 'origin', forge: 'github', run: run(1), scopes: ['all'], failed: 0, total: 1 }),
+      cancelPipeline: () => modalStore.openCancelPipeline('origin', run(1)),
       fetch: () => modalStore.openFetch('origin'),
       pull: () => modalStore.openPull(),
       push: () => modalStore.openPush('origin'),

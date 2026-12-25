@@ -13,6 +13,7 @@
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
+  import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import { isNearBottom } from '../../lib/utils/auto-load';
@@ -31,6 +32,7 @@
   import { afterTick } from '../../lib/utils/surface';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
+  import PipelineHoverCard from '../pipelines/PipelineHoverCard.svelte';
   import BisectIndicator from './BisectIndicator.svelte';
   import CommitRow from './CommitRow.svelte';
   import FoldButtons from './FoldButtons.svelte';
@@ -126,9 +128,13 @@
   let dateMeasureEl: HTMLDivElement | undefined = $state();
   let dateColWidth = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], DATE_COL));
 
+  // The pipeline icons end the message column, and get one of their own among
+  // the pinned ones when the graph scrolls sideways.
+  const statusWidth = $derived(pipelineStore.inGraph ? 20 : 0);
+
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.
-  let metaWidth = $derived(120 + 75 + dateColWidth);
+  let metaWidth = $derived(statusWidth + 120 + 75 + dateColWidth);
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
@@ -316,6 +322,7 @@
     <div class="graph-header" bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
+        {#if statusWidth > 0}<div style="width: {statusWidth}px;"></div>{/if}
         <div class="col-author">{t('graph.author')}</div>
         <div class="col-hash">{t('graph.sha')}</div>
         <div class="col-date">{t('graph.date')}</div>
@@ -367,6 +374,7 @@
             tabStop={tabStopHash === commit.hash}
             {horizontalScroll}
             {metaWidth}
+            {statusWidth}
             {clicks}
             {focus}
             drag={branchDrag}
@@ -376,7 +384,7 @@
       </div>
 
       {#if horizontalScroll}
-        <PinnedMeta commits={visibleCommits} {rowState} width={metaWidth} height={totalHeight} {clicks} onContextMenu={openContextMenu} />
+        <PinnedMeta commits={visibleCommits} {rowState} width={metaWidth} height={totalHeight} {statusWidth} {tabStopHash} {clicks} onContextMenu={openContextMenu} />
       {/if}
 
     </div>
@@ -386,6 +394,8 @@
     {/if}
   {/if}
 </div>
+
+<PipelineHoverCard />
 
 {#if bisect.bad}
   <BisectIndicator bad={bisect.bad} onCancel={() => { bisect.bad = null; }} />

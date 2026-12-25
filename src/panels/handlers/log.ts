@@ -13,6 +13,7 @@ import type { MessageHandlers } from './context';
 /** The graph view: loading the log, folding and filtering it, search, reflog, stats, repo switching. */
 export const logHandlers = {
   webviewReady: (ctx) => {
+    ctx.pipelines.onWebviewReady();
     ctx.postInitialSettings();
   },
 
@@ -30,6 +31,7 @@ export const logHandlers = {
       type: 'logData',
       payload: ctx.graph.windowedPayload(read.fetched, read.alongside, effectiveFilter, read.filter, requestedLimit),
     });
+    ctx.pipelines.onGraphShown();
   },
 
   setSimplifyGraph: (ctx, message) => {
@@ -118,6 +120,7 @@ export const logHandlers = {
     if (ctx.repoToken === repoToken) {
       ctx.post({ type: 'branchData', payload: branchData });
       ctx.post({ type: 'bisectState', payload: { state: bisect } });
+      ctx.pipelines.onRefs(branchData, true);
     }
     ctx.processPendingModal();
     ctx.processPendingReveal();

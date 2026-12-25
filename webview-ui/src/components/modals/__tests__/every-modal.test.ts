@@ -2,6 +2,8 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import AbortConfirmModal from '../AbortConfirmModal.svelte';
 import AddRemoteModal from '../AddRemoteModal.svelte';
+import CancelPipelineModal from '../CancelPipelineModal.svelte';
+import RerunPipelineModal from '../RerunPipelineModal.svelte';
 import DeleteBranchModal from '../DeleteBranchModal.svelte';
 import DeleteRemoteBranchModal from '../DeleteRemoteBranchModal.svelte';
 import DeleteRemoteTagModal from '../DeleteRemoteTagModal.svelte';
@@ -24,6 +26,7 @@ import StashRestoreModal from '../StashRestoreModal.svelte';
 import StashSaveModal from '../StashSaveModal.svelte';
 import WorktreeBlockedModal from '../WorktreeBlockedModal.svelte';
 import TagDetailsModal from '../TagDetailsModal.svelte';
+import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
 import { CLASSIC_FLOW } from '../../../__tests__/flow-config';
 
 // What every modal shares, checked once for all of them: a new modal gets a
@@ -42,6 +45,7 @@ const SAFE: Record<string, Mount> = {
   NoRemotesError: (onClose, action) => render(NoRemotesErrorModal, { onClose, onAddRemote: action }),
   Pull: (onClose, action) => render(PullModal, { upstream: 'origin/main', currentBranch: 'main', onClose, onPull: action }),
   PushTag: (onClose, action) => render(PushTagModal, { tagName: 'v1', remotes, initialRemote: 'origin', onClose, onPush: action }),
+  RerunPipeline: (onClose, action) => render(RerunPipelineModal, { run: run(1), forge: 'github', scopes: ['all'], failed: 0, total: 1, onClose, onConfirm: action }),
   Revert: (onClose, action) => render(RevertModal, { commit: { hash: 'abcdef1234567890', abbreviatedHash: 'abcdef1', subject: '' }, branch: 'main', onClose, onRevert: action }),
   StashApply: (onClose, action) => render(StashApplyModal, { index: 0, message: 'WIP', drop: false, targetBranch: 'main', onClose, onApply: action }),
   StashBranch: (onClose, action) => render(StashBranchModal, { index: 0, message: 'WIP', onClose, onCreate: action }),
@@ -52,6 +56,7 @@ const SAFE: Record<string, Mount> = {
 /** Their action loses something: a `.danger-btn` confirms them. */
 const DESTRUCTIVE: Record<string, Mount> = {
   AbortConfirm: (onClose, action) => render(AbortConfirmModal, { operation: 'rebase', onClose, onConfirm: action }),
+  CancelPipeline: (onClose, action) => render(CancelPipelineModal, { run: run(1, { state: 'running' }), onClose, onConfirm: action }),
   DeleteBranch: (onClose, action) => render(DeleteBranchModal, { branchName: 'feature/x', onClose, onDelete: action }),
   DeleteRemoteBranch: (onClose, action) => render(DeleteRemoteBranchModal, { remote: 'origin', branchName: 'feat', onClose, onDelete: action }),
   DeleteRemoteTag: (onClose, action) => render(DeleteRemoteTagModal, { tagName: 'v1', onClose, onDelete: action }),

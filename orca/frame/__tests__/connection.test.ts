@@ -167,6 +167,22 @@ describe('Connection', () => {
     expect(delivered).toEqual([{ type: 'fullRefresh' }]);
   });
 
+  it('tells a new session that the pipelines are in view', async () => {
+    const { worker, connection } = await connect();
+    const inView = { type: 'setPipelinesInView', payload: { inView: true } };
+    connection.send(inView);
+    await settle();
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    await settle();
+    expect(worker.types()).toEqual(['setPipelinesInView', 'setPipelinesInView']);
+    connection.send({ type: 'setPipelinesInView', payload: { inView: false } } as { type: string });
+    await settle();
+    worker.state.session = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(worker.types()).toHaveLength(3);
+  });
+
   it('reopens at once and asks again, but does not run an action the user chose before', async () => {
     const { worker, connection, delivered } = await connect();
     worker.state.session = null;

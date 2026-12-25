@@ -1,0 +1,111 @@
+import { createServer, type IncomingHttpHeaders, type RequestListener, type Server } from 'http';
+import type { AddressInfo } from 'net';
+import { gzipSync } from 'zlib';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createConditionalRequest, ForgeError, requestText, type RequestOptions } from '../http';
+
+const TOKEN = 'secret-token';
+const GET: RequestOptions = { method: 'GET', auth: { Authorization: `Bearer ${TOKEN}` }, maxBytes: 1000 };
+
+let servers: Server[] = [];
+afterEach(async () => {
+  await Promise.all(servers.map(s => new Promise(done => { s.closeAllConnections(); s.close(done); })));
+  servers = [];
+});
+
+async function serve(answer: RequestListener): Promise<{ url: string; seen: IncomingHttpHeaders[] }> {
+  const seen: IncomingHttpHeaders[] = [];
+  const server = createServer((req, res) => { seen.push(req.headers); answer(req, res); });
+  servers.push(server);
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen };
+}
+const failure = async (p: Promise<unknown>) => {
+  const err = await p.then(() => null, (e: unknown) => e);
+  expect(err).toBeInstanceOf(ForgeError);
+  return err as ForgeError;
+};
+
+describe('requestText', () => {
+  it('sends the login and a JSON body, and unpacks gzip', async () => {
+    let body = '';
+    const { url, seen } = await serve((req, res) => {
+      req.on('data', d => { body += d; }).on('end', () => { res.writeHead(200, { 'content-encoding': 'gzip' }); res.end(gzipSync('안녕')); });
+    });
+    expect(await requestText(url, { ...GET, method: 'POST', body: { ref: 'main' } })).toBe('안녕');
+    expect(seen[0]).toMatchObject({ authorization: `Bearer ${TOKEN}`, 'accept-encoding': 'gzip', 'content-type': 'application/json' });
+    expect(JSON.parse(body)).toEqual({ ref: 'main' });
+  });
+
+  it('leaves the login behind on a redirect to another origin only', async () => {
+    const other = await serve((_, res) => res.end('log'));
+    const own = await serve((req, res) => {
+      if (req.url === '/same') res.writeHead(302, { location: '/end' }).end();
+      else if (req.url === '/other') res.writeHead(302, { location: other.url }).end();
+      else res.end('end');
+    });
+    for (const auth of [{ Authorization: 'Bearer x' }, { 'PRIVATE-TOKEN': 'x' }]) {
+      expect(await requestText(`${own.url}/other`, { ...GET, auth })).toBe('log');
+      const sent = other.seen.pop()!;
+      expect(sent.authorization).toBeUndefined();
+      expect(sent['private-token']).toBeUndefined();
+    }
+    expect(await requestText(`${own.url}/same`, GET)).toBe('end');
+    expect(own.seen.at(-1)?.authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('gives up on endless redirects', async () => {
+    const { url, seen } = await serve((_, res) => res.writeHead(302, { location: '/' }).end());
+    expect((await failure(requestText(url, GET))).kind).toBe('failed');
+    expect(seen).toHaveLength(4);
+  });
+
+  it('never sends a login over plain http to another computer', async () => {
+    const err = await failure(requestText('http://gitlab.invalid/api/v4', GET));
+    expect(err.kind).toBe('unauthorized');
+  });
+
+  it('says what went wrong, without the login', async () => {
+    const reset = Math.floor(Date.now() / 1000) + 600;
+    const cases: [number, Record<string, string>, string][] = [
+      [401, {}, 'unauthorized'], [403, {}, 'forbidden'], [404, {}, 'not-found'], [410, {}, 'not-found'], [409, {}, 'conflict'], [500, {}, 'failed'],
+      [429, {}, 'rate-limited'], [403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }, 'rate-limited'], [403, { 'retry-after': '60' }, 'rate-limited'],
+    ];
+    for (const [status, headers, kind] of cases) {
+      const { url } = await serve((_, res) => res.writeHead(status, headers).end(TOKEN));
+      const err = await failure(requestText(url, GET));
+      expect(err.kind, `${status}`).toBe(kind);
+      expect(err.message).not.toContain(TOKEN);
+      if (headers['x-ratelimit-reset']) expect(err.resetAt).toBe(reset * 1000);
+      if (headers['retry-after']) expect(err.resetAt! - Date.now()).toBeGreaterThan(50_000);
+    }
+  });
+
+  it('is offline when nobody answers, or too late', async () => {
+    const { url } = await serve(() => { /* never answers */ });
+    expect((await failure(requestText(url, { ...GET, timeoutMs: 50 }))).kind).toBe('offline');
+    expect((await failure(requestText('http://127.0.0.1:1', GET))).kind).toBe('offline');
+  });
+
+  it('refuses a body over the limit, or keeps its end', async () => {
+    const { url } = await serve((_, res) => res.end(`${'a'.repeat(5000)}end`));
+    expect((await failure(requestText(url, GET))).kind).toBe('failed');
+    const tail = await requestText(url, { ...GET, keepEnd: true });
+    expect(tail).toHaveLength(1000);
+    expect(tail.endsWith('aend')).toBe(true);
+  });
+});
+
+describe('createConditionalRequest', () => {
+  it('uses the last body while the server says it is unchanged', async () => {
+    const { url, seen } = await serve((req, res) => {
+      if (req.headers['if-none-match'] === '"1"') res.writeHead(304).end();
+      else res.writeHead(200, { etag: '"1"' }).end('list');
+    });
+    const request = createConditionalRequest();
+    expect([await request(url, GET), await request(url, GET)]).toEqual(['list', 'list']);
+    await request(url, { ...GET, auth: null });
+    await request(url, { ...GET, method: 'POST' });
+    expect(seen.map(h => h['if-none-match'])).toEqual([undefined, '"1"', undefined, undefined]);
+  });
+});

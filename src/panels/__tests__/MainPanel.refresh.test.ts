@@ -280,16 +280,22 @@ describe('MainPanel refresh inputs', () => {
   });
 
   it('re-reads commit link rules after a ref change only when the git config changed', async () => {
-    // Let the panel's own first read (once the webview is ready) land before counting.
-    await dispatch({ type: 'webviewReady' });
-    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
-    H.git.getRemoteWebSourceUrl.mockClear();
-    H.git.log.mockClear();
-    H.watcherOnChange!('refs');
-    // The refresh runs first; then the config mtime (a real fs.stat) is compared.
-    await vi.waitFor(() => expect(H.git.log).toHaveBeenCalled());
-    await new Promise(r => setTimeout(r, 50));
-    expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
+    // The pipelines look at the remotes' URLs too, once there are commits.
+    H.config = { showPipelineStatus: false };
+    try {
+      // Let the panel's own first read (once the webview is ready) land before counting.
+      await dispatch({ type: 'webviewReady' });
+      await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
+      H.git.getRemoteWebSourceUrl.mockClear();
+      H.git.log.mockClear();
+      H.watcherOnChange!('refs');
+      // The refresh runs first; then the config mtime (a real fs.stat) is compared.
+      await vi.waitFor(() => expect(H.git.log).toHaveBeenCalled());
+      await new Promise(r => setTimeout(r, 50));
+      expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
+    } finally {
+      H.config = {};
+    }
   });
 
   it('reads the commit link rules from the remote repoLinkRemote names, where there is one', async () => {
@@ -594,5 +600,19 @@ describe('MainPanel commit-graph upkeep', () => {
     H.git.ensureCommitGraph.mockClear();
     reopen();
     expect(H.git.ensureCommitGraph).not.toHaveBeenCalled();
+  });
+});
+
+describe('MainPanel pipelines', () => {
+  it('looks at the pipelines once the graph and its refs are there, and starts over on a repo switch', async () => {
+    H.git.head.mockResolvedValue({ detached: false, hash: 'a'.repeat(40) });
+    H.git.getRemoteWebSourceUrl.mockResolvedValue('https://bitbucket.org/o/r');
+    await dispatch({ type: 'getBranches' });
+    expect(postedOfType('pipelinesData')).toEqual([]);
+    await dispatch({ type: 'getLog', payload: {} });
+    await vi.waitFor(() => expect(postedOfType('pipelinesData').at(-1)?.payload).toMatchObject({ state: 'unsupported', host: 'bitbucket.org' }));
+    H.git.getRemoteWebSourceUrl.mockResolvedValue('https://codeberg.org/o/r');
+    await MainPanel.currentPanel!.switchRepo('/other');
+    await vi.waitFor(() => expect(postedOfType('pipelinesData').at(-1)?.payload).toMatchObject({ host: 'codeberg.org' }));
   });
 });

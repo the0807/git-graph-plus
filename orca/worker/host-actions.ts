@@ -93,5 +93,7 @@ export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: W
     // type into every terminal the user has.
     pickFolder: null,
     runInTerminal: null,
+    // Orca has no accounts to lend: `gh` or git's saved login is used.
+    githubSession: null,
   };
 }

@@ -105,6 +105,11 @@ export function readShowSignatureStatus(): boolean {
   return cfg().get<boolean>('showSignatureStatus', true) !== false;
 }
 
+/** gitGraphPlus.showPipelineStatus: show CI pipeline icons in the graph (default on). */
+export function readShowPipelineStatus(): boolean {
+  return cfg().get<boolean>('showPipelineStatus', true) !== false;
+}
+
 /**
  * Reads `gitGraphPlus.showReflogCommits` - whether the graph also shows
  * commits only the HEAD/local-branch reflogs remember (issue #64). Off by

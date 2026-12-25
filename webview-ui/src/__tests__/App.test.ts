@@ -310,9 +310,10 @@ describe('App — message handling', () => {
 });
 
 describe('App — keyboard shortcuts', () => {
-  it('Ctrl+1 / 2 / 3 switch to the graph, reflog and stats views', async () => {
-    render(App);
-    for (const [key, view] of [['2', 'log'], ['3', 'stats'], ['1', 'graph']]) {
+  it('Ctrl+1 to 4 switch between the views in the order of their tabs', async () => {
+    const { container } = render(App);
+    expect([...container.querySelectorAll('.view-tab')].map(tab => tab.textContent!.trim())).toEqual(['Graph', 'Pipelines', 'Reflog', 'Stats']);
+    for (const [key, view] of [['2', 'pipelines'], ['3', 'log'], ['4', 'stats'], ['1', 'graph']]) {
       await fireEvent.keyDown(window, { key, ctrlKey: true });
       expect(uiStore.viewMode).toBe(view);
     }

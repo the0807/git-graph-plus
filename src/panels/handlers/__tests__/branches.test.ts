@@ -16,12 +16,14 @@ describe('branches handlers', () => {
     gitReturns('pushTagToAllRemotes').mockImplementationOnce(async () => { order.push('push'); });
     await send({ type: 'createTag', payload: { name: 'v1', push: true } });
     expect(order).toEqual(['create', 'push']);
+    expect(h.ctxMocks.onPushed).toHaveBeenCalledWith(['refs/tags/v1']);
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('createTag');
   });
 
   it('createTag still completes when only its push fails, and reports the push', async () => {
     (h.gitProxy as Record<string, Mock>).pushTagToAllRemotes.mockRejectedValueOnce(new Error('denied'));
     await send({ type: 'createTag', payload: { name: 'v1', push: true } });
+    expect(h.ctxMocks.onPushed).not.toHaveBeenCalled();
     expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('createTag');
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
@@ -94,6 +96,7 @@ describe('branches handlers', () => {
     gitReturns('publishBranch', { pushed: true });
     await send({ type: 'createBranch', payload: { name: 'feat', publish: true, publishRemote: 'fork' } });
     expect(h.git.publishBranch).toHaveBeenCalledWith('feat', 'fork');
+    expect(h.ctxMocks.onPushed).toHaveBeenCalledWith(['refs/heads/feat']);
   });
 
   it('publishing a new branch with several unconfigured remotes reports why it was skipped', async () => {

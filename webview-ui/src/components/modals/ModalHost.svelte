@@ -7,6 +7,7 @@
   import BranchModals from './host/BranchModals.svelte';
   import CommitModals from './host/CommitModals.svelte';
   import FlowModals from './host/FlowModals.svelte';
+  import PipelineModals from './host/PipelineModals.svelte';
   import RemoteModals from './host/RemoteModals.svelte';
   import StashModals from './host/StashModals.svelte';
   import TagModals from './host/TagModals.svelte';
@@ -32,6 +33,7 @@
 <TagModals />
 <StashModals />
 <RemoteModals />
+<PipelineModals />
 <WorktreeModals />
 <FlowModals {flowConfig} />
 

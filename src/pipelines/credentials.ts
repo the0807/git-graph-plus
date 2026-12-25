@@ -1,0 +1,99 @@
+import type { GitRemotes } from '../git/git-remotes';
+import type { HostActions } from '../host/host-actions';
+import { FORGE_CLI, glabSend, type runCli } from './cli';
+import { GRAPHQL_PATH } from './graphql';
+import { ForgeError, type AuthHeader, type createConditionalRequest } from './http';
+import { MAX_LOG_BYTES } from './job-log';
+import type { CliName, Project, Send } from './types';
+
+export interface Connection {
+  /** Without a login: only what a public repository shows anyone. */
+  missing: Disconnected | null;
+  send: Send;
+}
+
+/** No login lets us in: what the user can do about it. */
+export interface Disconnected {
+  cli: CliName;
+  /** The program is here, only not signed in. */
+  installed: boolean;
+  /** The editor can sign in to it. */
+  canSignIn: boolean;
+}
+
+export interface ConnectDeps {
+  githubSession: HostActions['githubSession'];
+  runCli: (...args: Parameters<typeof runCli>) => ReturnType<typeof runCli>;
+  savedLogin: GitRemotes['savedLogin'];
+  createRequest: typeof createConditionalRequest;
+}
+
+const MAX_JSON_BYTES = 32 * 1024 * 1024;
+
+/** A job's log, of which only the end is needed. */
+const isLog = (path: string) => /\/jobs\/\d+\/(?:logs|trace)$/.test(path);
+
+function httpSend(project: Project, auth: AuthHeader, request: ReturnType<typeof createConditionalRequest>): Send {
+  return ({ method, path, body }) => {
+    const keepEnd = isLog(path);
+    return request(path === GRAPHQL_PATH ? project.graphqlUrl : `${project.apiBase}${path}`, { method, auth, body, keepEnd, maxBytes: keepEnd ? MAX_LOG_BYTES : MAX_JSON_BYTES });
+  };
+}
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/**
+ * Find a login that sees the project, among those the user already has: the
+ * editor's account, the forge's program, then what git keeps for the host.
+ * The first one the forge accepts is used. Rejects with a ForgeError when the
+ * forge can't be asked, or knows the user but won't show the project.
+ */
+export async function connect(project: Project, deps: ConnectDeps): Promise<Connection | Disconnected> {
+  const cli = FORGE_CLI[project.forge];
+  const canSignIn = project.forge === 'github' && project.host === 'github.com' && deps.githubSession !== null;
+  const probe = project.forge === 'github' ? `/repos/${project.path}` : `/projects/${encodeURIComponent(project.path)}`;
+  let refused: ForgeError | null = null;
+
+  const attempt = async (send: Send, missing: Disconnected | null = null): Promise<Connection | null> => {
+    try {
+      await send({ method: 'GET', path: probe });
+      return { missing, send };
+    } catch (err) {
+      if (!(err instanceof ForgeError) || !['unauthorized', 'forbidden', 'not-found'].includes(err.kind)) throw err;
+      // A login that works but doesn't see the project: another may.
+      if (!missing && err.kind !== 'unauthorized') refused ??= err;
+      return null;
+    }
+  };
+  const withLogin = (auth: AuthHeader, missing?: Disconnected) => attempt(httpSend(project, auth, deps.createRequest()), missing);
+
+  if (canSignIn) {
+    const token = await deps.githubSession?.(false);
+    const found = token && await withLogin(bearer(token));
+    if (found) return found;
+  }
+
+  const signedIn = await deps.runCli(cli, project.forge === 'github' ? ['auth', 'token', '--hostname', project.host] : ['auth', 'status', '--hostname', project.host]);
+  if (signedIn !== 'missing' && signedIn.code === 0) {
+    const found = project.forge === 'gitlab'
+      ? await attempt(glabSend(project.host, deps.runCli))
+      : await withLogin(bearer(signedIn.stdout.trim()));
+    if (found) return found;
+  }
+
+  const saved = await deps.savedLogin(project.webUrl);
+  if (saved) {
+    // GitLab takes an OAuth token one way and a personal access token the other.
+    const ways: AuthHeader[] = [bearer(saved.password), ...(project.forge === 'gitlab' ? [{ 'PRIVATE-TOKEN': saved.password }] : [])];
+    for (const auth of ways) {
+      const found = await withLogin(auth);
+      if (found) return found;
+    }
+  }
+
+  const missing = { cli, installed: signedIn !== 'missing', canSignIn };
+  const open = project.forge === 'github' ? await withLogin(null, missing) : null;
+  if (open) return open;
+  if (refused) throw refused;
+  return missing;
+}

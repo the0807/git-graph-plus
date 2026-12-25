@@ -67,6 +67,14 @@
     </button>
     <button
       class="view-tab"
+      class:active={uiStore.viewMode === 'pipelines'}
+      aria-pressed={uiStore.viewMode === 'pipelines'}
+      onclick={() => { uiStore.viewMode = 'pipelines'; }}
+    >
+      {t('toolbar.pipelines')}
+    </button>
+    <button
+      class="view-tab"
       class:active={uiStore.viewMode === 'log'}
       aria-pressed={uiStore.viewMode === 'log'}
       onclick={() => { uiStore.viewMode = 'log'; }}
@@ -125,6 +133,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
   }
 
   .current-branch {
@@ -133,6 +142,7 @@
     gap: 5px;
     padding: 0 10px;
     height: 26px;
+    min-width: 0;
     max-width: 180px;
     background: var(--button-bg);
     color: var(--button-fg);
@@ -153,6 +163,8 @@
     white-space: nowrap;
   }
 
+  .toolbar-center, .toolbar-right { flex-shrink: 0; }
+
   .toolbar-center {
     display: flex;
     align-items: center;
@@ -172,6 +184,11 @@
     background: transparent;
     color: var(--text-secondary);
     font-weight: normal;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 800px) {
+    .view-tab { padding: 3px 7px; }
   }
 
   .view-tab.active {

@@ -1,0 +1,269 @@
+<script lang="ts">
+  import { onDestroy, untrack } from 'svelte';
+  import { failedJobs, goesOn, isActive } from '../../../../src/pipelines/status';
+  import type { PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
+  import { tooltip } from '../../lib/actions/tooltip';
+  import { t } from '../../lib/i18n/index.svelte';
+  import { elapsed, runTime } from '../../lib/pipeline-format';
+  import { rerunScopes } from '../../lib/pipeline-rerun';
+  import { runTitle } from '../../lib/pipeline-title';
+  import { showInGraph } from '../../lib/show-in-graph';
+  import { modalStore } from '../../lib/stores/modals.svelte';
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
+  import { pipelineStore } from '../../lib/stores/pipelines.svelte';
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+  import { RunDetail } from '../../lib/utils/run-detail.svelte';
+  import { secondClock } from '../../lib/utils/second-clock.svelte';
+  import { getVsCodeApi } from '../../lib/vscode-api';
+  import JobLog from './JobLog.svelte';
+  import PipelineConnect from './PipelineConnect.svelte';
+  import PipelineIcon from './PipelineIcon.svelte';
+  import PipelineJobs from './PipelineJobs.svelte';
+  import PipelineRef from './PipelineRef.svelte';
+
+  // One run: its jobs, and the log of one of them. Its owner makes a new one
+  // for another run.
+
+  interface Props {
+    data: Extract<PipelinesData, { state: 'ready' }>;
+    run: PipelineRun;
+    /** Set where the list isn't beside it. */
+    onBack?: () => void;
+  }
+
+  let { data, run, onBack }: Props = $props();
+
+  // svelte-ignore state_referenced_locally
+  const detail = new RunDetail(data.remote ?? '', run.id);
+  onDestroy(() => detail.cancel());
+
+  const job = $derived(detail.job);
+  const step = $derived(job?.steps.find(s => s.state === 'running'));
+  const active = $derived(goesOn(run) || detail.active);
+
+  const clock = secondClock(() => active);
+
+  // GitHub has a job's log only once it ends; without a login none is shown.
+  const hasLog = $derived(job !== null && data.login === null && job.state !== 'pending' && !(data.forge === 'github' && isActive(job.state)));
+
+  // As text: an answer with nothing new must not ask again.
+  const standing = $derived(`${run.state} ${run.startedAt} ${run.finishedAt}`);
+  $effect(() => {
+    void standing;
+    untrack(() => detail.loadJobs());
+  });
+  const logKey = $derived(hasLog && job ? `${job.id} ${job.state} ${job.finishedAt}` : null);
+  $effect(() => {
+    void logKey;
+    untrack(() => {
+      if (hasLog && job) detail.loadLog(job.id);
+      else detail.dropLog();
+    });
+  });
+
+  // The host looked again: so does what is still going on here.
+  let seen = pipelineStore.polls;
+  $effect(() => {
+    if (pipelineStore.polls === seen) return;
+    seen = pipelineStore.polls;
+    untrack(() => {
+      if (!active) return;
+      if (!detail.loadingJobs) detail.loadJobs();
+      if (hasLog && job && !detail.loadingLog && (isActive(job.state) || detail.logFailed)) detail.loadLog(job.id);
+    });
+  });
+
+  // The jobs say what can be run again.
+  const failed = $derived(failedJobs(detail.jobs ?? []).length);
+  const scopes = $derived(detail.jobs ? rerunScopes(data.forge, run, failed) : []);
+
+  const openUrl = (url: string) => getVsCodeApi().postMessage({ type: 'openExternalUrl', payload: { url } });
+</script>
+
+{#snippet failure(text: string, retry: () => void)}
+  <div class="wait" role="status">
+    <i class="codicon codicon-warning"></i>
+    <div>{text}</div>
+    <button class="labelled" onclick={retry}><i class="codicon codicon-refresh"></i> {t('pipelines.checkAgain')}</button>
+  </div>
+{/snippet}
+
+<div class="pipeline-detail">
+  <div class="detail-header">
+    {#if onBack}
+      <button class="icon-btn" aria-label={t('pipelines.back')} use:tooltip={t('pipelines.back')} onclick={onBack}><i class="codicon codicon-arrow-left"></i></button>
+    {/if}
+    <PipelineIcon state={run.state} />
+    <div class="heading">
+      <div class="title">
+        {#if run.name}<span class="run-name truncate">{run.name}</span>{/if}
+        <span class:secondary={!!run.name}>#{run.number}</span>
+        <PipelineRef {run} />
+      </div>
+      {#if runTitle(run)}<div class="commit-title truncate" use:tooltip={runTitle(run)}>{runTitle(run)}</div>{/if}
+      <div class="facts">
+        <span class="state {run.state}">{t(`pipelines.state.${run.state}`)}</span>
+        {#if runTime(run, clock.now)}<span class="time">{runTime(run, clock.now)}</span>{/if}
+        <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt, 'narrow')}</span>
+        {#if run.actor}<span class="truncate">{run.actor}</span>{/if}
+        <button class="commit" use:tooltip={t('reflog.showInGraph')} onclick={() => showInGraph(run.hash)}>{shortHash(run.hash)}</button>
+      </div>
+    </div>
+    {#if data.login === null && data.remote !== null}
+      {@const { forge, remote } = data}
+      {#if isActive(run.state)}
+        <button class="labelled" disabled={pipelineStore.changing !== null} onclick={() => modalStore.openCancelPipeline(remote, run)}>
+          <i class="codicon codicon-debug-stop"></i> {t('common.cancel')}
+        </button>
+      {:else if scopes.length > 0}
+        <button class="labelled" disabled={pipelineStore.changing !== null} onclick={() => modalStore.openRerunPipeline({ remote, forge, run, scopes, failed, total: detail.jobs?.length ?? 0 })}>
+          <i class="codicon codicon-debug-restart"></i> {t('rerunPipeline.rerun')}
+        </button>
+      {/if}
+    {/if}
+    <button class="icon-btn" aria-label={t('pipelines.openInBrowser')} use:tooltip={t('pipelines.openInBrowser')} onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i></button>
+  </div>
+
+  <div class="detail-body">
+    {#if detail.jobs === null}
+      {#if detail.jobsFailed}
+        {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs())}
+      {:else}
+        <div class="empty-state wait"><span class="spinner"></span> {t('common.loading')}</div>
+      {/if}
+    {:else if job === null}
+      <div class="wait">{t('pipelines.noJobs')}</div>
+    {:else}
+      <PipelineJobs jobs={detail.jobs} shown={job.id} now={clock.now} onPick={(id) => detail.pick(id)} />
+      {#if data.login}
+        <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
+      {:else if job.state === 'pending'}
+        <div class="wait"><PipelineIcon state="pending" /><div>{t('pipelines.notStarted')}</div></div>
+      {:else if !hasLog}
+        <div class="wait">
+          <PipelineIcon state="running" />
+          <div><strong>{step?.name ?? job.name}</strong> · {t('pipelines.state.running')} {elapsed(step ?? job, clock.now)}</div>
+          <div class="secondary">{t('pipelines.logAfterEnd')}</div>
+          <button class="labelled" onclick={() => openUrl(job.url)}><i class="codicon codicon-link-external"></i> {t('pipelines.liveInBrowser')}</button>
+        </div>
+      {:else if detail.log}
+        {#key job.id}
+          <JobLog log={detail.log} name={job.name} state={job.state} />
+        {/key}
+      {:else if detail.logFailed}
+        {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), () => detail.loadLog(job.id))}
+      {:else}
+        <div class="empty-state wait"><span class="spinner"></span> {t('common.loading')}</div>
+      {/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .pipeline-detail {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+
+  .detail-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .heading { flex: 1; min-width: 0; }
+
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .run-name { font-weight: 600; }
+  .secondary { color: var(--text-secondary); }
+  .time { font-variant-numeric: tabular-nums; }
+
+  .commit-title { margin-top: 4px; }
+
+  .facts {
+    display: flex;
+    min-width: 0;
+    margin-top: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--text-secondary);
+  }
+
+  .facts > :global(* + *)::before {
+    content: '·';
+    display: inline-block;
+    margin: 0 5px;
+    color: var(--text-secondary);
+  }
+
+  .state { font-weight: 600; }
+  .state.failed { color: var(--status-danger); }
+  .state.passed { color: var(--status-success); }
+  .state:is(.running, .pending) { color: var(--status-warning); }
+
+  .commit {
+    padding: 0;
+    background: transparent;
+    color: var(--vscode-textLink-foreground, var(--status-info));
+    font-family: var(--vscode-editor-font-family, monospace);
+  }
+
+  .commit:hover { text-decoration: underline; }
+
+  .icon-btn {
+    display: flex;
+    flex-shrink: 0;
+    padding: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .detail-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  .wait {
+    flex: 1;
+    align-self: center;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .labelled {
+    flex-shrink: 0;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* No room for the jobs beside the log. */
+  @container (max-width: 480px) {
+    .detail-body { flex-direction: column; }
+
+    .detail-body :global(.jobs) {
+      width: auto;
+      max-height: 40%;
+      border-right: none;
+      border-bottom: 1px solid var(--border-color);
+    }
+  }
+</style>

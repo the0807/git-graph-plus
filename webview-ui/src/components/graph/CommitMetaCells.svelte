@@ -8,14 +8,26 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import { displayName, personTooltip } from '../../lib/utils/github-login';
+  import GraphPipelineStatus from '../pipelines/GraphPipelineStatus.svelte';
 
-  // Author / hash / date cells of a row, in the row itself or in the pinned
-  // overlay of horizontal-scroll mode. Their widths are CommitGraph's, which
-  // its header shares.
+  // Pipeline status / author / hash / date cells of a row, in the row itself or
+  // in the pinned overlay of horizontal-scroll mode. Their widths are
+  // CommitGraph's, which its header shares.
 
-  let { commit }: { commit: Commit } = $props();
+  interface Props {
+    commit: Commit;
+    /** The width of the pipeline status column; 0 while there is none. */
+    statusWidth: number;
+    /** Whether the row is the graph's tab stop. */
+    tabStop: boolean;
+  }
+
+  let { commit, statusWidth, tabStop }: Props = $props();
 </script>
 
+{#if statusWidth > 0}
+  <div class="col-status" role="gridcell" style="width: {statusWidth}px;"><GraphPipelineStatus hash={commit.hash} {tabStop} /></div>
+{/if}
 <div class="col-author" role="gridcell">
   {#if commit.hash !== UNCOMMITTED_HASH}
     <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
@@ -37,6 +49,8 @@
 <div class="col-date" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.short(commit.author.date) : ''}</div>
 
 <style>
+  .col-status { flex-shrink: 0; }
+
   :global(.commit-row.other-branch) .col-author,
   :global(.commit-row.other-branch) .col-hash,
   :global(.commit-row.other-branch) .col-date {

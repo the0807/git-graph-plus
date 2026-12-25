@@ -1,0 +1,19 @@
+import type { PipelineRun } from '../../../src/pipelines/types';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** How long a run, job or step took, or has been running by `now`: `1:19`,
+ *  `1:02:03`. Empty before it starts. */
+export function elapsed({ startedAt, finishedAt }: { startedAt: string | null; finishedAt: string | null }, now: number): string {
+  if (!startedAt) return '';
+  const ms = (finishedAt ? Date.parse(finishedAt) : now) - Date.parse(startedAt);
+  // The forge's clock may be ahead of this one.
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+/** The same for a run. Empty while it waits, and when its end isn't known. */
+export function runTime(run: Pick<PipelineRun, 'state' | 'startedAt' | 'finishedAt'>, now: number): string {
+  return run.state === 'running' || (run.state !== 'pending' && run.finishedAt) ? elapsed(run, now) : '';
+}

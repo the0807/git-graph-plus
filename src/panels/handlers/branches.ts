@@ -7,7 +7,7 @@ import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, checkoutWithLocalChanges, setAsideLocalChanges, stashIfDirty } from '../local-changes';
 import { assertPushed } from '../../git/git-push';
-import { REMOTES_PREFIX, shortRefName } from '../../git/ref-names';
+import { headRef, REMOTES_PREFIX, shortRefName, tagRef } from '../../git/ref-names';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -91,6 +91,7 @@ export const branchesHandlers = {
     if (message.payload.publish) {
       try {
         assertPushed(await ctx.gitService.publishBranch(message.payload.name, message.payload.publishRemote));
+        ctx.onPushed([headRef(message.payload.name)]);
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('publishBranchFailed', message.payload.name, errorMessageOf(err)) } });
       }
@@ -311,6 +312,7 @@ export const branchesHandlers = {
       try {
         await ctx.gitService.pushTagToAllRemotes(name);
         pushed = true;
+        ctx.onPushed([tagRef(name)]);
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('pushTagAfterCreateFailed', name, errorMessageOf(err)) } });
       }

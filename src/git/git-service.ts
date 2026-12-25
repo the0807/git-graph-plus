@@ -265,6 +265,7 @@ export class GitService {
 
   // --- Refs, remotes and stashes (see GitRefs) ---
   existingRefs(...args: Parameters<GitRefs['existingRefs']>): ReturnType<GitRefs['existingRefs']> { return this.refs.existingRefs(...args); }
+  commitHashes(...args: Parameters<GitRefs['commitHashes']>): ReturnType<GitRefs['commitHashes']> { return this.refs.commitHashes(...args); }
   branches(...args: Parameters<GitRefs['branches']>): ReturnType<GitRefs['branches']> { return this.refs.branches(...args); }
   head(...args: Parameters<GitRefs['head']>): ReturnType<GitRefs['head']> { return this.refs.head(...args); }
   defaultBranch(...args: Parameters<GitRefs['defaultBranch']>): ReturnType<GitRefs['defaultBranch']> { return this.refs.defaultBranch(...args); }
@@ -399,6 +400,7 @@ export class GitService {
   addRemote(...args: Parameters<GitRemotes['addRemote']>): ReturnType<GitRemotes['addRemote']> { return this.remoteOps.addRemote(...args); }
   getRemoteUrl(...args: Parameters<GitRemotes['getRemoteUrl']>): ReturnType<GitRemotes['getRemoteUrl']> { return this.remoteOps.getRemoteUrl(...args); }
   getRemoteWebSourceUrl(...args: Parameters<GitRemotes['getRemoteWebSourceUrl']>): ReturnType<GitRemotes['getRemoteWebSourceUrl']> { return this.remoteOps.getRemoteWebSourceUrl(...args); }
+  savedLogin(...args: Parameters<GitRemotes['savedLogin']>): ReturnType<GitRemotes['savedLogin']> { return this.remoteOps.savedLogin(...args); }
   removeRemote(...args: Parameters<GitRemotes['removeRemote']>): ReturnType<GitRemotes['removeRemote']> { return this.remoteOps.removeRemote(...args); }
   setRemoteUrl(...args: Parameters<GitRemotes['setRemoteUrl']>): ReturnType<GitRemotes['setRemoteUrl']> { return this.remoteOps.setRemoteUrl(...args); }
   setUpstream(...args: Parameters<GitRemotes['setUpstream']>): ReturnType<GitRemotes['setUpstream']> { return this.remoteOps.setUpstream(...args); }

@@ -23,6 +23,11 @@ describe('configReactions', () => {
     expect(configReactions(changed('gitGraphPlus.diffEncoding')).has('diffEncoding')).toBe(true);
   });
 
+  it('asks for the pipelines again when they are turned on or another host counts as a forge', () => {
+    expect([...configReactions(changed('gitGraphPlus.showPipelineStatus'))]).toEqual(['pipelines']);
+    expect(configReactions(changed('gitGraphPlus.repoLinkHosts')).has('pipelines')).toBe(true);
+  });
+
   it('collects every reaction a combined change calls for', () => {
     const r = configReactions(changed('gitGraphPlus.autoRefresh', 'gitGraphPlus.locale', 'workbench.iconTheme', 'gitGraphPlus.timeout'));
     expect([...r].sort()).toEqual(['autoRefresh', 'fileIconTheme', 'locale', 'timeout']);

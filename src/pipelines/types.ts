@@ -1,0 +1,142 @@
+// CI pipelines as Git Graph+ shows them, whichever forge runs them (GitHub's
+// workflow runs, GitLab's pipelines). The webview imports these types too.
+
+export type PipelineState = 'passed' | 'failed' | 'running' | 'pending' | 'canceled';
+
+export interface PipelineRun {
+  id: string;
+  /** Empty where the forge gives a pipeline no name (GitLab). */
+  name: string;
+  /** The number people know it by. */
+  number: string;
+  state: PipelineState;
+  /** Pending until somebody acts: a manual job, an approval. */
+  onHold?: boolean;
+  /** A branch, a tag, or `!12` for a merge request. */
+  ref: string;
+  refKind: 'branch' | 'tag' | 'request';
+  hash: string;
+  /** The commit's subject; empty where the list lacks it (GitLab). */
+  title: string;
+  actor: string;
+  startedAt: string;
+  /** Null until it ends, and when nobody knows when it did. */
+  finishedAt: string | null;
+  url: string;
+  /** Tells the workflows of one commit apart. */
+  workflow: string;
+}
+
+export interface PipelineStep {
+  name: string;
+  state: PipelineState;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface PipelineJob {
+  id: string;
+  name: string;
+  stage: string | null;
+  state: PipelineState;
+  /** Pending until somebody acts, which may be never. */
+  onHold?: boolean;
+  /** Its failure doesn't fail the pipeline. */
+  allowFailure: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  url: string;
+  /** Empty where the forge doesn't report them (GitLab). */
+  steps: PipelineStep[];
+}
+
+/** `all` runs it again as a whole; on GitLab, a new pipeline on the ref. */
+export type RerunScope = 'failed' | 'all';
+
+export type PipelineForge = 'github' | 'gitlab';
+
+/** A repository on its forge. */
+export interface Project {
+  forge: PipelineForge;
+  /** With its port, if any. */
+  host: string;
+  apiBase: string;
+  graphqlUrl: string;
+  /** owner/repo; on GitLab with any subgroups. */
+  path: string;
+  webUrl: string;
+}
+
+export interface ApiRequest {
+  method: 'GET' | 'POST';
+  /** From `Project.apiBase`, or `GRAPHQL_PATH`. */
+  path: string;
+  body?: Record<string, string>;
+}
+
+/** Sends a request with the user's login and gives the response's body. */
+export type Send = (request: ApiRequest) => Promise<string>;
+
+export interface PipelineApi {
+  /** The latest first; only those of a commit with `hash`. */
+  listRuns(query: { page?: number; hash?: string }): Promise<{ runs: PipelineRun[]; hasMore: boolean }>;
+  /** Of many commits with few requests; for the graph, so it leaves out the
+   *  title and actor, and on GitHub a tag's name. */
+  runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;
+  jobs(runId: string): Promise<PipelineJob[]>;
+  log(jobId: string): Promise<string>;
+  rerun(run: PipelineRun, scope: RerunScope): Promise<void>;
+  cancel(runId: string): Promise<void>;
+}
+
+/** Whether a run's ref is a tag, which the forges' lists don't say. */
+export type IsTag = (ref: string, hash: string) => boolean;
+
+/** `offline`: no answer. `rate-limited`: ask again later. */
+export type ForgeErrorKind = 'unauthorized' | 'forbidden' | 'not-found' | 'conflict' | 'rate-limited' | 'offline' | 'failed';
+
+/** The forges' own programs. */
+export type CliName = 'gh' | 'glab';
+
+/** A job's log, ready to draw. */
+export interface JobLogText {
+  lines: string[];
+  /** Only its end is here. */
+  truncated: boolean;
+  /** The indexes of the lines that say an error. */
+  errors: number[];
+}
+
+/** Why the runs on screen may be old, and when they can be asked for again. */
+export interface PipelineProblem {
+  kind: ForgeErrorKind;
+  until?: number;
+}
+
+/** How the user can sign in. */
+export interface LoginOffer {
+  /** The editor can sign in to it. */
+  canSignIn: boolean;
+  /** The forge's program: the commands that install it (null: from its web
+   *  page) and sign in to it. */
+  cli: { name: CliName; installed: boolean; install: string | null; login: string };
+  canRunInTerminal: boolean;
+}
+
+/** What the webview shows of one remote's pipelines. `remotes` are the ones
+ *  that can have some. */
+export type PipelinesData = { remotes: string[]; remote: string | null } & (
+  | {
+    state: 'ready'; forge: PipelineForge; host: string; webUrl: string; runs: PipelineRun[]; hasMore: boolean; problem?: PipelineProblem;
+    /** Null once signed in. Without a login a public repository shows its
+     *  runs and jobs, but no logs, and can't run them again. */
+    login: LoginOffer | null;
+  }
+  | { state: 'disconnected'; forge: PipelineForge; host: string; webUrl: string; login: LoginOffer }
+  | { state: 'unsupported'; host: string }
+  | { state: 'no-remote' }
+);
+
+/** How the user wants to connect: with the editor, by installing or signing in
+ *  to the forge's program, or (`retry`) by looking for a login again. */
+export type ConnectHow = 'sign-in' | 'install' | 'login' | 'retry';

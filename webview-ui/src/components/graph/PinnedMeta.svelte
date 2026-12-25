@@ -14,11 +14,15 @@
     rowState: RowStateContext;
     width: number;
     height: number;
+    /** The width of the pipeline status column; 0 while there is none. */
+    statusWidth: number;
+    /** The commit whose row is the graph's tab stop. */
+    tabStopHash: string | null;
     clicks: GraphClicks;
     onContextMenu: (e: MouseEvent, commit: Commit) => void;
   }
 
-  let { commits, rowState, width, height, clicks, onContextMenu }: Props = $props();
+  let { commits, rowState, width, height, statusWidth, tabStopHash, clicks, onContextMenu }: Props = $props();
 </script>
 
 <div
@@ -38,7 +42,7 @@
       oncontextmenu={(e) => onContextMenu(e, commit)}
       onkeydown={(e) => clicks.rowKey(e, commit)}
     >
-      <CommitMetaCells {commit} />
+      <CommitMetaCells {commit} {statusWidth} tabStop={tabStopHash === commit.hash} />
     </div>
   {/each}
 </div>

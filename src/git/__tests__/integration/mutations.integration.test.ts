@@ -24,6 +24,13 @@ describe('GitService integration — state mutations', () => {
       expect(await svc.existingRefs(['refs/heads/kept', 'gone', 'kept', 'refs/heads/gone'])).toEqual(['refs/heads/kept', 'kept']);
     });
 
+    it('commitHashes gives the commits refs name, an annotated tag\'s too', async () => {
+      const first = commit(repo.path, 'first');
+      await svc.createTag('v1', 'HEAD', 'message');
+      const second = commit(repo.path, 'second');
+      expect(await svc.commitHashes(['refs/tags/v1', 'gone', 'HEAD', second.slice(0, 8)])).toEqual([first, second, second]);
+    });
+
     it('createBranch starts at HEAD, or at the given commit', async () => {
       const first = commit(repo.path, 'first');
       const second = commit(repo.path, 'second');

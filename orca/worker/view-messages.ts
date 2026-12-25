@@ -16,6 +16,7 @@ const VIEW_MESSAGES: ReadonlySet<string> = new Set<WebviewMessage['type']>([
   'compareToWorking', 'compareCommits', 'getCompareFileDiff', 'getImageAtRef', 'refreshConflicts',
   'getUncommittedDiff', 'getMultiCommitFiles', 'getMultiCommitFileSections', 'getAvatars', 'getUserDetails',
   'toggleReflogCommits', 'setSimplifyGraph', 'setMergeCollapsed', 'setAllMergesCollapsed', 'revealHidden', 'setUiPref',
+  'getPipelines', 'getCommitPipelines', 'setPipelinesInView', 'getPipelineJobs', 'getJobLog',
 ]);
 
 export const isViewMessage = (type: string): boolean => VIEW_MESSAGES.has(type);

@@ -5,6 +5,7 @@ import { rebaseHandlers } from './rebase';
 import { remotesHandlers } from './remotes';
 import { workspaceHandlers } from './workspace';
 import { appHandlers } from './app';
+import { pipelinesHandlers } from './pipelines';
 import type { MessageHandlers } from './context';
 
 export type { PanelContext, MessageHandlers } from './context';
@@ -21,4 +22,5 @@ export const MESSAGE_HANDLERS = {
   ...remotesHandlers,
   ...workspaceHandlers,
   ...appHandlers,
+  ...pipelinesHandlers,
 } satisfies Required<MessageHandlers>;

@@ -35,6 +35,8 @@
     /** The author / hash / date cells are in the pinned overlay, not here. */
     horizontalScroll: boolean;
     metaWidth: number;
+    /** The width of the pipeline status column; 0 while there is none. */
+    statusWidth: number;
     clicks: GraphClicks;
     focus: GraphFocus;
     drag: BranchDrag;
@@ -43,7 +45,7 @@
 
   let {
     commit, index, classes, nodeColor, leftMargin, unpushed, unpulled, localBranches, remoteFilter,
-    tabStop, horizontalScroll, metaWidth, clicks, focus, drag, onContextMenu,
+    tabStop, horizontalScroll, metaWidth, statusWidth, clicks, focus, drag, onContextMenu,
   }: Props = $props();
 
   const hidden = $derived(hiddenCommits(commit.hash));
@@ -87,7 +89,7 @@
     <!-- Space is reserved here; the visible meta is the pinned overlay below. -->
     <div class="col-meta-spacer" style="width: {metaWidth}px;"></div>
   {:else}
-    <div class="col-meta"><CommitMetaCells {commit} /></div>
+    <div class="col-meta"><CommitMetaCells {commit} {statusWidth} {tabStop} /></div>
   {/if}
 </div>
 

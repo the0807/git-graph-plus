@@ -5,14 +5,15 @@ import { isShortcutKey } from './utils/shortcut-key';
 /** The keys that work anywhere in the app. */
 export function handleAppShortcut(e: KeyboardEvent, refresh: () => void): void {
   // An open modal owns the keyboard: Ctrl+F would move focus behind it,
-  // Ctrl+1/2/3 would switch the view under it.
+  // Ctrl+1 to 4 would switch the view under it.
   const ctrl = (e.ctrlKey || e.metaKey) && !e.defaultPrevented && !modalStore.anyOpen;
 
   if (ctrl && isShortcutKey(e, '1')) { e.preventDefault(); uiStore.viewMode = 'graph'; }
-  if (ctrl && isShortcutKey(e, '2')) { e.preventDefault(); uiStore.viewMode = 'log'; }
-  if (ctrl && isShortcutKey(e, '3')) { e.preventDefault(); uiStore.viewMode = 'stats'; }
+  if (ctrl && isShortcutKey(e, '2')) { e.preventDefault(); uiStore.viewMode = 'pipelines'; }
+  if (ctrl && isShortcutKey(e, '3')) { e.preventDefault(); uiStore.viewMode = 'log'; }
+  if (ctrl && isShortcutKey(e, '4')) { e.preventDefault(); uiStore.viewMode = 'stats'; }
 
-  if (ctrl && isShortcutKey(e, 'f') && uiStore.viewMode === 'graph') {
+  if (ctrl && isShortcutKey(e, 'f') && (uiStore.viewMode === 'graph' || uiStore.viewMode === 'pipelines')) {
     e.preventDefault();
     const searchInput = document.querySelector<HTMLInputElement>('.search-input');
     searchInput?.focus();

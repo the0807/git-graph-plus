@@ -2,11 +2,12 @@ import { autostashArgs } from './autostash';
 import { GitError } from './git-error';
 import { hasControlChars } from './control-chars';
 import { parseRemoteHost } from './commit-link-rules';
+import type { ExecOptions } from './git-host';
 import { headRef, remoteBranchRef } from './ref-names';
 
 /** The git access GitRemotes needs, provided by GitService. */
 export interface RemotesGitHost {
-  exec(args: string[]): Promise<string>;
+  exec(args: string[], options?: ExecOptions): Promise<string>;
   /** A network command: retried once after the user signs in. */
   execWithAuthRetry(args: string[], remote?: string): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
@@ -102,6 +103,28 @@ export class GitRemotes {
     this.git.assertSafeRef(remote, 'remote get-url');
     const raw = await this.git.exec(['remote', 'get-url', remote]);
     return raw.trim();
+  }
+
+  /**
+   * The login git's credential helper keeps for a web address, or null. Never
+   * asks for one: the user pressed nothing that would explain a prompt.
+   */
+  async savedLogin(url: string): Promise<{ username: string; password: string } | null> {
+    if (hasControlChars(url)) throw new Error('Not a web address');
+    let answer: string;
+    try {
+      answer = await this.git.exec(['-c', 'credential.interactive=never', 'credential', 'fill'], {
+        stdin: `url=${url}\n\n`,
+        // Empty, not unset: git then asks no program, whatever core.askPass says.
+        env: { GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' },
+      });
+    } catch {
+      // How git says that it has none.
+      return null;
+    }
+    const value = (key: string) => answer.split(/\r?\n/).find(line => line.startsWith(`${key}=`))?.slice(key.length + 1);
+    const password = value('password');
+    return password ? { username: value('username') ?? '', password } : null;
   }
 
   /**

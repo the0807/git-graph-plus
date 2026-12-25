@@ -7,6 +7,7 @@ export type ConfigReaction =
   | 'locale'
   | 'refresh'
   | 'commitLinkRules'
+  | 'pipelines'
   | 'treeSettings'
   | 'syntaxTheme'
   | 'fileIconTheme'
@@ -18,6 +19,7 @@ const REACTIONS: ReadonlyArray<readonly [ConfigReaction, readonly string[]]> = [
   ['locale', ['gitGraphPlus.locale']],
   ['refresh', ['gitGraphPlus.graphSortOrder', 'gitGraphPlus.showReflogCommits', 'gitGraphPlus.branchColors']],
   ['commitLinkRules', ['gitGraphPlus.commitMessageLinks', 'gitGraphPlus.autoDetectRepoLinks', 'gitGraphPlus.repoLinkHosts', 'gitGraphPlus.repoLinkRemote']],
+  ['pipelines', ['gitGraphPlus.showPipelineStatus', 'gitGraphPlus.repoLinkHosts']],
   ['treeSettings', ['workbench.tree.indent', 'workbench.tree.renderIndentGuides']],
   ['syntaxTheme', [
     'workbench.colorTheme',

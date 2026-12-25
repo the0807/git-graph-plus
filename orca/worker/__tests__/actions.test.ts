@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
+import { createServer } from 'http';
+import type { AddressInfo } from 'net';
 import { resolve } from 'path';
 import type { WebviewMessage } from '../../../src/utils/message-bus';
 import { deactivate, start } from '../main';
@@ -54,8 +56,8 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     await machine.remove(root);
   });
 
-  async function open(answer: Answer = task => (task.kind === 'ask' ? null : 'done')) {
-    const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], { sshServers: { [HOST_ID]: 'server' } }, { autoRefresh: false });
+  async function open(answer: Answer = task => (task.kind === 'ask' ? null : 'done'), settings: Record<string, string> = {}) {
+    const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], { sshServers: { [HOST_ID]: 'server' } }, { autoRefresh: false, ...settings });
     await start(orca.api, options);
     await orca.request('p', 'gg.open', { session: 's', repo, folder: repo, ...(hostId !== 'local' && { host: viewHost }), language: 'en', theme: 'dark' });
     // As the app does when it starts; what is to be shown waits for it.
@@ -87,7 +89,9 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
       ];
     }
     const act = async (message: WebviewMessage) => expect(await attempt(message), message.type).toEqual([]);
-    return { ...orca, act, attempt, tasks };
+    /** Asks for something to show; the answer is all that comes back. */
+    const look = async (message: WebviewMessage) => { seq++; await orca.send('p', 's', message); };
+    return { ...orca, act, look, attempt, tasks };
   }
 
   const git = (...args: string[]) => runGit(repo, args).trim();
@@ -202,6 +206,35 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     await act({ type: 'openRemoteInBrowser', payload: { remote: 'second' } });
     await act({ type: 'removeRemote', payload: { name: 'second' } });
     expect(git('remote')).toBe('origin');
+  });
+
+  it('pipelines: run again and cancel, with the login git keeps where the repository is', async () => {
+    const posts: string[] = [];
+    const server = createServer((req, res) => {
+      const known = req.headers.authorization === 'Bearer kept';
+      if (known && req.method === 'POST') posts.push(req.url!);
+      res.writeHead(!known ? 401 : req.method === 'POST' ? 201 : 200, { 'Content-Type': 'application/json' });
+      res.end(req.url!.includes('/actions/runs?') ? JSON.stringify({ total_count: 1, workflow_runs: [{
+        id: 7, run_number: 3, name: 'CI', status: 'completed', conclusion: 'failure', head_branch: 'main', head_sha: head(repo), event: 'push',
+        display_title: 'one', html_url: 'https://example.com', created_at: '2026-01-01T00:00:00Z', run_started_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:01:00Z', actor: { login: 'ann' },
+      }] }) : '{}');
+    });
+    await new Promise<void>(done => { server.listen(0, '127.0.0.1', done); });
+    try {
+      git('remote', 'add', 'forge', `http://127.0.0.1:${(server.address() as AddressInfo).port}/o/r.git`);
+      git('config', '--add', 'credential.helper', '');
+      git('config', '--add', 'credential.helper', '!f() { if [ "$1" = get ]; then echo username=ann; echo password=kept; fi; }; f');
+      const { act, look, messages } = await open(undefined, { repoLinkHosts: '{"127.0.0.1":"github"}' });
+      await look({ type: 'getPipelines', payload: { remote: 'forge' } });
+      await vi.waitFor(() => expect(messages('s').filter(m => m.type === 'pipelinesData').at(-1)?.payload).toMatchObject({ state: 'ready', login: null, runs: [{ id: '7', state: 'failed' }] }), { timeout: 20_000 });
+      await act({ type: 'rerunPipeline', payload: { remote: 'forge', runId: '7', scope: 'failed' } });
+      await act({ type: 'cancelPipeline', payload: { remote: 'forge', runId: '7' } });
+      expect(posts).toEqual(['/api/v3/repos/o/r/actions/runs/7/rerun-failed-jobs', '/api/v3/repos/o/r/actions/runs/7/cancel']);
+      await act({ type: 'connectPipelines', payload: { how: 'retry' } });
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   it('tags', async () => {

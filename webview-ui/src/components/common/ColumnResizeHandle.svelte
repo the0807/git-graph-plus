@@ -1,56 +1,58 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { t } from '../../lib/i18n/index.svelte';
   import { separatorKeyValue } from '../../lib/separator-keys';
   import { trackDrag } from '../../lib/utils/drag';
 
-  // The files panel is on the left in the tabbed view and on the right in the
-  // combined one, where dragging the handle left widens it.
+  // The handle between two columns, one of which it makes wider: with the
+  // mouse, or with the arrow keys.
 
   interface Props {
-    /** The files panel's width. */
     width: number;
-    combined: boolean;
+    min: number;
+    max: number;
+    /** On which side of the handle the column is. */
+    column: 'left' | 'right';
+    label: string;
+    /** The width was settled on. */
+    onEnd?: () => void;
   }
 
-  let { width = $bindable(), combined }: Props = $props();
+  let { width = $bindable(), min, max, column, label, onEnd = () => {} }: Props = $props();
 
-  const MIN = 120;
-  const MAX = 480;
   // Ends the drag; set while one is in progress.
   let endResize = $state<(() => void) | null>(null);
   onDestroy(() => endResize?.());
 
-  // The files panel is on the left in the tabbed view and on the right in the
-  // combined one, where dragging the handle left widens it.
   function startResize(e: MouseEvent) {
     const startWidth = width;
-    const sign = combined ? -1 : 1;
+    const sign = column === 'right' ? -1 : 1;
     endResize = trackDrag(e, (dx) => {
-      width = Math.min(MAX, Math.max(MIN, startWidth + sign * dx));
-    }, { cursor: 'col-resize', onEnd: () => { endResize = null; } });
+      width = Math.min(max, Math.max(min, startWidth + sign * dx));
+    }, { cursor: 'col-resize', onEnd: () => { endResize = null; onEnd(); } });
   }
 
   function handleResizeKey(e: KeyboardEvent) {
     const next = separatorKeyValue(e, {
-      value: width, min: MIN, max: MAX, step: 20, increase: combined ? 'ArrowLeft' : 'ArrowRight',
+      value: width, min, max, step: 20, increase: column === 'right' ? 'ArrowLeft' : 'ArrowRight',
     });
-    if (next !== null) width = next;
+    if (next === null) return;
+    width = next;
+    onEnd();
   }
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <div
   class="resize-handle"
-  class:handle-left={combined}
+  class:handle-left={column === 'right'}
   class:resizing={endResize !== null}
   role="separator"
   tabindex="0"
   aria-orientation="vertical"
-  aria-label={t('details.resizeFiles')}
+  aria-label={label}
   aria-valuenow={width}
-  aria-valuemin={MIN}
-  aria-valuemax={MAX}
+  aria-valuemin={min}
+  aria-valuemax={max}
   onmousedown={startResize}
   onkeydown={handleResizeKey}
 ></div>
@@ -65,7 +67,6 @@
     transition: background 0.15s;
   }
 
-  /* Combined layout: the handle sits on the files panel's left edge. */
   .resize-handle.handle-left {
     border-right: none;
     border-left: 1px solid var(--border-color);

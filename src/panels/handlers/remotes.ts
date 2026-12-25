@@ -4,6 +4,7 @@ import { openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { assertPushed } from '../../git/git-push';
+import { headRef, tagRef } from '../../git/ref-names';
 
 /** Fetch, pull, push and remote management. */
 export const remotesHandlers = {
@@ -40,6 +41,8 @@ export const remotesHandlers = {
     } else {
       await ctx.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
     }
+    const { commit, branch } = message.payload;
+    ctx.onPushed([commit ?? (branch ? headRef(branch) : 'HEAD')]);
     // The tags go only after the branch did: a failed push stops here. A
     // failure of this follow-up is non-fatal, as the branch is pushed.
     let tagsPushed = false;
@@ -47,6 +50,7 @@ export const remotesHandlers = {
       try {
         await ctx.gitService.pushAllTags(message.payload.allTagsTo);
         tagsPushed = true;
+        ctx.onPushed([]);
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('pushTagsAfterPushFailed', errorMessageOf(err)) } });
       }
@@ -90,12 +94,14 @@ export const remotesHandlers = {
     } else {
       await ctx.gitService.pushTagToAllRemotes(message.payload.name);
     }
+    ctx.onPushed([tagRef(message.payload.name)]);
     ctx.postOperationComplete('pushTag');
     void vscode.window.showInformationMessage(t('tagPushed', message.payload.name));
   },
 
   pushAllTags: async (ctx, message) => {
     await ctx.gitService.pushAllTags(message.payload.remote);
+    ctx.onPushed([]);
     ctx.postOperationComplete('pushAllTags');
     void vscode.window.showInformationMessage(t('allTagsPushed'));
   },

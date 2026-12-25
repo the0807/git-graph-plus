@@ -34,6 +34,8 @@ function makeCtx() {
     postOperationComplete: vi.fn(),
     postShowModal: vi.fn(),
     refreshAll: vi.fn(async () => {}),
+    onPushed: vi.fn(),
+    pipelines: { onRefs: vi.fn(), onGraphShown: vi.fn(), setInView: vi.fn(), onWebviewReady: vi.fn(), load: vi.fn(), reconnect: vi.fn(), jobs: vi.fn(), log: vi.fn(), rerun: vi.fn(), cancel: vi.fn(), missing: null as PanelContext['pipelines']['missing'] },
     maybeWriteCommitGraph: vi.fn(),
     postLfsData: vi.fn(async () => {}),
     abbrev: vi.fn(async (ref: string) => ref.slice(0, 7)),

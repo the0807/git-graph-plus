@@ -13,6 +13,7 @@
   import PinnedBanner from './components/layout/PinnedBanner.svelte';
   import Toolbar from './components/layout/Toolbar.svelte';
   import ModalHost from './components/modals/ModalHost.svelte';
+  import PipelinesView from './components/pipelines/PipelinesView.svelte';
   import { handleAppShortcut } from './lib/app-shortcuts';
   import { showInGraph } from './lib/show-in-graph';
   import { branchStore } from './lib/stores/branches.svelte';
@@ -195,6 +196,10 @@
           <BottomPanel />
         </div>
       {/if}
+    {:else if uiStore.viewMode === 'pipelines'}
+      <div class="pipelines-container">
+        <PipelinesView />
+      </div>
     {:else if uiStore.viewMode === 'log'}
       <div class="log-container">
         <Reflog active={uiStore.viewMode === 'log'} onShowInGraph={showInGraph} />
@@ -237,7 +242,7 @@
     overflow: hidden;
   }
 
-  .log-container, .stats-container {
+  .pipelines-container, .log-container, .stats-container {
     flex: 1;
     min-height: 0;
     overflow: hidden;

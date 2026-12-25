@@ -32,21 +32,21 @@ beforeEach(() => {
 });
 
 describe('Toolbar — view tabs', () => {
-  it('renders the three view-mode tabs and graph is active by default', () => {
+  it('renders the four view-mode tabs and graph is active by default', () => {
     const { container } = render(Toolbar);
     const tabs = container.querySelectorAll<HTMLButtonElement>('.view-tab');
-    expect(tabs.length).toBe(3);
+    expect(tabs.length).toBe(4);
     expect(tabs[0].classList.contains('active')).toBe(true);
     // The selected view is announced, not only colored.
-    expect([...tabs].map(t => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    expect([...tabs].map(t => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
   });
 
   it('clicking a tab switches the uiStore.viewMode', async () => {
     const { container } = render(Toolbar);
     const tabs = container.querySelectorAll<HTMLButtonElement>('.view-tab');
-    await fireEvent.click(tabs[1]); // log
+    await fireEvent.click(tabs[2]); // log
     expect(uiStore.viewMode).toBe('log');
-    await fireEvent.click(tabs[2]); // stats
+    await fireEvent.click(tabs[3]); // stats
     expect(uiStore.viewMode).toBe('stats');
     await fireEvent.click(tabs[0]); // back to graph
     expect(uiStore.viewMode).toBe('graph');

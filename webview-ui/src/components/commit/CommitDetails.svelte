@@ -21,7 +21,7 @@
   import CommitInfo from './CommitInfo.svelte';
   import type { MessageOverride } from './CommitMessage.svelte';
   import FileDiffView from './FileDiffView.svelte';
-  import FilesResizeHandle from './FilesResizeHandle.svelte';
+  import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
 
   interface Props {
     commit?: Commit;
@@ -303,7 +303,7 @@
       <div class="commit-tab-content combined-info">
         <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
       </div>
-      <FilesResizeHandle bind:width={filesPanelWidth} {combined} />
+      <ColumnResizeHandle bind:width={filesPanelWidth} min={120} max={480} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
       {@render filesPanel()}
     </div>
 
@@ -318,7 +318,7 @@
   {:else if activeTab === 'changes'}
     <div class="changes-tab-content">
       {@render filesPanel()}
-      <FilesResizeHandle bind:width={filesPanelWidth} {combined} />
+      <ColumnResizeHandle bind:width={filesPanelWidth} min={120} max={480} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
 
       {#if selectedSections.length > 0}
         <div class="sections-pane">
