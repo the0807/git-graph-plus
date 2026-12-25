@@ -763,6 +763,8 @@ export const en = {
   'pipelines.copyCommand': 'Copy command',
   'pipelines.runInTerminal': 'Run in Terminal',
   'pipelines.back': 'Back to the list',
+  'pipelines.hideList': 'Hide the list',
+  'pipelines.showList': 'Show the list',
   'pipelines.jobs': 'Jobs',
   'pipelines.noJobs': 'This pipeline has no jobs.',
   'pipelines.allowedToFail': '{name} (allowed to fail)',

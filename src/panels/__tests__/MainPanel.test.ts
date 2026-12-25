@@ -94,17 +94,17 @@ describe('MainPanel ui prefs', () => {
   afterEach(() => { MainPanel.setGlobalState(memento(undefined)); });
 
   it('saves only known values from the webview, keeping the rest of what was saved', async () => {
-    const m = memento({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, hidePipelineRequests: true });
+    const m = memento({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, pipelineListFolded: true, hidePipelineRequests: true });
     MainPanel.setGlobalState(m);
     await dispatch({ type: 'setUiPref', payload: { fileSortKey: 'status', diffMode: 'split', junk: 1 } });
-    expect(m.store.get('gitGraphPlus.uiPrefs')).toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 300, hidePipelineRequests: true });
+    expect(m.store.get('gitGraphPlus.uiPrefs')).toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 300, pipelineListFolded: true, hidePipelineRequests: true });
   });
 
   it('sends the defaults in place of a saved value that is not a known one', async () => {
     MainPanel.setGlobalState(memento({ diffMode: 7, fileViewMode: 'list' }));
     H.panel!.webview.postMessage.mockClear();
     await dispatch({ type: 'webviewReady' });
-    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 380, hidePipelineRequests: false });
+    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 380, pipelineListFolded: false, hidePipelineRequests: false });
   });
 });
 

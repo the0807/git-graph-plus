@@ -21,7 +21,7 @@ const RUNNING = { state: 'running', finishedAt: null } as const;
 const log = (...lines: string[]): JobLogText => ({ lines, truncated: false, errors: [] });
 
 async function show(shown: PipelineRun, jobs: PipelineJob[], change: Partial<Ready> = {}) {
-  const view = render(PipelineDetail, { data: ready([shown], change), run: shown });
+  const view = render(PipelineDetail, { data: ready([shown], change), run: shown, listAction: null, onList: () => {} });
   await answerJobs(jobs);
   return { ...view, text: () => view.container.textContent!.replace(/\s+/g, ' ') };
 }
@@ -124,7 +124,7 @@ describe('PipelineDetail', () => {
     replyToLatest('getJobLog', 'jobLog', { log: null, failed: 'offline' });
     await fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent!.includes('Check again'))!);
     expect(of('getJobLog')).toHaveLength(2);
-    const failed = render(PipelineDetail, { data: ready([]), run: run(2) });
+    const failed = render(PipelineDetail, { data: ready([]), run: run(2), listAction: null, onList: () => {} });
     replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [], failed: 'offline' });
     await settle();
     expect(failed.container.textContent).toContain('Couldn\'t reach github.com');

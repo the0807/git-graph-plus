@@ -763,6 +763,8 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.copyCommand': '复制命令',
   'pipelines.runInTerminal': '在终端中运行',
   'pipelines.back': '返回列表',
+  'pipelines.hideList': '隐藏列表',
+  'pipelines.showList': '显示列表',
   'pipelines.jobs': 'Job 列表',
   'pipelines.noJobs': '此 pipeline 没有 job。',
   'pipelines.allowedToFail': '{name}（允许失败）',

@@ -763,6 +763,8 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.copyCommand': '명령 복사',
   'pipelines.runInTerminal': '터미널에서 실행',
   'pipelines.back': '목록으로 돌아가기',
+  'pipelines.hideList': '목록 숨기기',
+  'pipelines.showList': '목록 표시',
   'pipelines.jobs': 'Job 목록',
   'pipelines.noJobs': '이 pipeline에는 job이 없습니다.',
   'pipelines.allowedToFail': '{name} (실패 허용)',

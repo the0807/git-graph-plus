@@ -26,6 +26,7 @@ export class UiPrefs {
   fileViewMode = $state<FileViewMode>(readPrefs().fileViewMode);
   fileSortKey = $state<FileSortKey>(readPrefs().fileSortKey);
   pipelineListWidth = $state(readPrefs().pipelineListWidth);
+  pipelineListFolded = $state(readPrefs().pipelineListFolded);
   hidePipelineRequests = $state(readPrefs().hidePipelineRequests);
 
   setDiffMode(m: DiffMode): void {
@@ -52,6 +53,12 @@ export class UiPrefs {
     getVsCodeApi().postMessage({ type: 'setUiPref', payload: { pipelineListWidth: width } });
   }
 
+  setPipelineListFolded(folded: boolean): void {
+    this.pipelineListFolded = folded;
+    writePrefs({ pipelineListFolded: folded });
+    getVsCodeApi().postMessage({ type: 'setUiPref', payload: { pipelineListFolded: folded } });
+  }
+
   setHidePipelineRequests(hide: boolean): void {
     this.hidePipelineRequests = hide;
     writePrefs({ hidePipelineRequests: hide });
@@ -64,6 +71,7 @@ export class UiPrefs {
     this.fileViewMode = prefs.fileViewMode;
     this.fileSortKey = prefs.fileSortKey;
     this.pipelineListWidth = prefs.pipelineListWidth;
+    this.pipelineListFolded = prefs.pipelineListFolded;
     this.hidePipelineRequests = prefs.hidePipelineRequests;
     // Keep the getState session cache consistent with the hydrated values so a
     // later setter's readback doesn't start from stale/empty state.
@@ -74,7 +82,7 @@ export class UiPrefs {
   reset(): void {
     ({
       diffMode: this.diffMode, fileViewMode: this.fileViewMode, fileSortKey: this.fileSortKey, pipelineListWidth: this.pipelineListWidth,
-      hidePipelineRequests: this.hidePipelineRequests,
+      pipelineListFolded: this.pipelineListFolded, hidePipelineRequests: this.hidePipelineRequests,
     } = DEFAULT_UI_PREFS);
   }
 }

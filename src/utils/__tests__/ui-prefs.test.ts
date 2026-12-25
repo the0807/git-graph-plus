@@ -3,8 +3,8 @@ import { DEFAULT_UI_PREFS, resolveUiPrefs } from '../ui-prefs';
 
 describe('resolveUiPrefs', () => {
   it('keeps known values and drops other keys', () => {
-    expect(resolveUiPrefs({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 400, hidePipelineRequests: true, extra: 1 }))
-      .toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 400, hidePipelineRequests: true });
+    expect(resolveUiPrefs({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 400, pipelineListFolded: true, hidePipelineRequests: true, extra: 1 }))
+      .toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 400, pipelineListFolded: true, hidePipelineRequests: true });
   });
 
   it('falls back to the defaults for missing or unknown values and non-objects', () => {
@@ -14,9 +14,9 @@ describe('resolveUiPrefs', () => {
   });
 
   it('falls back to the given base, so a partial change keeps the other saved values', () => {
-    const base = { diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, hidePipelineRequests: true } as const;
+    const base = { diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, pipelineListFolded: true, hidePipelineRequests: true } as const;
     expect(resolveUiPrefs({ fileSortKey: 'status', diffMode: 'bogus' }, base))
-      .toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 300, hidePipelineRequests: true });
+      .toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 300, pipelineListFolded: true, hidePipelineRequests: true });
   });
 
   it('keeps the width of the pipeline list usable', () => {

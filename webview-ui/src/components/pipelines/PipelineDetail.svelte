@@ -17,6 +17,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import JobLog from './JobLog.svelte';
   import PipelineConnect from './PipelineConnect.svelte';
+  import ListButton, { type ListAction } from './ListButton.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
   import PipelineJobs from './PipelineJobs.svelte';
   import PipelineRef from './PipelineRef.svelte';
@@ -27,11 +28,12 @@
   interface Props {
     data: Extract<PipelinesData, { state: 'ready' }>;
     run: PipelineRun;
-    /** Set where the list isn't beside it. */
-    onBack?: () => void;
+    /** How to get to the list; null while it is beside the run. */
+    listAction: Exclude<ListAction, 'hide'> | null;
+    onList: () => void;
   }
 
-  let { data, run, onBack }: Props = $props();
+  let { data, run, listAction, onList }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   const detail = new RunDetail(data.remote ?? '', run.id);
@@ -90,9 +92,7 @@
 
 <div class="pipeline-detail">
   <div class="detail-header">
-    {#if onBack}
-      <button class="icon-btn" aria-label={t('pipelines.back')} use:tooltip={t('pipelines.back')} onclick={onBack}><i class="codicon codicon-arrow-left"></i></button>
-    {/if}
+    {#if listAction}<div class="to-list"><ListButton action={listAction} onclick={onList} /></div>{/if}
     <PipelineIcon state={run.state} />
     <div class="heading">
       <div class="title">
@@ -175,6 +175,9 @@
     padding: 10px 12px;
     border-bottom: 1px solid var(--border-color);
   }
+
+  /* Where the button above the list was. */
+  .to-list { align-self: flex-start; margin: -3px 0 0 2px; }
 
   .heading { flex: 1; min-width: 0; }
 

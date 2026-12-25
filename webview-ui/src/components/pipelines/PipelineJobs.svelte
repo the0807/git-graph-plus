@@ -46,7 +46,7 @@
 
 <style>
   .jobs {
-    width: 210px;
+    width: clamp(210px, 25%, 320px);
     flex-shrink: 0;
     overflow: auto;
     padding: 6px 0;

@@ -11,9 +11,10 @@
   import FilterDropdown from '../common/FilterDropdown.svelte';
   import FilterOption from '../common/FilterOption.svelte';
   import SearchField from '../common/SearchField.svelte';
+  import ListButton from './ListButton.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
 
-  // The Pipelines view's search field and filters.
+  // The search field and filters above the list, on two lines where it is narrow.
 
   interface Props {
     filter: PipelineFilter;
@@ -25,9 +26,11 @@
     remotes: string[];
     remote: string | null;
     onPickRemote: (remote: string) => void;
+    /** Fold the list and this bar away; null where nothing is beside them. */
+    onFold: (() => void) | null;
   }
 
-  let { filter, runs, shownCount, forge, remotes, remote, onPickRemote }: Props = $props();
+  let { filter, runs, shownCount, forge, remotes, remote, onPickRemote, onFold }: Props = $props();
 
   const STATES: readonly PipelineState[] = ['failed', 'running', 'pending', 'passed', 'canceled'];
 
@@ -89,16 +92,19 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="search-bar" role="group" {onkeydown}>
-  <SearchField bind:value={filter.query} bind:inputEl placeholder={t('pipelines.searchPlaceholder')} noResults={filter.query !== '' && shownCount === 0}>
-    {#if filter.active}
-      <span class="search-count" class:empty={shownCount === 0}>{shownCount} / {runs.length}</span>
-    {/if}
-    {#if filter.query}
-      <button class="nav-btn close-btn" onclick={clearSearch} aria-label={t('search.clear')} use:tooltip={t('search.clear')}>
-        <i class="codicon codicon-close"></i>
-      </button>
-    {/if}
-  </SearchField>
+  <div class="search-line">
+    {#if onFold}<ListButton action="hide" onclick={onFold} />{/if}
+    <SearchField bind:value={filter.query} bind:inputEl placeholder={t('pipelines.searchPlaceholder')} noResults={filter.query !== '' && shownCount === 0}>
+      {#if filter.active}
+        <span class="search-count" class:empty={shownCount === 0}>{shownCount} / {runs.length}</span>
+      {/if}
+      {#if filter.query}
+        <button class="nav-btn close-btn" onclick={clearSearch} aria-label={t('search.clear')} use:tooltip={t('search.clear')}>
+          <i class="codicon codicon-close"></i>
+        </button>
+      {/if}
+    </SearchField>
+  </div>
 
   <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={pickedBranch?.name ?? t('pipelines.refFilter')} active={pickedBranch !== undefined} tooltip={t('pipelines.refFilterTooltip')} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
@@ -136,3 +142,17 @@
     </FilterDropdown>
   {/if}
 </div>
+
+<style>
+  .search-bar { flex-wrap: wrap; }
+
+  .search-line {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .search-line :global(.search-row) { min-width: 0; }
+</style>

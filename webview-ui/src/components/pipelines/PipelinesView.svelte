@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import type { PipelinesData } from '../../../../src/pipelines/types';
   import { PIPELINE_LIST_WIDTH } from '../../../../src/utils/ui-prefs';
   import { t } from '../../lib/i18n/index.svelte';
   import { runTitle } from '../../lib/pipeline-title';
@@ -40,6 +41,8 @@
   const narrow = $derived(width > 0 && width < NARROW);
   // In a narrow view: whether the run shows instead of the list.
   let runOpen = $state(pipelineStore.selectedRunId !== null);
+
+  const listShown = $derived(!selected || (narrow ? !runOpen : !uiPrefs.pipelineListFolded));
 
   // Until the host answers, with runs or an error.
   let asking = $state(false);
@@ -96,6 +99,19 @@
     runOpen = true;
   }
 
+  let view: HTMLDivElement | undefined = $state();
+
+  async function toggleList() {
+    if (narrow) {
+      runOpen = false;
+      return;
+    }
+    uiPrefs.setPipelineListFolded(listShown);
+    // The button pressed is gone; the other one is in its place.
+    await tick();
+    view?.querySelector<HTMLElement>(listShown ? '.list-side .list-btn' : '.pipeline-detail .list-btn')?.focus();
+  }
+
   function pickRemote(remote: string) {
     filter.reset();
     pipelineStore.selectedRunId = null;
@@ -112,9 +128,14 @@
   </button>
 {/snippet}
 
-<div class="pipelines-view" bind:clientWidth={width}>
-  {#if data && (runs.length > 0 || data.remotes.length > 1)}
-    <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} forge={data.state === 'ready' ? data.forge : null} remotes={data.remotes} remote={data.remote} onPickRemote={pickRemote} />
+{#snippet filterBar(shown: PipelinesData, onFold: (() => void) | null)}
+  <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} forge={shown.state === 'ready' ? shown.forge : null} remotes={shown.remotes} remote={shown.remote} onPickRemote={pickRemote} {onFold} />
+{/snippet}
+
+<div class="pipelines-view" bind:this={view} bind:clientWidth={width}>
+  <!-- No run to have it beside, but another remote to pick. -->
+  {#if data && runs.length === 0 && data.remotes.length > 1}
+    {@render filterBar(data, null)}
   {/if}
 
   {#if !data}
@@ -158,20 +179,22 @@
       </div>
     {:else}
       <div class="split">
-        {#if !narrow || !runOpen || !selected}
-          <div class="list-pane" bind:this={pane} onscroll={autoLoad} class:alone={narrow} style={narrow ? '' : `width: ${uiPrefs.pipelineListWidth}px;`}>
+        <!-- Only hidden, to be scrolled as it was when it is back. -->
+        <div class="list-side" hidden={!listShown} class:alone={narrow} style={narrow ? '' : `width: ${uiPrefs.pipelineListWidth}px;`}>
+          {@render filterBar(data, narrow ? null : () => void toggleList())}
+          <div class="list-pane" bind:this={pane} onscroll={autoLoad}>
             {#if shownRuns.length === 0}
               <div class="no-matches">{t('pipelines.noMatches')}</div>
             {:else}
-              <PipelineList runs={shownRuns} selectedId={pipelineStore.opening ? null : selected?.id ?? null} onSelect={select} onReveal={reveal} />
+              <PipelineList runs={shownRuns} selectedId={pipelineStore.opening || !listShown ? null : selected?.id ?? null} onSelect={select} onReveal={reveal} />
             {/if}
             <!-- Older runs may match the filter: they must stay reachable. -->
             {#if data.hasMore}
               <LoadMoreButton label={t('pipelines.loadMore')} loading={asking} onclick={() => ask({ more: true })} />
             {/if}
           </div>
-        {/if}
-        {#if !narrow}
+        </div>
+        {#if !narrow && listShown}
           <ColumnResizeHandle
             bind:width={uiPrefs.pipelineListWidth}
             {...PIPELINE_LIST_WIDTH}
@@ -184,7 +207,7 @@
           {#if pipelineStore.opening}
             <div class="empty-state"><span class="spinner"></span> {t('common.loading')}</div>
           {:else}{#key `${data.webUrl} ${selected.id}`}
-            <PipelineDetail {data} run={selected} onBack={narrow ? () => { runOpen = false; } : undefined} />
+            <PipelineDetail {data} run={selected} listAction={narrow ? 'back' : listShown ? null : 'show'} onList={() => void toggleList()} />
           {/key}{/if}
         {/if}
       </div>
@@ -230,13 +253,20 @@
   }
 
   /* The run keeps some room, however wide the list was made. */
-  .list-pane {
+  .list-side:not([hidden]) {
     flex-shrink: 0;
     max-width: calc(100% - 320px);
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
   }
 
-  .list-pane.alone { flex: 1; max-width: none; }
+  .list-side.alone:not([hidden]) { flex: 1; max-width: none; }
+
+  .list-pane {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
 
   .no-matches {
     padding: 32px;

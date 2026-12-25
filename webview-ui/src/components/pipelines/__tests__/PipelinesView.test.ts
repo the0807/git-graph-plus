@@ -7,6 +7,7 @@ import { ready } from '../../../__tests__/pipelines-fixture';
 import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
 import { pipelineStore } from '../../../lib/stores/pipelines.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
+import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
 import PipelinesView from '../PipelinesView.svelte';
 
 const posted = () => globalThis.__postedMessages.map(m => m.data as { type: string; payload: Record<string, unknown> });
@@ -119,6 +120,49 @@ describe('PipelinesView', () => {
     expect([view.selected(), document.activeElement]).toEqual(['1', view.rows()[1]]);
     await fireEvent.keyDown(view.rows()[1], { key: 'ArrowDown' });
     expect(view.selected()).toBe('1');
+  });
+
+  it('folds the list away, and stays so', async () => {
+    const data = ready([run(2), run(1)]);
+    let view = await show(data);
+    const list = () => [!view.container.querySelector<HTMLElement>('.list-side')!.hidden, view.container.querySelector('[role="separator"]') !== null];
+    expect(list()).toEqual([true, true]);
+    // All that is about the list goes with it.
+    expect(['.list-pane', '.search-bar'].map(s => view.container.querySelector(s)!.closest('.list-side') !== null)).toEqual([true, true]);
+    await fireEvent.click(view.button('Hide the list')!);
+    expect([list(), view.container.querySelector('.pipeline-detail') !== null]).toEqual([[false, false], true]);
+    view.unmount();
+    view = await show(data);
+    expect(list()).toEqual([false, false]);
+    await fireEvent.click(view.button('Show the list')!);
+    expect(list()).toEqual([true, true]);
+    expect(of('setUiPref')).toEqual([{ pipelineListFolded: true }, { pipelineListFolded: false }]);
+  });
+
+  it('keeps the focus on the button that folds, and brings back, the list', async () => {
+    const view = await show(ready([run(2), run(1)]));
+    for (const [pressed, next] of [['Hide the list', 'Show the list'], ['Show the list', 'Hide the list']]) {
+      await fireEvent.click(view.button(pressed)!);
+      expect(document.activeElement).toBe(view.button(next));
+    }
+  });
+
+  it('brings the run opened meanwhile into view with the list', async () => {
+    const view = await show(ready([run(2), run(1)]));
+    await fireEvent.click(view.button('Hide the list')!);
+    pipelineStore.selectedRunId = '1';
+    await tick();
+    const shown = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    await fireEvent.click(view.button('Show the list')!);
+    expect(shown.mock.contexts).toEqual([view.rows()[1]]);
+  });
+
+  it('leaves the remotes to pick from when there is no run to show', async () => {
+    uiPrefs.setPipelineListFolded(true);
+    const view = await show(ready([], { remotes: ['origin', 'fork'] }));
+    expect(view.container.querySelector('.search-bar')).not.toBeNull();
+    // Nothing to make room for.
+    expect(view.button('Hide the list')).toBeUndefined();
   });
 
   it('filters the list, and says when nothing is left', async () => {
@@ -239,10 +283,11 @@ describe('PipelinesView', () => {
   it('shows the list or one run at a time where there is no room for both', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
     const view = await show(ready([run(2), run(1)]));
-    expect([view.rows().length, view.container.querySelector('.pipeline-detail')]).toEqual([2, null]);
+    const listShown = () => !view.container.querySelector<HTMLElement>('.list-side')!.hidden;
+    expect([listShown(), view.container.querySelector('.pipeline-detail')]).toEqual([true, null]);
     await fireEvent.click(view.rows()[1]);
-    expect([view.rows().length, view.container.querySelector('.pipeline-detail') !== null]).toEqual([0, true]);
+    expect([listShown(), view.container.querySelector('.pipeline-detail') !== null]).toEqual([false, true]);
     await fireEvent.click(view.button('Back to the list')!);
-    expect(view.selected()).toBe('1');
+    expect([listShown(), view.selected(), view.button('Hide the list')]).toEqual([true, '1', undefined]);
   });
 });
