@@ -110,4 +110,42 @@ describe('connect', () => {
     expect(await connect(gitlab, deps)).toMatchObject({ missing: null });
     expect(asked).toEqual(['Authorization Bearer pat', 'PRIVATE-TOKEN pat']);
   });
+
+  it('tries a login on the list of runs, which then needs no request of its own', async () => {
+    deps.githubSession = async () => 'session';
+    accepts = ['Authorization Bearer session'];
+    const connected = async () => {
+      const connection = await connect(github, deps);
+      if (!('send' in connection)) throw new Error('not connected');
+      asked = [];
+      return connection;
+    };
+    const list = { method: 'GET', path: '/repos/o/r/actions/runs?per_page=50&page=1' } as const;
+    const { send } = await connected();
+    expect(await send(list)).toBe(`https://api.github.com${list.path} as ${accepts[0]}`);
+    expect(asked).toEqual([]);
+    // Only once: by the next time there may be new runs.
+    await send(list);
+    expect(asked).toHaveLength(1);
+
+    const later = await connected();
+    await later.send({ method: 'GET', path: '/x' });
+    await later.send(list);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('goes on without the editor\'s account when the editor never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      deps.githubSession = () => new Promise(() => {});
+      deps.runCli = vi.fn(async () => ({ code: 0, stdout: 'cli\n', stderr: '' }));
+      accepts = ['Authorization Bearer cli'];
+      const connecting = connect(github, deps);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await connecting).toMatchObject({ missing: null });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

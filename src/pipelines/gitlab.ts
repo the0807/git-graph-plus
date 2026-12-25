@@ -1,7 +1,7 @@
 import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, quoted } from './graphql';
 import { gitlabState, isActive } from './status';
-import type { IsTag, PipelineApi, PipelineJob, PipelineRun, Project, Send } from './types';
+import type { IsTag, PipelineApi, PipelineJob, PipelineRun, Project, RunsQuery, Send } from './types';
 
 /** The fields we read of a pipeline. */
 interface Pipeline {
@@ -45,9 +45,16 @@ const COMMITS_PER_QUERY = 15;
 /** The ref a merge request's pipeline runs on. */
 const REQUEST_REF = /^refs\/merge-requests\/(\d+)\//;
 
+const projectPath = (project: Project) => `/projects/${encodeURIComponent(project.path)}`;
+
+/** Where a page of pipelines is, of all commits or of one. */
+export function gitlabRunsPath(project: Project, { page = 1, hash }: RunsQuery = {}): string {
+  return `${projectPath(project)}/pipelines?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&sha=${encodeURIComponent(hash)}` : ''}`;
+}
+
 /** GitLab CI/CD. */
 export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineApi {
-  const root = `/projects/${encodeURIComponent(project.path)}`;
+  const root = projectPath(project);
   const get = async <T>(path: string) => JSON.parse(await send({ method: 'GET', path: `${root}${path}` })) as T;
 
   const refOf = (ref: string, hash: string): Pick<PipelineRun, 'ref' | 'refKind'> => {
@@ -76,9 +83,8 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
   };
 
   return {
-    async listRuns({ page = 1, hash }) {
-      const commit = hash ? `&sha=${encodeURIComponent(hash)}` : '';
-      const pipelines = await get<Pipeline[]>(`/pipelines?per_page=${RUNS_PER_PAGE}&page=${page}${commit}`);
+    async listRuns(query) {
+      const pipelines = JSON.parse(await send({ method: 'GET', path: gitlabRunsPath(project, query) })) as Pipeline[];
       return { runs: pipelines.map(toRun), hasMore: pipelines.length === RUNS_PER_PAGE };
     },
     async runsOfCommits(hashes) {

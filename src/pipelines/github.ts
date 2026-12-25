@@ -2,7 +2,7 @@ import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, quoted } from './graphql';
 import { isGithubCloud } from './project';
 import { githubState, isActive } from './status';
-import type { IsTag, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, Send } from './types';
+import type { IsTag, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, RunsQuery, Send } from './types';
 
 /** The fields we read of a workflow run. */
 interface Run {
@@ -76,9 +76,16 @@ const timed = (step: Step) => ({
   finishedAt: step.completed_at ?? null,
 });
 
+const actionsPath = (project: Project) => `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}/actions`;
+
+/** Where a page of runs is, of all commits or of one. */
+export function githubRunsPath(project: Project, { page = 1, hash }: RunsQuery = {}): string {
+  return `${actionsPath(project)}/runs?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&head_sha=${encodeURIComponent(hash)}` : ''}`;
+}
+
 /** GitHub Actions. */
 export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineApi {
-  const actions = `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}/actions`;
+  const actions = actionsPath(project);
   const get = async <T>(path: string) => JSON.parse(await send({ method: 'GET', path: `${actions}${path}` })) as T;
   const post = async (path: string) => { await send({ method: 'POST', path: `${actions}${path}` }); };
 
@@ -126,9 +133,8 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
         hash => `object(oid: ${quoted(hash)}) { ...Runs }`);
       return found.flatMap(({ hash, value }) => suiteRuns(hash, value.checkSuites?.nodes ?? []));
     },
-    async listRuns({ page = 1, hash }) {
-      const commit = hash ? `&head_sha=${encodeURIComponent(hash)}` : '';
-      const { workflow_runs: runs } = await get<{ workflow_runs: Run[] }>(`/runs?per_page=${RUNS_PER_PAGE}&page=${page}${commit}`);
+    async listRuns(query) {
+      const { workflow_runs: runs } = JSON.parse(await send({ method: 'GET', path: githubRunsPath(project, query) })) as { workflow_runs: Run[] };
       return { runs: runs.map(toRun), hasMore: runs.length === RUNS_PER_PAGE };
     },
     async jobs(runId) {

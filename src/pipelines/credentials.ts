@@ -1,6 +1,9 @@
 import type { GitRemotes } from '../git/git-remotes';
 import type { HostActions } from '../host/host-actions';
+import { logWarning } from '../utils/log';
 import { FORGE_CLI, glabSend, type runCli } from './cli';
+import { githubRunsPath } from './github';
+import { gitlabRunsPath } from './gitlab';
 import { GRAPHQL_PATH } from './graphql';
 import { ForgeError, type AuthHeader, type createConditionalRequest } from './http';
 import { MAX_LOG_BYTES } from './job-log';
@@ -28,6 +31,8 @@ export interface ConnectDeps {
   createRequest: typeof createConditionalRequest;
 }
 
+/** The editor's account is on this computer: later than this it won't come. */
+const SESSION_TIMEOUT_MS = 5_000;
 const MAX_JSON_BYTES = 32 * 1024 * 1024;
 
 /** A job's log, of which only the end is needed. */
@@ -40,24 +45,51 @@ function httpSend(project: Project, auth: AuthHeader, request: ReturnType<typeof
   };
 }
 
+/** `send` for which the answer to a GET of `path` is already here. Given only
+ *  to the very first request: later there may be a newer one. */
+function startingWith(path: string, answer: string, send: Send): Send {
+  let first: string | null = answer;
+  return async request => {
+    const known = first;
+    first = null;
+    return known !== null && request.method === 'GET' && request.path === path ? known : send(request);
+  };
+}
+
+/** The login of the editor's account, null when it has none or doesn't say. */
+async function editorLogin(session: Promise<string | null> | undefined): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(resolve => {
+    timer = setTimeout(() => {
+      logWarning('the editor did not answer about its GitHub account');
+      resolve(null);
+    }, SESSION_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([session ?? null, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /**
  * Find a login that sees the project, among those the user already has: the
  * editor's account, the forge's program, then what git keeps for the host.
- * The first one the forge accepts is used. Rejects with a ForgeError when the
+ * The first one that gets the list of runs is used, and has it for whoever
+ * asks for it first. Rejects with a ForgeError when the
  * forge can't be asked, or knows the user but won't show the project.
  */
 export async function connect(project: Project, deps: ConnectDeps): Promise<Connection | Disconnected> {
   const cli = FORGE_CLI[project.forge];
   const canSignIn = project.forge === 'github' && project.host === 'github.com' && deps.githubSession !== null;
-  const probe = project.forge === 'github' ? `/repos/${project.path}` : `/projects/${encodeURIComponent(project.path)}`;
+  const list = project.forge === 'github' ? githubRunsPath(project) : gitlabRunsPath(project);
   let refused: ForgeError | null = null;
 
   const attempt = async (send: Send, missing: Disconnected | null = null): Promise<Connection | null> => {
     try {
-      await send({ method: 'GET', path: probe });
-      return { missing, send };
+      return { missing, send: startingWith(list, await send({ method: 'GET', path: list }), send) };
     } catch (err) {
       if (!(err instanceof ForgeError) || !['unauthorized', 'forbidden', 'not-found'].includes(err.kind)) throw err;
       // A login that works but doesn't see the project: another may.
@@ -68,7 +100,7 @@ export async function connect(project: Project, deps: ConnectDeps): Promise<Conn
   const withLogin = (auth: AuthHeader, missing?: Disconnected) => attempt(httpSend(project, auth, deps.createRequest()), missing);
 
   if (canSignIn) {
-    const token = await deps.githubSession?.(false);
+    const token = await editorLogin(deps.githubSession?.(false));
     const found = token && await withLogin(bearer(token));
     if (found) return found;
   }

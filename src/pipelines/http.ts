@@ -1,6 +1,8 @@
 import * as http from 'http';
 import * as https from 'https';
+import { urlToHttpOptions } from 'url';
 import { createGunzip } from 'zlib';
+import { logWarning } from '../utils/log';
 import type { ForgeErrorKind } from './types';
 
 /** Why a forge didn't do what it was asked. Its message never has the login. */
@@ -35,7 +37,7 @@ function isPrivate(url: URL): boolean {
 }
 
 const STATUS_KINDS: Readonly<Record<number, ForgeErrorKind>> = {
-  401: 'unauthorized', 403: 'forbidden', 404: 'not-found', 410: 'not-found', 409: 'conflict', 429: 'rate-limited',
+  401: 'unauthorized', 403: 'forbidden', 404: 'not-found', 409: 'conflict', 429: 'rate-limited',
 };
 
 /** The error of a response's status. Also for headers another program printed. */
@@ -56,10 +58,26 @@ interface Response {
   text: string;
 }
 
+/** VS Code gives an extension's request its connection only once it knows the
+ *  proxy and certificates, and waits for those without a limit. */
+const NO_SOCKET_MS = 3_000;
+/** How long the next requests don't wait for that again. */
+const DIRECT_MS = 10 * 60_000;
+let directUntil = 0;
+
+/** `direct`: past VS Code, which replaces only the modules' `request` and `get`. */
+function open(url: URL, options: http.RequestOptions, direct: boolean): http.ClientRequest {
+  const secure = url.protocol === 'https:';
+  if (!direct) return (secure ? https : http).request(url, options);
+  const agent = secure ? new https.Agent() : new http.Agent();
+  // Its types know only a URL, not what `request` passes on to it.
+  return new http.ClientRequest({ ...urlToHttpOptions(url), ...options, agent } as unknown as URL);
+}
+
 function exchange(url: URL, options: RequestOptions, headers: Record<string, string>, timeoutMs: number): Promise<Response> {
   return new Promise((resolve, reject) => {
     const body = options.body && JSON.stringify(options.body);
-    const req = (url.protocol === 'https:' ? https : http).request(url, {
+    const requestOptions = {
       method: options.method,
       headers: {
         'User-Agent': 'git-graph-plus',
@@ -67,18 +85,19 @@ function exchange(url: URL, options: RequestOptions, headers: Record<string, str
         ...(body !== undefined ? { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) } : {}),
         ...headers,
       },
-    });
+    };
+    let req: http.ClientRequest;
+    let held: ReturnType<typeof setTimeout> | undefined;
     const fail = (err: ForgeError) => {
       clearTimeout(deadline);
+      clearTimeout(held);
       reject(err);
       req.destroy();
     };
     const offline = () => fail(new ForgeError('offline', `No answer (${url.host})`));
-    // For the whole exchange: a request VS Code's proxy lookup never gives a
-    // socket would wait forever with req.setTimeout.
+    // For the whole exchange: req.setTimeout starts only with a connection.
     const deadline = setTimeout(offline, timeoutMs);
-    req.on('error', offline);
-    req.on('response', res => {
+    const answered = (res: http.IncomingMessage) => {
       const chunks: Buffer[] = [];
       let size = 0;
       const packed = res.headers['content-encoding'] === 'gzip';
@@ -101,8 +120,26 @@ function exchange(url: URL, options: RequestOptions, headers: Record<string, str
         const all = Buffer.concat(chunks);
         resolve({ status: res.statusCode ?? 0, headers: res.headers, text: all.subarray(Math.max(0, all.length - options.maxBytes)).toString('utf8') });
       });
-    });
-    req.end(body);
+    };
+    const start = (direct: boolean) => {
+      const sent = open(url, requestOptions, direct);
+      req = sent;
+      sent.on('error', () => { if (req === sent) offline(); });
+      sent.on('response', answered);
+      if (direct) {
+        sent.on('response', () => { directUntil = Date.now() + DIRECT_MS; });
+      } else {
+        held = setTimeout(() => {
+          logWarning(`no connection to ${url.host} from the editor, which may be looking for a proxy: connecting directly`);
+          start(true);
+          // Nothing of it was sent, so nothing is asked twice.
+          sent.destroy();
+        }, NO_SOCKET_MS);
+        sent.on('socket', () => clearTimeout(held));
+      }
+      sent.end(body);
+    };
+    start(Date.now() < directUntil);
   });
 }
 

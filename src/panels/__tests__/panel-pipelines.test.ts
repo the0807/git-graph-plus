@@ -102,6 +102,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('PanelPipelines: the first look', () => {
+  it('goes on when the tab is opened meanwhile, instead of starting over', async () => {
+    let connected = () => {};
+    connectTo.mockImplementationOnce(() => new Promise(resolve => { connected = () => resolve(connection); }));
+    await show();
+    pipelines.setInView(true);
+    await settle();
+    connected();
+    await settle();
+    expect(connectTo).toHaveBeenCalledTimes(1);
+    expect(lists()).toHaveLength(1);
+    expect(ready().runs).toHaveLength(1);
+    expect(posted.at(-1)).toEqual({ type: 'pipelinesPolled' });
+  });
+
+  it('shows the latest runs before it has asked for the current commit\'s', async () => {
+    runs = Array.from({ length: 60 }, (_, i) => raw(60 - i));
+    const { send } = connection as Connection;
+    let answer = () => {};
+    const held = new Promise<void>(resolve => { answer = resolve; });
+    (connection as Connection).send = async r => { if (r.path.includes('head_sha')) await held; return send(r); };
+    await show(1);
+    expect(ready().runs.map(r => r.id)).toEqual(Array.from({ length: 50 }, (_, i) => String(60 - i)));
+    answer();
+    await settle();
+    expect(data()).toHaveLength(2);
+    expect(ready().runs).toHaveLength(51);
+    expect(ready()).toMatchObject({ hasMore: true });
+  });
+});
+
 describe('PanelPipelines: older commits', () => {
   beforeEach(() => { runs = Array.from({ length: 60 }, (_, i) => raw(60 - i)); });
 

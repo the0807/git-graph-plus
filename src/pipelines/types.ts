@@ -78,9 +78,15 @@ export interface ApiRequest {
 /** Sends a request with the user's login and gives the response's body. */
 export type Send = (request: ApiRequest) => Promise<string>;
 
+/** A page of the latest runs; only those of a commit with `hash`. */
+export interface RunsQuery {
+  page?: number;
+  hash?: string;
+}
+
 export interface PipelineApi {
-  /** The latest first; only those of a commit with `hash`. */
-  listRuns(query: { page?: number; hash?: string }): Promise<{ runs: PipelineRun[]; hasMore: boolean }>;
+  /** The latest first. */
+  listRuns(query: RunsQuery): Promise<{ runs: PipelineRun[]; hasMore: boolean }>;
   /** Of many commits with few requests; for the graph, so it leaves out the
    *  title and actor, and on GitHub a tag's name. */
   runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;

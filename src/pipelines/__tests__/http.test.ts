@@ -1,7 +1,7 @@
-import { createServer, type IncomingHttpHeaders, type RequestListener, type Server } from 'http';
+import { createServer, globalAgent, type IncomingHttpHeaders, type RequestListener, type Server } from 'http';
 import type { AddressInfo } from 'net';
 import { gzipSync } from 'zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createConditionalRequest, ForgeError, requestText, type RequestOptions } from '../http';
 
 const TOKEN = 'secret-token';
@@ -68,7 +68,7 @@ describe('requestText', () => {
   it('says what went wrong, without the login', async () => {
     const reset = Math.floor(Date.now() / 1000) + 600;
     const cases: [number, Record<string, string>, string][] = [
-      [401, {}, 'unauthorized'], [403, {}, 'forbidden'], [404, {}, 'not-found'], [410, {}, 'not-found'], [409, {}, 'conflict'], [500, {}, 'failed'],
+      [401, {}, 'unauthorized'], [403, {}, 'forbidden'], [404, {}, 'not-found'], [409, {}, 'conflict'], [500, {}, 'failed'],
       [429, {}, 'rate-limited'], [403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }, 'rate-limited'], [403, { 'retry-after': '60' }, 'rate-limited'],
     ];
     for (const [status, headers, kind] of cases) {
@@ -93,6 +93,46 @@ describe('requestText', () => {
     const tail = await requestText(url, { ...GET, keepEnd: true });
     expect(tail).toHaveLength(1000);
     expect(tail.endsWith('aend')).toBe(true);
+  });
+});
+
+// VS Code gives a request its connection only once it knows the proxy, which
+// it may never find out.
+describe('a request that is never given a connection', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+  const stuck = () => vi.spyOn(globalAgent as unknown as { addRequest: () => void }, 'addRequest').mockImplementation(() => {});
+  const fresh = async () => { vi.resetModules(); return (await import('../http')).requestText; };
+
+  it('is sent without the editor, once, and so are the next ones', async () => {
+    const held = stuck();
+    const request = await fresh();
+    const { url, seen } = await serve((_, res) => res.end('ok'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const answer = request(url, { ...GET, method: 'POST', body: { ref: 'main' } });
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(seen).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await answer).toBe('ok');
+    expect(await request(url, GET)).toBe('ok');
+    expect(seen).toHaveLength(2);
+    expect(seen[0].authorization).toBe(`Bearer ${TOKEN}`);
+    expect(held).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves one alone that has its connection and only waits for the answer', async () => {
+    const request = await fresh();
+    let answerNow = () => {};
+    const asked = new Promise<void>(resolve => { answerNow = resolve; });
+    let answer = () => {};
+    const { url, seen } = await serve((_, res) => { answer = () => res.end('late'); answerNow(); });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const text = request(url, GET);
+    await asked;
+    await vi.advanceTimersByTimeAsync(10_000);
+    answer();
+    expect(await text).toBe('late');
+    expect(seen).toHaveLength(1);
   });
 });
 

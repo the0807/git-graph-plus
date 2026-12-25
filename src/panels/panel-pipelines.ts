@@ -5,7 +5,7 @@ import { cliInstallCommand, cliLoginCommand } from '../pipelines/cli';
 import type { Connection, Disconnected } from '../pipelines/credentials';
 import { assertHash } from '../pipelines/graphql';
 import { ForgeError } from '../pipelines/http';
-import { RunList } from '../pipelines/run-list';
+import { RunList, type RunPage } from '../pipelines/run-list';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS } from '../pipelines/schedule';
 import { goesOn, isActive } from '../pipelines/status';
 import type { CliName, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope } from '../pipelines/types';
@@ -77,13 +77,15 @@ interface RepoState {
   /** Why there is no connection. */
   missing: Disconnected | null;
   loadedAt: number;
+  /** Looks going on. */
+  loading: number;
   /** When it last asked for older runs that wait for somebody. */
   heldAt: number;
 }
 
 const newState = (): RepoState => ({
   refs: null, graphShown: false, remotes: null, chosen: null, shown: null, list: new RunList(), problem: undefined, opened: null, wantMore: false,
-  tip: null, pushed: [], search: null, posted: '', asked: false, missing: null, loadedAt: 0, heldAt: 0,
+  tip: null, pushed: [], search: null, posted: '', asked: false, missing: null, loadedAt: 0, loading: 0, heldAt: 0,
 });
 
 const standing = (run: PipelineRun) => `${run.startedAt} ${run.state}`;
@@ -161,8 +163,10 @@ export class PanelPipelines {
       this.schedule(this.state);
       return;
     }
+    const { shown, loading } = this.state;
+    // The first look: its answer is as good, and starting over would take longer.
+    if (loading > 0 && !this.state.list.runs.length) return;
     // The user may have signed in elsewhere since.
-    const { shown } = this.state;
     if (shown && !shown.connection) this.connections.drop(shown.project);
     this.look();
   }
@@ -299,6 +303,15 @@ export class PanelPipelines {
     if (request?.more) state.wantMore = true;
     if (request?.hash !== undefined) state.opened = assertHash(request.hash);
     if (!this.wanted) return;
+    state.loading++;
+    try {
+      await this.loadNow(state, request?.remote);
+    } finally {
+      state.loading--;
+    }
+  }
+
+  private async loadNow(state: RepoState, picked: string | undefined): Promise<void> {
     this.stopTimer();
     this.dueAt = null;
     const ticket = this.loads.issue();
@@ -306,9 +319,9 @@ export class PanelPipelines {
 
     state.refs ??= await fetchBranchData(this.host.gitService);
     const { projects, otherHost } = await this.remotes(state);
-    if (request?.remote !== undefined) {
-      if (!projects.has(request.remote)) throw new Error('Not a remote with pipelines');
-      state.chosen = request.remote;
+    if (picked !== undefined) {
+      if (!projects.has(picked)) throw new Error('Not a remote with pipelines');
+      state.chosen = picked;
     }
     if (!current()) return;
     state.loadedAt = Date.now();
@@ -334,8 +347,17 @@ export class PanelPipelines {
     if (state.shown.connection) state.missing = null;
     if (until <= Date.now()) {
       this.blocked.delete(project.host);
+      // Whoever waits for the first runs needn't wait for those of a commit too.
+      const showFirst = (connection: Connection, first: RunPage) => {
+        if (!current() || state.list.runs.length > 0 || state.opened !== null || first.runs.length === 0) return;
+        state.list.update([first], []);
+        state.shown = { remote, project, connection };
+        state.missing = null;
+        state.problem = undefined;
+        this.postState(state, names);
+      };
       try {
-        const answer = await this.ask(state, project);
+        const answer = await this.ask(state, project, showFirst);
         if (!current()) return;
         if ('pages' in answer) {
           state.list.update(answer.pages, answer.byCommit, answer);
@@ -395,13 +417,13 @@ export class PanelPipelines {
     }
   }
 
-  private ask(state: RepoState, project: Project) {
+  private ask(state: RepoState, project: Project, showFirst: (connection: Connection, first: RunPage) => void) {
     return this.withLogin(project, async connection => ('send' in connection
-      ? { connection, ...await this.askRuns(state, apiFor(project, connection, tagTest(() => state.refs)), !connection.missing) }
+      ? { connection, ...await this.askRuns(state, apiFor(project, connection, tagTest(() => state.refs)), !connection.missing, first => showFirst(connection, first)) }
       : connection));
   }
 
-  private async askRuns(state: RepoState, api: PipelineApi, signedIn: boolean) {
+  private async askRuns(state: RepoState, api: PipelineApi, signedIn: boolean, showFirst: (first: RunPage) => void) {
     const { list } = state;
     const [first, next, tip] = await Promise.all([
       api.listRuns({}),
@@ -419,6 +441,7 @@ export class PanelPipelines {
     if (held) state.heldAt = Date.now();
     const unheard = [...new Set(list.unheard(first.runs, held).map(run => run.hash))].slice(0, signedIn ? MAX_UNHEARD : 1);
     const asked = [...new Set([...unsettled, ...unheard])];
+    if (asked.length > 0) showFirst(first);
     const byCommit = await Promise.all(asked.map(hash => api.listRuns({ hash })));
     return { pages: next ? [first, next] : [first], byCommit: byCommit.flatMap(page => page.runs), asked, own };
   }
