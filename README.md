@@ -31,6 +31,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 - **Built-in Diff Viewer** - Highlighted with your own VS Code color theme, tree or list file view, reverse a file/hunk/lines, image diff (side-by-side, swipe, onion-skin), or hand off to your external diff tool
 - **Readable Commit Messages** - Markdown rendering with a Plain toggle, inline Markdown in graph subjects, plus clickable issue/PR links auto-detected for GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee
 - **Make It Yours** - Rounded or angular graph lines, high-contrast and colorblind-friendly color schemes, online or locally generated avatars, relative or custom-format dates, branch colors by pattern, and English/Korean/Chinese UI
+- **CI Pipelines** - GitHub Actions and GitLab CI status on each commit, with the jobs, steps and logs of every run, and rerun or cancel
 - **Advanced Git Tooling** - Git Flow, Bisect, LFS file locks, Submodules, Statistics, and Reflog with dangling-commit recovery
 
 ---
@@ -53,7 +54,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Four Views**          | **Graph** for visual history, **Pipelines** for CI, **Reflog** for git reference log history, **Statistics** for analytics |
 | **Commit Details**      | Click any commit to view metadata, signature, changed files, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
-| **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from `origin`, plus custom regex rules |
+| **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
 | **Search**              | Find commits by message, author, hash, branch, or tag - with result highlighting and Enter / Shift+Enter navigation |
 | **Jump to HEAD**        | A button beside the search box scrolls to the current HEAD commit (emphasized when off-screen); search also matches the `HEAD` keyword |
@@ -154,6 +155,21 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Stash in Graph** | Stash entries appear as badges in the commit graph with dedicated context menu   |
 | **Worktree**       | List, add (new or existing branch, defaulting to `<repo>-worktrees/`), remove, and prune worktrees, create one straight from the commit graph context menu, open them in a new window or reveal in the file explorer, with linked branch cleanup |
 
+### Pipelines
+
+<p>
+  <img src="resources/pipelines.png" width="49%" />
+  <img src="resources/pipelines_rerun.gif" width="49%" />
+</p>
+
+| Feature               | Description |
+| --------------------- | ----------- |
+| **Status in Graph**   | GitHub Actions and GitLab CI status next to each commit: hover for its runs, click to open one. Older commits get theirs as you scroll to them (on GitHub once signed in) |
+| **Pipelines View**    | Runs with their jobs and steps, searched by name, branch or commit and filtered by branch, tag or status. It follows a push or a new tag by itself |
+| **Job Logs**          | Click a step to go to its part of the log, fold steps, and jump between errors |
+| **Rerun & Cancel**    | Rerun only the failed jobs or everything, or cancel a run, where you have write access |
+| **Signing In**        | Uses VS Code's GitHub account, the `gh` or `glab` program, or the login Git has saved; public GitHub repositories show without one |
+
 ### Advanced Tools
 
 <p>
@@ -176,7 +192,6 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Git Bisect** | Visual bisect UI - start, mark good/bad, skip, and reset                                                                                                                                     |
 | **Git LFS**    | LFS badges on tracked files, with lock, unlock, and force-unlock                                                                                                                             |
 | **Submodules** | Discover submodules and switch the graph to them from the repository dropdown                                                                                                                |
-| **Pipelines**  | GitHub Actions and GitLab CI: the status of each commit in the graph, and a view with the jobs, steps and logs of every run, which follows a push or a new tag by itself. Older commits get their status as you scroll to them (on GitHub once signed in). Jump between errors in a log, rerun failed or all jobs, or cancel a run (where you have write access). Signs in with VS Code's GitHub account, the `gh` or `glab` program, or the login Git has saved; public GitHub repositories show without one |
 | **Statistics** | Commits by author (with avatars) and a day-by-hour activity heatmap, for all time or the past year or month                                                                                                                          |
 | **Reflog**     | Browse the full git reference log with semantic color-coded sub-actions (amend, squash, etc.), search, action filters, and per-branch view; double-click an entry to show its commit in the graph. Includes dangling commit detection and recovery. |
 

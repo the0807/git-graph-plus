@@ -31,6 +31,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 - **내장 Diff 뷰어** - 사용 중인 VS Code 색 테마로 구문 강조, 트리/목록 파일 보기, 파일/hunk/줄 단위 되돌리기, 이미지 diff (나란히 보기, 스와이프, 오니언 스킨), 외부 diff 도구 연동
 - **읽기 쉬운 커밋 메시지** - 마크다운 렌더링과 일반 텍스트 토글, 그래프 커밋 제목의 inline 마크다운, GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 이슈/PR 링크
 - **내 취향대로** - 곡선 또는 직각 그래프 선, 고대비·색각 이상 대응 색 구성, 온라인 또는 로컬 생성 아바타, 상대/사용자 정의 형식 날짜, 패턴별 브랜치 색상, 영어/한국어/중국어 UI
+- **CI Pipelines** - 커밋마다 GitHub Actions와 GitLab CI 상태를 표시하고, 실행별 job, step, 로그 확인과 재실행, 취소 지원
 - **고급 Git 도구** - Git Flow, Bisect, LFS 파일 잠금, 서브모듈, 통계, dangling 커밋 복구가 포함된 Reflog
 
 ---
@@ -53,7 +54,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **네 가지 뷰**    | **그래프**로 시각적 히스토리, **Pipelines**로 CI, **Reflog**로 git 참조 로그 탐색, **통계**로 분석            |
 | **커밋 상세**     | 커밋 클릭으로 메타데이터, 서명, 변경 파일, 전체 diff를 크기 조절 가능한 하단 패널에서 탭 또는 나란히 놓인 화면으로 확인, 부모 SHA에 마우스를 올리면 미리보기 카드 표시 |
 | **마크다운 메시지** | 마크다운이 포함된 커밋 메시지를 상세 패널에서 서식 렌더링, 마크다운/일반 텍스트 토글 제공, 그래프 커밋 제목도 inline 마크다운으로 렌더링 |
-| **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - `origin`에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
+| **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - 리모트에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
 | **커밋 비교**     | 기준 커밋 선택 후 다른 커밋 클릭으로 비교 - 여러 커밋을 선택해 합쳐진 변경 패널 토글, 또는 커밋과 작업 트리 비교 |
 | **검색**          | 메시지, 작성자, 해시, 브랜치, 태그로 커밋 검색 - 결과 하이라이트 및 Enter / Shift+Enter 탐색 |
 | **HEAD로 이동**   | 검색창 옆 버튼으로 현재 HEAD 커밋으로 스크롤 (화면 밖일 때 강조), 검색에서도 `HEAD` 키워드 매칭 |
@@ -154,6 +155,21 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **그래프 내 Stash** | 커밋 그래프에 stash 항목이 배지로 표시되며 전용 컨텍스트 메뉴 제공        |
 | **Worktree**        | 목록, 추가 (새 브랜치 또는 기존 브랜치, 기본 위치 `<repo>-worktrees/`), 제거, 정리, 커밋 그래프 컨텍스트 메뉴에서 바로 생성, 새 창에서 열기 및 파일 탐색기에서 표시, 연결된 브랜치 정리 |
 
+### Pipelines
+
+<p>
+  <img src="resources/pipelines.png" width="49%" />
+  <img src="resources/pipelines_rerun.gif" width="49%" />
+</p>
+
+| 기능                | 설명 |
+| ------------------- | ---- |
+| **그래프 내 상태**  | 커밋 옆에 GitHub Actions와 GitLab CI 상태 표시. 마우스를 올리면 실행 목록을 보고, 클릭하면 해당 실행을 열기. 오래된 커밋의 상태는 스크롤해서 보일 때 조회 (GitHub은 로그인 필요) |
+| **Pipelines 화면**  | 실행별 job과 step 확인, 이름·브랜치·커밋 검색, 브랜치·태그·상태 필터. push하거나 새 태그를 올리면 자동으로 갱신 |
+| **Job 로그**        | step을 클릭해 로그의 해당 위치로 이동, step별 접기, 오류 줄 사이 이동 |
+| **재실행 & 취소**   | 실패한 job만 또는 전체 재실행, 실행 취소 (쓰기 권한이 있는 리포지토리) |
+| **로그인**          | VS Code의 GitHub 계정, `gh`나 `glab`, Git에 저장된 로그인을 사용하며 공개 GitHub 리포지토리는 로그인 없이도 표시 |
+
 ### 고급 도구
 
 <p>
@@ -176,7 +192,6 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Git Bisect** | 시각적 bisect UI - 시작, good/bad 표시, skip, reset                                                                                     |
 | **Git LFS**    | LFS 추적 파일에 배지 표시, 잠금/잠금 해제/강제 잠금 해제                                                                                |
 | **서브모듈**   | 서브모듈을 탐색하고 리포지토리 드롭다운에서 서브모듈 그래프로 전환                                                                      |
-| **Pipelines**  | GitHub Actions와 GitLab CI 지원. 그래프에 커밋별 상태를 표시하고, 전용 화면에서 실행별 job, step, 로그를 확인. push하거나 새 태그를 올리면 자동으로 갱신. 오래된 커밋의 상태는 스크롤해서 보일 때 조회(GitHub은 로그인 필요). 로그의 오류 줄로 이동, 실패한 job만 또는 전체 재실행, 취소 가능(쓰기 권한이 있는 리포지토리). VS Code의 GitHub 계정, `gh`나 `glab`, Git에 저장된 로그인을 사용하며 공개 GitHub 리포지토리는 로그인 없이도 표시 |
 | **통계**       | 작성자별 커밋 통계 (아바타 포함), 요일×시간 활동 히트맵, 기간 선택(전체, 최근 1년, 1개월)                                                                                 |
 | **Reflog**     | 시맨틱 컬러가 적용된 상세 액션(amend, squash 등)과 검색/액션 필터, 브랜치별 보기를 갖춘 git 참조 로그 탐색, 항목을 더블클릭해 커밋을 그래프에서 보기 - 과거 상태 복구 및 Dangling 커밋 감지 지원 |
 
