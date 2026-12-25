@@ -22,9 +22,10 @@
 
   // svelte-ignore state_referenced_locally
   let scope = $state(scopes[0]);
+  // Colored by how much it can do, as the reset modes are.
   const options = $derived(scopes.map(value => (value === 'failed'
-    ? { value, label: t('rerunPipeline.failed', { count: failed }), color: 'var(--action-orange)' }
-    : { value, label: forge === 'gitlab' ? t('rerunPipeline.new') : t('rerunPipeline.all', { count: total }), color: 'var(--action-blue)' })));
+    ? { value, label: t('rerunPipeline.failed', { count: failed }), color: 'var(--action-green)' }
+    : { value, label: forge === 'gitlab' ? t('rerunPipeline.new') : t('rerunPipeline.all', { count: total }), color: 'var(--action-orange)' })));
 </script>
 
 <Modal title={t('rerunPipeline.title')} {onClose}>
