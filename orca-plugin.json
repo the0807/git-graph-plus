@@ -1,0 +1,727 @@
+{
+  "manifestVersion": 2,
+  "id": "git-graph-plus",
+  "name": "Git Graph Plus",
+  "version": "1.2.0",
+  "description": "A modern, full-featured Git GUI: commit graph, branches, diffs, interactive rebase and more",
+  "repository": "https://github.com/the0807/git-graph-plus",
+  "license": "Apache-2.0",
+  "icon": "dist-orca/icon.png",
+  "author": {
+    "name": "the0807",
+    "url": "https://github.com/the0807"
+  },
+  "homepage": "https://github.com/the0807/git-graph-plus#readme",
+  "cover": {
+    "path": "dist-orca/listing/cover.png",
+    "alt": "Git Graph Plus: the commit graph of a repository in Orca"
+  },
+  "screenshots": [
+    {
+      "path": "dist-orca/listing/graph.png",
+      "alt": "The commit graph with branches, tags and stashes, and the details of a commit below it",
+      "caption": "Commit graph and commit details",
+      "theme": "dark"
+    },
+    {
+      "path": "dist-orca/listing/pipelines.png",
+      "alt": "The CI runs of the repository, with the jobs, steps and log of a failed one",
+      "caption": "CI pipelines with jobs, steps and logs",
+      "theme": "dark"
+    },
+    {
+      "path": "dist-orca/listing/diff.png",
+      "alt": "A commit with one of its files open as a diff",
+      "caption": "Diffs with syntax highlighting",
+      "theme": "dark"
+    },
+    {
+      "path": "dist-orca/listing/rebase.png",
+      "alt": "The interactive rebase view with an action for each commit",
+      "caption": "Interactive rebase",
+      "theme": "dark"
+    },
+    {
+      "path": "dist-orca/listing/conflict.png",
+      "alt": "The merge dialog warning that one file would conflict",
+      "caption": "Conflicts shown before you merge",
+      "theme": "dark"
+    },
+    {
+      "path": "dist-orca/listing/light.png",
+      "alt": "The commit graph in the light theme",
+      "caption": "Light theme",
+      "theme": "light"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.318"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "dist-orca/worker.mjs",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "open",
+        "title": "Git Graph+: Open",
+        "when": "workspace"
+      }
+    ],
+    "settings": [
+      {
+        "key": "locale",
+        "title": "Locale",
+        "description": "UI language (auto = follow Orca's language).",
+        "type": "string",
+        "default": "auto",
+        "enum": [
+          "auto",
+          "en",
+          "ko",
+          "zh-cn"
+        ],
+        "enumLabels": [
+          "Auto (Orca's language)",
+          "English",
+          "한국어",
+          "简体中文"
+        ]
+      },
+      {
+        "key": "autoRefresh",
+        "title": "Auto Refresh",
+        "description": "Automatically refresh when repository changes are detected.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "timeout",
+        "title": "Timeout",
+        "description": "Maximum time (in seconds) to wait for a Git command before it is aborted. Increase this if the graph times out while loading in a very large repository. Commands that use the network or change the repository always get at least 10 minutes.",
+        "type": "integer",
+        "default": 60,
+        "minimum": 1,
+        "maximum": 2147483
+      },
+      {
+        "key": "diffEncoding",
+        "title": "Diff Encoding",
+        "description": "Encoding used to show file content in diffs when it is not valid UTF-8 (e.g. euc-kr for legacy Korean sources). Valid UTF-8 is always shown as UTF-8, and auto expects nothing else.",
+        "type": "string",
+        "default": "auto"
+      },
+      {
+        "key": "doubleClickCheckout.commitRow",
+        "title": "Double Click Checkout: Commit Row",
+        "description": "Check out a commit by double-clicking its row in the graph (its branch if it has one, otherwise a detached HEAD). Checkout stays available from the context menu when this is off.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "doubleClickCheckout.refBadge",
+        "title": "Double Click Checkout: Ref Badge",
+        "description": "Check out a branch by double-clicking its badge in the graph (a remote badge whose branch is tracked locally offers a fast-forward instead). Checkout stays available from the context menu when this is off.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "initialCommitCount",
+        "title": "Initial Commit Count",
+        "description": "Number of commits loaded when the graph first renders (and on refresh). Lower this to speed up loading in very large repositories; raise it to see more history without clicking Load more commits.",
+        "type": "integer",
+        "default": 200,
+        "minimum": 1
+      },
+      {
+        "key": "autoLoadHistory",
+        "title": "Auto Load History",
+        "description": "Automatically load the next chunk of history when you scroll near the bottom of the graph or the list of pipelines, instead of clicking Load more commits or Load older pipelines each time. Turn off to load only on button click. The button remains available.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "graphSortOrder",
+        "title": "Graph Sort Order",
+        "description": "Commit sort order in the graph.",
+        "type": "string",
+        "default": "topological",
+        "enum": [
+          "author-date",
+          "date",
+          "topological"
+        ],
+        "enumLabels": [
+          "Author date",
+          "Date (committer date)",
+          "Topological (parents after children)"
+        ]
+      },
+      {
+        "key": "showReflogCommits",
+        "title": "Show Reflog Commits",
+        "description": "Also show commits that only the reflog remembers (e.g. the originals left behind by a rebase, amend or reset) in the graph, dimmed. Covers the HEAD and local branch reflogs and applies only while no source or branch filter is active. Can also be toggled from the graph's search bar.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "autoWriteCommitGraph",
+        "title": "Auto Write Commit Graph",
+        "description": "Write the repository's commit-graph file (git commit-graph write --reachable) in the background when the graph opens and after a fetch or pull, and refresh it once a day. It is the same index file git gc writes by default and only speeds up history loading (about 10x on very large repositories); it never changes history. Needs Git 2.37.2 or newer. Skipped for shallow clones, when core.commitGraph or gc.writeCommitGraph is false, and when a split commit-graph chain (e.g. from git maintenance) already exists.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "graphStyle",
+        "title": "Graph Style",
+        "description": "Line style of the commit graph: rounded draws smooth Q/C beziers, angular draws straight lines with right-angled elbows.",
+        "type": "string",
+        "default": "rounded",
+        "enum": [
+          "rounded",
+          "angular"
+        ],
+        "enumLabels": [
+          "Rounded (smooth curves)",
+          "Angular (right-angled elbows)"
+        ]
+      },
+      {
+        "key": "graphColorScheme",
+        "title": "Graph Color Scheme",
+        "description": "Built-in colors: the palette auto-assigned to graph rails, and the colors of modal source/target pills and tag/worktree badges. A non-empty graphColors list replaces only the rail palette.",
+        "type": "string",
+        "default": "default",
+        "enum": [
+          "default",
+          "highContrast",
+          "colorblind"
+        ],
+        "enumLabels": [
+          "Default (12 colors)",
+          "High contrast (10 strongly distinct colors)",
+          "Colorblind (6 colors told apart in common color blindness)"
+        ]
+      },
+      {
+        "key": "graphColors",
+        "title": "Graph Colors",
+        "description": "Custom color palette for graph rails, replacing Graph Color Scheme: a JSON list of hex colors, e.g. [\"#e6194b\", \"#3cb44b\", \"#4363d8\"]. When there are more branches than colors, the palette cycles. Branch Colors rules take precedence over it. Empty uses the scheme.",
+        "type": "string",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "branchColors",
+        "title": "Branch Colors",
+        "description": "Assign fixed colors to branches by name pattern in the graph: a JSON list of rules, e.g. [{ \"pattern\": \"^main$\", \"color\": \"#e6194b\" }]. Patterns are regular expressions and match anywhere in the name unless anchored; the first matching rule wins.",
+        "type": "string",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "branchBadgeBarThickness",
+        "title": "Branch Badge Bar Thickness",
+        "description": "Thickness of the colored accent bar on the left of branch badges in the graph.",
+        "type": "string",
+        "default": "thin",
+        "enum": [
+          "thin",
+          "medium",
+          "thick"
+        ],
+        "enumLabels": [
+          "Thin (4px)",
+          "Medium (6px)",
+          "Thick (8px)"
+        ]
+      },
+      {
+        "key": "avatars",
+        "title": "Avatars",
+        "description": "Author/committer avatars in the graph, hover cards, commit details, and stats view.",
+        "type": "string",
+        "default": "online",
+        "enum": [
+          "online",
+          "local",
+          "off"
+        ],
+        "enumLabels": [
+          "Online (Gravatar, or GitHub for its noreply emails)",
+          "Local (generated, nothing sent over the network)",
+          "Off (names only)"
+        ]
+      },
+      {
+        "key": "showSignatureStatus",
+        "title": "Show Signature Status",
+        "description": "Show a GPG/SSH signature status icon next to each commit in the graph. Signatures are verified lazily, only for the commits currently visible. The Commit Details panel always shows signature status on demand regardless of this setting.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showPipelineStatus",
+        "title": "Show Pipeline Status",
+        "description": "Show the status of CI pipelines (GitHub Actions, GitLab CI/CD) next to their commit in the graph. While the graph is in view, it asks the remote's own host for its recent pipelines with a login this computer already has (gh, glab or the one Git has saved). When off, only the Pipelines view asks.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "dateType",
+        "title": "Date Type",
+        "description": "How commit dates are shown in the graph's date column. Hovering a date, the hover card and the commit details always show the full date and time with time zone.",
+        "type": "string",
+        "default": "absolute",
+        "enum": [
+          "absolute",
+          "relative"
+        ],
+        "enumLabels": [
+          "Absolute (date and time)",
+          "Relative (e.g. 5 minutes ago)"
+        ]
+      },
+      {
+        "key": "dateFormat",
+        "title": "Date Format",
+        "description": "Format of absolute dates when Date Type is absolute: default uses the locale's format, custom uses Date Format Pattern.",
+        "type": "string",
+        "default": "default",
+        "enum": [
+          "default",
+          "custom"
+        ],
+        "enumLabels": [
+          "Default (the locale's format)",
+          "Custom (Date Format Pattern)"
+        ]
+      },
+      {
+        "key": "dateFormatPattern",
+        "title": "Date Format Pattern",
+        "description": "Pattern used when Date Format is custom. Tokens: YYYY YY year, MMMM MMM MM M month, DD D day, dddd ddd weekday, HH H 24-hour, hh h 12-hour, mm m minutes, ss s seconds, A a AM/PM, Z ZZ UTC offset. Wrap literal text in [...], e.g. YYYY-MM-DD [at] HH:mm. Names and AM/PM follow Date Locale.",
+        "type": "string",
+        "default": "YYYY-MM-DD HH:mm"
+      },
+      {
+        "key": "dateLocale",
+        "title": "Date Locale",
+        "description": "Locale used to format dates, as a BCP 47 tag such as en-CA, en-GB or ko-KR. Leave empty to use the default. Invalid tags fall back to the default.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "commitMessageLinks",
+        "title": "Commit Message Links",
+        "description": "Turn matching text in commit messages into clickable links: a JSON list of rules, e.g. [{ \"pattern\": \"([A-Z]+-\\\\d+)\", \"url\": \"https://my.tracker/browse/$1\" }]. $1, $2, ... stand for the pattern's capture groups. Rules are applied in order, before built-in auto-detection. Only http and https URLs are opened.",
+        "type": "string",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "autoDetectRepoLinks",
+        "title": "Auto Detect Repo Links",
+        "description": "Automatically link references based on the remote in Repo Link Remote (origin by default). #123 (issues, Azure DevOps work items or Bitbucket pull requests) is linked for github.com, Bitbucket (Cloud and Data Center), codeberg.org and Azure DevOps, for hosts whose name contains gitlab, gitea or forgejo (gitlab.com and self-hosted instances like gitlab.company.com), and for hosts listed in Repo Link Hosts. !123 (merge or pull requests) is linked for GitLab, Gitea, Forgejo, Gitee and Azure DevOps, and as a GitLab merge request for any host not recognized. On Gitee, issues are linked as #I5ABC1.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "repoLinkHosts",
+        "title": "Repo Link Hosts",
+        "description": "Tell auto-detected links which forge a self-hosted host runs, also for opening the remote's page: a JSON map from the remote's host name to github, gitlab, gitea (also for Forgejo) or bitbucket (Data Center), e.g. { \"lab.company.com\": \"gitlab\" }. Links are added while Auto Detect Repo Links is on.",
+        "type": "string",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "repoLinkRemote",
+        "title": "Repo Link Remote",
+        "description": "Remote whose issues and pull requests the auto-detected links open, e.g. upstream when you work in forks. Empty, or a name the repository has no remote for, uses the one in Git's checkout.defaultRemote, else origin, else the first remote.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "commitDetails.defaultTab",
+        "title": "Commit Details: Default Tab",
+        "description": "Tab the commit details panel opens on when you select a commit. Uncommitted changes always open on Changes.",
+        "type": "string",
+        "default": "commit",
+        "enum": [
+          "commit",
+          "changes"
+        ],
+        "enumLabels": [
+          "Commit (message, author, signature)",
+          "Changes (changed files and diff)"
+        ]
+      },
+      {
+        "key": "commitDetails.layout",
+        "title": "Commit Details: Layout",
+        "description": "Layout of the commit details panel. With combined, Commit Details: Default Tab doesn't apply.",
+        "type": "string",
+        "default": "tabs",
+        "enum": [
+          "tabs",
+          "combined"
+        ],
+        "enumLabels": [
+          "Tabs (details and changed files apart)",
+          "Combined (details and changed files side by side)"
+        ]
+      },
+      {
+        "key": "interactiveRebase.mode",
+        "title": "Interactive Rebase: Mode",
+        "description": "How Interactive Rebase opens: the built-in GUI editor (ui), or the classic git rebase -i flow in the integrated terminal (classic), which uses your configured Git editor (e.g. vim, nano, code --wait).",
+        "type": "string",
+        "default": "ui",
+        "enum": [
+          "ui",
+          "classic"
+        ],
+        "enumLabels": [
+          "UI (built-in editor)",
+          "Classic (git rebase -i in a terminal)"
+        ]
+      },
+      {
+        "key": "renderMarkdownInGraph",
+        "title": "Render Markdown In Graph",
+        "description": "Render inline Markdown (code, bold, italic, strikethrough and links) in commit subjects in the graph. The Commit Details panel renders the full message as Markdown regardless of this setting.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.push.force",
+        "title": "Defaults › Push: Force",
+        "description": "⚠️ with-lease/force pre-checks a force push, which can overwrite remote history.",
+        "type": "string",
+        "default": "none",
+        "enum": [
+          "none",
+          "with-lease",
+          "force"
+        ],
+        "enumLabels": [
+          "None",
+          "With lease (--force-with-lease)",
+          "Force (--force)"
+        ]
+      },
+      {
+        "key": "defaults.push.setUpstream",
+        "title": "Defaults › Push: Set Upstream",
+        "description": "Set the upstream tracking reference with -u when pushing.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.push.allTags",
+        "title": "Defaults › Push: All Tags",
+        "description": "Also push all tags (--tags).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.pull.rebase",
+        "title": "Defaults › Pull: Rebase",
+        "description": "Rebase local commits onto the fetched changes instead of merging.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.pull.stash",
+        "title": "Defaults › Pull: Stash",
+        "description": "Stash local changes before pulling, then reapply them afterward.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.fetch.allRemotes",
+        "title": "Defaults › Fetch: All Remotes",
+        "description": "Fetch from all remotes instead of a single one.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.merge.mode",
+        "title": "Defaults › Merge: Mode",
+        "description": "Merge strategy: default (fast-forward when possible), no-ff (always create a merge commit), or squash.",
+        "type": "string",
+        "default": "default",
+        "enum": [
+          "default",
+          "no-ff",
+          "squash"
+        ],
+        "enumLabels": [
+          "Default (fast-forward when possible)",
+          "No-ff (always create a merge commit)",
+          "Squash"
+        ]
+      },
+      {
+        "key": "defaults.merge.pushAfter",
+        "title": "Defaults › Merge: Push After",
+        "description": "Push the current branch after a successful merge.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.merge.deleteSource",
+        "title": "Defaults › Merge: Delete Source",
+        "description": "⚠️ Pre-checks deleting the merged source branch.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.rebase.autostash",
+        "title": "Defaults › Rebase: Autostash",
+        "description": "Stash and reapply local changes around the rebase (--autostash).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.rebase.pushAfter",
+        "title": "Defaults › Rebase: Push After",
+        "description": "⚠️ Pre-checks a force-with-lease push after rebase.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.amend.keepMessage",
+        "title": "Defaults › Amend: Keep Message",
+        "description": "Keep the existing commit message (--no-edit).",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.amend.resetDate",
+        "title": "Defaults › Amend: Reset Date",
+        "description": "Reset the commit date to now.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.amend.resetAuthor",
+        "title": "Defaults › Amend: Reset Author",
+        "description": "Reset the commit author to you (--reset-author).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.amend.only",
+        "title": "Defaults › Amend: Only",
+        "description": "Amend only the message/metadata without folding in staged changes (--only).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.amend.pushAfter",
+        "title": "Defaults › Amend: Push After",
+        "description": "⚠️ Pre-checks a force-with-lease push after amend.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.checkout.dirty",
+        "title": "Defaults › Checkout: Dirty",
+        "description": "⚠️ discard pre-selects discarding local changes.",
+        "type": "string",
+        "default": "keep",
+        "enum": [
+          "keep",
+          "stash",
+          "discard"
+        ],
+        "enumLabels": [
+          "Keep local changes",
+          "Stash local changes",
+          "Discard local changes"
+        ]
+      },
+      {
+        "key": "defaults.checkoutRemote.dirty",
+        "title": "Defaults › Checkout Remote: Dirty",
+        "description": "⚠️ discard pre-selects discarding local changes.",
+        "type": "string",
+        "default": "keep",
+        "enum": [
+          "keep",
+          "stash",
+          "discard"
+        ],
+        "enumLabels": [
+          "Keep local changes",
+          "Stash local changes",
+          "Discard local changes"
+        ]
+      },
+      {
+        "key": "defaults.createBranch.checkout",
+        "title": "Defaults › Create Branch: Checkout",
+        "description": "Check out the new branch right after creating it.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.createBranch.publish",
+        "title": "Defaults › Create Branch: Publish",
+        "description": "Publish the new branch to the remote and set its upstream (-u).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.createTag.push",
+        "title": "Defaults › Create Tag: Push",
+        "description": "Push the tag to the remote after creating it.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.cherryPick.noCommit",
+        "title": "Defaults › Cherry Pick: No Commit",
+        "description": "Apply the changes without committing (--no-commit).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.cherryPick.pushAfter",
+        "title": "Defaults › Cherry Pick: Push After",
+        "description": "Push the branch after cherry-picking.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.revert.noCommit",
+        "title": "Defaults › Revert: No Commit",
+        "description": "Apply the revert without committing (--no-commit).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.revert.pushAfter",
+        "title": "Defaults › Revert: Push After",
+        "description": "Push the branch after reverting.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.reset.mode",
+        "title": "Defaults › Reset: Mode",
+        "description": "⚠️ hard pre-selects discarding all changes.",
+        "type": "string",
+        "default": "mixed",
+        "enum": [
+          "soft",
+          "mixed",
+          "hard"
+        ],
+        "enumLabels": [
+          "Soft (keep changes staged)",
+          "Mixed (keep changes unstaged)",
+          "Hard (discard all changes)"
+        ]
+      },
+      {
+        "key": "defaults.stashSave.includeUntracked",
+        "title": "Defaults › Stash Save: Include Untracked",
+        "description": "Include untracked files in the stash (--include-untracked).",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "defaults.stashSave.keepIndex",
+        "title": "Defaults › Stash Save: Keep Index",
+        "description": "Keep staged changes in the index (--keep-index).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.deleteBranch.force",
+        "title": "Defaults › Delete Branch: Force",
+        "description": "⚠️ Pre-checks force-deleting an unmerged branch.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.deleteBranch.deleteRemote",
+        "title": "Defaults › Delete Branch: Delete Remote",
+        "description": "⚠️ Pre-checks deleting the branch from the remote.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.deleteTag.deleteRemote",
+        "title": "Defaults › Delete Tag: Delete Remote",
+        "description": "⚠️ Pre-checks deleting the tag from the remote.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.removeWorktree.deleteBranch",
+        "title": "Defaults › Remove Worktree: Delete Branch",
+        "description": "⚠️ Pre-checks deleting the worktree's branch.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "defaults.removeWorktree.forceDeleteBranch",
+        "title": "Defaults › Remove Worktree: Force Delete Branch",
+        "description": "⚠️ Pre-checks force-deleting the worktree's branch even when it is not merged.",
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "open",
+        "icon": "branch",
+        "tooltip": "Git Graph+",
+        "command": "open"
+      }
+    ],
+    "panels": [
+      {
+        "id": "sidebar",
+        "title": "Git Graph+",
+        "icon": {
+          "path": "M11.5 5.99998C10.9265 6.00006 10.3704 6.19736 9.92505 6.55877C9.47971 6.92018 9.17217 7.42373 9.05402 7.98498C7.17202 7.85998 5.46602 6.96298 5.08102 5.93098C5.67998 5.78724 6.20478 5.42744 6.55479 4.92058C6.9048 4.41373 7.05538 3.7955 6.97763 3.18446C6.89989 2.57343 6.5993 2.0126 6.13352 1.60954C5.66774 1.20648 5.06956 0.989562 4.45369 1.00039C3.83782 1.01121 3.24763 1.24902 2.7963 1.6682C2.34497 2.08738 2.06428 2.65842 2.00806 3.27181C1.95184 3.8852 2.12404 4.49776 2.49165 4.992C2.85925 5.48624 3.39638 5.82737 4.00002 5.94998V10.05C3.393 10.1739 2.85361 10.5188 2.48642 11.0178C2.11923 11.5168 1.95041 12.1343 2.01268 12.7507C2.07495 13.3671 2.36387 13.9385 2.82344 14.3539C3.28301 14.7694 3.88048 14.9995 4.50002 14.9995C5.11956 14.9995 5.71703 14.7694 6.1766 14.3539C6.63616 13.9385 6.92509 13.3671 6.98736 12.7507C7.04963 12.1343 6.88081 11.5168 6.51362 11.0178C6.14643 10.5188 5.60704 10.1739 5.00002 10.05V7.46598C6.15462 8.38805 7.57188 8.92022 9.04802 8.98598C9.1401 9.4506 9.36227 9.8795 9.68867 10.2227C10.0151 10.566 10.4323 10.8094 10.8917 10.9248C11.3511 11.0401 11.8338 11.0225 12.2836 10.8741C12.7334 10.7257 13.1318 10.4526 13.4324 10.0865C13.733 9.72047 13.9234 9.27655 13.9815 8.80647C14.0395 8.33639 13.9629 7.85948 13.7604 7.43128C13.5579 7.00308 13.238 6.64122 12.8378 6.38782C12.4376 6.13442 11.9737 5.99992 11.5 5.99998ZM3.00002 3.49998C3.00002 3.20331 3.08799 2.9133 3.25282 2.66662C3.41764 2.41995 3.65191 2.22769 3.92599 2.11416C4.20008 2.00063 4.50168 1.97092 4.79265 2.0288C5.08363 2.08668 5.3509 2.22954 5.56068 2.43932C5.77046 2.6491 5.91332 2.91637 5.9712 3.20734C6.02908 3.49831 5.99937 3.79991 5.88584 4.074C5.77231 4.34809 5.58005 4.58236 5.33337 4.74718C5.0867 4.912 4.79669 4.99998 4.50002 4.99998C4.10219 4.99998 3.72066 4.84194 3.43936 4.56064C3.15805 4.27933 3.00002 3.8978 3.00002 3.49998ZM6.00002 12.5C6.00002 12.7966 5.91205 13.0867 5.74722 13.3333C5.5824 13.58 5.34813 13.7723 5.07404 13.8858C4.79996 13.9993 4.49836 14.029 4.20738 13.9712C3.91641 13.9133 3.64914 13.7704 3.43936 13.5606C3.22958 13.3509 3.08672 13.0836 3.02884 12.7926C2.97096 12.5016 3.00067 12.2 3.1142 11.926C3.22773 11.6519 3.41999 11.4176 3.66666 11.2528C3.91334 11.088 4.20335 11 4.50002 11C4.89784 11 5.27938 11.158 5.56068 11.4393C5.84198 11.7206 6.00002 12.1022 6.00002 12.5ZM11.5 9.99998C11.2033 9.99998 10.9133 9.91201 10.6667 9.74718C10.42 9.58236 10.2277 9.34809 10.1142 9.074C10.0007 8.79991 9.97096 8.49831 10.0288 8.20734C10.0867 7.91637 10.2296 7.6491 10.4394 7.43932C10.6491 7.22954 10.9164 7.08668 11.2074 7.0288C11.4984 6.97092 11.8 7.00063 12.074 7.11416C12.3481 7.22769 12.5824 7.41995 12.7472 7.66662C12.912 7.9133 13 8.20331 13 8.49998C13 8.8978 12.842 9.27933 12.5607 9.56064C12.2794 9.84194 11.8978 9.99998 11.5 9.99998Z",
+          "viewBox": "0 0 16 16",
+          "mode": "fill"
+        },
+        "entry": "dist-orca/sidebar/index.html",
+        "ui": "html",
+        "whenHidden": "close"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "graph",
+        "title": "Git Graph+",
+        "extensions": [
+          ".gitgraphplus"
+        ],
+        "entry": "dist-orca/frame/index.html",
+        "frame": "isolated",
+        "icon": "dist-orca/tab-icon.png"
+      }
+    ]
+  }
+}
