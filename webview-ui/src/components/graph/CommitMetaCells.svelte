@@ -88,11 +88,12 @@
     opacity: 0.8;
   }
 
-  /* Signature status icon, shown right after the author name (with the
-     col-author flex gap as the single space) when gitGraphPlus.showSignatureStatus
-     is on. Statuses load lazily per visible row via signatureStore (#73). */
+  /* Signature status icon, shown when gitGraphPlus.showSignatureStatus is on,
+     at the end of the column so the icons of all rows line up. Statuses load
+     lazily per visible row via signatureStore (#73). */
   .sig-icon {
     flex-shrink: 0;
+    margin-left: auto;
     font-size: 0.95em;
     vertical-align: middle;
   }
