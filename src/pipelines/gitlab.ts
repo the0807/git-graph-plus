@@ -1,5 +1,6 @@
 import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
-import { askCommits, quoted } from './graphql';
+import { askCommits, GRAPHQL_PATH, quoted } from './graphql';
+import { ForgeError } from './http';
 import { gitlabState, isActive } from './status';
 import type { IsTag, PipelineApi, PipelineJob, PipelineRun, Project, RunsQuery, Send } from './types';
 
@@ -124,6 +125,13 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
       }));
     },
     log: async jobId => send({ method: 'GET', path: `${root}/jobs/${assertId(jobId)}/trace` }),
+    async mayChange() {
+      // Whoever may push, also through a group. REST tells only some of those.
+      const query = `query { project(fullPath: ${quoted(project.path)}) { userPermissions { pushCode } } }`;
+      const { data } = JSON.parse(await send({ method: 'POST', path: GRAPHQL_PATH, body: { query } })) as { data?: { project: { userPermissions: { pushCode: boolean } } | null } | null };
+      if (!data?.project) throw new ForgeError('failed', 'The query failed');
+      return data.project.userPermissions.pushCode;
+    },
     async rerun(run, scope) {
       if (scope === 'failed') {
         await send({ method: 'POST', path: `${root}/pipelines/${assertId(run.id)}/retry` });

@@ -78,7 +78,8 @@ const timed = (step: Step) => ({
   finishedAt: step.completed_at ?? null,
 });
 
-const actionsPath = (project: Project) => `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}/actions`;
+const repoPath = (project: Project) => `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}`;
+const actionsPath = (project: Project) => `${repoPath(project)}/actions`;
 
 /** Where a page of runs is, of all commits or of one. */
 export function githubRunsPath(project: Project, { page = 1, hash }: RunsQuery = {}): string {
@@ -147,6 +148,10 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       }));
     },
     log: async jobId => send({ method: 'GET', path: `${actions}/jobs/${assertId(jobId)}/logs` }),
+    async mayChange() {
+      const { permissions, archived } = JSON.parse(await send({ method: 'GET', path: repoPath(project) })) as { permissions?: { push?: boolean }; archived?: boolean };
+      return permissions?.push === true && !archived;
+    },
     rerun: async (run, scope) => post(`/runs/${assertId(run.id)}/${scope === 'failed' ? 'rerun-failed-jobs' : 'rerun'}`),
     cancel: async runId => post(`/runs/${assertId(runId)}/cancel`),
   };

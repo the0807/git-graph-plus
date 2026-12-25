@@ -68,6 +68,13 @@ describe('gitlabApi', () => {
     }
   });
 
+  it('knows whether the user may run pipelines again', async () => {
+    const may = (project: unknown) => api(() => ({ data: { project } })).api.mayChange();
+    expect([await may({ userPermissions: { pushCode: true } }), await may({ userPermissions: { pushCode: false } })]).toEqual([true, false]);
+    // A query that failed answers 200 too.
+    await expect(may(null)).rejects.toThrow();
+  });
+
   it('retries the failed jobs, or starts a new pipeline on the ref', async () => {
     const { send, api: gl } = api(() => ({}));
     const [branch, , request] = (await api(() => [PIPE, PIPE, { ...PIPE, ref: 'refs/merge-requests/12/merge' }]).api.listRuns({})).runs;

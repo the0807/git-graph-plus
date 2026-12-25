@@ -241,10 +241,12 @@ describe('PipelineDetail', () => {
     expect(button(container, 'Cancel')!.disabled).toBe(false);
   });
 
-  it('offers neither without a login', async () => {
-    const login = { canSignIn: true, canRunInTerminal: false, cli: { name: 'gh', installed: false, install: null, login: 'x' } } as const;
-    const { container } = await show(run(1, { state: 'failed' }), [job('1', { state: 'failed' })], { login });
-    expect(button(container, 'Rerun')).toBeUndefined();
+  it('offers neither to who may not', async () => {
+    for (const state of ['failed', 'running'] as const) {
+      const { container, unmount } = await show(run(1, { state }), [job('1', { state })], { mayChange: false });
+      expect([button(container, 'Rerun'), button(container, 'Cancel')], state).toEqual([undefined, undefined]);
+      unmount();
+    }
   });
 
   it('shows the commit in the graph', async () => {

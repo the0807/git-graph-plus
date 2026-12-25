@@ -111,6 +111,8 @@ export class PanelPipelines {
   private readonly loads = new SequenceGuard();
   private readonly connections: PipelineConnections;
   private readonly details = new PipelineDetails();
+  /** Whether a login may run pipelines again; false while it is asked. */
+  private readonly mayChange = new WeakMap<Connection, boolean>();
   /** Per host: when it takes requests again. */
   private readonly blocked = new Map<string, number>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -378,7 +380,24 @@ export class PanelPipelines {
     }
     this.postState(state, names);
     if (this.inView && !state.missing) this.host.post({ type: 'pipelinesPolled' });
+    if (this.inView) runInBackground(this.askMayChange(state, names), 'pipeline permissions');
     this.schedule(state);
+  }
+
+  /** Ask once per login whether it may run pipelines again and cancel them. */
+  private async askMayChange(state: RepoState, names: string[]): Promise<void> {
+    const { project, connection } = state.shown ?? {};
+    if (!project || !connection || connection.missing || state.problem || this.mayChange.has(connection)) return;
+    this.mayChange.set(connection, false);
+    try {
+      this.mayChange.set(connection, await apiFor(project, connection, tagTest(() => state.refs)).mayChange());
+    } catch (err) {
+      // The next look asks again.
+      this.mayChange.delete(connection);
+      logWarning('reading the permissions for pipelines failed', err);
+      return;
+    }
+    if (state === this.state && state.shown?.connection === connection && this.mayChange.get(connection)) this.postState(state, names);
   }
 
   private problemOf(err: unknown, project: Project): PipelineProblem {
@@ -486,6 +505,7 @@ export class PanelPipelines {
     }
     this.post(state, {
       remotes, remote, state: 'ready', forge, host, webUrl, login: connection?.missing ? loginOffer(connection.missing, host) : null,
+      mayChange: connection !== null && (this.mayChange.get(connection) ?? false),
       runs: state.list.runs, hasMore: state.list.hasMore, ...(state.problem && { problem: state.problem }),
     });
   }

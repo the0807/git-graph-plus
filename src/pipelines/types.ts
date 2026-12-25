@@ -94,6 +94,8 @@ export interface PipelineApi {
   runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;
   jobs(runId: string): Promise<PipelineJob[]>;
   log(jobId: string): Promise<string>;
+  /** Whether the user may run pipelines again and cancel them. */
+  mayChange(): Promise<boolean>;
   rerun(run: PipelineRun, scope: RerunScope): Promise<void>;
   cancel(runId: string): Promise<void>;
 }
@@ -150,8 +152,10 @@ export type PipelinesData = { remotes: string[]; remote: string | null } & (
   | {
     state: 'ready'; forge: PipelineForge; host: string; webUrl: string; runs: PipelineRun[]; hasMore: boolean; problem?: PipelineProblem;
     /** Null once signed in. Without a login a public repository shows its
-     *  runs and jobs, but no logs, and can't run them again. */
+     *  runs and jobs, but no logs. */
     login: LoginOffer | null;
+    /** Whether the user may run them again and cancel them; false until known. */
+    mayChange: boolean;
   }
   | { state: 'disconnected'; forge: PipelineForge; host: string; webUrl: string; login: LoginOffer }
   | { state: 'unsupported'; host: string }

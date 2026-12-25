@@ -117,6 +117,17 @@ describe('githubApi', () => {
     ]);
   });
 
+  it('knows whether the user may run pipelines again', async () => {
+    const may = async (repo: unknown) => {
+      const { send, api: gh } = api(() => repo as object);
+      const answer = await gh.mayChange();
+      expect(send.mock.calls.map(([r]) => r.path)).toEqual(['/repos/o/r']);
+      return answer;
+    };
+    expect([await may({ permissions: { push: true } }), await may({ permissions: { push: false } }), await may({ permissions: { push: true }, archived: true }), await may({})])
+      .toEqual([true, false, false, false]);
+  });
+
   it('refuses an id that is not a number before it asks', async () => {
     const { send, api: gh } = api(() => ({}));
     for (const id of ['', '../1', '1?x', '-1']) {

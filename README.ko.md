@@ -176,7 +176,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Git Bisect** | 시각적 bisect UI - 시작, good/bad 표시, skip, reset                                                                                     |
 | **Git LFS**    | LFS 추적 파일에 배지 표시, 잠금/잠금 해제/강제 잠금 해제                                                                                |
 | **서브모듈**   | 서브모듈을 탐색하고 리포지토리 드롭다운에서 서브모듈 그래프로 전환                                                                      |
-| **Pipelines**  | GitHub Actions와 GitLab CI 지원. 그래프에 커밋별 상태를 표시하고, 전용 화면에서 실행별 job, step, 로그를 확인. push하거나 새 태그를 올리면 자동으로 갱신. 오래된 커밋의 상태는 스크롤해서 보일 때 조회(GitHub은 로그인 필요). 로그의 오류 줄로 이동, 실패한 job만 또는 전체 재실행, 취소 가능. VS Code의 GitHub 계정, `gh`나 `glab`, Git에 저장된 로그인을 사용하며 공개 GitHub 리포지토리는 로그인 없이도 표시 |
+| **Pipelines**  | GitHub Actions와 GitLab CI 지원. 그래프에 커밋별 상태를 표시하고, 전용 화면에서 실행별 job, step, 로그를 확인. push하거나 새 태그를 올리면 자동으로 갱신. 오래된 커밋의 상태는 스크롤해서 보일 때 조회(GitHub은 로그인 필요). 로그의 오류 줄로 이동, 실패한 job만 또는 전체 재실행, 취소 가능(쓰기 권한이 있는 리포지토리). VS Code의 GitHub 계정, `gh`나 `glab`, Git에 저장된 로그인을 사용하며 공개 GitHub 리포지토리는 로그인 없이도 표시 |
 | **통계**       | 작성자별 커밋 통계 (아바타 포함), 요일×시간 활동 히트맵, 기간 선택(전체, 최근 1년, 1개월)                                                                                 |
 | **Reflog**     | 시맨틱 컬러가 적용된 상세 액션(amend, squash 등)과 검색/액션 필터, 브랜치별 보기를 갖춘 git 참조 로그 탐색, 항목을 더블클릭해 커밋을 그래프에서 보기 - 과거 상태 복구 및 Dangling 커밋 감지 지원 |
 

@@ -126,7 +126,7 @@
         <button class="commit" use:tooltip={t('reflog.showInGraph')} onclick={() => showInGraph(run.hash)}>{shortHash(run.hash)}</button>
       </div>
     </div>
-    {#if data.login === null && data.remote !== null}
+    {#if data.mayChange && data.remote !== null}
       {@const { forge, remote } = data}
       {#if isActive(run.state)}
         <button class="labelled" disabled={pipelineStore.changing !== null} onclick={() => modalStore.openCancelPipeline(remote, run)}>

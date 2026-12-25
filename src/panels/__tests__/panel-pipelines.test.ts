@@ -41,6 +41,7 @@ let urls: Record<string, string>;
 /** What the forge has; a request's answer, or what it fails with. */
 let runs: ReturnType<typeof raw>[];
 let failure: ForgeError | null;
+let mayPush: boolean;
 let sent: ApiRequest[];
 let posted: ExtensionMessage[];
 let visible: boolean;
@@ -68,6 +69,7 @@ beforeEach(() => {
   urls = { origin: 'https://github.com/o/r.git' };
   runs = [raw(1)];
   failure = null;
+  mayPush = true;
   sent = [];
   posted = [];
   visible = true;
@@ -87,6 +89,7 @@ beforeEach(() => {
         return JSON.stringify({ workflow_runs: found.slice(from, from + 50) });
       }
       if (path.includes('/jobs?')) return JSON.stringify({ jobs: [{ id: 7, name: 'test', status: 'completed', conclusion: 'failure', html_url: '' }] });
+      if (path === '/repos/o/r') return JSON.stringify({ permissions: { push: mayPush } });
       return path.endsWith('/logs') ? 'Error: boom' : '';
     },
   };
@@ -102,6 +105,45 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('PanelPipelines: who may run pipelines again', () => {
+  const asked = () => sent.filter(r => r.path === '/repos/o/r');
+
+  it('asks once, when the tab is opened', async () => {
+    await show();
+    expect([asked(), ready().mayChange]).toEqual([[], false]);
+    pipelines.setInView(true);
+    await settle();
+    expect(ready().mayChange).toBe(true);
+    await pipelines.load({});
+    await settle();
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('says no without the permission or a login, and asks again after a failure', async () => {
+    mayPush = false;
+    pipelines.setInView(true);
+    await show();
+    expect([asked().length, ready().mayChange]).toEqual([1, false]);
+
+    const { send } = connection as Connection;
+    connection = { missing: { cli: 'gh', installed: false, canSignIn: true }, send };
+    await pipelines.reconnect();
+    await settle();
+    expect([asked().length, ready().mayChange]).toEqual([1, false]);
+
+    mayPush = true;
+    let broken = true;
+    connection = { missing: null, send: async r => { if (broken && r.path === '/repos/o/r') throw new ForgeError('offline', 'x'); return send(r); } };
+    await pipelines.reconnect();
+    await settle();
+    expect(ready()).toMatchObject({ mayChange: false, runs: [{ id: '1' }] });
+    broken = false;
+    await pipelines.load({});
+    await settle();
+    expect(ready().mayChange).toBe(true);
+  });
+});
+
 describe('PanelPipelines: the first look', () => {
   it('goes on when the tab is opened meanwhile, instead of starting over', async () => {
     let connected = () => {};
@@ -114,7 +156,7 @@ describe('PanelPipelines: the first look', () => {
     expect(connectTo).toHaveBeenCalledTimes(1);
     expect(lists()).toHaveLength(1);
     expect(ready().runs).toHaveLength(1);
-    expect(posted.at(-1)).toEqual({ type: 'pipelinesPolled' });
+    expect(posted).toContainEqual({ type: 'pipelinesPolled' });
   });
 
   it('shows the latest runs before it has asked for the current commit\'s', async () => {
