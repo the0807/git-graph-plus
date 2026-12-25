@@ -49,9 +49,23 @@ describe('gitlabApi', () => {
       { id: 1, name: 'lint', stage: 'test', status: 'failed', allow_failure: true, started_at: 'a', finished_at: 'b', web_url: 'u' },
     ]);
     expect(await gl.jobs('7')).toEqual([
-      { id: '1', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
-      { id: '3', name: 'deploy', stage: 'deploy', state: 'pending', onHold: true, allowFailure: false, startedAt: null, finishedAt: null, url: 'u', steps: [] },
+      { id: '1', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, queuedAt: null, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
+      { id: '3', name: 'deploy', stage: 'deploy', state: 'pending', onHold: true, allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: 'u', steps: [] },
     ]);
+  });
+
+  it('says since when a job waits, which GitLab gives as a duration', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-01-01T00:10:00Z') });
+    try {
+      const { api: gl } = api(() => [
+        { id: 1, name: 'a', stage: 's', status: 'success', started_at: '2026-01-01T00:05:00.000Z', queued_duration: 6.5, web_url: 'u' },
+        { id: 2, name: 'b', stage: 's', status: 'pending', started_at: null, queued_duration: 60, web_url: 'u' },
+        { id: 3, name: 'c', stage: 's', status: 'created', started_at: null, queued_duration: null, web_url: 'u' },
+      ]);
+      expect((await gl.jobs('7')).map(j => j.queuedAt)).toEqual(['2026-01-01T00:04:53.500Z', '2026-01-01T00:09:00.000Z', null]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('retries the failed jobs, or starts a new pipeline on the ref', async () => {

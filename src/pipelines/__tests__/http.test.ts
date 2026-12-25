@@ -68,7 +68,7 @@ describe('requestText', () => {
   it('says what went wrong, without the login', async () => {
     const reset = Math.floor(Date.now() / 1000) + 600;
     const cases: [number, Record<string, string>, string][] = [
-      [401, {}, 'unauthorized'], [403, {}, 'forbidden'], [404, {}, 'not-found'], [409, {}, 'conflict'], [500, {}, 'failed'],
+      [401, {}, 'unauthorized'], [403, {}, 'forbidden'], [404, {}, 'not-found'], [410, {}, 'expired'], [409, {}, 'conflict'], [500, {}, 'failed'],
       [429, {}, 'rate-limited'], [403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }, 'rate-limited'], [403, { 'retry-after': '60' }, 'rate-limited'],
     ];
     for (const [status, headers, kind] of cases) {

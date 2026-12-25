@@ -139,6 +139,44 @@ describe('PipelinesView', () => {
     expect(of('setUiPref')).toEqual([{ pipelineListFolded: true }, { pipelineListFolded: false }]);
   });
 
+  it('leaves a column with the button where the list was', async () => {
+    uiPrefs.setPipelineListFolded(true);
+    const { container } = await show(ready([run(1)]));
+    const button = container.querySelector('.list-rail button')!;
+    expect(button.getAttribute('aria-label')).toBe('Show the list');
+    expect(container.querySelector('.pipeline-detail .list-btn')).toBeNull();
+    await fireEvent.click(button);
+    expect(container.querySelector('.list-rail')).toBeNull();
+  });
+
+  it('has the state of each run in that column, to go from one to another', async () => {
+    uiPrefs.setPipelineListFolded(true);
+    const { container } = await show(ready([run(3, { state: 'failed', ref: 'dev', title: 'break it' }), run(2), run(1)]));
+    const rail = () => [...container.querySelectorAll<HTMLElement>('.list-rail [role="option"]')];
+    const picked = () => rail().filter(r => r.getAttribute('aria-selected') === 'true').map(r => r.dataset.run);
+    expect(rail().map(r => r.querySelector('.codicon')!.classList.contains('failed'))).toEqual([true, false, false]);
+    expect(rail().map(r => [...r.querySelectorAll('.run-age')].map(l => l.textContent))).toEqual([3, 2, 1].map(n => [dateFormatStore.relative(run(n).startedAt, 'narrow')]));
+    expect(rail()[0].getAttribute('aria-label')).toMatch(/^CI #3 · dev\nbreak it\nFailed · /);
+    expect(picked()).toEqual(['3']);
+    await fireEvent.click(rail()[1]);
+    expect(picked()).toEqual(['2']);
+    expect(container.querySelector('.pipeline-detail')!.textContent).toContain('#2');
+    await fireEvent.keyDown(rail()[1], { key: 'ArrowDown' });
+    expect([picked(), document.activeElement]).toEqual([['1'], rail()[2]]);
+    // The filter still counts, and folding took nothing back.
+    await fireEvent.input(container.querySelector('.search-input')!, { target: { value: '#1' } });
+    expect(rail().map(r => r.dataset.run)).toEqual(['1']);
+    expect(container.querySelector('.list-rail')).not.toBeNull();
+  });
+
+  it('loads older runs from that column too', async () => {
+    uiPrefs.setPipelineListFolded(true);
+    uiStore.autoLoadHistory = true;
+    const { container } = await show(ready([run(1)], { hasMore: true }));
+    await fireEvent.scroll(container.querySelector('.list-rail .list-pane')!);
+    expect(of('getPipelines')).toEqual([{ more: true }]);
+  });
+
   it('keeps the focus on the button that folds, and brings back, the list', async () => {
     const view = await show(ready([run(2), run(1)]));
     for (const [pressed, next] of [['Hide the list', 'Show the list'], ['Show the list', 'Hide the list']]) {

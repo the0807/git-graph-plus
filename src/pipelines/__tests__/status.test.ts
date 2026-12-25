@@ -49,7 +49,7 @@ describe('commitState', () => {
 describe('failedJobs', () => {
   it('leaves out a job that may fail', () => {
     const job = (id: string, state: PipelineState, allowFailure = false): PipelineJob =>
-      ({ id, name: id, stage: null, state, allowFailure, startedAt: null, finishedAt: null, url: '', steps: [] });
+      ({ id, name: id, stage: null, state, allowFailure, queuedAt: null, startedAt: null, finishedAt: null, url: '', steps: [] });
     expect(failedJobs([job('1', 'failed', true), job('2', 'passed'), job('3', 'failed')]).map(j => j.id)).toEqual(['3']);
   });
 });

@@ -14,7 +14,17 @@ describe('cleanJobLog', () => {
       'section_end:1700000001:build\r\x1b[0K',
       'last\r\n',
     ].join('\n');
-    expect(cleanJobLog(raw)).toEqual({ lines: ['Run npm test', 'ok done', 'Building', 'GitLab line', '100%', '', 'last'], truncated: false, errors: [] });
+    expect(cleanJobLog(raw)).toEqual({ lines: ['Run npm test', 'ok done', 'Building', 'GitLab line', '100%', '', 'last'], truncated: false, errors: [], marks: [{ line: 0, at: '2026-01-01T00:00:00Z', kind: 'run' }] });
+  });
+
+  it('marks where GitHub starts a step, by the lines that are left', () => {
+    const raw = [
+      '00:00:01.5000000Z Complete job name: test', '00:00:01.9000000Z ##[group]Run npm test', '00:00:02.0000000Z ##[group]Runner info', '00:00:02.0000000Z ##[endgroup]',
+      '00:00:03.1000000Z echo "##[group]Run x"', '00:00:04.0000000Z Post job cleanup.', '00:00:05.0000000Z Cleaning up orphan processes',
+    ].map(line => `2026-01-01T${line}`).join('\n');
+    expect(cleanJobLog(raw).marks).toEqual([
+      { line: 1, at: '2026-01-01T00:00:01Z', kind: 'run' }, { line: 4, at: '2026-01-01T00:00:04Z', kind: 'post' }, { line: 5, at: '2026-01-01T00:00:05Z', kind: 'end' },
+    ]);
   });
 
   it('finds the lines that say an error', () => {

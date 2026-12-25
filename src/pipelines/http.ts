@@ -37,7 +37,7 @@ function isPrivate(url: URL): boolean {
 }
 
 const STATUS_KINDS: Readonly<Record<number, ForgeErrorKind>> = {
-  401: 'unauthorized', 403: 'forbidden', 404: 'not-found', 409: 'conflict', 429: 'rate-limited',
+  401: 'unauthorized', 403: 'forbidden', 404: 'not-found', 410: 'expired', 409: 'conflict', 429: 'rate-limited',
 };
 
 /** The error of a response's status. Also for headers another program printed. */

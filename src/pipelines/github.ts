@@ -37,6 +37,8 @@ interface Step {
 interface Job extends Step {
   id: number;
   html_url: string | null;
+  /** When it could start: for one that needs others, after those. */
+  created_at?: string;
   steps?: Step[];
 }
 
@@ -141,7 +143,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       const id = assertId(runId);
       const jobs = await readAllPages(async query => (await get<{ jobs: Job[] }>(`/runs/${id}/jobs?${query}`)).jobs);
       return jobs.map((job): PipelineJob => ({
-        ...timed(job), ...onHold(job.status, job.conclusion), id: String(job.id), stage: null, allowFailure: false, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
+        ...timed(job), ...onHold(job.status, job.conclusion), id: String(job.id), stage: null, allowFailure: false, queuedAt: job.created_at ?? null, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
       }));
     },
     log: async jobId => send({ method: 'GET', path: `${actions}/jobs/${assertId(jobId)}/logs` }),

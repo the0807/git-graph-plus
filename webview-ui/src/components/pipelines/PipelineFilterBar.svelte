@@ -14,7 +14,7 @@
   import ListButton from './ListButton.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
 
-  // The search field and filters above the list, on two lines where it is narrow.
+  // The search field above the list, and the filters on a line of their own.
 
   interface Props {
     filter: PipelineFilter;
@@ -147,7 +147,7 @@
   .search-bar { flex-wrap: wrap; }
 
   .search-line {
-    flex: 1 1 260px;
+    flex: 0 0 100%;
     min-width: 0;
     display: flex;
     align-items: center;

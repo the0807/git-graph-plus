@@ -23,6 +23,8 @@ interface Job {
   allow_failure?: boolean;
   started_at?: string | null;
   finished_at?: string | null;
+  /** In seconds; until now for one that still waits, null before its turn. */
+  queued_duration?: number | null;
   web_url: string;
 }
 
@@ -38,6 +40,9 @@ interface PipelineNode {
 
 /** A manual job, which may never be run, or a pipeline with only those left. */
 const onHold = (status: string) => status === 'manual' && { onHold: true };
+
+const queuedAt = ({ started_at: startedAt, queued_duration: seconds }: Job) =>
+  (seconds == null ? null : new Date((startedAt ? Date.parse(startedAt) : Date.now()) - seconds * 1000).toISOString());
 
 /** gitlab.com refuses a query over a complexity of 200; this one takes 11 a commit. */
 const COMMITS_PER_QUERY = 15;
@@ -111,6 +116,7 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
         state: gitlabState(job.status),
         ...onHold(job.status),
         allowFailure: job.allow_failure ?? false,
+        queuedAt: queuedAt(job),
         startedAt: job.started_at ?? null,
         finishedAt: job.finished_at ?? null,
         url: job.web_url,

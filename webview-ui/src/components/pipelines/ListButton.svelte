@@ -8,8 +8,8 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
 
-  // The button at the top left, wherever that is: above the list, or in the
-  // run's header while the list is away.
+  // The button at the top left: above the list, in the column it leaves when
+  // folded, or in the header of a run that takes its place.
 
   let { action, onclick }: { action: ListAction; onclick: () => void } = $props();
 

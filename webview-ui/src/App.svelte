@@ -269,7 +269,7 @@
     padding: 3px 8px;
     font-size: calc(var(--vscode-font-size, 13px) - 2px);
     line-height: 1.5;
-    white-space: nowrap;
+    white-space: pre;
     pointer-events: none;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   }

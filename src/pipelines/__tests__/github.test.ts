@@ -96,12 +96,12 @@ describe('githubApi', () => {
   });
 
   it('reads every page of jobs, with their steps', async () => {
-    const job = (id: number) => ({ id, name: `j${id}`, status: 'completed', conclusion: 'success', started_at: 'a', completed_at: 'b', html_url: 'u', steps: [{ name: 's', status: 'queued', conclusion: null }] });
+    const job = (id: number) => ({ id, name: `j${id}`, status: 'completed', conclusion: 'success', created_at: 'q', started_at: 'a', completed_at: 'b', html_url: 'u', steps: [{ name: 's', status: 'queued', conclusion: null }] });
     const { send, api: gh } = api(r => ({ jobs: r.path.endsWith('page=1') ? Array.from({ length: 100 }, (_, i) => job(i + 1)) : [job(101)] }));
     const jobs = await gh.jobs('7');
     expect(jobs).toHaveLength(101);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(jobs[0]).toEqual({ id: '1', name: 'j1', stage: null, state: 'passed', allowFailure: false, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [{ name: 's', state: 'pending', startedAt: null, finishedAt: null }] });
+    expect(jobs[0]).toEqual({ id: '1', name: 'j1', stage: null, state: 'passed', allowFailure: false, queuedAt: 'q', startedAt: 'a', finishedAt: 'b', url: 'u', steps: [{ name: 's', state: 'pending', startedAt: null, finishedAt: null }] });
   });
 
   it('reads a log, reruns and cancels', async () => {

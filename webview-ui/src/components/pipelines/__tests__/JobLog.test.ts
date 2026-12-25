@@ -1,18 +1,19 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import type { JobLogText } from '../../../../../src/pipelines/types';
+import type { JobLogText, PipelineStep } from '../../../../../src/pipelines/types';
 import JobLog from '../JobLog.svelte';
 
-const text = (count: number, errors: number[] = []): JobLogText => ({ lines: Array.from({ length: count }, (_, i) => `line ${i}`), truncated: false, errors });
+const text = (count: number, errors: number[] = []): JobLogText => ({ lines: Array.from({ length: count }, (_, i) => `line ${i}`), truncated: false, errors, marks: [] });
 
 /** Renders it 380px high: 20 lines of 19px. */
-async function show(log: JobLogText, state: 'passed' | 'failed' | 'running' = 'passed') {
+async function show(log: JobLogText, state: 'passed' | 'failed' | 'running' = 'passed', starts: number[] = []) {
+  const steps = starts.map((_, i): PipelineStep => ({ name: `step ${i}`, state: 'passed', startedAt: null, finishedAt: null }));
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
     return Number.parseFloat(this.querySelector<HTMLElement>('.log-lines')?.style.height ?? '0');
   });
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(380);
-  const view = render(JobLog, { log, name: 'test', state });
+  const view = render(JobLog, { log, name: 'test', state, steps, starts, pickedStep: null, now: 0 });
   await tick();
   const box = view.container.querySelector<HTMLElement>('.log')!;
   return {
@@ -36,6 +37,14 @@ describe('JobLog', () => {
     expect(current()).toBe('line 700');
   });
 
+  it('shows the end, unless an error is why the job failed', async () => {
+    for (const [log, state] of [[text(1000), 'passed'], [text(1000, [500]), 'passed'], [text(1000, [500]), 'running'], [text(1000), 'failed']] as const) {
+      const { box, unmount } = await show(log, state);
+      expect(box.scrollTop).toBe(BOTTOM(1000));
+      unmount();
+    }
+  });
+
   it('draws at most 200 lines of a long log', async () => {
     const { container } = await show(text(100_000));
     const count = container.querySelectorAll('.log-line').length;
@@ -54,6 +63,30 @@ describe('JobLog', () => {
     await rerender({ log: text(200) });
     await tick();
     expect(box.scrollTop).toBe(190);
+  });
+
+  it('folds the steps, and opens the one an error is in', async () => {
+    const { box, button, container, current } = await show(text(300, [250]), 'passed', [0, 100, 200]);
+    const heads = () => [...container.querySelectorAll<HTMLElement>('.step-head')];
+    const height = () => container.querySelector<HTMLElement>('.log-lines')!.style.height;
+    expect(height()).toBe(`${303 * 19}px`);
+    await fireEvent.click(button('Collapse all steps'));
+    expect(height()).toBe(`${3 * 19}px`);
+    expect(heads().map(h => [h.textContent!.trim(), h.getAttribute('aria-expanded')])).toEqual([['step 0', 'false'], ['step 1', 'false'], ['step 2', 'false']]);
+    await fireEvent.click(heads()[0]);
+    expect(height()).toBe(`${103 * 19}px`);
+    await fireEvent.click(button('Next error'));
+    expect(current()).toBe('line 250');
+    expect(height()).toBe(`${203 * 19}px`);
+    expect(box.scrollTop).toBeGreaterThan(130 * 19);
+    await fireEvent.click(button('Collapse all steps'));
+    await fireEvent.click(button('Expand all steps'));
+    expect(height()).toBe(`${303 * 19}px`);
+  });
+
+  it('has nothing to fold without steps', async () => {
+    const { button, container } = await show(text(10));
+    expect([button('Collapse all steps'), container.querySelector('.step-head')]).toEqual([null, null]);
   });
 
   it('copies the log and says when it is only the end of one', async () => {

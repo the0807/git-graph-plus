@@ -91,7 +91,7 @@ export async function connect(project: Project, deps: ConnectDeps): Promise<Conn
     try {
       return { missing, send: startingWith(list, await send({ method: 'GET', path: list }), send) };
     } catch (err) {
-      if (!(err instanceof ForgeError) || !['unauthorized', 'forbidden', 'not-found'].includes(err.kind)) throw err;
+      if (!(err instanceof ForgeError) || !['unauthorized', 'forbidden', 'not-found', 'expired'].includes(err.kind)) throw err;
       // A login that works but doesn't see the project: another may.
       if (!missing && err.kind !== 'unauthorized') refused ??= err;
       return null;

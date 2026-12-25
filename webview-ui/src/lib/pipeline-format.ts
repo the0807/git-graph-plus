@@ -1,4 +1,4 @@
-import type { PipelineRun } from '../../../src/pipelines/types';
+import type { PipelineJob, PipelineRun } from '../../../src/pipelines/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -20,4 +20,13 @@ export function elapsed({ startedAt, finishedAt }: { startedAt: string | null; f
 /** The same for a run. Empty while it waits, and when its end isn't known. */
 export function runTime(run: Pick<PipelineRun, 'state' | 'startedAt' | 'finishedAt'>, now: number): string {
   return run.state === 'running' || (run.state !== 'pending' && run.finishedAt) ? elapsed(run, now) : '';
+}
+
+/** How long a job waited for a runner, or has by `now`. Empty where that isn't
+ *  known, and for one that waits for somebody. */
+export function waited({ state, onHold, queuedAt, startedAt }: PipelineJob, now: number): string {
+  // GitHub gives a start to a waiting job too.
+  const waiting = state === 'pending';
+  if (onHold || (!waiting && !startedAt)) return '';
+  return elapsed({ startedAt: queuedAt, finishedAt: waiting ? null : startedAt }, now);
 }

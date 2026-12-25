@@ -1,4 +1,4 @@
-import type { JobLogText } from './types';
+import type { JobLogText, LogMark } from './types';
 
 export const MAX_LOG_BYTES = 2 * 1024 * 1024;
 /** A longer line (a minified file) is cut, as drawing it would hang the view. */
@@ -10,6 +10,7 @@ const ESCAPES = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\
 const TIMESTAMP = /^\uFEFF?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z (?:\d\d[OE][+ ])?/;
 const GITLAB_SECTION = /section_(?:start|end):\d+:[^\r\n]*?(?=\r|$)/g;
 const GITHUB_MARK = /^##\[(group|endgroup|error|warning|notice|command|debug|section)\]/;
+const STEP_START = /^\uFEFF?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z (?:(##\[group\]Run )|(Post job cleanup\.)|Cleaning up orphan processes)/;
 const ERROR = /^\s*(?:fatal|panic): |\bAssertionError\b|^\s*npm (?:ERR!|error)\s|(?:^|[\s:])error(?:\[\w+\]| \w*\d)?: /i;
 
 /** The text a terminal would show for a line: what a `\r` starts over is
@@ -31,6 +32,7 @@ export function cleanJobLog(raw: string): JobLogText {
   }
   const lines: string[] = [];
   const errors: number[] = [];
+  const marks: LogMark[] = [];
   const rawLines = text.replace(/\r?\n$/, '').split('\n');
   for (const rawLine of rawLines) {
     const plain = rawLine.replace(TIMESTAMP, '').replace(ESCAPES, '');
@@ -43,7 +45,9 @@ export function cleanJobLog(raw: string): JobLogText {
     // Before the search for errors, which a long line would hold up too.
     if (line.length > MAX_LINE_LENGTH) line = `${line.slice(0, MAX_LINE_LENGTH)}…`;
     if (mark?.[1] === 'error' || ERROR.test(line)) errors.push(lines.length);
+    const start = STEP_START.exec(rawLine);
+    if (start) marks.push({ line: lines.length, at: `${start[1]}Z`, kind: start[2] ? 'run' : start[3] ? 'post' : 'end' });
     lines.push(line);
   }
-  return { lines, truncated, errors };
+  return { lines, truncated, errors, marks };
 }

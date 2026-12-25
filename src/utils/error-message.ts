@@ -19,6 +19,7 @@ const FORGE_TEXT: Record<ForgeErrorKind, (detail: string) => string> = {
   unauthorized: detail => t('pipelineUnauthorized', detail),
   forbidden: detail => t('pipelineForbidden', detail),
   'not-found': detail => t('pipelineNotFound', detail),
+  expired: detail => t('pipelineNotFound', detail),
   conflict: () => t('pipelineConflict'),
   'rate-limited': () => t('pipelineRateLimited'),
   offline: () => t('pipelineOffline'),

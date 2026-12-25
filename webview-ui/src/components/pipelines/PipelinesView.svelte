@@ -14,6 +14,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
+  import ListButton from './ListButton.svelte';
   import PipelineConnect from './PipelineConnect.svelte';
   import PipelineDetail from './PipelineDetail.svelte';
   import PipelineFilterBar from './PipelineFilterBar.svelte';
@@ -73,9 +74,9 @@
 
   // Loading more then would put runs above the one just shown.
   let revealing = false;
-  let pane: HTMLDivElement | undefined = $state();
 
   function reveal(row: Element) {
+    const pane = row.closest('.list-pane');
     const before = pane?.scrollTop;
     row.scrollIntoView({ block: 'nearest' });
     // Otherwise no scroll event follows, and the user's next one counts.
@@ -109,7 +110,7 @@
     uiPrefs.setPipelineListFolded(listShown);
     // The button pressed is gone; the other one is in its place.
     await tick();
-    view?.querySelector<HTMLElement>(listShown ? '.list-side .list-btn' : '.pipeline-detail .list-btn')?.focus();
+    view?.querySelector<HTMLElement>(listShown ? '.list-side .list-btn' : '.list-rail .list-btn')?.focus();
   }
 
   function pickRemote(remote: string) {
@@ -179,10 +180,18 @@
       </div>
     {:else}
       <div class="split">
+        {#if selected && !narrow && !listShown}
+          <div class="list-rail">
+            <div class="rail-button"><ListButton action="show" onclick={() => void toggleList()} /></div>
+            <div class="list-pane" onscroll={autoLoad}>
+              <PipelineList compact runs={shownRuns} selectedId={pipelineStore.opening ? null : selected.id} onSelect={select} onReveal={reveal} />
+            </div>
+          </div>
+        {/if}
         <!-- Only hidden, to be scrolled as it was when it is back. -->
         <div class="list-side" hidden={!listShown} class:alone={narrow} style={narrow ? '' : `width: ${uiPrefs.pipelineListWidth}px;`}>
           {@render filterBar(data, narrow ? null : () => void toggleList())}
-          <div class="list-pane" bind:this={pane} onscroll={autoLoad}>
+          <div class="list-pane" onscroll={autoLoad}>
             {#if shownRuns.length === 0}
               <div class="no-matches">{t('pipelines.noMatches')}</div>
             {:else}
@@ -207,7 +216,7 @@
           {#if pipelineStore.opening}
             <div class="empty-state"><span class="spinner"></span> {t('common.loading')}</div>
           {:else}{#key `${data.webUrl} ${selected.id}`}
-            <PipelineDetail {data} run={selected} listAction={narrow ? 'back' : listShown ? null : 'show'} onList={() => void toggleList()} />
+            <PipelineDetail {data} run={selected} onBack={narrow ? () => void toggleList() : null} />
           {/key}{/if}
         {/if}
       </div>
@@ -259,6 +268,21 @@
     display: flex;
     flex-direction: column;
   }
+
+  /* What is left of the folded list. */
+  .list-rail {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    width: 60px;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border-color);
+  }
+
+  /* In line with the icons below. */
+  .rail-button { display: flex; justify-content: center; padding: 7px 0; }
+  /* A scrollbar would take a good part of it. */
+  .list-rail .list-pane { scrollbar-width: none; }
 
   .list-side.alone:not([hidden]) { flex: 1; max-width: none; }
 

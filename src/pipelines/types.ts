@@ -44,6 +44,8 @@ export interface PipelineJob {
   onHold?: boolean;
   /** Its failure doesn't fail the pipeline. */
   allowFailure: boolean;
+  /** Since when it could run but for a free runner; null where that isn't known. */
+  queuedAt: string | null;
   startedAt: string | null;
   finishedAt: string | null;
   url: string;
@@ -99,11 +101,21 @@ export interface PipelineApi {
 /** Whether a run's ref is a tag, which the forges' lists don't say. */
 export type IsTag = (ref: string, hash: string) => boolean;
 
-/** `offline`: no answer. `rate-limited`: ask again later. */
-export type ForgeErrorKind = 'unauthorized' | 'forbidden' | 'not-found' | 'conflict' | 'rate-limited' | 'offline' | 'failed';
+/** `offline`: no answer. `rate-limited`: ask again later. `expired`: it was
+ *  there, as a log GitHub no longer keeps. */
+export type ForgeErrorKind = 'unauthorized' | 'forbidden' | 'not-found' | 'expired' | 'conflict' | 'rate-limited' | 'offline' | 'failed';
 
 /** The forges' own programs. */
 export type CliName = 'gh' | 'glab';
+
+/** A line that GitHub starts a step with: one that runs something, the cleanup
+ *  after an action, or the end of the job. */
+export interface LogMark {
+  line: number;
+  /** To the second, as the steps' times are. */
+  at: string;
+  kind: 'run' | 'post' | 'end';
+}
 
 /** A job's log, ready to draw. */
 export interface JobLogText {
@@ -112,6 +124,8 @@ export interface JobLogText {
   truncated: boolean;
   /** The indexes of the lines that say an error. */
   errors: number[];
+  /** Empty for GitLab, which has no steps. */
+  marks: LogMark[];
 }
 
 /** Why the runs on screen may be old, and when they can be asked for again. */

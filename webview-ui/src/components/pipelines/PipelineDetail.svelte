@@ -5,6 +5,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { elapsed, runTime } from '../../lib/pipeline-format';
+  import { stepLines } from '../../lib/log-steps';
   import { rerunScopes } from '../../lib/pipeline-rerun';
   import { runTitle } from '../../lib/pipeline-title';
   import { showInGraph } from '../../lib/show-in-graph';
@@ -17,7 +18,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import JobLog from './JobLog.svelte';
   import PipelineConnect from './PipelineConnect.svelte';
-  import ListButton, { type ListAction } from './ListButton.svelte';
+  import ListButton from './ListButton.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
   import PipelineJobs from './PipelineJobs.svelte';
   import PipelineRef from './PipelineRef.svelte';
@@ -28,12 +29,11 @@
   interface Props {
     data: Extract<PipelinesData, { state: 'ready' }>;
     run: PipelineRun;
-    /** How to get to the list; null while it is beside the run. */
-    listAction: Exclude<ListAction, 'hide'> | null;
-    onList: () => void;
+    /** Go to the list this is in place of; null where that is beside it. */
+    onBack: (() => void) | null;
   }
 
-  let { data, run, listAction, onList }: Props = $props();
+  let { data, run, onBack }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   const detail = new RunDetail(data.remote ?? '', run.id);
@@ -75,6 +75,23 @@
     });
   });
 
+  const starts = $derived(job && detail.log ? stepLines(job.steps, detail.log.marks, detail.log.truncated) : []);
+  let jobLog: JobLog | undefined = $state();
+  let gone = $state<{ jobId: string; step: number } | null>(null);
+  const pickedStep = $derived(gone && gone.jobId === job?.id ? gone.step : null);
+
+  function onPick(jobId: string) {
+    gone = null;
+    detail.pick(jobId);
+  }
+
+  function onPickStep(jobId: string, step: number) {
+    gone = { jobId, step };
+    // The log of another job goes there once it is here.
+    if (jobId === job?.id) jobLog?.showStep(step);
+    else detail.pick(jobId);
+  }
+
   // The jobs say what can be run again.
   const failed = $derived(failedJobs(detail.jobs ?? []).length);
   const scopes = $derived(detail.jobs ? rerunScopes(data.forge, run, failed) : []);
@@ -82,20 +99,20 @@
   const openUrl = (url: string) => getVsCodeApi().postMessage({ type: 'openExternalUrl', payload: { url } });
 </script>
 
-{#snippet failure(text: string, retry: () => void)}
+{#snippet failure(text: string, retry: (() => void) | null)}
   <div class="wait" role="status">
     <i class="codicon codicon-warning"></i>
     <div>{text}</div>
-    <button class="labelled" onclick={retry}><i class="codicon codicon-refresh"></i> {t('pipelines.checkAgain')}</button>
+    {#if retry}<button class="labelled" onclick={retry}><i class="codicon codicon-refresh"></i> {t('pipelines.checkAgain')}</button>{/if}
   </div>
 {/snippet}
 
 <div class="pipeline-detail">
   <div class="detail-header">
-    {#if listAction}<div class="to-list"><ListButton action={listAction} onclick={onList} /></div>{/if}
-    <PipelineIcon state={run.state} />
+    {#if onBack}<div class="to-list"><ListButton action="back" onclick={onBack} /></div>{/if}
     <div class="heading">
       <div class="title">
+        <PipelineIcon state={run.state} />
         {#if run.name}<span class="run-name truncate">{run.name}</span>{/if}
         <span class:secondary={!!run.name}>#{run.number}</span>
         <PipelineRef {run} />
@@ -134,7 +151,7 @@
     {:else if job === null}
       <div class="wait">{t('pipelines.noJobs')}</div>
     {:else}
-      <PipelineJobs jobs={detail.jobs} shown={job.id} now={clock.now} onPick={(id) => detail.pick(id)} />
+      <PipelineJobs jobs={detail.jobs} shown={job.id} now={clock.now} {onPick} stepLines={starts} {pickedStep} {onPickStep} />
       {#if data.login}
         <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
       {:else if job.state === 'pending'}
@@ -148,10 +165,10 @@
         </div>
       {:else if detail.log}
         {#key job.id}
-          <JobLog log={detail.log} name={job.name} state={job.state} />
+          <JobLog bind:this={jobLog} log={detail.log} name={job.name} state={job.state} steps={job.steps} {starts} {pickedStep} now={clock.now} />
         {/key}
       {:else if detail.logFailed}
-        {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), () => detail.loadLog(job.id))}
+        {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), detail.logFailed === 'expired' ? null : () => detail.loadLog(job.id))}
       {:else}
         <div class="empty-state wait"><span class="spinner"></span> {t('common.loading')}</div>
       {/if}
@@ -179,13 +196,16 @@
   /* Where the button above the list was. */
   .to-list { align-self: flex-start; margin: -3px 0 0 2px; }
 
-  .heading { flex: 1; min-width: 0; }
+  .heading { flex: 1; min-width: 0; padding-left: 24px; }
 
   .title {
     display: flex;
     align-items: center;
     gap: 6px;
   }
+
+  /* Before the name, with the lines below in line with it. */
+  .title > :global(.pipeline-icon) { margin: 0 2px 0 -24px; }
 
   .run-name { font-weight: 600; }
   .secondary { color: var(--text-secondary); }
