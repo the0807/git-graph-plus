@@ -159,8 +159,9 @@
   /* ── Diff panel ── */
   .diff-wrapper {
     /* One diff row's height: the rows and the side-by-side spacer rows that
-       stand in for the other side's lines both use it. */
-    --diff-line-height: 20px;
+       stand in for the other side's lines both use it. It grows with a large
+       editor font. */
+    --diff-line-height: max(20px, calc(var(--vscode-editor-font-size, 12px) * 1.4));
     flex: 1;
     min-width: 0;
     display: flex;

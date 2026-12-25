@@ -42,8 +42,22 @@ describe('createSettings', () => {
       expect(description, key).not.toMatch(/`|\*\*|%\w+%|#gitGraphPlus|#files|VS Code|settings\.json/);
     }
     expect(byKey.get('repoLinkHosts')?.description).toContain('Auto Detect Repo Links');
-    // Orca shows no text for the single choices of a list.
-    expect(byKey.get('avatars')?.description).toMatch(/ online: .*Gravatar.* off: /);
+  });
+
+  it('names every choice of a list, within Orca\'s limit', () => {
+    const lists = settings.filter(setting => setting.enum);
+    expect(lists.length).toBeGreaterThan(10);
+    for (const { key, enum: values, enumLabels } of lists) {
+      expect(enumLabels, key).toHaveLength(values!.length);
+      for (const label of enumLabels!) expect(label.length, label).toBeLessThanOrEqual(120);
+    }
+    expect(byKey.get('avatars')?.enumLabels?.[0]).toContain('Gravatar');
+    expect(byKey.get('avatars')?.description).not.toContain('online:');
+  });
+
+  it('fails the build when a choice has no name', () => {
+    const properties = { 'gitGraphPlus.graphStyle': { type: 'string', default: 'rounded', enum: ['rounded', 'wavy'], description: '%d%' } };
+    expect(() => createSettings({ contributes: { configuration: [{ properties }] } }, { d: 'text' })).toThrow(/graphStyle.*wavy/);
   });
 
   it('fails the build when there are more settings than Orca takes', () => {

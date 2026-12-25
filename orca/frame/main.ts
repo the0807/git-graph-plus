@@ -1,6 +1,7 @@
 import { parseViewFile } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { Connection } from './connection';
+import { followEditorFont, type EditorFont, type EditorFontSource } from './editor-font';
 import { fileIconFiller, type FileIconPack } from './file-icons';
 import { showCover, showNotice } from './overlay';
 import { applyTheme, isVisible, stylePage, theme } from './page';
@@ -11,11 +12,12 @@ import type { PluginBridge } from './worker-session';
 // backed by the plugin's worker, and then loads it.
 
 /** The slice of Orca's frame API the tab uses. */
-interface OrcaFrame extends TaskHost {
+interface OrcaFrame extends TaskHost, EditorFontSource {
   readonly locale: string;
   readonly plugin: PluginBridge;
   readonly document: { get(): Promise<{ content: { text: string } }> };
   on(event: 'theme', handler: () => void): unknown;
+  on(event: 'editor.typography.changed', handler: (font: EditorFont) => void): unknown;
 }
 
 declare const orca: OrcaFrame;
@@ -38,6 +40,7 @@ function whenVisible(): Promise<void> {
 async function boot(): Promise<void> {
   const language = orca.locale;
   stylePage(language);
+  void followEditorFont(orca);
 
   const deliver = (data: unknown) => window.dispatchEvent(new MessageEvent('message', { data }));
   // A module rather than JSON: the tab may load its own scripts, not fetch.

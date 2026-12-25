@@ -274,7 +274,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **충돌** | 충돌 파일은 Orca 편집기에서 열리며, 3-way 병합 화면은 없습니다 |
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |
 | **터미널 명령** | classic rebase와 git-flow-next 설치는 명령을 실행하지 않고, 복사할 수 있게 보여 줍니다 |
-| **색과 아이콘** | 화면은 Orca 테마를 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
+| **색과 아이콘** | 화면은 Orca 테마를, diff는 Orca 편집기의 글꼴을 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
 | **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. Orca의 플러그인 설정 개수 제한 때문에 `loadMoreCommitCount`는 바꿀 수 없습니다. |
 
 ---

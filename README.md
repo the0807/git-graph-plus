@@ -274,7 +274,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
-| **Colors and icons** | The interface follows your Orca theme; syntax colors and file icons are built in |
+| **Colors and icons** | The interface follows your Orca theme, and diffs the font of Orca's editor; syntax colors and file icons are built in |
 | **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `loadMoreCommitCount` can't be changed, as Orca limits how many settings a plugin has. |
 
 ---
