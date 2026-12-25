@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.2.0 (2026-12-25)
+
+### New Features
+- **Pipelines** - The graph shows the GitHub Actions or GitLab CI status of each commit, and a new Pipelines view lists the runs with their jobs, steps and logs. Search and filter them, tell pull requests apart, and rerun or cancel a run where you have write access. It uses a login you already have: VS Code's GitHub account, `gh`, `glab` or the one Git has saved. Open a commit's pipeline from its icon or its context menu. `gitGraphPlus.showPipelineStatus` turns the status in the graph off.
+- **WSL in Orca** - The Orca plugin opens workspaces in WSL, with nothing to set up.
+- **Commit Links on More Hosts** - Issue and pull request references are linked on Bitbucket (also Data Center), Azure DevOps, Gitea, Forgejo and Gitee too. `gitGraphPlus.repoLinkRemote` picks the remote they open, such as `upstream` in a fork.
+- **Pick the Remote** - Publishing a new branch and setting up Git Flow let you choose the remote when there are several.
+- **External Diff for Comparisons** - Files in a comparison of commits open in your external diff tool too. (#138)
+
+### Improvements
+- **Remotes Not Called origin** - Actions preselect the remote your branch tracks or Git is configured with, and links, the default branch and Git Flow work without an `origin`.
+- **Sign-in Hints** - A failed login suggests `gh auth login` only for GitHub remotes, and `glab auth login` for GitLab ones.
+- **Long Branch Lists** - Long branch lists in dialogs are limited and have a search box.
+- **Signature Icons** - Signature icons line up at the end of the author column.
+- **Keyboard** - Arrow keys work in the toolbar menus, and every group of option cards can be reached with Tab.
+- **Translations** - Timeout, remote URL and Git Flow errors are translated.
+- **Orca** - Diffs use the font of Orca's editor, setting choices have readable names, and the sidebar panel has the extension's icon.
+
+### Performance
+- **Large Selections** - Selecting a range of 100,000 commits takes a few milliseconds instead of a noticeable pause.
+- **Dialogs** - The upstream and worktree dialogs open quickly with thousands of branches.
+
+### Bug Fixes
+- **Autostash Conflicts** - When restoring autostashed changes conflicts after a merge or continue, the conflict is shown instead of a success message.
+- **Interactive Rebase** - Cancelling while local changes are being checked no longer starts the rebase anyway.
+- **Bisect** - A double click on Good, Bad or Skip no longer marks the next commit too.
+- **Commit Messages** - Lines that start with `#` are kept when amending, rewording or squash merging.
+- **Switching Repositories** - A sidebar command stays on the repository it started on, and a dialog no longer opens on another one after a quick switch.
+- **Diffs** - Opening another file no longer shows the previous file's lines, changes far down a long file are highlighted, and a renamed file opens in the external diff tool against its old path.
+- **Refresh** - Refreshing the graph keeps the scroll position, and toggling Simplify meanwhile keeps the uncommitted changes row.
+- **Remote URL** - A URL you are editing is kept when Git refuses it.
+- **Orca** - Orca's CLI is found in more setups, a failed server connection is closed, and the sidebar no longer shows rows of another machine.
+
 ## 1.1.1 (2026-12-22)
 
 ### Improvements
