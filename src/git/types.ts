@@ -341,6 +341,8 @@ export interface SavedUiPrefs {
   fileSortKey: FileSortKey;
   /** In pixels. */
   pipelineListWidth: number;
+  /** Leave the runs of pull and merge requests out of the list of pipelines. */
+  hidePipelineRequests: boolean;
 }
 
 /** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import FilterDropdown from '../FilterDropdown.svelte';
@@ -14,6 +14,19 @@ describe('FilterDropdown', () => {
     expect(container.querySelector('.dropdown')).toBeNull();
     await fireEvent.click(container.querySelector('.filter-btn')!);
     expect(container.querySelector('.dropdown .dd-item')!.textContent).toBe('One');
+  });
+
+  it('keeps a menu wider than the room left of its button on screen', async () => {
+    const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const right = async (left: number) => {
+      at.mockReturnValue({ left } as DOMRect);
+      const { container, unmount } = render(FilterDropdown, props());
+      await fireEvent.click(container.querySelector('.filter-btn')!);
+      const { right: value } = container.querySelector<HTMLElement>('.dropdown')!.style;
+      unmount();
+      return value;
+    };
+    expect([await right(-60), await right(30)]).toEqual(['-68px', '0px']);
   });
 
   it('tells assistive tech that the button opens a menu, and whether it is open', async () => {

@@ -114,7 +114,7 @@
 
 <div class="pipelines-view" bind:clientWidth={width}>
   {#if data && (runs.length > 0 || data.remotes.length > 1)}
-    <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} remotes={data.remotes} remote={data.remote} onPickRemote={pickRemote} />
+    <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} forge={data.state === 'ready' ? data.forge : null} remotes={data.remotes} remote={data.remote} onPickRemote={pickRemote} />
   {/if}
 
   {#if !data}

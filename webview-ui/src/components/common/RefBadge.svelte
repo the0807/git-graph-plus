@@ -6,7 +6,7 @@
   /** A read-only ref badge, as the details panel and the hover card show it.
    *  The graph draws its own, interactive one with the same colors: a branch
    *  takes `laneColor`, its commit's graph lane, when the commit is loaded. */
-  let { ref, laneColor }: { ref: Ref; laneColor?: string } = $props();
+  let { ref, laneColor, icon }: { ref: Ref; laneColor?: string; /** A codicon in place of the type's. */ icon?: string } = $props();
 
   const worktree = $derived(isWorktreeRef(ref, branchStore.worktreeBranches));
 </script>
@@ -17,7 +17,9 @@
   class:badge-head={ref.type === 'head'}
   style="--badge-color: {refBadgeColor(ref, worktree, laneColor)};"
 >
-  {#if ref.type === 'remote-branch'}
+  {#if icon}
+    <i class="codicon codicon-{icon} ref-icon"></i>
+  {:else if ref.type === 'remote-branch'}
     <i class="codicon codicon-cloud ref-icon"></i>
   {:else if ref.type === 'tag'}
     <i class="codicon codicon-tag ref-icon"></i>

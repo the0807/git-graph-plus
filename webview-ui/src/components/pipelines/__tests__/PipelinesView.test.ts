@@ -50,6 +50,7 @@ describe('PipelinesView', () => {
     const badges = rows().map(r => r.querySelector('.ref-badge')!);
     expect(badges.map(b => b.textContent!.trim())).toEqual(['v1', 'main', '!12']);
     expect(badges.map(b => b.classList.contains('badge-fixed'))).toEqual([true, false, false]);
+    expect(badges.map(b => b.querySelector('.codicon')?.className.match(/codicon-([\w-]+)/)![1] ?? null)).toEqual(['tag', 'cloud', 'git-pull-request']);
   });
 
   it('gives the full date of a relative one on hover', async () => {
@@ -126,6 +127,55 @@ describe('PipelinesView', () => {
     expect(view.rows().map(r => r.dataset.run)).toEqual(['1']);
     await fireEvent.input(view.container.querySelector('.search-input')!, { target: { value: 'zzz' } });
     expect(view.text()).toContain('No matching pipelines');
+  });
+
+  it('filters by branch or tag, and by pull request, one at a time', async () => {
+    const view = await show(ready([run(4, { ref: 'ann:main', refKind: 'request' }), run(3, { ref: 'v1', refKind: 'tag' }), run(2, { ref: 'dev' }), run(1)]));
+    const options = () => [...view.container.querySelectorAll<HTMLElement>('.dd-item')];
+    const texts = () => options().map(o => o.textContent!.trim());
+    const pick = async (menu: string, text: string) => {
+      await fireEvent.click(view.button(menu)!);
+      await fireEvent.click(options().find(o => o.textContent!.trim() === text)!);
+      return view.rows().map(r => r.dataset.run);
+    };
+    await fireEvent.click(view.button('Branch/Tag')!);
+    expect(texts()).toEqual(['All', 'dev', 'main', 'v1']);
+    await fireEvent.click(view.button('Branch/Tag')!);
+    await fireEvent.click(view.button('PR')!);
+    expect(texts()).toEqual(['All', 'Only PRs', 'Hide PRs', 'ann:main']);
+    await fireEvent.click(view.button('PR')!);
+    expect(await pick('PR', 'Hide PRs')).toEqual(['3', '2', '1']);
+    expect(await pick('Branch/Tag', 'dev')).toEqual(['2']);
+    expect(await pick('PR', 'ann:main')).toEqual(['4']);
+    // The other menu's "all" leaves this one's choice.
+    expect(await pick('Branch/Tag', 'All')).toEqual(['4']);
+    expect(await pick('ann:main', 'All')).toHaveLength(4);
+  });
+
+  it('keeps pull requests hidden until the user shows them again', async () => {
+    const data = ready([run(3, { ref: 'ann:main', refKind: 'request' }), run(2, { ref: 'dev' }), run(1)]);
+    let view = await show(data);
+    const pick = async (menu: string, text: string) => {
+      await fireEvent.click(view.button(menu)!);
+      await fireEvent.click([...view.container.querySelectorAll<HTMLElement>('.dd-item')].find(o => o.textContent!.trim() === text)!);
+      return view.rows().map(r => r.dataset.run);
+    };
+    const reopen = async () => { view.unmount(); view = await show(data); return view.rows().map(r => r.dataset.run); };
+    await pick('PR', 'Hide PRs');
+    expect(await reopen()).toEqual(['2', '1']);
+    expect(await pick('Branch/Tag', 'dev')).toEqual(['2']);
+    expect(await pick('dev', 'All')).toEqual(['2', '1']);
+    expect(of('setUiPref')).toEqual([{ hidePipelineRequests: true }]);
+    await pick('Hide PRs', 'All');
+    expect(await reopen()).toEqual(['3', '2', '1']);
+  });
+
+  it('calls them what the forge does, and only where there are some', async () => {
+    const view = await show(ready([run(1, { ref: '!12', refKind: 'request' })], { forge: 'gitlab' }));
+    expect([view.button('MR') !== undefined, view.button('PR')]).toEqual([true, undefined]);
+    pipelineStore.data = ready([run(1)]);
+    await tick();
+    expect(view.button('PR')).toBeUndefined();
   });
 
   it('asks for another remote, and for older pipelines', async () => {

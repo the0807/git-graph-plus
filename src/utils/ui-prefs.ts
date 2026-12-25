@@ -8,13 +8,17 @@ const DIFF_MODES: readonly DiffMode[] = ['inline', 'side-by-side'];
 const FILE_VIEW_MODES: readonly FileViewMode[] = ['tree', 'list'];
 const FILE_SORT_KEYS: readonly FileSortKey[] = ['path', 'name', 'status'];
 
-export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 380 };
+export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 380, hidePipelineRequests: false };
 
 /** How narrow and wide the list of pipelines can be made. */
 export const PIPELINE_LIST_WIDTH = { min: 240, max: 900 } as const;
 
 function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find(a => a === value) ?? fallback;
+}
+
+function flagOf(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
 }
 
 function widthOf(value: unknown, fallback: number): number {
@@ -34,5 +38,6 @@ export function resolveUiPrefs(stored: unknown, base: SavedUiPrefs = DEFAULT_UI_
     fileViewMode: oneOf(FILE_VIEW_MODES, s.fileViewMode, base.fileViewMode),
     fileSortKey: oneOf(FILE_SORT_KEYS, s.fileSortKey, base.fileSortKey),
     pipelineListWidth: widthOf(s.pipelineListWidth, base.pipelineListWidth),
+    hidePipelineRequests: flagOf(s.hidePipelineRequests, base.hidePipelineRequests),
   };
 }

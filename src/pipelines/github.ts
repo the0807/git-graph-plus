@@ -20,6 +20,10 @@ interface Run {
   updated_at: string;
   html_url: string;
   workflow_id: number;
+  event?: string;
+  /** Where the branch is: a fork for some pull requests; null once deleted. */
+  head_repository?: { full_name: string } | null;
+  repository?: { full_name: string };
 }
 
 interface Step {
@@ -42,14 +46,17 @@ interface Suite {
   conclusion: string | null;
   /** Null for a tag. */
   branch: { name: string } | null;
-  workflowRun: { databaseId: number; runNumber: number; runAttempt?: number; url: string; createdAt: string; updatedAt: string; workflow: { name: string; databaseId: number } } | null;
+  workflowRun: { databaseId: number; runNumber: number; runAttempt?: number; event: string; url: string; createdAt: string; updatedAt: string; workflow: { name: string; databaseId: number } } | null;
 }
 
 /** It answers more too, but takes over 4 seconds for 100. */
 const COMMITS_PER_QUERY = 40;
 /** `runAttempt` is only in the cloud's schema: a server refuses the query. */
 const suitesQuery = (cloud: boolean) =>
-  `checkSuites(first: 50) { nodes { status conclusion branch { name } workflowRun { databaseId runNumber ${cloud ? 'runAttempt ' : ''}url createdAt updatedAt workflow { name databaseId } } } }`;
+  `checkSuites(first: 50) { nodes { status conclusion branch { name } workflowRun { databaseId runNumber event ${cloud ? 'runAttempt ' : ''}url createdAt updatedAt workflow { name databaseId } } } }`;
+
+/** Whether a run is of a pull request: `pull_request`, `pull_request_target`, ... */
+const isRequest = (event = '') => event.startsWith('pull_request');
 
 /** Waits for an approval; GitHub ends a run of a new contributor for that. */
 const onHold = (status: string, conclusion: string | null | undefined) => (status === 'waiting' || conclusion === 'action_required') && { onHold: true };
@@ -77,7 +84,11 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
 
   const toRun = (run: Run): PipelineRun => {
     const state = githubState(run.status, run.conclusion);
-    const ref = run.head_branch ?? '';
+    const branch = run.head_branch ?? '';
+    const from = run.head_repository?.full_name;
+    // A fork's `main` isn't ours.
+    const fork = from !== undefined && from !== run.repository?.full_name ? from.split('/')[0] : null;
+    const ref = fork !== null && branch ? `${fork}:${branch}` : branch;
     return {
       id: String(run.id),
       name: run.name ?? '',
@@ -85,7 +96,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       state,
       ...onHold(run.status, run.conclusion),
       ref,
-      refKind: isTag(ref, run.head_sha) ? 'tag' : 'branch',
+      refKind: fork !== null || isRequest(run.event) ? 'request' : isTag(ref, run.head_sha) ? 'tag' : 'branch',
       hash: run.head_sha,
       title: run.display_title,
       actor: run.actor?.login ?? '',
@@ -100,7 +111,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
     if (!run) return [];
     const state = githubState(status.toLowerCase(), conclusion?.toLowerCase());
     return [{
-      id: String(run.databaseId), name: run.workflow.name, number: String(run.runNumber), state, ...onHold(status.toLowerCase(), conclusion?.toLowerCase()), ref: branch?.name ?? '', refKind: 'branch', hash, title: '', actor: '',
+      id: String(run.databaseId), name: run.workflow.name, number: String(run.runNumber), state, ...onHold(status.toLowerCase(), conclusion?.toLowerCase()), ref: branch?.name ?? '', refKind: isRequest(run.event) ? 'request' : 'branch', hash, title: '', actor: '',
       // When a rerun started isn't told, so how long it took isn't known. Nor
       // whether it is one, on a server.
       startedAt: run.createdAt, finishedAt: run.runAttempt === 1 ? endOf(state, run.createdAt, run.updatedAt) : null, url: run.url, workflow: String(run.workflow.databaseId),

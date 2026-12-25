@@ -2,6 +2,10 @@ import type { PipelineRun } from '../../../src/pipelines/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** Codicons of what a run is of. A branch is the remote's, which is where the
+ *  pipelines run. */
+export const REF_ICONS = { branch: 'cloud', tag: 'tag', request: 'git-pull-request' } as const satisfies Record<PipelineRun['refKind'], string>;
+
 /** How long a run, job or step took, or has been running by `now`: `1:19`,
  *  `1:02:03`. Empty before it starts. */
 export function elapsed({ startedAt, finishedAt }: { startedAt: string | null; finishedAt: string | null }, now: number): string {

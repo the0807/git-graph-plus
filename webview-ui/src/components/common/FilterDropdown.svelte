@@ -21,6 +21,12 @@
   }
 
   let { open = $bindable(), icon, label, active, count, tooltip: tip, tall = false, children }: Props = $props();
+
+  const MARGIN = 8;
+  let menu: HTMLDivElement | undefined = $state();
+  /** How far the menu, which ends where the button does, is moved right to
+   *  begin on screen. */
+  const shift = $derived(menu ? Math.max(0, MARGIN - menu.getBoundingClientRect().left) : 0);
 </script>
 
 <div class="filter-wrap" use:dismissOutside={open ? () => { open = false; } : null}>
@@ -34,7 +40,7 @@
   </button>
 
   {#if open}
-    <div class="dropdown" class:tall>
+    <div class="dropdown" class:tall bind:this={menu} style="right: {-shift}px;">
       {@render children()}
     </div>
   {/if}
@@ -104,7 +110,6 @@
   .dropdown {
     position: absolute;
     top: calc(100% + 4px);
-    right: 0;
     background: var(--vscode-menu-background, #252526);
     border: 1px solid var(--vscode-menu-border, #454545);
     border-radius: 6px;
@@ -118,8 +123,11 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   }
 
+  /* As wide as its longest name, which its button would not leave room for. */
   .dropdown.tall {
     min-width: 200px;
+    width: max-content;
+    max-width: min(420px, calc(100vw - 20px));
     max-height: 320px;
     overflow-y: auto;
   }

@@ -18,9 +18,9 @@ describe('PipelineFilter', () => {
 
   it('limits them to a ref, telling a tag from a branch of that name, and to states', () => {
     const filter = new PipelineFilter();
-    filter.ref = refKey(runs[0]);
+    filter.scope = { kind: 'ref', key: refKey(runs[0]) };
     expect(shown(filter)).toEqual(['3']);
-    filter.ref = null;
+    filter.scope = null;
     filter.toggleState('running');
     filter.toggleState('failed');
     expect(shown(filter)).toEqual(['3', '2']);
@@ -28,5 +28,13 @@ describe('PipelineFilter', () => {
     expect(shown(filter)).toEqual(['2']);
     filter.reset();
     expect([shown(filter).length, filter.active]).toEqual([3, false]);
+  });
+
+  it('shows only the pull requests, or leaves them out', () => {
+    const filter = new PipelineFilter();
+    const mixed = [run(2, { ref: 'ann:main', refKind: 'request' }), ...runs];
+    const ids = (kind: 'requests' | 'no-requests') => { filter.scope = { kind }; return filter.apply(mixed, r => r.title).map(r => r.ref); };
+    expect([ids('requests'), ids('no-requests')]).toEqual([['ann:main'], ['v1', 'v1', 'main']]);
+    expect(filter.active).toBe(true);
   });
 });

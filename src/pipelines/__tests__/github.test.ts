@@ -27,6 +27,16 @@ describe('githubApi', () => {
     expect(runs[1]).toMatchObject({ state: 'running', refKind: 'branch', finishedAt: null, actor: '' });
   });
 
+  it('tells a pull request from a branch, and whose branch a fork\'s is', async () => {
+    const own = { full_name: 'o/r' };
+    const pr = { ...RUN, event: 'pull_request', head_branch: 'main', repository: own };
+    const { api: gh } = api(() => ({ workflow_runs: [
+      { ...pr, head_repository: { full_name: 'ann/r' } }, { ...pr, head_repository: own }, { ...pr, head_repository: null },
+      { ...pr, event: 'push', head_repository: own }, { ...RUN, event: 'push' },
+    ] }));
+    expect((await gh.listRuns({})).runs.map(r => [r.ref, r.refKind])).toEqual([['ann:main', 'request'], ['main', 'request'], ['main', 'request'], ['main', 'branch'], ['v1', 'tag']]);
+  });
+
   it('does not take the day GitHub cleaned a run up for its end', async () => {
     const { api: gh } = api(() => ({ workflow_runs: [{ ...RUN, updated_at: '2026-04-01T00:00:00Z' }] }));
     expect((await gh.listRuns({})).runs[0]).toMatchObject({ state: 'failed', finishedAt: null });
@@ -47,7 +57,7 @@ describe('githubApi', () => {
     const hashes = Array.from({ length: 41 }, (_, i) => i.toString(16).padStart(40, '0'));
     const suite = {
       status: 'COMPLETED', conclusion: 'FAILURE', branch: { name: 'main' },
-      workflowRun: { databaseId: 7, runNumber: 42, runAttempt: 1, url: 'u', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:02:00Z', workflow: { name: 'CI', databaseId: 9 } },
+      workflowRun: { databaseId: 7, runNumber: 42, runAttempt: 1, event: 'pull_request', url: 'u', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:02:00Z', workflow: { name: 'CI', databaseId: 9 } },
     };
     const { send, api: gh } = api(() => ({ data: { repository: { c0: { checkSuites: { nodes: [suite, { ...suite, workflowRun: null }] } }, c1: null, c2: {} } } }));
     const runs = await gh.runsOfCommits(hashes);
@@ -58,7 +68,7 @@ describe('githubApi', () => {
     expect(query).not.toContain(hashes[40]);
     expect(runs).toHaveLength(2);
     expect(runs[0]).toEqual({
-      id: '7', name: 'CI', number: '42', state: 'failed', ref: 'main', refKind: 'branch', hash: hashes[0], title: '', actor: '',
+      id: '7', name: 'CI', number: '42', state: 'failed', ref: 'main', refKind: 'request', hash: hashes[0], title: '', actor: '',
       startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:02:00Z', url: 'u', workflow: '9',
     });
   });

@@ -12,7 +12,8 @@ export interface PipelineRun {
   state: PipelineState;
   /** Pending until somebody acts: a manual job, an approval. */
   onHold?: boolean;
-  /** A branch, a tag, or `!12` for a merge request. */
+  /** A branch, a tag, or for a merge request `!12`. A pull request has its
+   *  branch, `owner:branch` in a fork. */
   ref: string;
   refKind: 'branch' | 'tag' | 'request';
   hash: string;

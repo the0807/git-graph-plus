@@ -40,7 +40,7 @@ describe('uiPrefs', () => {
   it('hydrate applies fileSortKey', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300 });
+    p.hydrate({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, hidePipelineRequests: true });
     expect(p.fileSortKey).toBe('name');
   });
 
@@ -86,7 +86,7 @@ describe('uiPrefs', () => {
   it('hydrate updates state without posting to extension', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.hydrate({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 300 });
+    p.hydrate({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 300, hidePipelineRequests: true });
     expect(p.diffMode).toBe('side-by-side');
     expect(p.fileViewMode).toBe('list');
     expect(postMessageMock).not.toHaveBeenCalled();
