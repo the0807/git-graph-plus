@@ -154,7 +154,7 @@
   .selected .time { color: inherit; }
   :is(.fold, .job, button.step):focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: -1px; }
 
-  .step { padding: 3px 12px 3px 50px; font-size: 12px; }
+  .step { padding: 3px 12px 3px 40px; font-size: 12px; }
   .name { flex: 1; min-width: 0; }
   .time { white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 </style>

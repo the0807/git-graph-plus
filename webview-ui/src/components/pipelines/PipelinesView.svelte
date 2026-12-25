@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import type { PipelinesData } from '../../../../src/pipelines/types';
-  import { PIPELINE_LIST_WIDTH } from '../../../../src/utils/ui-prefs';
+  import { DEFAULT_UI_PREFS, PIPELINE_LIST_WIDTH } from '../../../../src/utils/ui-prefs';
   import { t } from '../../lib/i18n/index.svelte';
   import { runTitle } from '../../lib/pipeline-title';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -206,6 +206,7 @@
         {#if !narrow && listShown}
           <ColumnResizeHandle
             bind:width={uiPrefs.pipelineListWidth}
+            initial={DEFAULT_UI_PREFS.pipelineListWidth}
             {...PIPELINE_LIST_WIDTH}
             column="left"
             label={t('pipelines.resizeList')}

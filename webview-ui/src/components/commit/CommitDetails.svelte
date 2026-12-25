@@ -54,7 +54,8 @@
   // passed to FileDiffView and the tree's "Reverse File" action.
   const canReverse = $derived(!!commit && stashIndex === null);
 
-  let filesPanelWidth = $state(300);
+  const FILES_PANEL_WIDTH = { initial: 300, min: 120, max: 480 };
+  let filesPanelWidth = $state(FILES_PANEL_WIDTH.initial);
   // svelte-ignore state_referenced_locally
   let activeTab = $state<CommitDetailsTab>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
   // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
@@ -303,7 +304,7 @@
       <div class="commit-tab-content combined-info">
         <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
       </div>
-      <ColumnResizeHandle bind:width={filesPanelWidth} min={120} max={480} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
+      <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
       {@render filesPanel()}
     </div>
 
@@ -318,7 +319,7 @@
   {:else if activeTab === 'changes'}
     <div class="changes-tab-content">
       {@render filesPanel()}
-      <ColumnResizeHandle bind:width={filesPanelWidth} min={120} max={480} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
+      <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
 
       {#if selectedSections.length > 0}
         <div class="sections-pane">

@@ -21,6 +21,6 @@ describe('resolveUiPrefs', () => {
 
   it('keeps the width of the pipeline list usable', () => {
     const width = (value: unknown) => resolveUiPrefs({ pipelineListWidth: value }).pipelineListWidth;
-    expect([1, 5000, 300.4, NaN, '300'].map(width)).toEqual([240, 900, 300, 380, 380]);
+    expect([1, 5000, 320.4, NaN, '300'].map(width)).toEqual([240, 900, 320, 260, 260]);
   });
 });

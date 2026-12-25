@@ -4,10 +4,12 @@
   import { trackDrag } from '../../lib/utils/drag';
 
   // The handle between two columns, one of which it makes wider: with the
-  // mouse, or with the arrow keys.
+  // mouse, or with the arrow keys. A double click gives it its default width.
 
   interface Props {
     width: number;
+    /** Its default width. */
+    initial: number;
     min: number;
     max: number;
     /** On which side of the handle the column is. */
@@ -17,7 +19,7 @@
     onEnd?: () => void;
   }
 
-  let { width = $bindable(), min, max, column, label, onEnd = () => {} }: Props = $props();
+  let { width = $bindable(), initial, min, max, column, label, onEnd = () => {} }: Props = $props();
 
   // Ends the drag; set while one is in progress.
   let endResize = $state<(() => void) | null>(null);
@@ -29,6 +31,11 @@
     endResize = trackDrag(e, (dx) => {
       width = Math.min(max, Math.max(min, startWidth + sign * dx));
     }, { cursor: 'col-resize', onEnd: () => { endResize = null; onEnd(); } });
+  }
+
+  function reset() {
+    width = initial;
+    onEnd();
   }
 
   function handleResizeKey(e: KeyboardEvent) {
@@ -54,6 +61,7 @@
   aria-valuemin={min}
   aria-valuemax={max}
   onmousedown={startResize}
+  ondblclick={reset}
   onkeydown={handleResizeKey}
 ></div>
 
