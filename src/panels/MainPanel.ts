@@ -430,7 +430,10 @@ export class MainPanel {
     }
     if (current) {
       current.panel.reveal();
-      runInBackground(current.switchRepo(repoPath).then(() => deliver(current)), 'repo switch');
+      runInBackground(current.switchRepo(repoPath).then(() => {
+        // Another switch may have come in meanwhile: this isn't for that repo.
+        if (samePath(current.repoPath, repoPath)) return deliver(current);
+      }), 'repo switch');
       return;
     }
     pend(MainPanel.waiting.for(repoPath));

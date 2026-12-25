@@ -157,9 +157,9 @@ export class DiffRendering {
     if (this.diff().content) {
       const side = line.type === 'delete' ? 'old' : line.type === 'add' ? 'new' : sideHint;
       const lineNumber = side === 'old' ? line.oldLineNumber : line.newLineNumber;
-      if (lineNumber !== undefined) {
-        return this.highlightedLines.get(`${side}:${lineNumber}`) ?? escapeHtml(line.content);
-      }
+      const html = this.highlightedLines.get(`${side}:${lineNumber}`);
+      if (html !== undefined) return html;
+      // Far down a long file the lines were highlighted one by one: see below.
     }
     const key = `${hunkStart}-${lineIdx}`;
     return this.highlightedLines.get(key) ?? escapeHtml(line.content);

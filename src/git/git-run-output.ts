@@ -1,4 +1,4 @@
-import { GitError } from './git-error';
+import { GitError, GitTimeoutError } from './git-error';
 import type { RepoGitRun } from './repo-host';
 import { decodeContent } from './text-decoding';
 
@@ -22,7 +22,7 @@ export function gitOutput(
   return text;
 }
 
-export const timeoutError = (args: string[], timeoutMs: number) => new GitError(`Command timed out after ${timeoutMs}ms`, null, args);
+export const timeoutError = (args: string[], timeoutMs: number) => new GitTimeoutError(args, timeoutMs);
 
 // GitDiff knows a file too large to show by this text.
 export const overflowError = (args: string[], stream: 'stdout' | 'stderr', maxBytes: number) => new GitError(

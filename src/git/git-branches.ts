@@ -115,8 +115,9 @@ export class GitBranches {
     await this.git.exec(args);
     if (options?.squash) {
       if (!(await this.hasStagedChanges())) return 'up-to-date';
-      // Without a message, git's own SQUASH_MSG is used.
-      await this.git.exec(options.message?.trim() ? ['commit', '-m', options.message] : ['commit', '--no-edit']);
+      // Without a message, git's own SQUASH_MSG is used. --cleanup=whitespace:
+      // commit.cleanup=strip would drop lines starting with `#`.
+      await this.git.exec(['commit', '--cleanup=whitespace', ...(options.message?.trim() ? ['-m', options.message] : ['--no-edit'])]);
     }
     return 'merged';
   }

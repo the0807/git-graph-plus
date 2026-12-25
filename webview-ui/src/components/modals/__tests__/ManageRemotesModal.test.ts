@@ -93,7 +93,7 @@ describe('ManageRemotesModal', () => {
 
   it('editing a URL sends setRemoteUrl only when it changed', async () => {
     const onSetUrl = vi.fn();
-    const { container } = render(ManageRemotesModal, props({ onSetUrl }));
+    const { container, rerender } = render(ManageRemotesModal, props({ onSetUrl }));
     const editBtn = () => row(container, 'origin').querySelector('.codicon-edit')!.closest('button')!;
 
     // Unchanged URL: saving is a no-op.
@@ -108,6 +108,10 @@ describe('ManageRemotesModal', () => {
     await fireEvent.input(input, { target: { value: 'git@github.com:a/b.git' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(onSetUrl).toHaveBeenCalledWith('origin', 'git@github.com:a/b.git');
+    // Until git has taken it, a refused URL must not lose what was typed.
+    await rerender(props({ onSetUrl, remotes: [...remotes] }));
+    expect(row(container, 'origin').querySelector<HTMLInputElement>('.remote-edit-input')?.value).toBe('git@github.com:a/b.git');
+    await rerender(props({ onSetUrl, remotes: [{ ...remotes[0], fetchUrl: 'git@github.com:a/b.git' }, remotes[1]] }));
     expect(row(container, 'origin').querySelector('.remote-edit-input')).toBeNull();
   });
 

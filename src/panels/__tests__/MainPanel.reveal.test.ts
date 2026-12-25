@@ -181,6 +181,21 @@ describe('MainPanel.showModalWithPanel (sidebar commands)', () => {
     await vi.waitFor(() => expect(postedOfType('showModal')).toHaveLength(1));
     expect(MainPanel.currentPanel!.repoPath).toBe('/other');
   });
+
+  it('drops the modal when the panel moved on to another repo meanwhile', async () => {
+    await dispatch({ type: 'getBranches' });
+    let finish!: (log: never[]) => void;
+    H.git.log.mockImplementationOnce(() => new Promise(r => { finish = r as (log: never[]) => void; }));
+    MainPanel.showModalWithPanel(extUri, '/other', { modal: 'stashSave' });
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    const next = MainPanel.currentPanel!.switchRepo('/third');
+    finish([]);
+    await next;
+    // The first switch settles in the same turns as the second.
+    await new Promise(r => setTimeout(r));
+    expect(MainPanel.currentPanel!.repoPath).toBe('/third');
+    expect(postedOfType('showModal')).toHaveLength(0);
+  });
 });
 
 describe('MainPanel.openPanel (a tab of its own)', () => {

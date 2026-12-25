@@ -1,4 +1,4 @@
-import { GitError, NoPushRemoteError, RefusedError, type NoPushRemoteReason, type RefusalReason } from '../git/git-service';
+import { GitError, GitTimeoutError, NoPushRemoteError, RefusedError, type NoPushRemoteReason, type RefusalReason } from '../git/git-service';
 import { formatGitError } from '../git/git-error-formatter';
 import { ForgeError } from '../pipelines/http';
 import type { ForgeErrorKind } from '../pipelines/types';
@@ -9,10 +9,16 @@ export function noPushRemoteText(reason: NoPushRemoteReason): string {
   return reason === 'no-remote' ? t('noPushRemote') : t('ambiguousPushRemote');
 }
 
-const REFUSAL_TEXT: Record<RefusalReason, () => string> = {
+const REFUSAL_TEXT: Record<RefusalReason, (detail: string) => string> = {
   'rebase-list-changed': () => t('rebaseListChanged'),
   'staged-before-squash': () => t('stagedBeforeSquash'),
   'stash-gone': () => t('stashGone'),
+  'remote-url-invalid': () => t('remoteUrlInvalid'),
+  'remote-url-unsupported': detail => t('remoteUrlUnsupported', detail),
+  'flow-not-initialized': () => t('flowNotInitialized'),
+  'flow-type-missing': detail => t('flowTypeMissing', detail),
+  'flow-type-stays': detail => t('flowTypeStays', detail),
+  'flow-branch-missing': detail => t('flowBranchMissing', detail),
 };
 
 const FORGE_TEXT: Record<ForgeErrorKind, (detail: string) => string> = {
@@ -30,13 +36,16 @@ const FORGE_TEXT: Record<ForgeErrorKind, (detail: string) => string> = {
  *  stderr rather than the full "git xxx failed (exit N): ..." text; one that
  *  printed nothing (a hook that exits 1 silently) says which command failed. */
 export function errorMessageOf(err: unknown): string {
+  if (err instanceof GitTimeoutError) {
+    return t('gitTimedOut', err.args[0] ?? '', Math.round(err.timeoutMs / 1000));
+  }
   if (err instanceof GitError) {
     const message = formatGitError(err.stderr);
     if (message) return message;
     return t('gitFailedSilently', err.args[0] ?? 'git', String(err.exitCode ?? '?'));
   }
   if (err instanceof NoPushRemoteError) return noPushRemoteText(err.reason);
-  if (err instanceof RefusedError) return REFUSAL_TEXT[err.reason]();
+  if (err instanceof RefusedError) return REFUSAL_TEXT[err.reason](err.detail);
   if (err instanceof ForgeError) return FORGE_TEXT[err.kind](err.message);
   return err instanceof Error ? err.message : String(err);
 }

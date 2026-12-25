@@ -125,6 +125,14 @@ describe('GitService integration — interactive rebase', () => {
       expect(fullMsg).toBe('new subject\n\nbody line one\nbody line two');
     });
 
+    it.each(['#12 one line', 'subject\n\n#12 fixed'])('reword keeps lines starting with # under commit.cleanup=strip: %j', async message => {
+      const base = commit(repo.path, 'init');
+      const c1 = commit(repo.path, 'old', { 'a.txt': 'A\n' });
+      runGit(repo.path, ['config', 'commit.cleanup', 'strip']);
+      await svc.interactiveRebase(base, [{ action: 'reword', hash: c1, subject: 'old', message }]);
+      expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe(message);
+    });
+
     it('squash collapses commits and uses the provided final message', async () => {
       commit(repo.path, 'init');
       const base = head(repo.path);

@@ -79,18 +79,20 @@ export class PanelRefresh {
         // Only the "Uncommitted changes" row can appear, disappear or change
         // its count: swap it into the last loaded log.
         const row = await this.host.gitService.uncommittedRow();
-        if (repoGeneration !== this.host.repoToken || graph.rawLog !== raw) return;
-        const swap = swapUncommittedRow(raw.commits, row);
+        // Simplify or a fold keeps the commits, in a new rawLog: take that one.
+        const shown = graph.rawLog;
+        if (repoGeneration !== this.host.repoToken || shown?.commits !== raw.commits) return;
+        const swap = swapUncommittedRow(shown.commits, row);
         if (swap.change === 'row') {
           const { commits } = swap;
           // The row stays, so the layout does too: send just the row instead
           // of re-laying out and re-posting the whole loaded log on every save.
-          graph.replaceRow(raw, commits);
+          graph.replaceRow(shown, commits);
           this.host.post({ type: 'uncommittedRow', payload: { row: swap.row } });
         } else if (swap.change === 'log') {
           this.host.post({
             type: 'logData',
-            payload: graph.payload(swap.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit),
+            payload: graph.payload(swap.commits, shown.branches, shown.hasMore, shown.remoteFilter, shown.branchFilter, shown.limit),
           });
         }
       } else if (scope === 'status') {

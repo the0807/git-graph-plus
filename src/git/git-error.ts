@@ -12,6 +12,14 @@ export class GitError extends Error {
   }
 }
 
+/** A git command that was ended because it took too long. */
+export class GitTimeoutError extends GitError {
+  constructor(args: string[], public timeoutMs: number) {
+    super(`Command timed out after ${timeoutMs}ms`, null, args);
+    this.name = 'GitTimeoutError';
+  }
+}
+
 /** Why a push without a named remote has nowhere to go: the repo has no
  *  remote, or it has several and no config picks one. */
 export type NoPushRemoteReason = 'no-remote' | 'ambiguous-remote';
@@ -25,21 +33,28 @@ export class NoPushRemoteError extends Error {
   }
 }
 
-/** Why the app stopped before running git: what the user chose from has
- *  changed since, or git would take in more than they chose. */
-export type RefusalReason = 'rebase-list-changed' | 'staged-before-squash' | 'stash-gone';
-
-const REFUSALS: Record<RefusalReason, string> = {
-  'rebase-list-changed': 'The commits to rebase changed since they were listed',
-  'staged-before-squash': 'Staged changes would become part of the squash commit',
-  'stash-gone': 'The stash no longer exists',
+/** Why the app stopped without an error of git's: what the user chose from has
+ *  changed since, git would take in more than they chose, or it can't do what
+ *  was asked in this repository. `detail` is the value in question. */
+const REFUSALS = {
+  'rebase-list-changed': () => 'The commits to rebase changed since they were listed',
+  'staged-before-squash': () => 'Staged changes would become part of the squash commit',
+  'stash-gone': () => 'The stash no longer exists',
+  'remote-url-invalid': () => 'Invalid remote URL: empty, starting with \'-\' or with control characters',
+  'remote-url-unsupported': (detail: string) => `Unsupported remote URL: ${detail}`,
+  'flow-not-initialized': () => 'Git Flow is not initialized for this repository',
+  'flow-type-missing': (detail: string) => `This repository's workflow has no ${detail} branches`,
+  'flow-type-stays': (detail: string) => `A ${detail} branch is meant to stay and is not finished`,
+  'flow-branch-missing': (detail: string) => `Git Flow reported success, but branch '${detail}' was not created`,
 };
 
-/** An operation that was refused before it changed anything. The user sees
- *  the reason in their language (see errorMessageOf). */
+export type RefusalReason = keyof typeof REFUSALS;
+
+/** An operation that the app refused, or found undone. The user sees the
+ *  reason in their language (see errorMessageOf). */
 export class RefusedError extends Error {
-  constructor(public reason: RefusalReason) {
-    super(REFUSALS[reason]);
+  constructor(public reason: RefusalReason, public detail = '') {
+    super(REFUSALS[reason](detail));
     this.name = 'RefusedError';
   }
 }

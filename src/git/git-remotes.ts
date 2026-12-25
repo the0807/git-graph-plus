@@ -1,5 +1,5 @@
 import { autostashArgs } from './autostash';
-import { GitError } from './git-error';
+import { RefusedError } from './git-error';
 import { hasControlChars } from './control-chars';
 import { parseRemoteHost } from './commit-link-rules';
 import type { ExecOptions } from './git-host';
@@ -75,25 +75,15 @@ export class GitRemotes {
    *  and `scheme://` on a scheme git would hand to a `git-remote-<scheme>`
    *  helper. */
   private assertSafeRemoteUrl(url: string): void {
-    if (typeof url !== 'string' || url.trim().length === 0) {
-      throw new GitError('Invalid remote URL', null, []);
-    }
-    if (url.startsWith('-')) {
-      throw new GitError(`Remote URL must not start with '-': ${url}`, null, []);
-    }
-    if (hasControlChars(url)) {
-      throw new GitError('Remote URL contains control characters', null, []);
+    if (typeof url !== 'string' || url.trim().length === 0 || url.startsWith('-') || hasControlChars(url)) {
+      throw new RefusedError('remote-url-invalid');
     }
     const helper = url.match(/^([A-Za-z0-9][A-Za-z0-9+.-]*)::/);
-    if (helper) {
-      throw new GitError(`Unsupported remote URL transport: ${helper[1]}`, null, []);
-    }
+    if (helper) throw new RefusedError('remote-url-unsupported', helper[0]);
     const m = url.match(/^([a-z][a-z0-9+.-]*):\/\//i);
     if (m) {
       const allowed = new Set(['http', 'https', 'git', 'ssh', 'git+ssh', 'ssh+git', 'ftp', 'ftps', 'file']);
-      if (!allowed.has(m[1].toLowerCase())) {
-        throw new GitError(`Unsupported remote URL scheme: ${m[1]}`, null, []);
-      }
+      if (!allowed.has(m[1].toLowerCase())) throw new RefusedError('remote-url-unsupported', m[0]);
     }
     // Otherwise it is scp-like (a ':' before any '/') or a local path, both
     // of which git resolves without a remote helper.

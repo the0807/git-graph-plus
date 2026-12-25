@@ -2,6 +2,10 @@
   import { suppressTooltips } from '../../lib/actions/tooltip';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { afterTick } from '../../lib/utils/surface';
+  import { isSubmitEnter } from '../../lib/utils/submit-enter';
+  import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
+  import BranchMenuMore from './BranchMenuMore.svelte';
+  import BranchMenuSearch from './BranchMenuSearch.svelte';
 
   interface Option {
     value: V;
@@ -47,6 +51,17 @@
     options.length <= SIZER_OPTIONS ? options : [...options].sort((a, b) => textLength(b) - textLength(a)).slice(0, SIZER_OPTIONS)
   );
 
+  // A list too long to draw whole gets the search box of the branch menus. The
+  // chosen option comes first there, as it may be past the ones drawn.
+  let query = $state('');
+  const searchable = $derived(options.length > BRANCH_MENU_LIMIT);
+  const matches = $derived.by(() => {
+    if (!open || !searchable) return options;
+    const chosen = options.filter(o => o.value === value);
+    const named = [...chosen, ...options.filter(o => o.value !== value)].map(option => ({ name: option.label, option }));
+    return filterBranchesByName(named, query).map(m => m.option);
+  });
+
   /** The dropdown's height cap (`max-height` below). */
   const DROPDOWN_MAX_HEIGHT = 240;
 
@@ -65,7 +80,9 @@
         : `top: ${rect.bottom + 2}px`;
       dropdownStyle = `position: fixed; ${vertical}; left: ${rect.left}px; width: ${rect.width}px;`;
     }
+    query = '';
     open = true;
+    if (searchable) afterTick(() => rootEl?.querySelector<HTMLInputElement>('.menu-search-input')?.focus());
   }
 
   function select(v: V) {
@@ -89,10 +106,22 @@
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     if (!open) toggle();
+    if (searchable) return;
     const chosen = options.findIndex(o => o.value === value);
     afterTick(() => focusOption(chosen));
   }
   function handleListKeydown(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement) {
+      // In the search box Home and End move the caret, and Enter takes the first match.
+      if (e.key === 'Home' || e.key === 'End') return;
+      if (isSubmitEnter(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (matches.length > 0) select(matches[0].value);
+        btnEl?.focus();
+        return;
+      }
+    }
     const els = optionEls();
     const at = els.indexOf(document.activeElement as HTMLButtonElement);
     const next = e.key === 'ArrowDown' ? at + 1
@@ -163,7 +192,8 @@
   </button>
   {#if open}
     <div class="color-select-dropdown" style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
-      {#each options as opt}
+      {#if searchable}<BranchMenuSearch bind:value={query} />{/if}
+      {#each matches.slice(0, BRANCH_MENU_LIMIT) as opt}
         <button
           class="color-select-option"
           role="option"
@@ -178,6 +208,7 @@
           {#if opt.warning}<i class="codicon codicon-warning warning-icon"></i>{/if}
         </button>
       {/each}
+      <BranchMenuMore total={matches.length} />
     </div>
   {/if}
   {#if current.warning}

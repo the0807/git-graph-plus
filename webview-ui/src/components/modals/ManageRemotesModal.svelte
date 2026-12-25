@@ -23,6 +23,10 @@
   let newUrl = $state('');
   let editing = $state<string | null>(null);
   let editUrl = $state('');
+  // The URL a saved edit replaces: the field closes once the remote has another
+  // (not the typed one: git shows it rewritten by url.<base>.insteadOf), so a
+  // refused URL keeps what was typed.
+  let savedFrom = $state<string | null>(null);
   let confirmRemove = $state<string | null>(null);
 
   const trimmedName = $derived(newName.trim());
@@ -52,13 +56,26 @@
     confirmRemove = null;
     editing = remote.name;
     editUrl = remote.fetchUrl;
+    savedFrom = null;
   }
 
   function saveEdit(remote: RemoteInfo) {
     const url = editUrl.trim();
-    if (url && url !== remote.fetchUrl) onSetUrl(remote.name, url);
-    editing = null;
+    if (!url || url === remote.fetchUrl) {
+      editing = null;
+      return;
+    }
+    savedFrom = remote.fetchUrl;
+    onSetUrl(remote.name, url);
   }
+
+  $effect(() => {
+    const remote = remotes.find(r => r.name === editing);
+    if (savedFrom !== null && remote?.fetchUrl !== savedFrom) {
+      savedFrom = null;
+      editing = null;
+    }
+  });
 </script>
 
 <Modal title={t('manageRemotes.title')} {onClose} wide>

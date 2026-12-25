@@ -67,7 +67,7 @@ describe('GitService', () => {
         'pushTag remote': () => service.pushTag('v1.0', '-foo'),
       };
       for (const [name, attempt] of Object.entries(attempts)) {
-        await expect(attempt(), name).rejects.toThrow("must not start with '-'");
+        await expect(attempt(), name).rejects.toThrow(/start(ing)? with '-'/);
       }
       expect(calls).toEqual([]);
     });
@@ -213,7 +213,7 @@ describe('GitService', () => {
       expect(calls[0]).toEqual(['diff', '--cached', '--quiet']);
       expect(calls[1]).toContain('--squash');
       expect(calls[2]).toEqual(['diff', '--cached', '--quiet']);
-      expect(calls[3]).toEqual(['commit', '--no-edit']);
+      expect(calls[3]).toEqual(['commit', '--cleanup=whitespace', '--no-edit']);
     });
 
     it('commitFixup runs commit --fixup <hash>', async () => {

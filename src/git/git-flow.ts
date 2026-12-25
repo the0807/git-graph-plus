@@ -1,4 +1,4 @@
-import { GitError } from './git-error';
+import { GitError, RefusedError } from './git-error';
 import type { BranchInfo, FlowBranches, FlowBase, FlowCli, FlowConfig, FlowInitOptions, FlowStatus, FlowTopic } from './types';
 import { logWarning } from '../utils/log';
 import { headRef, remoteBranchRef } from './ref-names';
@@ -166,7 +166,7 @@ export class GitFlow {
     this.git.assertSafeRef(name, `flow ${type} start`);
     const { prefix } = topicOf(await this.config(), type);
     const result = await this.git.exec(['flow', type, 'start', name]);
-    await this.assertLocalBranchExists(`${prefix}${name}`, `Git Flow ${type} start`);
+    await this.assertLocalBranchExists(`${prefix}${name}`);
     return result;
   }
 
@@ -177,7 +177,7 @@ export class GitFlow {
     const values = await this.configValues();
     const topic = topicOf(flowConfigOf(values), type);
     // git-flow would merge it into its parent and delete it all the same.
-    if (!topic.finishes) throw new GitError(`A ${type} branch is meant to stay and is not finished.`, 1, ['flow', type, 'finish']);
+    if (!topic.finishes) throw new RefusedError('flow-type-stays', type);
     const args = ['flow', type, 'finish'];
     const isSet = (...keys: string[]) => keys.some(key => values.has(`gitflow.${type}.finish.${key}`));
     // git-flow-next fetches first, and stops when that fails. Fetching is the
@@ -244,18 +244,18 @@ export class GitFlow {
     }
   }
 
-  private async assertLocalBranchExists(name: string, operation: string): Promise<void> {
+  private async assertLocalBranchExists(name: string): Promise<void> {
     if (await this.localBranchExists(name)) return;
-    throw new GitError(`${operation} reported success, but branch '${name}' was not created.`, 1, []);
+    throw new RefusedError('flow-branch-missing', name);
   }
 }
 
 /** How the repository handles `type`, refusing one it isn't set up for rather
  *  than leaving git-flow to answer with a usage error. */
 function topicOf(config: FlowConfig | null, type: string): FlowTopic {
-  if (!config) throw new GitError('Git Flow is not initialized for this repository.', 1, ['flow', type]);
+  if (!config) throw new RefusedError('flow-not-initialized');
   const topic = Object.hasOwn(config.topics, type) ? config.topics[type] : undefined;
-  if (!topic) throw new GitError(`This repository's workflow has no ${type} branches.`, 1, ['flow', type]);
+  if (!topic) throw new RefusedError('flow-type-missing', type);
   return topic;
 }
 

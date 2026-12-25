@@ -188,11 +188,12 @@ describe('GitService', () => {
       const rejected: Record<string, string> = {
         '': 'Invalid remote URL',
         '   ': 'Invalid remote URL',
-        'https://x\nbad': 'control characters',
-        'https://x.com/\x00evil': 'control characters',
+        '-x': 'Invalid remote URL',
+        'https://x\nbad': 'Invalid remote URL',
+        'https://x.com/\x00evil': 'Invalid remote URL',
         // `ext::` runs an arbitrary command when git talks to the remote.
-        'ext::sh -c id': 'Unsupported remote URL transport',
-        'evil://host/repo': 'Unsupported remote URL scheme',
+        'ext::sh -c id': 'Unsupported remote URL: ext::',
+        'evil://host/repo': 'Unsupported remote URL: evil://',
       };
       for (const [url, error] of Object.entries(rejected)) {
         await expect(service.addRemote('origin', url), JSON.stringify(url)).rejects.toThrow(error);

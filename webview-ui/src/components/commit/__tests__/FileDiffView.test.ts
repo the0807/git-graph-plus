@@ -735,4 +735,18 @@ describe('FileDiffView syntax highlighting', () => {
     await rerender({ diff: oneLine('b.ts', 'const second = 2;') });
     expect(container.querySelector('.line-content')?.textContent).toBe('const second = 2;');
   }, 15_000);
+
+  it('colours a change far down a long file, where lines are highlighted one by one', async () => {
+    const n = 4500;
+    const lines = Array.from({ length: n }, (_, i) => `const v${i} = ${i};`);
+    const text = lines.join('\n');
+    const diff: DiffData = {
+      file: 'a.ts', isBinary: false, isImage: false, content: { oldPath: 'a.ts', newPath: 'a.ts', oldText: text, newText: text },
+      hunks: [{ header: '', oldStart: n, oldLines: 1, newStart: n, newLines: 1, lines: [
+        { type: 'delete', content: lines[n - 1], oldLineNumber: n }, { type: 'add', content: lines[n - 1], newLineNumber: n },
+      ] }],
+    };
+    const { container } = render(FileDiffView, { diff, commitHash: 'x' });
+    await waitUntil(() => container.querySelector('.line-content span[style*="color"]'), { timeout: 10_000 });
+  }, 15_000);
 });

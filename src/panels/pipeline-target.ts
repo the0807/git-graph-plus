@@ -47,9 +47,9 @@ export function pushedTip({ head, branches }: BranchData): { ref: string; hash: 
   return pushed ? { ref: 'HEAD', hash: pushed.hash } : null;
 }
 
-/** Changes when something was pushed or fetched, or another branch checked out. */
+/** Changes when something was pushed or fetched, another branch checked out, or the remotes or the preferred one changed. */
 export function remoteState(refs: BranchData): string {
-  return JSON.stringify([refs.branches.filter(b => b.remote).map(b => [b.name, b.hash]), pushedTip(refs)?.hash ?? '', refs.remotes]);
+  return JSON.stringify([refs.branches.filter(b => b.remote).map(b => [b.name, b.hash]), pushedTip(refs)?.hash ?? '', refs.remotes, refs.preferredRemote]);
 }
 
 /** Tells tags from branches by the refs here: the forges' lists don't say. */

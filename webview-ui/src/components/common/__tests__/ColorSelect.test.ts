@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import ColorSelect from '../ColorSelect.svelte';
 import { tooltip } from '../../../lib/actions/tooltip';
+import { BRANCH_MENU_LIMIT } from '../../../lib/branch-menu';
 import { settle } from '../../../__tests__/host-reply';
 
 const options = [
@@ -31,6 +32,31 @@ describe('ColorSelect', () => {
     const sized = [...container.querySelectorAll('.sizer-item')].map(el => el.textContent?.trim());
     expect(sized.length).toBeLessThan(100);
     expect(sized).toContain('the-longest-branch-name');
+  });
+
+  it('draws a part of a very long list, the chosen option first, and finds the rest by name', async () => {
+    const many = Array.from({ length: 3000 }, (_, i) => ({ value: `b${i}`, label: `b${i}`, color: '' }));
+    const onChange = vi.fn();
+    const { container } = render(ColorSelect, { options: many, value: 'b2500', onChange });
+    await fireEvent.click(container.querySelector('.color-select-btn')!);
+    await settle();
+    const shown = () => [...container.querySelectorAll('.color-select-option')].map(el => el.textContent?.trim());
+    expect(shown()).toHaveLength(BRANCH_MENU_LIMIT);
+    expect(shown()[0]).toBe('b2500');
+    expect(container.querySelector('.dd-more')).not.toBeNull();
+    const search = container.querySelector<HTMLInputElement>('.menu-search-input')!;
+    expect(document.activeElement).toBe(search);
+    await fireEvent.input(search, { target: { value: 'B2999' } });
+    expect(shown()).toEqual(['b2999']);
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith('b2999');
+    expect(container.querySelector('.color-select-dropdown')).toBeNull();
+  });
+
+  it('has no search box for a short list', async () => {
+    const { container } = render(ColorSelect, { options, value: 'main', onChange: vi.fn() });
+    await fireEvent.click(container.querySelector('.color-select-btn')!);
+    expect(container.querySelector('.menu-search-input')).toBeNull();
   });
 
   it('shows the option matching `value` as the current selection', () => {

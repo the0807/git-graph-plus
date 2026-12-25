@@ -183,6 +183,15 @@ describe('GitService integration — state mutations', () => {
       expect(tip.subject).toBe('reworded');
     });
 
+    it('keeps lines starting with # under commit.cleanup=strip', async () => {
+      commit(repo.path, 'base', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['config', 'commit.cleanup', 'strip']);
+      await svc.amendCommit({ message: 'title\n\n#123 fixed' });
+      expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('title\n\n#123 fixed');
+      await svc.amendCommit({ keepMessage: true });
+      expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('title\n\n#123 fixed');
+    });
+
     it('rejects an empty message when not keeping the message', async () => {
       commit(repo.path, 'base', { 'a.txt': 'a\n' });
       await expect(svc.amendCommit({ message: '   ' })).rejects.toThrow();

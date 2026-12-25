@@ -738,7 +738,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.noMatches': '일치하는 pipeline이 없습니다',
   'pipelines.loadMore': '이전 pipeline 더 불러오기',
   'pipelines.resizeList': '목록 너비 조절',
-  'pipelines.none': '아직 pipeline이 없습니다. push나 태그로 시작되면 여기에 표시됩니다.',
+  'pipelines.none': '아직 pipeline이 없습니다. Push나 태그로 시작되면 여기에 표시됩니다.',
   'pipelines.noRemote': '이 레포지토리에는 리모트가 없어 표시할 pipeline이 없습니다.',
   'pipelines.unsupported': 'Pipeline은 GitHub와 GitLab만 지원합니다. {host}는 둘 중 어느 것도 아닌 것으로 보입니다.',
   'pipelines.unsupportedHint': '직접 운영하는 GitHub나 GitLab 서버라면 gitGraphPlus.repoLinkHosts 설정에 호스트를 추가하세요.',

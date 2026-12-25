@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../l10n', () => ({ t: (id: string, ...args: string[]) => [id, ...args].join('|') }));
 
 import { errorMessageOf, noPushRemoteText } from '../error-message';
-import { GitError, NoPushRemoteError, RefusedError } from '../../git/git-service';
+import { GitError, GitTimeoutError, NoPushRemoteError, RefusedError } from '../../git/git-service';
 
 describe('errorMessageOf', () => {
   it("shows a GitError's cleaned-up stderr, not the whole command line", () => {
@@ -22,6 +22,18 @@ describe('errorMessageOf', () => {
     ['rebase-list-changed', 'rebaseListChanged'], ['staged-before-squash', 'stagedBeforeSquash'], ['stash-gone', 'stashGone'],
   ] as const)('explains why an operation was refused: %s', (reason, id) => {
     expect(errorMessageOf(new RefusedError(reason))).toBe(id);
+  });
+
+  it.each([
+    ['remote-url-invalid', '', 'remoteUrlInvalid'], ['remote-url-unsupported', 'ext::', 'remoteUrlUnsupported|ext::'],
+    ['flow-not-initialized', '', 'flowNotInitialized'], ['flow-type-missing', 'bugfix', 'flowTypeMissing|bugfix'],
+    ['flow-type-stays', 'support', 'flowTypeStays|support'], ['flow-branch-missing', 'feature/x', 'flowBranchMissing|feature/x'],
+  ] as const)('says what was refused: %s', (reason, detail, text) => {
+    expect(errorMessageOf(new RefusedError(reason, detail))).toBe(text);
+  });
+
+  it('says which command took too long, in seconds', () => {
+    expect(errorMessageOf(new GitTimeoutError(['log', '--all'], 60_000))).toBe('gitTimedOut|log|60');
   });
 
   it('explains a skipped push and shows any other error as is', () => {

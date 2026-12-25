@@ -411,10 +411,10 @@ export class PanelPipelines {
     return { kind: err.kind, until };
   }
 
-  /** The remotes with pipelines, read again only when the remotes changed. */
+  /** The remotes with pipelines, read again only when they or the preferred one changed. */
   private remotes(state: RepoState): Promise<PipelineRemotes> {
     const { remotes = [], preferredRemote } = state.refs ?? {};
-    const key = JSON.stringify(remotes);
+    const key = JSON.stringify([remotes, preferredRemote]);
     if (state.remotes?.key !== key) {
       state.remotes = { key, read: readPipelineRemotes(this.host.gitService, remotes.map(r => r.name), preferredRemote, readCommitLinkSettings().forgeHosts) };
     }

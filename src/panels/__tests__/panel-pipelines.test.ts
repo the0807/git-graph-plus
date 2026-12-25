@@ -539,6 +539,18 @@ describe('PanelPipelines', () => {
     await expect(pipelines.jobs('nope', '1')).rejects.toThrow();
   });
 
+  it('looks again when another remote becomes the preferred one', async () => {
+    urls = { a: 'https://bitbucket.org/o/r', b: 'https://git.example.com/o/r' };
+    const remotes = Object.keys(urls).map(name => ({ name, fetchUrl: '', pushUrl: '' }));
+    pipelines.onRefs(refs(1, { remotes }));
+    pipelines.onGraphShown();
+    await settle();
+    expect(last()).toMatchObject({ state: 'unsupported', host: 'bitbucket.org' });
+    pipelines.onRefs(refs(1, { remotes, preferredRemote: 'b' }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(last()).toMatchObject({ state: 'unsupported', host: 'git.example.com' });
+  });
+
   it('says when no remote can have pipelines', async () => {
     urls = { origin: 'https://bitbucket.org/o/r' };
     await show();

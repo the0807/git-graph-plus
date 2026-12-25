@@ -127,7 +127,10 @@
         break;
       case 'ArrowLeft':
         if (item.open) setOpen(item, false);
-        else moveTo(items.findLastIndex((other, i) => i < activeIndex && other.level < item.level));
+        else {
+          const parent = items.findLastIndex((other, i) => i < activeIndex && other.level < item.level);
+          if (parent >= 0) moveTo(parent);
+        }
         break;
       case 'Enter':
       case ' ': activate(item); break;

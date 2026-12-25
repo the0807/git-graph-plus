@@ -4,13 +4,13 @@ import { buildAmendCommandStr, buildRebaseTodo, REWORD_BASE_LINE } from '../reba
 describe('buildAmendCommandStr', () => {
   it('returns --no-edit -m for single-line messages', () => {
     const cmd = buildAmendCommandStr('hello world');
-    expect(cmd).toBe("git commit --amend --no-edit -m 'hello world'");
+    expect(cmd).toBe("git commit --amend --cleanup=whitespace --no-edit -m 'hello world'");
   });
 
   it('returns printf pipeline for multi-line messages', () => {
     const cmd = buildAmendCommandStr('subject\n\nbody line');
     expect(cmd).toContain('printf');
-    expect(cmd).toContain('git commit --amend -F -');
+    expect(cmd).toContain('git commit --amend --cleanup=whitespace -F -');
     expect(cmd).toContain("'subject'");
     expect(cmd).toContain("''");
     expect(cmd).toContain("'body line'");
@@ -44,7 +44,7 @@ describe('buildRebaseTodo update-ref lines', () => {
     expect(todo).toEqual([
       REWORD_BASE_LINE,
       'pick aaa',
-      `exec if [ "$(git rev-parse HEAD)" != "$(cat "$(git rev-parse --git-path rebase-merge/ghg-reword-base)")" ]; then git commit --amend --no-edit -m 'A'; fi`,
+      `exec if [ "$(git rev-parse HEAD)" != "$(cat "$(git rev-parse --git-path rebase-merge/ghg-reword-base)")" ]; then git commit --amend --cleanup=whitespace --no-edit -m 'A'; fi`,
       'update-ref refs/heads/one',
       'pick bbb',
       'fixup ccc',

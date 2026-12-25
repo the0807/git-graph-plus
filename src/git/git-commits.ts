@@ -67,7 +67,8 @@ export class GitCommits {
    * - only → `--only` (amend message/metadata only; do NOT fold staged changes in)
    */
   async amendCommit(options?: { message?: string; keepMessage?: boolean; resetDate?: boolean; resetAuthor?: boolean; only?: boolean }): Promise<void> {
-    const args = ['commit', '--amend'];
+    // --cleanup=whitespace: commit.cleanup=strip would drop lines starting with `#`.
+    const args = ['commit', '--amend', '--cleanup=whitespace'];
     if (options?.only) {
       args.push('--only');
     }

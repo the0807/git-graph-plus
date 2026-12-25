@@ -14,13 +14,14 @@ function shellEscapeForExec(s: string): string {
  * Build a `git commit --amend` command for use in interactive rebase exec lines.
  * Single-line messages → `--no-edit -m 'msg'`.
  * Multi-line messages → POSIX printf pipeline to preserve newlines.
+ * `--cleanup=whitespace` keeps lines starting with `#`, whatever commit.cleanup says.
  */
 export function buildAmendCommandStr(message: string): string {
   if (!message.includes('\n')) {
-    return `git commit --amend --no-edit -m ${shellEscapeForExec(message)}`;
+    return `git commit --amend --cleanup=whitespace --no-edit -m ${shellEscapeForExec(message)}`;
   }
   const parts = message.split('\n').map(shellEscapeForExec);
-  return `printf '%s\\n' ${parts.join(' ')} | git commit --amend -F -`;
+  return `printf '%s\\n' ${parts.join(' ')} | git commit --amend --cleanup=whitespace -F -`;
 }
 
 /** Where the HEAD before a reworded pick is kept, inside the rebase's own

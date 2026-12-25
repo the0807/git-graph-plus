@@ -532,6 +532,19 @@ describe('MainPanel status-only refresh', () => {
     expect(shown[0].subject).toBe('Uncommitted changes (2)');
   });
 
+  it('keeps the row it read while Simplify was toggled', async () => {
+    H.git.log.mockResolvedValue([commit('a'), commit('b')]);
+    await dispatch({ type: 'getLog', payload: {} });
+    let finish!: (row: unknown) => void;
+    H.git.uncommittedRow.mockImplementationOnce(() => new Promise(r => { finish = r as (row: unknown) => void; }));
+    const refresh = (MainPanel.currentPanel as unknown as Refresh).refreshAll('status');
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    await dispatch({ type: 'setSimplifyGraph', payload: { enabled: true } });
+    finish(uncommitted);
+    await refresh;
+    expect((postedOfType('logData').at(-1)!.payload!.commits as Array<{ hash: string }>)[0].hash).toBe('UNCOMMITTED');
+  });
+
   it('posts nothing when a clean tree stays clean', async () => {
     H.git.log.mockResolvedValue([commit('a')]);
     await dispatch({ type: 'getLog', payload: {} });

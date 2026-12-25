@@ -5,7 +5,7 @@ import { resolveFallbackEncoding } from './text-decoding';
 import { currentRepoHost } from './current-host';
 import type { RepoHost } from './repo-host';
 import { isCredentialFailure } from './git-error-formatter';
-import { GitError, NoPushRemoteError, RefusedError, type NoPushRemoteReason, type RefusalReason } from './git-error';
+import { GitError, GitTimeoutError, NoPushRemoteError, RefusedError, type NoPushRemoteReason, type RefusalReason } from './git-error';
 import type { ExecOptions, GitHost } from './git-host';
 import { GitDifftool } from './git-difftool';
 import { gitEnv } from './git-process';
@@ -36,7 +36,7 @@ import { GitDiff } from './git-diff';
 import type { MultiCommitDiff } from './multi-commit-diff';
 import { aggregateStats, periodArgs, type RepoStats, type StatsPeriod } from './git-stats';
 
-export { GitError, NoPushRemoteError, RefusedError };
+export { GitError, GitTimeoutError, NoPushRemoteError, RefusedError };
 export type { NoPushRemoteReason, RefusalReason };
 
 export type { PushOutcome } from './git-push';

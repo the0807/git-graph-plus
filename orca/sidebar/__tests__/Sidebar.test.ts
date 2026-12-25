@@ -134,6 +134,9 @@ describe('the sidebar', () => {
     expect(active()).toBe('Branches');
     press('End');
     expect(active()).toBe('Worktrees');
+    // A closed section has nothing to close and no parent to go to.
+    press('ArrowLeft');
+    expect(active()).toBe('Worktrees');
     press('ArrowRight');
     expect(actions.toggle).toHaveBeenLastCalledWith('worktrees', null, true);
     press('Home');

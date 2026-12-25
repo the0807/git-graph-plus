@@ -128,5 +128,12 @@
   "pipelineRateLimited": "Too many requests to the host. Try again later.",
   "pipelineOffline": "The host can't be reached. Check your connection.",
   "pipelineFailed": "The host refused the request: {0}",
-  "pipelineGone": "This pipeline is no longer on the list. Refresh and try again."
+  "pipelineGone": "This pipeline is no longer on the list. Refresh and try again.",
+  "gitTimedOut": "git {0} took longer than {1} seconds and was stopped.",
+  "remoteUrlInvalid": "Enter a valid remote URL. It can't be empty, start with '-' or contain control characters.",
+  "remoteUrlUnsupported": "Remote URLs starting with '{0}' are not supported.",
+  "flowNotInitialized": "Git Flow is not initialized for this repository.",
+  "flowTypeMissing": "This repository's workflow has no {0} branches.",
+  "flowTypeStays": "A {0} branch is meant to stay and is not finished.",
+  "flowBranchMissing": "Git Flow reported success, but branch '{0}' was not created."
 }

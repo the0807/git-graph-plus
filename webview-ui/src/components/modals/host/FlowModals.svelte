@@ -61,5 +61,3 @@
     }}
   />
 {/if}
-
-<!-- Commit row modals (opened from the graph's menus and double-clicks) -->

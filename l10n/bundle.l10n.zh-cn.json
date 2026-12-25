@@ -128,5 +128,12 @@
   "pipelineRateLimited": "对主机的请求过多，请稍后再试。",
   "pipelineOffline": "无法连接到主机，请检查网络。",
   "pipelineFailed": "主机拒绝了请求：{0}",
-  "pipelineGone": "该 pipeline 已不在列表中，请刷新后重试。"
+  "pipelineGone": "该 pipeline 已不在列表中，请刷新后重试。",
+  "gitTimedOut": "git {0} 超过 {1} 秒未完成，已中止。",
+  "remoteUrlInvalid": "请输入有效的远程仓库 URL。不能为空、以 '-' 开头或包含控制字符。",
+  "remoteUrlUnsupported": "不支持以 '{0}' 开头的远程仓库 URL。",
+  "flowNotInitialized": "此仓库尚未初始化 Git Flow。",
+  "flowTypeMissing": "此仓库的工作流没有 {0} 分支。",
+  "flowTypeStays": "{0} 分支会一直保留，无法完成。",
+  "flowBranchMissing": "Git Flow 报告成功，但未创建分支 '{0}'。"
 }

@@ -133,7 +133,7 @@ export const zh: Record<I18nKey, string> = {
   'staged.count': '{count} 个 staged',
   'staged.none': '没有 staged 的更改',
   'staged.checking': '正在检查 staged 的更改',
-  'amend.pushedWarning': '该 commit 已 push。Amend 会重写历史，需要<span class="modal-emph modal-emph--danger">force push</span>，并可能影响协作者。',
+  'amend.pushedWarning': '该 commit 已 push。Amend 会重写历史，需要 <span class="modal-emph modal-emph--danger">force push</span>，并可能影响协作者。',
   'amend.message': 'Commit 消息',
   'amend.keepMessage': '保持 commit 消息不变',
   'amend.resetDate': '将时间改为当前',
@@ -549,7 +549,7 @@ export const zh: Record<I18nKey, string> = {
   'rebase.pause.abort': '中止',
 
   // Defaults
-  'deleteBranch.forceWarning': '即使存在<span class="modal-emph modal-emph--danger">未 merge 的 commit</span>也会强制删除分支。',
+  'deleteBranch.forceWarning': '即使存在<span class="modal-emph modal-emph--danger">未 merge 的 commit</span> 也会强制删除分支。',
   'deleteBranch.deleteRemoteWarning': '将同时从远程删除该分支。此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
   'deleteTag.deleteRemoteWarning': '将同时从所有远程仓库删除该标签。此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
   'removeWorktree.deleteBranchWarning': 'Worktree 的分支也将<span class="modal-emph modal-emph--danger">一并删除</span>。',
