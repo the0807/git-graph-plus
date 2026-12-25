@@ -726,6 +726,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.state.canceled': '취소·건너뜀',
   'pipelines.iconLabel': 'Pipeline {state}',
   'pipelines.summary': '{total}개 중 {count}개 {state}',
+  'pipelines.view': 'Pipeline 보기',
   'pipelines.openHint': '클릭하면 Pipelines 탭에서 엽니다',
   'pipelines.moreRuns': '...외 {count}개',
   'pipelines.searchPlaceholder': 'Pipeline 검색 (이름, 브랜치, commit)',

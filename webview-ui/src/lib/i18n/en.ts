@@ -726,6 +726,7 @@ export const en = {
   'pipelines.state.canceled': 'Canceled or skipped',
   'pipelines.iconLabel': 'Pipelines: {state}',
   'pipelines.summary': '{state}: {count} of {total}',
+  'pipelines.view': 'View Pipeline',
   'pipelines.openHint': 'Click to open in Pipelines',
   'pipelines.moreRuns': '...and {count} more',
   'pipelines.searchPlaceholder': 'Search pipelines (name, branch, commit)',

@@ -5,6 +5,7 @@ import { t } from './i18n/index.svelte';
 import { amendPrefillMessage } from './autosquash';
 import { branchStore } from './stores/branches.svelte';
 import { modalStore } from './stores/modals.svelte';
+import { pipelineStore } from './stores/pipelines.svelte';
 import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
 import { openAmendFor } from './amend-flow';
@@ -60,7 +61,7 @@ function compareToLocalItem(hash: string): MenuAction {
  * The commit part of a graph row's context menu, as groups the caller joins
  * with separators: create, commit operations (checkout, cherry-pick, revert:
  * the most used, so near the top), branch operations, push/reset,
- * amend/fixup, compare/bisect, merge folding, then export/copy.
+ * amend/fixup, compare/bisect, merge folding, pipelines, then export/copy.
  */
 export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): MenuAction[][] {
   const { currentBranch, isOnCurrentBranch } = ctx;
@@ -232,6 +233,11 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
       foldGroup.push({ label: t('graph.expandAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: false } }) });
     }
     if (foldGroup.length > 0) groups.push(foldGroup);
+  }
+
+  // ── Pipelines ── what the row's icon opens, also when the icons are off.
+  if (pipelineStore.stateOf(commit.hash)) {
+    groups.push([{ label: t('pipelines.view'), action: () => pipelineStore.open(commit.hash) }]);
   }
 
   // ── Export / Copy ──

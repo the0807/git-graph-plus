@@ -726,6 +726,7 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.state.canceled': '已取消或已跳过',
   'pipelines.iconLabel': 'Pipeline {state}',
   'pipelines.summary': '{total} 个中 {count} 个{state}',
+  'pipelines.view': '查看 Pipeline',
   'pipelines.openHint': '点击在 Pipelines 中打开',
   'pipelines.moreRuns': '...另有 {count} 个',
   'pipelines.searchPlaceholder': '搜索 pipeline（名称、分支、commit）',

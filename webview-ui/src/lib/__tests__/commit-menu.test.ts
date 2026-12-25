@@ -1,9 +1,12 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { buildCommitMenuGroups, type CommitMenuContext } from '../commit-menu';
 import { branchStore } from '../stores/branches.svelte';
 import { modalStore } from '../stores/modals.svelte';
+import { pipelineStore } from '../stores/pipelines.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { Commit, Ref } from '../types';
+import { run } from '../../../../src/pipelines/__tests__/run-fixture';
+import { ready } from '../../__tests__/pipelines-fixture';
 
 const person = { name: 'a', email: 'a@x', date: '' };
 function commit(over: Partial<Commit> = {}): Commit {
@@ -169,5 +172,39 @@ describe('New Worktree on a commit', () => {
     globalThis.__postedMessages = [];
     item(commit({ refs: [{ type: 'branch', name: 'feat' }] }), ctx(), 'New Worktree').action();
     expect(requested()).toEqual(['feat']);
+  });
+});
+
+describe('View Pipeline on a commit', () => {
+  afterEach(() => {
+    pipelineStore.clear();
+    uiStore.showPipelineStatus = true;
+    uiStore.viewMode = 'graph';
+  });
+
+  it('stands between merge folding and export, and opens the run', () => {
+    const shown = run(1, { hash: 'c1' });
+    pipelineStore.receive(ready([shown]));
+    const x = ctx({ fold: 'expanded' });
+    const groups = buildCommitMenuGroups(commit(), x).map(g => g.map(i => i.label));
+    const at = groups.findIndex(g => g.includes('View Pipeline'));
+    expect(groups[at]).toEqual(['View Pipeline']);
+    expect(groups[at - 1]).toContain('Collapse Merge');
+    expect(groups[at + 1]).toContain('Save as Patch');
+
+    item(commit(), x, 'View Pipeline').action();
+    expect(pipelineStore.selectedRunId).toBe(shown.id);
+    expect(uiStore.viewMode).toBe('pipelines');
+  });
+
+  it('is offered with the icons turned off too', () => {
+    pipelineStore.receive(ready([run(1, { hash: 'c1' })]));
+    uiStore.showPipelineStatus = false;
+    expect(labels(commit(), ctx())).toContain('View Pipeline');
+  });
+
+  it('is left out where the commit has no known pipeline', () => {
+    pipelineStore.receive(ready([run(1, { hash: 'other' })]));
+    expect(labels(commit(), ctx())).not.toContain('View Pipeline');
   });
 });
