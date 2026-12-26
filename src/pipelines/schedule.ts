@@ -6,11 +6,13 @@ export interface ScheduleState {
   signedIn: boolean;
   view: 'tab' | 'graph';
   /** Whose runs are going on: `mine` are those of the current branch and of
-   *  what was just pushed; `held` ones all wait for somebody. */
-  active: 'mine' | 'others' | 'held' | 'none';
+   *  what was just pushed. Not one that waits for somebody. */
+  active: 'mine' | 'others' | 'none';
   /** When a push went out whose runs are looked for. */
   pushedAt: number | null;
   newRunSeen: boolean;
+  /** The forge doesn't answer this login: only the user can change that. */
+  refused: boolean;
   /** The forge takes no requests until then. */
   blockedUntil: number | null;
 }
@@ -19,26 +21,30 @@ const AFTER_PUSH_MS = 5_000;
 /** How long a push's runs are looked for: it may well start none. */
 const AFTER_PUSH_LIMIT_MS = 60_000;
 const RUNNING_MS = 10_000;
-/** In the graph, others' runs matter less. */
-const OTHERS_RUNNING_MS = 60_000;
+/** For others' runs in the graph, and for new ones that nothing here tells of:
+ *  a tag pushed in a terminal, a run started on the web. An answer that didn't
+ *  change doesn't count against GitHub's limit. */
+const IDLE_MS = 30_000;
+/** Between two looks for older runs that wait for somebody. */
 export const HELD_MS = 300_000;
 /** GitHub allows 60 requests an hour without a login: this leaves room for the
  *  jobs of the run on screen. */
 export const PUBLIC_MS = 150_000;
+/** The same with nothing to follow: several windows share those requests. */
+const PUBLIC_IDLE_MS = 300_000;
 
 /** Whether a push's runs are still looked for. */
 export function isSearching(now: number, pushedAt: number | null, newRunSeen: boolean): boolean {
   return pushedAt !== null && !newRunSeen && now - pushedAt < AFTER_PUSH_LIMIT_MS;
 }
 
-/** Milliseconds until the next look, or null when nothing is left to follow. */
-export function nextPollDelay({ now, visible, signedIn, view, active, pushedAt, newRunSeen, blockedUntil }: ScheduleState): number | null {
+/** Milliseconds until the next look, or null when none is of use. */
+export function nextPollDelay({ now, visible, signedIn, view, active, pushedAt, newRunSeen, refused, blockedUntil }: ScheduleState): number | null {
   if (!visible) return null;
   if (blockedUntil !== null && blockedUntil > now) return blockedUntil - now;
-  let delay: number;
-  if (isSearching(now, pushedAt, newRunSeen)) delay = AFTER_PUSH_MS;
-  else if (active === 'none') return null;
-  else if (active === 'held') delay = HELD_MS;
-  else delay = active === 'mine' || view === 'tab' ? RUNNING_MS : OTHERS_RUNNING_MS;
-  return signedIn ? delay : Math.max(delay, PUBLIC_MS);
+  const searching = isSearching(now, pushedAt, newRunSeen);
+  if (!searching && active === 'none' && refused) return null;
+  if (!signedIn) return searching || active !== 'none' ? PUBLIC_MS : PUBLIC_IDLE_MS;
+  if (searching) return AFTER_PUSH_MS;
+  return active === 'mine' || (active === 'others' && view === 'tab') ? RUNNING_MS : IDLE_MS;
 }

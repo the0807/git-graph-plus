@@ -1,5 +1,5 @@
 import type { GitService } from '../git/git-service';
-import { REMOTES_PREFIX } from '../git/ref-names';
+import { REMOTES_PREFIX, tagRef } from '../git/ref-names';
 import type { BranchData } from '../git/types';
 import { mainRemote, splitUpstreamRef } from '../git/upstream-ref';
 import { parseRemoteHost } from '../git/commit-link-rules';
@@ -50,6 +50,18 @@ export function pushedTip({ head, branches }: BranchData): { ref: string; hash: 
 /** Changes when something was pushed or fetched, another branch checked out, or the remotes or the preferred one changed. */
 export function remoteState(refs: BranchData): string {
   return JSON.stringify([refs.branches.filter(b => b.remote).map(b => [b.name, b.hash]), pushedTip(refs)?.hash ?? '', refs.remotes, refs.preferredRemote]);
+}
+
+/** The remote branches and tags that are new or moved, as full refs: what a
+ *  push from anywhere on this computer leaves, or a fetch, which looks the
+ *  same. Of a tag only its creation shows, not its push. */
+export function movedRefs(before: BranchData, after: BranchData): string[] {
+  const refs = ({ branches, tags }: BranchData) => new Map([
+    ...branches.filter(b => b.remote).map(b => [REMOTES_PREFIX + b.name, b.hash] as const),
+    ...tags.map(tag => [tagRef(tag.name), tag.hash] as const),
+  ]);
+  const known = refs(before);
+  return [...refs(after)].filter(([ref, hash]) => known.get(ref) !== hash).map(([ref]) => ref);
 }
 
 /** Tells tags from branches by the refs here: the forges' lists don't say. */

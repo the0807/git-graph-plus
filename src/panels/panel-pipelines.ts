@@ -7,7 +7,7 @@ import { assertHash } from '../pipelines/graphql';
 import { ForgeError } from '../pipelines/http';
 import { RunList, type RunPage } from '../pipelines/run-list';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS } from '../pipelines/schedule';
-import { goesOn, isActive } from '../pipelines/status';
+import { goesOn } from '../pipelines/status';
 import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope } from '../pipelines/types';
 import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings, readShowPipelineStatus } from '../utils/config';
@@ -17,7 +17,7 @@ import type { ExtensionMessage } from '../utils/message-bus';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { apiFor, connectHere, PipelineConnections, type ConnectTo } from './pipeline-connections';
 import { PipelineDetails } from './pipeline-details';
-import { defaultPipelineRemote, pushedTip, readPipelineRemotes, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
+import { defaultPipelineRemote, movedRefs, pushedTip, readPipelineRemotes, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
 import { fetchBranchData } from './ref-data';
 
 export interface PipelinesHost {
@@ -136,8 +136,10 @@ export class PanelPipelines {
   /** The refs were read. `asked`: by a refresh the user asked for. */
   onRefs(refs: BranchData, asked = false): void {
     const { state } = this;
-    const moved = !state.refs || remoteState(state.refs) !== remoteState(refs);
+    const before = state.refs;
+    const moved = !before || remoteState(before) !== remoteState(refs);
     state.refs = refs;
+    if (before) runInBackground(this.expectMoved(state, movedRefs(before, refs)), 'pipeline status');
     if (!state.graphShown && !this.inView) return;
     if (asked) {
       state.asked = true;
@@ -189,6 +191,20 @@ export class PanelPipelines {
     const { state } = this;
     const at = Date.now();
     this.expect(state, { at, hashes: await this.host.gitService.commitHashes(refs) });
+  }
+
+  /** Look for the runs of refs that moved, maybe by a push in a terminal: the
+   *  forge starts them only after that. */
+  private async expectMoved(state: RepoState, refs: string[]): Promise<void> {
+    if (refs.length === 0) return;
+    const at = Date.now();
+    // After a fetch of many, any new run will do.
+    const hashes = refs.length <= MAX_PUSHED ? await this.host.gitService.commitHashes(refs) : [];
+    const { search } = state;
+    // Pushed from here: that search knows better what it is for.
+    const covered = search !== null && at - search.at < CLOCK_SKEW_MS
+      && (search.hashes.length > 0 ? hashes.length > 0 && hashes.every(hash => search.hashes.includes(hash)) : !search.seen);
+    if (!covered) this.expect(state, { at, hashes }, []);
   }
 
   /** What would sign in to the remote on screen; null once signed in. */
@@ -270,16 +286,17 @@ export class PanelPipelines {
     // Without a login there is nothing to follow; after a limit it looks again.
     if (!connection && blockedUntil === null) return null;
     const mine = new Set([...state.pushed, state.tip?.hash]);
-    const open = state.list.runs.filter(run => isActive(run.state));
-    const active = open.filter(goesOn);
+    const active = state.list.runs.filter(goesOn);
+    const problem = state.problem?.kind;
     return nextPollDelay({
       now: Date.now(),
       visible: this.wanted,
       signedIn: !connection?.missing,
       view: this.inView ? 'tab' : 'graph',
-      active: active.some(run => mine.has(run.hash)) ? 'mine' : active.length > 0 ? 'others' : open.length > 0 ? 'held' : 'none',
+      active: active.some(run => mine.has(run.hash)) ? 'mine' : active.length > 0 ? 'others' : 'none',
       pushedAt: state.search?.at ?? null,
       newRunSeen: state.search?.seen ?? false,
+      refused: problem === 'unauthorized' || problem === 'forbidden' || problem === 'not-found',
       blockedUntil,
     });
   }

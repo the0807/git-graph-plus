@@ -246,7 +246,7 @@ describe('PanelPipelines: what it asks for again', () => {
     end(1, 120);
     await vi.advanceTimersByTimeAsync(180_000);
     expect(ready().runs.map(r => r.state)).toEqual(Array(101).fill('passed'));
-    expect(vi.getTimerCount()).toBe(0);
+    expect(await nextLook(30_000)).toEqual(['first']);
   });
 
   it('spends one request a look without a login', async () => {
@@ -395,17 +395,65 @@ describe('PanelPipelines', () => {
     runs[0] = raw(9);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(ready().runs.find(r => r.id === '9')?.state).toBe('passed');
-    expect(vi.getTimerCount()).toBe(0);
+    const asked = lists().length;
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(lists()).toHaveLength(asked);
+  });
+
+  const started = (id: number, after: number) => raw(id, { ...RUNNING, run_started_at: new Date(NOW + after).toISOString() });
+
+  it.each([
+    ['a branch', () => refs(1, { branches: [branch('main', 1, { current: true, upstream: 'origin/main' }), branch('origin/main', 1, { remote: 'origin' }), branch('origin/topic', 9, { remote: 'origin' })] })],
+    ['a tag', () => refs(1, { tags: [{ name: 'v9', hash: hash(9).slice(-7), isAnnotated: false }] })],
+  ])('finds the run of %s pushed in a terminal, which starts only after the push', async (_name, pushed) => {
+    await show();
+    await vi.advanceTimersByTimeAsync(10_000);
+    pipelines.onRefs(pushed());
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(ready().runs.map(r => r.id)).toEqual(['1']);
+    runs = [started(9, 17_000), raw(1)];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ready().runs[0]).toMatchObject({ id: '9', state: 'running' });
+  });
+
+  it('finds a run that nothing here tells of, with one request a look', async () => {
+    await show();
+    sent = [];
+    runs = [started(9, 20_000), raw(1)];
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ready().runs[0].id).toBe('9');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not search again for what was pushed here and has been found', async () => {
+    await show();
+    await pipelines.onPushed([hash(1)]);
+    runs = [raw(9, { head_sha: hash(1), run_started_at: new Date(NOW + 1_000).toISOString() }), raw(1)];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ready().runs[0].id).toBe('9');
+    pipelines.onRefs(refs(1, { tags: [{ name: 'v1', hash: hash(1).slice(-7), isAnnotated: false }] }));
+    const asked = lists().length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(lists()).toHaveLength(asked);
+  });
+
+  it('does not keep asking a forge that refuses', async () => {
+    await show();
+    failure = new ForgeError('forbidden', 'x');
+    await pipelines.load();
+    const asked = sent.length;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(sent).toHaveLength(asked);
   });
 
   it('goes on looking when a tagged commit only has its old run', async () => {
     runs = [raw(1)];
     await show();
     await pipelines.onPushed([hash(1)]);
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(vi.getTimerCount()).toBe(1);
+    const looks = async (ms: number) => { const asked = lists().length; await vi.advanceTimersByTimeAsync(ms); return lists().length - asked; };
+    expect(await looks(20_000)).toBe(4);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(await looks(60_000)).toBe(2);
   });
 
   it('finds the current branch\'s commit in a busy repository, and follows others\' runs slowly', async () => {
@@ -414,7 +462,7 @@ describe('PanelPipelines', () => {
     expect(ready().runs).toHaveLength(51);
     expect(ready().runs.at(-1)?.id).toBe('1');
     const count = sent.length;
-    await vi.advanceTimersByTimeAsync(59_000);
+    await vi.advanceTimersByTimeAsync(29_000);
     expect(sent).toHaveLength(count);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(sent.length).toBeGreaterThan(count);
