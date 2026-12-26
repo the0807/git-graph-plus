@@ -8,9 +8,10 @@ import { useHandlerHarness } from './handlers.helpers';
 const { h, send, gitReturns } = useHandlerHarness();
 
 describe('app handlers', () => {
-  it('openExternalUrl opens an http(s) link', async () => {
-    await send({ type: 'openExternalUrl', payload: { url: 'https://github.com/o/r/issues/1' } });
-    expect(V.openExternal).toHaveBeenCalledWith({ value: 'https://github.com/o/r/issues/1' });
+  it('openExternalUrl opens an http(s) link as it is written', async () => {
+    const url = 'https://example.com/a%2Fb?q=c%2B%2B%26d#e';
+    await send({ type: 'openExternalUrl', payload: { url } });
+    expect(V.openExternal.mock.calls).toEqual([[url]]);
   });
 
   // A commit message is someone else's text: a link in it must not open a

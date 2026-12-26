@@ -2,6 +2,7 @@ import { isHttpUrl } from '../../utils/http-url';
 import * as vscode from 'vscode';
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
+import { openWebUrl } from '../../utils/open-url';
 import type { MessageHandlers } from './context';
 
 /** Editor and VS Code integration: settings, user identity, clipboard, notifications. */
@@ -19,7 +20,7 @@ export const appHandlers = {
   openExternalUrl: async (_ctx, message) => {
     const url = message.payload?.url;
     if (typeof url === 'string' && isHttpUrl(url)) {
-      await vscode.env.openExternal(vscode.Uri.parse(url));
+      await openWebUrl(url);
     }
   },
 

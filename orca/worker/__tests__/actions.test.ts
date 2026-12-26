@@ -354,11 +354,11 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     expect(orca.messages('s').filter(m => m.type === 'showFileDiff').map(m => m.payload)).toEqual([{ file: 'a.txt' }]);
     await act({ type: 'copyToClipboard', payload: { text: 'abc' } });
     await act({ type: 'copyFilePath', payload: { file: 'a.txt' } });
-    await act({ type: 'openExternalUrl', payload: { url: 'https://example.com/x' } });
+    await act({ type: 'openExternalUrl', payload: { url: 'https://example.com/x?q=a%26b' } });
     await act({ type: 'saveCommitPatch', payload: { hash: second } });
     expect(tasks).toMatchObject([
       { kind: 'copy', text: 'abc' }, { kind: 'copy', text: join(repo, 'a.txt') },
-      { kind: 'openExternal', url: 'https://example.com/x' }, { kind: 'saveAs', name: expect.stringMatching(/\.patch$/) as string },
+      { kind: 'openExternal', url: 'https://example.com/x?q=a%26b' }, { kind: 'saveAs', name: expect.stringMatching(/\.patch$/) as string },
     ]);
     const saved = tasks.at(-1) as Extract<FrameTask, { kind: 'saveAs' }>;
     expect(Buffer.from(saved.base64, 'base64').toString()).toContain('+two');

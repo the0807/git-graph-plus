@@ -3,6 +3,7 @@ import type { GitService } from '../git/git-service';
 import { remoteUrlToRepositoryWebUrl } from '../git/commit-link-rules';
 import { pullRequestUrl } from '../git/pull-request-url';
 import { trackedOnRemote } from '../git/upstream-ref';
+import { openWebUrl } from './open-url';
 import { readCommitLinkSettings } from './config';
 import { t } from './l10n';
 
@@ -17,7 +18,7 @@ export async function openRemoteInBrowser(git: GitService, remoteName: string): 
   if (!webUrl) {
     throw new Error(t('openRemoteRepositoryFailed', remoteUrl));
   }
-  await vscode.env.openExternal(vscode.Uri.parse(webUrl));
+  await openWebUrl(webUrl);
 }
 
 /**
@@ -33,9 +34,7 @@ export async function openPullRequestPage(git: GitService, branch: string, remot
   const url = pullRequestUrl(remoteUrl, source.branch, defaultBranch, readCommitLinkSettings().forgeHosts);
   if (!url) throw new Error(t('pullRequestHostUnknown', remoteUrl));
   if (source.ahead > 0) void vscode.window.showInformationMessage(t('pullRequestUnpushed', branch, source.ahead));
-  // As a string, which VS Code opens as it is: a Uri is decoded and encoded
-  // again, and a `#` or `&` in a branch's name doesn't survive that.
-  await vscode.env.openExternal(url as unknown as vscode.Uri);
+  await openWebUrl(url);
 }
 
 /** Where a local branch is on a remote, and how many commits it has that
