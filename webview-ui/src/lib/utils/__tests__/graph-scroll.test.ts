@@ -28,7 +28,7 @@ beforeEach(() => {
   margins = Array.from({ length: ROWS }, () => 24);
   el = element({ clientHeight: 330, clientWidth: 800 });
   scroll = new GraphScroll({
-    rowCount: () => ROWS, position: hash => (hash === 'gone' ? undefined : Number(hash)),
+    rowCount: () => ROWS, hashAt: String, position: hash => (hash === 'gone' ? undefined : Number(hash)),
     columns: () => graphColumns(margins, 800, 345), leftMargin: () => margins, onFrame,
   });
   scroll.container = el;

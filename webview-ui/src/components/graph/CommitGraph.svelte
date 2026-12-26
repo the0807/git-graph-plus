@@ -87,6 +87,7 @@
 
   const scroll = new GraphScroll({
     rowCount: () => displayCommits.length,
+    hashAt: row => displayCommits[row]?.hash,
     position: hash => displayPositions.get(hash),
     columns: () => columns,
     leftMargin: () => displayLeftMargin,
@@ -102,6 +103,11 @@
     scroll, focus, bisect, foldOf,
     bisectFound: () => !!bisectCulpritHash,
     menuOpen: () => contextMenu !== null,
+  });
+  // Before the jumps: one asked for while the graph was away starts from there.
+  // Sized first, so that the size arriving later doesn't scroll it elsewhere.
+  $effect(() => {
+    if (scroll.container) untrack(() => { scroll.handleResize(); scroll.restore(); });
   });
   followGraphJumps({
     scroll, keyboard,

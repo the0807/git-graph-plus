@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from 'svelte/motion';
 import { computeScrollTop, isRowOffscreen, type ScrollAlign } from '../graph-navigation';
 import { ROW_HEIGHT, visibleRowRange, X_SCALE, type GraphColumns } from '../graph-viewport';
+import { graphViewStore } from '../stores/graph-view';
 import { uiStore } from '../stores/ui.svelte';
 
 // Rows of breathing room kept between the selection and the viewport edge when
@@ -14,6 +15,8 @@ const GLIDE_MS = 500;
 
 interface GraphScrollOptions {
   rowCount: () => number;
+  /** The commit shown in a row. */
+  hashAt: (row: number) => string | undefined;
   /** The row of a shown commit. */
   position: (hash: string) => number | undefined;
   columns: () => GraphColumns;
@@ -106,6 +109,22 @@ export class GraphScroll {
     return true;
   }
 
+  // Kept while scrolling, as the element is gone by the time the graph unmounts.
+  private saveAnchor(): void {
+    const row = Math.floor(this.top / ROW_HEIGHT);
+    const hash = row > 0 ? this.options.hashAt(row) : undefined;
+    graphViewStore.anchor = hash === undefined ? null : { hash, offset: this.top - row * ROW_HEIGHT };
+  }
+
+  /** Scroll back to where the graph was when it was last on the page. */
+  restore(): void {
+    const { anchor } = graphViewStore;
+    const row = anchor ? this.options.position(anchor.hash) : undefined;
+    if (!this.container || !anchor || row === undefined) return;
+    this.container.scrollTop = row * ROW_HEIGHT + anchor.offset;
+    this.top = this.container.scrollTop;
+  }
+
   isOffscreen(row: number): boolean {
     return isRowOffscreen(row, ROW_HEIGHT, this.top, this.rowsHeight);
   }
@@ -125,6 +144,7 @@ export class GraphScroll {
       const st = container.scrollTop;
       const verticalChanged = st !== this.top;
       this.top = st;
+      this.saveAnchor();
       // Auto-pan horizontally only when the vertical position actually moved, so
       // the user can still scroll horizontally on their own between vertical
       // scrolls.

@@ -125,6 +125,49 @@ describe('CommitGraph auto-load history (issue #61)', () => {
   });
 });
 
+describe('CommitGraph after another tab took its place', () => {
+  const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));
+  commits[2].refs = [{ type: 'head', name: 'main' }];
+  const jumps = { headJumpNonce: 1, revealRequest: { hash: 'h50', nonce: 1 }, searchMatchedHashes: new Set(['h40']), searchNavigateHash: 'h40' };
+  const graphOf = (container: HTMLElement) => container.querySelector<HTMLElement>('.commit-graph')!;
+
+  /** A graph scrolled to 615, with the jumps of `jumps` made before. */
+  async function leaveAt615() {
+    commitStore.setData(makeGraphData(commits));
+    const spy = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    const { container, rerender, unmount } = renderCommitGraph();
+    await rerender(jumps);
+    await new Promise(r => setTimeout(r, 600)); // the glide
+    graphOf(container).scrollTop = 615;
+    await fireEvent.scroll(graphOf(container));
+    await new Promise(r => requestAnimationFrame(r));
+    unmount();
+    return spy;
+  }
+
+  it('is where it was left, and makes no jump again', async () => {
+    await leaveAt615();
+    rowFlashStore.reset();
+    const { container } = renderCommitGraph(jumps);
+    await tick();
+    expect(graphOf(container).scrollTop).toBe(615);
+    expect(rowFlashStore.hashes.size).toBe(0);
+  });
+
+  it('follows its row when commits came in meanwhile, and makes a jump asked for meanwhile', async () => {
+    await leaveAt615();
+    commitStore.setData(makeGraphData([makeCommit('new', 'new', ['h0']), ...commits]));
+    const { container, unmount } = renderCommitGraph(jumps);
+    await tick();
+    expect(graphOf(container).scrollTop).toBe(645);
+    unmount();
+    const next = renderCommitGraph({ ...jumps, headJumpNonce: 2 });
+    await tick();
+    expect([...rowFlashStore.hashes]).toContain('h2');
+    await vi.waitFor(() => expect(graphOf(next.container).scrollTop).toBeLessThan(90));
+  });
+});
+
 describe('CommitGraph revealRequest', () => {
   it('scrolls the revealed commit into view without the search highlight', async () => {
     const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));

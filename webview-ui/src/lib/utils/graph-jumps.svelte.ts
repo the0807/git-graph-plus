@@ -1,5 +1,6 @@
 import { untrack } from 'svelte';
 import { commitStore } from '../stores/commits.svelte';
+import { graphViewStore } from '../stores/graph-view';
 import { rowFlashStore } from '../stores/row-effects.svelte';
 import type { GraphKeyboard } from './graph-keyboard.svelte';
 import type { GraphScroll } from './graph-scroll.svelte';
@@ -23,26 +24,27 @@ interface GraphJumpOptions {
 export function followGraphJumps(options: GraphJumpOptions): void {
   const { scroll, keyboard } = options;
 
-  // Scroll to search result when navigating
+  // Scroll to search result when navigating, once: a refresh must not take the
+  // user back to a result they scrolled away from.
   $effect(() => {
     const hash = options.searchHash();
-    if (hash && scroll.container) {
-      keyboard.endJumps();
-      scroll.scrollIntoView(hash, 'center');
-    }
+    if (!hash) { graphViewStore.searchHash = null; return; }
+    if (hash === graphViewStore.searchHash || !scroll.container || options.position(hash) === undefined) return;
+    graphViewStore.searchHash = hash;
+    keyboard.endJumps();
+    scroll.scrollIntoView(hash, 'center');
   });
 
   // Scroll to a revealed commit (Show in Graph / sidebar stash). Keyed on the
   // nonce so repeating the same reveal re-scrolls; the positions are read so a
   // reveal that lands with a new (pinned) commit set scrolls once rows exist.
-  let lastRevealNonce = 0;
   $effect(() => {
     const req = options.reveal();
     // Re-run on resize so a reveal that arrived while hidden still lands.
     void scroll.height;
-    if (!req || !scroll.container || req.nonce === lastRevealNonce) return;
+    if (!req || !scroll.container || req.nonce === graphViewStore.revealNonce) return;
     if (options.position(req.hash) === undefined || !scroll.center(req.hash)) return;
-    lastRevealNonce = req.nonce;
+    graphViewStore.revealNonce = req.nonce;
     keyboard.endJumps();
   });
 
@@ -69,11 +71,10 @@ export function followGraphJumps(options: GraphJumpOptions): void {
 
   // Scroll HEAD into view (centered) when the toolbar button is clicked. The nonce
   // (not the hash) drives this so repeated clicks re-scroll even when HEAD hasn't
-  // changed. The initial value (0) is skipped so opening the graph never jumps.
-  let lastHeadJumpNonce = 0;
+  // changed. One already made is skipped, so opening the graph never jumps.
   $effect(() => {
-    if (options.headJumpNonce() !== lastHeadJumpNonce) {
-      lastHeadJumpNonce = options.headJumpNonce();
+    if (options.headJumpNonce() !== graphViewStore.headJumpNonce) {
+      graphViewStore.headJumpNonce = options.headJumpNonce();
       const headHash = commitStore.headHash;
       if (headHash) {
         scroll.scrollIntoView(headHash, 'center');
