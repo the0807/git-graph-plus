@@ -176,6 +176,7 @@ describe('sidebar commands that open a modal', () => {
       ['gitGraphPlus.fetch', undefined, { modal: 'fetch' }],
       ['gitGraphPlus.pull', undefined, { modal: 'pull' }],
       ['gitGraphPlus.push', undefined, { modal: 'push' }],
+      ['gitGraphPlus.pushBranch', { branch: { name: 'dev' } }, { modal: 'push', branch: 'dev' }],
       ['gitGraphPlus.publishBranch', undefined, { modal: 'push' }],
       ['gitGraphPlus.createBranch', undefined, { modal: 'createBranch' }],
       ['gitGraphPlus.cleanUpBranches', undefined, { modal: 'cleanUpBranches' }],
@@ -216,7 +217,7 @@ describe('sidebar commands that open a modal', () => {
       'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch',
       'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
       'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
-      'gitGraphPlus.removeWorktree', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
+      'gitGraphPlus.removeWorktree', 'gitGraphPlus.pushBranch', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
     ]) {
       await run(id, undefined);
       expect(H.showModalWithPanel, id).not.toHaveBeenCalled();

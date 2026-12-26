@@ -33,6 +33,12 @@ describe('remoteOfFailedOp', () => {
     expect(g.branches).not.toHaveBeenCalled();
   });
 
+  it('takes the branch a push names over the current one', async () => {
+    const g = git([{ name: 'main', current: true, upstream: 'origin/main' }, { name: 'feat', upstream: 'fork/feat' }], ['origin', 'fork']);
+    expect(await remoteOfFailedOp(g, { type: 'push', payload: { branch: 'feat' } })).toBe('fork');
+    expect(await remoteOfFailedOp(g, { type: 'push', payload: {} })).toBe('origin');
+  });
+
   it("falls back to the current branch's upstream remote, even one with a slash", async () => {
     const g = git([{ name: 'main', current: true, upstream: 'my/fork/main' }], ['origin', 'my/fork']);
     expect(await remoteOfFailedOp(g, fetchMsg())).toBe('my/fork');

@@ -12,6 +12,7 @@
   "publishBranchFailed": "Branch created, but publishing '{0}' failed: {1}",
   "pushTagAfterCreateFailed": "Tag created, but pushing '{0}' failed: {1}",
   "pushTagsAfterPushFailed": "Pushed, but pushing the tags failed: {0}",
+  "setUpstreamAfterPushFailed": "Pushed, but setting the upstream failed: {0}",
   "branchCreatedAndCheckedOut": "Switched to new branch '{0}'",
   "undone": "Last action undone",
   "undoChanged": "The repository changed since the undo was shown, so nothing was undone. Open it again to see what it would do now.",

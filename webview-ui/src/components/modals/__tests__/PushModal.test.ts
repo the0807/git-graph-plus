@@ -16,20 +16,19 @@ const baseProps = {
 describe('PushModal — push up to a commit', () => {
   const commit = { hash: 'c0ffee1234', abbreviatedHash: 'c0ffee1', subject: 'second' };
 
-  it('shows the commit as the source and hides upstream / all-tags options', () => {
+  it('shows the commit as the source and hides the all-tags option', () => {
     const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit });
     expect(container.querySelector('.modal-pill--source')!.textContent).toContain('c0ffee1');
     expect(container.querySelector('.modal-desc')!.textContent).toContain('c0ffee1');
-    expect(container.textContent).not.toContain('Create tracking reference');
     expect(container.textContent).not.toContain('Push all tags');
   });
 
-  it('never asks for -u or all tags, even when the saved defaults do', async () => {
+  it('sets the upstream of a new branch by default, as a push of the branch does, but never pushes all tags', async () => {
     defaultsStore.current.push = { force: 'none', setUpstream: true, allTags: true };
     const onPush = vi.fn();
     const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit, onPush });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ setUpstream: false, allTags: false }));
+    expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ setUpstream: true, allTags: false }));
   });
 });
 

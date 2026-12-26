@@ -162,6 +162,43 @@ describe('GitService integration — remote operations (local bare)', () => {
     });
   });
 
+  describe('pushBranch (a branch that is not checked out)', () => {
+    const onRemote = (ref: string) => runGit(bareRepo.path, ['rev-parse', ref]).trim();
+
+    it('pushes it to its upstream, whatever that is called, and leaves the current branch alone', async () => {
+      await svc.push('origin', 'main', { setUpstream: true });
+      const before = head(workRepo.path);
+      runGit(workRepo.path, ['config', 'push.default', 'upstream']);
+      runGit(workRepo.path, ['checkout', '-q', '-b', 'feature']);
+      runGit(workRepo.path, ['push', '-q', '-u', 'origin', 'feature:theirs']);
+      const tip = commit(workRepo.path, 'more', { 'm.txt': 'm\n' });
+      runGit(workRepo.path, ['checkout', '-q', 'main']);
+      commit(workRepo.path, 'local', { 'l.txt': 'l\n' });
+
+      expect(await svc.pushBranch('feature')).toEqual({ pushed: true });
+      expect([onRemote('refs/heads/theirs'), onRemote('refs/heads/main')]).toEqual([tip, before]);
+    });
+
+    it('publishes it under its new name after a rename, as a push of the current branch does', async () => {
+      runGit(workRepo.path, ['branch', 'old']);
+      runGit(workRepo.path, ['push', '-q', '-u', 'origin', 'old']);
+      runGit(workRepo.path, ['branch', '-m', 'old', 'new']);
+      await svc.pushBranch('new');
+      expect(onRemote('refs/heads/new')).toBe(head(workRepo.path));
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', 'new@{upstream}']).trim()).toBe('origin/new');
+    });
+  });
+
+  it('pushes a new branch up to a commit, whose upstream can then be set', async () => {
+    runGit(workRepo.path, ['checkout', '-q', '-b', 'fresh']);
+    const upTo = commit(workRepo.path, 'second', { 'b.txt': 'b\n' });
+    commit(workRepo.path, 'third', { 'c.txt': 'c\n' });
+    await svc.pushCommit(upTo, 'origin');
+    await svc.setUpstream('fresh', 'origin', 'fresh');
+    expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/fresh']).trim()).toBe(upTo);
+    expect(runGit(workRepo.path, ['rev-list', '--count', '@{upstream}..HEAD']).trim()).toBe('1');
+  });
+
   describe('pushCurrentBranch after a rename (#97)', () => {
     function publishAndRename(remote: string, oldName: string, newName: string): void {
       runGit(workRepo.path, ['config', 'push.default', 'simple']);

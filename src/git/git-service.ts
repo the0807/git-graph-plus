@@ -434,6 +434,7 @@ export class GitService {
   // --- Push, remote tags and remote branch deletes (see GitPush) ---
   push(...args: Parameters<GitPush['push']>): ReturnType<GitPush['push']> { return this.pusher.push(...args); }
   pushCurrentBranch(...args: Parameters<GitPush['pushCurrentBranch']>): ReturnType<GitPush['pushCurrentBranch']> { return this.pusher.pushCurrentBranch(...args); }
+  pushBranch(...args: Parameters<GitPush['pushBranch']>): ReturnType<GitPush['pushBranch']> { return this.pusher.pushBranch(...args); }
   pushCommit(...args: Parameters<GitPush['pushCommit']>): ReturnType<GitPush['pushCommit']> { return this.pusher.pushCommit(...args); }
   publishBranch(...args: Parameters<GitPush['publishBranch']>): ReturnType<GitPush['publishBranch']> { return this.pusher.publishBranch(...args); }
   pushTag(name: string, remote?: string): Promise<string> { return this.pusher.pushTag(name, remote); }

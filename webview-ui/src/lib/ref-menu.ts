@@ -5,6 +5,7 @@ import type { Commit, Ref, RemoteBranchRef } from './types';
 import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
+import { openPushFlow } from './push-flow';
 import { modalStore } from './stores/modals.svelte';
 import { getVsCodeApi } from './vscode-api';
 
@@ -76,7 +77,10 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
       }]),
       // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
-      ...(branchStore.remotes.length > 0 ? [pullRequestItem(branchStore.remoteOf(branch), branch)] : []),
+      ...(branchStore.remotes.length > 0 ? [
+        { label: t('push.push'), action: () => openPushFlow(branch) },
+        pullRequestItem(branchStore.remoteOf(branch), branch),
+      ] : []),
     ], [
       ...(worktree ? [{
         label: t('graph.removeWorktree'),

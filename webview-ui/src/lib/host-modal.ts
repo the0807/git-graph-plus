@@ -36,7 +36,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'addWorktree': modalStore.openAddWorktree(payload.defaultPath, payload.startPoint); break;
     case 'fetch': openFetchFlow(); break;
     case 'pull': openPullFlow(); break;
-    case 'push': openPushFlow(); break;
+    case 'push': openPushFlow(payload.branch); break;
     case 'manageRemotes': modalStore.openManageRemotes(); break;
     default: {
       // A new modal kind fails to compile here until it is handled.

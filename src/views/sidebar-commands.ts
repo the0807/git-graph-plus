@@ -96,6 +96,10 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.push', () => {
       showModal({ modal: 'push' });
     }),
+    vscode.commands.registerCommand('gitGraphPlus.pushBranch', (branchItem: BranchArg) => {
+      const branch = branchItem?.branch?.name;
+      if (branch) showModal({ modal: 'push', branch });
+    }),
     vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
       showModal({ modal: 'push' });
     }),

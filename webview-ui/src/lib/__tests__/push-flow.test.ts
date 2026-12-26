@@ -29,6 +29,16 @@ describe('openPushFlow', () => {
     expect(modalStore.noRemotesError.show).toBe(true);
   });
 
+  it('opens Push for another branch, also on a detached HEAD', () => {
+    branchStore.remotes = [ORIGIN];
+    branchStore.branches = [{ ...MAIN, current: false }];
+    openPushFlow('main');
+    expect(modalStore.push).toMatchObject({ show: true, branch: 'main' });
+    branchStore.branches = [MAIN];
+    openPushFlow('main');
+    expect(modalStore.push.branch).toBe('');
+  });
+
   it('on a detached HEAD, says a branch is needed instead of pushing a placeholder', () => {
     branchStore.remotes = [ORIGIN];
     branchStore.branches = [{ ...MAIN, current: false }];

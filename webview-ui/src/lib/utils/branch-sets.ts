@@ -12,17 +12,17 @@ export type BranchSets = {
 };
 
 /**
- * Hashes reachable from `start` through parents, within the drawn commits.
+ * Hashes reachable from `starts` through parents, within the drawn commits.
  * `exclude` stops the walk (its commits are neither added nor walked through).
  */
 function reachable(
-  start: string,
+  starts: readonly string[],
   commits: readonly Commit[],
   hashIndex: Map<string, number>,
   exclude?: Set<string>,
 ): Set<string> {
   const seen = new Set<string>();
-  const queue = [start];
+  const queue = [...starts];
   for (let head = 0; head < queue.length; head++) {
     const hash = queue[head];
     if (seen.has(hash) || exclude?.has(hash)) continue;
@@ -52,7 +52,7 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
   for (let i = 0; i < commits.length; i++) hashIndex.set(commits[i].hash, i);
 
   const headCommit = commits.find(c => c.refs.some(r => r.type === 'head'));
-  const currentBranchCommits = headCommit ? reachable(headCommit.hash, commits, hashIndex) : new Set<string>();
+  const currentBranchCommits = headCommit ? reachable([headCommit.hash], commits, hashIndex) : new Set<string>();
 
   if (current?.upstream) {
     // Compare whole names: splitting the upstream at its first '/' would
@@ -61,13 +61,13 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
     const remoteTip = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && remoteBranchName(r) === upstream));
     if (remoteTip) {
       if (current.ahead > 0) {
-        const upstreamReachable = reachable(remoteTip.hash, commits, hashIndex);
+        const upstreamReachable = reachable([remoteTip.hash], commits, hashIndex);
         for (const hash of currentBranchCommits) {
           if (!upstreamReachable.has(hash)) currentBranchLocalOnly.add(hash);
         }
       }
       if (current.behind > 0) {
-        for (const hash of reachable(remoteTip.hash, commits, hashIndex, currentBranchCommits)) {
+        for (const hash of reachable([remoteTip.hash], commits, hashIndex, currentBranchCommits)) {
           currentBranchRemoteAhead.add(hash);
         }
       }
@@ -75,6 +75,12 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
   }
 
   return { currentBranchCommits, currentBranchLocalOnly, currentBranchRemoteAhead };
+}
+
+/** The drawn commits that some remote branch has. */
+export function commitsOnRemotes(commits: readonly Commit[]): Set<string> {
+  const tips = commits.filter(c => c.refs.some(r => r.type === 'remote-branch')).map(c => c.hash);
+  return reachable(tips, commits, new Map(commits.map((c, i) => [c.hash, i])));
 }
 
 /**

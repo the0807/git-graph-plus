@@ -35,7 +35,7 @@ describe('modalStore.open/close', () => {
 
   it('openPush takes the remote and defaults to the whole branch', () => {
     modalStore.openPush('upstream');
-    expect(modalStore.push).toEqual({ show: true, remote: 'upstream', commit: null });
+    expect(modalStore.push).toEqual({ show: true, remote: 'upstream', commit: null, branch: '' });
   });
 
   it('openPull defaults to rebase=true, stash=false', () => {

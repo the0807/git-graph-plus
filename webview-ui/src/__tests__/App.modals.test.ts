@@ -296,6 +296,20 @@ describe('App — modal action callbacks (exhaustive)', () => {
     });
   });
 
+  it.each([['origin/feat', undefined], [undefined, 'origin']])('PushModal — names the branch when it is not the current one (upstream %s)', async (upstream, remote) => {
+    commonBranchState();
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    branchStore.branches = [...branchStore.branches, { name: 'feat', current: false, ahead: 1, behind: 0, hash: 'f1', upstream }];
+    render(App);
+    modalStore.openPush('origin', null, 'feat');
+    const push = await waitUntil(() => document.querySelector<HTMLButtonElement>('.modal button.primary'));
+    expect(document.querySelector('.modal-pill--source')?.textContent).toContain('feat');
+    globalThis.__postedMessages = [];
+    await fireEvent.click(push!);
+    const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload?: unknown }).find(m => m.type === 'push');
+    expect(sent?.payload).toMatchObject({ branch: 'feat', remote, setUpstream: !!remote });
+  });
+
   it('PushModal — onPush posts push and marks the push as running', async () => {
     commonBranchState();
     render(App);

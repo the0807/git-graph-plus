@@ -39,6 +39,29 @@ describe('remotes handlers', () => {
     expect(h.ctxMocks.onPushed.mock.calls).toEqual([[['abc']], [['HEAD']], [['refs/heads/feat']]]);
   });
 
+  it('push of another branch without a remote goes to its upstream', async () => {
+    gitReturns('pushBranch', { pushed: true });
+    await send({ type: 'push', payload: { branch: 'feat', force: 'with-lease' } });
+    expect(h.git.pushBranch).toHaveBeenCalledWith('feat', { force: 'with-lease' });
+    expect(h.ctxMocks.onPushed).toHaveBeenCalledWith(['refs/heads/feat']);
+  });
+
+  it('push up to a commit sets the upstream after it when asked, and is done even if that fails', async () => {
+    gitReturns('pushCommit', { pushed: true }, { pushed: true }, { pushed: true });
+    const payload = { commit: 'abc', remote: 'origin', branch: 'feat' };
+    await send({ type: 'push', payload });
+    expect(h.git.setUpstream).toBeUndefined();
+    gitReturns('setUpstream');
+    await send({ type: 'push', payload: { ...payload, setUpstream: true } });
+    expect(h.git.setUpstream).toHaveBeenCalledWith('feat', 'origin', 'feat');
+    expect(h.posted.some(m => m.type === 'error')).toBe(false);
+    h.git.setUpstream.mockRejectedValueOnce(new Error('no tracking'));
+    h.ctxMocks.postOperationComplete.mockClear();
+    await send({ type: 'push', payload: { ...payload, setUpstream: true } });
+    expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('push');
+  });
+
   it('push fails instead of reporting success when no remote could be picked', async () => {
     gitReturns('pushCurrentBranch', { pushed: false, reason: 'ambiguous-remote' });
     await expect(send({ type: 'push', payload: {} })).rejects.toMatchObject({ reason: 'ambiguous-remote' });

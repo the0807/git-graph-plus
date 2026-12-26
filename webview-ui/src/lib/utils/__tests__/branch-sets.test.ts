@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeBranchSets } from '../branch-sets';
+import { commitsOnRemotes, computeBranchSets } from '../branch-sets';
 import type { BranchInfo, Commit } from '../../types';
 
 const person = { name: 'a', email: 'a@x', date: '2026-01-01' };
@@ -23,6 +23,13 @@ const commits = [
   commit('X', []),
   commit('S', ['X']), // a side branch, on neither
 ];
+
+describe('commitsOnRemotes', () => {
+  it('has what any remote branch reaches', () => {
+    expect([...commitsOnRemotes(commits)].sort()).toEqual(['B', 'R1', 'X']);
+    expect(commitsOnRemotes([commit('L', [], HEAD)]).size).toBe(0);
+  });
+});
 
 describe('computeBranchSets', () => {
   it('collects everything reachable from HEAD', () => {

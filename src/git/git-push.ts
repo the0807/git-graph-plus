@@ -145,7 +145,7 @@ export class GitPush {
    * (a renamed branch goes to its own name, see renamedUpstreamRemote, and so
    * does one pushed to another remote than its upstream's), or the default
    * remote when there is no upstream.
-   * A commit source can't set an upstream, so there is no -u here.
+   * git ignores -u for a commit: the caller sets the upstream afterwards.
    */
   async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode }): Promise<PushOutcome> {
     this.git.assertSafeRef(hash, 'push');
@@ -156,11 +156,8 @@ export class GitPush {
     let targetRemote = remote;
     let targetRef = headRef(current.name);
     if (!targetRemote && current.upstream) {
-      const up = await this.upstreamOf(current.name);
-      if (up) {
-        targetRemote = up.pushRemote;
-        if (up.pushRemote === up.remote && !(await this.renamedUpstreamRemote(current.name))) targetRef = up.remoteRef;
-      }
+      const target = await this.upstreamTarget(current.name);
+      if (target) ({ remote: targetRemote, ref: targetRef } = target);
     }
     if (!targetRemote) {
       const fallback = await this.defaultPushRemote();
@@ -170,6 +167,33 @@ export class GitPush {
     this.git.assertSafeRef(targetRemote, 'push');
     const args = ['push', ...await forceFlags(this.git.repoHost, options?.force), targetRemote, `${hash}:${targetRef}`];
     await this.git.execWithAuthRetry(args, targetRemote);
+    return { pushed: true };
+  }
+
+  /** Where a plain push sends a branch that has an upstream: to the upstream,
+   *  or under its own name after a rename or when config picks another remote. */
+  private async upstreamTarget(branch: string): Promise<{ remote: string; ref: string } | null> {
+    const up = await this.upstreamOf(branch);
+    if (!up) return null;
+    const ownName = up.pushRemote !== up.remote || await this.renamedUpstreamRemote(branch) !== null;
+    return { remote: up.pushRemote, ref: ownName ? headRef(branch) : up.remoteRef };
+  }
+
+  /**
+   * Pushes any local branch the way pushCurrentBranch does the checked-out one:
+   * a bare push only takes that one, so the target is spelled out here.
+   */
+  async pushBranch(name: string, options?: { force?: ForceMode }): Promise<PushOutcome> {
+    this.git.assertSafeRef(name, 'push');
+    const renamedRemote = await this.renamedUpstreamRemote(name);
+    if (renamedRemote) {
+      await this.push(renamedRemote, name, { force: options?.force, setUpstream: true });
+      return { pushed: true };
+    }
+    const target = await this.upstreamTarget(name);
+    if (!target) return this.publishBranch(name);
+    const args = ['push', ...await forceFlags(this.git.repoHost, options?.force), target.remote, `${headRef(name)}:${target.ref}`];
+    await this.git.execWithAuthRetry(args, target.remote);
     return { pushed: true };
   }
 

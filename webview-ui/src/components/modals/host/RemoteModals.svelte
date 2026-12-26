@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { headRef } from '../../../../../src/git/ref-names';
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { modalStore } from '../../../lib/stores/modals.svelte';
   import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -14,10 +15,15 @@
 
   const vscode = getVsCodeApi();
 
+  /** The branch the Push modal is for. */
+  const pushedBranch = $derived(modalStore.push.branch
+    ? branchStore.localBranches.find(b => b.name === modalStore.push.branch)
+    : branchStore.currentBranch);
+
   // Push is opened only on a branch (openPushFlow). A checkout to a detached
-  // HEAD while it is open leaves no branch to push: close it.
+  // HEAD, or its deletion, while it is open leaves none to push: close it.
   $effect(() => {
-    if (modalStore.push.show && !branchStore.currentBranch) modalStore.closePush();
+    if (modalStore.push.show && !pushedBranch) modalStore.closePush();
   });
   // Pull likewise needs a branch with an upstream (openPullFlow).
   $effect(() => {
@@ -51,34 +57,35 @@
   />
 {/if}
 
-{#if modalStore.push.show && branchStore.currentBranch}
-  {@const hasUpstream = !!branchStore.currentBranch.upstream && !branchStore.currentBranch.upstreamGone}
-  {@const pushBranchName = branchStore.currentBranch.name}
+{#if modalStore.push.show && pushedBranch}
+  {@const { name, upstream, upstreamGone, pushRemote, current } = pushedBranch}
   <PushModal
-    branchName={pushBranchName}
-    {hasUpstream}
-    upstream={branchStore.currentBranch?.upstream ?? ''}
+    branchName={name}
+    source={current ? 'HEAD' : headRef(name)}
+    hasUpstream={!!upstream && !upstreamGone}
+    upstream={upstream ?? ''}
     remotes={branchStore.remotes}
     remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
-    pushRemote={branchStore.currentBranch.pushRemote}
+    {pushRemote}
     commit={modalStore.push.commit}
     onClose={() => { modalStore.closePush(); }}
     onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {
-      const force = forceMode === 'none' ? undefined : forceMode;
-      // Pushing to the tracked upstream stays a bare `git push` (git resolves
-      // the target); any other remote gets an explicit remote + refspec (#68).
-      const remoteArg = toUpstream ? undefined : remote;
-      const branchArg = toUpstream ? undefined : pushBranchName;
-      const commitArg = modalStore.push.commit?.hash;
+      // Read before the modal closes, which turns `name` into the current branch.
+      const payload = {
+        commit: modalStore.push.commit?.hash,
+        // Without a remote, git's config says where it goes: the tracked
+        // upstream. Any other remote is named, with the branch (#68).
+        remote: toUpstream ? undefined : remote,
+        branch: toUpstream && current ? undefined : name,
+        force: forceMode === 'none' ? undefined : forceMode,
+        setUpstream,
+        // They ride on the push message, so the host pushes them only after the branch went.
+        allTagsTo: allTags ? remote : undefined,
+      };
       modalStore.closePush();
       uiStore.operating = 'push';
-      // All tags ride on the push message, so the host pushes them only after the branch went.
-      const allTagsTo = allTags ? remote : undefined;
-      vscode.postMessage({ type: 'push', payload: commitArg
-        // Push up to here: only the remote matters; the backend targets the current branch.
-        ? { commit: commitArg, remote: remoteArg, force, allTagsTo }
-        : { remote: remoteArg, branch: branchArg, force, setUpstream: !toUpstream && setUpstream, allTagsTo } });
+      vscode.postMessage({ type: 'push', payload });
     }}
   />
 {/if}

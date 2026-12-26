@@ -19,9 +19,9 @@ describe('sidebarMenus', () => {
   });
 
   it('gives each kind of row its own menu, in order', () => {
-    expect(menuOf('branches', 'branch')).toEqual(['checkoutBranch', 'addWorktree', 'mergeBranch', 'setUpstream', 'renameBranch', 'createPullRequest', 'deleteBranch', 'copyBranchName']);
-    expect(menuOf('branches', 'branch-current')).toEqual(['addWorktree', 'setUpstream', 'renameBranch', 'createPullRequest', 'copyBranchName']);
-    expect(menuOf('branches', 'branch-worktree-mr')).toEqual(['checkoutBranch', 'mergeBranch', 'renameBranch', 'createMergeRequest', 'removeWorktree', 'deleteBranch', 'copyBranchName']);
+    expect(menuOf('branches', 'branch')).toEqual(['checkoutBranch', 'addWorktree', 'mergeBranch', 'setUpstream', 'renameBranch', 'pushBranch', 'createPullRequest', 'deleteBranch', 'copyBranchName']);
+    expect(menuOf('branches', 'branch-current')).toEqual(['addWorktree', 'setUpstream', 'renameBranch', 'pushBranch', 'createPullRequest', 'copyBranchName']);
+    expect(menuOf('branches', 'branch-worktree-mr')).toEqual(['checkoutBranch', 'mergeBranch', 'renameBranch', 'pushBranch', 'createMergeRequest', 'removeWorktree', 'deleteBranch', 'copyBranchName']);
     expect(menuOf('branches', 'branch-folder')).toEqual([]);
     expect(menuOf('remotes', 'remote-branch')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'createPullRequest', 'deleteRemoteBranch', 'copyBranchName']);
     expect(menuOf('remotes', 'remote-branch-mr')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'createMergeRequest', 'deleteRemoteBranch', 'copyBranchName']);

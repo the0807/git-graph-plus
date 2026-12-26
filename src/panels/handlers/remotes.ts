@@ -33,20 +33,31 @@ export const remotesHandlers = {
   },
 
   push: async (ctx, message) => {
-    if (message.payload.commit) {
+    const { commit, branch, remote, force, setUpstream } = message.payload;
+    if (commit) {
       // "Push up to here": only the commits up to this one leave.
-      assertPushed(await ctx.gitService.pushCommit(message.payload.commit, message.payload.remote, { force: message.payload.force }));
-    } else if (!message.payload.remote && !message.payload.branch) {
+      assertPushed(await ctx.gitService.pushCommit(commit, remote, { force }));
+    } else if (!remote && branch) {
+      assertPushed(await ctx.gitService.pushBranch(branch, { force }));
+    } else if (!remote) {
       // The webview omits remote/branch when it detects an upstream.
       // Route through the branch-aware helper so a branch renamed since
       // the upstream was configured is published under its real name
       // (a bare `git push` is rejected by git in that case, #97).
-      assertPushed(await ctx.gitService.pushCurrentBranch({ force: message.payload.force }));
+      assertPushed(await ctx.gitService.pushCurrentBranch({ force }));
     } else {
-      await ctx.gitService.push(message.payload.remote, message.payload.branch, { force: message.payload.force, setUpstream: message.payload.setUpstream });
+      await ctx.gitService.push(remote, branch, { force, setUpstream });
     }
-    const { commit, branch } = message.payload;
     ctx.onPushed([commit ?? (branch ? headRef(branch) : 'HEAD')]);
+    // `git push -u` sets no upstream for a commit. The push is done, so a
+    // failure here is only told.
+    if (commit && setUpstream && remote && branch) {
+      try {
+        await ctx.gitService.setUpstream(branch, remote, branch);
+      } catch (err) {
+        ctx.post({ type: 'error', payload: { message: t('setUpstreamAfterPushFailed', errorMessageOf(err)) } });
+      }
+    }
     // The tags go only after the branch did: a failed push stops here. A
     // failure of this follow-up is non-fatal, as the branch is pushed.
     let tagsPushed = false;

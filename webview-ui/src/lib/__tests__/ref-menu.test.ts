@@ -71,6 +71,14 @@ describe('buildRefMenuItems', () => {
     for (const item of buildRefMenuItems(commit, refs, ctx())) expect(menuLabels(item.children)).toContain('Create Merge Request');
   });
 
+  it('pushes a local branch, checked out or not, where there is a remote', () => {
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    const [feat] = buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx());
+    menuAction(feat.children, 'Push').action();
+    expect(modalStore.push).toMatchObject({ show: true, remote: 'origin', branch: 'feat' });
+    expect(labels([{ type: 'remote-branch', remote: 'origin', name: 'feat' }])[0].children).not.toContain('Push');
+  });
+
   it('skips a detached HEAD', () => {
     expect(labels([{ type: 'head', name: 'HEAD' }], ctx({ headDetached: true }))).toEqual([]);
   });

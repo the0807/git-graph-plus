@@ -169,6 +169,11 @@
         "icon": "$(edit)"
       },
       {
+        "command": "gitGraphPlus.pushBranch",
+        "title": "%command.push%",
+        "category": "Git Graph+"
+      },
+      {
         "command": "gitGraphPlus.createPullRequest",
         "title": "%command.createPullRequest%",
         "category": "Git Graph+",
@@ -418,6 +423,10 @@
           "when": "false"
         },
         {
+          "command": "gitGraphPlus.pushBranch",
+          "when": "false"
+        },
+        {
           "command": "gitGraphPlus.createPullRequest",
           "when": "false"
         },
@@ -587,14 +596,19 @@
           "group": "1_branch@5"
         },
         {
+          "command": "gitGraphPlus.pushBranch",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
+          "group": "1_branch@6"
+        },
+        {
           "command": "gitGraphPlus.createPullRequest",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)$/",
-          "group": "1_branch@6"
+          "group": "1_branch@7"
         },
         {
           "command": "gitGraphPlus.createMergeRequest",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)-mr$/",
-          "group": "1_branch@6"
+          "group": "1_branch@7"
         },
         {
           "command": "gitGraphPlus.removeWorktree",

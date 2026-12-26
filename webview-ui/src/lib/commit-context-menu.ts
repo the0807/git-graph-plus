@@ -14,7 +14,7 @@ import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { Commit } from './types';
 import type { BisectPick } from './utils/bisect-pick.svelte';
-import type { BranchSets } from './utils/branch-sets';
+import { commitsOnRemotes, type BranchSets } from './utils/branch-sets';
 import { resolveDrop } from './utils/dragDrop';
 import { shortHash } from './utils/hash-abbrev.svelte';
 import { getVsCodeApi } from './vscode-api';
@@ -56,6 +56,14 @@ interface CommitContext extends Pick<CommitMenuContext, 'fold' | 'mergeFoldState
   bisect: BisectPick;
   /** Remove the outline of the right-clicked row. */
   dropOutline(): void;
+}
+
+/** Whether pushing the current branch up to `hash` would send something: it is
+ *  not on the upstream or, for a branch without one, not on any remote. */
+function isUnpushed(hash: string, { currentBranchCommits, currentBranchLocalOnly }: BranchSets): boolean {
+  const current = branchStore.currentBranch;
+  if (!current || (current.upstream && !current.upstreamGone)) return currentBranchLocalOnly.has(hash);
+  return currentBranchCommits.has(hash) && !commitsOnRemotes(commitStore.commits).has(hash);
 }
 
 /** The context menu of a commit's row, or of the selection it belongs to. */
@@ -103,7 +111,7 @@ export function commitContextMenu(commit: Commit, ctx: CommitContext): MenuItem[
     ...joinMenuGroups([commitFlowMenu(refs, head.detached), ...buildCommitMenuGroups(commit, {
       currentBranch,
       isOnCurrentBranch,
-      isUnpushed: ctx.branchSets.currentBranchLocalOnly.has(commit.hash),
+      isUnpushed: isUnpushed(commit.hash, ctx.branchSets),
       bisectBadCommit: ctx.bisect.bad,
       fold: ctx.fold,
       mergeFoldState: ctx.mergeFoldState,

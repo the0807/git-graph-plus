@@ -12,6 +12,7 @@
   "publishBranchFailed": "分支已创建，但发布 '{0}' 失败：{1}",
   "pushTagAfterCreateFailed": "标签已创建，但 push '{0}' 失败：{1}",
   "pushTagsAfterPushFailed": "已 push，但 push 标签失败：{0}",
+  "setUpstreamAfterPushFailed": "已 push，但设置 upstream 失败：{0}",
   "branchCreatedAndCheckedOut": "已切换到新分支 '{0}'",
   "undone": "已撤销上一个操作",
   "undoChanged": "显示撤销内容之后仓库发生了变化，因此未执行撤销。请重新打开以查看现在会撤销什么。",

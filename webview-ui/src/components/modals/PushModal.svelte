@@ -13,6 +13,8 @@
 
   interface Props {
     branchName: string;
+    /** What is pushed when there is no `commit`: HEAD, or another branch's full ref. */
+    source?: string;
     hasUpstream: boolean;
     upstream: string;
     remotes: Array<{ name: string }>;
@@ -28,7 +30,7 @@
     onPush: (options: { forceMode: PushForceChoice; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
-  let { branchName, hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, pushRemote, commit = null, onClose, onPush }: Props = $props();
+  let { branchName, source = 'HEAD', hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, pushRemote, commit = null, onClose, onPush }: Props = $props();
 
   /** The remote part of `upstream`; remote names may contain '/'. */
   const upstreamRemoteOf = (up: string, list: Array<{ name: string }>) =>
@@ -88,7 +90,7 @@
   // branch lacks, or, for a new remote branch, that no ref of the remote has.
   const pushRange = $derived.by((): CommitRange | null => {
     if (!selectedRemote) return null;
-    const to = commit?.hash ?? 'HEAD';
+    const to = commit?.hash ?? source;
     return remoteBranches.includes(target.path)
       ? { kind: 'between', from: target.path, to }
       : { kind: 'notOnRemote', remote: selectedRemote, to };
@@ -118,9 +120,7 @@
       />
     </div>
   {/if}
-  <!-- A commit source can't set an upstream, and "all tags" could carry the
-       later (still local) commits along, so neither applies to Push up to here. -->
-  {#if !toUpstream && !commit}
+  {#if !toUpstream}
     <div class="modal-form-group">
       <label class="modal-checkbox">
         <input type="checkbox" bind:checked={setUpstream} />
@@ -128,6 +128,8 @@
       </label>
     </div>
   {/if}
+  <!-- "All tags" could carry the later (still local) commits along, so it
+       doesn't apply to Push up to here. -->
   {#if !commit}
     <div class="modal-form-group">
       <label class="modal-checkbox">
@@ -164,7 +166,7 @@
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
       <!-- --force can drop others' commits from the remote: a danger button, which Enter doesn't press. -->
-      <button class={forceMode === 'force' ? 'danger-btn' : 'primary'} onclick={() => onPush({ forceMode, setUpstream: !commit && !toUpstream && setUpstream, remote: selectedRemote, allTags: !commit && allTags, toUpstream })}>{t('push.push')}</button>
+      <button class={forceMode === 'force' ? 'danger-btn' : 'primary'} onclick={() => onPush({ forceMode, setUpstream: !toUpstream && setUpstream, remote: selectedRemote, allTags: !commit && allTags, toUpstream })}>{t('push.push')}</button>
     </div>
   </div>
 </Modal>

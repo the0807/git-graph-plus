@@ -12,17 +12,19 @@ import { copyCommand } from '../host/offer-command';
 /**
  * The remote a failed network op talked to, for picking the SSH/HTTPS auth
  * hint: the one the message named, else the one a bare push goes to or, for a
- * fetch or pull, the current branch's upstream remote, else the main remote.
+ * fetch or pull, the branch's upstream remote, else the main remote.
  */
 export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remotes'>, message: WebviewMessage): Promise<string> {
-  const payload = 'payload' in message ? message.payload as { remote?: unknown } | undefined : undefined;
+  const payload = 'payload' in message ? message.payload as { remote?: unknown; branch?: unknown } | undefined : undefined;
   if (typeof payload?.remote === 'string' && payload.remote) return payload.remote;
   try {
     const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
-    const current = branches.find(b => b.current && !b.remote);
-    if (message.type === 'push' && current?.pushRemote) return current.pushRemote;
+    // A push can name another branch than the current one.
+    const pushed = message.type === 'push' ? payload?.branch : undefined;
+    const branch = branches.find(b => !b.remote && (pushed ? b.name === pushed : b.current));
+    if (message.type === 'push' && branch?.pushRemote) return branch.pushRemote;
     const names = remotes.map(r => r.name);
-    const upstream = current?.upstream;
+    const upstream = branch?.upstream;
     if (upstream) {
       const { remote } = splitUpstreamRef(upstream, names);
       if (remote) return remote;
