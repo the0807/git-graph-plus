@@ -7,15 +7,15 @@
 [![CI](https://github.com/the0807/git-graph-plus/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/the0807/git-graph-plus/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/the0807/git-graph-plus/branch/develop/graph/badge.svg)](https://codecov.io/gh/the0807/git-graph-plus)
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://github.com/the0807/git-graph-plus/blob/d705a26baa8d6c68b328ee8f7531fe25bf90e918/LICENSE)
 
-[한국어](README.ko.md)
+[한국어](https://github.com/the0807/git-graph-plus/blob/d705a26baa8d6c68b328ee8f7531fe25bf90e918/README.ko.md)
 
 A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stablyai/orca). Visualize your commit history, manage branches, and perform advanced git operations - all without leaving your editor.
 
 > Staging, committing, and inline blame use the built-in Source Control of VS Code or Orca. Git Graph+ focuses on everything else.
 
-![Git Graph+](resources/main.gif)
+![Git Graph+](https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/main.gif)
 
 ---
 
@@ -37,11 +37,11 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Commit Graph & History
 
 <p>
-  <img src="resources/simplify.gif" alt="Simplifying the graph and collapsing a merge" width="49%" />
-  <img src="resources/file_history.gif" alt="Stepping through the commits that changed a file" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/simplify.gif" alt="Simplifying the graph and collapsing a merge" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/file_history.gif" alt="Stepping through the commits that changed a file" width="49%" />
 </p>
 
-![Pinning develop, which moves it to the lane next to main](resources/pin_branches.gif)
+![Pinning develop, which moves it to the lane next to main](https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/pin_branches.gif)
 
 | Feature                 | Description                                                                                                           |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -64,13 +64,13 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Branch & Tag Management
 
 <p>
-  <img src="resources/interactively_rebase.gif" alt="Reordering commits in an interactive rebase" width="49%" />
-  <img src="resources/drag_merge.gif" alt="Dragging a branch onto another to merge it" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/interactively_rebase.gif" alt="Reordering commits in an interactive rebase" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/drag_merge.gif" alt="Dragging a branch onto another to merge it" width="49%" />
 </p>
 
 <p>
-  <img src="resources/reset.png" alt="The reset dialog with the commits that leave the branch" width="49%" />
-  <img src="resources/undo.png" alt="Undoing a merge, with the commits that leave the branch" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/reset.png" alt="The reset dialog with the commits that leave the branch" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/undo.png" alt="Undoing a merge, with the commits that leave the branch" width="49%" />
 </p>
 
 | Feature                  | Description                                                                                           |
@@ -93,8 +93,8 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Remote Operations
 
 <p>
-  <img src="resources/remotes.png" alt="Managing remotes" width="49%" />
-  <img src="resources/clean_up_branches.png" alt="Cleaning up merged branches" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/remotes.png" alt="Managing remotes" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/clean_up_branches.png" alt="Cleaning up merged branches" width="49%" />
 </p>
 
 | Feature                 | Description                                                                    |
@@ -111,8 +111,8 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Conflict Resolution
 
 <p>
-  <img src="resources/conflict_detect.png" alt="Files that would conflict, shown before a merge" width="49%" />
-  <img src="resources/conflict.png" alt="The conflict banner during a merge" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/conflict_detect.png" alt="Files that would conflict, shown before a merge" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/conflict.png" alt="The conflict banner during a merge" width="49%" />
 </p>
 
 | Feature                | Description                                                     |
@@ -123,11 +123,11 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Diff Viewer
 
-![Diff Viewer](resources/diff.png)
+![Diff Viewer](https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/diff.png)
 
 <p>
-  <img src="resources/diff_reverse.png" alt="Undoing selected lines of a diff" width="49%" />
-  <img src="resources/image_diff.png" alt="Comparing two versions of an image by swiping" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/diff_reverse.png" alt="Undoing selected lines of a diff" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/image_diff.png" alt="Comparing two versions of an image by swiping" width="49%" />
 </p>
 
 | Feature                 | Description                                                                              |
@@ -144,8 +144,8 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Stash & Worktree
 
 <p>
-  <img src="resources/stash.png" alt="The menu of a stash in the graph" width="49%" />
-  <img src="resources/worktree.png" alt="Adding a worktree" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/stash.png" alt="The menu of a stash in the graph" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/worktree.png" alt="Adding a worktree" width="49%" />
 </p>
 
 | Feature            | Description                                                                      |
@@ -157,8 +157,8 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Pipelines
 
 <p>
-  <img src="resources/pipelines.png" alt="The jobs, steps and log of a failed pipeline" width="49%" />
-  <img src="resources/pipelines_rerun.gif" alt="Rerunning the failed jobs of a pipeline" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/pipelines.png" alt="The jobs, steps and log of a failed pipeline" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/pipelines_rerun.gif" alt="Rerunning the failed jobs of a pipeline" width="49%" />
 </p>
 
 | Feature               | Description |
@@ -172,18 +172,18 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ### Advanced Tools
 
 <p>
-  <img src="resources/flow_init.png" alt="Choosing a workflow" width="49%" />
-  <img src="resources/gitflow.gif" alt="Finishing a hotfix with Git Flow" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/flow_init.png" alt="Choosing a workflow" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/gitflow.gif" alt="Finishing a hotfix with Git Flow" width="49%" />
 </p>
 
 <p>
-  <img src="resources/reflog.png" alt="The reflog view" width="49%" />
-  <img src="resources/reflog_commits.gif" alt="Recovering a deleted branch from reflog commits" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/reflog.png" alt="The reflog view" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/reflog_commits.gif" alt="Recovering a deleted branch from reflog commits" width="49%" />
 </p>
 
 <p>
-  <img src="resources/bisect.png" alt="A bisect in progress" width="49%" />
-  <img src="resources/stats.png" alt="Commit statistics" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/bisect.png" alt="A bisect in progress" width="49%" />
+  <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/stats.png" alt="Commit statistics" width="49%" />
 </p>
 
 | Feature        | Description                                                                                                                                                                                  |
@@ -207,15 +207,15 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 | Rounded (`rounded`) | Angular (`angular`) |
 | :---: | :---: |
-| <img src="resources/graph_rounded.png" alt="Rounded graph lines" /> | <img src="resources/graph_angular.png" alt="Angular graph lines" /> |
+| <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/graph_rounded.png" alt="Rounded graph lines" /> | <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/graph_angular.png" alt="Angular graph lines" /> |
 
 | Default (`default`) | High Contrast (`highContrast`) | Colorblind (`colorblind`) |
 | :---: | :---: | :---: |
-| <img src="resources/graph_rounded.png" alt="Default colors" /> | <img src="resources/graph_high_contrast.png" alt="High-contrast colors" /> | <img src="resources/graph_colorblind.png" alt="Colorblind-friendly colors" /> |
+| <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/graph_rounded.png" alt="Default colors" /> | <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/graph_high_contrast.png" alt="High-contrast colors" /> | <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/graph_colorblind.png" alt="Colorblind-friendly colors" /> |
 
 | Commit Details in Tabs (`tabs`) | Commit Details Combined (`combined`) |
 | :---: | :---: |
-| <img src="resources/details_tabs.png" alt="Commit details in tabs" /> | <img src="resources/details_combined.png" alt="Commit details beside the changed files" /> |
+| <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/details_tabs.png" alt="Commit details in tabs" /> | <img src="https://raw.githubusercontent.com/the0807/git-graph-plus/d705a26baa8d6c68b328ee8f7531fe25bf90e918/resources/details_combined.png" alt="Commit details beside the changed files" /> |
 
 | Feature            | Description |
 | ------------------ | ----------- |
@@ -353,8 +353,8 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for release history.
+See [CHANGELOG.md](https://github.com/the0807/git-graph-plus/blob/d705a26baa8d6c68b328ee8f7531fe25bf90e918/CHANGELOG.md) for release history.
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](https://github.com/the0807/git-graph-plus/blob/d705a26baa8d6c68b328ee8f7531fe25bf90e918/LICENSE)
