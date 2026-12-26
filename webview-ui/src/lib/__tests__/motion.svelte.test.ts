@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import * as path from 'path';
 import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
@@ -25,5 +25,15 @@ describe('the animations setting', () => {
     const off = /\.no-motion :is\(([^)]*)\)/.exec(css)?.[1] ?? '';
     expect(off).toContain('.motion-dialog');
     expect(off).not.toContain('row-flash');
+  });
+
+  it('covers every component that moves or resizes something with a transition', () => {
+    const dir = path.resolve(__dirname, '../../components');
+    const moving = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.svelte'))
+      .map(file => ({ file, text: readFileSync(path.join(dir, file), 'utf8') }))
+      .filter(({ text }) => /transition:[^;{}]*\b(transform|translate|scale|rotate|width|height|left|top|all)\b[^;{}]*;/.test(text));
+    expect(moving.length).toBeGreaterThan(0);
+    expect(moving.filter(({ text }) => !text.includes('motion-moves')).map(({ file }) => file)).toEqual([]);
   });
 });

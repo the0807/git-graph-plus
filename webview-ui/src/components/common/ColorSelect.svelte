@@ -185,7 +185,7 @@
         <span>{opt.label}</span>
         {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
         {#if opt.hint}<span class="option-hint">{opt.hint}</span>{/if}
-        <i class="codicon codicon-chevron-down chevron"></i>
+        <i class="codicon codicon-chevron-down chevron motion-moves"></i>
       </span>
     {/each}
   </div>
@@ -195,7 +195,7 @@
     <span class="label" class:hinted={current.hint}>{current.label}</span>
     {#if current.flag}<span class="modal-flag-badge">{current.flag}</span>{/if}
     {#if current.hint}<span class="option-hint">{current.hint}</span>{/if}
-    <i class="codicon codicon-chevron-down chevron"></i>
+    <i class="codicon codicon-chevron-down chevron motion-moves"></i>
   </button>
   {#if open}
     <div class="color-select-dropdown motion-popup" class:motion-up={above} out:leaveCopy style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>

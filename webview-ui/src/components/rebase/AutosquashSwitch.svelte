@@ -12,7 +12,7 @@
       {checked}
       oninput={(e) => onChange(e.currentTarget.checked)}
     />
-    <span class="autosquash-slider"></span>
+    <span class="autosquash-slider motion-moves"></span>
   </span>
   <span class="autosquash-text">
     <span class="autosquash-label">{t('rebase.autosquash')}</span>

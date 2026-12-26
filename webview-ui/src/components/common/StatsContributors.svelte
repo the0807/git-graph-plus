@@ -46,7 +46,7 @@
         <div class="author-info">
           <span class="author-name truncate">{displayName(author.author, author.email)}</span>
           <div class="author-bar-container">
-            <div class="author-bar" class:motion-bar={growing} style="width: {(author.count / maxCount) * 100}%"></div>
+            <div class="author-bar motion-moves" class:motion-bar={growing} style="width: {(author.count / maxCount) * 100}%"></div>
           </div>
         </div>
         <span class="author-count">{fmtCount(author.count)}</span>

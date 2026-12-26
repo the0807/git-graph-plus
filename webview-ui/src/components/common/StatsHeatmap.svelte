@@ -63,7 +63,7 @@
           {#each Array(24) as _, h}
             {@const count = getHeatCount(d, h)}
             <div
-              class="heatmap-cell"
+              class="heatmap-cell motion-moves"
               style="background: {getHeatColor(count)}"
               use:tooltip={t('stats.heatCell', { day: WEEKDAYS[d], hour: hh(h), count: fmtCount(count) })}
             ></div>

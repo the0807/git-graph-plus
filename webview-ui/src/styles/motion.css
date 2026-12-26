@@ -129,6 +129,9 @@
    (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
 .no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-bar) { animation: none; }
 .no-motion .motion-chevron { transition: none; }
+/* On what a component's own style moves or resizes with a transition, which
+   would win over a plain rule here. */
+.no-motion .motion-moves, .no-motion .motion-moves::after { transition: none !important; }
 
 /* With the OS setting the tint is steady until its class goes. */
 @media (prefers-reduced-motion: reduce) {

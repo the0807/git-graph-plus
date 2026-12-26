@@ -53,7 +53,7 @@
   onmousedown={startResize}
   onkeydown={handleResizeKey}
 >
-  <div class="resize-handle-line"></div>
+  <div class="resize-handle-line motion-moves"></div>
 </div>
 
 <style>
