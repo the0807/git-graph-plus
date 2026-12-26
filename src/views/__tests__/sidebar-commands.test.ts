@@ -177,6 +177,7 @@ describe('sidebar commands that open a modal', () => {
       ['gitGraphPlus.push', undefined, { modal: 'push' }],
       ['gitGraphPlus.publishBranch', undefined, { modal: 'push' }],
       ['gitGraphPlus.createBranch', undefined, { modal: 'createBranch' }],
+      ['gitGraphPlus.cleanUpBranches', undefined, { modal: 'cleanUpBranches' }],
       ['gitGraphPlus.stashSave', undefined, { modal: 'stashSave' }],
       ['gitGraphPlus.createTag', undefined, { modal: 'createTag' }],
       ['gitGraphPlus.manageRemotes', undefined, { modal: 'manageRemotes' }],

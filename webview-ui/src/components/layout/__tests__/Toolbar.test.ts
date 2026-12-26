@@ -169,12 +169,12 @@ describe('Toolbar — settings menu', () => {
     expect(container.querySelector('.settings-dropdown')).toBeNull();
   });
 
-  it('lists Settings, Manage Remotes and User Details in that order', async () => {
+  it('lists its items in order', async () => {
     const { container } = render(Toolbar);
     await fireEvent.click(iconBtn(container, 'gear'));
     const labels = Array.from(container.querySelectorAll('.settings-dropdown .flow-dropdown-item'))
       .map(b => b.textContent?.trim());
-    expect(labels).toEqual(['Extension Settings', 'Manage Remotes', 'User Details']);
+    expect(labels).toEqual(['Extension Settings', 'Manage Remotes', 'Clean Up Branches', 'User Details']);
   });
 
   it('its items open the extension settings and the modals, closing the menu', async () => {

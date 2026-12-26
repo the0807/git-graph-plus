@@ -6,6 +6,7 @@
   "command.push": "Push",
   "command.publishBranch": "Publish Branch",
   "command.createBranch": "Create Branch",
+  "command.cleanUpBranches": "Clean Up Branches",
   "command.stashSave": "Stash Changes",
   "command.createTag": "Create Tag",
   "command.pushTag": "Push Tag to Remote",

@@ -151,6 +151,9 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.createBranch', () => {
       showModal({ modal: 'createBranch' });
     }),
+    vscode.commands.registerCommand('gitGraphPlus.cleanUpBranches', () => {
+      showModal({ modal: 'cleanUpBranches' });
+    }),
     vscode.commands.registerCommand('gitGraphPlus.stashSave', () => {
       showModal({ modal: 'stashSave' });
     }),

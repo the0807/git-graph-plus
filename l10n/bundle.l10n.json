@@ -14,6 +14,8 @@
   "pushTagsAfterPushFailed": "Pushed, but pushing the tags failed: {0}",
   "branchCreatedAndCheckedOut": "Switched to new branch '{0}'",
   "branchDeleted": "Branch '{0}' deleted",
+  "branchesDeleted": "{0} branches deleted",
+  "branchesNotDeleted": "Not deleted, as they changed meanwhile or are in use: {0}",
   "branchRenamed": "Branch renamed to '{0}'",
   "merged": "Merged '{0}'",
   "mergeUpToDate": "'{0}' is already merged: nothing to commit",

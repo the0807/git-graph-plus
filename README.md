@@ -75,6 +75,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | Feature                  | Description                                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
 | **Branch Operations**    | Create, rename, delete, and checkout branches; checkout a commit in detached HEAD, or checkout and fast-forward a branch to its remote |
+| **Branch Cleanup**       | Delete the local branches merged into the default branch, or whose remote branch is gone, together: from the toolbar's settings menu or the sidebar's Branches view |
 | **Branch Toolbar**       | Fork-style split button: create a branch (or worktree) seeded from the current branch, with **Lean Sync** (rebase the current branch onto the default branch), **Lean Finish** (merge it into the default branch) in repositories without a Git Flow setup, and a nested menu for Git Flow, GitHub Flow, or GitLab Flow |
 | **Amend**                | Amend the last commit directly from the graph with a single click                                    |
 | **Merge**                | Default (fast-forward when possible), `--no-ff`, and squash merge strategies, with optional push after and source branch deletion |

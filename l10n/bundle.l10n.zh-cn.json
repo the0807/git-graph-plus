@@ -14,6 +14,8 @@
   "pushTagsAfterPushFailed": "已 push，但 push 标签失败：{0}",
   "branchCreatedAndCheckedOut": "已切换到新分支 '{0}'",
   "branchDeleted": "分支 '{0}' 已删除",
+  "branchesDeleted": "已删除 {0} 个分支",
+  "branchesNotDeleted": "以下分支已发生变化或正在使用，未删除：{0}",
   "branchRenamed": "分支已重命名为 '{0}'",
   "merged": "已 merge '{0}'",
   "mergeUpToDate": "'{0}' 已经 merge，没有可 commit 的内容",

@@ -75,6 +75,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | 기능                     | 설명                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout, 또는 checkout 후 리모트로 fast-forward |
+| **브랜치 정리**          | 기본 브랜치에 merge되었거나 리모트 브랜치가 사라진 로컬 브랜치를 한꺼번에 삭제: 툴바의 설정 메뉴나 사이드바의 브랜치 뷰에서 실행 |
 | **브랜치 툴바**          | Fork 스타일 split 버튼: 현재 브랜치를 기준으로 브랜치(또는 worktree) 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
 | **Amend**                | 그래프에서 클릭 한 번으로 마지막 커밋을 즉시 수정(amend)                                |
 | **Merge**                | Default (가능하면 fast-forward), `--no-ff`, squash merge 전략, merge 후 push 및 소스 브랜치 삭제 옵션 |

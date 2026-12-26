@@ -8,6 +8,7 @@
   import { dragRebaseMessage, dragMergeMessage } from '../../../lib/utils/dragDrop';
   import { getVsCodeApi } from '../../../lib/vscode-api';
   import CheckoutRemoteModal from '../CheckoutRemoteModal.svelte';
+  import CleanUpBranchesModal from '../CleanUpBranchesModal.svelte';
   import CreateBranchModal from '../CreateBranchModal.svelte';
   import DeleteBranchModal from '../DeleteBranchModal.svelte';
   import DeleteRemoteBranchModal from '../DeleteRemoteBranchModal.svelte';
@@ -28,6 +29,13 @@
     branchName={modalStore.deleteBranch.name}
     onClose={() => { modalStore.closeDeleteBranch(); }}
     onDelete={(force, deleteWorktreePath, deleteRemote) => { const name = modalStore.deleteBranch.name; modalStore.closeDeleteBranch(); vscode.postMessage({ type: 'deleteBranch', payload: { name, force, worktreePath: deleteWorktreePath, deleteRemote } }); }}
+  />
+{/if}
+
+{#if modalStore.cleanUpBranches.show}
+  <CleanUpBranchesModal
+    onClose={() => { modalStore.closeCleanUpBranches(); }}
+    onDelete={(branches) => { modalStore.closeCleanUpBranches(); vscode.postMessage({ type: 'deleteBranches', payload: { branches } }); }}
   />
 {/if}
 

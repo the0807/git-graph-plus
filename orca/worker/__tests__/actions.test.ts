@@ -108,6 +108,8 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     expect(subjects()).toHaveLength(3);
     await act({ type: 'renameBranch', payload: { oldName: 'topic', newName: 'renamed' } });
     await act({ type: 'deleteBranch', payload: { name: 'renamed' } });
+    git('branch', 'merged');
+    await act({ type: 'deleteBranches', payload: { branches: [{ name: 'merged', hash: head(repo) }] } });
     expect(branches()).toEqual(['main']);
     await act({ type: 'reset', payload: { ref: 'HEAD~1', mode: 'hard' } });
     expect(subjects()).toEqual(['one']);

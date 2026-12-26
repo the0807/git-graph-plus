@@ -135,6 +135,22 @@ export const branchesHandlers = {
     await ctx.refreshAll();
   },
 
+  getBranchCleanup: async (ctx, message) => {
+    const cleanup = await ctx.gitService.branchCleanup().catch((err: unknown) => {
+      logWarning('listing the branches to clean up failed', err);
+      return null; // the modal says it couldn't read them
+    });
+    ctx.post({ type: 'branchCleanupData', payload: { requestId: message.payload.requestId, cleanup } });
+  },
+
+  deleteBranches: async (ctx, message) => {
+    const { deleted, kept } = await ctx.gitService.deleteBranches(message.payload.branches);
+    ctx.postOperationComplete('deleteBranches');
+    if (deleted.length > 0) void vscode.window.showInformationMessage(t('branchesDeleted', deleted.length));
+    if (kept.length > 0) ctx.post({ type: 'error', payload: { message: t('branchesNotDeleted', kept.join(', ')) } });
+    await ctx.refreshAll();
+  },
+
   deleteRemoteBranch: async (ctx, message) => {
     await ctx.gitService.deleteRemoteBranch(message.payload.name, message.payload.remote);
     ctx.postOperationComplete('deleteRemoteBranch');

@@ -22,6 +22,7 @@ export function openHostModal(payload: ShowModalPayload): void {
       break;
     case 'mergeBranch': modalStore.openMerge(payload.ref, branchStore.currentBranchLabel); break;
     case 'createBranch': modalStore.openCreateBranch('HEAD'); break;
+    case 'cleanUpBranches': modalStore.openCleanUpBranches(); break;
     case 'createTag': modalStore.openCreateTag('HEAD'); break;
     case 'stashSave': modalStore.openStashSave(); break;
     case 'checkoutRemote': checkoutRemoteBranch(payload.remoteName, payload.localName); break;

@@ -205,3 +205,18 @@ describe('reset', () => {
     expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { revealHead: true });
   });
 });
+
+describe('cleaning up branches', () => {
+  it('deleteBranches tells which branches are still there', async () => {
+    gitReturns('deleteBranches', { deleted: ['a'], kept: ['b', 'c'] });
+    await send({ type: 'deleteBranches', payload: { branches: [{ name: 'a', hash: '1' }] } });
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('deleteBranches');
+    expect(h.posted.filter(m => m.type === 'error')).toEqual([{ type: 'error', payload: { message: expect.stringContaining('b, c') as string } }]);
+  });
+
+  it('getBranchCleanup answers also when the branches could not be read', async () => {
+    h.gitProxy.branchCleanup.mockRejectedValueOnce(new Error('boom'));
+    await send({ type: 'getBranchCleanup', payload: { requestId: 'r' } });
+    expect(h.posted).toEqual([{ type: 'branchCleanupData', payload: { requestId: 'r', cleanup: null } }]);
+  });
+});

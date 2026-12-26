@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, HistoryMatches } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, HistoryMatches, BranchCleanup, CleanupBranch } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -32,6 +32,7 @@ export type CompletedOperation =
   | 'createBranch'
   | 'createTag'
   | 'deleteBranch'
+  | 'deleteBranches'
   | 'deleteRemoteBranch'
   | 'deleteRemoteTag'
   | 'deleteTag'
@@ -88,6 +89,10 @@ export type WebviewMessage =
   | { type: 'getSignatureStatuses'; payload: { hashes: string[] } }
   | { type: 'createBranch'; payload: { name: string; startPoint?: string; checkout?: boolean; publish?: boolean; publishRemote?: string; localChanges?: LocalChangesChoice } }
   | { type: 'deleteBranch'; payload: { name: string; force?: boolean; worktreePath?: string; deleteRemote?: boolean } }
+  /** The local branches that are no longer needed. */
+  | { type: 'getBranchCleanup'; payload: { requestId: string } }
+  /** Delete them; one that moved since (another hash) stays. */
+  | { type: 'deleteBranches'; payload: { branches: CleanupBranch[] } }
   | { type: 'deleteRemoteBranch'; payload: { remote: string; name: string } }
   | { type: 'renameBranch'; payload: { oldName: string; newName: string } }
   // `branch` is a full ref or a hash: a tag can have a branch's name.
@@ -231,6 +236,7 @@ export type ExtensionMessage =
   | { type: 'operationPaused'; payload: { operation: PausableOperation } }
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
+  | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
   | { type: 'squashMergeMessageData'; payload: { requestId: string; message: string } }
   | { type: 'conflictPrediction'; payload: ConflictPrediction & { requestId?: string } }
@@ -307,6 +313,7 @@ export type ShowModalPayload =
   | { modal: 'setUpstream'; branchName: string; upstream?: string }
   | { modal: 'mergeBranch'; ref: string }
   | { modal: 'createBranch' }
+  | { modal: 'cleanUpBranches' }
   | { modal: 'createTag' }
   | { modal: 'stashSave' }
   | { modal: 'checkoutRemote'; remoteName: string; localName: string }

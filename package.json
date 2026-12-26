@@ -121,6 +121,12 @@
         "icon": "$(add)"
       },
       {
+        "command": "gitGraphPlus.cleanUpBranches",
+        "title": "%command.cleanUpBranches%",
+        "category": "Git Graph+",
+        "icon": "$(clear-all)"
+      },
+      {
         "command": "gitGraphPlus.stashSave",
         "title": "%command.stashSave%",
         "category": "Git Graph+",
@@ -332,6 +338,10 @@
           "when": "workspaceFolderCount != 0"
         },
         {
+          "command": "gitGraphPlus.cleanUpBranches",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
           "command": "gitGraphPlus.stashSave",
           "when": "workspaceFolderCount != 0"
         },
@@ -493,6 +503,11 @@
           "command": "gitGraphPlus.createBranch",
           "when": "view == gitGraphPlus.branches",
           "group": "navigation@6"
+        },
+        {
+          "command": "gitGraphPlus.cleanUpBranches",
+          "when": "view == gitGraphPlus.branches",
+          "group": "navigation@7"
         },
         {
           "command": "gitGraphPlus.createTag",

@@ -6,6 +6,7 @@
   "command.push": "Push",
   "command.publishBranch": "发布分支",
   "command.createBranch": "创建分支",
+  "command.cleanUpBranches": "清理分支",
   "command.stashSave": "Stash 更改",
   "command.createTag": "创建标签",
   "command.pushTag": "将标签 push 到远程仓库",

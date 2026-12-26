@@ -41,6 +41,15 @@
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
+    onclick={() => { dropdown.close(); modalStore.openCleanUpBranches(); }}
+  >
+    <i class="codicon codicon-clear-all"></i>{t('toolbar.cleanUpBranches')}
+  </button>
+  <button
+    class="flow-dropdown-item"
+    class:disabled={uiStore.operating !== null}
+    disabled={uiStore.operating !== null}
+    role="menuitem"
     onclick={() => { dropdown.close(); modalStore.openUserDetails(); }}
   >
     <i class="codicon codicon-account"></i>{t('toolbar.userDetails')}

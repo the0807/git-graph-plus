@@ -13,6 +13,7 @@ import { GitObjects } from './git-objects';
 import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
 import { GitBranches } from './git-branches';
+import { BranchCleaner } from './branch-cleanup';
 import { GitRemotes } from './git-remotes';
 import { GitCommitGraph } from './git-commit-graph';
 import { GitLog, HISTORY_REFS } from './git-log';
@@ -63,6 +64,7 @@ export class GitService {
   private readonly worktrees: GitWorktrees;
   private readonly commitOps: GitCommits;
   private readonly branchOps: GitBranches;
+  private readonly branchCleaner: BranchCleaner;
   private readonly remoteOps: GitRemotes;
   private readonly commitGraph: GitCommitGraph;
   private readonly history: GitLog;
@@ -131,6 +133,7 @@ export class GitService {
     this.worktrees = new GitWorktrees(this.host);
     this.commitOps = new GitCommits(this.host);
     this.branchOps = new GitBranches(this.host);
+    this.branchCleaner = new BranchCleaner(this.host, { defaultBranch: () => this.defaultBranch(), flowConfig: () => this.flow.config() });
     this.remoteOps = new GitRemotes(this.host);
     this.commitGraph = new GitCommitGraph(this.host);
     this.history = new GitLog(this.host);
@@ -371,6 +374,10 @@ export class GitService {
   rebase(...args: Parameters<GitBranches['rebase']>): ReturnType<GitBranches['rebase']> { return this.branchOps.rebase(...args); }
   createTag(...args: Parameters<GitBranches['createTag']>): ReturnType<GitBranches['createTag']> { return this.branchOps.createTag(...args); }
   deleteTag(...args: Parameters<GitBranches['deleteTag']>): ReturnType<GitBranches['deleteTag']> { return this.branchOps.deleteTag(...args); }
+
+  // --- Branches no longer needed (see BranchCleaner) ---
+  branchCleanup(): ReturnType<BranchCleaner['list']> { return this.branchCleaner.list(); }
+  deleteBranches(...args: Parameters<BranchCleaner['delete']>): ReturnType<BranchCleaner['delete']> { return this.branchCleaner.delete(...args); }
 
   // --- Commits (see GitCommits) ---
   cherryPick(...args: Parameters<GitCommits['cherryPick']>): ReturnType<GitCommits['cherryPick']> { return this.commitOps.cherryPick(...args); }

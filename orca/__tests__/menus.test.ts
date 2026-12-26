@@ -28,8 +28,8 @@ describe('sidebarMenus', () => {
 
   it('offers Push or Publish, not both', () => {
     const buttons = (hasUpstream: boolean) => menus.title.filter(b => b.views.includes('branches') && b.hasUpstream !== !hasUpstream).map(b => short(b.command));
-    expect(buttons(true)).toEqual(['refresh', 'fetch', 'pull', 'push', 'createBranch']);
-    expect(buttons(false)).toEqual(['refresh', 'fetch', 'pull', 'publishBranch', 'createBranch']);
+    expect(buttons(true)).toEqual(['refresh', 'fetch', 'pull', 'push', 'createBranch', 'cleanUpBranches']);
+    expect(buttons(false)).toEqual(['refresh', 'fetch', 'pull', 'publishBranch', 'createBranch', 'cleanUpBranches']);
   });
 
   it('names everything in every language', () => {
