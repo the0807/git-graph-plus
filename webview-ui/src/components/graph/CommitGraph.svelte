@@ -12,6 +12,7 @@
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
+  import { graphViewStore } from '../../lib/stores/graph-view';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { rowArrivalStore, rowFlashStore } from '../../lib/stores/row-effects.svelte';
@@ -22,6 +23,7 @@
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import { createBranchSetsCache } from '../../lib/utils/branch-sets';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
+  import { GraphMorph } from '../../lib/utils/graph-morph';
   import { GraphFocus } from '../../lib/utils/graph-focus.svelte';
   import { GraphDrawing } from '../../lib/utils/graph-drawing.svelte';
   import { GraphKeyboard } from '../../lib/utils/graph-keyboard.svelte';
@@ -107,16 +109,27 @@
     menuOpen: () => contextMenu !== null,
   });
   // Rows added or taken away above the view (new commits, a fold) don't move it.
+  const morph = new GraphMorph(scroll);
+  let morphing = false;
   let rowsBefore = untrack(() => displayCommits);
   $effect.pre(() => {
     void displayCommits;
-    untrack(() => scroll.notePlace());
+    untrack(() => {
+      scroll.notePlace();
+      morphing = graphViewStore.morph;
+      graphViewStore.morph = false;
+      if (morphing) morph.capture();
+      else morph.end();
+    });
   });
   $effect(() => {
     const rows = displayCommits;
     if (rows === rowsBefore) return;
-    untrack(() => scroll.keepPlace(rowsBefore));
+    const before = rowsBefore;
+    untrack(() => scroll.keepPlace(before));
     rowsBefore = rows;
+    // Once the rows of the new scroll position are drawn, still before a paint.
+    if (morphing) afterTick(() => morph.start(before.map(c => c.hash), rows.map(c => c.hash)));
   });
   // Before the jumps: one asked for while the graph was away starts from there.
   // Sized first, so that the size arriving later doesn't scroll it elsewhere.
@@ -309,6 +322,7 @@
     return () => {
       stopListening();
       scroll.dispose();
+      morph.end();
       branchDrag.end();
     };
   });
@@ -471,6 +485,14 @@
 
   @keyframes reload-spinner-in {
     from { opacity: 0; }
+  }
+
+  /* The old graph during a change of view (graph-morph.ts), clipped to the view. */
+  .commit-graph :global(.graph-ghost) {
+    position: absolute;
+    z-index: 9;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   /* ---- Header ---- */

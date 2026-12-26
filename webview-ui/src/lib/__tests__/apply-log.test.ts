@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCommit } from '../../__tests__/commit-fixture';
 import { applyLog, revealHeadAfterOperation } from '../apply-log';
 import { commitStore } from '../stores/commits.svelte';
+import { graphViewStore } from '../stores/graph-view';
 import { rowArrivalStore, rowFlashStore } from '../stores/row-effects.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { CommitGraphData } from '../types';
@@ -63,6 +64,20 @@ describe('the fade-in of new commits', () => {
     applyLog({ ...log('a', 'c'), hiddenHashes: ['b'] });
     applyLog(log('a', 'b', 'c'));
     expect(arriving()).toEqual([]);
+  });
+});
+
+describe('the move to another view of the graph', () => {
+  it('is for a fold, Simplify or a pin, and the reflog toggle, not for a refresh', () => {
+    applyLog(log('a', 'b', 'new'));
+    expect(graphViewStore.morph).toBe(false);
+    applyLog({ ...log('a', 'b'), viewOnly: true });
+    expect(graphViewStore.morph).toBe(true);
+    uiStore.showReflogCommits = true;
+    applyLog(log('a', 'x', 'b'));
+    expect([graphViewStore.morph, rowArrivalStore.hashes.size]).toEqual([true, 0]);
+    applyLog(log('a', 'x', 'b'));
+    expect(graphViewStore.morph).toBe(false);
   });
 });
 

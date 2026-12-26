@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
+import { applyLog } from '../../../lib/apply-log';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { rowFlashStore } from '../../../lib/stores/row-effects.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -188,6 +189,29 @@ describe('CommitGraph while its rows change', () => {
     commitStore.setData(rows(...next));
     await tick();
     expect(graph.scrollTop).toBe(to);
+  });
+
+  it('moves to a fold with a copy of the old graph, which is no part of the new one', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    applyLog(rows(...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    applyLog({ ...rows(...old.filter(h => h !== 'h3')), viewOnly: true });
+    await tick();
+    await tick();
+    const ghost = container.querySelector<HTMLElement>('.graph-ghost')!;
+    const goingRows = [...ghost.querySelectorAll<HTMLElement>('.commit-row')].filter(r => r.style.visibility !== 'hidden');
+    expect(goingRows.map(r => r.querySelector('.commit-subject')?.textContent)).toEqual(['h3']);
+    expect(ghost.inert).toBe(true);
+    expect(ghost.querySelector('[data-hash], [id]')).toBeNull();
+    // The row below the fold starts one row further down.
+    const h4 = container.querySelector('[data-hash="h4"]')!;
+    const moves = animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === h4);
+    expect(moves[0][0]).toEqual([{ translate: '0 30px' }, { translate: '0 0px' }]);
+    applyLog(rows(...old)); // a refresh
+    await tick();
+    expect(container.querySelector('.graph-ghost')).toBeNull();
   });
 
   it('stays, dimmed, while another filter loads, and says so on the first load', async () => {

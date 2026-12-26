@@ -1,6 +1,7 @@
 import { arrivedCommits } from './arrived-commits';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
+import { graphViewStore } from './stores/graph-view';
 import { rowArrivalStore } from './stores/row-effects.svelte';
 import { signatureStore } from './stores/signatures.svelte';
 import { uiStore } from './stores/ui.svelte';
@@ -55,11 +56,20 @@ function newCommits(data: CommitGraphData): string[] {
   return arrivedCommits(hash => !!commitStore.getCommit(hash) || commitStore.hiddenHashes.has(hash), data.commits);
 }
 
+/** Whether `data` is the graph on screen seen another way: a fold, Simplify, a
+ *  pin or the reflog toggle. */
+function changesView(data: CommitGraphData): boolean {
+  return commitStore.commits.length > 0
+    && (data.viewOnly === true || graphViewStore.reflogShown !== uiStore.showReflogCommits);
+}
+
 /** Show a new log: fade in the commits it adds, drop a selection it no longer holds, and let failed
  *  signatures and pipelines be asked for again for rows still on screen. True when the selection
  *  was dropped. */
 export function applyLog(data: CommitGraphData): boolean {
-  const arrived = newCommits(data);
+  graphViewStore.morph = changesView(data);
+  graphViewStore.reflogShown = uiStore.showReflogCommits;
+  const arrived = graphViewStore.morph ? [] : newCommits(data);
   commitStore.setData(data);
   rowArrivalStore.show(arrived);
   const selectionDropped = pruneInvalidSelection();
