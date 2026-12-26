@@ -11,6 +11,7 @@ function makeH() {
   const git: Record<string, ReturnType<typeof vi.fn>> = {
     log: vi.fn(async () => []),
     logPinnedCommit: vi.fn(async () => []),
+    logPosition: vi.fn(async (): Promise<number | null> => null),
     getSignatureStatuses: vi.fn(async (_h: string[]) => ({} as Record<string, string>)),
     searchByHash: vi.fn(async () => null),
     shortHash: vi.fn(async (h: string) => h.slice(0, 7)),

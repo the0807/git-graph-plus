@@ -54,6 +54,7 @@ export class AppMessages {
           // A normal payload ends the view of a slice.
           uiStore.slice = null;
           this.settleReveal();
+          if (msg.payload.reveal) showInGraph(msg.payload.reveal.hash, msg.payload.reveal.scrollOnly);
         }
         break;
       case 'branchData':

@@ -144,7 +144,7 @@ export type WebviewMessage =
   | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag to every remote. */ push?: boolean } }
   | { type: 'deleteTag'; payload: { name: string; deleteRemote?: boolean } }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
-  | { type: 'revealCommitInGraph'; payload: { hash: string } }
+  | { type: 'revealCommitInGraph'; payload: { hash: string; scrollOnly?: boolean } }
   /** Search all history, not just the loaded commits. */
   | { type: 'searchHistory'; payload: { requestId: string; query: string } }
   /** The commits that changed a file, `from` a commit that has it; answered with a `logData` slice. */

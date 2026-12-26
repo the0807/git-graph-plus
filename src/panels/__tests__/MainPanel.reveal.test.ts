@@ -30,6 +30,23 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect(postedOfType('logData').at(-1)!.payload!.slice).toEqual({ kind: 'commit', hash: STASH });
   });
 
+  it('loads the graph down to a commit it lists, and keeps that window', async () => {
+    await dispatch({ type: 'getLog', payload: { limit: 200, branches: ['main'] } });
+    H.git.existingRefs.mockResolvedValue(['main']);
+    H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
+    H.git.logPosition.mockResolvedValue(700);
+    H.git.log.mockResolvedValue([commit('newest1'), commit('fullhash1')]);
+
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'fullhash1', scrollOnly: true } });
+
+    expect(H.git.logPosition).toHaveBeenCalledWith('fullhash1', expect.objectContaining({ branches: ['main'] }));
+    expect(H.git.logPinnedCommit).not.toHaveBeenCalled();
+    const { payload } = postedOfType('logData').at(-1)!;
+    expect(payload!.slice).toBeUndefined();
+    expect(payload!.reveal).toEqual({ hash: 'fullhash1', scrollOnly: true });
+    expect(payload!.currentLimit).toBe(751);
+  });
+
   it('fetches a pinned slice and posts logData with that slice and those commits', async () => {
     H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
     H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')]);

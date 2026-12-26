@@ -325,6 +325,7 @@ export class GitService {
   log(...args: Parameters<GitLog['log']>): ReturnType<GitLog['log']> { return this.history.log(...args); }
   uncommittedRow(...args: Parameters<GitLog['uncommittedRow']>): ReturnType<GitLog['uncommittedRow']> { return this.history.uncommittedRow(...args); }
   logPinnedCommit(...args: Parameters<GitLog['logPinnedCommit']>): ReturnType<GitLog['logPinnedCommit']> { return this.history.logPinnedCommit(...args); }
+  logPosition(...args: Parameters<GitLog['logPosition']>): ReturnType<GitLog['logPosition']> { return this.history.logPosition(...args); }
   commitRange(...args: Parameters<GitLog['commitRange']>): ReturnType<GitLog['commitRange']> { return this.history.commitRange(...args); }
   getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
   searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }

@@ -184,6 +184,8 @@ export interface CommitGraphData {
   /** Set while the graph shows a part of the history instead of its loaded
    *  window. Absent on normal log payloads, which ends that view. */
   slice?: GraphSlice;
+  /** Loaded up to this commit, to be shown now; `scrollOnly` leaves the selection as it is. */
+  reveal?: { hash: string; scrollOnly?: boolean };
   /** Simplify (#95) is on for this payload. */
   simplifyGraph?: boolean;
   /** Collapsed merge hash -> number of commits hidden under it. */

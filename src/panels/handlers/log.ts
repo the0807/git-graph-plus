@@ -58,10 +58,11 @@ export const logHandlers = {
   },
 
   revealCommitInGraph: async (ctx, message) => {
-    // Reflog "Show in Graph" for a commit outside the loaded window
-    // (older or dangling). Resolve the hash first so an unknown/stale
-    // entry produces a clean error instead of a git failure, then walk
-    // history from that commit alone and pin the resulting slice.
+    // A commit outside the loaded window: a search result, a parent, Reflog's
+    // "Show in Graph". Resolve the hash first so an unknown/stale entry
+    // produces a clean error instead of a git failure, then load the graph
+    // down to it. One the graph doesn't list (dangling, filtered out) is
+    // shown by its own history instead, as a pinned slice.
     // Share the log sequence guard, ticketed before the first await: a normal
     // getLog/refresh arriving while any of this is in flight supersedes the
     // pinned response.
@@ -80,6 +81,26 @@ export const logHandlers = {
     // the stash attached right above that base.
     const pinnedStash = stashes.find(s => s.hash === found.hash);
     const pinnedStart = pinnedStash?.parentHash ?? found.hash;
+    const window = await ctx.graph.windowWith(pinnedStart);
+    if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
+    if (window !== null) {
+      const { remote, branches } = ctx.graph.filters(ctx.graph.remoteFilter, ctx.graph.branchFilter);
+      const read = await ctx.graph.readLog(window, remote, branches, () => ctx.gitService.branches());
+      if (!read.current) return;
+      // The history may have changed since it was looked for.
+      if (read.fetched.some(c => c.hash === found.hash)) {
+        ctx.graph.limit = window;
+        ctx.post({
+          type: 'logData',
+          payload: {
+            ...ctx.graph.windowedPayload(read.fetched, read.alongside, remote, read.filter, window),
+            reveal: { hash: found.hash, scrollOnly: message.payload.scrollOnly },
+          },
+        });
+        ctx.pipelines.onGraphShown();
+        return;
+      }
+    }
     const pinnedLimit = readInitialCommitCount();
     const pinnedOptions = { sortOrder: readGraphSortOrder() };
     const pinnedCommits = await ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions);

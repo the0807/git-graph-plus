@@ -110,7 +110,7 @@
   function handleSearchNavigate(hash: string) {
     searchNavigateHash = hash;
     // Found in the history beyond the loaded commits, or folded away.
-    if (!commitStore.getCommit(hash)) showInGraph(hash);
+    if (!commitStore.getCommit(hash)) showInGraph(hash, true);
   }
 
   // Banner Clear: back to the normal graph.

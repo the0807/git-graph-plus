@@ -30,6 +30,7 @@ export function useMainPanelHarness(): void {
     for (const k of Object.keys(H.git)) H.git[k].mockReset();
     H.git.log.mockResolvedValue([]);
     H.git.logPinnedCommit.mockResolvedValue([]);
+    H.git.logPosition.mockResolvedValue(null);
     H.git.searchByHash.mockResolvedValue(null);
     H.git.branches.mockResolvedValue([]);
     H.git.tags.mockResolvedValue([]);

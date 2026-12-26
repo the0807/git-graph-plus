@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { writeFileSync } from 'fs';
+import { join } from 'path';
 import { GitService } from '../../git-service';
 import { CHECKED_OUT } from '../../source-filter';
 import { buildFullGraph } from '../../git-graph-builder';
@@ -31,6 +33,26 @@ describe('Graph pipeline integration', () => {
     // Every dot sits at the same x for a single-rail chain.
     const xs = new Set(g.dots.map(d => d.center.x));
     expect(xs.size).toBe(1);
+  });
+
+  it('tells how far down the graph a commit is, under the same filters', async () => {
+    const base = commit(repo.path, 'base');
+    runGit(repo.path, ['checkout', '-b', 'feature']);
+    const onFeature = commit(repo.path, 'on feature', { 'f.txt': '1\n' });
+    runGit(repo.path, ['checkout', 'main']);
+    commit(repo.path, 'on main', { 'm.txt': '1\n' });
+    const listed = (await svc.log()).map(c => c.hash);
+    for (const hash of [base, onFeature]) expect(await svc.logPosition(hash, {})).toBe(listed.indexOf(hash));
+    expect(await svc.logPosition(onFeature, { branches: ['main'] })).toBeNull();
+    expect(await svc.logPosition(base, { limit: 2 })).toBeNull();
+    // A stash's base that no branch has is in the graph too.
+    runGit(repo.path, ['checkout', 'feature']);
+    commit(repo.path, 'dropped', { 'd.txt': '1\n' });
+    const dropped = runGit(repo.path, ['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(repo.path, 'd.txt'), '2\n');
+    runGit(repo.path, ['stash']);
+    runGit(repo.path, ['reset', '--hard', 'HEAD~1']);
+    expect(await svc.logPosition(dropped, {})).not.toBeNull();
   });
 
   it('a log of the checked-out branch follows a checkout, also of a commit (#137)', async () => {

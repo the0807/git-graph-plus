@@ -124,15 +124,9 @@ export class GitLog {
       : '--topo-order';
   }
 
-  async log(options?: LogOptions): Promise<Commit[]> {
-    const format = BASE_LOG_FORMAT;
-    const args = [
-      'log',
-      `--format=${format}`,
-      // Full ref names in %D, so parseRefs can tell local from remote branches.
-      '--decorate=full',
-    ];
-
+  /** The refs the graph's walk starts from. */
+  private sources(options: LogOptions | undefined): string[] {
+    const args: string[] = [];
     if (options?.branches && options.branches.length > 0) {
       for (const branch of options.branches) {
         this.git.assertSafeRef(branch, 'log');
@@ -151,18 +145,11 @@ export class GitLog {
       // Omit --glob=refs/tags when filtering: tags on reachable commits still appear via %D,
       // but tag-only commits outside the selected scope are correctly excluded.
     }
+    return args;
+  }
 
-    args.push(GitLog.sortOrderFlag(options?.sortOrder));
-
-    if (options?.limit) {
-      args.push(`--max-count=${options.limit}`);
-    }
-
-    // The uncommitted summary is independent of the walk, so start `git status`
-    // now and let it run alongside the stash list and the log rather than after
-    // them. It never rejects (failures become a warning).
-    const uncommittedRow = this.uncommittedRow();
-
+  /** What else the graph's walk starts from: the bases of stashes, and the commits only a reflog has. */
+  private async extraTips(options: LogOptions | undefined): Promise<{ stashes: StashEntry[]; reflogTips: string[]; extraTips: Set<string> }> {
     // Include each stash's base commit as an extra rev-list start point so git
     // walks the stash's ancestry down to where it rejoins the main history.
     // Without this, a stash whose original branch was rebased or deleted has a
@@ -189,6 +176,46 @@ export class GitLog {
         if (base && isHashLike(base)) extraTips.add(base);
       }
     }
+    return { stashes, reflogTips, extraTips };
+  }
+
+  /**
+   * How many commits the graph lists above `hash` under `options`, or null
+   * when it isn't among the first `options.limit` of them.
+   */
+  async logPosition(hash: string, options: LogOptions): Promise<number | null> {
+    const { extraTips } = await this.extraTips(options);
+    const args = ['log', '--format=%H', ...this.sources(options), GitLog.sortOrderFlag(options.sortOrder)];
+    if (options.limit) args.push(`--max-count=${options.limit}`);
+    if (extraTips.size > 0) args.push('--stdin');
+    args.push('--');
+    const out = await (extraTips.size > 0 ? this.git.exec(args, { stdin: [...extraTips].join('\n') + '\n' }) : this.git.exec(args));
+    const at = out.split('\n').indexOf(hash);
+    return at < 0 ? null : at;
+  }
+
+  async log(options?: LogOptions): Promise<Commit[]> {
+    const format = BASE_LOG_FORMAT;
+    const args = [
+      'log',
+      `--format=${format}`,
+      // Full ref names in %D, so parseRefs can tell local from remote branches.
+      '--decorate=full',
+    ];
+
+    args.push(...this.sources(options));
+    args.push(GitLog.sortOrderFlag(options?.sortOrder));
+
+    if (options?.limit) {
+      args.push(`--max-count=${options.limit}`);
+    }
+
+    // The uncommitted summary is independent of the walk, so start `git status`
+    // now and let it run alongside the stash list and the log rather than after
+    // them. It never rejects (failures become a warning).
+    const uncommittedRow = this.uncommittedRow();
+
+    const { stashes, reflogTips, extraTips } = await this.extraTips(options);
 
     // Extra start points go through --stdin: a long reflog or stash list
     // would overflow the Windows command-line limit as arguments.

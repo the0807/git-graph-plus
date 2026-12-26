@@ -1,6 +1,7 @@
 import type { GitService } from '../git/git-service';
 import { windowLog } from '../git/log-window';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
+import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
 import { buildLogPayload, unhideCommit, type GraphView, type LayoutCache, type RawLog } from './log-payload';
 import { graphLogOptions } from './log-options';
@@ -13,6 +14,12 @@ export interface SavedGraph {
   simplify: boolean;
   collapsedMerges: string[];
 }
+
+/** How far down the graph is loaded to show one commit. Beyond that every
+ *  refresh would read and draw too much, so the commit's own history is shown. */
+const REVEAL_LIMIT = 10_000;
+/** The commits loaded below one that the graph was loaded for. */
+const REVEAL_MARGIN = 50;
 
 export interface GraphLogHost {
   readonly gitService: GitService;
@@ -120,6 +127,17 @@ export class GraphLog {
       alongside(),
     ]);
     return { fetched, filter, alongside: extra, current: this.host.sequences.log.isCurrent(seq) };
+  }
+
+  /** The window that has `hash` in it, or null when the graph doesn't list it:
+   *  the filters leave it out, no ref leads to it, or it is too far down. */
+  async windowWith(hash: string): Promise<number | null> {
+    const { remote, branches } = this.filters(this.remoteFilter, this.branchFilter);
+    const position = await this.host.gitService.logPosition(hash, graphLogOptions(REVEAL_LIMIT, remote, branches)).catch((err: unknown) => {
+      logWarning('finding a commit in the graph failed', err);
+      return null;
+    });
+    return position === null ? null : Math.max(this.limit, position + 1 + REVEAL_MARGIN);
   }
 
   /** The logData payload for a fetched log cut to the `limit` window. */

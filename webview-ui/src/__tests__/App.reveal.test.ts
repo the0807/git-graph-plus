@@ -267,6 +267,31 @@ describe('App - searching beyond the loaded commits', () => {
   });
 });
 
+describe('App — a search result further down the history', () => {
+  it('is scrolled to once the graph is loaded up to it, without being selected or searched for again', async () => {
+    const { container } = render(App);
+    const searches = () => globalThis.__postedMessages.filter(m => (m.data as { type: string }).type === 'searchHistory').length;
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1')], hasMore: true, currentLimit: 1 });
+    await settle();
+    const input = container.querySelector<HTMLInputElement>('.search-input')!;
+    await fireEvent.input(input, { target: { value: 'src/x.ts' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    replyToLatest('searchHistory', 'historyMatches', { hashes: ['bbbbbbb2'], truncated: false, pathsSkipped: false });
+    await waitFor(() => expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual(
+      { type: 'revealCommitInGraph', payload: { hash: 'bbbbbbb2', scrollOnly: true } }));
+    const before = searches();
+    postFromHost('logData', {
+      commits: [makeCommit('aaaaaaa1'), makeCommit('bbbbbbb2')], hasMore: false, currentLimit: 52, reveal: { hash: 'bbbbbbb2', scrollOnly: true },
+    });
+    await waitFor(() => expect(uiStore.revealRequest?.hash).toBe('bbbbbbb2'));
+    await waitFor(() => expect(container.querySelector('.commit-row.search-current')).not.toBeNull());
+    expect(uiStore.slice).toBeNull();
+    expect(uiStore.selectedCommitHash).toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(searches()).toBe(before);
+  });
+});
+
 describe('App — revealCommit from the extension (sidebar stash click)', () => {
   const row = (hash: string) => makeCommit(hash);
 

@@ -13,9 +13,9 @@ export interface SearchResultsOptions {
 }
 
 /** Tells two loaded histories apart, not two states of the working tree. */
-const historyKey = (list: readonly Commit[]) => {
+const historyKey = (list: readonly Commit[], length = list.length) => {
   const start = list[0]?.hash === UNCOMMITTED_HASH ? 1 : 0;
-  return `${list.length - start}|${list[start]?.hash}|${list[list.length - 1]?.hash}`;
+  return `${length - start}|${list[start]?.hash}|${list[length - 1]?.hash}`;
 };
 
 /** The graph search: its text, the commits found and the current one. The
@@ -31,6 +31,7 @@ export class SearchResults {
   /** Enter was pressed before anything was found: go to the first result. */
   private goToFirst = false;
   private listKey = '';
+  private listLength = 0;
   /** The query whose results are shown; '' when none are. */
   private searchedQuery = '';
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -41,6 +42,11 @@ export class SearchResults {
   private haystackCache: { list: readonly Commit[]; haystacks: SearchHaystack[] } | null = null;
 
   constructor(private readonly options: SearchResultsOptions) {}
+
+  private setList(list: readonly Commit[]): void {
+    this.listKey = historyKey(list);
+    this.listLength = list.length;
+  }
 
   private haystacksFor(list: readonly Commit[]) {
     if (this.haystackCache?.list !== list) this.haystackCache = { list, haystacks: buildSearchHaystacks(list) };
@@ -74,7 +80,7 @@ export class SearchResults {
     }
 
     this.history.search(q, now);
-    this.listKey = historyKey(commitStore.commits);
+    this.setList(commitStore.commits);
     const matched = this.matchesIn(commitStore.commits, q);
     this.searchedQuery = q;
     this.matchedHashes = matched;
@@ -92,8 +98,10 @@ export class SearchResults {
   searchAgain(list: readonly Commit[]): void {
     if (!this.searchedQuery) return;
     if (!uiStore.slice && historyKey(list) !== this.listKey) {
-      this.listKey = historyKey(list);
-      this.history.refresh();
+      // More of the same history loaded: what was found in all of it stands.
+      const grown = list.length > this.listLength && historyKey(list, this.listLength) === this.listKey;
+      this.setList(list);
+      if (!grown) this.history.refresh();
     }
     const matched = this.matchesIn(list, this.searchedQuery);
     this.currentIndex = carryCurrentResult(this.matchedHashes, this.currentIndex, matched);
