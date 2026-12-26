@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { PipelinesData } from '../../../../src/pipelines/types';
+  import type { LoginOffer, PipelinesData } from '../../../../src/pipelines/types';
   import { DEFAULT_UI_PREFS, PIPELINE_LIST_WIDTH } from '../../../../src/utils/ui-prefs';
   import { t } from '../../lib/i18n/index.svelte';
+  import { problemText } from '../../lib/pipeline-problem';
   import { runTitle } from '../../lib/pipeline-title';
-  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
@@ -120,13 +120,20 @@
     ask({ remote });
   }
 
-  const timeOf = (at: number) => new Date(at).toLocaleTimeString(dateFormatStore.locale, { timeStyle: 'short' });
 </script>
 
 {#snippet checkAgain()}
   <button class="labelled" disabled={asking} onclick={() => ask({})}>
     {#if asking}<span class="spinner"></span>{:else}<i class="codicon codicon-refresh"></i>{/if} {t('pipelines.checkAgain')}
   </button>
+{/snippet}
+
+{#snippet signIn(login: LoginOffer | null)}
+  {#if login?.canSignIn}
+    <button class="labelled" onclick={() => vscode.postMessage({ type: 'connectPipelines', payload: { how: 'sign-in' } })}>
+      <i class="codicon codicon-github"></i> {t('pipelines.signInGithub')}
+    </button>
+  {/if}
 {/snippet}
 
 {#snippet filterBar(shown: PipelinesData, onFold: (() => void) | null)}
@@ -155,27 +162,22 @@
     {#if problem && runs.length > 0}
       <div class="note" role="status">
         <i class="codicon codicon-warning"></i>
-        <span>{t(`pipelines.problem.${problem.kind}`, { host: data.host })} {problem.until ? t('pipelines.until', { time: timeOf(problem.until) }) : ''}</span>
+        <span>{problemText(problem, data.host)}</span>
+        {@render signIn(data.login)}
         {@render checkAgain()}
       </div>
     {:else if data.login && runs.length > 0}
       <div class="note">
         <i class="codicon codicon-info"></i>
         <span>{t('pipelines.publicNote')}</span>
-        {#if data.login.canSignIn}
-          <button class="labelled" onclick={() => vscode.postMessage({ type: 'connectPipelines', payload: { how: 'sign-in' } })}>
-            <i class="codicon codicon-github"></i> {t('pipelines.signInGithub')}
-          </button>
-        {/if}
+        {@render signIn(data.login)}
       </div>
     {/if}
 
     {#if runs.length === 0}
       <div class="empty-state column">
-        <div>
-          {problem ? t(`pipelines.problem.${problem.kind}`, { host: data.host }) : t('pipelines.none')}
-          {problem?.until ? t('pipelines.until', { time: timeOf(problem.until) }) : ''}
-        </div>
+        <div>{problem ? problemText(problem, data.host) : t('pipelines.none')}</div>
+        {#if problem}{@render signIn(data.login)}{/if}
         {@render checkAgain()}
       </div>
     {:else}
@@ -247,7 +249,7 @@
     border-bottom: 1px solid var(--border-color);
   }
 
-  .note button { margin-left: auto; }
+  .note span + button { margin-left: auto; }
 
   .labelled {
     display: inline-flex;

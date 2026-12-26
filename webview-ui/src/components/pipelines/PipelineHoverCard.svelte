@@ -2,6 +2,7 @@
   import { byAttention } from '../../../../src/pipelines/status';
   import { t } from '../../lib/i18n/index.svelte';
   import { runTime } from '../../lib/pipeline-format';
+  import { problemText } from '../../lib/pipeline-problem';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { PIPELINE_CARD_ID, pipelineHover } from '../../lib/stores/pipeline-hover.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
@@ -28,6 +29,11 @@
       text: count === runs.length ? name : t('pipelines.summary', { state: name, count, total: runs.length }),
       startedAt: runs.map(run => run.startedAt).sort().at(-1)!,
     };
+  });
+  /** Why the icon may be old. */
+  const problem = $derived.by(() => {
+    const { data } = pipelineStore;
+    return data?.state === 'ready' && data.problem ? problemText(data.problem, data.host) : null;
   });
   let height = $state(0);
   const below = $derived(at !== null && at.icon.bottom + GAP + height <= window.innerHeight);
@@ -58,6 +64,7 @@
     {#if runs.length > MAX_RUNS}
       <div class="more">{t('pipelines.moreRuns', { count: runs.length - MAX_RUNS })}</div>
     {/if}
+    {#if problem}<div class="problem"><i class="codicon codicon-warning"></i> <span>{problem}</span></div>{/if}
     <div class="hint">{t('pipelines.openHint')}</div>
   </div>
 {/if}
@@ -119,6 +126,14 @@
   }
 
   .ref + .time { margin-left: 0; }
+
+  .problem {
+    display: flex;
+    gap: 7px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--status-warning);
+  }
 
   .more, .hint { color: var(--text-secondary); font-size: 12px; }
 

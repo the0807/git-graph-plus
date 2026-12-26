@@ -101,6 +101,20 @@ describe('PipelinesView', () => {
     expect(of('getPipelines')).toEqual([{}]);
   });
 
+  it('offers to sign in where the forge wants a rest without a login, also before any run is here', async () => {
+    const problem = { kind: 'rate-limited', until: Date.UTC(2026, 0, 1, 12) } as const;
+    for (const runs of [[run(1)], []]) {
+      const view = await show(ready(runs, { problem, login: LOGIN }));
+      await fireEvent.click(view.button('Sign in to GitHub')!);
+      expect(of('connectPipelines').at(-1)).toEqual({ how: 'sign-in' });
+      expect(view.button('Check again')).toBeDefined();
+      pipelineStore.data = ready(runs, { problem });
+      await tick();
+      expect(view.button('Sign in to GitHub')).toBeUndefined();
+      view.unmount();
+    }
+  });
+
   it('shows the newest run first opened, and stays on it when others come in', async () => {
     const view = await show(ready([run(2), run(1)]));
     expect(view.selected()).toBe('2');

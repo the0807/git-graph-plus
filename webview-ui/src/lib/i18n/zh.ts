@@ -753,7 +753,7 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.problem.failed': '从 {host} 读取失败。详情请查看 Git Graph+ 输出。',
   'pipelines.until': '将于 {time} 重新查询。',
   'pipelines.checkAgain': '重新检查',
-  'pipelines.publicNote': '未登录：无法查看日志，约每 2 分钟更新一次。',
+  'pipelines.publicNote': '未登录：无法查看日志，pipeline 运行时约每 2 分钟更新一次，平时约每 5 分钟一次。',
   'pipelines.signInGithub': '登录 GitHub',
   'pipelines.signIn': '登录',
   'pipelines.openInBrowser': '在浏览器中打开',

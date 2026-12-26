@@ -753,7 +753,7 @@ export const en = {
   'pipelines.problem.failed': 'Reading from {host} failed. Check the Git Graph+ output for details.',
   'pipelines.until': 'Looks again at {time}.',
   'pipelines.checkAgain': 'Check again',
-  'pipelines.publicNote': 'Not signed in: logs are left out, and updates come about every 2 minutes.',
+  'pipelines.publicNote': 'Not signed in: logs are left out, and updates come about every 2 minutes while a pipeline runs, else every 5.',
   'pipelines.signInGithub': 'Sign in to GitHub',
   'pipelines.signIn': 'Sign in',
   'pipelines.openInBrowser': 'Open in Browser',

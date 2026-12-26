@@ -95,6 +95,14 @@ describe('connect', () => {
     }
   });
 
+  it('still says how to sign in when the forge wants a rest from those without a login', async () => {
+    deps.createRequest = () => async () => { throw new ForgeError('rate-limited', 'no'); };
+    const connection = await connect(github, deps);
+    if (!('send' in connection)) throw new Error('not connected');
+    expect(connection.missing).toMatchObject({ cli: 'gh' });
+    await expect(connection.send({ method: 'GET', path: '/x' })).rejects.toMatchObject({ kind: 'rate-limited' });
+  });
+
   it('lets glab send GitLab\'s requests once it is signed in', async () => {
     const runCli = vi.fn(async (_: string, args: string[]) => ({ code: 0, stdout: args[0] === 'api' ? 'HTTP/2.0 200 OK\r\n\r\nbody' : '', stderr: '' }));
     const connection = await connect(gitlab, { ...deps, runCli });

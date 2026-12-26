@@ -454,9 +454,12 @@ export class PanelPipelines {
   }
 
   private ask(state: RepoState, project: Project, showFirst: (connection: Connection, first: RunPage) => void) {
-    return this.withLogin(project, async connection => ('send' in connection
-      ? { connection, ...await this.askRuns(state, apiFor(project, connection, tagTest(() => state.refs)), !connection.missing, first => showFirst(connection, first)) }
-      : connection));
+    return this.withLogin(project, async connection => {
+      if (!('send' in connection)) return connection;
+      // Also when it then fails: it says how to sign in.
+      if (state.shown?.project === project) state.shown = { ...state.shown, connection };
+      return { connection, ...await this.askRuns(state, apiFor(project, connection, tagTest(() => state.refs)), !connection.missing, first => showFirst(connection, first)) };
+    });
   }
 
   private async askRuns(state: RepoState, api: PipelineApi, signedIn: boolean, showFirst: (first: RunPage) => void) {

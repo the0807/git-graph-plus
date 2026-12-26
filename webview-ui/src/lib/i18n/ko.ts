@@ -753,7 +753,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.problem.failed': '{host}에서 불러오지 못했습니다. 자세한 내용은 Git Graph+ 출력을 확인하세요.',
   'pipelines.until': '{time}에 다시 조회합니다.',
   'pipelines.checkAgain': '다시 확인',
-  'pipelines.publicNote': '로그인하지 않아 로그는 볼 수 없고, 약 2분마다 갱신됩니다.',
+  'pipelines.publicNote': '로그인하지 않아 로그는 볼 수 없고, pipeline 실행 중에는 약 2분, 평소에는 약 5분마다 갱신됩니다.',
   'pipelines.signInGithub': 'GitHub로 로그인',
   'pipelines.signIn': '로그인',
   'pipelines.openInBrowser': '브라우저에서 보기',

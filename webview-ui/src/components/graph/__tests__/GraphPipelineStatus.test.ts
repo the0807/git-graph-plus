@@ -60,6 +60,18 @@ describe('pipeline status in the graph', () => {
     expect([uiStore.viewMode, pipelineStore.selectedRunId, uiStore.selectedCommitHash]).toEqual(['pipelines', '1', null]);
   });
 
+  it('says on hover that the icon may be old, and until when', async () => {
+    const until = Date.UTC(2026, 0, 1, 12);
+    pipelineStore.data = ready([run(1, { hash: 'h1' })], { problem: { kind: 'rate-limited', until } });
+    const container = await graph('h1');
+    await fireEvent.mouseEnter(icons(container)[0]);
+    const problem = () => document.querySelector('.pipeline-card .problem')?.textContent!.trim();
+    expect(problem()).toBe(`github.com takes no more requests for now. Looks again at ${new Date(until).toLocaleTimeString('en', { timeStyle: 'short' })}.`);
+    pipelineStore.data = ready([run(1, { hash: 'h1' })]);
+    await tick();
+    expect(problem()).toBeUndefined();
+  });
+
   it('leaves a modifier click to the row', async () => {
     pipelineStore.data = ready([run(1, { hash: 'h1' })]);
     const container = await graph('h1');

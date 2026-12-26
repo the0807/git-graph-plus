@@ -532,6 +532,13 @@ describe('PanelPipelines', () => {
     expect(ready().problem).toBeUndefined();
   });
 
+  it('says how to sign in when already the first look meets the limit', async () => {
+    connection = { ...(connection as Connection), missing: { cli: 'gh', installed: false, canSignIn: true } };
+    failure = new ForgeError('rate-limited', 'x', NOW + 30_000);
+    await show();
+    expect(ready()).toMatchObject({ runs: [], problem: { kind: 'rate-limited' }, login: { canSignIn: true } });
+  });
+
   it('asks again at once with a login found after a limit', async () => {
     const connected = connection;
     connection = { ...(connection as Connection), missing: { cli: 'gh', installed: false, canSignIn: true } };
