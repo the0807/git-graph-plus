@@ -77,7 +77,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout; checkout하거나 하지 않고 브랜치를 리모트로 fast-forward |
 | **브랜치 정리**          | 기본 브랜치에 merge되었거나 리모트 브랜치가 사라진 로컬 브랜치를 한꺼번에 삭제: 툴바 메뉴나 사이드바의 브랜치 뷰에서 실행 |
-| **브랜치 툴바**          | Fork 스타일 split 버튼: 현재 브랜치를 기준으로 브랜치(또는 worktree) 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
+| **브랜치 툴바**          | 버튼 하나로 여는 메뉴: 현재 브랜치를 기준으로 브랜치나 worktree 생성, 현재 commit에 태그 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
 | **Amend**                | 컨텍스트 메뉴에서 마지막 커밋 수정(amend): 스테이징된 변경 포함, 메시지 편집, 날짜나 작성자 재설정 |
 | **Merge**                | Default (가능하면 fast-forward), `--no-ff`, squash merge 전략, merge 후 push 및 소스 브랜치 삭제 옵션 |
 | **Rebase**               | 브랜치나 커밋 위로 rebase하거나, 브랜치, 여러 커밋 선택 또는 root 커밋에서 interactive rebase 시작: 드래그 순서 변경, 커밋별 액션 (pick, reword, edit, squash, fixup, drop), drop 경고, `fixup!`/`squash!`/`amend!` 커밋을 대상에 접어 넣는 autosquash 토글을 갖춘 키보드 조작형 편집기. 선택적 classic 모드는 통합 터미널에서 `git rebase -i` 실행 (`gitGraphPlus.interactiveRebase.mode`) |

@@ -15,6 +15,7 @@ export const zh: Record<I18nKey, string> = {
   'toolbar.aheadCount': '{count} 个待 push 的 commit',
   'toolbar.settings': '扩展设置',
   'toolbar.moreMenu': '菜单',
+  'toolbar.branchMenu': '分支操作',
   'toolbar.userDetails': '用户信息',
   'toolbar.noRemotes': '未配置远程仓库。请先添加一个远程仓库。',
   'toolbar.addRemote': '添加远程仓库',

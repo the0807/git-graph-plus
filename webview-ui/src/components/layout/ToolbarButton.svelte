@@ -13,17 +13,15 @@
     alwaysEnabled?: boolean;
     /** A number on the button, left out when 0, and its text for screen readers. */
     badge?: { count: number; label: string; kind: 'pull' | 'push' };
-    /** Its half of the split button. */
-    split?: 'main' | 'chevron';
   }
 
-  let { icon, label, operation, alwaysEnabled = false, badge, split, ...rest }: Props = $props();
+  let { icon, label, operation, alwaysEnabled = false, badge, ...rest }: Props = $props();
 
   const busy = $derived(!!operation && uiStore.operating === operation);
 </script>
 
 <button
-  class={['toolbar-btn', split && `split-${split}`, { 'has-badge': badge && badge.count > 0 }]}
+  class={['toolbar-btn', { 'has-badge': badge && badge.count > 0 }]}
   disabled={!alwaysEnabled && uiStore.operating !== null}
   aria-label={badge && badge.count > 0 ? `${label}, ${badge.label}` : label}
   aria-busy={operation ? busy : undefined}
@@ -91,27 +89,7 @@
     font-size: 18px;
   }
 
-  .split-main {
-    min-width: 30px;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  .split-chevron {
-    min-width: 22px;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-  }
-
-  .flow-chevron {
-    font-size: 10px;
-    margin-left: -2px;
-    opacity: 0.7;
-  }
-
   @media (max-width: 420px) {
     .toolbar-btn { min-width: 30px; }
-    .split-main { min-width: 26px; }
-    .split-chevron { min-width: 18px; }
   }
 </style>

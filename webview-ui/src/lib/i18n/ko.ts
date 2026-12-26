@@ -15,6 +15,7 @@ export const ko: Record<I18nKey, string> = {
   'toolbar.aheadCount': '보낼 commit {count}개',
   'toolbar.settings': '확장 프로그램 설정',
   'toolbar.moreMenu': '메뉴',
+  'toolbar.branchMenu': '브랜치 작업',
   'toolbar.userDetails': '사용자 정보',
   'toolbar.noRemotes': '설정된 리모트가 없습니다. 먼저 리모트를 추가하세요.',
   'toolbar.addRemote': '리모트 추가',

@@ -15,7 +15,7 @@
   import ToolbarButton from './ToolbarButton.svelte';
   import ToolbarMenu from './ToolbarMenu.svelte';
 
-  // New branch, and the menu beside it: worktree, sync/finish and Git Flow.
+  // New branch, tag and worktree, sync/finish and Git Flow.
 
   const vscode = getVsCodeApi();
   const dropdown = new Dropdown();
@@ -71,6 +71,10 @@
   function createBranchFromCurrent() {
     modalStore.openCreateBranch(createStartPoint);
   }
+  // By hash, so the modal shows which commit gets the tag.
+  function createTagAtHead() {
+    modalStore.openCreateTag(branchStore.head.hash || 'HEAD');
+  }
   function newWorktree() {
     vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: createStartPoint } });
   }
@@ -84,13 +88,13 @@
 
 <ToolbarMenu {dropdown} kind="flow">
   {#snippet trigger()}
-    <div class="split-btn">
-      <ToolbarButton split="main" icon="git-branch" label={t('flow.newBranch')} onclick={createBranchFromCurrent} />
-      <ToolbarButton split="chevron" icon="chevron-down flow-chevron" label={t('flow.group')} onclick={openFlowDropdown} />
-    </div>
+    <ToolbarButton icon="git-branch" label={t('toolbar.branchMenu')} onclick={openFlowDropdown} aria-expanded={dropdown.open} />
   {/snippet}
   <button class="flow-dropdown-item" onclick={() => { dropdown.close(); createBranchFromCurrent(); }}>
     {t('flow.newBranch')}
+  </button>
+  <button class="flow-dropdown-item" onclick={() => { dropdown.close(); createTagAtHead(); }}>
+    {t('graph.newTag')}
   </button>
   <button class="flow-dropdown-item" onclick={() => { dropdown.close(); newWorktree(); }}>
     {t('flow.newWorktree')}
@@ -140,11 +144,6 @@
 </ToolbarMenu>
 
 <style>
-  .split-btn {
-    display: flex;
-    align-items: center;
-  }
-
   .flow-submenu-wrapper {
     position: relative;
   }

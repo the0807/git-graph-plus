@@ -20,8 +20,7 @@ const getFetch = (c: HTMLElement) => iconBtn(c, 'cloud-download');
 const getPull = (c: HTMLElement) => iconBtn(c, 'arrow-down');
 const getPush = (c: HTMLElement) => iconBtn(c, 'arrow-up');
 const getStash = (c: HTMLElement) => iconBtn(c, 'archive');
-const getFlow = (c: HTMLElement) =>
-  c.querySelector<HTMLButtonElement>('.flow-wrapper .split-chevron')!;
+const getFlow = (c: HTMLElement) => iconBtn(c, 'git-branch');
 
 beforeEach(() => {
   modalStore.closeAll();
@@ -448,6 +447,35 @@ describe('Toolbar — flow dropdown', () => {
 });
 
 describe('Toolbar — flow buttons', () => {
+  it('creates a branch, tag or worktree from what is checked out', async () => {
+    branchStore.branches = [{ name: 'work', current: true, ahead: 0, behind: 0, hash: 'a1' }];
+    const openCreateBranch = vi.spyOn(modalStore, 'openCreateBranch');
+    const openCreateTag = vi.spyOn(modalStore, 'openCreateTag');
+    const { container } = render(Toolbar);
+    const items = () => [...container.querySelectorAll<HTMLButtonElement>('.flow-dropdown > .flow-dropdown-item')];
+    const pick = async (label: string) => {
+      await fireEvent.click(getFlow(container));
+      await fireEvent.click(items().find(i => i.textContent?.trim() === label)!);
+      expect(container.querySelector('.flow-dropdown'), label).toBeNull();
+    };
+
+    await fireEvent.click(getFlow(container));
+    expect(openCreateBranch, 'the button only opens the menu').not.toHaveBeenCalled();
+    expect(items().slice(0, 3).map(i => i.textContent?.trim())).toEqual(['New Branch', 'New Tag', 'New Worktree']);
+    await fireEvent.click(getFlow(container));
+
+    await pick('New Branch');
+    expect(openCreateBranch).toHaveBeenLastCalledWith('work');
+    const hash = 'a'.repeat(40);
+    for (const [head, ref] of [[hash, hash], ['', 'HEAD']]) {
+      branchStore.head = { detached: false, hash: head };
+      await pick('New Tag');
+      expect(openCreateTag).toHaveBeenLastCalledWith(ref);
+    }
+    await pick('New Worktree');
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'worktreeAddModalRequest', payload: { startPoint: 'work' } });
+  });
+
   it('offers Sync and Finish against the default branch only where no flow is set up', async () => {
     branchStore.branches = [{ name: 'work', current: true, ahead: 0, behind: 0, hash: 'a1' }];
     const { container } = render(Toolbar);

@@ -109,9 +109,7 @@
     />
     <span class="separator"></span>
     <ToolbarButton icon="archive" label={t('toolbar.stashDesc')} onclick={() => modalStore.openStashSave()} />
-    <span class="separator"></span>
     <FlowMenu />
-    <span class="separator"></span>
     <MoreMenu {onRefresh} />
   </div>
 </div>

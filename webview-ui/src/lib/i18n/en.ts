@@ -13,6 +13,7 @@ export const en = {
   'toolbar.aheadCount': '{count} commits to push',
   'toolbar.settings': 'Extension Settings',
   'toolbar.moreMenu': 'Menu',
+  'toolbar.branchMenu': 'Branch Actions',
   'toolbar.userDetails': 'User Details',
   'toolbar.noRemotes': 'No remotes configured. Add a remote first.',
   'toolbar.addRemote': 'Add Remote',
