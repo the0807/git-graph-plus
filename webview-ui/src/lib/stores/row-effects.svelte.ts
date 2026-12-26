@@ -31,7 +31,7 @@ export class RowEffect {
 }
 
 /** HEAD's row after a jump to it, tinted (--motion-row-flash). */
-export const rowFlashStore = new RowEffect(1200);
+export const rowFlashStore = new RowEffect(1700);
 
 /** New commits, whose rows fade in (--motion-row-arrival). */
 export const rowArrivalStore = new RowEffect(700);
