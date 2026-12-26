@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { menuItemForKey } from '../../lib/menu-keys';
   import type { Dropdown } from '../../lib/utils/dropdown.svelte';
 
@@ -41,7 +42,7 @@
 <div class="{kind}-wrapper" onkeydown={handleKeydown} use:dismissOutside={dropdown.open ? dropdown.close : null}>
   {@render trigger()}
   {#if dropdown.open}
-    <div class="flow-dropdown motion-popup" class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
+    <div class="flow-dropdown motion-popup" out:leaveCopy class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
       {@render children()}
     </div>
   {/if}

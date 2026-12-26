@@ -1,5 +1,6 @@
 <script lang="ts">
   import { uiStore } from '../../lib/stores/ui.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import CommitDetails from '../commit/CommitDetails.svelte';
 
@@ -12,7 +13,8 @@
   );
 </script>
 
-<div class="bottom-panel motion-panel">
+<!-- Not |global: on another tab it goes with the graph, at once. -->
+<div class="bottom-panel motion-panel" out:leaveCopy>
   {#if uiStore.comparing}
     <CommitDetails />
   {:else if commit}

@@ -296,7 +296,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.dateLocale`             | `""`          | 날짜 로케일 (예: `en-CA`), 비우면 VS Code 기본값 사용 |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | 그래프에 커밋별 CI 상태 표시. 리모트의 GitHub 또는 GitLab 호스트 API에 요청하며, 끄면 Pipelines 화면에서만 요청 |
-| `gitGraphPlus.animations`              | `true`        | 그래프, 메뉴, 대화상자, 패널이 열리거나 바뀔 때 애니메이션 사용. 시스템의 동작 줄이기 설정을 켜도 꺼짐 |
+| `gitGraphPlus.animations`              | `true`        | 그래프, 메뉴, 대화상자, 패널이 열리거나 닫히거나 바뀔 때 애니메이션 사용. 시스템의 동작 줄이기 설정을 켜도 꺼짐 |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | 그래프 커밋 제목에 inline Markdown (`code`, 굵게, 기울임, 취소선, 링크) 렌더링 |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | 커밋 메시지 텍스트를 클릭 가능한 링크로 만드는 사용자 정의 `{ pattern, url }` 정규식 규칙 |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `repoLinkRemote`의 리모트 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |

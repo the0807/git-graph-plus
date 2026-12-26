@@ -81,7 +81,7 @@
   "config.branchBadgeBarThickness.enum.thin": "细彩色条（4px）",
   "config.branchBadgeBarThickness.enum.medium": "中等彩色条（6px）",
   "config.branchBadgeBarThickness.enum.thick": "粗彩色条（8px）- 更易区分分支，对色觉障碍有帮助",
-  "config.animations": "图表、菜单、对话框和面板打开或变化时使用动画。关闭后会立即显示；加载指示和跳转到 HEAD 后的高亮仍会保留。系统的“减弱动态效果”设置也会关闭动画。",
+  "config.animations": "图表、菜单、对话框和面板打开、关闭或变化时使用动画。禁用后会立即显示或消失；加载指示和跳转到 HEAD 后的高亮仍会保留。系统的“减弱动态效果”设置也会关闭动画。",
   "config.avatars": "在图表、悬停卡片、commit 详情和统计视图中显示的作者/提交者头像。",
   "config.avatars.enum.online": "获取每位作者的 Gravatar（GitHub noreply 邮箱则获取 GitHub 头像）并缓存到本地；没有头像的作者使用生成的头像",
   "config.avatars.enum.local": "根据每个邮箱在本地生成像素头像；不会通过网络发送任何内容",

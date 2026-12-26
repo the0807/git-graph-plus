@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { leaveCopy } from '../../lib/leave-copy';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit } from '../../lib/types';
@@ -57,6 +58,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="commit-hover-card motion-popup"
+  out:leaveCopy
   bind:this={cardEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
   onmouseleave={onClose}

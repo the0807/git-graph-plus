@@ -3,6 +3,7 @@
   import { foldsIn } from '../../../../src/git/squash-groups';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { menuItemForKey } from '../../lib/menu-keys';
   import { REBASE_ACTIONS } from '../../lib/rebase-actions';
   import type { TodoEntry } from '../../lib/rebase-todos';
@@ -63,7 +64,7 @@
   }
 </script>
 
-<div class="action-dropdown motion-popup" role="menu" tabindex="-1" bind:this={menuEl} style="left: {pos.x}px; top: {pos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleKeydown}>
+<div class="action-dropdown motion-popup" out:leaveCopy role="menu" tabindex="-1" bind:this={menuEl} style="left: {pos.x}px; top: {pos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleKeydown}>
   {#each REBASE_ACTIONS as act}
     {@const disabled = !foldable && foldsIn(act.value)}
     <button

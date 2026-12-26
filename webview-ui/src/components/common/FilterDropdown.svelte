@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { leaveCopy } from '../../lib/leave-copy';
 
   interface Props {
     open: boolean;
@@ -40,7 +41,7 @@
   </button>
 
   {#if open}
-    <div class="dropdown motion-popup" class:tall bind:this={menu} style="right: {-shift}px;">
+    <div class="dropdown motion-popup" out:leaveCopy class:tall bind:this={menu} style="right: {-shift}px;">
       {@render children()}
     </div>
   {/if}

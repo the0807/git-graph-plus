@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
 
   // Asks for the good commit once the bad end of a bisect is picked.
@@ -12,7 +13,7 @@
   let { bad, onCancel }: Props = $props();
 </script>
 
-<div class="bisect-indicator motion-popup">
+<div class="bisect-indicator motion-popup" out:leaveCopy>
   <i class="codicon codicon-search"></i>
   <span class="bisect-indicator-label">{t('bisect.clickGoodPrompt')}</span>
   <span class="bisect-indicator-hash">{shortHash(bad)}</span>

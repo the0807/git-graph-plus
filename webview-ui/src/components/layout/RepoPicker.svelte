@@ -4,6 +4,7 @@
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { Dropdown } from '../../lib/utils/dropdown.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
@@ -90,7 +91,7 @@
     {/if}
   </button>
   {#if dropdown.open}
-    <div class="repo-dropdown motion-popup">
+    <div class="repo-dropdown motion-popup" out:leaveCopy>
       {#if showRepoFilter}
         <div class="repo-filter-wrap">
           <input

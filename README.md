@@ -296,7 +296,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | Show the CI status of commits in the graph. Asks the API of the remote's own GitHub or GitLab host; when off, only the Pipelines view does |
-| `gitGraphPlus.animations`              | `true`        | Animate the graph, menus, dialogs and panels as they open or change. Also off with the system's reduced motion setting |
+| `gitGraphPlus.animations`              | `true`        | Animate the graph, menus, dialogs and panels as they open, close or change. Also off with the system's reduced motion setting |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | Custom `{ pattern, url }` regex rules that turn commit-message text into clickable links |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` and `!123` to issues and pull/merge requests of the remote in `repoLinkRemote` (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, hosts containing `gitlab`, `gitea` or `forgejo`, or `repoLinkHosts`) |

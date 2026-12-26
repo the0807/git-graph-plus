@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
 
   interface Props {
     title: string;
@@ -106,7 +107,7 @@
   }
 </script>
 
-<div class="modal-overlay motion-overlay" onmousedown={trackPress} onmouseup={trackPress} onclick={handleOverlayClick} role="presentation">
+<div class="modal-overlay motion-overlay" out:leaveCopy|global onmousedown={trackPress} onmouseup={trackPress} onclick={handleOverlayClick} role="presentation">
   <div
     class="modal motion-dialog"
     bind:this={dialogEl}

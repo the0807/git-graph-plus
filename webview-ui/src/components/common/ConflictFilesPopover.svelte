@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { leaveCopy } from '../../lib/leave-copy';
 
   interface Props {
     files: string[];
@@ -110,6 +111,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="conflict-files-popover motion-popup"
+    out:leaveCopy
     bind:this={popoverEl}
     style="left: {posX}px; top: {posY}px;"
     onmouseenter={clearCloseTimer}

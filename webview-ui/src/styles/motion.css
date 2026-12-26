@@ -1,12 +1,15 @@
-/* Motion: how things appear. Only opening is animated, so closing one thing and
-   opening the next never waits. Add the class to the element; the timings are
-   here and nowhere else. No fill mode: a transform left on a dialog would become
+/* Motion: how things appear and go. Closing one thing and opening the next never
+   waits: what closes goes at once, and a copy of it fades away (lib/leave-copy.ts).
+   Add the class to the element; the timings are here and nowhere else. No fill mode: a transform left on a dialog would become
    the containing block of the position: fixed dropdowns inside it. */
 
 :root {
   --motion-popup: 150ms;
   --motion-panel: 250ms;
   --motion-dialog: 250ms;
+  --motion-leave: 150ms;
+  --motion-popup-leave: 100ms;
+  --motion-panel-leave: 200ms;
   /* The time in lib/stores/row-effects.svelte.ts outlasts this. */
   --motion-row-flash: 1600ms;
 }
@@ -26,6 +29,23 @@
 
 @keyframes dialog-in {
   from { transform: translateY(8px) scale(0.96); }
+}
+
+@keyframes popup-out {
+  to { opacity: 0; translate: var(--popup-from); }
+}
+
+@keyframes overlay-out {
+  to { opacity: 0; }
+}
+
+/* Down and out, never see-through: its text would lie over the graph's. */
+@keyframes panel-out {
+  to { translate: 0 100%; }
+}
+
+@keyframes dialog-out {
+  to { transform: translateY(4px) scale(0.98); }
 }
 
 /* Holds until a jump has glided to its row (GLIDE_MS in graph-scroll.svelte.ts). */
@@ -53,6 +73,20 @@
    slowing down gently to its place. */
 .motion-overlay { animation: fade-in var(--motion-dialog) ease-out; }
 .motion-dialog { animation: dialog-in var(--motion-dialog) cubic-bezier(0.33, 1, 0.68, 1); }
+
+/* The copy of what was closed (lib/leave-copy.ts, which takes it away at the end).
+   What is in it appeared long ago. */
+.motion-leave { pointer-events: none; }
+.motion-leave * { animation: none; }
+.motion-popup.motion-leave { animation: popup-out var(--motion-popup-leave) ease-in forwards; }
+.motion-overlay.motion-leave { animation: overlay-out var(--motion-leave) ease-in forwards; }
+.motion-panel.motion-leave {
+  /* Over the graph's rows and lines, under menus and modals. */
+  z-index: 20;
+  box-shadow: 0 -1px 0 var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  animation: panel-out var(--motion-panel-leave) ease-in forwards;
+}
+.motion-leave .motion-dialog { animation: dialog-out var(--motion-leave) ease-in forwards; }
 
 /* HEAD's row after a jump to it, which leaves the selection where it is. The
    tint lies over the row, so it shows on a selected or marked one too, and is

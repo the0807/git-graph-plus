@@ -1,6 +1,7 @@
 <script lang="ts" generics="V extends string">
   import { suppressTooltips } from '../../lib/actions/tooltip';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { afterTick } from '../../lib/utils/surface';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
@@ -195,7 +196,7 @@
     <i class="codicon codicon-chevron-down chevron"></i>
   </button>
   {#if open}
-    <div class="color-select-dropdown motion-popup" style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
+    <div class="color-select-dropdown motion-popup" out:leaveCopy style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
       {#if searchable}<BranchMenuSearch bind:value={query} />{/if}
       {#each matches.slice(0, BRANCH_MENU_LIMIT) as opt}
         <button

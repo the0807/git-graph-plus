@@ -1,6 +1,7 @@
 <script lang="ts">
   import { byAttention } from '../../../../src/pipelines/status';
   import { t } from '../../lib/i18n/index.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { runTime } from '../../lib/pipeline-format';
   import { problemText } from '../../lib/pipeline-problem';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -45,6 +46,7 @@
   <div
     id={PIPELINE_CARD_ID}
     class="pipeline-card motion-popup"
+    out:leaveCopy
     role="tooltip"
     bind:offsetHeight={height}
     style="right: {Math.max(8, window.innerWidth - at.icon.right - 8)}px; {below ? `top: ${at.icon.bottom + GAP}px` : `bottom: ${window.innerHeight - at.icon.top + GAP}px`};"

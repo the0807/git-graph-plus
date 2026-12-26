@@ -81,7 +81,7 @@
   "config.branchBadgeBarThickness.enum.thin": "Thin colored bar (4px)",
   "config.branchBadgeBarThickness.enum.medium": "Medium colored bar (6px)",
   "config.branchBadgeBarThickness.enum.thick": "Thick colored bar (8px) - easier to tell branches apart, helpful for color vision deficiency",
-  "config.animations": "Animate the graph, menus, dialogs and panels as they open or change. When off, they appear at once; loading indicators and the highlight after a jump to HEAD stay. Your system's reduced motion setting turns animations off too.",
+  "config.animations": "Animate the graph, menus, dialogs and panels as they open, close or change. When off, they appear at once; loading indicators and the highlight after a jump to HEAD stay. Your system's reduced motion setting turns animations off too.",
   "config.avatars": "Author/committer avatars in the graph, hover cards, commit details, and stats view.",
   "config.avatars.enum.online": "Fetch each author's Gravatar (or GitHub avatar for GitHub noreply emails) and cache it locally; authors without one get the generated avatar",
   "config.avatars.enum.local": "Generate a pixel avatar from each email locally; nothing is sent over the network",
