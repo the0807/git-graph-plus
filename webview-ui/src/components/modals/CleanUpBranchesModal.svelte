@@ -73,7 +73,7 @@
     <div class="clean-up-list">
       {#each groups as { kind, label, hint, rows } (kind)}
         <section>
-          <label class="modal-checkbox modal-checkbox--danger clean-up-header">
+          <label class="modal-checkbox clean-up-header">
             <input type="checkbox" checked={allPicked(rows)} indeterminate={!allPicked(rows) && somePicked(rows)} onchange={e => pick(rows, e.currentTarget.checked)} />
             <span class="clean-up-label" use:tooltip={label}>{label}</span>
             <span class="clean-up-count">{rows.length}</span>
@@ -82,7 +82,7 @@
           <ul>
             {#each rows as row (row.name)}
               <li>
-                <label class="modal-checkbox modal-checkbox--danger clean-up-row">
+                <label class="modal-checkbox clean-up-row">
                   <input type="checkbox" checked={picked.has(row.name)} onchange={e => pick([row], e.currentTarget.checked)} />
                   <span class="clean-up-branch">
                     <span class="clean-up-line">
