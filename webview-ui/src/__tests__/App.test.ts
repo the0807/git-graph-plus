@@ -463,10 +463,8 @@ describe('App — Toolbar refresh action', () => {
   it('toolbar refresh re-requests log, branches, repos with current filters', async () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     render(App);
-    // Find the toolbar refresh button by its icon (order-independent)
-    const refresh = document.querySelector<HTMLElement>('.toolbar-btn .codicon-refresh')
-      ?.closest<HTMLButtonElement>('.toolbar-btn');
-    expect(refresh).not.toBeNull();
+    await fireEvent.click(document.querySelector('.toolbar-btn .codicon-menu')!.closest('button')!);
+    const refresh = document.querySelector('.more-dropdown .codicon-refresh')!.closest('button');
     globalThis.__postedMessages = [];
     await fireEvent.click(refresh!);
     const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);

@@ -112,8 +112,7 @@
     <span class="separator"></span>
     <FlowMenu />
     <span class="separator"></span>
-    <ToolbarButton icon="refresh" label={t('toolbar.refresh')} operation="refresh" onclick={() => onRefresh()} />
-    <MoreMenu />
+    <MoreMenu {onRefresh} />
   </div>
 </div>
 

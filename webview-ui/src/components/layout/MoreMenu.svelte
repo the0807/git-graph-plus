@@ -11,14 +11,28 @@
   // compact. Its button stays enabled while an operation runs: only the items
   // that run git commands are disabled.
 
+  interface Props {
+    onRefresh: () => void;
+  }
+  let { onRefresh }: Props = $props();
+
   const vscode = getVsCodeApi();
   const dropdown = new Dropdown();
 </script>
 
 <ToolbarMenu {dropdown} kind="more">
   {#snippet trigger()}
-    <ToolbarButton icon="menu" label={t('toolbar.moreMenu')} alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
+    <ToolbarButton icon="menu" label={t('toolbar.moreMenu')} operation="refresh" alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
   {/snippet}
+  <button
+    class="flow-dropdown-item"
+    class:disabled={uiStore.operating !== null}
+    disabled={uiStore.operating !== null}
+    role="menuitem"
+    onclick={() => { dropdown.close(); onRefresh(); }}
+  >
+    <i class="codicon codicon-refresh"></i>{t('toolbar.refresh')}
+  </button>
   <button
     class="flow-dropdown-item"
     class:disabled={uiStore.operating !== null}
@@ -37,6 +51,7 @@
   >
     <i class="codicon codicon-clear-all"></i>{t('toolbar.cleanUpBranches')}
   </button>
+  <div class="flow-dropdown-separator"></div>
   <button
     class="flow-dropdown-item"
     class:disabled={uiStore.operating !== null}
@@ -55,7 +70,6 @@
   >
     <i class="codicon codicon-account"></i>{t('toolbar.userDetails')}
   </button>
-  <div class="flow-dropdown-separator"></div>
   <button
     class="flow-dropdown-item"
     role="menuitem"

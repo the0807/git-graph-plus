@@ -19,7 +19,6 @@ const iconBtn = (c: HTMLElement, icon: string) =>
 const getFetch = (c: HTMLElement) => iconBtn(c, 'cloud-download');
 const getPull = (c: HTMLElement) => iconBtn(c, 'arrow-down');
 const getPush = (c: HTMLElement) => iconBtn(c, 'arrow-up');
-const getRefresh = (c: HTMLElement) => iconBtn(c, 'refresh');
 const getStash = (c: HTMLElement) => iconBtn(c, 'archive');
 const getFlow = (c: HTMLElement) =>
   c.querySelector<HTMLButtonElement>('.flow-wrapper .split-chevron')!;
@@ -113,11 +112,22 @@ describe('Toolbar — fetch / pull / push', () => {
 });
 
 describe('Toolbar — refresh', () => {
-  it('refresh button calls onRefresh', async () => {
+  it('its menu item calls onRefresh and closes the menu', async () => {
     const onRefresh = vi.fn();
     const { container } = render(Toolbar, { onRefresh });
-    await fireEvent.click(getRefresh(container));
-    expect(onRefresh).toHaveBeenCalled();
+    await fireEvent.click(iconBtn(container, 'menu'));
+    await fireEvent.click(container.querySelector('.more-dropdown .codicon-refresh')!.closest('button')!);
+    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(container.querySelector('.more-dropdown')).toBeNull();
+  });
+
+  it('shows its spinner on the menu button, which still opens the menu', async () => {
+    uiStore.operating = 'refresh';
+    const { container } = render(Toolbar);
+    const button = container.querySelector<HTMLButtonElement>('.more-wrapper .toolbar-btn')!;
+    expect(button.querySelector('.spinner')).not.toBeNull();
+    await fireEvent.click(button);
+    expect(container.querySelector<HTMLButtonElement>('.more-dropdown .flow-dropdown-item')!.disabled).toBe(true);
   });
 
   it('disables toolbar buttons while operating', async () => {
@@ -125,7 +135,7 @@ describe('Toolbar — refresh', () => {
     const { container } = render(Toolbar);
     // The menu button is always enabled; every operation button is disabled.
     toolbarBtns(container).forEach(b => {
-      if (b.querySelector('.codicon-menu')) return;
+      if (b.closest('.more-wrapper')) return;
       expect(b.disabled).toBe(true);
     });
   });
@@ -174,7 +184,7 @@ describe('Toolbar — menu', () => {
     await fireEvent.click(iconBtn(container, 'menu'));
     const labels = Array.from(container.querySelectorAll('.more-dropdown .flow-dropdown-item'))
       .map(b => b.textContent?.trim());
-    expect(labels).toEqual(['Undo Last Action', 'Clean Up Branches', 'Manage Remotes', 'User Details', 'Extension Settings']);
+    expect(labels).toEqual(['Refresh', 'Undo Last Action', 'Clean Up Branches', 'Manage Remotes', 'User Details', 'Extension Settings']);
   });
 
   it('its items open the extension settings and the modals, closing the menu', async () => {
@@ -203,7 +213,7 @@ describe('Toolbar — menu', () => {
     expect(outside).toHaveBeenCalledTimes(1);
     await fireEvent.click(button);
     await press('ArrowDown');
-    expect(focused()).toBe('Undo Last Action');
+    expect(focused()).toBe('Refresh');
     await press('ArrowUp');
     expect(focused()).toBe('Extension Settings');
     uiStore.operating = 'fetch';
@@ -246,7 +256,6 @@ describe('Toolbar — branch badges', () => {
     expect(labels).toContain('Fetch All (download remote changes)');
     expect(labels).toContain('Pull (Fetch + Merge), 3 commits to pull');
     expect(labels).toContain('Push (upload local commits), 2 commits to push');
-    expect(labels).toContain('Refresh');
   });
 
   it('marks a branch without an upstream, or whose upstream is gone, as unpublished', () => {
