@@ -123,9 +123,9 @@ describe('Toolbar — refresh', () => {
   it('disables toolbar buttons while operating', async () => {
     uiStore.operating = 'refresh';
     const { container } = render(Toolbar);
-    // The settings gear is always enabled; every operation button is disabled.
+    // The More Actions button is always enabled; every operation button is disabled.
     toolbarBtns(container).forEach(b => {
-      if (b.querySelector('.codicon-gear')) return;
+      if (b.querySelector('.codicon-ellipsis')) return;
       expect(b.disabled).toBe(true);
     });
   });
@@ -145,9 +145,9 @@ describe('Toolbar — refresh', () => {
   });
 });
 
-describe('Toolbar — settings menu', () => {
+describe('Toolbar — More Actions menu', () => {
   const menuItem = (c: HTMLElement, label: string) =>
-    Array.from(c.querySelectorAll<HTMLButtonElement>('.settings-dropdown .flow-dropdown-item'))
+    Array.from(c.querySelectorAll<HTMLButtonElement>('.more-dropdown .flow-dropdown-item'))
       .find(b => b.textContent?.trim() === label)!;
 
   beforeEach(() => {
@@ -155,35 +155,35 @@ describe('Toolbar — settings menu', () => {
     modalStore.closeUserDetails();
   });
 
-  it('gear stays enabled while operating; an outside click or Escape closes its menu', async () => {
+  it('its button stays enabled while operating; an outside click or Escape closes its menu', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
-    const gear = iconBtn(container, 'gear');
-    expect(gear.disabled).toBe(false);
+    const button = iconBtn(container, 'ellipsis');
+    expect(button.disabled).toBe(false);
     for (const close of [() => fireEvent.mouseDown(document.body), () => fireEvent.keyDown(window, { key: 'Escape' })]) {
-      expect(container.querySelector('.settings-dropdown')).toBeNull();
-      await fireEvent.click(gear);
-      expect(container.querySelector('.settings-dropdown')).not.toBeNull();
+      expect(container.querySelector('.more-dropdown')).toBeNull();
+      await fireEvent.click(button);
+      expect(container.querySelector('.more-dropdown')).not.toBeNull();
       await close();
     }
-    expect(container.querySelector('.settings-dropdown')).toBeNull();
+    expect(container.querySelector('.more-dropdown')).toBeNull();
   });
 
   it('lists its items in order', async () => {
     const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'gear'));
-    const labels = Array.from(container.querySelectorAll('.settings-dropdown .flow-dropdown-item'))
+    await fireEvent.click(iconBtn(container, 'ellipsis'));
+    const labels = Array.from(container.querySelectorAll('.more-dropdown .flow-dropdown-item'))
       .map(b => b.textContent?.trim());
-    expect(labels).toEqual(['Extension Settings', 'Clean Up Branches', 'Manage Remotes', 'User Details']);
+    expect(labels).toEqual(['Undo Last Action', 'Clean Up Branches', 'Manage Remotes', 'User Details', 'Extension Settings']);
   });
 
   it('its items open the extension settings and the modals, closing the menu', async () => {
     const { container } = render(Toolbar);
     globalThis.__postedMessages = [];
     for (const label of ['Extension Settings', 'Manage Remotes', 'User Details']) {
-      await fireEvent.click(iconBtn(container, 'gear'));
+      await fireEvent.click(iconBtn(container, 'ellipsis'));
       await fireEvent.click(menuItem(container, label));
-      expect(container.querySelector('.settings-dropdown')).toBeNull();
+      expect(container.querySelector('.more-dropdown')).toBeNull();
     }
     expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toContain('openExtensionSettings');
     expect(modalStore.manageRemotes.show).toBe(true);
@@ -193,19 +193,19 @@ describe('Toolbar — settings menu', () => {
   it('moves through the menu with the arrow keys, from the button too, past disabled items', async () => {
     uiStore.operating = null;
     const { container } = render(Toolbar);
-    const gear = iconBtn(container, 'gear');
+    const button = iconBtn(container, 'ellipsis');
     const outside = vi.fn();
     window.addEventListener('keydown', outside);
     const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
     const focused = () => document.activeElement?.textContent?.trim();
-    gear.focus();
+    button.focus();
     await press('ArrowDown');
     expect(outside).toHaveBeenCalledTimes(1);
-    await fireEvent.click(gear);
+    await fireEvent.click(button);
     await press('ArrowDown');
-    expect(focused()).toBe('Extension Settings');
+    expect(focused()).toBe('Undo Last Action');
     await press('ArrowUp');
-    expect(focused()).toBe('User Details');
+    expect(focused()).toBe('Extension Settings');
     uiStore.operating = 'fetch';
     await tick();
     menuItem(container, 'Extension Settings').focus();
@@ -219,7 +219,7 @@ describe('Toolbar — settings menu', () => {
   it('git-running items are disabled while operating; Settings is not', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'gear'));
+    await fireEvent.click(iconBtn(container, 'ellipsis'));
     expect(menuItem(container, 'Manage Remotes').disabled).toBe(true);
     expect(menuItem(container, 'User Details').disabled).toBe(true);
     expect(menuItem(container, 'Extension Settings').disabled).toBe(false);

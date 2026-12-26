@@ -7,26 +7,27 @@
   import ToolbarButton from './ToolbarButton.svelte';
   import ToolbarMenu from './ToolbarMenu.svelte';
 
-  // Less-frequent configuration entries share one menu so the toolbar stays
-  // compact. The gear stays enabled while an operation runs: only the items
+  // Less-frequent actions and settings share one menu so the toolbar stays
+  // compact. Its button stays enabled while an operation runs: only the items
   // that run git commands are disabled.
 
   const vscode = getVsCodeApi();
   const dropdown = new Dropdown();
 </script>
 
-<ToolbarMenu {dropdown} kind="settings">
+<ToolbarMenu {dropdown} kind="more">
   {#snippet trigger()}
-    <ToolbarButton icon="gear" label={t('toolbar.settingsMenu')} alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
+    <ToolbarButton icon="ellipsis" label={t('toolbar.moreMenu')} alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
   {/snippet}
   <button
     class="flow-dropdown-item"
+    class:disabled={uiStore.operating !== null}
+    disabled={uiStore.operating !== null}
     role="menuitem"
-    onclick={() => { dropdown.close(); vscode.postMessage({ type: 'openExtensionSettings' }); }}
+    onclick={() => { dropdown.close(); modalStore.openUndo(); }}
   >
-    <i class="codicon codicon-settings-gear"></i>{t('toolbar.settings')}
+    <i class="codicon codicon-discard"></i>{t('undo.title')}
   </button>
-  <div class="flow-dropdown-separator"></div>
   <button
     class="flow-dropdown-item"
     class:disabled={uiStore.operating !== null}
@@ -53,5 +54,13 @@
     onclick={() => { dropdown.close(); modalStore.openUserDetails(); }}
   >
     <i class="codicon codicon-account"></i>{t('toolbar.userDetails')}
+  </button>
+  <div class="flow-dropdown-separator"></div>
+  <button
+    class="flow-dropdown-item"
+    role="menuitem"
+    onclick={() => { dropdown.close(); vscode.postMessage({ type: 'openExtensionSettings' }); }}
+  >
+    <i class="codicon codicon-settings-gear"></i>{t('toolbar.settings')}
   </button>
 </ToolbarMenu>

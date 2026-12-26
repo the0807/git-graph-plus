@@ -12,8 +12,8 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import FlowMenu from './FlowMenu.svelte';
+  import MoreMenu from './MoreMenu.svelte';
   import RepoPicker from './RepoPicker.svelte';
-  import SettingsMenu from './SettingsMenu.svelte';
   import ToolbarButton from './ToolbarButton.svelte';
 
   interface Props {
@@ -109,12 +109,11 @@
     />
     <span class="separator"></span>
     <ToolbarButton icon="archive" label={t('toolbar.stashDesc')} onclick={() => modalStore.openStashSave()} />
-    <ToolbarButton icon="discard" label={t('undo.title')} onclick={() => modalStore.openUndo()} />
     <span class="separator"></span>
     <FlowMenu />
     <span class="separator"></span>
     <ToolbarButton icon="refresh" label={t('toolbar.refresh')} operation="refresh" onclick={() => onRefresh()} />
-    <SettingsMenu />
+    <MoreMenu />
   </div>
 </div>
 

@@ -185,9 +185,14 @@
   .clean-up-hint--gone { color: var(--status-warning); }
   /* The whole row is the checkbox's label, so a click anywhere picks it. */
   .clean-up-row {
+    align-items: flex-start;
     gap: 8px;
     padding: 5px 12px;
     line-height: 18px;
+  }
+  /* On the line of the branch's name, whose icon is as large. */
+  .clean-up-row input {
+    margin: 2px 0;
   }
   .clean-up-row:hover {
     background: var(--bg-hover);

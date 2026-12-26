@@ -9,7 +9,7 @@
 
   interface Props {
     dropdown: Dropdown;
-    kind: 'flow' | 'settings';
+    kind: 'flow' | 'more';
     trigger: Snippet;
     children: Snippet;
   }
@@ -41,7 +41,7 @@
 <div class="{kind}-wrapper" onkeydown={handleKeydown} use:dismissOutside={dropdown.open ? dropdown.close : null}>
   {@render trigger()}
   {#if dropdown.open}
-    <div class="flow-dropdown" class:settings-dropdown={kind === 'settings'} role={kind === 'settings' ? 'menu' : undefined}>
+    <div class="flow-dropdown" class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
       {@render children()}
     </div>
   {/if}
@@ -49,7 +49,7 @@
 
 <style>
   .flow-wrapper,
-  .settings-wrapper {
+  .more-wrapper {
     position: relative;
   }
 
@@ -104,12 +104,12 @@
     background: var(--border-color);
   }
 
-  .flow-dropdown.settings-dropdown :global(.flow-dropdown-item) {
+  .flow-dropdown.more-dropdown :global(.flow-dropdown-item) {
     gap: 8px;
     padding: 4px 12px 4px 10px;
   }
 
-  .flow-dropdown.settings-dropdown :global(.flow-dropdown-item .codicon) {
+  .flow-dropdown.more-dropdown :global(.flow-dropdown-item .codicon) {
     font-size: 14px;
     width: 14px;
     flex-shrink: 0;
