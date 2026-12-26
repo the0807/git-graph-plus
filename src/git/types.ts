@@ -151,6 +151,8 @@ export interface GraphDotData {
   fold?: FoldState;
   /** Reflog-only commit (#64): drawn as a dashed hollow gray node. */
   unreachable?: boolean;
+  /** A branch pinned to the left points here. */
+  pinned?: boolean;
 }
 
 /** Which commits a search found, newest first. */
@@ -187,6 +189,8 @@ export interface CommitGraphData {
   slice?: GraphSlice;
   /** Loaded up to this commit, to be shown now; `scrollOnly` leaves the selection as it is. */
   reveal?: { hash: string; scrollOnly?: boolean };
+  /** The branches kept in the leftmost lanes, in that order, as full refs. */
+  pinnedBranches?: string[];
   /** Simplify (#95) is on for this payload. */
   simplifyGraph?: boolean;
   /** Collapsed merge hash -> number of commits hidden under it. */

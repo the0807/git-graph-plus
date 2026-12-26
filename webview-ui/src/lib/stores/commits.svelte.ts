@@ -24,6 +24,8 @@ class CommitStore {
   // and a deep proxy would add a signal for every hash a lookup misses
   // (graphCommits looks up every loaded commit).
   simplifyGraph = $state(false);
+  /** Full refs of the branches pinned to the left, leftmost first. */
+  pinnedBranches = $state.raw<readonly string[]>([]);
   collapsedCount = $state.raw<Record<string, number>>({});
   simplifiedCount = $state.raw<Record<string, number>>({});
   hiddenHashes = $state.raw<Set<string>>(new Set());
@@ -76,6 +78,7 @@ class CommitStore {
     this.hasMore = data.hasMore ?? false;
     if (data.currentLimit) this.currentLimit = data.currentLimit;
     if (data.simplifyGraph !== undefined) this.simplifyGraph = data.simplifyGraph;
+    if (data.pinnedBranches !== undefined) this.pinnedBranches = data.pinnedBranches;
     this.collapsedCount = data.collapsedCount ?? {};
     this.simplifiedCount = data.simplifiedCount ?? {};
     this.hiddenHashes = new Set(data.hiddenHashes ?? []);

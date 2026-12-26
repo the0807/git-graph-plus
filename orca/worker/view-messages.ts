@@ -15,7 +15,7 @@ const VIEW_MESSAGES: ReadonlySet<string> = new Set<WebviewMessage['type']>([
   'getStats', 'checkFlowStatus', 'getFlowBranches', 'getDefaultBranch', 'getLfsFiles', 'switchRepo',
   'compareToWorking', 'compareCommits', 'getCompareFileDiff', 'getImageAtRef', 'refreshConflicts',
   'getUncommittedDiff', 'getMultiCommitFiles', 'getMultiCommitFileSections', 'getAvatars', 'getUserDetails',
-  'toggleReflogCommits', 'setSimplifyGraph', 'setMergeCollapsed', 'setAllMergesCollapsed', 'revealHidden', 'setUiPref',
+  'toggleReflogCommits', 'setSimplifyGraph', 'setMergeCollapsed', 'setAllMergesCollapsed', 'revealHidden', 'setPinnedBranches', 'setUiPref',
   'getPipelines', 'getCommitPipelines', 'setPipelinesInView', 'getPipelineJobs', 'getJobLog',
 ]);
 

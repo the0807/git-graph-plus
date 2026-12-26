@@ -461,6 +461,8 @@ export class MainPanel {
   /** What the graph starts with (see SavedGraph). */
   get saved(): SavedGraph { return MainPanel.savedGraph; }
 
+  get pinnedBranches(): readonly string[] { return panelStorage.readPinnedBranches(this.repoPath); }
+
   refreshAll(scope?: RefreshScope, options?: RefreshOptions): Promise<void> {
     return this.refresh.run(scope, options);
   }

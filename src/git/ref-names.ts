@@ -1,6 +1,8 @@
 // Full ref names and the stash selector. Imported by the webview too, so this
 // module must stay free of vscode and Node imports.
 
+import type { Ref } from './types';
+
 export const HEADS_PREFIX = 'refs/heads/';
 export const REMOTES_PREFIX = 'refs/remotes/';
 const TAG_PREFIX = 'refs/tags/';
@@ -20,6 +22,12 @@ export function remoteBranchRef(remote: string, branch: string): string {
  *  so a tag is checked out (and pushed) by this name. */
 export function tagRef(name: string): string {
   return TAG_PREFIX + name;
+}
+
+/** The full name of a branch or tag, which no other kind of ref can share. */
+export function fullRefOf(ref: Ref): string {
+  if (ref.type === 'remote-branch') return remoteBranchRef(ref.remote, ref.name);
+  return ref.type === 'tag' ? tagRef(ref.name) : headRef(ref.name);
 }
 
 /** The tag a full tag ref names, or null when `ref` is not one. */

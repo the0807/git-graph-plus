@@ -3,6 +3,7 @@
 
 import type { Commit, FoldState, GraphDotData, GraphLinkData, GraphPathData } from './types';
 import { DEFAULT_GRAPH_COLORS } from './graph-colors';
+import { pinnedLanes, type PinnedBranch } from './pinned-lanes';
 
 /** Lanes take color indexes from the built-in palette's size; the webview
  *  maps each index onto the user's palette. */
@@ -12,6 +13,8 @@ const PALETTE_SIZE = DEFAULT_GRAPH_COLORS.length;
 
 interface BuildGraphOptions {
   foldState?: ReadonlyMap<string, FoldState>;
+  /** The branches kept in the leftmost lanes, in that order. */
+  pinnedBranches?: readonly PinnedBranch[];
 }
 
 export interface FullGraphData {
@@ -36,6 +39,9 @@ class PathHelper {
   private endY: number = 0;
   /** Last point of the most recent left slide made by pass(). */
   private slideEnd: { x: number; y: number } | null = null;
+  /** A pinned branch's lane that no commit has reached yet: it keeps its
+   *  column free, and nothing is drawn. */
+  private reserved = false;
 
   constructor(next: string, color: number, start: { x: number; y: number }, to?: { x: number; y: number }) {
     this.next = next;
@@ -53,6 +59,24 @@ class PathHelper {
       this.path.points.push(start);
       this.endY = start.y;
     }
+  }
+
+  /** Keep the lane at `x` for the branch whose rail starts at commit `next`. */
+  static reserve(next: string, color: number, x: number): PathHelper {
+    const rail = new PathHelper(next, color, { x, y: 0 });
+    rail.path.points = [];
+    rail.reserved = true;
+    return rail;
+  }
+
+  /** Start drawing a reserved lane, at its first commit or, with `from`, at
+   *  the merge above that joins it. */
+  begin(x: number, y: number, from?: { x: number; y: number }): void {
+    this.reserved = false;
+    this.path.points = from ? [from, { x, y }] : [{ x, y }];
+    this.lastX = x;
+    this.lastY = y;
+    this.endY = y;
   }
 
   /**
@@ -75,6 +99,10 @@ class PathHelper {
 
   /** Path passes through this row without a commit */
   pass(x: number, y: number, halfH: number) {
+    if (this.reserved) {
+      this.lastX = x;
+      return;
+    }
     if (x > this.lastX) {
       this.add(this.lastX, this.lastY);
       this.add(x, y - halfH);
@@ -212,6 +240,23 @@ export function buildFullGraph(
   const untrackNext = (l: PathHelper) => { if (nextMap.get(l.next) === l) nextMap.delete(l.next); };
   let offsetY = -HALF_H;
 
+  // Pinned branches: their lanes come first in `unsolved` from the top row on,
+  // so where several rails meet, theirs goes on and the others join it.
+  /** The lanes not drawn yet, by the commit they start at. */
+  const reserved = new Map<string, PathHelper>();
+  const pinned = pinnedLanes(commits, options.pinnedBranches ?? []);
+  for (const start of pinned.starts) {
+    const lane = PathHelper.reserve(start, pickColor(unsolved, colorOverflow), 4 - HALF_W + UNIT_W * (unsolved.length + 1));
+    unsolved.push(lane);
+    reserved.set(start, lane);
+  }
+  /** Take the lane reserved for `hash`, which gets drawn now. */
+  const takeReserved = (hash: string): PathHelper | undefined => {
+    const lane = reserved.get(hash);
+    if (lane) reserved.delete(hash);
+    return lane;
+  };
+
   // Map each commit that is a (local or remote) branch tip to its pattern color.
   // First matching ref on a commit wins; the resolver enforces config-order priority.
   const tipColorMap = new Map<string, string>();
@@ -254,6 +299,11 @@ export function buildFullGraph(
           compactX += UNIT_W;
           offsetX = commitLaneX(offsetX, compactX, l);
           major = l;
+          if (takeReserved(commit.hash)) {
+            l.begin(offsetX, offsetY);
+            if (commit.unreachable) l.path.unreachable = true;
+            if (commit.parents.length > 0) result.paths.push(l.path);
+          }
           if (commit.parents.length > 0) {
             untrackNext(major);
             major.next = commit.parents[0];
@@ -319,6 +369,7 @@ export function buildFullGraph(
     const dot: GraphDotData = { center: position, color: dotColor, colorOverride: dotColorOverride, type: dotType };
     const fold = options.foldState?.get(commit.hash);
     if (fold) dot.fold = fold;
+    if (pinned.marked.has(commit.hash)) dot.pinned = true;
     if (commit.unreachable) dot.unreachable = true;
     result.dots.push(dot);
     dotPaths.push(major);
@@ -327,8 +378,15 @@ export function buildFullGraph(
     for (let j = 1; j < commit.parents.length; j++) {
       const parentHash = commit.parents[j];
       const parent = nextMap.get(parentHash);
+      const lane = parent ? undefined : takeReserved(parentHash);
 
-      if (parent) {
+      if (lane) {
+        // The first merge of a pinned branch draws its lane from here down.
+        lane.begin(lane.lastX, position.y + HALF_H, position);
+        if (commit.unreachable) lane.path.unreachable = true;
+        trackNext(lane);
+        result.paths.push(lane.path);
+      } else if (parent) {
         // Existing path → create link
         const link: GraphLinkData = {
           start: position,

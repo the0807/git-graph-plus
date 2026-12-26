@@ -1,5 +1,7 @@
 import { buildFullGraph, emptyGraph, type FullGraphData } from '../git/git-graph-builder';
+import { branchPairs } from '../git/branch-pairs';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
+import type { PinnedBranch } from '../git/pinned-lanes';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
 
 /** A normal (unpinned) log as git returned it, before any view filter. */
@@ -30,22 +32,26 @@ export function canSwapUncommittedRow(
     && sameFilter(raw.remoteFilter, want.remoteFilter) && sameFilter(raw.branchFilter, want.branchFilter);
 }
 
-/** The graph view filters: collapsed merges and Simplify (#95). */
+/** How the graph shows the log: collapsed merges and Simplify (#95), and the
+ *  branches pinned to the left. */
 export interface GraphView {
   collapsed: Set<string>;
   simplify: boolean;
+  pinnedBranches: readonly string[];
 }
 
 /** Layout of an unfiltered log, reused while every view filter is off. */
 export interface LayoutCache {
   raw: Commit[];
+  /** The pinned branches and their pairs, joined. */
+  pins: string;
   data: FullGraphData;
 }
 
 /**
  * The logData payload for `raw` under `view`, and the layout cache to keep.
  * The layout of the unfiltered log is reused from `cache` when it is for the
- * same commits, so toggling a filter off doesn't lay the graph out again.
+ * same commits and pinned branches, so toggling a filter off doesn't lay the graph out again.
  */
 export function buildLogPayload(
   raw: RawLog,
@@ -55,15 +61,19 @@ export function buildLogPayload(
   viewOnly = false,
 ): { payload: CommitGraphData; cache: LayoutCache | null } {
   const { commits } = raw;
+  const { pinnedBranches } = view;
+  const pairs = pinnedBranches.length > 0 ? branchPairs(raw.branches) : null;
+  const pinned = pinnedBranches.map((ref): PinnedBranch => [ref, pairs?.get(ref)]);
+  const pins = pinned.flat().join(' ');
   const filtered = applyGraphFilters(commits, view);
   let layout: FullGraphData;
   if (filtered.commits.length === 0) {
     layout = emptyGraph();
-  } else if (filtered.commits === commits && cache?.raw === commits) {
+  } else if (filtered.commits === commits && cache?.raw === commits && cache.pins === pins) {
     layout = cache.data;
   } else {
-    layout = buildFullGraph(filtered.commits, branchColor, { foldState: filtered.foldState });
-    if (filtered.commits === commits) cache = { raw: commits, data: layout };
+    layout = buildFullGraph(filtered.commits, branchColor, { foldState: filtered.foldState, pinnedBranches: pinned });
+    if (filtered.commits === commits) cache = { raw: commits, pins, data: layout };
   }
   // The graph is laid out from the rewired parents, but the webview gets
   // every commit's real parents (squash, rebase base and details rely on
@@ -93,6 +103,7 @@ export function buildLogPayload(
     // clears the webview's copy too; logData leaves it alone when undefined.
     branches: raw.branchFilter ?? [],
     simplifyGraph: view.simplify,
+    pinnedBranches: [...pinnedBranches],
   };
   if (filtered.collapsedCount.size > 0) payload.collapsedCount = Object.fromEntries(filtered.collapsedCount);
   if (filtered.simplifiedCount.size > 0) payload.simplifiedCount = Object.fromEntries(filtered.simplifiedCount);

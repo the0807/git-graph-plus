@@ -1,11 +1,13 @@
 import * as vscode from 'vscode';
 import { deleteRemoteBranchTarget } from '../../git/upstream-ref';
 import { errorMessageOf } from '../../utils/error-message';
+import { runInBackground } from '../../utils/background';
 import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { checkoutOptionsFor, checkoutWithLocalChanges, setAsideLocalChanges, stashIfDirty } from '../local-changes';
+import { panelStorage } from '../panel-storage';
 import { assertPushed } from '../../git/git-push';
 import { headRef, REMOTES_PREFIX, shortRefName, tagRef } from '../../git/ref-names';
 
@@ -159,9 +161,11 @@ export const branchesHandlers = {
   },
 
   renameBranch: async (ctx, message) => {
-    await ctx.gitService.renameBranch(message.payload.oldName, message.payload.newName);
+    const { oldName, newName } = message.payload;
+    await ctx.gitService.renameBranch(oldName, newName);
+    runInBackground(panelStorage.renamePinnedBranch(ctx.repoPath, headRef(oldName), headRef(newName)), 'saving the pinned branches');
     ctx.postOperationComplete('renameBranch');
-    void vscode.window.showInformationMessage(t('branchRenamed', message.payload.newName));
+    void vscode.window.showInformationMessage(t('branchRenamed', newName));
     await ctx.refreshAll();
   },
 

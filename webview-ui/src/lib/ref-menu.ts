@@ -5,6 +5,7 @@ import type { Commit, Ref, RemoteBranchRef } from './types';
 import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
+import { pinItems } from './pinned-branches';
 import { openPushFlow } from './push-flow';
 import { modalStore } from './stores/modals.svelte';
 import { getVsCodeApi } from './vscode-api';
@@ -81,7 +82,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
       }]),
       // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
-    ], [
+    ], pinItems(headRef(branch)), [
       copyItem(t('graph.copyBranchName'), branch),
     ], [
       ...(worktree ? [{
@@ -108,7 +109,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
       { label: t('sidebar.checkout'), action: () => ctx.checkoutRemote(fullName, ref.name) },
       ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx)]),
       pullRequestItem(ref.remote, ref.name, ref.remote),
-    ], [
+    ], pinItems(remoteBranchRef(ref.remote, ref.name)), [
       copyItem(t('graph.copyBranchName'), fullName),
     ], [
       {

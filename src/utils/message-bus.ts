@@ -204,6 +204,8 @@ export type WebviewMessage =
   | { type: 'setMergeCollapsed'; payload: { hash: string; collapsed: boolean } }
   | { type: 'setAllMergesCollapsed'; payload: { collapsed: boolean } }
   | { type: 'revealHidden'; payload: { hash: string } }
+  /** Keep these branches (full refs) in the graph's leftmost lanes, in this order. */
+  | { type: 'setPinnedBranches'; payload: { branches: string[] } }
   | { type: 'setUiPref'; payload: Partial<SavedUiPrefs> }
   /** Look for new pipelines now: of another remote, older ones too (`more`), or
    *  also those of an older commit (`hash`). */

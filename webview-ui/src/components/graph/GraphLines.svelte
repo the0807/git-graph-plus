@@ -27,6 +27,9 @@
   const UNREACHABLE_COLOR = '#888888';
   const UNREACHABLE_DASH = '3 2';
 
+  /** The codicon font's `pinned`. */
+  const PIN_GLYPH = '\ueba0';
+
   // Miter joins keep angular elbows sharp; rounded mode leaves the attribute unset.
   let lineJoin = $derived(uiStore.graphStyle === 'angular' ? ('miter' as const) : undefined);
 
@@ -106,6 +109,10 @@
     {:else}
       <circle cx={dx} cy={dy} r={4} fill={dotColor} />
     {/if}
+    {#if dot.pinned}
+      <!-- Above the node, whose own shape says HEAD, merge or fold -->
+      <text class="pin" x={dx} y={dy - 7} fill={dotColor}>{PIN_GLYPH}</text>
+    {/if}
   {/each}
 </svg>
 
@@ -114,5 +121,14 @@
   .graph-lines {
     pointer-events: none;
     z-index: 3;
+  }
+
+  /* Outlined in the background color, to stand out from a line behind it. */
+  .pin {
+    font: 10px/1 codicon;
+    text-anchor: middle;
+    stroke: var(--bg-primary, #1e1e1e);
+    stroke-width: 3px;
+    paint-order: stroke;
   }
 </style>

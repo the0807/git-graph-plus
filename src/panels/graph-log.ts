@@ -26,6 +26,8 @@ export interface GraphLogHost {
   readonly sequences: Pick<PanelSequences, 'log'>;
   /** What the previous panel left. */
   readonly saved: SavedGraph;
+  /** The branches pinned to the left in this repository, as full refs. */
+  readonly pinnedBranches: readonly string[];
   post(msg: ExtensionMessage): void;
   makeBranchColorResolver(): (name: string) => string | undefined;
 }
@@ -174,7 +176,7 @@ export class GraphLog {
   }
 
   private view(): GraphView {
-    return { collapsed: this.collapsedMerges, simplify: this.simplify };
+    return { collapsed: this.collapsedMerges, simplify: this.simplify, pinnedBranches: this.host.pinnedBranches };
   }
 
   /** Re-render the last log with the current view state (no git call). */
@@ -198,7 +200,7 @@ export class GraphLog {
   /** Take the "Uncommitted changes" row of `commits`, the loaded log with that
    *  row replaced. The layout stays, as the row does. */
   replaceRow(raw: RawLog, commits: Commit[]): void {
-    if (this.layout?.raw === raw.commits) this.layout = { raw: commits, data: this.layout.data };
+    if (this.layout?.raw === raw.commits) this.layout = { ...this.layout, raw: commits };
     this.rawLog = { ...raw, commits };
   }
 }

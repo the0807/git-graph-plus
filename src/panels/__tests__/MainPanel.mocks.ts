@@ -26,6 +26,7 @@ function makeH() {
     merge: vi.fn(async () => {}),
     rebase: vi.fn(async () => {}),
     deleteBranch: vi.fn(async () => {}),
+    renameBranch: vi.fn(async () => {}),
     fastForwardRef: vi.fn(async () => {}),
     stashPop: vi.fn(async () => {}),
     showCommitDiff: vi.fn(async () => []),

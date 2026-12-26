@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { beforeEach, describe, it, expect, vi, afterEach } from 'vitest';
 
 // MainPanel hosts the webview and routes ~80 message types to GitService. We
 // can't run a real WebviewPanel, but with a vscode mock (panel + webview) and a
@@ -16,6 +16,7 @@ vi.mock('../../services/file-icon-theme', async () => (await import('./MainPanel
 import { MainPanel } from '../MainPanel';
 import { posted, postedOfType, dispatch, useMainPanelHarness } from './MainPanel.helpers';
 import { H } from './MainPanel.mocks';
+import { commit } from '../../git/__tests__/commit-fixture';
 import { AvatarCache } from '../../services/avatar-cache';
 
 useMainPanelHarness();
@@ -330,5 +331,62 @@ describe('MainPanel lazy signature status (#73)', () => {
 
   it('posts the showSignatureStatus setting on open (default true)', () => {
     expect(postedOfType('setShowSignatureStatus').at(-1)!.payload).toEqual({ enabled: true });
+  });
+});
+
+describe('MainPanel pinned branches', () => {
+  const store = new Map<string, unknown>();
+  beforeEach(() => {
+    store.clear();
+    MainPanel.setGlobalState({
+      get: (key: string) => store.get(key),
+      update: (key: string, value: unknown) => {
+        if (value === undefined) store.delete(key); else store.set(key, value);
+        return Promise.resolve();
+      },
+      keys: () => [...store.keys()],
+    } as unknown as import('vscode').Memento);
+    H.git.log.mockResolvedValue([commit('c1')] as never);
+  });
+  const pins = () => postedOfType('logData').at(-1)!.payload!.pinnedBranches;
+  const pin = (branches: unknown) => dispatch({ type: 'setPinnedBranches', payload: { branches } });
+
+  it('saves them and shows the graph again without git log', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    H.git.log.mockClear();
+    await pin(['refs/heads/main', 'refs/remotes/origin/dev']);
+    expect(H.git.log).not.toHaveBeenCalled();
+    expect(pins()).toEqual(['refs/heads/main', 'refs/remotes/origin/dev']);
+    await pin([]);
+    expect(pins()).toEqual([]);
+    expect(store.size).toBe(0);
+  });
+
+  it('takes only branches, each once', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await pin(['refs/heads/main', 'refs/heads/main', 'refs/tags/v1', '--all', 3]);
+    expect(pins()).toEqual(['refs/heads/main']);
+    await pin('refs/heads/main');
+    expect(pins()).toEqual([]);
+  });
+
+  it('keeps a renamed branch pinned, in its place', async () => {
+    await dispatch({ type: 'getLog', payload: {} });
+    await pin(['refs/heads/main', 'refs/heads/dev']);
+    await dispatch({ type: 'renameBranch', payload: { oldName: 'main', newName: 'trunk' } });
+    expect([...store.values()]).toEqual([['refs/heads/trunk', 'refs/heads/dev']]);
+  });
+
+  it('keeps each repository its own', async () => {
+    H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
+    await dispatch({ type: 'getRepoList', payload: { rescan: true } });
+    await dispatch({ type: 'getLog', payload: {} });
+    await pin(['refs/heads/main']);
+    await dispatch({ type: 'switchRepo', payload: { path: '/other' } });
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(pins()).toEqual([]);
+    await dispatch({ type: 'switchRepo', payload: { path: '/repo' } });
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(pins()).toEqual(['refs/heads/main']);
   });
 });

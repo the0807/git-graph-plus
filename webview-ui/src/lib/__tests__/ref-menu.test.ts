@@ -39,7 +39,7 @@ describe('buildRefMenuItems', () => {
     expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
       label: 'feat',
       icon: 'git-branch',
-      children: ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch', 'Copy Branch Name', 'Delete Branch'],
+      children: ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Delete Branch'],
     }]);
   });
 
@@ -53,7 +53,7 @@ describe('buildRefMenuItems', () => {
   });
 
   it('offers neither checkout nor delete for the checked-out branch', () => {
-    expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['New Worktree', 'Set Upstream', 'Rename Branch', 'Copy Branch Name']);
+    expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['New Worktree', 'Set Upstream', 'Rename Branch', 'Pin to Left', 'Copy Branch Name']);
   });
 
   it('creates a pull request from a remote branch, and from a local one where there is a remote', () => {
@@ -74,7 +74,7 @@ describe('buildRefMenuItems', () => {
   it('pushes a local branch, checked out or not, where there is a remote', () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const [feat] = buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx());
-    expect(menuLabels(feat.children)).toEqual(['Checkout', 'New Worktree', "Merge into 'main'", 'Push', 'Create Pull Request', 'Set Upstream', 'Rename Branch', 'Copy Branch Name', 'Delete Branch']);
+    expect(menuLabels(feat.children)).toEqual(['Checkout', 'New Worktree', "Merge into 'main'", 'Push', 'Create Pull Request', 'Set Upstream', 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Delete Branch']);
     menuAction(feat.children, 'Push').action();
     expect(modalStore.push).toMatchObject({ show: true, remote: 'origin', branch: 'feat' });
     expect(labels([{ type: 'remote-branch', remote: 'origin', name: 'feat' }])[0].children).not.toContain('Push');
@@ -89,7 +89,7 @@ describe('buildRefMenuItems', () => {
     expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
       label: 'feat',
       icon: 'worktree',
-      children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Copy Branch Name', 'Remove Worktree', 'Delete Branch'],
+      children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Remove Worktree', 'Delete Branch'],
     }]);
   });
 
@@ -163,6 +163,7 @@ describe('branch submenu groups', () => {
   it('keeps rename with the other branch actions, apart from delete', () => {
     expect(groups({ type: 'branch', name: 'feat' })).toEqual([
       ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch'],
+      ['Pin to Left'],
       ['Copy Branch Name'],
       ['Delete Branch'],
     ]);
@@ -171,6 +172,7 @@ describe('branch submenu groups', () => {
   it('leaves no empty group (two separators) on the checked-out branch', () => {
     expect(groups({ type: 'head', name: 'main' })).toEqual([
       ['New Worktree', 'Set Upstream', 'Rename Branch'],
+      ['Pin to Left'],
       ['Copy Branch Name'],
     ]);
   });

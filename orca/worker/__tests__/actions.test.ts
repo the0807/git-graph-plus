@@ -370,6 +370,16 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     await act({ type: 'pickFolder', payload: { requestId: 'r' } });
   });
 
+  it('pins a branch to the left of the graph', async () => {
+    commit(repo, 'two');
+    const { look, ...orca } = await open();
+    const lastLog = () => orca.messages('s').filter(m => m.type === 'logData').at(-1)?.payload;
+    await look({ type: 'getLog', payload: {} });
+    await vi.waitFor(() => expect(lastLog()).toMatchObject({ pinnedBranches: [] }), { timeout: 20_000 });
+    await look({ type: 'setPinnedBranches', payload: { branches: ['refs/heads/main'] } });
+    await vi.waitFor(() => expect(lastLog()).toMatchObject({ pinnedBranches: ['refs/heads/main'] }), { timeout: 20_000 });
+  });
+
   it('leaves none out', () => {
     const source = readFileSync(resolve(__dirname, '../../../src/utils/message-bus.ts'), 'utf8')
       .replace(/\r\n/g, '\n'); // as git checks it out on Windows

@@ -1,4 +1,4 @@
-import { fullRefOf } from './ref-badge';
+import { fullRefOf } from '../../../src/git/ref-names';
 import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { Commit } from './types';
 import { t } from './i18n/index.svelte';

@@ -7,6 +7,7 @@ import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
 import { samePath } from '../../utils/path';
+import { panelStorage } from '../panel-storage';
 import { fetchBranchData, readBisectState } from '../ref-data';
 import type { MessageHandlers } from './context';
 
@@ -54,6 +55,12 @@ export const logHandlers = {
 
   revealHidden: (ctx, message) => {
     ctx.graph.unhide(message.payload.hash);
+    ctx.graph.postFiltered();
+  },
+
+  setPinnedBranches: async (ctx, message) => {
+    await panelStorage.savePinnedBranches(ctx.repoPath, message.payload.branches);
+    // The panel may have moved to another repository while it was saved.
     ctx.graph.postFiltered();
   },
 
