@@ -83,9 +83,16 @@ export function parseRemoteHost(url: string): RemoteInfo | null {
  * `forgeHostsRaw` is `gitGraphPlus.repoLinkHosts`.
  */
 export function remoteUrlToRepositoryWebUrl(remoteUrl: string | null, forgeHostsRaw?: unknown): string | null {
-  if (!remoteUrl) return null;
+  return remoteUrl ? repositoryPage(remoteUrl, forgeHostsRaw)?.url ?? null : null;
+}
+
+/** A remote's repository page, its owner, and the forge that serves it (null
+ *  when not known); null when the URL names no web host. */
+export function repositoryPage(remoteUrl: string, forgeHostsRaw?: unknown): { url: string; owner: string; forge: ForgeType | null } | null {
   const info = parseRemoteHost(remoteUrl);
-  return info ? repositoryWebUrl(info, detectForge(info, compileForgeHosts(forgeHostsRaw))) : null;
+  if (!info) return null;
+  const forge = detectForge(info, compileForgeHosts(forgeHostsRaw));
+  return { url: repositoryWebUrl(info, forge), owner: info.owner, forge };
 }
 
 /** Bitbucket Server's http(s) remotes: `[context path/]scm/PROJECT/repo`. */

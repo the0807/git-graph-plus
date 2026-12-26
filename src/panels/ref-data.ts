@@ -1,6 +1,7 @@
 import type { GitService } from '../git/git-service';
 import type { BisectState, BranchData } from '../git/types';
 import { logWarning } from '../utils/log';
+import { withForgeTerms } from '../utils/remote-forge';
 
 /** The ref data a branchData message carries, fetched in parallel. */
 export async function fetchBranchData(git: GitService): Promise<BranchData> {
@@ -13,7 +14,7 @@ export async function fetchBranchData(git: GitService): Promise<BranchData> {
     git.stashList(),
     git.worktreeList(),
   ]);
-  return { head, branches, tags, remotes, preferredRemote, stashes, worktrees };
+  return { head, branches, tags, remotes: withForgeTerms(remotes), preferredRemote, stashes, worktrees };
 }
 
 /** Where the bisect stands, null outside one. On failure the banner just

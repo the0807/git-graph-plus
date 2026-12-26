@@ -2,6 +2,7 @@ import { buildFolderTree } from './folder-tree';
 import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
+import { withForgeTerms } from '../utils/remote-forge';
 import { logWarning } from '../utils/log';
 import type { RemoteInfo, BranchInfo, BranchData } from '../git/types';
 import { splitUpstreamRef } from '../git/upstream-ref';
@@ -14,7 +15,7 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
 
   constructor(gitService: GitService) { super(gitService, 'remotes'); }
 
-  protected read(): Promise<RemoteInfo[]> { return this.gitService.remotes(); }
+  protected async read(): Promise<RemoteInfo[]> { return withForgeTerms(await this.gitService.remotes()); }
   protected pick(data: BranchData): RemoteInfo[] { return data.remotes; }
   protected apply(remotes: RemoteInfo[]): void { this.roots = remotes.map(r => new RemoteItem(r)); }
   protected clearDetails(): void { this.branchCache.clear(); }
@@ -24,7 +25,7 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
   override show(data: BranchData): void {
     super.show(data);
     for (const remote of data.remotes) {
-      this.branchCache.set(remote.name, remoteBranchItems(data.branches, remote.name));
+      this.branchCache.set(remote.name, remoteBranchItems(data.branches, remote));
     }
   }
 
@@ -41,7 +42,7 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
         const branches = await git.branches();
         // A repo switch while reading: these are the old repo's branches.
         if (git !== this.gitService) return [];
-        const items = remoteBranchItems(branches, remoteName);
+        const items = remoteBranchItems(branches, element.remote);
         this.branchCache.set(remoteName, items);
         return items;
       } catch (err) {
@@ -56,20 +57,20 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
   }
 }
 
-/** The tree of `remoteName`'s branches. b.remote is resolved against the
+/** The tree of `remote`'s branches. b.remote is resolved against the
  *  configured remotes, so `a/b/x` on remote `a/b` is not also listed under a
  *  remote named `a`. */
-function remoteBranchItems(branches: BranchInfo[], remoteName: string): RemoteTreeItem[] {
-  return buildRemoteBranchTree(branches.filter(b => b.remote === remoteName));
+function remoteBranchItems(branches: BranchInfo[], remote: RemoteInfo): RemoteTreeItem[] {
+  return buildRemoteBranchTree(branches.filter(b => b.remote === remote.name), remote.mergeRequests === true);
 }
 
 /** A remote's branches as a folder tree, like the Branches view:
  *  `origin/feature/a` sits in a `feature` folder under `origin`. */
-function buildRemoteBranchTree(branches: BranchInfo[]): RemoteTreeItem[] {
+function buildRemoteBranchTree(branches: BranchInfo[], mergeRequests: boolean): RemoteTreeItem[] {
   return buildFolderTree<BranchInfo, RemoteBranchItem, RemoteFolderItem>(
     branches,
     shortName,
-    (branch, name) => new RemoteBranchItem(branch, name),
+    (branch, name) => new RemoteBranchItem(branch, mergeRequests, name),
     name => new RemoteFolderItem(name),
   );
 }
@@ -98,9 +99,10 @@ class RemoteFolderItem extends vscode.TreeItem {
 }
 
 class RemoteBranchItem extends vscode.TreeItem {
-  constructor(public readonly branch: BranchInfo, displayName: string = shortName(branch)) {
+  constructor(public readonly branch: BranchInfo, mergeRequests: boolean, displayName: string = shortName(branch)) {
     super(displayName, vscode.TreeItemCollapsibleState.None);
-    this.contextValue = 'remote-branch';
+    // Which of the two names its menu gives a pull request.
+    this.contextValue = mergeRequests ? 'remote-branch-mr' : 'remote-branch';
     this.iconPath = new vscode.ThemeIcon('git-branch');
     this.tooltip = branch.name;
 

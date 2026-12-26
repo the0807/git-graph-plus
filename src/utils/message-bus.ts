@@ -190,6 +190,8 @@ export type WebviewMessage =
   | { type: 'getMultiCommitFileSections'; payload: { file: string; commits: MultiCommitFileCommit[] } }
   | { type: 'getAvatars'; payload: { emails: string[] } }
   | { type: 'openRemoteInBrowser'; payload: { remote: string } }
+  /** Open the host's page that creates a pull request; without `remote`, `branch` is a local one. */
+  | { type: 'createPullRequest'; payload: { branch: string; remote?: string } }
   | { type: 'openExternalUrl'; payload: { url: string } }
   | { type: 'openExtensionSettings' }
   | { type: 'getUserDetails'; payload: { requestId: string } }

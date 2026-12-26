@@ -189,6 +189,8 @@ export const en = {
   'pushTag.allDesc': 'Push every local tag to the remote repository',
   'pushTag.allTags': 'All tags',
   'graph.rename': 'Rename Branch',
+  'graph.createPullRequest': 'Create Pull Request',
+  'graph.createMergeRequest': 'Create Merge Request',
   'graph.deleteBranch': 'Delete Branch',
   'graph.deleteRemoteBranch': 'Delete Remote Branch',
   'graph.removeWorktree': 'Remove Worktree',

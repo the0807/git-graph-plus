@@ -22,6 +22,15 @@ describe('RemotesViewProvider', () => {
     expect(branches[0].contextValue).toBe('remote-branch');
   });
 
+  it('tells the branches of a GitLab remote apart, whose menu creates a merge request', async () => {
+    const p = new RemotesViewProvider(mockSvc({
+      remotes: [{ name: 'origin', fetchUrl: 'git@gitlab.com:o/r.git', pushUrl: 'p' }],
+      branches: [branch('origin/main', { remote: 'origin' })],
+    }));
+    const [remote] = await p.getChildren();
+    expect((await p.getChildren(remote))[0].contextValue).toBe('remote-branch-mr');
+  });
+
   it('groups remote branches into folders by "/", like the Branches view', async () => {
     const svc = mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }, { name: 'up/stream', fetchUrl: 'f', pushUrl: 'p' }],

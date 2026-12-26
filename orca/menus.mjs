@@ -59,7 +59,7 @@ export function evaluateWhen(when, context) {
 
 /** Every kind of row the shared views make (their `contextValue`). */
 const CONTEXTS = [
-  'branch', 'branch-current', 'branch-worktree', 'branch-folder', 'remote', 'remote-branch', 'remote-branch-folder',
+  'branch', 'branch-current', 'branch-worktree', 'branch-mr', 'branch-current-mr', 'branch-worktree-mr', 'branch-folder', 'remote', 'remote-branch', 'remote-branch-mr', 'remote-branch-folder',
   'tag', 'stash', 'worktree', 'worktree-main',
 ];
 

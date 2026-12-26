@@ -6,7 +6,7 @@ import { splitUpstreamRef } from '../git/upstream-ref';
 import type { ShowModalPayload } from '../utils/message-bus';
 import { headRef, REMOTES_PREFIX, stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
-import { openRemoteInBrowser } from '../utils/open-remote';
+import { openPullRequestPage, openRemoteInBrowser } from '../utils/open-remote';
 import { hostActions } from '../host/host-actions';
 import { errorMessageOf } from '../utils/error-message';
 import { t } from '../utils/l10n';
@@ -245,6 +245,17 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         showOpError(err);
       }
     }),
+    // One command under the name its host gives it (GitLab's is a merge request).
+    ...['gitGraphPlus.createPullRequest', 'gitGraphPlus.createMergeRequest'].map(id => vscode.commands.registerCommand(id, async (branchItem: BranchArg) => {
+      const branch = branchItem?.branch;
+      if (!branch?.name) return;
+      const { branch: name, remote } = branch.remote ? remoteBranchParts(branch) : { branch: branch.name, remote: undefined };
+      try {
+        await openPullRequestPage(git(), name, remote);
+      } catch (err) {
+        showOpError(err);
+      }
+    })),
     vscode.commands.registerCommand('gitGraphPlus.removeRemote', async (remoteItem: RemoteArg) => {
       const name = remoteItem?.remote?.name;
       if (!name) return;

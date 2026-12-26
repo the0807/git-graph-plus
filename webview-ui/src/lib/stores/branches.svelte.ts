@@ -50,8 +50,17 @@ class BranchStore {
   /** The remote the current branch tracks, as a plain `git fetch` takes it,
    *  else the default one. */
   get currentRemote(): string | null {
+    return this.trackedRemote(this._currentBranch);
+  }
+
+  /** The same for any local branch. */
+  remoteOf(branch: string): string | null {
+    return this.trackedRemote(this.localBranches.find(b => b.name === branch));
+  }
+
+  private trackedRemote(branch: BranchInfo | undefined | null): string | null {
     const names = this.remotes.map(r => r.name);
-    const { remote } = splitUpstreamRef(this._currentBranch?.upstream ?? '', names);
+    const { remote } = splitUpstreamRef(branch?.upstream ?? '', names);
     return names.includes(remote) ? remote : this.defaultRemote;
   }
 

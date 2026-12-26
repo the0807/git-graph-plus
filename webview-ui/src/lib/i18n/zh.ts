@@ -191,6 +191,8 @@ export const zh: Record<I18nKey, string> = {
   'pushTag.allDesc': '将所有本地标签 push 到远程仓库',
   'pushTag.allTags': '所有标签',
   'graph.rename': '重命名分支',
+  'graph.createPullRequest': '创建 Pull Request',
+  'graph.createMergeRequest': '创建 Merge Request',
   'graph.deleteBranch': '删除分支',
   'graph.deleteRemoteBranch': '删除远程分支',
   'graph.removeWorktree': '移除 worktree',

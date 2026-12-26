@@ -191,6 +191,8 @@ export const ko: Record<I18nKey, string> = {
   'pushTag.allDesc': '모든 로컬 태그를 리모트 레포지토리에 Push',
   'pushTag.allTags': '모든 태그',
   'graph.rename': '브랜치 이름 변경',
+  'graph.createPullRequest': 'Pull Request 생성',
+  'graph.createMergeRequest': 'Merge Request 생성',
   'graph.deleteBranch': '브랜치 삭제',
   'graph.deleteRemoteBranch': '리모트 브랜치 삭제',
   'graph.removeWorktree': 'Worktree 삭제',

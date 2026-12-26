@@ -169,6 +169,18 @@
         "icon": "$(edit)"
       },
       {
+        "command": "gitGraphPlus.createPullRequest",
+        "title": "%command.createPullRequest%",
+        "category": "Git Graph+",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "gitGraphPlus.createMergeRequest",
+        "title": "%command.createMergeRequest%",
+        "category": "Git Graph+",
+        "icon": "$(git-pull-request)"
+      },
+      {
         "command": "gitGraphPlus.deleteTag",
         "title": "%command.deleteTag%",
         "category": "Git Graph+",
@@ -406,6 +418,14 @@
           "when": "false"
         },
         {
+          "command": "gitGraphPlus.createPullRequest",
+          "when": "false"
+        },
+        {
+          "command": "gitGraphPlus.createMergeRequest",
+          "when": "false"
+        },
+        {
           "command": "gitGraphPlus.deleteBranch",
           "when": "false"
         },
@@ -543,62 +563,82 @@
       "view/item/context": [
         {
           "command": "gitGraphPlus.checkoutBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
           "group": "1_branch@1"
         },
         {
           "command": "gitGraphPlus.addWorktree",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current)(|-mr)$/",
           "group": "1_branch@2"
         },
         {
           "command": "gitGraphPlus.mergeBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
           "group": "1_branch@3"
         },
         {
           "command": "gitGraphPlus.setUpstream",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current)(|-mr)$/",
           "group": "1_branch@4"
         },
         {
           "command": "gitGraphPlus.renameBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(-current|-worktree)?$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
           "group": "1_branch@5"
         },
         {
+          "command": "gitGraphPlus.createPullRequest",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)$/",
+          "group": "1_branch@6"
+        },
+        {
+          "command": "gitGraphPlus.createMergeRequest",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)-mr$/",
+          "group": "1_branch@6"
+        },
+        {
           "command": "gitGraphPlus.removeWorktree",
-          "when": "view == gitGraphPlus.branches && viewItem == branch-worktree",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch-worktree(|-mr)$/",
           "group": "2_danger@1"
         },
         {
           "command": "gitGraphPlus.deleteBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
           "group": "2_danger@2"
         },
         {
           "command": "gitGraphPlus.copyBranchName",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(-current|-worktree)?$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
           "group": "3_copy@1"
         },
         {
           "command": "gitGraphPlus.checkoutRemoteBranch",
-          "when": "view == gitGraphPlus.remotes && viewItem == remote-branch",
+          "when": "view == gitGraphPlus.remotes && viewItem =~ /^remote-branch(|-mr)$/",
           "group": "1_branch@1"
         },
         {
           "command": "gitGraphPlus.mergeBranch",
-          "when": "view == gitGraphPlus.remotes && viewItem == remote-branch",
+          "when": "view == gitGraphPlus.remotes && viewItem =~ /^remote-branch(|-mr)$/",
           "group": "1_branch@2"
         },
         {
-          "command": "gitGraphPlus.deleteRemoteBranch",
+          "command": "gitGraphPlus.createPullRequest",
           "when": "view == gitGraphPlus.remotes && viewItem == remote-branch",
+          "group": "1_branch@3"
+        },
+        {
+          "command": "gitGraphPlus.createMergeRequest",
+          "when": "view == gitGraphPlus.remotes && viewItem == remote-branch-mr",
+          "group": "1_branch@3"
+        },
+        {
+          "command": "gitGraphPlus.deleteRemoteBranch",
+          "when": "view == gitGraphPlus.remotes && viewItem =~ /^remote-branch(|-mr)$/",
           "group": "2_danger@1"
         },
         {
           "command": "gitGraphPlus.copyBranchName",
-          "when": "view == gitGraphPlus.remotes && viewItem == remote-branch",
+          "when": "view == gitGraphPlus.remotes && viewItem =~ /^remote-branch(|-mr)$/",
           "group": "3_copy@1"
         },
         {

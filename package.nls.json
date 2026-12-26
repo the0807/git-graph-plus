@@ -14,6 +14,8 @@
   "command.deleteRemoteTag": "Delete Tag from Remote",
   "command.deleteBranch": "Delete Branch",
   "command.renameBranch": "Rename Branch",
+  "command.createPullRequest": "Create Pull Request",
+  "command.createMergeRequest": "Create Merge Request",
   "command.deleteTag": "Delete Tag",
   "command.mergeBranch": "Merge into Current Branch",
   "command.checkoutRemoteBranch": "Checkout Remote Branch",

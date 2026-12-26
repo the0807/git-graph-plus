@@ -56,6 +56,21 @@ describe('buildRefMenuItems', () => {
     expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['New Worktree', 'Set Upstream', 'Rename Branch', 'Copy Branch Name']);
   });
 
+  it('creates a pull request from a remote branch, and from a local one where there is a remote', () => {
+    const refs: Ref[] = [{ type: 'branch', name: 'feat' }, { type: 'remote-branch', remote: 'origin', name: 'feat' }];
+    const origin = { name: 'origin', fetchUrl: '', pushUrl: '' };
+    branchStore.remotes = [origin];
+    globalThis.__postedMessages = [];
+    for (const item of buildRefMenuItems(commit, refs, ctx())) menuAction(item.children, 'Create Pull Request').action();
+    expect(globalThis.__postedMessages.map(m => m.data)).toEqual([
+      { type: 'createPullRequest', payload: { branch: 'feat', remote: undefined } },
+      { type: 'createPullRequest', payload: { branch: 'feat', remote: 'origin' } },
+    ]);
+    // GitLab's name for it.
+    branchStore.remotes = [{ ...origin, mergeRequests: true }];
+    for (const item of buildRefMenuItems(commit, refs, ctx())) expect(menuLabels(item.children)).toContain('Create Merge Request');
+  });
+
   it('skips a detached HEAD', () => {
     expect(labels([{ type: 'head', name: 'HEAD' }], ctx({ headDetached: true }))).toEqual([]);
   });

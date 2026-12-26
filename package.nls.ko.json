@@ -14,6 +14,8 @@
   "command.deleteRemoteTag": "리모트에서 태그 삭제",
   "command.deleteBranch": "브랜치 삭제",
   "command.renameBranch": "브랜치 이름 변경",
+  "command.createPullRequest": "Pull Request 생성",
+  "command.createMergeRequest": "Merge Request 생성",
   "command.deleteTag": "태그 삭제",
   "command.mergeBranch": "현재 브랜치에 Merge",
   "command.checkoutRemoteBranch": "리모트 브랜치 Checkout",

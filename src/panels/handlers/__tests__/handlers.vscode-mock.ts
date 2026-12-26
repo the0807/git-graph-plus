@@ -26,7 +26,7 @@ export const vscodeMock = {
   },
   commands: { executeCommand: V.executeCommand },
   env: { clipboard: { writeText: V.writeText }, openExternal: V.openExternal },
-  workspace: { fs: { writeFile: V.writeFile } },
+  workspace: { fs: { writeFile: V.writeFile }, getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }) },
   Uri: { file: (fsPath: string) => ({ fsPath }), parse: (value: string) => ({ value }) },
   l10n: { t: (id: string) => id },
 };

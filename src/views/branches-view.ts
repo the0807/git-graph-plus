@@ -3,14 +3,16 @@ import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { runInBackground } from '../utils/background';
-import type { BranchData, BranchInfo, WorktreeInfo } from '../git/types';
+import type { BranchData, BranchInfo, RemoteInfo, WorktreeInfo } from '../git/types';
 import { logWarning } from '../utils/log';
+import { getsMergeRequest, withForgeTerms } from '../utils/remote-forge';
 import { t } from '../utils/l10n';
 
 type BranchTreeItem = BranchFolderItem | BranchLeafItem;
 
-/** The local branches, and the worktrees that tell which are checked out elsewhere. */
-interface BranchesViewData { branches: BranchInfo[]; worktrees: WorktreeInfo[] }
+/** The local branches, the worktrees that tell which are checked out elsewhere,
+ *  and the remotes, whose host names what a branch's menu creates. */
+interface BranchesViewData { branches: BranchInfo[]; worktrees: WorktreeInfo[]; remotes: RemoteInfo[] }
 
 export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, BranchTreeItem> {
   private currentItem: BranchLeafItem | null = null;
@@ -22,20 +24,24 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
   }
 
   protected async read(): Promise<BranchesViewData> {
-    const [branches, worktrees] = await Promise.all([
+    const [branches, worktrees, remotes] = await Promise.all([
       this.gitService.branches(),
       // Only marks branches checked out elsewhere: the branches still show without it.
       this.gitService.worktreeList().catch((err: unknown) => {
         logWarning('reading the worktree list for the branches view failed', err);
         return [];
       }),
+      this.gitService.remotes().catch((err: unknown) => {
+        logWarning('reading the remotes for the branches view failed', err);
+        return [];
+      }),
     ]);
-    return { branches, worktrees };
+    return { branches, worktrees, remotes: withForgeTerms(remotes) };
   }
-  protected pick(data: BranchData): BranchesViewData { return { branches: data.branches, worktrees: data.worktrees }; }
+  protected pick(data: BranchData): BranchesViewData { return { branches: data.branches, worktrees: data.worktrees, remotes: data.remotes }; }
 
-  protected apply({ branches, worktrees }: BranchesViewData): void {
-    const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote), worktrees);
+  protected apply({ branches, worktrees, remotes }: BranchesViewData): void {
+    const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote), worktrees, remotes);
     this.roots = items;
     this.currentItem = currentItem;
     const current = branches.find(b => b.current && !b.remote);
@@ -58,7 +64,7 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
 }
 
 /** The local branches as a folder tree, and the item of the current one. */
-function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
+function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInfo[], remotes: readonly RemoteInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
   // A branch checked out in a linked worktree (as the graph's branch menu
   // tells them apart): its menu removes that worktree instead of adding one.
   const linkedWorktrees = new Map(worktrees.filter(w => !w.isMain && w.branch).map(w => [w.branch, w]));
@@ -67,7 +73,7 @@ function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInf
     branches,
     b => b.name,
     (branch, name, parent) => {
-      const item = new BranchLeafItem(branch, name, parent, linkedWorktrees.get(branch.name));
+      const item = new BranchLeafItem(branch, name, getsMergeRequest(branch, remotes), parent, linkedWorktrees.get(branch.name));
       if (branch.current) currentItem = item;
       return item;
     },
@@ -92,13 +98,15 @@ class BranchLeafItem extends vscode.TreeItem {
   constructor(
     public readonly branch: BranchInfo,
     displayName: string,
+    mergeRequests: boolean,
     public readonly parent?: BranchFolderItem,
     /** The linked worktree it is checked out in; read by Remove Worktree. */
     public readonly worktree?: WorktreeInfo,
   ) {
     super(displayName, vscode.TreeItemCollapsibleState.None);
 
-    this.contextValue = branch.current ? 'branch-current' : worktree ? 'branch-worktree' : 'branch';
+    // `-mr`: its menu creates a merge request rather than a pull request.
+    this.contextValue = (branch.current ? 'branch-current' : worktree ? 'branch-worktree' : 'branch') + (mergeRequests ? '-mr' : '');
     this.iconPath = new vscode.ThemeIcon(branch.current ? 'check' : 'git-branch');
 
     if (branch.current) {

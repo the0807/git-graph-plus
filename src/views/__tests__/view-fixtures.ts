@@ -30,6 +30,7 @@ export function vscodeTreeMock() {
     StatusBarAlignment: { Left: 1, Right: 2 },
     l10n: { t: (s: string) => s },
     env: { language: 'en' },
+    workspace: { getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }) },
     window: {
       createStatusBarItem: vi.fn(() => ({
         text: '', command: '', tooltip: '', show: vi.fn(), dispose: vi.fn(),

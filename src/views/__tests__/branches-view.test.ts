@@ -39,6 +39,14 @@ describe('BranchesViewProvider', () => {
     expect(byName('dev').contextValue).toBe('branch');
   });
 
+  it('names a merge request by the remote each branch is on', async () => {
+    const p = new BranchesViewProvider(mockSvc({
+      branches: [branch('main', { current: true, upstream: 'origin/main' }), branch('new'), branch('other', { upstream: 'hub/other' })],
+      remotes: [{ name: 'origin', fetchUrl: 'git@gitlab.com:o/r.git', pushUrl: '' }, { name: 'hub', fetchUrl: 'git@github.com:o/r.git', pushUrl: '' }],
+    }));
+    expect((await p.getChildren()).map(i => i.contextValue)).toEqual(['branch-current-mr', 'branch-mr', 'branch']);
+  });
+
   it('marks the current branch and renders ahead/behind badges', async () => {
     const svc = mockSvc({ branches: [branch('main', { current: true, ahead: 2, behind: 1, upstream: 'origin/main' })] });
     const p = new BranchesViewProvider(svc);

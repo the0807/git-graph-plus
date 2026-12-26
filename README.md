@@ -103,6 +103,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Push up to Here**     | Push the current branch only up to a selected commit, keeping later commits local                  |
 | **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's settings menu |
 | **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning |
+| **Create Pull Request** | Open the page that creates a pull or merge request from a pushed branch, from its menu in the graph or the sidebar - on GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee |
 | **Remote Checkout**     | Checkout remote branches with local tracking branch creation dialog            |
 | **Pull Prompt**         | Automatic pull suggestion when checking out a branch that is behind its remote |
 | **User Details**        | View and edit the `user.name`/`user.email` git will use, for this repository or globally |

@@ -15,6 +15,7 @@ const H = vi.hoisted(() => ({
   refreshShowing: vi.fn(async (_repoPath: string) => {}),
   resolveDefaultWorktreePath: vi.fn(async () => '/repo-wt'),
   openRemoteInBrowser: vi.fn(async () => {}),
+  openPullRequestPage: vi.fn(async () => {}),
   openStashInMultiDiff: vi.fn(async () => {}),
   writeText: vi.fn(async () => {}),
 }));
@@ -46,7 +47,7 @@ vi.mock('../../panels/MainPanel', () => ({
   },
 }));
 vi.mock('../../utils/worktree-path', () => ({ resolveDefaultWorktreePath: H.resolveDefaultWorktreePath }));
-vi.mock('../../utils/open-remote', () => ({ openRemoteInBrowser: H.openRemoteInBrowser }));
+vi.mock('../../utils/open-remote', () => ({ openRemoteInBrowser: H.openRemoteInBrowser, openPullRequestPage: H.openPullRequestPage }));
 vi.mock('../../utils/stash-multi-diff', () => ({ openStashInMultiDiff: H.openStashInMultiDiff }));
 
 import { registerSidebarCommands } from '../sidebar-commands';
@@ -294,6 +295,16 @@ describe('sidebar commands that hand off to other tools', () => {
     H.openRemoteInBrowser.mockRejectedValueOnce(new Error('no web URL'));
     await run('gitGraphPlus.openRemoteInBrowser', { remote: { name: 'origin' } });
     expect(H.showErrorMessage).toHaveBeenCalledWith('no web URL');
+  });
+
+  it('opens the pull request page of a local or remote branch, and reports a failure', async () => {
+    await run('gitGraphPlus.createPullRequest', { branch: { name: 'my/fork/feat/x', remote: 'my/fork' } });
+    expect(H.openPullRequestPage.mock.calls).toEqual([[git, 'feat/x', 'my/fork']]);
+    await run('gitGraphPlus.createMergeRequest', { branch: { name: 'feat/x' } });
+    expect(H.openPullRequestPage).toHaveBeenLastCalledWith(git, 'feat/x', undefined);
+    H.openPullRequestPage.mockRejectedValueOnce(new Error('unknown host'));
+    await run('gitGraphPlus.createPullRequest', { branch: { name: 'origin/x', remote: 'origin' } });
+    expect(H.showErrorMessage).toHaveBeenCalledWith('unknown host');
   });
 
   it('opens a stash in the multi-diff editor only when it has a hash, and reports a failure', async () => {

@@ -103,6 +103,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **여기까지 Push**       | 현재 브랜치를 선택한 커밋까지만 push하고 이후 커밋은 로컬에 유지          |
 | **리모트 관리**         | 툴바 설정 메뉴에서 리모트 추가, URL 수정, 제거, 브라우저에서 열기         |
 | **강제 Push**           | `--force-with-lease` (안전) 또는 `--force` (강제) 모드, 시각적 경고 표시 |
+| **Pull Request 생성** | 그래프나 사이드바의 브랜치 메뉴에서 pull request(merge request) 생성 페이지를 브라우저로 열기 - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 지원 |
 | **리모트 Checkout**     | 로컬 트래킹 브랜치 생성 다이얼로그와 함께 리모트 브랜치 checkout         |
 | **Pull 제안**           | 리모트보다 뒤처진 브랜치 checkout 시 자동 pull 제안                      |
 | **사용자 정보**         | git이 사용할 `user.name`/`user.email`을 이 리포지토리 또는 전역으로 확인 및 수정 |

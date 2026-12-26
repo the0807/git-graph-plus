@@ -246,6 +246,8 @@ export interface RemoteInfo {
   name: string;
   fetchUrl: string;
   pushUrl: string;
+  /** Its host calls a pull request a merge request (GitLab). */
+  mergeRequests?: boolean;
 }
 
 export interface TagInfo {

@@ -189,7 +189,7 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     runGit(other, ['config', 'user.email', 'o@example.com']);
     commit(other, 'from other', { 'o.txt': 'o\n' });
     runGit(other, ['push', '-q', 'origin', 'main']);
-    const { act } = await open();
+    const { act, tasks } = await open();
     await act({ type: 'fetch', payload: { remote: 'origin' } });
     expect(subjects('origin/main')[0]).toBe('from other');
     await act({ type: 'pull', payload: { remote: 'origin', branch: 'main' } });
@@ -211,6 +211,9 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     await act({ type: 'createBranch', payload: { name: 'picked', publish: true, publishRemote: 'origin' } });
     expect(git('rev-parse', '--abbrev-ref', 'picked@{u}')).toBe('origin/picked');
     await act({ type: 'openRemoteInBrowser', payload: { remote: 'second' } });
+    git('remote', 'set-url', 'second', 'https://github.com/o/b.git');
+    await act({ type: 'createPullRequest', payload: { branch: 'feat', remote: 'second' } });
+    expect(tasks.at(-1)).toMatchObject({ kind: 'openExternal', url: 'https://github.com/o/b/pull/new/feat' });
     await act({ type: 'removeRemote', payload: { name: 'second' } });
     expect(git('remote')).toBe('origin');
   });

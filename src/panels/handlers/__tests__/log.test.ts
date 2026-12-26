@@ -32,6 +32,7 @@ describe('log handlers', () => {
     ctx.repoToken = 1;
     ctx.processPendingModal = vi.fn();
     ctx.processPendingReveal = vi.fn();
+    gitReturns('remotes', []);
     // The switch lands while the refs are read.
     (h.gitProxy as Record<string, Mock>).branches.mockImplementation(async () => { ctx.repoToken = 2; return []; });
 

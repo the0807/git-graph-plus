@@ -29,6 +29,16 @@ function copyItem(label: string, text: string): MenuAction {
   return { label, action: () => getVsCodeApi().postMessage({ type: 'copyToClipboard', payload: { text } }) };
 }
 
+/** Opens the host's page for it, under the name the host gives it. Without
+ *  `remote`, `branch` is a local one. */
+function pullRequestItem(on: string | null, branch: string, remote?: string): MenuAction {
+  const mergeRequests = branchStore.remotes.find(r => r.name === on)?.mergeRequests;
+  return {
+    label: mergeRequests ? t('graph.createMergeRequest') : t('graph.createPullRequest'),
+    action: () => getVsCodeApi().postMessage({ type: 'createPullRequest', payload: { branch, remote } }),
+  };
+}
+
 /** `source`: a full ref, as a branch and a tag can share a name. */
 function mergeIntoItem(source: string, ctx: RefMenuContext): MenuAction {
   return {
@@ -66,6 +76,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
       }]),
       // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
+      ...(branchStore.remotes.length > 0 ? [pullRequestItem(branchStore.remoteOf(branch), branch)] : []),
     ], [
       ...(worktree ? [{
         label: t('graph.removeWorktree'),
@@ -92,6 +103,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
     children: [
       { label: t('sidebar.checkout'), action: () => ctx.checkoutRemote(fullName, ref.name) },
       ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx)]),
+      pullRequestItem(ref.remote, ref.name, ref.remote),
       MENU_SEPARATOR,
       {
         label: t('graph.deleteRemoteBranch'),

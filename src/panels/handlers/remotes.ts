@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { errorMessageOf } from '../../utils/error-message';
-import { openRemoteInBrowser } from '../../utils/open-remote';
+import { openPullRequestPage, openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { assertPushed } from '../../git/git-push';
@@ -10,6 +10,10 @@ import { headRef, tagRef } from '../../git/ref-names';
 export const remotesHandlers = {
   openRemoteInBrowser: async (ctx, message) => {
     await openRemoteInBrowser(ctx.gitService, message.payload.remote);
+  },
+
+  createPullRequest: async (ctx, message) => {
+    await openPullRequestPage(ctx.gitService, message.payload.branch, message.payload.remote);
   },
 
   fetch: async (ctx, message) => {

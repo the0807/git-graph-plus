@@ -14,6 +14,8 @@
   "command.deleteRemoteTag": "从远程仓库删除标签",
   "command.deleteBranch": "删除分支",
   "command.renameBranch": "重命名分支",
+  "command.createPullRequest": "创建 Pull Request",
+  "command.createMergeRequest": "创建 Merge Request",
   "command.deleteTag": "删除标签",
   "command.mergeBranch": "Merge 到当前分支",
   "command.checkoutRemoteBranch": "Checkout 远程分支",
