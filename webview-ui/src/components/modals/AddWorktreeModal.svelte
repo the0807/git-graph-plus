@@ -180,12 +180,14 @@
     </div>
   </div>
 
-  {#if refError}
-    <ModalWarning text={refError} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" disabled={!canSubmit} onclick={handleSubmit}>{t('worktree.add')}</button>
+  <div class="modal-footer">
+    {#if refError}
+      <ModalWarning text={refError} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" disabled={!canSubmit} onclick={handleSubmit}>{t('worktree.add')}</button>
+    </div>
   </div>
 </Modal>
 

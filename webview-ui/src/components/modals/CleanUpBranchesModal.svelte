@@ -105,25 +105,27 @@
       {/each}
     </div>
   {/if}
-  {#if losesCommits}
-    <ModalWarning text={t('cleanUp.unmergedWarning')} />
-  {/if}
-  <div class="form-actions clean-up-actions">
-    {#if total > 0}
-      <!-- Where the other modals tell whether there will be conflicts. -->
-      <span class="modal-status" class:is-warning={losesCommits} class:is-success={chosen.length > 0 && !losesCommits} role="status">
-        {#if chosen.length === 0}
-          {t('cleanUp.nonePicked')}
-        {:else}
-          <i class="codicon codicon-{losesCommits ? 'warning' : 'check modal-status-check'}"></i>
-          <span>{losesCommits ? t('cleanUp.losesCommits') : t('cleanUp.keepsCommits')}</span>
-        {/if}
-      </span>
-      <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="danger-btn" disabled={chosen.length === 0} onclick={() => onDelete(chosen.map(({ name, hash }) => ({ name, hash })))}>{t('sidebar.delete')}{chosen.length > 0 ? ` (${chosen.length})` : ''}</button>
-    {:else}
-      <button onclick={onClose}>{found === null ? t('common.cancel') : t('common.close')}</button>
+  <div class="modal-footer">
+    {#if losesCommits}
+      <ModalWarning text={t('cleanUp.unmergedWarning')} />
     {/if}
+    <div class="form-actions clean-up-actions">
+      {#if total > 0}
+        <!-- Where the other modals tell whether there will be conflicts. -->
+        <span class="modal-status" class:is-warning={losesCommits} class:is-success={chosen.length > 0 && !losesCommits} role="status">
+          {#if chosen.length === 0}
+            {t('cleanUp.nonePicked')}
+          {:else}
+            <i class="codicon codicon-{losesCommits ? 'warning' : 'check modal-status-check'}"></i>
+            <span>{losesCommits ? t('cleanUp.losesCommits') : t('cleanUp.keepsCommits')}</span>
+          {/if}
+        </span>
+        <button onclick={onClose}>{t('common.cancel')}</button>
+        <button class="danger-btn" disabled={chosen.length === 0} onclick={() => onDelete(chosen.map(({ name, hash }) => ({ name, hash })))}>{t('sidebar.delete')}{chosen.length > 0 ? ` (${chosen.length})` : ''}</button>
+      {:else}
+        <button onclick={onClose}>{found === null ? t('common.cancel') : t('common.close')}</button>
+      {/if}
+    </div>
   </div>
 </Modal>
 

@@ -70,6 +70,10 @@
     {#if plan.kind === 'reset'}
       <CommitRangeList range={{ kind: 'between', from: plan.to, to: plan.from }} label={t('undo.leaving')} />
       <CommitRangeList range={{ kind: 'between', from: plan.from, to: plan.to }} label={t('undo.returning')} />
+    {/if}
+  {/if}
+  <div class="modal-footer">
+    {#if plan !== null && plan !== 'failed' && plan.kind === 'reset'}
       {#if plan.action === 'reset' && plan.mode === 'keep'}
         <ModalWarning icon="info" role="status" text={t('undo.hardResetNote')} />
       {/if}
@@ -77,14 +81,14 @@
         <ModalWarning text={t('undo.pushedWarning', { upstream: shortRefName(plan.pushedTo) })} />
       {/if}
     {/if}
-  {/if}
-  <div class="form-actions">
-    {#if plan === null || (plan !== 'failed' && plan.kind !== 'none')}
-      <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="primary" disabled={plan === null} onclick={() => { if (plan && plan !== 'failed') onUndo(plan); }}>{t('undo.undoBtn')}</button>
-    {:else}
-      <button onclick={onClose}>{t('common.close')}</button>
-    {/if}
+    <div class="form-actions">
+      {#if plan === null || (plan !== 'failed' && plan.kind !== 'none')}
+        <button onclick={onClose}>{t('common.cancel')}</button>
+        <button class="primary" disabled={plan === null} onclick={() => { if (plan && plan !== 'failed') onUndo(plan); }}>{t('undo.undoBtn')}</button>
+      {:else}
+        <button onclick={onClose}>{t('common.close')}</button>
+      {/if}
+    </div>
   </div>
 </Modal>
 

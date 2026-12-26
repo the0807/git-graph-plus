@@ -190,29 +190,31 @@
       {/key}
     {/if}
 
-    {#if plan.dropCount > 0}
-      <ModalWarning text={t('rebase.dropWarning', { count: String(plan.dropCount) })} tone="danger" class="rebase-drop-warning" />
-    {/if}
+    <div class="modal-footer">
+      {#if plan.dropCount > 0}
+        <ModalWarning text={t('rebase.dropWarning', { count: String(plan.dropCount) })} tone="danger" class="rebase-drop-warning" />
+      {/if}
 
-    {#if dirty}
-      <div class="modal-form-group rebase-autostash">
-        <label class="modal-checkbox">
-          <input type="checkbox" bind:checked={autostash} />
-          <span>{t('rebase.autostash')}</span>
-          <span class="modal-flag-badge">--autostash</span>
-        </label>
+      {#if dirty}
+        <div class="modal-form-group rebase-autostash">
+          <label class="modal-checkbox">
+            <input type="checkbox" bind:checked={autostash} />
+            <span>{t('rebase.autostash')}</span>
+            <span class="modal-flag-badge">--autostash</span>
+          </label>
+        </div>
+        <ModalWarning text={autostash ? t('rebase.dirtyAutostash') : t('rebase.dirtyBlocked')} />
+      {/if}
+
+      <div class="form-actions">
+        <button onclick={onClose}>{t('common.cancel')}</button>
+        <button
+          class="primary"
+          disabled={!plan.hasChanges || blocked}
+          use:tooltip={startTooltip}
+          onclick={() => { surfaceFailure(execute()); }}
+        >{t('rebase.start')}</button>
       </div>
-      <ModalWarning text={autostash ? t('rebase.dirtyAutostash') : t('rebase.dirtyBlocked')} class="rebase-dirty-warning" />
-    {/if}
-
-    <div class="form-actions">
-      <button onclick={onClose}>{t('common.cancel')}</button>
-      <button
-        class="primary"
-        disabled={!plan.hasChanges || blocked}
-        use:tooltip={startTooltip}
-        onclick={() => { surfaceFailure(execute()); }}
-      >{t('rebase.start')}</button>
     </div>
   {/if}
 </Modal>
@@ -256,12 +258,6 @@
 
   .rebase-kbd-hint .codicon {
     font-size: 14px;
-  }
-
-  /* The body is a flex column (no margin collapsing): keep the usual 6px gap
-     to the buttons that `.modal-warning + .form-actions` gives. */
-  :global(.rebase-dirty-warning) {
-    margin-bottom: 0;
   }
 
   /* Same gap below the todo list as the context card leaves in other modals. */

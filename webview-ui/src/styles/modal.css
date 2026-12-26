@@ -315,25 +315,37 @@ body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill--stash  { backgr
   margin-bottom: 6px;
 }
 
-/* The row of buttons, with the status some modals show at its left. It stays in
-   view while the rest of a tall modal scrolls beneath it, so it is opaque, and
-   the gap below it is its own rather than the modal body's. */
+/* The row of buttons, with the status some modals show at its left, and a
+   `.modal-footer` around it and the warnings right above. They stay in view
+   while the rest of a tall modal scrolls beneath, so they are opaque, and the
+   gap below is the row's own rather than the modal body's. */
+.modal-footer,
 .form-actions {
   --modal-background: var(--vscode-editorWidget-background, var(--bg-secondary));
   position: sticky;
   bottom: 0;
   z-index: 2;
+  background: var(--modal-background);
+  /* Covers the smallest gap above, for text not to touch what is below. */
+  box-shadow: 0 -6px 0 var(--modal-background);
+}
+.form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
   padding-bottom: 18px;
-  background: var(--modal-background);
-  /* Covers the smallest gap above the row, for text not to touch the buttons. */
-  box-shadow: 0 -6px 0 var(--modal-background);
 }
 
-.modal-form-group + .form-actions {
+/* Too low for the warnings to stay as well: only the buttons do. */
+@media (max-height: 400px) {
+  .modal-footer {
+    display: contents;
+  }
+}
+
+.modal-form-group + .form-actions,
+.modal-form-group + .modal-footer > .form-actions:first-child {
   margin-top: 12px;
 }
 

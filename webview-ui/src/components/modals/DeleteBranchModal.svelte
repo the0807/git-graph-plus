@@ -42,17 +42,19 @@
       </label>
     {/if}
   </div>
-  {#if force}
-    <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
-  {/if}
-  {#if hasRemote && deleteRemote}
-    <ModalWarning html={tHtml('deleteBranch.deleteRemoteWarning')} />
-  {/if}
-  {#if linkedWorktree}
-    <ModalWarning text={t('deleteBranch.worktreeWarning', { name: linkedWorktree.branch || branchName })} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="danger-btn" onclick={() => onDelete(force, linkedWorktree?.path, hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+  <div class="modal-footer">
+    {#if force}
+      <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
+    {/if}
+    {#if hasRemote && deleteRemote}
+      <ModalWarning html={tHtml('deleteBranch.deleteRemoteWarning')} />
+    {/if}
+    {#if linkedWorktree}
+      <ModalWarning text={t('deleteBranch.worktreeWarning', { name: linkedWorktree.branch || branchName })} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="danger-btn" onclick={() => onDelete(force, linkedWorktree?.path, hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+    </div>
   </div>
 </Modal>

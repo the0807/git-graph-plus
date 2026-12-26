@@ -30,11 +30,13 @@
       </label>
     </div>
   {/if}
-  {#if hasRemote && deleteRemote}
-    <ModalWarning html={tHtml('deleteTag.deleteRemoteWarning')} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="danger-btn" onclick={() => onDelete(hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+  <div class="modal-footer">
+    {#if hasRemote && deleteRemote}
+      <ModalWarning html={tHtml('deleteTag.deleteRemoteWarning')} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="danger-btn" onclick={() => onDelete(hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+    </div>
   </div>
 </Modal>

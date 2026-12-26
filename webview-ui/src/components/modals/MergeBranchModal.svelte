@@ -119,13 +119,15 @@
       </label>
     </div>
   {/if}
-  {#if canDeleteSource && deleteSource}
-    <ModalWarning html={tHtml('merge.deleteSourceWarning')} />
-  {/if}
-  <div class="form-actions">
-    <ConflictStatus prediction={conflictPrediction} operation="merge" />
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" bind:this={mergeBtn} disabled={!canMerge} onclick={merge}>{t('merge.merge')}</button>
+  <div class="modal-footer">
+    {#if canDeleteSource && deleteSource}
+      <ModalWarning html={tHtml('merge.deleteSourceWarning')} />
+    {/if}
+    <div class="form-actions">
+      <ConflictStatus prediction={conflictPrediction} operation="merge" />
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" bind:this={mergeBtn} disabled={!canMerge} onclick={merge}>{t('merge.merge')}</button>
+    </div>
   </div>
 </Modal>
 

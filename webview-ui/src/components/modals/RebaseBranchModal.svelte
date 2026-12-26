@@ -53,13 +53,15 @@
       <span class="modal-flag-badge">--force-if-includes</span>
     </label>
   </div>
-  {#if pushAfter}
-    <ModalWarning html={tHtml('rebase.pushAfterWarning')} />
-  {/if}
-  <div class="form-actions">
-    <ConflictStatus prediction={conflictPrediction} operation="rebase" />
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" bind:this={rebaseBtn} onclick={() => onRebase({ autostash, pushAfter })}>{t('rebaseBranch.rebase')}</button>
+  <div class="modal-footer">
+    {#if pushAfter}
+      <ModalWarning html={tHtml('rebase.pushAfterWarning')} />
+    {/if}
+    <div class="form-actions">
+      <ConflictStatus prediction={conflictPrediction} operation="rebase" />
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" bind:this={rebaseBtn} onclick={() => onRebase({ autostash, pushAfter })}>{t('rebaseBranch.rebase')}</button>
+    </div>
   </div>
 </Modal>
 

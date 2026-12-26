@@ -35,13 +35,15 @@
     <div class="modal-field-label">{t('rerunPipeline.scope')}</div>
     <ColorSelect {options} value={scope} onChange={(v) => { scope = v; }} />
   </div>
-  {#if scope === 'all' && run.refKind === 'tag'}
-    <ModalWarning text={t('rerunPipeline.tagWarning', { tag: run.ref })} />
-  {:else if scope === 'all' && forge === 'gitlab'}
-    <ModalWarning icon="info" role="status" text={t('rerunPipeline.newNote', { ref: run.ref })} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={() => onConfirm(scope)}>{t('rerunPipeline.rerun')}</button>
+  <div class="modal-footer">
+    {#if scope === 'all' && run.refKind === 'tag'}
+      <ModalWarning text={t('rerunPipeline.tagWarning', { tag: run.ref })} />
+    {:else if scope === 'all' && forge === 'gitlab'}
+      <ModalWarning icon="info" role="status" text={t('rerunPipeline.newNote', { ref: run.ref })} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" onclick={() => onConfirm(scope)}>{t('rerunPipeline.rerun')}</button>
+    </div>
   </div>
 </Modal>

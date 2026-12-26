@@ -39,14 +39,16 @@
       {/if}
     </div>
   {/if}
-  {#if removesBranch}
-    <ModalWarning html={tHtml('removeWorktree.deleteBranchWarning')} />
-  {/if}
-  {#if removesBranch && force}
-    <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="danger-btn" onclick={() => onRemove(removesBranch, removesBranch && force)}>{t('sidebar.delete')}</button>
+  <div class="modal-footer">
+    {#if removesBranch}
+      <ModalWarning html={tHtml('removeWorktree.deleteBranchWarning')} />
+    {/if}
+    {#if removesBranch && force}
+      <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="danger-btn" onclick={() => onRemove(removesBranch, removesBranch && force)}>{t('sidebar.delete')}</button>
+    </div>
   </div>
 </Modal>

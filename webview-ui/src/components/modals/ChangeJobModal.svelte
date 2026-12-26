@@ -22,17 +22,19 @@
 <Modal title={t(`${action}Job.title`)} {onClose}>
   <p class="modal-desc">{desc}</p>
   <PipelinePills {run} {job} />
-  {#if action === 'rerun' && run.refKind === 'tag'}
-    <ModalWarning text={t('rerunJob.tagWarning', { tag: run.ref })} />
-  {/if}
-  <div class="form-actions">
-    {#if action === 'cancel'}
-      <!-- "Cancel" would read as the action here. -->
-      <button onclick={onClose}>{t('common.close')}</button>
-      <button class="danger-btn" onclick={onConfirm}>{t('cancelJob.title')}</button>
-    {:else}
-      <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="primary" onclick={onConfirm}>{t('rerunPipeline.rerun')}</button>
+  <div class="modal-footer">
+    {#if action === 'rerun' && run.refKind === 'tag'}
+      <ModalWarning text={t('rerunJob.tagWarning', { tag: run.ref })} />
     {/if}
+    <div class="form-actions">
+      {#if action === 'cancel'}
+        <!-- "Cancel" would read as the action here. -->
+        <button onclick={onClose}>{t('common.close')}</button>
+        <button class="danger-btn" onclick={onConfirm}>{t('cancelJob.title')}</button>
+      {:else}
+        <button onclick={onClose}>{t('common.cancel')}</button>
+        <button class="primary" onclick={onConfirm}>{t('rerunPipeline.rerun')}</button>
+      {/if}
+    </div>
   </div>
 </Modal>

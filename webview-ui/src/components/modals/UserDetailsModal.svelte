@@ -177,27 +177,29 @@
       />
     </div>
 
-    {#if localOverrides}
-      <ModalWarning text={t('userDetails.localOverrides')} icon="info" role="status" />
-    {/if}
-    {#if flagLike}
-      <ModalWarning text={t('userDetails.invalid')} />
-    {:else if emailLooksOff}
-      <ModalWarning text={t('userDetails.emailLooksOff')} role="status" />
-    {/if}
-
-    <div class="form-actions">
-      {#if scopeHasValue}
-        <button class="ud-remove" class:confirm={confirmRemove} onclick={remove} onblur={() => { confirmRemove = false; }}>
-          <i class="codicon codicon-trash"></i>
-          {confirmRemove
-            ? t('userDetails.confirmRemove')
-            : scope === 'local' ? t('userDetails.removeLocal') : t('userDetails.removeGlobal')}
-        </button>
+    <div class="modal-footer">
+      {#if localOverrides}
+        <ModalWarning text={t('userDetails.localOverrides')} icon="info" role="status" />
       {/if}
-      <div class="ud-spacer"></div>
-      <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="primary" onclick={save} disabled={!canSave}>{t('userDetails.save')}</button>
+      {#if flagLike}
+        <ModalWarning text={t('userDetails.invalid')} />
+      {:else if emailLooksOff}
+        <ModalWarning text={t('userDetails.emailLooksOff')} role="status" />
+      {/if}
+
+      <div class="form-actions">
+        {#if scopeHasValue}
+          <button class="ud-remove" class:confirm={confirmRemove} onclick={remove} onblur={() => { confirmRemove = false; }}>
+            <i class="codicon codicon-trash"></i>
+            {confirmRemove
+              ? t('userDetails.confirmRemove')
+              : scope === 'local' ? t('userDetails.removeLocal') : t('userDetails.removeGlobal')}
+          </button>
+        {/if}
+        <div class="ud-spacer"></div>
+        <button onclick={onClose}>{t('common.cancel')}</button>
+        <button class="primary" onclick={save} disabled={!canSave}>{t('userDetails.save')}</button>
+      </div>
     </div>
   {/if}
 </Modal>

@@ -52,11 +52,13 @@
       onkeydown={(e) => { if (isSubmitEnter(e)) handleSubmit(); }}
     />
   </div>
-  {#if nameError}
-    <ModalWarning text={nameError} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!canAdd}>{t('addRemote.add')}</button>
+  <div class="modal-footer">
+    {#if nameError}
+      <ModalWarning text={nameError} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" onclick={handleSubmit} disabled={!canAdd}>{t('addRemote.add')}</button>
+    </div>
   </div>
 </Modal>

@@ -74,15 +74,17 @@
       onChange={(v) => { resetMode = v; }}
     />
   </div>
-  {#if lostCommits > 0}
-    <ModalWarning text={t('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <!-- --hard discards uncommitted changes for good: red like the other
-         destructive buttons, and (not being .primary) Enter can't run it. -->
-    <button class={resetMode === 'hard' ? 'danger-btn' : 'primary'} onclick={() => { onConfirm(resetMode); onClose(); }}>
-      {t('reset.resetBtn')}
-    </button>
+  <div class="modal-footer">
+    {#if lostCommits > 0}
+      <ModalWarning text={t('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <!-- --hard discards uncommitted changes for good: red like the other
+           destructive buttons, and (not being .primary) Enter can't run it. -->
+      <button class={resetMode === 'hard' ? 'danger-btn' : 'primary'} onclick={() => { onConfirm(resetMode); onClose(); }}>
+        {t('reset.resetBtn')}
+      </button>
+    </div>
   </div>
 </Modal>

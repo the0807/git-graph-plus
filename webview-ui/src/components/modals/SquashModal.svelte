@@ -76,20 +76,22 @@
     ></textarea>
   </div>
 
-  {#if hasPushedCommits}
-    <ModalWarning html={tHtml('squash.pushedWarning')} />
-  {/if}
-
-  <div class="form-actions">
-    {#if loadFailed}
-      <div class="modal-status">{t('common.commitsUnavailable')}</div>
-    {:else if rebaseCommits === null}
-      <div class="modal-status">
-        <span class="spinner"></span>
-        <span>{t('common.loadingCommits')}</span>
-      </div>
+  <div class="modal-footer">
+    {#if hasPushedCommits}
+      <ModalWarning html={tHtml('squash.pushedWarning')} />
     {/if}
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={submit} disabled={!canSquash}>{t('squash.squash')}</button>
+
+    <div class="form-actions">
+      {#if loadFailed}
+        <div class="modal-status">{t('common.commitsUnavailable')}</div>
+      {:else if rebaseCommits === null}
+        <div class="modal-status">
+          <span class="spinner"></span>
+          <span>{t('common.loadingCommits')}</span>
+        </div>
+      {/if}
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" onclick={submit} disabled={!canSquash}>{t('squash.squash')}</button>
+    </div>
   </div>
 </Modal>

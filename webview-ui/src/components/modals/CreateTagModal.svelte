@@ -72,12 +72,14 @@
       <span>{t('createTag.pushToRemotes')}</span>
     </label>
   </div>
-  {#if nameError}
-    <ModalWarning text={nameError} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !!nameError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>
+  <div class="modal-footer">
+    {#if nameError}
+      <ModalWarning text={nameError} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !!nameError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>
+    </div>
   </div>
 </Modal>
 

@@ -73,12 +73,14 @@
     <DirtyChoice value={option} onChange={(v) => { option = v; }} name="rebase-target-dirty" />
   {/if}
 
-  {#if isShared}
-    <ModalWarning html={tHtml('rebaseTarget.sharedWarning')} />
-  {/if}
+  <div class="modal-footer">
+    {#if isShared}
+      <ModalWarning html={tHtml('rebaseTarget.sharedWarning')} />
+    {/if}
 
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class={dirty && option === 'discard' ? 'danger-btn' : 'primary'} bind:this={confirmBtn} disabled={dirty === null} onclick={confirm}>{t('rebaseTarget.checkout')}</button>
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class={dirty && option === 'discard' ? 'danger-btn' : 'primary'} bind:this={confirmBtn} disabled={dirty === null} onclick={confirm}>{t('rebaseTarget.checkout')}</button>
+    </div>
   </div>
 </Modal>

@@ -721,7 +721,7 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
     return { ...r, onClose };
   }
   const checkbox = (c: HTMLElement) => c.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]');
-  const warning = (c: HTMLElement) => c.querySelector('.rebase-dirty-warning');
+  const warning = (c: HTMLElement) => c.querySelector('.modal-footer .modal-warning:not(.rebase-drop-warning)');
   const startBtn = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('button.primary')!;
 
   it('checks for uncommitted changes on mount', () => {

@@ -104,16 +104,18 @@
     </label>
   </div>
 
-  {#if isPushed}
-    <ModalWarning html={tHtml('amend.pushedWarning')} />
-  {:else if pushAfter}
-    <ModalWarning html={tHtml('amend.pushAfterWarning')} />
-  {/if}
+  <div class="modal-footer">
+    {#if isPushed}
+      <ModalWarning html={tHtml('amend.pushedWarning')} />
+    {:else if pushAfter}
+      <ModalWarning html={tHtml('amend.pushAfterWarning')} />
+    {/if}
 
-  <div class="form-actions">
-    <StagedStatus {stagedCount} note={only ? { icon: 'info', text: t('amend.onlyNote') } : null} />
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={submit} disabled={!canAmend}>{t('amend.amend')}</button>
+    <div class="form-actions">
+      <StagedStatus {stagedCount} note={only ? { icon: 'info', text: t('amend.onlyNote') } : null} />
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" onclick={submit} disabled={!canAmend}>{t('amend.amend')}</button>
+    </div>
   </div>
 </Modal>
 

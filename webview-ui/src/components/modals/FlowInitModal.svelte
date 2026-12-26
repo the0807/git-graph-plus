@@ -125,15 +125,17 @@
     {/if}
   </div>
 
-  {#if nameError}
-    <ModalWarning text={nameError} />
-  {/if}
+  <div class="modal-footer">
+    {#if nameError}
+      <ModalWarning text={nameError} />
+    {/if}
 
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={handleSubmit} disabled={!canInit}>
-      {t('flow.init.submit')}
-    </button>
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" onclick={handleSubmit} disabled={!canInit}>
+        {t('flow.init.submit')}
+      </button>
+    </div>
   </div>
 </Modal>
 

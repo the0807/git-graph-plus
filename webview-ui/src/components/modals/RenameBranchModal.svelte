@@ -35,11 +35,13 @@
     <input id="rename-branch-input" class="modal-input" type="text" bind:value={newName} autofocus
       onkeydown={(e) => { if (isSubmitEnter(e)) submit(); }} />
   </div>
-  {#if refError}
-    <ModalWarning text={refError} />
-  {/if}
-  <div class="form-actions">
-    <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" disabled={!canSubmit} onclick={submit}>{t('renameBranch.rename')}</button>
+  <div class="modal-footer">
+    {#if refError}
+      <ModalWarning text={refError} />
+    {/if}
+    <div class="form-actions">
+      <button onclick={onClose}>{t('common.cancel')}</button>
+      <button class="primary" disabled={!canSubmit} onclick={submit}>{t('renameBranch.rename')}</button>
+    </div>
   </div>
 </Modal>
