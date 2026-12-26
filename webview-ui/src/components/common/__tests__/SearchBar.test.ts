@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
+import { replyToLatest } from '../../../__tests__/host-reply';
 import type { Commit, BranchInfo } from '../../../lib/types';
 import * as commitSearch from '../../../lib/commit-search';
 
@@ -138,6 +139,88 @@ describe('SearchBar — reloaded commits', () => {
     setCommits([commit({ hash: 'h1', subject: 'fix' })]);
     flushSync();
     expect(onResults).not.toHaveBeenCalled();
+  });
+});
+
+describe('SearchBar - the rest of the history', () => {
+  const asked = () => globalThis.__postedMessages.map(m => m.data as { type: string; payload: { query: string } }).filter(m => m.type === 'searchHistory').map(m => m.payload.query);
+  const answer = async (hashes: string[], more: { truncated?: boolean; pathsSkipped?: boolean; failed?: boolean } = {}) => {
+    replyToLatest('searchHistory', 'historyMatches', { hashes, truncated: false, pathsSkipped: false, ...more });
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+  };
+  const type = async (container: HTMLElement, value: string) => {
+    await fireEvent.input(container.querySelector<HTMLInputElement>('.search-input')!, { target: { value } });
+    await vi.advanceTimersByTimeAsync(150);
+    flushSync();
+  };
+  const count = (container: HTMLElement) => container.querySelector('.search-count')!.textContent!.trim();
+
+  it('joins the results in graph order, those not loaded last, without leaving the current one', async () => {
+    setCommits([commit({ hash: 'h1' }), commit({ hash: 'h2', subject: 'fix' }), commit({ hash: 'h3' })]);
+    const onResults = vi.fn();
+    const onNavigate = vi.fn();
+    const { container } = render(SearchBar, { ...baseProps, onResults, onNavigate });
+    await type(container, 'fix');
+    expect(asked()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(350);
+    expect(asked()).toEqual(['fix']);
+    expect(container.querySelector('.history-spinner')).not.toBeNull();
+    // h1 changed a file with that name; old is outside the loaded commits.
+    await answer(['old', 'h2', 'h1'], { truncated: true, pathsSkipped: true });
+    expect([...(onResults.mock.calls.at(-1)![0] as Set<string>)]).toEqual(['h1', 'h2', 'old']);
+    expect(count(container)).toBe('2/3+');
+    expect(onNavigate.mock.calls).toEqual([['h2']]);
+    expect(container.querySelector('.history-spinner')).toBeNull();
+    expect(container.querySelector('.history-warning')!.getAttribute('aria-label')).toContain('File paths');
+  });
+
+  it('says there are no results only once all history is searched', async () => {
+    const { container } = render(SearchBar, baseProps);
+    await type(container, 'nothing');
+    expect(count(container)).toBe('');
+    await vi.advanceTimersByTimeAsync(350);
+    await answer([]);
+    expect(count(container)).toBe('No results');
+  });
+
+  it('asks for one text at a time, and drops the answer for an older one', async () => {
+    const { container } = render(SearchBar, baseProps);
+    await type(container, 'ab');
+    await vi.advanceTimersByTimeAsync(350);
+    await type(container, 'abc');
+    await vi.advanceTimersByTimeAsync(350);
+    expect(asked()).toEqual(['ab']);
+    await answer(['x']);
+    expect(asked()).toEqual(['ab', 'abc']);
+    expect(count(container)).toBe('');
+    await answer(['y'], { failed: true });
+    expect(container.querySelector('.history-warning')).not.toBeNull();
+  });
+
+  it('asks again when the commits changed, not when only the working tree did', async () => {
+    setCommits([commit({ hash: 'h1' })]);
+    const { container } = render(SearchBar, baseProps);
+    await type(container, 'fix');
+    await vi.advanceTimersByTimeAsync(350);
+    await answer(['h1']);
+    setCommits([commit({ hash: 'UNCOMMITTED' }), commit({ hash: 'h1' })]);
+    flushSync();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(asked()).toHaveLength(1);
+    setCommits([commit({ hash: 'h2' }), commit({ hash: 'h1' })]);
+    flushSync();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('looks for a single letter only after Enter', async () => {
+    const { container } = render(SearchBar, baseProps);
+    await type(container, 'x');
+    await vi.advanceTimersByTimeAsync(350);
+    expect(asked()).toEqual([]);
+    await fireEvent.keyDown(container.querySelector('.search-input')!, { key: 'Enter' });
+    expect(asked()).toEqual(['x']);
   });
 });
 
@@ -542,14 +625,14 @@ describe('SearchBar — simplify graph toggle (#95)', () => {
 describe('SearchBar — simplify toggle in a pinned view (#95)', () => {
   it('is disabled while a Show in Graph slice is pinned', async () => {
     const { uiStore } = await import('../../../lib/stores/ui.svelte');
-    uiStore.pinnedHash = 'abc';
+    uiStore.slice = { kind: 'commit', hash: 'abc' };
     try {
       const onToggleSimplifyGraph = vi.fn();
       const btn = render(SearchBar, { ...baseProps, onToggleSimplifyGraph }).container
         .querySelector<HTMLButtonElement>('.simplify-btn')!;
       expect(btn.disabled).toBe(true);
     } finally {
-      uiStore.pinnedHash = null;
+      uiStore.slice = null;
     }
   });
 });

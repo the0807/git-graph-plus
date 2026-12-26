@@ -153,55 +153,117 @@ describe('App — reflog Show in Graph', () => {
     expect(revealHiddenMessages()).toEqual([]);
   });
 
-  it('logData with pinnedHash stores the pin, selects the commit, and shows the banner', async () => {
+  it('logData with a pinned commit stores the pin, selects the commit, and shows the banner', async () => {
     const { container } = render(App);
     postFromHost('logData', {
       commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100,
-      pinnedHash: 'aaaaaaa1',
+      slice: { kind: 'commit', hash: 'aaaaaaa1' },
     });
     await waitFor(() => {
-      expect(uiStore.pinnedHash).toBe('aaaaaaa1');
+      expect(uiStore.slice).toEqual({ kind: 'commit', hash: 'aaaaaaa1' });
       expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
       expect(container.querySelector('.pinned-banner')).not.toBeNull();
     });
     expect(container.querySelector('.pinned-banner')!.textContent ?? '').toContain('aaaaaaa');
   });
 
-  it('a later logData without pinnedHash clears the pin', async () => {
+  it('a later logData without a slice clears the pin', async () => {
     render(App);
-    postFromHost('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
-    await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
+    postFromHost('logData', { commits: [], hasMore: false, slice: { kind: 'commit', hash: 'aaaaaaa1' } });
+    await waitFor(() => expect(uiStore.slice).toEqual({ kind: 'commit', hash: 'aaaaaaa1' }));
     postFromHost('logData', { commits: [], hasMore: false });
-    await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
+    await waitFor(() => expect(uiStore.slice).toBeNull());
   });
 
   it('a fullRefresh also clears the pin (refreshAll restores the normal graph)', async () => {
     render(App);
-    postFromHost('logData', { commits: [], hasMore: false, pinnedHash: 'aaaaaaa1' });
-    await waitFor(() => expect(uiStore.pinnedHash).toBe('aaaaaaa1'));
+    postFromHost('logData', { commits: [], hasMore: false, slice: { kind: 'commit', hash: 'aaaaaaa1' } });
+    await waitFor(() => expect(uiStore.slice).toEqual({ kind: 'commit', hash: 'aaaaaaa1' }));
     postFromHost('fullRefresh', {
       logData: { commits: [], hasMore: false, currentLimit: 50 },
       branchData: { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } },
     });
-    await waitFor(() => expect(uiStore.pinnedHash).toBeNull());
+    await waitFor(() => expect(uiStore.slice).toBeNull());
   });
 
   it('Clear dismisses the banner and posts getLog to restore the normal graph', async () => {
     const { container } = render(App);
     postFromHost('logData', {
-      commits: [], hasMore: false, currentLimit: 100, pinnedHash: 'aaaaaaa1',
+      commits: [], hasMore: false, currentLimit: 100, slice: { kind: 'commit', hash: 'aaaaaaa1' },
     });
     await waitFor(() => expect(container.querySelector('.pinned-banner')).not.toBeNull());
 
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.pinned-banner .banner-btn')!);
 
-    expect(uiStore.pinnedHash).toBeNull();
+    expect(uiStore.slice).toBeNull();
     await waitFor(() => {
       expect(globalThis.__postedMessages.some(
         m => (m.data as { type?: string }).type === 'getLog'
       )).toBe(true);
     });
+  });
+});
+
+describe("App - a file's history", () => {
+  const slice = { kind: 'file' as const, path: 'src/a.ts', truncated: false, paths: { aaaaaaa1: 'src/a.ts' }, onHead: ['aaaaaaa1'] };
+  const banner = (container: HTMLElement) => container.querySelector('.pinned-text')?.textContent;
+
+  it('is shown with what it is, at the latest commit', async () => {
+    const { container } = render(App);
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1'), makeCommit('bbbbbbb2')], hasMore: false, slice });
+    await waitFor(() => expect(banner(container)).toBe('History of src/a.ts (2 commits)'));
+    expect(uiStore.selectedCommitHash).toBe('aaaaaaa1');
+    // The host tells which are on the current branch: the lines between are missing.
+    expect([...container.querySelectorAll('.commit-row')].map(r => r.classList.contains('other-branch'))).toEqual([false, true]);
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1')], hasMore: false, slice: { ...slice, truncated: true } });
+    await waitFor(() => expect(banner(container)).toBe('History of src/a.ts (newest 1 commits)'));
+  });
+
+  it('ends its loading when it fails', () => {
+    render(App);
+    commitStore.setLoading(true);
+    postFromHost('error', { message: 'x', source: 'getFileHistory' });
+    expect(commitStore.loading).toBe(false);
+  });
+
+  it('leads to a commit in the graph once that is loaded again', async () => {
+    const { container } = render(App);
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1')], hasMore: false, slice });
+    await waitFor(() => expect(container.querySelector('.commit-row')).not.toBeNull());
+    uiStore.selectCommit(null);
+    await fireEvent.contextMenu(container.querySelector('.commit-row')!);
+    globalThis.__postedMessages = [];
+    await fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(b => b.textContent?.trim() === 'Show in Graph')!);
+    expect(globalThis.__postedMessages.map(m => (m.data as { type: string }).type)).toContain('getLog');
+    postFromHost('logData', { commits: [makeCommit('ccccccc3'), makeCommit('aaaaaaa1')], hasMore: false });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
+    expect(uiStore.slice).toBeNull();
+  });
+});
+
+describe('App - searching beyond the loaded commits', () => {
+  it('goes to a result that is not loaded, and on from there', async () => {
+    const { container } = render(App);
+    const reveals = () => globalThis.__postedMessages.map(m => m.data as { type: string; payload: { hash: string } }).filter(m => m.type === 'revealCommitInGraph').map(m => m.payload.hash);
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1')], hasMore: true, currentLimit: 1 });
+    const input = container.querySelector<HTMLInputElement>('.search-input')!;
+    await fireEvent.input(input, { target: { value: 'src/x.ts' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    replyToLatest('searchHistory', 'historyMatches', { hashes: ['bbbbbbb2', 'aaaaaaa1', 'ccccccc3'], truncated: false, pathsSkipped: false });
+    // Enter was pressed already: it goes to the first, the one that is loaded.
+    await waitFor(() => expect(container.querySelector('.commit-row.search-current')).not.toBeNull());
+    expect(reveals()).toEqual([]);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(reveals()).toEqual(['bbbbbbb2']);
+    postFromHost('logData', { commits: [makeCommit('bbbbbbb2'), makeCommit('ccccccc3')], hasMore: false, slice: { kind: 'commit', hash: 'bbbbbbb2' } });
+    await waitFor(() => expect(uiStore.selectedCommitHash).toBe('bbbbbbb2'));
+    expect(container.querySelector('.search-count')!.textContent!.trim()).toBe('2/3');
+    // The next one is in the part shown now; the one after is back in the graph.
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(reveals()).toEqual(['bbbbbbb2']);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(reveals()).toEqual(['bbbbbbb2', 'aaaaaaa1']);
   });
 });
 
@@ -274,7 +336,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     postFromHost('logData', {
       commits: [row('aaaaaaa1')],
       paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
-      pinnedHash: 'aaaaaaa1',
+      slice: { kind: 'commit', hash: 'aaaaaaa1' },
     });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));
     await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));

@@ -101,7 +101,7 @@ export const logHandlers = {
         links: pinnedGraph.links,
         dots: pinnedGraph.dots,
         commitLeftMargin: pinnedGraph.commitLeftMargin,
-        pinnedHash: found.hash,
+        slice: { kind: 'commit', hash: found.hash },
       },
     });
   },

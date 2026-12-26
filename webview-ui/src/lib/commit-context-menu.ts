@@ -49,7 +49,7 @@ function startSelectionRebase(chain: Commit[], candidates: string[], dropOutline
   }
 }
 
-interface CommitContext extends Pick<CommitMenuContext, 'fold' | 'mergeFoldState'> {
+interface CommitContext extends Pick<CommitMenuContext, 'fold' | 'mergeFoldState' | 'showInFullGraph'> {
   branchSets: BranchSets;
   /** The multi-selection. */
   selectedSet: ReadonlySet<string>;
@@ -113,6 +113,7 @@ export function commitContextMenu(commit: Commit, ctx: CommitContext): MenuItem[
       startBisect: (bad, good) => { ctx.bisect.start(bad, good); },
       setBisectBad: (hash) => { ctx.bisect.bad = hash; },
       setMergeCollapsed,
+      showInFullGraph: ctx.showInFullGraph,
     })], refs.length > 0),
   ];
 }

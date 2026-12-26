@@ -27,6 +27,7 @@ function ctx(over: Partial<CommitMenuContext> = {}): CommitMenuContext {
     startBisect: vi.fn(),
     setBisectBad: vi.fn(),
     setMergeCollapsed: vi.fn(),
+    showInFullGraph: vi.fn(),
     ...over,
   };
 }
@@ -136,8 +137,17 @@ describe('buildCommitMenuGroups', () => {
     expect(labels(commit(), x)).toEqual(expect.arrayContaining(['Expand Merge', 'Collapse All Merges']));
     item(commit(), x, 'Expand Merge').action();
     expect(x.setMergeCollapsed).toHaveBeenCalledWith('c1', false);
-    uiStore.pinnedHash = 'c1';
+    expect(labels(commit(), x)).not.toContain('Show in Graph');
+    uiStore.slice = { kind: 'commit', hash: 'c1' };
     expect(labels(commit(), x)).not.toContain('Expand Merge');
+    expect(labels(commit(), x)).not.toContain('Show in Graph');
+  });
+
+  it("leads from a file's history to the commit among its neighbors", () => {
+    uiStore.slice = { kind: 'file', path: 'a', truncated: false, paths: {}, onHead: [] };
+    const x = ctx();
+    item(commit(), x, 'Show in Graph').action();
+    expect(x.showInFullGraph).toHaveBeenCalledWith('c1');
   });
 
   it('gives a stash only compare and copy items', () => {

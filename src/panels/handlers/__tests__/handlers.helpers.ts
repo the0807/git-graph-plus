@@ -38,6 +38,7 @@ function makeCtx() {
     pipelines: { onRefs: vi.fn(), onGraphShown: vi.fn(), setInView: vi.fn(), onWebviewReady: vi.fn(), load: vi.fn(), reconnect: vi.fn(), jobs: vi.fn(), log: vi.fn(), rerun: vi.fn(), cancel: vi.fn(), changeJob: vi.fn(), missing: null as PanelContext['pipelines']['missing'] },
     maybeWriteCommitGraph: vi.fn(),
     postLfsData: vi.fn(async () => {}),
+    makeBranchColorResolver: () => () => undefined,
     abbrev: vi.fn(async (ref: string) => ref.slice(0, 7)),
     resolveRepoRelativePath: (rel: unknown, op: string) => resolveRepoRelativePath(REPO, rel, op),
     assertSafeArgPath: (p: unknown, op: string) => assertSafeArgPath(p, op),

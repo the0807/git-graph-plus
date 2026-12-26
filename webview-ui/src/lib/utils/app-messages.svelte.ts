@@ -3,7 +3,7 @@ import { conflictOpLabel } from '../conflict-op-label';
 import { endsConflict } from '../ends-conflict';
 import { openHostModal } from '../host-modal';
 import { t } from '../i18n/index.svelte';
-import { showInGraph } from '../show-in-graph';
+import { showInGraph, showSlice } from '../show-in-graph';
 import { applyStoreMessage } from '../store-messages';
 import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
@@ -11,15 +11,18 @@ import { modalStore } from '../stores/modals.svelte';
 import { signatureStore } from '../stores/signatures.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { BisectState } from '../types';
-import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
+import { getVsCodeApi, type ExtensionMessage, type WebviewMessage } from '../vscode-api';
 import type { GraphFilters } from './graph-filters.svelte';
 import type { OperationStatus } from './operation-status.svelte';
+
+/** What fills the graph, so a failure of it ends the graph's loading. */
+const LOG_READS: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>(['getLog', 'getFileHistory']);
 
 /** Applies the host's messages to the app: the stores take theirs first. */
 export class AppMessages {
   bisect = $state.raw<BisectState | null>(null);
-  // A reveal (sidebar stash click) that arrived before the first graph load;
-  // replayed after the next normal logData so it can find the commit in place.
+  // A reveal that waits for the normal graph: a sidebar stash click before the
+  // first load, or "Show in Graph" in a file's history. Replayed once it is there.
   private pendingReveal: string | null = null;
 
   constructor(
@@ -28,6 +31,17 @@ export class AppMessages {
     private readonly jumpToHead: () => void,
   ) {}
 
+  /** Show `hash` in the graph that is being loaded. */
+  revealWhenLoaded(hash: string): void {
+    this.pendingReveal = hash;
+  }
+
+  private settleReveal(): void {
+    const hash = this.pendingReveal;
+    this.pendingReveal = null;
+    if (hash) showInGraph(hash);
+  }
+
   receive(msg: ExtensionMessage): void {
     if (applyStoreMessage(msg)) return;
     switch (msg.type) {
@@ -35,21 +49,11 @@ export class AppMessages {
         if (msg.payload.remoteFilter !== undefined) this.filters.remotes = msg.payload.remoteFilter;
         if (msg.payload.branches !== undefined) this.filters.branches = msg.payload.branches;
         applyLog(msg.payload);
-        if (msg.payload.pinnedHash) {
-          // "Show in Graph" landed a pinned slice: select and scroll to the commit.
-          uiStore.pinnedHash = msg.payload.pinnedHash;
-          // selectCommit, not selectSingle: a reveal must never toggle the
-          // selection off when the commit is already selected.
-          uiStore.selectCommit(msg.payload.pinnedHash);
-          uiStore.requestReveal(msg.payload.pinnedHash);
-        } else {
-          // A normal payload ends any pinned view.
-          uiStore.pinnedHash = null;
-          if (this.pendingReveal) {
-            const hash = this.pendingReveal;
-            this.pendingReveal = null;
-            showInGraph(hash);
-          }
+        if (msg.payload.slice) showSlice(msg.payload.slice);
+        else {
+          // A normal payload ends the view of a slice.
+          uiStore.slice = null;
+          this.settleReveal();
         }
         break;
       case 'branchData':
@@ -61,10 +65,11 @@ export class AppMessages {
         branchStore.setData(msg.payload.branchData);
         {
           const selectionDropped = applyLog(msg.payload.logData);
-          // A full refresh carries a normal (unpinned) graph, so end any
-          // pinned view — otherwise the banner would outlive the pin.
-          uiStore.pinnedHash = null;
+          // A full refresh carries the normal graph, so end the view of a
+          // slice: its banner would outlive it.
+          uiStore.slice = null;
           if (msg.payload.revealHead) revealHeadAfterOperation(selectionDropped, this.jumpToHead);
+          this.settleReveal();
         }
         break;
       case 'repoList':
@@ -97,7 +102,7 @@ export class AppMessages {
         uiStore.setError(msg.payload.message);
         // Only a failed log read ends the graph's loading (or Load more's);
         // a fetch or stats failure meanwhile leaves it running.
-        if (msg.payload.source === 'getLog') {
+        if (msg.payload.source && LOG_READS.has(msg.payload.source)) {
           commitStore.setLoading(false);
           commitStore.setLoadingMore(false);
         }

@@ -1,4 +1,5 @@
 import { logHandlers } from './log';
+import { historyHandlers } from './history';
 import { detailsHandlers } from './details';
 import { branchesHandlers } from './branches';
 import { rebaseHandlers } from './rebase';
@@ -16,6 +17,7 @@ export type { PanelContext, MessageHandlers } from './context';
  */
 export const MESSAGE_HANDLERS = {
   ...logHandlers,
+  ...historyHandlers,
   ...detailsHandlers,
   ...branchesHandlers,
   ...rebaseHandlers,

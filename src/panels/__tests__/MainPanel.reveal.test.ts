@@ -27,10 +27,10 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: STASH } });
 
     expect(H.git.logPinnedCommit).toHaveBeenCalledWith(BASE, expect.any(Number), expect.any(Object));
-    expect(postedOfType('logData').at(-1)!.payload!.pinnedHash).toBe(STASH);
+    expect(postedOfType('logData').at(-1)!.payload!.slice).toEqual({ kind: 'commit', hash: STASH });
   });
 
-  it('fetches a pinned slice and posts logData with pinnedHash and those commits', async () => {
+  it('fetches a pinned slice and posts logData with that slice and those commits', async () => {
     H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
     H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')]);
 
@@ -43,7 +43,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     // The pinned view replaces the graph: no regular log fetch.
     expect(H.git.log).not.toHaveBeenCalled();
     const data = postedOfType('logData').at(-1)!;
-    expect(data.payload!.pinnedHash).toBe('fullhash1');
+    expect(data.payload!.slice).toEqual({ kind: 'commit', hash: 'fullhash1' });
     expect((data.payload!.commits as Array<{ hash: string }>).map(c => c.hash))
       .toEqual(['fullhash1', 'parent111']);
     expect(data.payload!.hasMore).toBe(false);
@@ -61,7 +61,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
       expect.objectContaining({ sortOrder: expect.any(String) }),
     );
     const data = postedOfType('logData').at(-1)!;
-    expect(data.payload!.pinnedHash).toBe('abcdef1234567890abcdef1234567890abcdef12');
+    expect(data.payload!.slice).toEqual({ kind: 'commit', hash: 'abcdef1234567890abcdef1234567890abcdef12' });
   });
 
   it('posts an error instead of logData when the hash is unknown', async () => {
@@ -83,13 +83,13 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect(postedOfType('logData').at(-1)!.payload!.currentLimit).toBe(350);
   });
 
-  it('a normal getLog posts no pinnedHash so the webview clears the pin', async () => {
+  it('a normal getLog posts no slice so the webview clears the pin', async () => {
     H.git.log.mockResolvedValue([commit('aaaaaaa1')]);
 
     await dispatch({ type: 'getLog', payload: {} });
 
     const data = postedOfType('logData').at(-1)!;
-    expect('pinnedHash' in data.payload!).toBe(false);
+    expect('slice' in data.payload!).toBe(false);
   });
 });
 

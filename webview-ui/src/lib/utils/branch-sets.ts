@@ -77,6 +77,12 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
   return { currentBranchCommits, currentBranchLocalOnly, currentBranchRemoteAhead };
 }
 
+/** The sets for a list of single commits, of which `onHead` are on the current
+ *  branch. How they relate to its upstream isn't known. */
+export function listedBranchSets(onHead: readonly string[]): BranchSets {
+  return { currentBranchCommits: new Set(onHead), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
+}
+
 /**
  * `computeBranchSets`, kept while the drawn commits are the same ones. A
  * refresh after a file was saved makes a new array whose commits differ only in

@@ -56,7 +56,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
-| **Search**              | Find commits by message, author, hash, branch, or tag - with result highlighting and Enter / Shift+Enter navigation |
+| **Search**              | Find commits by message, author, hash, branch, tag, or the path of a changed file, in the whole history and not just the loaded commits - with result highlighting and Enter / Shift+Enter navigation |
 | **Jump to HEAD**        | A button beside the search box scrolls to the current HEAD commit (emphasized when off-screen); search also matches the `HEAD` keyword |
 | **Keyboard Navigation** | Move the graph selection with arrow keys; Ctrl/Cmd jumps to the first parent or newest child, remembering the path back. Ctrl/Cmd+1/2/3/4 switch views, Ctrl/Cmd+F searches, Ctrl/Cmd+R refreshes |
 | **Branch Filter**       | Show only commits reachable from the current branch or one or more selected ones, or filter by local/remote source                     |
@@ -137,6 +137,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Image Diff**          | Side-by-side, swipe, and onion-skin comparison for image changes                         |
 | **Patch Export**        | Save any commit, or selected files/folders of it, as a `.patch` file                     |
 | **Open in Editor**      | Right-click any file in the diff viewer to open it, view its changes in VS Code, or open it with your configured external diff tool (`git difftool`) - for a commit or a comparison of several |
+| **File History**        | Right-click a changed file to list the commits that changed it, across renames, and step through what each one did to it |
 | **Preview**             | Right-click a Markdown file to preview it as of that commit. Other files, except HTML, work with an extension that adds an optional viewer |
 | **File Path Actions**   | Right-click a file to reveal it in the OS file explorer, copy its absolute path, or copy its repo-relative path |
 | **Reverse Changes**     | Undo a whole file, a single hunk, or gutter-selected lines of a commit against your working tree - and copy selected lines - right from the diff |

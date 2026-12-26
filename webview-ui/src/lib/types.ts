@@ -18,6 +18,7 @@ export type {
   GraphDotData,
   FoldState,
   CommitGraphData,
+  GraphSlice,
   BranchInfo,
   RemoteInfo,
   TagInfo,

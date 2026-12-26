@@ -1,4 +1,4 @@
-import type { InteractiveRebaseMode, GraphStyle, RepoInfo, TreeIndentGuides, CommitDetailsLayout, CommitDetailsTab } from '../types';
+import type { GraphSlice, InteractiveRebaseMode, GraphStyle, RepoInfo, TreeIndentGuides, CommitDetailsLayout, CommitDetailsTab } from '../types';
 import type { Operating } from '../operating';
 import { resetToFresh } from './reset-store';
 
@@ -37,10 +37,14 @@ class UiStore {
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);
   viewMode = $state<'graph' | 'pipelines' | 'log' | 'stats'>('graph');
-  // Non-null while the graph shows a pinned slice fetched from a reflog entry
-  // outside the loaded window. Cleared by any normal logData payload or by the
-  // banner's Clear action.
-  pinnedHash = $state<string | null>(null);
+  // Non-null while the graph shows a part of the history in place of the loaded
+  // window: around a commit outside it, or a file's history. Cleared by any normal logData payload or by the banner's Clear
+  // action. Raw: a file's paths can be a thousand, and it is only replaced.
+  slice = $state.raw<GraphSlice | null>(null);
+  /** The slice when it is a file's history: single commits, without the ones between them. */
+  get fileHistory(): Extract<GraphSlice, { kind: 'file' }> | null {
+    return this.slice?.kind === 'file' ? this.slice : null;
+  }
   // Scroll-only request for CommitGraph (Show in Graph, parent links, stash
   // reveal). Kept apart from the search navigation, which also paints the
   // search highlight. The nonce re-scrolls on repeats of the same hash.

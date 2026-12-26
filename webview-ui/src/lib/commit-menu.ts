@@ -40,6 +40,8 @@ export interface CommitMenuContext {
   /** Pick (or with null, drop) the bad end of a bisect to start. */
   setBisectBad(hash: string | null): void;
   setMergeCollapsed(hash: string, collapsed: boolean): void;
+  /** Leave the listed commits for the graph, at this one. */
+  showInFullGraph(hash: string): void;
 }
 
 /** "Compare to Local": show `hash` against the working tree, leaving any
@@ -213,10 +215,10 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     groups.push([compareToLocalItem(commit.hash)]);
   }
 
-  // ── Merge folding (#95) ── this merge, then all merges. A pinned Show in Graph slice has no
-  // folds, and these would replace it with the normal log, so offer them only
-  // unpinned.
-  if (!uiStore.pinnedHash) {
+  // ── Merge folding (#95) ── this merge, then all merges. A slice of the
+  // history (Show in Graph, a file's) has no folds, and these would replace it
+  // with the normal log, so offer them only without one.
+  if (!uiStore.slice) {
     const foldGroup: MenuAction[] = [];
     const fold = ctx.fold;
     if (fold) {
@@ -234,6 +236,9 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     }
     if (foldGroup.length > 0) groups.push(foldGroup);
   }
+
+  // ── Show in Graph ── from a file's history to what is around one of its commits.
+  if (uiStore.fileHistory) groups.push([{ label: t('reflog.showInGraph'), action: () => ctx.showInFullGraph(commit.hash) }]);
 
   // ── Pipelines ── what the row's icon opens, also when the icons are off.
   if (pipelineStore.stateOf(commit.hash)) {

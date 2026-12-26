@@ -57,7 +57,7 @@
 
   function handleFileNavKey(e: KeyboardEvent) {
     if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    if (!selection.current || !filesListEl) return;
+    if (!selection.current || !uiStore.commitFileSelected || !filesListEl) return;
     if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (isTypingInField()) return;
 

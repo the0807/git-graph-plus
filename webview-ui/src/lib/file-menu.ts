@@ -3,6 +3,7 @@ import type { Commit, ExternalDiffTarget } from './types';
 import { extensionOf } from '../../../src/git/image-types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
+import { showFileHistory } from './show-in-graph';
 import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
@@ -85,6 +86,17 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
       action: () => vscode.postMessage({ type: 'openExternalDiff', payload: { file: path, oldPath: ctx.oldPathOf(path), target } }),
     });
   }
+
+  // From a stash there is only the branch it was made on to look through: the
+  // stash's own commits aren't part of the history.
+  items.push({
+    label: t('file.history'),
+    action: () => {
+      const older = ctx.oldPathOf(path);
+      if (stashIndex !== null) showFileHistory(older ?? path);
+      else showFileHistory(path, commit?.hash ?? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1) ?? undefined);
+    },
+  });
 
   // Reverse this file's change against the working tree.
   if (commit && ctx.canReverse) {

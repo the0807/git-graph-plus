@@ -153,6 +153,24 @@ export interface GraphDotData {
   unreachable?: boolean;
 }
 
+/** Which commits a search found, newest first. */
+export interface HistoryMatches {
+  hashes: string[];
+  /** There are more than were asked for. */
+  truncated: boolean;
+  /** Looking through the file paths took too long, so they were left out. */
+  pathsSkipped: boolean;
+}
+
+/** What the graph shows in place of the loaded history. A file's
+ *  history lists single commits without the ones between them, so the rows
+ *  can't tell which are on the current branch: `onHead` has those that are. */
+export type GraphSlice =
+  /** The history from one commit outside the loaded window ("Show in Graph"). */
+  | { kind: 'commit'; hash: string }
+  /** `paths`: the file's path in each commit, which a rename changes. */
+  | { kind: 'file'; path: string; truncated: boolean; paths: Record<string, string>; onHead: string[] };
+
 export interface CommitGraphData {
   commits: Commit[];
   paths?: GraphPathData[];
@@ -163,10 +181,9 @@ export interface CommitGraphData {
   currentLimit?: number;
   remoteFilter?: string[];
   branches?: string[];
-  /** Full hash of the commit the graph is pinned to (reflog "Show in Graph" on
-   *  a commit outside the loaded window). Absent on normal log payloads, which
-   *  tells the webview to clear any pin. */
-  pinnedHash?: string;
+  /** Set while the graph shows a part of the history instead of its loaded
+   *  window. Absent on normal log payloads, which ends that view. */
+  slice?: GraphSlice;
   /** Simplify (#95) is on for this payload. */
   simplifyGraph?: boolean;
   /** Collapsed merge hash -> number of commits hidden under it. */

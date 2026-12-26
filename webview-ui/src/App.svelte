@@ -10,7 +10,7 @@
   import DetailsResizeHandle from './components/layout/DetailsResizeHandle.svelte';
   import ErrorBar from './components/layout/ErrorBar.svelte';
   import PausedBanner from './components/layout/PausedBanner.svelte';
-  import PinnedBanner from './components/layout/PinnedBanner.svelte';
+  import SliceBanner from './components/layout/SliceBanner.svelte';
   import Toolbar from './components/layout/Toolbar.svelte';
   import ModalHost from './components/modals/ModalHost.svelte';
   import PipelinesView from './components/pipelines/PipelinesView.svelte';
@@ -109,12 +109,19 @@
 
   function handleSearchNavigate(hash: string) {
     searchNavigateHash = hash;
+    // Found in the history beyond the loaded commits, or folded away.
+    if (!commitStore.getCommit(hash)) showInGraph(hash);
   }
 
-  // Banner Clear: drop the pin and reload the normal (unpinned) graph.
-  function clearPinnedGraph() {
-    uiStore.pinnedHash = null;
+  // Banner Clear: back to the normal graph.
+  function leaveSlice() {
+    uiStore.slice = null;
     filters.reload();
+  }
+
+  function showInFullGraph(hash: string) {
+    messages.revealWhenLoaded(hash);
+    leaveSlice();
   }
 
   // Search-bar toggle (#95): the extension re-renders the loaded log, no git call.
@@ -154,8 +161,8 @@
 
   <div class="content-area">
     {#if uiStore.viewMode === 'graph'}
-      {#if uiStore.pinnedHash}
-        <PinnedBanner hash={uiStore.pinnedHash} onClear={clearPinnedGraph} />
+      {#if uiStore.slice}
+        <SliceBanner slice={uiStore.slice} count={commitStore.commits.length} onClear={leaveSlice} />
       {/if}
       {#if !messages.bisect}
         <SearchBar
@@ -185,7 +192,7 @@
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={messages.bisect !== null} bisectCulpritHash={messages.bisect?.phase === 'found' ? messages.bisect.culprit : null} remoteFilter={filters.remotes} onLoadMore={filters.request} />
+          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={messages.bisect !== null} bisectCulpritHash={messages.bisect?.phase === 'found' ? messages.bisect.culprit : null} remoteFilter={filters.remotes} onLoadMore={filters.request} onShowInFullGraph={showInFullGraph} />
         </div>
       {/if}
       {#if detailPanelOpen}

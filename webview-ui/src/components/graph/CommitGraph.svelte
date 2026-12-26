@@ -19,7 +19,7 @@
   import { isNearBottom } from '../../lib/utils/auto-load';
   import { BisectPick } from '../../lib/utils/bisect-pick.svelte';
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
-  import { createBranchSetsCache } from '../../lib/utils/branch-sets';
+  import { createBranchSetsCache, listedBranchSets } from '../../lib/utils/branch-sets';
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { GraphFocus } from '../../lib/utils/graph-focus.svelte';
   import { GraphDrawing } from '../../lib/utils/graph-drawing.svelte';
@@ -49,11 +49,13 @@
     remoteFilter?: string[];
     /** Ask for the log up to `limit` commits under the graph's current filters (#136). */
     onLoadMore: (limit: number) => void;
+    /** Leave a file's history for the graph, at this commit. */
+    onShowInFullGraph?: (hash: string) => void;
     headJumpNonce?: number;
     onHeadOffscreenChange?: (offscreen: boolean) => void;
   }
 
-  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], onLoadMore, headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
+  let { searchMatchedHashes = null, searchNavigateHash = null, revealRequest = null, bisectActive = false, bisectCulpritHash = null, remoteFilter = [], onLoadMore, onShowInFullGraph = () => {}, headJumpNonce = 0, onHeadOffscreenChange = () => {} }: Props = $props();
 
   let contextMenu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   // The right-clicked commit, outlined while its menu or a modal opened from
@@ -68,7 +70,8 @@
 
   // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
   const cachedBranchSets = createBranchSetsCache();
-  const branchSets = $derived(cachedBranchSets(
+  // A file's commits have no way through to HEAD: the host tells which it has.
+  const branchSets = $derived(uiStore.fileHistory ? listedBranchSets(uiStore.fileHistory.onHead) : cachedBranchSets(
     commitStore.graphCommits, branchStore.currentBranch, commitStore.headHash, commitStore.hiddenHashes.size,
   ));
 
@@ -276,6 +279,7 @@
         fold: foldOf(commit.hash),
         mergeFoldState: mergeFoldState(displayDots),
         dropOutline: () => { contextMenuHash = null; },
+        showInFullGraph: onShowInFullGraph,
       });
     }
     contextMenu = { x: e.clientX, y: e.clientY, items };
@@ -316,7 +320,7 @@
   {:else if commitStore.notGitRepo}
     <div class="empty-state">{t('graph.notGitRepo')}</div>
   {:else if displayCommits.length === 0}
-    <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
+    <div class="empty-state">{isSearchActive || uiStore.fileHistory ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
     <!-- Column headers -->
     <div class="graph-header" bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>

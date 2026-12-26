@@ -126,6 +126,16 @@
     untrack(() => { if (selection.current === null) showDiffOf(changes.files[0].path); });
   });
 
+  /** The file whose history the graph lists, as the commit shown calls it. */
+  const historyFile = $derived(uiStore.fileHistory?.paths[changes.hash] ?? null);
+
+  // Stepping through a file's history shows what each commit did to it.
+  $effect(() => {
+    const file = historyFile;
+    if (file === null || !changes.files.some(f => f.path === file)) return;
+    untrack(() => showDiffOf(file));
+  });
+
   function showDiffOf(file: string) {
     activeTab = 'changes';
     selection.select(file);
@@ -159,9 +169,10 @@
 
   // Mirror the local file selection into the store so the global Esc handler can
   // tell whether a file is selected. Cleared on unmount so a closed panel never
-  // leaves the flag stuck on.
+  // leaves the flag stuck on. The file whose history is listed counts as none:
+  // the arrow keys are to step through the commits, not through this one's files.
   $effect(() => {
-    uiStore.commitFileSelected = selection.current !== null;
+    uiStore.commitFileSelected = selection.current !== null && selection.current !== historyFile;
     return () => { uiStore.commitFileSelected = false; };
   });
 

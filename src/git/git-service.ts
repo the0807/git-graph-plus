@@ -16,6 +16,8 @@ import { GitBranches } from './git-branches';
 import { GitRemotes } from './git-remotes';
 import { GitCommitGraph } from './git-commit-graph';
 import { GitLog, HISTORY_REFS } from './git-log';
+import { HistorySearch } from './history-search';
+import { FileHistory } from './file-history';
 import { GitFlow } from './git-flow';
 import { GitPush } from './git-push';
 import { GitInteractiveRebase } from './interactive-rebase';
@@ -64,6 +66,8 @@ export class GitService {
   private readonly remoteOps: GitRemotes;
   private readonly commitGraph: GitCommitGraph;
   private readonly history: GitLog;
+  private readonly historySearch: HistorySearch;
+  private readonly fileHistoryReader: FileHistory;
   private readonly reflog: GitReflog;
   private readonly signatures: GitSignatures;
   private readonly diffs: GitDiff;
@@ -130,6 +134,8 @@ export class GitService {
     this.remoteOps = new GitRemotes(this.host);
     this.commitGraph = new GitCommitGraph(this.host);
     this.history = new GitLog(this.host);
+    this.historySearch = new HistorySearch(this.host);
+    this.fileHistoryReader = new FileHistory(this.host);
   }
 
   /**
@@ -316,6 +322,11 @@ export class GitService {
   commitRange(...args: Parameters<GitLog['commitRange']>): ReturnType<GitLog['commitRange']> { return this.history.commitRange(...args); }
   getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
   searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }
+  listCommits(...args: Parameters<GitLog['listCommits']>): ReturnType<GitLog['listCommits']> { return this.history.listCommits(...args); }
+  /** Search the whole history (see HistorySearch). */
+  searchHistory(...args: Parameters<HistorySearch['search']>): ReturnType<HistorySearch['search']> { return this.historySearch.search(...args); }
+  /** The commits that changed a file (see FileHistory). */
+  fileHistory(...args: Parameters<FileHistory['read']>): ReturnType<FileHistory['read']> { return this.fileHistoryReader.read(...args); }
 
   // --- Commit-graph file (see GitCommitGraph) ---
   ensureCommitGraph(...args: Parameters<GitCommitGraph['ensureCommitGraph']>): ReturnType<GitCommitGraph['ensureCommitGraph']> { return this.commitGraph.ensureCommitGraph(...args); }

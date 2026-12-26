@@ -229,6 +229,23 @@ describe('CommitDetails — Esc-driven file deselection', () => {
   });
 });
 
+describe('CommitDetails - a file\'s history in the graph', () => {
+  it('shows what each commit did to the file, under its name there, and leaves the arrow keys to the commits', async () => {
+    uiStore.slice = { kind: 'file', path: 'new.ts', truncated: false, paths: { h1: 'new.ts', h2: 'old.ts' }, onHead: [] };
+    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    const selected = () => container.querySelector('.file-item.selected')?.getAttribute('data-file-key');
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }, { path: 'new.ts', status: 'M' }]);
+    await waitFor(() => expect(selected()).toBe('new.ts'));
+    expect(uiStore.commitFileSelected).toBe(false);
+    await fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(selected()).toBe('new.ts');
+
+    await rerender({ commit: commit({ hash: 'h2' }) });
+    deliverCommitDiff('h2', [{ path: 'a.ts', status: 'M' }, { path: 'old.ts', status: 'M' }]);
+    await waitFor(() => expect(selected()).toBe('old.ts'));
+  });
+});
+
 describe('CommitDetails — keyboard file navigation', () => {
   const tree = [
     { path: 'src/a.ts', status: 'M' },

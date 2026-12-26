@@ -31,10 +31,32 @@ const posted = () => globalThis.__postedMessages.map(m => m.data);
 describe('buildCommitFileMenu', () => {
   it('offers open, diff, patch and path items for a committed file', () => {
     expect(labels(buildCommitFileMenu('a.ts', ctx()))).toEqual([
-      'Open File', 'Open Changes', 'Open with External Diff Tool',
+      'Open File', 'Open Changes', 'Open with External Diff Tool', 'File History',
       'Create Patch',
       'Reveal in File Explorer', 'Copy Path', 'Copy Relative Path',
     ]);
+  });
+
+  it('lists the history of the file from the commit that has it under this name', () => {
+    uiStore.commitDetailFullscreen = true;
+    click(buildCommitFileMenu('a.ts', ctx()), 'File History');
+    // Over the graph, where the list is shown.
+    expect(uiStore.commitDetailFullscreen).toBe(false);
+    // A stash is no part of the history, and the branch has the old name.
+    click(buildCommitFileMenu('new.ts', ctx({ stashIndex: 0, oldPathOf: () => 'old.ts' })), 'File History');
+    uiStore.comparing = true;
+    uiStore.compareRef1 = 'main';
+    uiStore.compareRef2 = 'feat';
+    click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'File History');
+    uiStore.compareRef2 = 'working';
+    click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'File History');
+    expect(posted()).toEqual([
+      { type: 'getFileHistory', payload: { path: 'a.ts', from: 'c1' } },
+      { type: 'getFileHistory', payload: { path: 'old.ts', from: undefined } },
+      { type: 'getFileHistory', payload: { path: 'a.ts', from: 'feat' } },
+      { type: 'getFileHistory', payload: { path: 'a.ts', from: 'main' } },
+    ]);
+    uiStore.reset();
   });
 
   describe('Preview', () => {
