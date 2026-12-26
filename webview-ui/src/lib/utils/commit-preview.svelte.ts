@@ -9,22 +9,22 @@ const HOVER_DELAY_MS = 400;
 /** The card shown while the pointer rests on a parent's hash. */
 export class CommitPreview {
   /** The commit to show and where, once both are known. */
-  shown = $state.raw<{ commit: Commit; x: number; y: number } | null>(null);
+  shown = $state.raw<{ commit: Commit; at: DOMRect } | null>(null);
   // Bounded LRU so hover previews over many commits don't grow the cache without limit.
   private readonly cache = new LruCache<string, Commit>(100);
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** The commit asked for, whose card waits for its data. */
-  private waiting: { hash: string; x: number; y: number } | null = null;
+  private waiting: { hash: string; link: Element } | null = null;
 
   enter = (e: MouseEvent, hash: string): void => {
     this.stopWaiting();
-    const at = { x: e.clientX, y: e.clientY };
+    const link = e.currentTarget as Element;
     this.timer = setTimeout(() => {
       const commit = this.cache.get(hash) || commitStore.getCommit(hash);
       if (commit) {
-        this.show(commit, at);
+        this.show(commit, link);
       } else {
-        this.waiting = { hash, ...at };
+        this.waiting = { hash, link };
         getVsCodeApi().postMessage({ type: 'getCommitData', payload: { hash } });
       }
     }, HOVER_DELAY_MS);
@@ -40,13 +40,13 @@ export class CommitPreview {
     // Warm the cached avatar (resolved by the extension host).
     avatarStore.url(commit.author.email);
     // Only show if still hovering and this is the right hash
-    if (this.waiting?.hash === commit.hash) this.show(commit, this.waiting);
+    if (this.waiting?.hash === commit.hash) this.show(commit, this.waiting.link);
   }
 
-  private show(commit: Commit, { x, y }: { x: number; y: number }): void {
+  private show(commit: Commit, link: Element): void {
     avatarStore.url(commit.author.email);
     this.waiting = null;
-    this.shown = { commit, x, y };
+    this.shown = { commit, at: link.getBoundingClientRect() };
   }
 
   private stopWaiting(): void {

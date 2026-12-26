@@ -18,54 +18,54 @@ const commit: Commit = {
   parents: [],
   refs: [],
 };
+const at = new DOMRect(100, 100, 50, 16);
 
 describe('CommitHoverCard', () => {
   it('renders author name, email and short hash', () => {
-    const { container } = render(CommitHoverCard, { commit, x: 100, y: 100, onClose: vi.fn() });
+    const { container } = render(CommitHoverCard, { commit, at, onClose: vi.fn() });
     expect(container.querySelector('.author-name')?.textContent).toBe('Alice');
     expect(container.querySelector('.author-email')?.textContent).toContain('alice@example.com');
     expect(container.querySelector('.commit-hash')?.textContent).toBe('abcdef1');
   });
 
   it('renders the commit subject', () => {
-    const { container } = render(CommitHoverCard, { commit, x: 0, y: 0, onClose: vi.fn() });
+    const { container } = render(CommitHoverCard, { commit, at, onClose: vi.fn() });
     expect(container.querySelector('.commit-subject')?.textContent).toBe('fix: thing');
   });
 
-  it('comes up from the pointer where it has no room below', async () => {
-    const { container } = render(CommitHoverCard, { commit, x: 100, y: 100, onClose: vi.fn() });
-    const card = container.querySelector('.commit-hover-card')!;
-    expect(card.classList).not.toContain('motion-up');
-    const low = render(CommitHoverCard, { commit, x: 100, y: window.innerHeight, onClose: vi.fn() });
-    await tick();
-    expect(low.container.querySelector('.commit-hover-card')!.classList).toContain('motion-up');
-  });
-
-  it('uses inline style with the provided coordinates', () => {
-    const { container } = render(CommitHoverCard, { commit, x: 100, y: 100, onClose: vi.fn() });
-    const card = container.querySelector<HTMLDivElement>('.commit-hover-card')!;
-    expect(card.style.left).toMatch(/px$/);
-    expect(card.style.top).toMatch(/px$/);
+  it('sits under the hash, over it with no room below, and inside the window', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 200));
+    const place = async (left: number, top: number) => {
+      const { container } = render(CommitHoverCard, { commit, at: new DOMRect(left, top, 50, 16), onClose: vi.fn() });
+      await tick();
+      const card = container.querySelector<HTMLElement>('.commit-hover-card')!;
+      return [card.style.left, card.style.top, card.classList.contains('motion-up')];
+    };
+    const { innerWidth, innerHeight } = window;
+    expect(await place(100, 100)).toEqual(['100px', '122px', false]);
+    expect(await place(100, innerHeight - 50)).toEqual(['100px', `${innerHeight - 256}px`, true]);
+    expect(await place(innerWidth - 60, 100)).toEqual([`${innerWidth - 310}px`, '122px', false]);
+    vi.restoreAllMocks();
   });
 
   it('mouseleave fires onClose', async () => {
     const onClose = vi.fn();
-    const { container } = render(CommitHoverCard, { commit, x: 50, y: 50, onClose });
+    const { container } = render(CommitHoverCard, { commit, at, onClose });
     await fireEvent.mouseLeave(container.querySelector<HTMLDivElement>('.commit-hover-card')!);
     expect(onClose).toHaveBeenCalled();
   });
 
   it('shows the relative date next to the full date', () => {
-    const { container } = render(CommitHoverCard, { commit, x: 0, y: 0, onClose: vi.fn() });
+    const { container } = render(CommitHoverCard, { commit, at, onClose: vi.fn() });
     expect(container.querySelector('.commit-relative')?.textContent?.trim().length).toBeGreaterThan(0);
   });
 
   it('shows the message body below the subject, and nothing when it is empty', () => {
     const { container } = render(CommitHoverCard, {
-      commit: { ...commit, body: 'Explain why.\n\nSigned-off-by: Alice' }, x: 0, y: 0, onClose: vi.fn(),
+      commit: { ...commit, body: 'Explain why.\n\nSigned-off-by: Alice' }, at, onClose: vi.fn(),
     });
     expect(container.querySelector('.commit-body')?.textContent).toContain('Explain why.');
-    const empty = render(CommitHoverCard, { commit, x: 0, y: 0, onClose: vi.fn() });
+    const empty = render(CommitHoverCard, { commit, at, onClose: vi.fn() });
     expect(empty.container.querySelector('.commit-body')).toBeNull();
   });
 
@@ -79,7 +79,7 @@ describe('CommitHoverCard', () => {
       { type: 'branch', name: 'b1' },
       { type: 'branch', name: 'b2' },
     ] as Commit['refs'];
-    const { container } = render(CommitHoverCard, { commit: { ...commit, refs }, x: 0, y: 0, onClose: vi.fn() });
+    const { container } = render(CommitHoverCard, { commit: { ...commit, refs }, at, onClose: vi.fn() });
     const names = [...container.querySelectorAll('.ref-badge .ref-name')].map(e => e.textContent);
     expect(names).toEqual(['main', 'b1', 'b2', 'origin/main']);
     expect(container.querySelector('.ref-more')?.textContent).toBe('+1');
@@ -88,7 +88,7 @@ describe('CommitHoverCard', () => {
   it("colors branch badges in the commit's graph lane, and tags in their own color", () => {
     const refs: Commit['refs'] = [{ type: 'branch', name: 'main' }, { type: 'tag', name: 'v1.0' }];
     const badgeColors = (c: Commit) => {
-      const { container } = render(CommitHoverCard, { commit: c, x: 0, y: 0, onClose: vi.fn() });
+      const { container } = render(CommitHoverCard, { commit: c, at, onClose: vi.fn() });
       return [...container.querySelectorAll<HTMLElement>('.ref-badge')].map(e => e.style.getPropertyValue('--badge-color'));
     };
     graphColorsStore.set(['#e6194b', '#38a745']);

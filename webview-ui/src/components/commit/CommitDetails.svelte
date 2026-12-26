@@ -377,8 +377,7 @@
 {#if preview.shown}
   <CommitHoverCard
     commit={preview.shown.commit}
-    x={preview.shown.x}
-    y={preview.shown.y}
+    at={preview.shown.at}
     onClose={preview.leave}
   />
 {/if}

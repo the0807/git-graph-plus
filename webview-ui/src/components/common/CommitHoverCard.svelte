@@ -11,12 +11,12 @@
 
   interface Props {
     commit: Commit;
-    x: number;
-    y: number;
+    /** Where the hash it is about is. */
+    at: DOMRect;
     onClose: () => void;
   }
 
-  let { commit, x, y, onClose }: Props = $props();
+  let { commit, at, onClose }: Props = $props();
   let cardEl: HTMLDivElement | undefined = $state();
 
   const MAX_REFS = 4;
@@ -29,31 +29,19 @@
   // First lines of the message body (clamped to 3 lines in CSS).
   const bodyPreview = $derived((commit.body ?? '').trim());
 
-  // Keep within viewport
-  // svelte-ignore state_referenced_locally
-  let adjustedX = $state(x);
-  // svelte-ignore state_referenced_locally
-  let adjustedY = $state(y);
+  const GAP = 6;
+  const MARGIN = 10;
+  let left = $state(0);
+  let top = $state(0);
   let above = $state(false);
 
+  // Under the hash, or over it where there is no room, and inside the window.
   $effect(() => {
-    if (cardEl) {
-      const rect = cardEl.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const OFFSET_X = 10;
-      const OFFSET_Y = 15;
-
-      let nextX = x + OFFSET_X;
-      let nextY = y + OFFSET_Y;
-
-      if (nextX + rect.width > vw - 10) nextX = x - rect.width - OFFSET_X;
-      above = nextY + rect.height > vh - 10;
-      if (above) nextY = y - rect.height - OFFSET_Y;
-
-      adjustedX = Math.max(10, nextX);
-      adjustedY = Math.max(10, nextY);
-    }
+    if (!cardEl) return;
+    const { width, height } = cardEl.getBoundingClientRect();
+    above = at.bottom + GAP + height > window.innerHeight - MARGIN;
+    left = Math.max(MARGIN, Math.min(at.left, window.innerWidth - width - MARGIN));
+    top = Math.max(MARGIN, above ? at.top - GAP - height : at.bottom + GAP);
   });
 </script>
 
@@ -63,7 +51,7 @@
   class:motion-up={above}
   out:leaveCopy
   bind:this={cardEl}
-  style="left: {adjustedX}px; top: {adjustedY}px;"
+  style="left: {left}px; top: {top}px;"
   onmouseleave={onClose}
 >
   <div class="card-header">
