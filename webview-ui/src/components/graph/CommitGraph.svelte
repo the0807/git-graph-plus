@@ -15,7 +15,7 @@
   import { graphViewStore } from '../../lib/stores/graph-view';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
-  import { rowArrivalStore, rowFlashStore } from '../../lib/stores/row-effects.svelte';
+  import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import { isNearBottom, LOAD_MORE_COUNT } from '../../lib/utils/auto-load';
@@ -122,10 +122,10 @@
     void displayCommits;
     untrack(() => {
       scroll.notePlace();
+      // One that changes nothing leaves a move that is under way alone.
       morphing = graphViewStore.morph;
       graphViewStore.morph = false;
       if (morphing) morph.capture();
-      else morph.end();
     });
   });
   $effect(() => {
@@ -133,9 +133,10 @@
     if (rows === rowsBefore) return;
     const before = rowsBefore;
     untrack(() => scroll.keepPlace(before));
+    const place = scroll.container?.scrollTop ?? 0;
     rowsBefore = rows;
     // Once the rows of the new scroll position are drawn, still before a paint.
-    if (morphing) afterTick(() => morph.start(before.map(c => c.hash), rows.map(c => c.hash)));
+    if (morphing) afterTick(() => morph.start(before.map(c => c.hash), rows.map(c => c.hash), place));
   });
   // Before the jumps: one asked for while the graph was away starts from there.
   // Sized first, so that the size arriving later doesn't scroll it elsewhere.
@@ -298,7 +299,6 @@
     bisectStartGood: bisect.startGood,
     bisectCulpritHash,
     flashing: rowFlashStore.hashes,
-    arriving: rowArrivalStore.hashes,
   });
 
   function selectCommit(hash: string) {

@@ -23,7 +23,6 @@ function ctx(over: Partial<RowStateContext> = {}): RowStateContext {
     bisectStartGood: null,
     bisectCulpritHash: null,
     flashing: new Set(),
-    arriving: new Set(),
     ...over,
   };
 }
@@ -64,8 +63,8 @@ describe('rowStateClasses', () => {
   });
 
   it('flashes and fades in the rows asked for', () => {
-    const c = ctx({ flashing: new Set(['a']), arriving: new Set(['a']) });
-    expect(on(rowStateClasses({ hash: 'a' }, c))).toEqual(['row-arrival', 'row-flash']);
+    const c = ctx({ flashing: new Set(['a']) });
+    expect(on(rowStateClasses({ hash: 'a' }, c))).toEqual(['row-flash']);
     expect(rowStateClasses({ hash: 'b' }, c)['row-flash']).toBe(false);
   });
 

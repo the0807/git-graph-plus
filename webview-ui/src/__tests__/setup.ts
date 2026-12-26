@@ -73,7 +73,7 @@ import { commitLinkRulesStore } from '../lib/stores/commit-link-rules.svelte';
 import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
 import { syntaxStore } from '../lib/stores/syntax.svelte';
 import { graphViewStore } from '../lib/stores/graph-view';
-import { rowArrivalStore, rowFlashStore } from '../lib/stores/row-effects.svelte';
+import { rowFlashStore } from '../lib/stores/row-effects.svelte';
 import { statsStore } from '../lib/stores/stats.svelte';
 import { pipelineStore } from '../lib/stores/pipelines.svelte';
 import { i18n } from '../lib/i18n/index.svelte';
@@ -87,7 +87,6 @@ beforeEach(() => {
   commitStore.reset();
   graphViewStore.reset();
   rowFlashStore.reset();
-  rowArrivalStore.reset();
   modalStore.closeAll();
   fileHistoryStore.close();
   defaultsStore.set(undefined);

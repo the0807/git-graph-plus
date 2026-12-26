@@ -209,7 +209,18 @@ describe('CommitGraph while its rows change', () => {
     const h4 = container.querySelector('[data-hash="h4"]')!;
     const moves = animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === h4);
     expect(moves[0][0]).toEqual([{ translate: '0 30px' }, { translate: '0 0px' }]);
-    applyLog(rows(...old)); // a refresh
+    applyLog(rows(...old.filter(h => h !== 'h3'))); // changes nothing: the move goes on
+    await tick();
+    expect(container.querySelector('.graph-ghost')).toBe(ghost);
+  });
+
+  it('does not move from one repository to another', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    applyLog(rows('UNCOMMITTED', ...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    applyLog(rows('UNCOMMITTED', 'x1', 'x2'));
+    await tick();
     await tick();
     expect(container.querySelector('.graph-ghost')).toBeNull();
   });

@@ -1,8 +1,7 @@
-import { arrivedCommits } from './arrived-commits';
+import { sameGraph } from './same-graph';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
 import { graphViewStore } from './stores/graph-view';
-import { rowArrivalStore } from './stores/row-effects.svelte';
 import { signatureStore } from './stores/signatures.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { CommitGraphData } from './types';
@@ -48,31 +47,21 @@ export function revealHeadAfterOperation(selectionDropped: boolean, jumpToHead: 
   });
 }
 
-/** The commits `data` adds to the graph on screen. None when it shows something
- *  else than that graph did: another filter (which sets `loading`, as the first
- *  load does), a fold or Simplify (`viewOnly`), or one commit's history. */
-function newCommits(data: CommitGraphData): string[] {
-  if (commitStore.loading || data.viewOnly || data.slice || uiStore.slice) return [];
-  return arrivedCommits(hash => !!commitStore.getCommit(hash) || commitStore.hiddenHashes.has(hash), data.commits);
+/** Whether the graph is to move to `data` (lib/utils/graph-morph.ts): it changed,
+ *  by the user or in a terminal. Not for more history at its end, nor for one
+ *  commit's own history, which a jump brings. */
+function movesTo(data: CommitGraphData): boolean {
+  if (commitStore.commits.length === 0 || commitStore.loadingMore || data.slice) return false;
+  // `loading`: another filter, which can change the badges alone, not in the log.
+  return commitStore.loading || !sameGraph(commitStore, data);
 }
 
-/** Whether `data` is the graph on screen seen another way: a fold, Simplify, a
- *  pin, the reflog toggle or another filter, which alone sets `loading` over a
- *  graph that is there. */
-function changesView(data: CommitGraphData): boolean {
-  return commitStore.commits.length > 0
-    && (data.viewOnly === true || commitStore.loading || graphViewStore.reflogShown !== uiStore.showReflogCommits);
-}
-
-/** Show a new log: fade in the commits it adds, drop a selection it no longer holds, and let failed
+/** Show a new log: move the graph to it, drop a selection it no longer holds, and let failed
  *  signatures and pipelines be asked for again for rows still on screen. True when the selection
  *  was dropped. */
 export function applyLog(data: CommitGraphData): boolean {
-  graphViewStore.morph = changesView(data);
-  graphViewStore.reflogShown = uiStore.showReflogCommits;
-  const arrived = graphViewStore.morph ? [] : newCommits(data);
+  graphViewStore.morph = movesTo(data);
   commitStore.setData(data);
-  rowArrivalStore.show(arrived);
   const selectionDropped = pruneInvalidSelection();
   signatureStore.retryFailed();
   pipelineStore.commits.retry();

@@ -1,3 +1,4 @@
+import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { ROW_HEIGHT } from '../graph-viewport';
 import { motionOff } from '../motion.svelte';
 import { clipPath, pathWith, rowMorph } from '../row-morph';
@@ -33,9 +34,8 @@ function messageParts(row: Element, copy: Element = row): Map<string, MessagePar
 }
 
 /**
- * Moves the graph from one view of it to the next (a fold, Simplify, a pin, the
- * reflog toggle, a filter): rows and lines close up or make room together. The new graph
- * is there at once, and its parts start from their old places. A copy of the old
+ * Moves the graph from what it was to what it is now (a commit, a rebase, a
+ * fold, a filter): rows and lines close up or make room together. The new graph is there at once, and its parts start from their old places. A copy of the old
  * one on top shows the rows and lines that are going. Only what is rendered moves.
  */
 export class GraphMorph {
@@ -61,13 +61,18 @@ export class GraphMorph {
     this.old = { content: copy, parts, top: container.scrollTop, left: container.scrollLeft, opacity: getComputedStyle(content).opacity };
   }
 
-  /** Start moving; call once the new graph is on the page and scrolled. */
-  start(before: readonly string[], after: readonly string[]): void {
+  /** Start moving; call once the new graph is on the page and scrolled. `place`
+   *  is where it was scrolled to before any jump that came with it. */
+  start(before: readonly string[], after: readonly string[], place: number): void {
     const { old, content } = this;
     const { container, header } = this.scroll;
     this.old = null;
     if (!old || !container || !content) return;
+    // A jump went on to other rows, which were not on screen.
+    if (Math.abs(container.scrollTop - place) > container.clientHeight) return;
     const morph = rowMorph(before, after);
+    // Another repository: nothing moves from the one to the other.
+    if (![...morph.kept].some(hash => hash !== UNCOMMITTED_HASH)) return;
 
     // The old graph as it was on screen, in the new one's coordinates.
     const shift = container.scrollTop - old.top;
@@ -94,7 +99,10 @@ export class GraphMorph {
     });
     const span = [first * ROW_HEIGHT, (first + newRows.length) * ROW_HEIGHT] as const;
     const lines = linesOf(content);
-    if (lines) {
+    const oldLines = linesOf(old.content);
+    // As when only a badge changed.
+    const sameLines = shift === 0 && lines?.innerHTML === oldLines?.innerHTML;
+    if (lines && !sameLines) {
       this.moveLines(lines, span, startOf, y => y);
       this.animate(lines, [{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
     }
@@ -116,11 +124,14 @@ export class GraphMorph {
     });
     // Dimmed while a slow filter loaded: it comes back together with the new one.
     if (Number(old.opacity) < 1) this.animate(old.content, [{ opacity: old.opacity }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
-    const oldLines = linesOf(old.content);
-    if (oldLines) {
+    if (oldLines && sameLines) oldLines.style.visibility = 'hidden';
+    else if (oldLines) {
       this.moveLines(oldLines, [firstOld * ROW_HEIGHT, (firstOld + oldRows.size) * ROW_HEIGHT], y => y + shift, morph.toNew);
-      this.animate(oldLines, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }]).onfinish = () => this.end();
+      this.animate(oldLines, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }]);
     }
+    // They all take the same time.
+    if (this.animations.length > 0) this.animations[0].onfinish = () => this.end();
+    else this.end();
     // Rows on their way up from below the end must not make the graph longer.
     content.style.overflow = 'clip';
   }

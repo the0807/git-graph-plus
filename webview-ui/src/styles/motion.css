@@ -7,9 +7,8 @@
   --motion-popup: 150ms;
   --motion-panel: 250ms;
   --motion-dialog: 250ms;
-  /* The times in lib/stores/row-effects.svelte.ts outlast these two. */
+  /* The time in lib/stores/row-effects.svelte.ts outlasts this. */
   --motion-row-flash: 1600ms;
-  --motion-row-arrival: 600ms;
 }
 
 @keyframes fade-in {
@@ -55,9 +54,6 @@
 .motion-overlay { animation: fade-in var(--motion-dialog) ease-out; }
 .motion-dialog { animation: dialog-in var(--motion-dialog) cubic-bezier(0.33, 1, 0.68, 1); }
 
-/* A new commit in the graph fades in: quiet, as a fetch can bring many. */
-.row-arrival { animation: fade-in var(--motion-row-arrival) ease-out; }
-
 /* HEAD's row after a jump to it, which leaves the selection where it is. The
    tint lies over the row, so it shows on a selected or marked one too, and is
    faint enough not to be taken for a selection. */
@@ -73,7 +69,7 @@
 
 /* With gitGraphPlus.animations off, or the OS "reduce motion" setting on
    (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
-.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .row-arrival) { animation: none; }
+.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog) { animation: none; }
 
 /* With the OS setting the tint is steady until its class goes. */
 @media (prefers-reduced-motion: reduce) {

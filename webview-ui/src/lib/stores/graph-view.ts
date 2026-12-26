@@ -19,10 +19,8 @@ class GraphViewStore {
   revealNonce = 0;
   headJumpNonce = 0;
 
-  /** The next log is the same graph seen another way, to be moved to. */
+  /** The next log changes the graph, which is to move to it. */
   morph = false;
-  /** Whether the log shown was asked for with the reflog's commits. */
-  reflogShown = false;
 
   /** Back to a new store's state, for test isolation only. */
   reset(): void {

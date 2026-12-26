@@ -23,9 +23,8 @@ export interface RowStateContext {
   bisectStartBad: string | null;
   bisectStartGood: string | null;
   bisectCulpritHash: string | null;
-  /** The rows tinted for a moment, and those fading in (row-effects.svelte.ts). */
+  /** The rows tinted for a moment (row-effects.svelte.ts). */
   flashing: ReadonlySet<string>;
-  arriving: ReadonlySet<string>;
 }
 
 /**
@@ -58,6 +57,5 @@ export function rowStateClasses(commit: { hash: string; unreachable?: boolean },
     'bisect-culprit': ctx.bisectCulpritHash !== null && hash.startsWith(ctx.bisectCulpritHash),
     'focus-ring': ctx.focusRingHash === hash,
     'row-flash': ctx.flashing.has(hash),
-    'row-arrival': ctx.arriving.has(hash),
   };
 }
