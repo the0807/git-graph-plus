@@ -53,7 +53,9 @@ describe('GitService.ensureCommitGraph', () => {
       const exec = target.exec.bind(s);
       target.exec = (args, ...rest) => { if (args[0] === 'commit-graph') writes.push(s); return exec(args, ...rest); };
     }
-    await Promise.all([svc.ensureCommitGraph(), other.ensureCommitGraph()]);
+    // Both share one folder here, so a file the first has just written must not
+    // look up to date to the second.
+    await Promise.all([svc.ensureCommitGraph(-Infinity), other.ensureCommitGraph(-Infinity)]);
     expect(new Set(writes).size).toBe(2);
   });
 
