@@ -212,4 +212,10 @@
   :global(.modal-body--fill > *) {
     flex-shrink: 0;
   }
+
+  /* A flex column doesn't collapse margins: the gap above the buttons is inside
+     the footer, whose shadow would cover the end of what is above it. */
+  :global(.modal-body--fill > .modal-footer) {
+    box-shadow: none;
+  }
 </style>
