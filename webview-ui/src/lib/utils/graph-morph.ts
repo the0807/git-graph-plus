@@ -1,5 +1,5 @@
-import { prefersReducedMotion } from 'svelte/motion';
 import { ROW_HEIGHT } from '../graph-viewport';
+import { motionOff } from '../motion.svelte';
 import { clipPath, pathWith, rowMorph } from '../row-morph';
 import type { GraphScroll } from './graph-scroll.svelte';
 
@@ -32,7 +32,7 @@ export class GraphMorph {
     this.end();
     const { container } = this.scroll;
     const { content } = this;
-    if (!container || !content || container.clientHeight === 0 || prefersReducedMotion.current) return;
+    if (!container || !content || container.clientHeight === 0 || motionOff()) return;
     this.old = { content: content.cloneNode(true) as HTMLElement, top: container.scrollTop, left: container.scrollLeft };
   }
 

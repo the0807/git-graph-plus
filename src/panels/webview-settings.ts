@@ -1,5 +1,5 @@
 import {
-  readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readCommitDetailsLayout,
+  readAnimations, readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readCommitDetailsLayout,
   readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode,
   readModalDefaults, readRenderMarkdownInGraph, readShowPipelineStatus, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
@@ -41,6 +41,7 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.showSignatureStatus'], message: () => ({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } }) },
   { keys: ['gitGraphPlus.showPipelineStatus'], message: () => ({ type: 'setShowPipelineStatus', payload: { enabled: readShowPipelineStatus() } }) },
   { keys: ['gitGraphPlus.renderMarkdownInGraph'], message: () => ({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } }) },
+  { keys: ['gitGraphPlus.animations'], message: () => ({ type: 'setAnimations', payload: { enabled: readAnimations() } }) },
   { keys: ['gitGraphPlus.doubleClickCheckout'], message: () => ({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() }) },
   { keys: ['gitGraphPlus.avatars'], message: () => ({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } }) },
   {

@@ -100,6 +100,8 @@ class UiStore {
   showSignatureStatus = $state(true);
   /** Mirrors gitGraphPlus.showPipelineStatus: the CI status icons in the graph. */
   showPipelineStatus = $state(true);
+  /** Mirrors gitGraphPlus.animations; read it through motionOff() (lib/motion.svelte.ts). */
+  animations = $state(true);
   // Issue #133: mirrors gitGraphPlus.renderMarkdownInGraph (default on).
   renderMarkdownInGraph = $state(true);
   // Issue #134: mirror gitGraphPlus.doubleClickCheckout.{commitRow,refBadge} (default on).

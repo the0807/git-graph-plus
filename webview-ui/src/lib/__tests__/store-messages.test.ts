@@ -19,6 +19,7 @@ describe('applyStoreMessage', () => {
       [{ type: 'setCommitDetailsLayout', payload: { layout: 'combined' } }, () => uiStore.commitDetailsLayout, 'combined'],
       [{ type: 'setShowReflogCommits', payload: { enabled: true } }, () => uiStore.showReflogCommits, true],
       [{ type: 'setRenderMarkdownInGraph', payload: { enabled: false } }, () => uiStore.renderMarkdownInGraph, false],
+      [{ type: 'setAnimations', payload: { enabled: false } }, () => uiStore.animations, false],
       [{ type: 'setShowSignatureStatus', payload: { enabled: false } }, () => uiStore.showSignatureStatus, false],
       [{ type: 'setInteractiveRebaseMode', payload: { mode: 'classic' } }, () => uiStore.interactiveRebaseMode, 'classic'],
       [{ type: 'setTabSize', payload: { size: 2 } }, () => uiStore.tabSize, 2],

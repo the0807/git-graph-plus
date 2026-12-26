@@ -1,3 +1,4 @@
+import { uiStore } from '../../webview-ui/src/lib/stores/ui.svelte';
 import { SIDEBAR_VIEWS, type ServerState, type SidebarMessage, type SidebarRow, type SidebarView } from '../worker/protocol';
 
 /** One line of the panel: a section's name, or a row in an open section. */
@@ -74,6 +75,7 @@ export class SidebarModel {
     this.problem = message.message ?? null;
     this.server = message.server ?? null;
     this.hasUpstream = message.hasUpstream;
+    uiStore.animations = message.animations;
     this.collapsed = new Set(message.collapsed);
   }
 

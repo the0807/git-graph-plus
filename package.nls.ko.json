@@ -81,6 +81,7 @@
   "config.branchBadgeBarThickness.enum.thin": "얇은 색 막대 (4px)",
   "config.branchBadgeBarThickness.enum.medium": "중간 색 막대 (6px)",
   "config.branchBadgeBarThickness.enum.thick": "두꺼운 색 막대 (8px) - 브랜치를 구분하기 쉬워 색각 이상이 있을 때 도움이 됩니다",
+  "config.animations": "그래프, 메뉴, 대화상자, 패널이 열리거나 바뀔 때 애니메이션을 사용합니다. 끄면 바로 나타나며, 로딩 표시와 HEAD로 이동한 뒤의 강조는 그대로 나옵니다. 시스템의 동작 줄이기 설정을 켜도 애니메이션이 꺼집니다.",
   "config.avatars": "그래프, 호버 카드, commit 상세, 통계 화면에 표시하는 작성자/커미터 아바타.",
   "config.avatars.enum.online": "작성자마다 Gravatar(GitHub noreply 이메일은 GitHub 아바타)를 가져와 로컬에 캐시합니다. 아바타가 없는 작성자는 생성된 아바타를 씁니다",
   "config.avatars.enum.local": "각 이메일로 로컬에서 픽셀 아바타를 생성합니다. 네트워크로 아무것도 보내지 않습니다",

@@ -53,6 +53,9 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setRenderMarkdownInGraph':
       uiStore.renderMarkdownInGraph = msg.payload.enabled;
       return true;
+    case 'setAnimations':
+      uiStore.animations = msg.payload.enabled;
+      return true;
     case 'setDoubleClickCheckout':
       uiStore.dblClickCheckoutCommitRow = msg.payload.commitRow;
       uiStore.dblClickCheckoutRefBadge = msg.payload.refBadge;

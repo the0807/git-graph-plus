@@ -1,7 +1,7 @@
-import { prefersReducedMotion } from 'svelte/motion';
 import { slide } from 'svelte/transition';
+import { motionOff } from './motion.svelte';
 
-/** Banners slide in and out, unless the OS asks for reduced motion. */
+/** Banners slide in and out, unless motion is off. */
 export function bannerSlide(node: Element) {
-  return slide(node, { duration: prefersReducedMotion.current ? 0 : 150 });
+  return slide(node, { duration: motionOff() ? 0 : 150 });
 }

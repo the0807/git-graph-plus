@@ -270,6 +270,7 @@ export type ExtensionMessage =
   | { type: 'setCommitDetailsLayout'; payload: { layout: CommitDetailsLayout } }
   | { type: 'setShowReflogCommits'; payload: { enabled: boolean } }
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
+  | { type: 'setAnimations'; payload: { enabled: boolean } }
   | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }
   | { type: 'setDoubleClickCheckout'; payload: { commitRow: boolean; refBadge: boolean } }
   | { type: 'setAvatarMode'; payload: { mode: AvatarMode } }

@@ -98,6 +98,14 @@ describe('the sidebar panel', () => {
     await waitFor(() => expect(orca.stateOf()).toMatchObject({ hasUpstream: false }));
   });
 
+  it('tells the animations setting, also when it changes', async () => {
+    const orca = await start();
+    await orca.openSidebar();
+    await waitFor(() => expect(orca.stateOf()).toMatchObject({ animations: true }));
+    await orca.changeSetting('animations', false);
+    await waitFor(() => expect(orca.stateOf()).toMatchObject({ animations: false }));
+  });
+
   it('refreshes when a ref changes on disk, with automatic refresh on', async () => {
     const orca = await start();
     await orca.openSidebar();

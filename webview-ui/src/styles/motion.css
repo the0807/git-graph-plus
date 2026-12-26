@@ -71,9 +71,11 @@
   animation: row-flash var(--motion-row-flash) ease-out;
 }
 
-/* Nothing moves or fades with the OS "reduce motion" setting. A flashed row
-   keeps a steady tint until its class goes. */
+/* With gitGraphPlus.animations off, or the OS "reduce motion" setting on
+   (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
+.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .row-arrival) { animation: none; }
+
+/* With the OS setting the tint is steady until its class goes. */
 @media (prefers-reduced-motion: reduce) {
-  .motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .row-arrival { animation: none; }
   .row-flash::after { animation: none; opacity: 1; }
 }

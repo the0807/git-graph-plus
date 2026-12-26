@@ -100,6 +100,11 @@ export function readShowPipelineStatus(): boolean {
   return cfg().get<boolean>('showPipelineStatus', true) !== false;
 }
 
+/** gitGraphPlus.animations: let the graph, menus and dialogs move as they change (default on). */
+export function readAnimations(): boolean {
+  return cfg().get<boolean>('animations', true) !== false;
+}
+
 /**
  * Reads `gitGraphPlus.showReflogCommits` - whether the graph also shows
  * commits only the HEAD/local-branch reflogs remember (issue #64). Off by

@@ -1,4 +1,5 @@
 import { runInBackground } from '../../src/utils/background';
+import { readAnimations } from '../../src/utils/config';
 import { errorMessageOf } from '../../src/utils/error-message';
 import type { BranchData } from '../../src/git/types';
 import type { RepoHost } from '../../src/git/repo-host';
@@ -67,7 +68,7 @@ export class SidebarSession implements TabSession {
   }
 
   showNoRepo(why: { message: string } | { server: ServerState }): void {
-    this.channel.send({ type: 'sidebar.state', repo: null, ...why, hasUpstream: true, collapsed: [] });
+    this.channel.send({ type: 'sidebar.state', repo: null, ...why, hasUpstream: true, collapsed: [], animations: readAnimations() });
   }
 
   /** What a graph tab of the same repository has just read. */

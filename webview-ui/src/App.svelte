@@ -32,6 +32,7 @@
   import { onHostMessage } from './lib/utils/host-request';
   import { OperationStatus } from './lib/utils/operation-status.svelte';
   import { getVsCodeApi } from './lib/vscode-api';
+  import { followMotionSetting } from './lib/motion.svelte';
 
   const vscode = getVsCodeApi();
 
@@ -70,6 +71,8 @@
   function handleKeydown(e: KeyboardEvent) {
     handleAppShortcut(e, filters.refreshAll);
   }
+
+  followMotionSetting();
 
   onMount(() => {
     const stopListening = onHostMessage(msg => messages.receive(msg));

@@ -24,7 +24,7 @@ afterEach(async () => {
 
 const receive = (message: SidebarMessage) => { model.receive(message); flushSync(); };
 const state = (more: Partial<Extract<SidebarMessage, { type: 'sidebar.state' }>> = {}) =>
-  receive({ type: 'sidebar.state', repo: REPO, hasUpstream: true, collapsed: ['remotes', 'tags', 'stashes', 'worktrees'], ...more });
+  receive({ type: 'sidebar.state', repo: REPO, hasUpstream: true, collapsed: ['remotes', 'tags', 'stashes', 'worktrees'], animations: true, ...more });
 const rows = (view: SidebarView, list: SidebarRow[], reveal?: string) => receive({ type: 'sidebar.rows', view, rows: list, reveal });
 const BRANCHES = [
   row('branch:main', { context: 'branch-current', icon: 'check', description: 'current ↑2' }),
@@ -60,6 +60,13 @@ describe('the sidebar', () => {
     expect(item('main')).toBeDefined();
     state({ host: 'ssh:2' });
     expect(item('main')).toBeUndefined();
+  });
+
+  it('takes the animations setting for its menus', () => {
+    state({ animations: false });
+    expect(document.documentElement.classList.contains('no-motion')).toBe(true);
+    state();
+    expect(document.documentElement.classList.contains('no-motion')).toBe(false);
   });
 
   it('shows the sections and rows as a tree', () => {

@@ -1,9 +1,9 @@
-import { prefersReducedMotion } from 'svelte/motion';
 import { computeScrollTop, isRowOffscreen, type ScrollAlign } from '../graph-navigation';
 import { ROW_HEIGHT, visibleRowRange, X_SCALE, type GraphColumns } from '../graph-viewport';
 import { rowShift } from '../row-shift';
 import { graphViewStore } from '../stores/graph-view';
 import { uiStore } from '../stores/ui.svelte';
+import { motionOff } from '../motion.svelte';
 
 // Rows of breathing room kept between the selection and the viewport edge when
 // stepping with the arrow keys, so context above/below the selection stays visible.
@@ -79,7 +79,7 @@ export class GraphScroll {
     container.scrollTop = target;
     // Read back: the browser keeps it within the scrollable range.
     const end = container.scrollTop;
-    if (prefersReducedMotion.current || end === from) return;
+    if (motionOff() || end === from) return;
     const distance = Math.max(-GLIDE_DISTANCE, Math.min(GLIDE_DISTANCE, end - from));
     container.scrollTop = end - distance;
     this.glide = { end, last: container.scrollTop };

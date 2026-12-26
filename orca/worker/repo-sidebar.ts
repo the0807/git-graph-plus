@@ -3,7 +3,7 @@ import type { GitService } from '../../src/git/git-service';
 import { createGitService } from '../../src/services/git-service-factory';
 import { createRepoWatcher, type Visibility } from '../../src/services/repo-watcher';
 import { runInBackground } from '../../src/utils/background';
-import { readAutoRefresh, readTimeoutMs } from '../../src/utils/config';
+import { readAnimations, readAutoRefresh, readTimeoutMs } from '../../src/utils/config';
 import type { BranchData } from '../../src/git/types';
 import { CachedTreeProvider } from '../../src/views/cached-tree-provider';
 import { Sidebar } from '../../src/views/sidebar';
@@ -67,6 +67,7 @@ export class RepoSidebar implements TreeHost {
       workspace.onDidChangeConfiguration(e => {
         if (e.affectsConfiguration('gitGraphPlus.timeout')) git.setDefaultTimeout(readTimeoutMs());
         if (e.affectsConfiguration('gitGraphPlus.autoRefresh')) watcher.enabled = readAutoRefresh();
+        if (e.affectsConfiguration('gitGraphPlus.animations')) this.sendState();
       }),
       ...registerSidebarCommands({
         extensionUri: Uri.file(root), gitService: () => git, repoPath: () => repo, refreshSidebar: sidebar.scheduleRefresh,
@@ -124,6 +125,6 @@ export class RepoSidebar implements TreeHost {
   }
 
   private sendState(): void {
-    this.options.send({ type: 'sidebar.state', repo: this.repo, host: currentRepoHost().id, server: this.options.server, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed] });
+    this.options.send({ type: 'sidebar.state', repo: this.repo, host: currentRepoHost().id, server: this.options.server, hasUpstream: this.hasUpstream, collapsed: [...this.collapsed], animations: readAnimations() });
   }
 }

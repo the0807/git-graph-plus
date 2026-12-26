@@ -3,6 +3,7 @@
   import ContextMenu, { type MenuItem } from '../../webview-ui/src/components/common/ContextMenu.svelte';
   import { tooltip } from '../../webview-ui/src/lib/actions/tooltip';
   import { visibleRowRange } from '../../webview-ui/src/lib/graph-viewport';
+  import { followMotionSetting } from '../../webview-ui/src/lib/motion.svelte';
   import { surfaceFailure } from '../../webview-ui/src/lib/utils/surface';
   import type { SidebarMenus } from '../menus.mjs';
   import type { ServerProblem, SidebarView } from '../worker/protocol';
@@ -29,6 +30,8 @@
   }
 
   let { model, menus, language, actions }: Props = $props();
+
+  followMotionSetting();
 
   let treeEl: HTMLDivElement | undefined = $state();
   let scrollTop = $state(0);

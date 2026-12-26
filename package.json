@@ -978,6 +978,12 @@
             "default": true,
             "markdownDescription": "%config.showPipelineStatus%",
             "order": 8
+          },
+          "gitGraphPlus.animations": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.animations%",
+            "order": 9
           }
         }
       },
