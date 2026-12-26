@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { STATS_PERIODS, type StatsPeriod } from '../../../../src/git/git-stats';
+  import { slideMark } from '../../lib/actions/slide-mark';
   import { t } from '../../lib/i18n/index.svelte';
   import { statsStore } from '../../lib/stores/stats.svelte';
   import { StatsLoader } from '../../lib/utils/stats-loader.svelte';
@@ -29,7 +30,7 @@
 </script>
 
 <div class="stats-view">
-  <div class="segmented stats-period" role="group" aria-label={t('stats.period')}>
+  <div class="segmented pick-one stats-period" use:slideMark={statsStore.period} role="group" aria-label={t('stats.period')}>
     {#each STATS_PERIODS as period (period)}
       <button class:active={statsStore.period === period} aria-pressed={statsStore.period === period} onclick={() => pickPeriod(period)}>
         {t(PERIOD_LABELS[period])}

@@ -10,6 +10,8 @@ import type { RepoStats, StatsPeriod } from '../../../../src/git/git-stats';
  */
 class StatsStore {
   period = $state<StatsPeriod>('all');
+  /** The bars grow the first time only, not on every visit of the tab. */
+  barsShown = false;
   private byPeriod = new SvelteMap<StatsPeriod, RepoStats>();
 
   /** The numbers of the picked period, or null when none were read yet. */

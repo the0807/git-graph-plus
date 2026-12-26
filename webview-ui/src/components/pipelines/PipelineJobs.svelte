@@ -2,6 +2,7 @@
   import type { JobAction, PipelineJob, PipelineStep } from '../../../../src/pipelines/types';
   import { SvelteMap } from 'svelte/reactivity';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { foldSlide } from '../../lib/fold-slide';
   import { t } from '../../lib/i18n/index.svelte';
   import { hasOutput } from '../../lib/log-steps';
   import { elapsed, waited } from '../../lib/pipeline-format';
@@ -57,14 +58,14 @@
   {#if step.state !== 'pending'}<span class="time">{elapsed(step, now)}</span>{/if}
 {/snippet}
 
-<div class="jobs" class:has-actions={hasActions} role="group" aria-label={t('pipelines.jobs')}>
+<div class="jobs motion-content" class:has-actions={hasActions} role="group" aria-label={t('pipelines.jobs')}>
   {#each jobs as job, i (job.id)}
     {@const action = actionOf(job)}
     {#if job.stage && job.stage !== jobs[i - 1]?.stage}<div class="stage truncate">{job.stage}</div>{/if}
     <div class="job-row" class:no-action={!action} class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job.id))}>
       {#if job.steps.length > 0}
         <button class="fold" aria-label={t('pipelines.stepsOf', { name: job.name })} aria-expanded={isOpen(job.id)} onclick={() => chosen.set(job.id, !isOpen(job.id))}>
-          <i class="codicon codicon-chevron-{isOpen(job.id) ? 'down' : 'right'}"></i>
+          <i class="codicon codicon-chevron-right motion-chevron" class:open={isOpen(job.id)}></i>
         </button>
       {:else if canFold}
         <span class="no-fold"></span>
@@ -90,14 +91,16 @@
       {/if}
     </div>
     {#if isOpen(job.id)}
-      {#each job.steps as step, n (n)}
-        {#if canGoTo(job, n)}
-          {@const picked = job.id === shown && n === pickedStep}
-          <button class="step" class:selected={picked} aria-pressed={picked} onclick={() => onPickStep(job.id, n)}>{@render stepRow(step)}</button>
-        {:else}
-          <div class="step">{@render stepRow(step)}</div>
-        {/if}
-      {/each}
+      <div transition:foldSlide>
+        {#each job.steps as step, n (n)}
+          {#if canGoTo(job, n)}
+            {@const picked = job.id === shown && n === pickedStep}
+            <button class="step" class:selected={picked} aria-pressed={picked} onclick={() => onPickStep(job.id, n)}>{@render stepRow(step)}</button>
+          {:else}
+            <div class="step">{@render stepRow(step)}</div>
+          {/if}
+        {/each}
+      </div>
     {/if}
   {/each}
 </div>

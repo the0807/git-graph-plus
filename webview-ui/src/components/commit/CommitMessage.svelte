@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { slideMark } from '../../lib/actions/slide-mark';
   import { fullMessage } from '../../../../src/git/commit-message';
   import { t } from '../../lib/i18n/index.svelte';
   import { hasMarkdown } from '../../lib/markdown-detect';
@@ -32,7 +33,7 @@
 
 <div class="message-section">
   {#if messageHasMarkdown}
-    <div class="message-view-toggle">
+    <div class="message-view-toggle pick-one" use:slideMark={messageMode}>
       <button
         class:active={messageMode === 'markdown'}
         aria-pressed={messageMode === 'markdown'}
@@ -87,6 +88,8 @@
   }
 
   .message-view-toggle {
+    --mark-bg: var(--vscode-button-secondaryBackground, var(--vscode-toolbar-activeBackground));
+    --mark-fg: var(--vscode-foreground);
     display: flex;
     gap: 2px;
     margin-bottom: 8px;
@@ -100,11 +103,6 @@
     color: var(--vscode-descriptionForeground);
     cursor: pointer;
     border-radius: 3px;
-  }
-
-  .message-view-toggle button.active {
-    background: var(--vscode-button-secondaryBackground, var(--vscode-toolbar-activeBackground));
-    color: var(--vscode-foreground);
   }
 
   .message-markdown {

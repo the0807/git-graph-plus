@@ -11,6 +11,8 @@ import { waitUntil } from '../../../__tests__/wait-until';
 import { settle } from '../../../__tests__/host-reply';
 import { commit, deliverCommitDiff, deliverLfs, openChangesTab } from './CommitDetails.helpers';
 
+afterEach(() => { uiStore.animations = true; });
+
 describe('CommitDetails — files list', () => {
   it('renders file count and list when commitDiffData arrives', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
@@ -56,6 +58,9 @@ describe('CommitDetails — LFS badges', () => {
 });
 
 describe('CommitDetails — directory toggle', () => {
+  // A folder's rows go once they have closed.
+  beforeEach(() => { uiStore.animations = false; });
+
   it('compacts a chain of single-child folders into one visible row', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('h1', [{ path: 'src/main/java/App.java', status: 'M' }]);
@@ -287,6 +292,7 @@ describe('CommitDetails — keyboard file navigation', () => {
   });
 
   it('← collapses the selected file\'s folder, → expands it again', async () => {
+    uiStore.animations = false;
     const c = await setup();
     await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/b.ts"]')!);
     await key('ArrowLeft');
@@ -296,6 +302,7 @@ describe('CommitDetails — keyboard file navigation', () => {
   });
 
   it('↓ from a file hidden in a collapsed folder steps past that folder', async () => {
+    uiStore.animations = false;
     const c = await setup();
     await fireEvent.click(c.querySelector<HTMLElement>('[data-file-key="src/a.ts"]')!);
     await key('ArrowLeft');

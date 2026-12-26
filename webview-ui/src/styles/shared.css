@@ -247,9 +247,29 @@ body.vscode-high-contrast .ref-badge {
   color: var(--text-secondary);
 }
 
-.segmented button.active {
-  background: var(--button-bg);
-  color: var(--button-fg);
+/* Buttons of which one is picked. Its mark is a layer of its own, which slides
+   over from the one before (slideMark), under their texts. */
+.pick-one > button {
+  position: relative;
+  z-index: 1;
+}
+
+.pick-one > button.active:not(:disabled) {
+  color: var(--mark-fg, var(--button-fg));
+  background: transparent;
+  z-index: 0;
+}
+
+.pick-one > button.active::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mark-bg, var(--button-bg));
 }
 
 /* A 30px outlined icon button beside a search field (graph search, reflog). */

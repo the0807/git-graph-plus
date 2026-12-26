@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { slideMark } from '../../lib/actions/slide-mark';
   import { tooltip } from '../../lib/actions/tooltip';
   import { openFetchFlow } from '../../lib/fetch-flow';
   import { t } from '../../lib/i18n/index.svelte';
@@ -56,7 +57,7 @@
     {/if}
   </div>
 
-  <div class="toolbar-center">
+  <div class="toolbar-center pick-one" use:slideMark={uiStore.viewMode}>
     <button
       class="view-tab"
       class:active={uiStore.viewMode === 'graph'}
@@ -183,11 +184,6 @@
     color: var(--text-secondary);
     font-weight: normal;
     white-space: nowrap;
-  }
-
-  .view-tab.active {
-    background: var(--button-bg);
-    color: var(--button-fg);
   }
 
   .view-tab:hover:not(.active) {

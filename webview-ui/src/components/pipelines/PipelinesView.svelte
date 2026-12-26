@@ -11,6 +11,7 @@
   import { isNearBottom } from '../../lib/utils/auto-load';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { PipelineFilter } from '../../lib/utils/pipeline-filter.svelte';
+  import { slideWidth } from '../../lib/utils/panel-resize-motion.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
@@ -107,10 +108,15 @@
       runOpen = false;
       return;
     }
+    const column = () => view?.querySelector<HTMLElement>(listShown ? '.list-side' : '.list-rail');
+    const width = column()?.offsetWidth ?? 0;
     uiPrefs.setPipelineListFolded(listShown);
     // The button pressed is gone; the other one is in its place.
     await tick();
-    view?.querySelector<HTMLElement>(listShown ? '.list-side .list-btn' : '.list-rail .list-btn')?.focus();
+    const shown = column();
+    if (!shown) return;
+    slideWidth(shown, width);
+    shown.querySelector<HTMLElement>('.list-btn')?.focus();
   }
 
   function pickRemote(remote: string) {

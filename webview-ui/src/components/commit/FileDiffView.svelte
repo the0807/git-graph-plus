@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { slideMark } from '../../lib/actions/slide-mark';
   import type { ReverseTarget } from '../../lib/diff-line-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { imageDiffSides } from '../../lib/image-diff-sides';
@@ -114,7 +115,7 @@
         {/if}
         <span class="diff-base">{diff.file.split('/').pop()}</span>
       </span>
-      <div class="segmented diff-mode-toggle">
+      <div class="segmented pick-one diff-mode-toggle" use:slideMark={diffMode}>
         <button
           class:active={diffMode === 'inline'}
           aria-pressed={diffMode === 'inline'}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { slideMark } from '../../lib/actions/slide-mark';
   import { t } from '../../lib/i18n/index.svelte';
   import type { ImageSide } from '../../lib/image-diff-sides';
   import { ImagePair } from '../../lib/utils/image-pair.svelte';
@@ -28,7 +29,7 @@
 </script>
 
 <div class="image-diff">
-  <div class="image-diff-toolbar">
+  <div class="image-diff-toolbar pick-one" use:slideMark={shownMode}>
     <button class:active={shownMode === 'side-by-side'} onclick={() => { mode = 'side-by-side'; }}>{t('imageDiff.sideBySide')}</button>
     <button class:active={shownMode === 'swipe'} disabled={!comparable} onclick={() => { mode = 'swipe'; }}>{t('imageDiff.swipe')}</button>
     <button class:active={shownMode === 'onion'} disabled={!comparable} onclick={() => { mode = 'onion'; }}>{t('imageDiff.onionSkin')}</button>
@@ -74,11 +75,6 @@
   .image-diff-toolbar button:disabled {
     opacity: 0.4;
     cursor: default;
-  }
-
-  .image-diff-toolbar button.active {
-    background: var(--button-bg);
-    color: var(--button-fg);
   }
 
   .sbs-container {

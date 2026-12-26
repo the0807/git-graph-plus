@@ -5,11 +5,14 @@
 
 :root {
   --motion-popup: 150ms;
-  --motion-panel: 250ms;
-  --motion-dialog: 250ms;
-  --motion-leave: 150ms;
+  --motion-panel: 200ms;
+  --motion-dialog: 200ms;
+  --motion-leave: 120ms;
   --motion-popup-leave: 100ms;
-  --motion-panel-leave: 200ms;
+  --motion-panel-leave: 150ms;
+  --motion-content: 120ms;
+  --motion-fold: 150ms;
+  --motion-bar: 300ms;
   /* The time in lib/stores/row-effects.svelte.ts outlasts this. */
   --motion-row-flash: 1600ms;
 }
@@ -46,6 +49,14 @@
 
 @keyframes dialog-out {
   to { transform: translateY(4px) scale(0.98); }
+}
+
+@keyframes hold {
+  to { opacity: 1; }
+}
+
+@keyframes bar-in {
+  from { width: 0; }
 }
 
 /* Holds until a jump has glided to its row (GLIDE_MS in graph-scroll.svelte.ts). */
@@ -86,7 +97,17 @@
   box-shadow: 0 -1px 0 var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
   animation: panel-out var(--motion-panel-leave) ease-in forwards;
 }
+.motion-under.motion-leave { animation: hold var(--motion-panel); }
 .motion-leave .motion-dialog { animation: dialog-out var(--motion-leave) ease-in forwards; }
+
+/* What took a moment to load. */
+.motion-content { animation: fade-in var(--motion-content) ease-out; }
+
+/* The arrow of a row that folds (what it holds: lib/fold-slide.ts). */
+.motion-chevron { transition: transform var(--motion-fold) ease-out; }
+.motion-chevron.open { transform: rotate(90deg); }
+
+.motion-bar { animation: bar-in var(--motion-bar) ease-out; }
 
 /* HEAD's row after a jump to it, which leaves the selection where it is. The
    tint lies over the row, so it shows on a selected or marked one too, and is
@@ -103,7 +124,8 @@
 
 /* With gitGraphPlus.animations off, or the OS "reduce motion" setting on
    (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
-.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog) { animation: none; }
+.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-bar) { animation: none; }
+.no-motion .motion-chevron { transition: none; }
 
 /* With the OS setting the tint is steady until its class goes. */
 @media (prefers-reduced-motion: reduce) {

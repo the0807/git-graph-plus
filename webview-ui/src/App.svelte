@@ -32,7 +32,9 @@
   import { onHostMessage } from './lib/utils/host-request';
   import { OperationStatus } from './lib/utils/operation-status.svelte';
   import { getVsCodeApi } from './lib/vscode-api';
+  import { leaveCopy } from './lib/leave-copy';
   import { followMotionSetting } from './lib/motion.svelte';
+  import { followFullscreen } from './lib/utils/panel-resize-motion.svelte';
 
   const vscode = getVsCodeApi();
 
@@ -73,6 +75,9 @@
   }
 
   followMotionSetting();
+
+  let bottomArea: HTMLDivElement | undefined = $state();
+  followFullscreen(() => bottomArea, () => uiStore.commitDetailFullscreen);
 
   onMount(() => {
     const stopListening = onHostMessage(msg => messages.receive(msg));
@@ -196,7 +201,8 @@
         />
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
-        <div class="graph-area">
+        <!-- Its copy stays behind the details panel until that has grown over it. -->
+        <div class="graph-area motion-under" out:leaveCopy>
           <CommitGraph searchMatchedHashes={searchMatchedHashes ?? fileHistoryStore.matched} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={messages.bisect !== null} bisectCulpritHash={messages.bisect?.phase === 'found' ? messages.bisect.culprit : null} remoteFilter={filters.remotes} onLoadMore={filters.request} />
         </div>
       {/if}
@@ -204,7 +210,7 @@
         {#if !uiStore.commitDetailFullscreen}
           <DetailsResizeHandle bind:resizing />
         {/if}
-        <div class="bottom-area" class:fullscreen={uiStore.commitDetailFullscreen} style={uiStore.commitDetailFullscreen ? '' : `height: ${uiStore.bottomPanelRatio * 100}%;`}>
+        <div class="bottom-area" bind:this={bottomArea} class:fullscreen={uiStore.commitDetailFullscreen} style={uiStore.commitDetailFullscreen ? '' : `height: ${uiStore.bottomPanelRatio * 100}%;`}>
           <BottomPanel />
         </div>
       {/if}
@@ -261,6 +267,7 @@
   }
 
   .bottom-area {
+    position: relative;
     overflow: hidden;
     flex-shrink: 0;
     border-top: 1px solid var(--border-color);

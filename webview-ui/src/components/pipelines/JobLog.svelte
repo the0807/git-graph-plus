@@ -117,7 +117,7 @@
   }
 </script>
 
-<div class="job-log">
+<div class="job-log motion-content">
   <div class="log-header">
     <span class="log-name truncate">{name}</span>
     <span class="log-label">{t('pipelines.log')}</span>

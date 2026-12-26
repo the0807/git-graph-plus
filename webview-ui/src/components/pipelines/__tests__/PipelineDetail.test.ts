@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
@@ -35,6 +35,8 @@ async function answerLog(text: JobLogText) {
 }
 const poll = async () => { pipelineStore.polls++; await tick(); };
 const lines = (container: HTMLElement) => [...container.querySelectorAll('.log-line .text')].map(l => l.textContent);
+
+afterEach(() => { uiStore.animations = true; });
 
 describe('PipelineDetail', () => {
   it('opens on a log when only a manual job is left', async () => {
@@ -131,6 +133,7 @@ describe('PipelineDetail', () => {
   });
 
   it('folds the steps of any job, and goes to one of a job not shown', async () => {
+    uiStore.animations = false;
     const steps = [
       { name: 'Set up job', state: 'passed', startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:00:01Z' },
       { name: 'Skipped', state: 'canceled', startedAt: '2026-01-01T00:00:01Z', finishedAt: '2026-01-01T00:00:01Z' },

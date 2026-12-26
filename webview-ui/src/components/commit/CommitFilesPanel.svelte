@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tooltip } from '../../lib/actions/tooltip';
   import { statusColor, statusLabel } from '../../lib/file-status';
+  import { foldSlide } from '../../lib/fold-slide';
   import { t } from '../../lib/i18n/index.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
@@ -9,6 +10,7 @@
   import type { CommitFileSelection } from '../../lib/utils/commit-file-selection.svelte';
   import type { FileTreeState } from '../../lib/utils/file-tree-state.svelte';
   import { folderKeysAbove, folderToToggle, type FileTreeNode } from '../../lib/utils/fileTree';
+  import { afterTick } from '../../lib/utils/surface';
   import { isTypingInField } from '../../lib/utils/typing-target';
   import FileIcon from '../common/FileIcon.svelte';
 
@@ -41,9 +43,17 @@
     return file && i >= 0 ? file.slice(0, i) : null;
   });
 
+  // Another commit's files can have other folders open: those don't slide.
+  let folding = false;
+  function toggleFolder(path: string) {
+    folding = true;
+    tree.toggle(path);
+    afterTick(() => { folding = false; });
+  }
+
   function clickFolder(e: MouseEvent, node: FileTreeNode) {
     if ((e.ctrlKey || e.metaKey) && canSelectFolders) selection.toggleFolder(node);
-    else tree.toggle(node.path);
+    else toggleFolder(node.path);
   }
 
   // Keyboard navigation while a file is selected (CommitGraph leaves plain arrows
@@ -67,13 +77,15 @@
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       const dir = folderToToggle(ancestors, tree.expanded, e.key === 'ArrowRight' ? 'expand' : 'collapse');
-      if (dir) tree.toggle(dir);
+      if (dir) toggleFolder(dir);
       return;
     }
 
     // The selected row may be hidden in a collapsed folder: step from that
     // folder's row instead.
-    const rows = Array.from(filesListEl.querySelectorAll<HTMLElement>('[data-file-key], [data-dir-key]'));
+    const rows = Array.from(filesListEl.querySelectorAll<HTMLElement>('[data-file-key], [data-dir-key]'))
+      // Those of a folder that is still closing are inert.
+      .filter(r => !r.closest('[inert]'));
     let idx = rows.findIndex(r => r.dataset.fileKey === selection.current);
     if (idx < 0 && firstCollapsed >= 0) {
       idx = rows.findIndex(r => r.dataset.dirKey === ancestors[firstCollapsed]);
@@ -178,12 +190,14 @@
             oncontextmenu={(e) => onFolderMenu(e, node)}
           >
             {@render indentGuides(ancestors)}
-            <span class="twistie"><i class="codicon" class:codicon-chevron-right={!tree.expanded.has(node.path)} class:codicon-chevron-down={tree.expanded.has(node.path)}></i></span>
+            <span class="twistie"><i class="codicon codicon-chevron-right motion-chevron" class:open={tree.expanded.has(node.path)}></i></span>
             <FileIcon path={node.path} folder expanded={tree.expanded.has(node.path)} />
             <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
           </button>
           {#if tree.expanded.has(node.path)}
-            {@render renderTree(node.children, [...ancestors, node.path])}
+            <div transition:foldSlide={{ on: () => folding }}>
+              {@render renderTree(node.children, [...ancestors, node.path])}
+            </div>
           {/if}
         {/if}
       {/each}

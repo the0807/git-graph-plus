@@ -17,6 +17,8 @@
 </script>
 
 <script lang="ts" generics="V extends string">
+  import { slideMark } from '../../lib/actions/slide-mark';
+
   interface Props {
     options: ChoiceCard<V>[];
     value: V;
@@ -46,7 +48,7 @@
 </script>
 
 <!-- svelte-ignore a11y_interactive_supports_focus -->
-<div class="choice-cards" role="radiogroup" aria-labelledby={labelledby} aria-label={labelledby ? undefined : ariaLabel} onkeydown={onKeydown}>
+<div class="choice-cards" use:slideMark={value} role="radiogroup" aria-labelledby={labelledby} aria-label={labelledby ? undefined : ariaLabel} onkeydown={onKeydown}>
   {#each options as o (o.value)}
     <button
       type="button"
@@ -96,6 +98,8 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
     cursor: pointer;
+    position: relative;
+    z-index: 1;
   }
 
   .choice-card:hover:not(.selected):not(:disabled) {
@@ -103,7 +107,22 @@
   }
 
   .choice-card.selected {
-    border-color: var(--vscode-focusBorder, #007fd4);
+    border-color: transparent;
+    z-index: 0;
+  }
+
+  /* Over the border: it slides over from the other card (slideMark). */
+  .choice-card.selected::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    width: calc(100% + 2px);
+    box-sizing: border-box;
+    border: 1px solid var(--vscode-focusBorder, #007fd4);
+    border-radius: inherit;
     background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 10%, transparent);
   }
 

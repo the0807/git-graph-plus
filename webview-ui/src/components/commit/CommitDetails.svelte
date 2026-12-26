@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
+  import { slideMark } from '../../lib/actions/slide-mark';
   import { tooltip } from '../../lib/actions/tooltip';
   import { buildDiffLineMenu, type ReverseTarget } from '../../lib/diff-line-menu';
   import { buildCommitFileMenu, buildCommitFolderMenu } from '../../lib/file-menu';
@@ -288,7 +289,7 @@
 
 <div class="commit-details">
   <!-- Top tabs -->
-  <div class="top-tabs">
+  <div class="top-tabs" use:slideMark={activeTab}>
     {#if combined}
       <span class="top-title">{t('details.commit')}</span>
     {:else}
@@ -440,6 +441,7 @@
     border-bottom: 2px solid transparent;
     border-radius: 0;
     cursor: pointer;
+    position: relative;
   }
 
   .top-tab:hover {
@@ -448,7 +450,17 @@
 
   .top-tab.active {
     color: var(--text-primary);
-    border-bottom-color: var(--vscode-focusBorder, #007fd4);
+  }
+
+  /* On the border, not in its place: it slides over from the other tab (slideMark). */
+  .top-tab.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    width: 100%;
+    height: 2px;
+    background: var(--vscode-focusBorder, #007fd4);
   }
 
   /* The combined layout's one view: a title, not a tab to switch. */

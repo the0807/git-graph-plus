@@ -2,6 +2,7 @@
   import type { AuthorStat } from '../../../../src/git/git-stats';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { i18n, t } from '../../lib/i18n/index.svelte';
+  import { statsStore } from '../../lib/stores/stats.svelte';
   import { displayName } from '../../lib/utils/github-login';
   import { formatShare } from '../../lib/utils/share';
   import LoadMoreButton from './LoadMoreButton.svelte';
@@ -15,6 +16,9 @@
   }
 
   let { byAuthor, totalCommits, showAll = $bindable() }: Props = $props();
+
+  const growing = !statsStore.barsShown;
+  statsStore.barsShown = true;
 
   // Avatars for the top contributors only: a large repo has thousands of
   // authors, and asking for every one would flood Gravatar and push the
@@ -42,7 +46,7 @@
         <div class="author-info">
           <span class="author-name truncate">{displayName(author.author, author.email)}</span>
           <div class="author-bar-container">
-            <div class="author-bar" style="width: {(author.count / maxCount) * 100}%"></div>
+            <div class="author-bar" class:motion-bar={growing} style="width: {(author.count / maxCount) * 100}%"></div>
           </div>
         </div>
         <span class="author-count">{fmtCount(author.count)}</span>
