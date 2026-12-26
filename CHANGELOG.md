@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.1 (2026-12-26)
+
+### New Features
+- **Fetch All Tags** - Fetch gets every tag, also those on commits that no branch has. When a tag differs from the remote's, you can pick whether to replace yours.
+- **New Tag** - The toolbar's branch menu creates a tag on the current commit.
+- **Remote Addresses** - Remote dropdowns show each remote's address beside its name, and tooltips give the full one. Passwords and access tokens in it are hidden.
+
+### Improvements
+- **Branch Button** - The toolbar's branch button opens its menu directly, without a separate arrow.
+
+### Bug Fixes
+- **Pipelines** - The running time on the graph's hover card keeps counting.
+
 ## 1.3.0 (2026-12-26)
 
 ### New Features
