@@ -5,6 +5,7 @@
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteOptions, withRemoteAddress } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
   interface Props {
@@ -31,8 +32,6 @@
       .filter(b => b.remote === selectedRemote)
       .map(b => b.name.substring(selectedRemote.length + 1))
   );
-
-  const remoteOptions = $derived(remoteNames.map(r => ({ value: r, label: r, color: '' })));
 
   // The name a new remote branch gets: the current upstream's (gone from the
   // remote), else the branch's own. A different name is a push, not this modal.
@@ -66,14 +65,14 @@
   <div class="modal-context-card">
     <span use:tooltip={branchName} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     <i class="codicon codicon-arrow-both modal-arrow"></i>
-    <span use:tooltip={`${selectedRemote}/${activeBranch || branchName}`} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}/{activeBranch || branchName}</span></span>
+    <span use:tooltip={withRemoteAddress(`${selectedRemote}/${activeBranch || branchName}`, selectedRemote)} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}/{activeBranch || branchName}</span></span>
   </div>
 
   {#if remoteNames.length > 1}
     <div class="modal-form-group">
       <div class="modal-field-label">{t('setUpstream.remote')}</div>
       <ColorSelect
-        options={remoteOptions}
+        options={remoteOptions(remoteNames)}
         value={selectedRemote}
         onChange={(v) => { selectedRemote = v; }}
         showDot={false}

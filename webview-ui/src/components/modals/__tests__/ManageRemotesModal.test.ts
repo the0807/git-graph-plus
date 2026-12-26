@@ -27,6 +27,14 @@ describe('ManageRemotesModal', () => {
     expect(row(container, 'gitlab').textContent).toContain('git@gitlab.com:a/b.git');
   });
 
+  it('hides the login in a URL, except in the field that edits it', async () => {
+    const url = 'https://me:secret@host/a/b.git';
+    const { container } = render(ManageRemotesModal, props({ remotes: [{ name: 'origin', fetchUrl: url, pushUrl: url }] }));
+    expect(row(container, 'origin').textContent).toContain('https://***@host/a/b.git');
+    await fireEvent.click(row(container, 'origin').querySelector('.codicon-edit')!.closest('button')!);
+    expect(row(container, 'origin').querySelector('input')!.value).toBe(url);
+  });
+
   it('shows an empty state when there are no remotes', () => {
     const { container } = render(ManageRemotesModal, props({ remotes: [] }));
     expect(container.querySelector('.remote-list')).toBeNull();

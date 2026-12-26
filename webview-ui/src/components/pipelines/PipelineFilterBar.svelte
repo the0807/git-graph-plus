@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PipelineForge, PipelineRun, PipelineState } from '../../../../src/pipelines/types';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteAddress, withRemoteAddress } from '../../lib/remote-address';
   import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
@@ -135,9 +136,9 @@
   </FilterDropdown>
 
   {#if remotes.length > 1}
-    <FilterDropdown bind:open={filter.remoteOpen} icon="codicon-cloud" label={remote ?? ''} active={false} tooltip={t('createBranch.remote')}>
+    <FilterDropdown bind:open={filter.remoteOpen} icon="codicon-cloud" label={remote ?? ''} active={false} tooltip={withRemoteAddress(t('createBranch.remote'), remote ?? '')}>
       {#each remotes as name (name)}
-        <FilterOption checked={name === remote} onclick={() => pickRemote(name)}>{name}</FilterOption>
+        <FilterOption checked={name === remote} onclick={() => pickRemote(name)} tooltip={remoteAddress(name)}>{name}</FilterOption>
       {/each}
     </FilterDropdown>
   {/if}

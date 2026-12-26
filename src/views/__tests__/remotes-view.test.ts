@@ -22,6 +22,13 @@ describe('RemotesViewProvider', () => {
     expect(branches[0].contextValue).toBe('remote-branch');
   });
 
+  it('shows the address of a remote without the login it carries', async () => {
+    const url = 'https://me:secret@github.com/o/r.git';
+    const [remote] = await new RemotesViewProvider(mockSvc({ remotes: [{ name: 'origin', fetchUrl: url, pushUrl: url }] })).getChildren();
+    expect(remote.description).toBe('github.com/o/r');
+    expect(remote.tooltip).toBe('Fetch: https://***@github.com/o/r.git\nPush: https://***@github.com/o/r.git');
+  });
+
   it('tells the branches of a GitLab remote apart, whose menu creates a merge request', async () => {
     const p = new RemotesViewProvider(mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'git@gitlab.com:o/r.git', pushUrl: 'p' }],

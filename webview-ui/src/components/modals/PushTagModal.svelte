@@ -4,6 +4,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteOptions, withRemoteAddress } from '../../lib/remote-address';
 
   interface Props {
     /** Null pushes every tag. */
@@ -30,13 +31,13 @@
     {#if remotes.length > 1}
       <i class="codicon codicon-cloud" style="color: var(--text-secondary);"></i>
       <ColorSelect
-        options={remotes.map(r => ({ value: r.name, label: r.name, color: '' }))}
+        options={remoteOptions(remotes.map(r => r.name))}
         value={selectedRemote}
         onChange={(v) => { selectedRemote = v; }}
         showDot={false}
       />
     {:else}
-      <span use:tooltip={selectedRemote} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}</span></span>
+      <span use:tooltip={withRemoteAddress(selectedRemote, selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}</span></span>
     {/if}
   </div>
   <div class="form-actions">

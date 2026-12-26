@@ -3,6 +3,7 @@
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { remoteOptions } from '../../lib/remote-address';
   import type { FlowInitOptions, FlowWorkflow } from '../../lib/types';
   import { flowInitBranches, flowInitNamesError, flowInitStartPoint } from '../../lib/utils/flow-init-names';
   import { FLOW_WORKFLOW_NAMES, FLOW_WORKFLOWS, KNOWN_FLOW_TYPES, type KnownFlowType } from '../../../../src/git/flow-workflows';
@@ -83,7 +84,7 @@
     <div class="modal-form-group">
       <div class="modal-field-label">{t('flow.init.remote')}</div>
       <ColorSelect
-        options={remoteNames.map(name => ({ value: name, label: name, color: '' }))}
+        options={remoteOptions(remoteNames)}
         value={remote}
         onChange={(v) => { pickedRemote = v; }}
         showDot={false}

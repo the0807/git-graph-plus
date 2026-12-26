@@ -9,6 +9,7 @@
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
+  import { remoteOptions } from '../../lib/remote-address';
   import { tooltip } from '../../lib/actions/tooltip';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -56,7 +57,7 @@
     <div class="modal-form-group">
       <div class="modal-field-label">{t('createBranch.remote')}</div>
       <ColorSelect
-        options={remoteNames.map(name => ({ value: name, label: name, color: '' }))}
+        options={remoteOptions(remoteNames)}
         value={publishRemote}
         onChange={(v) => { pickedRemote = v; }}
         showDot={false}

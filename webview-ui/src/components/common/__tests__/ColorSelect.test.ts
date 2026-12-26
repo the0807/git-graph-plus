@@ -25,6 +25,15 @@ function hoverProbe(probe: HTMLElement) {
 }
 
 describe('ColorSelect', () => {
+  it('shows the hint of the chosen option on the button, and every one in the list', async () => {
+    const hinted = [{ value: 'a', label: 'a', color: '', hint: 'host/a' }, { value: 'b', label: 'b', color: '', hint: 'host/b' }];
+    const { container } = render(ColorSelect, { options: hinted, value: 'b', onChange: vi.fn() });
+    const hints = (within: string) => [...container.querySelectorAll(`${within} .option-hint`)].map(el => el.textContent);
+    expect(hints('.color-select-btn')).toEqual(['host/b']);
+    await fireEvent.click(container.querySelector('.color-select-btn')!);
+    expect(hints('.color-select-dropdown')).toEqual(['host/a', 'host/b']);
+  });
+
   it('sizes the button from the longest options only when there are many', () => {
     const many = Array.from({ length: 3000 }, (_, i) => ({ value: `b${i}`, label: `b${i}`, color: '' }));
     many[1500].label = 'the-longest-branch-name';

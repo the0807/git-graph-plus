@@ -5,6 +5,7 @@ import { CachedTreeProvider } from './cached-tree-provider';
 import { withForgeTerms } from '../utils/remote-forge';
 import { logWarning } from '../utils/log';
 import type { RemoteInfo, BranchInfo, BranchData } from '../git/types';
+import { safeRemoteUrl, shortRemoteUrl } from '../git/remote-address';
 import { splitUpstreamRef } from '../git/upstream-ref';
 import { t } from '../utils/l10n';
 
@@ -80,7 +81,9 @@ class RemoteItem extends vscode.TreeItem {
     super(remote.name, vscode.TreeItemCollapsibleState.Collapsed);
     this.contextValue = 'remote';
     this.iconPath = new vscode.ThemeIcon('cloud');
-    this.tooltip = `Fetch: ${remote.fetchUrl}\nPush: ${remote.pushUrl}`;
+    const fetchUrl = safeRemoteUrl(remote.fetchUrl);
+    this.description = shortRemoteUrl(fetchUrl);
+    this.tooltip = `Fetch: ${fetchUrl}\nPush: ${safeRemoteUrl(remote.pushUrl)}`;
   }
 }
 

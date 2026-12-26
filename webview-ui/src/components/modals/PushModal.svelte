@@ -9,6 +9,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteOptions, withRemoteAddress } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -102,14 +103,14 @@
       <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     {/if}
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={targetLabel(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text">{target.path}</span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
+    <span use:tooltip={withRemoteAddress(targetLabel(selectedRemote), selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text">{target.path}</span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
   <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} />
   {#if remotes.length > 1}
     <div class="modal-form-group">
       <div class="modal-field-label">{t('push.remote')}</div>
       <ColorSelect
-        options={remotes.map(r => ({ value: r.name, label: r.name, color: '', flag: hasUpstream && r.name === upstreamRemote ? t('push.upstreamTag') : undefined }))}
+        options={remoteOptions(remotes.map(r => r.name)).map(o => ({ ...o, flag: hasUpstream && o.value === upstreamRemote ? t('push.upstreamTag') : undefined }))}
         value={selectedRemote}
         onChange={(v) => { selectedRemote = v; }}
         showDot={false}

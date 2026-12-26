@@ -1,0 +1,50 @@
+import { safeRemoteUrl, shortRemoteUrl } from '../../../src/git/remote-address';
+import { splitUpstreamRef } from '../../../src/git/upstream-ref';
+import { t } from './i18n/index.svelte';
+import { branchStore } from './stores/branches.svelte';
+import type { RemoteInfo } from './types';
+
+const find = (name: string) => branchStore.remotes.find(r => r.name === name);
+
+/** The address of a remote for a tooltip, both of them when it pushes elsewhere. */
+export function addressText({ fetchUrl, pushUrl }: Pick<RemoteInfo, 'fetchUrl' | 'pushUrl'>): string {
+  const fetch = safeRemoteUrl(fetchUrl);
+  return pushUrl && pushUrl !== fetchUrl
+    ? t('manageRemotes.fetchPushUrls', { fetch, push: safeRemoteUrl(pushUrl) })
+    : fetch;
+}
+
+/** The same by name; '' for a remote that isn't configured (any more). */
+export function remoteAddress(name: string): string {
+  const remote = find(name);
+  return remote ? addressText(remote) : '';
+}
+
+/** `text` with the remote's address on the line below. */
+export function withRemoteAddress(text: string, remote: string): string {
+  return [text, remoteAddress(remote)].filter(Boolean).join('\n');
+}
+
+/** A remote branch (`origin/main`) with its remote's address on the line below. */
+export function remoteBranchTip(branch: string): string {
+  return withRemoteAddress(branch, remoteOf(branch));
+}
+
+/** The short address of a remote, to go beside its name. */
+export function remoteHint(name: string): string {
+  return shortRemoteUrl(safeRemoteUrl(find(name)?.fetchUrl ?? ''));
+}
+
+/** Remotes as the options of a ColorSelect. */
+export function remoteOptions(names: readonly string[]) {
+  return names.map(name => ({ value: name, label: name, color: '', hint: remoteHint(name) }));
+}
+
+/** Remote branches as the options of a ColorSelect. */
+export function remoteBranchOptions(branches: readonly string[]) {
+  return branches.map(name => ({ value: name, label: name, color: '', icon: 'codicon-cloud', hint: remoteHint(remoteOf(name)) }));
+}
+
+function remoteOf(branch: string): string {
+  return splitUpstreamRef(branch, branchStore.remotes.map(r => r.name)).remote;
+}

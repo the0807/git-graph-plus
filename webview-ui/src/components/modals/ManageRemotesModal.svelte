@@ -4,6 +4,8 @@
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { safeRemoteUrl } from '../../../../src/git/remote-address';
+  import { addressText } from '../../lib/remote-address';
   import type { RemoteInfo } from '../../lib/types';
 
   interface Props {
@@ -109,7 +111,7 @@
               <i class="codicon codicon-close"></i>
             </button>
           {:else}
-            <span class="remote-url" use:tooltip={remote.pushUrl && remote.pushUrl !== remote.fetchUrl ? t('manageRemotes.fetchPushUrls', { fetch: remote.fetchUrl, push: remote.pushUrl }) : remote.fetchUrl}>{remote.fetchUrl}</span>
+            <span class="remote-url" use:tooltip={addressText(remote)}>{safeRemoteUrl(remote.fetchUrl)}</span>
             {#if confirmRemove === remote.name}
               <button class="remote-btn remote-btn--danger remote-confirm" onclick={() => { confirmRemove = null; onRemove(remote.name); }}>
                 {t('manageRemotes.confirmRemove')}

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
   import { isWorktreeRef, refBadgeColor, refLabel } from '../../lib/ref-badge';
+  import { withRemoteAddress } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
   /** A read-only ref badge, as the details panel and the hover card show it.
@@ -16,6 +18,7 @@
   class:badge-fixed={ref.type === 'tag' || worktree}
   class:badge-head={ref.type === 'head'}
   style="--badge-color: {refBadgeColor(ref, worktree, laneColor)};"
+  use:tooltip={ref.type === 'remote-branch' && ref.remote ? withRemoteAddress(refLabel(ref), ref.remote) : ''}
 >
   {#if icon}
     <i class="codicon codicon-{icon} ref-icon"></i>

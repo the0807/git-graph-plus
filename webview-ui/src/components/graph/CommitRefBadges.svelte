@@ -1,11 +1,12 @@
 <script lang="ts">
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { t } from '../../lib/i18n/index.svelte';
   import { graphRefBadges, isWorktreeRef, refBadgeColor, refLabel } from '../../lib/ref-badge';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
-  import type { BranchInfo, Commit } from '../../lib/types';
+  import type { BranchInfo, Commit, Ref } from '../../lib/types';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import type { GraphFocus } from '../../lib/utils/graph-focus.svelte';
 
@@ -26,6 +27,13 @@
 
   let { commit, nodeColor, localBranches, remoteFilter, tabStop, clicks, focus, drag }: Props = $props();
 
+  /** What a click does, and where a remote branch is. */
+  function badgeTip(ref: Ref): string {
+    const action = uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash'
+      ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : '';
+    return ref.type === 'remote-branch' && ref.remote ? withRemoteAddress(action || refLabel(ref), ref.remote) : action;
+  }
+
   const worktreeBranches = $derived(branchStore.worktreeBranches);
 </script>
 
@@ -39,7 +47,7 @@
         style="--badge-color: {badgeColor};"
         class:badge-head={ref.type === 'head'}
         class:badge-fixed={isWtBranch}
-        use:tooltip={cloudUpstream ?? ''}
+        use:tooltip={cloudUpstream ? remoteBranchTip(cloudUpstream) : ''}
         onclick={(e) => clicks.badge(e, ref)}
         ondblclick={(e) => clicks.badgeDouble(e, commit, ref)}
         role="button"
@@ -58,7 +66,7 @@
       data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
       class:drag-over={drag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
       onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') drag.pointerDown(e, ref.name); }}
-      use:tooltip={uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash' ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : ''}
+      use:tooltip={badgeTip(ref)}
       onclick={(e) => clicks.badge(e, ref)}
       ondblclick={(e) => clicks.badgeDouble(e, commit, ref)}
       role="button"

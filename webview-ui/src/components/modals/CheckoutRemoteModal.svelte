@@ -6,6 +6,7 @@
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteBranchTip } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import ModalWarning from '../common/ModalWarning.svelte';
@@ -38,7 +39,7 @@
 <Modal title={t('checkoutRemote.title')} {onClose}>
   <p class="modal-desc">{t('checkoutRemote.desc', { remote: remoteName })}</p>
   <div class="modal-context-card">
-    <span use:tooltip={remoteName} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remoteName}</span></span>
+    <span use:tooltip={remoteBranchTip(remoteName)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remoteName}</span></span>
   </div>
   <div class="modal-form-group">
     <label class="modal-field-label" for="checkout-local-name">{t('checkoutRemote.localName')}</label>

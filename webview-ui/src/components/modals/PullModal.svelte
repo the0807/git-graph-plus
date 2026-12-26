@@ -2,6 +2,7 @@
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteBranchTip } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -19,7 +20,7 @@
 <Modal title={t('pull.title')} {onClose}>
   <p class="modal-desc">{t('pull.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={upstream} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{upstream}</span></span>
+    <span use:tooltip={remoteBranchTip(upstream)} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{upstream}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={currentBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
   </div>

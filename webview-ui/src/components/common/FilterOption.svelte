@@ -3,17 +3,19 @@
   // drawn in. A real <input type="checkbox"> inside a <button> is invalid
   // HTML, and the button already carries the state (aria-pressed).
   import type { Snippet } from 'svelte';
+  import { tooltip } from '../../lib/actions/tooltip';
 
   interface Props {
     checked: boolean;
     onclick: () => void;
+    tooltip?: string;
     children: Snippet;
   }
 
-  let { checked, onclick, children }: Props = $props();
+  let { checked, onclick, tooltip: tip, children }: Props = $props();
 </script>
 
-<button class="dd-item" class:active={checked} aria-pressed={checked} {onclick}>
+<button class="dd-item" class:active={checked} aria-pressed={checked} {onclick} use:tooltip={tip}>
   <span class="dd-check" class:checked aria-hidden="true"></span>
   {@render children()}
 </button>

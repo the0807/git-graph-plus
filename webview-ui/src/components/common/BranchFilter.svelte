@@ -3,6 +3,8 @@
   import { CHECKED_OUT, LOCAL_SOURCE } from '../../../../src/git/source-filter';
   import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import { t } from '../../lib/i18n/index.svelte';
+  import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteAddress } from '../../lib/remote-address';
   import type { BranchInfo } from '../../lib/types';
   import BranchMenuMore from './BranchMenuMore.svelte';
   import BranchMenuSearch from './BranchMenuSearch.svelte';
@@ -71,7 +73,7 @@
   {/if}
   {#each branchSections as section (section.remote ?? '')}
     <div class="dd-sep"></div>
-    <div class="dd-section-header">
+    <div class="dd-section-header" use:tooltip={section.remote === null ? '' : remoteAddress(section.remote)}>
       {#if section.remote === null}
         {t('search.local')}
       {:else}
@@ -102,6 +104,6 @@
     letter-spacing: 0.06em;
     color: var(--text-secondary);
     text-transform: uppercase;
-    pointer-events: none;
+    cursor: default;
   }
 </style>

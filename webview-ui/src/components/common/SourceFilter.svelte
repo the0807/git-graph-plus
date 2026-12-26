@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { remoteAddress } from '../../lib/remote-address';
   // Which sources (local, each remote) the graph shows.
   import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
   import { t } from '../../lib/i18n/index.svelte';
@@ -40,7 +41,7 @@
   {#if remotes.length > 0}
     <div class="dd-sep"></div>
     {#each remotes as remote}
-      <FilterOption checked={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)}>
+      <FilterOption checked={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)} tooltip={remoteAddress(remote)}>
         <span class="remote-name"><i class="codicon codicon-cloud remote-icon"></i>{remote}</span>
       </FilterOption>
     {/each}

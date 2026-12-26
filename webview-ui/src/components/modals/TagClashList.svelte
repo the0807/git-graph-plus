@@ -2,6 +2,7 @@
   import type { SvelteMap } from 'svelte/reactivity';
   import type { TagClash, TagCommit } from '../../../../src/git/types';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { remoteAddress } from '../../lib/remote-address';
   import { t } from '../../lib/i18n/index.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { tagChoices } from '../../lib/tag-clash';
@@ -32,8 +33,8 @@
   const about = ({ hash, subject, author, date }: TagCommit) => `${subject}\n${shortHash(hash)} · ${author} · ${dateFormatStore.long(date)}`;
 </script>
 
-{#snippet side(where: string, commit: TagCommit | null, newer: boolean, used: boolean)}
-  <span class="tag-clash-where" class:is-used={used}>{where}</span>
+{#snippet side(where: string, address: string, commit: TagCommit | null, newer: boolean, used: boolean)}
+  <span class="tag-clash-where" class:is-used={used} use:tooltip={address}>{where}</span>
   {#if commit}
     <span class="tag-clash-subject" class:is-used={used} use:tooltip={about(commit)}>{commit.subject}</span>
     <span class="tag-clash-date">
@@ -60,11 +61,11 @@
             <span use:tooltip={name} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>
             <span class="tag-clash-sides">
               {#if sameCommit}
-                <span class="tag-clash-where">{remote}</span>
+                <span class="tag-clash-where" use:tooltip={remoteAddress(remote)}>{remote}</span>
                 <span class="tag-clash-subject tag-clash-rest">{t('tagClash.sameCommit')}</span>
               {:else}
-                {@render side(t('tagClash.local'), local, newer === 'local', !on)}
-                {@render side(remote, theirs, newer === 'remote', on)}
+                {@render side(t('tagClash.local'), '', local, newer === 'local', !on)}
+                {@render side(remote, remoteAddress(remote), theirs, newer === 'remote', on)}
               {/if}
             </span>
           </span>

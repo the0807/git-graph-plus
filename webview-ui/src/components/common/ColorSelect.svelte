@@ -14,6 +14,8 @@
     /** Markup, rendered with {@html}: build it with tHtml(). */
     warning?: string;
     flag?: string;
+    /** Dimmed text at the end of the line. */
+    hint?: string;
     icon?: string;
   }
 
@@ -46,7 +48,7 @@
   // in for width, so only the longest few are drawn: a repository can have
   // thousands of branches to pick from.
   const SIZER_OPTIONS = 20;
-  const textLength = (o: Option) => o.label.length + (o.flag?.length ?? 0);
+  const textLength = (o: Option) => o.label.length + (o.flag?.length ?? 0) + (o.hint?.length ?? 0);
   const widestOptions = $derived(
     options.length <= SIZER_OPTIONS ? options : [...options].sort((a, b) => textLength(b) - textLength(a)).slice(0, SIZER_OPTIONS)
   );
@@ -179,6 +181,7 @@
         {#if opt.icon}<i class="codicon {opt.icon} option-icon"></i>{/if}
         <span>{opt.label}</span>
         {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
+        {#if opt.hint}<span class="option-hint">{opt.hint}</span>{/if}
         <i class="codicon codicon-chevron-down chevron"></i>
       </span>
     {/each}
@@ -186,8 +189,9 @@
   <button class="color-select-btn" bind:this={btnEl} aria-haspopup="listbox" aria-expanded={open} onclick={(e) => { e.stopPropagation(); toggle(); }} onkeydown={handleButtonKeydown}>
     {#if showDot}<span class="dot" style="background: {current.color}"></span>{/if}
     {#if current.icon}<i class="codicon {current.icon} option-icon"></i>{/if}
-    <span class="label">{current.label}</span>
+    <span class="label" class:hinted={current.hint}>{current.label}</span>
     {#if current.flag}<span class="modal-flag-badge">{current.flag}</span>{/if}
+    {#if current.hint}<span class="option-hint">{current.hint}</span>{/if}
     <i class="codicon codicon-chevron-down chevron"></i>
   </button>
   {#if open}
@@ -203,8 +207,9 @@
         >
           {#if showDot}<span class="dot" style="background: {opt.color}"></span>{/if}
           {#if opt.icon}<i class="codicon {opt.icon} option-icon"></i>{/if}
-          <span>{opt.label}</span>
+          <span class:hinted={opt.hint}>{opt.label}</span>
           {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
+          {#if opt.hint}<span class="option-hint">{opt.hint}</span>{/if}
           {#if opt.warning}<i class="codicon codicon-warning warning-icon"></i>{/if}
         </button>
       {/each}
@@ -326,6 +331,25 @@
     font-weight: 600;
     background: var(--bg-selected);
     color: var(--text-selected);
+  }
+
+  .hinted {
+    flex: 0 0 auto;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .option-hint {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9em;
+    font-weight: normal;
+    opacity: 0.7;
   }
 
   .warning-icon {
