@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from 'svelte/motion';
 import { computeScrollTop, isRowOffscreen, type ScrollAlign } from '../graph-navigation';
 import { ROW_HEIGHT, visibleRowRange, X_SCALE, type GraphColumns } from '../graph-viewport';
+import { rowShift } from '../row-shift';
 import { graphViewStore } from '../stores/graph-view';
 import { uiStore } from '../stores/ui.svelte';
 
@@ -42,6 +43,12 @@ export class GraphScroll {
 
   private raf: number | null = null;
   private glideRaf: number | null = null;
+  /** Where the glide under way ends, and where its last frame scrolled to. */
+  private glide = { end: 0, last: 0 };
+  /** scrollTop before the rows changed: the browser cuts it in a shorter list. */
+  private topBefore = 0;
+  /** The rows changed while the graph had no layout to scroll. */
+  private restoreWhenShown = false;
 
   constructor(private readonly options: GraphScrollOptions) {}
 
@@ -75,17 +82,17 @@ export class GraphScroll {
     if (prefersReducedMotion.current || end === from) return;
     const distance = Math.max(-GLIDE_DISTANCE, Math.min(GLIDE_DISTANCE, end - from));
     container.scrollTop = end - distance;
-    let last = container.scrollTop;
+    this.glide = { end, last: container.scrollTop };
     let started: number | null = null;
     const step = (now: number): void => {
       this.glideRaf = null;
       // Scrolled by something else, such as the wheel: leave it there.
-      if (Math.abs(container.scrollTop - last) > 1) return;
+      if (Math.abs(container.scrollTop - this.glide.last) > 1) return;
       started ??= now;
       const left = Math.max(0, 1 - (now - started) / GLIDE_MS);
       // Only slows down: a slow start right after the leap looks like a hitch.
-      container.scrollTop = end - distance * left ** 2;
-      last = container.scrollTop;
+      container.scrollTop = this.glide.end - distance * left ** 2;
+      this.glide.last = container.scrollTop;
       if (left > 0) this.glideRaf = requestAnimationFrame(step);
     };
     this.glideRaf = requestAnimationFrame(step);
@@ -123,6 +130,29 @@ export class GraphScroll {
     if (!this.container || !anchor || row === undefined) return;
     this.container.scrollTop = row * ROW_HEIGHT + anchor.offset;
     this.top = this.container.scrollTop;
+  }
+
+  /** Call before the page shows other rows, and keepPlace after. */
+  notePlace(): void {
+    this.topBefore = this.container?.scrollTop ?? 0;
+  }
+
+  /** The rows were `before`: keep the one at the top of the view in its place.
+   *  At the top of the graph new rows push the others down, to be seen. */
+  keepPlace(before: readonly { hash: string }[]): void {
+    const { container, topBefore } = this;
+    if (!container) return;
+    if (container.clientHeight === 0) { this.restoreWhenShown = true; return; }
+    if (topBefore < ROW_HEIGHT) return;
+    const shift = rowShift(before, Math.floor(topBefore / ROW_HEIGHT), this.options.position);
+    const target = shift === null ? 0 : topBefore + shift * ROW_HEIGHT;
+    if (target === container.scrollTop) return;
+    container.scrollTop = target;
+    this.top = container.scrollTop;
+    this.saveAnchor();
+    // A glide under way goes on, to the same row.
+    this.glide.end += target - topBefore;
+    this.glide.last = this.top;
   }
 
   isOffscreen(row: number): boolean {
@@ -186,6 +216,10 @@ export class GraphScroll {
     this.height = container.clientHeight;
     this.headerHeight = this.header?.offsetHeight ?? 0;
     this.width = container.clientWidth;
+    if (this.restoreWhenShown && this.height > 0) {
+      this.restoreWhenShown = false;
+      this.restore();
+    }
     // A jump under way ends at its row, for the height it already read.
     if (this.glideRaf !== null) return;
     // Height 0: the webview is behind another tab.

@@ -168,6 +168,47 @@ describe('CommitGraph after another tab took its place', () => {
   });
 });
 
+describe('CommitGraph while its rows change', () => {
+  const rows = (...hashes: string[]) => makeGraphData(hashes.map(h => makeCommit(h, h)));
+  const old = Array.from({ length: 60 }, (_, i) => `h${i}`);
+
+  it.each([
+    ['stays at its row when commits come in above', 615, ['n1', 'n2', ...old], 675],
+    ['shows new commits when it is at the top', 0, ['n1', ...old], 0],
+    ['stays at its row when a fold above it closes', 615, old.filter(h => h !== 'h3' && h !== 'h4'), 555],
+    ['stays where it is for Load more', 615, [...old, 'h60', 'h61'], 615],
+    ['starts at the top of another repository', 615, ['x', 'y'], 0],
+  ])('%s', async (_name, from, next, to) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    commitStore.setData(rows(...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    graph.scrollTop = from;
+    commitStore.setData(rows(...next));
+    await tick();
+    expect(graph.scrollTop).toBe(to);
+  });
+
+  it('catches up when commits came in while it was behind another editor tab', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    commitStore.setData(rows(...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    graph.scrollTop = 615;
+    await fireEvent.scroll(graph);
+    await new Promise(r => requestAnimationFrame(r));
+    height.mockReturnValue(0);
+    commitStore.setData(rows('n1', ...old));
+    await tick();
+    height.mockReturnValue(300);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+    expect(graph.scrollTop).toBe(645);
+  });
+});
+
 describe('CommitGraph revealRequest', () => {
   it('scrolls the revealed commit into view without the search highlight', async () => {
     const commits = Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < 59 ? [`h${i + 1}`] : []));

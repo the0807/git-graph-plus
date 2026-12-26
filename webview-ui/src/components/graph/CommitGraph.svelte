@@ -104,6 +104,18 @@
     bisectFound: () => !!bisectCulpritHash,
     menuOpen: () => contextMenu !== null,
   });
+  // Rows added or taken away above the view (new commits, a fold) don't move it.
+  let rowsBefore = untrack(() => displayCommits);
+  $effect.pre(() => {
+    void displayCommits;
+    untrack(() => scroll.notePlace());
+  });
+  $effect(() => {
+    const rows = displayCommits;
+    if (rows === rowsBefore) return;
+    untrack(() => scroll.keepPlace(rowsBefore));
+    rowsBefore = rows;
+  });
   // Before the jumps: one asked for while the graph was away starts from there.
   // Sized first, so that the size arriving later doesn't scroll it elsewhere.
   $effect(() => {
@@ -426,6 +438,8 @@
     overflow-y: auto;
     overflow-x: auto;
     position: relative;
+    /* keepPlace does this, for rows the browser can't match up. */
+    overflow-anchor: none;
   }
 
   /* ---- Header ---- */
