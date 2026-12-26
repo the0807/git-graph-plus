@@ -7,6 +7,7 @@
   import { PIPELINE_CARD_ID, pipelineHover } from '../../lib/stores/pipeline-hover.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { refKey } from '../../lib/utils/pipeline-filter.svelte';
+  import { secondClock } from '../../lib/utils/second-clock.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
   import PipelineRef from './PipelineRef.svelte';
 
@@ -18,6 +19,7 @@
 
   const at = $derived(pipelineHover.at);
   const runs = $derived(at ? byAttention(pipelineStore.runsOf(at.hash)) : []);
+  const clock = secondClock(() => runs.some(run => run.state === 'running'));
   const sameRef = $derived(new Set(runs.map(refKey)).size === 1);
   const summary = $derived.by(() => {
     const state = at && pipelineStore.stateOf(at.hash);
@@ -58,7 +60,7 @@
         <PipelineIcon state={run.state} />
         <span class="run-title"><span class="truncate">{run.name}</span> <span class="secondary">#{run.number}</span></span>
         {#if !sameRef}<span class="ref"><PipelineRef {run} /></span>{/if}
-        <span class="time">{runTime(run, Date.now()) || t(`pipelines.state.${run.state}`)}</span>
+        <span class="time">{runTime(run, clock.now) || t(`pipelines.state.${run.state}`)}</span>
       </div>
     {/each}
     {#if runs.length > MAX_RUNS}

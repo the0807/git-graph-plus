@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
@@ -20,6 +20,7 @@ async function graph(...hashes: string[]) {
 }
 
 beforeEach(() => { uiStore.autoLoadHistory = false; });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('pipeline status in the graph', () => {
   it('draws an icon named by the state, only where a commit has runs', async () => {
@@ -105,6 +106,26 @@ describe('pipeline status in the graph', () => {
     commitStore.setData(makeGraphData([makeCommit('h2', 'h2')]));
     await tick();
     expect(document.querySelector('.pipeline-card')).toBeNull();
+  });
+
+  it('counts the time of a running one while the card is open, and only then', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const startedAt = '2026-01-01T00:00:00Z';
+    vi.setSystemTime(Date.parse(startedAt) + 5000);
+    pipelineStore.data = ready([run(1, { hash: 'h1', state: 'running', startedAt, finishedAt: null })]);
+    const container = await graph('h1');
+    const timers = vi.getTimerCount();
+    const time = () => document.querySelector('.pipeline-card .time')?.textContent;
+    await fireEvent.mouseEnter(icons(container)[0]);
+    expect(time()).toBe('0:05');
+    vi.advanceTimersByTime(2000);
+    await tick();
+    expect(time()).toBe('0:07');
+    await fireEvent.mouseLeave(icons(container)[0]);
+    expect(vi.getTimerCount()).toBe(timers);
+    vi.advanceTimersByTime(10_000);
+    await fireEvent.mouseEnter(icons(container)[0]);
+    expect(time()).toBe('0:17');
   });
 
   it('puts what failed first on the card, and a ref they share only once', async () => {
