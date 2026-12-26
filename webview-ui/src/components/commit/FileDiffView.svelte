@@ -191,7 +191,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
   }
+
+  .diff-mode-toggle { flex-shrink: 0; }
 
   .diff-file-name {
     font-size: var(--vscode-font-size, 13px);
@@ -205,7 +208,8 @@
   }
 
   .diff-dir {
-    flex-shrink: 1;
+    /* Gives way before the name does. */
+    flex-shrink: 1000;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -214,7 +218,9 @@
   }
 
   .diff-base {
-    flex-shrink: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: 600;
   }
 

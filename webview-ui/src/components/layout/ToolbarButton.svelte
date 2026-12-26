@@ -108,4 +108,10 @@
     margin-left: -2px;
     opacity: 0.7;
   }
+
+  @media (max-width: 420px) {
+    .toolbar-btn { min-width: 30px; }
+    .split-main { min-width: 26px; }
+    .split-chevron { min-width: 18px; }
+  }
 </style>

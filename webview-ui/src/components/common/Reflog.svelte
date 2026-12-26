@@ -292,4 +292,13 @@
     visibility: hidden;
     pointer-events: none;
   }
+
+  /* The description keeps some room: the columns it can do without go. */
+  @media (max-width: 560px) {
+    .reflog-wrapper :global(.col-subaction) { display: none; }
+  }
+
+  @media (max-width: 420px) {
+    .reflog-wrapper :global(.col-hash) { display: none; }
+  }
 </style>

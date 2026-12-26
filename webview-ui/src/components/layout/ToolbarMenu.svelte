@@ -59,7 +59,7 @@
     right: 0;
     margin-top: 4px;
     width: max-content;
-    max-width: min(420px, calc(100vw - 16px));
+    max-width: min(420px, calc(100vw - 28px));
     background: var(--vscode-menu-background, var(--bg-secondary));
     border: 1px solid var(--vscode-menu-border, var(--border-color));
     border-radius: 4px;
@@ -113,5 +113,11 @@
     font-size: 14px;
     width: 14px;
     flex-shrink: 0;
+  }
+
+  /* From the button, a wide menu would begin off screen: it ends where the
+     toolbar does instead (.toolbar-right). */
+  @media (max-width: 520px) {
+    .flow-wrapper, .more-wrapper { position: static; }
   }
 </style>

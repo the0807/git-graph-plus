@@ -296,3 +296,7 @@ body.vscode-high-contrast .ref-badge {
   gap: 6px;
   position: relative;
 }
+
+@media (max-width: 560px) {
+  .search-bar { flex-wrap: wrap; }
+}

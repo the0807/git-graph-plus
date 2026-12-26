@@ -121,6 +121,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    column-gap: 12px;
     height: 44px;
     padding: 0 14px;
     background: var(--bg-secondary);
@@ -186,10 +187,6 @@
     white-space: nowrap;
   }
 
-  @media (max-width: 800px) {
-    .view-tab { padding: 3px 7px; }
-  }
-
   .view-tab.active {
     background: var(--button-bg);
     color: var(--button-fg);
@@ -211,5 +208,39 @@
     height: 18px;
     background: var(--border-color);
     margin: 0 4px;
+  }
+
+  @media (max-width: 800px) {
+    .view-tab { padding: 3px 7px; }
+  }
+
+  /* No room for all three beside each other: the views get their own line. */
+  @media (max-width: 680px) {
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      height: auto;
+      padding: 4px 14px 6px;
+      row-gap: 4px;
+    }
+
+    .toolbar-center {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+
+  /* The menus hang from here, not from their buttons (ToolbarMenu). */
+  @media (max-width: 520px) {
+    .toolbar-right { position: relative; }
+  }
+
+  @media (max-width: 420px) {
+    .toolbar { padding: 4px 8px 6px; column-gap: 8px; }
+    .toolbar-left { gap: 4px; }
+    .current-branch { padding: 0 6px; }
+    .toolbar-right { gap: 0; }
+    .separator { display: none; }
   }
 </style>

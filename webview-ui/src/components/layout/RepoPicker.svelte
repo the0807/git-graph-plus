@@ -134,6 +134,7 @@
 <style>
   .repo-pill-wrapper {
     position: relative;
+    min-width: 0;
   }
 
   .repo-pill {
@@ -142,7 +143,7 @@
     gap: 5px;
     padding: 0 10px;
     height: 26px;
-    max-width: 180px;
+    max-width: min(180px, 100%);
     background: rgba(128, 128, 128, 0.12);
     border: 1px solid rgba(128, 128, 128, 0.15);
     color: var(--text-primary);
@@ -254,5 +255,13 @@
   .repo-dropdown-item-name {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  @media (max-width: 420px) {
+    .repo-pill { padding: 0 6px; }
+  }
+
+  @media (max-width: 340px) {
+    .repo-chevron { display: none; }
   }
 </style>

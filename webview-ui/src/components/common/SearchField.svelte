@@ -42,6 +42,12 @@
     padding: 0 8px;
     height: 30px;
     transition: border-color 0.15s;
+    min-width: 0;
+  }
+
+  /* A line of its own: the filters beside it (.search-bar) go below. */
+  @media (max-width: 560px) {
+    .search-row { flex-basis: 100%; }
   }
 
   .search-row:focus-within {

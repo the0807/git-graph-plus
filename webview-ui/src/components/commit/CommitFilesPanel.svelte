@@ -201,6 +201,8 @@
 <style>
   .files-panel {
     flex-shrink: 0;
+    /* However wide it was made, the diff keeps some room. */
+    max-width: 50%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
