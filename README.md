@@ -75,7 +75,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | Feature                  | Description                                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
 | **Branch Operations**    | Create, rename, delete, and checkout branches; checkout a commit in detached HEAD, or checkout and fast-forward a branch to its remote |
-| **Branch Cleanup**       | Delete the local branches merged into the default branch, or whose remote branch is gone, together: from the toolbar's More Actions menu or the sidebar's Branches view |
+| **Branch Cleanup**       | Delete the local branches merged into the default branch, or whose remote branch is gone, together: from the toolbar's menu or the sidebar's Branches view |
 | **Branch Toolbar**       | Fork-style split button: create a branch (or worktree) seeded from the current branch, with **Lean Sync** (rebase the current branch onto the default branch), **Lean Finish** (merge it into the default branch) in repositories without a Git Flow setup, and a nested menu for Git Flow, GitHub Flow, or GitLab Flow |
 | **Amend**                | Amend the last commit directly from the graph with a single click                                    |
 | **Merge**                | Default (fast-forward when possible), `--no-ff`, and squash merge strategies, with optional push after and source branch deletion |
@@ -86,7 +86,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Fixup / Squash / Amend Commit** | Commit staged changes as a `fixup!` or `squash!` of any commit straight from its context menu, or an `amend!` that also replaces its message (staged changes optional), ready for autosquash |
 | **Cherry-pick & Revert** | Apply or undo specific commits (one or several selected at once), with `--no-commit` option; merge commits are picked/reverted against their first parent |
 | **Reset**                | Reset to any commit with soft, mixed, or hard mode                                                    |
-| **Undo Last Action**     | Take back the last commit, amend, merge, pull, rebase, cherry-pick, revert, reset or checkout from the toolbar's More Actions menu, after seeing which commits leave or come back; uncommitted changes are kept, and undoing again redoes it |
+| **Undo Last Action**     | Take back the last commit, amend, merge, pull, rebase, cherry-pick, revert, reset or checkout from the toolbar's menu, after seeing which commits leave or come back; uncommitted changes are kept, and undoing again redoes it |
 | **Tags**                 | Create lightweight or annotated tags; view tag details, push to remote, delete locally or from remote |
 | **Upstream Tracking**    | Automatic local/remote branch matching based on upstream configuration, and a Set Upstream dialog      |
 
@@ -101,7 +101,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | ----------------------- | ------------------------------------------------------------------------------ |
 | **Fetch / Pull / Push** | With remote selection dialog and progress notification - fetch skips the dialog when only one remote exists |
 | **Push up to Here**     | Push the current branch only up to a selected commit, keeping later commits local                  |
-| **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's More Actions menu |
+| **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's menu |
 | **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning |
 | **Create Pull Request** | Open the page that creates a pull or merge request from a pushed branch, from its menu in the graph or the sidebar - on GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee |
 | **Remote Checkout**     | Checkout remote branches with local tracking branch creation dialog            |

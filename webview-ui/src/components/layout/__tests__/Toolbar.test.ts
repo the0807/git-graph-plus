@@ -123,9 +123,9 @@ describe('Toolbar — refresh', () => {
   it('disables toolbar buttons while operating', async () => {
     uiStore.operating = 'refresh';
     const { container } = render(Toolbar);
-    // The More Actions button is always enabled; every operation button is disabled.
+    // The menu button is always enabled; every operation button is disabled.
     toolbarBtns(container).forEach(b => {
-      if (b.querySelector('.codicon-ellipsis')) return;
+      if (b.querySelector('.codicon-menu')) return;
       expect(b.disabled).toBe(true);
     });
   });
@@ -145,7 +145,7 @@ describe('Toolbar — refresh', () => {
   });
 });
 
-describe('Toolbar — More Actions menu', () => {
+describe('Toolbar — menu', () => {
   const menuItem = (c: HTMLElement, label: string) =>
     Array.from(c.querySelectorAll<HTMLButtonElement>('.more-dropdown .flow-dropdown-item'))
       .find(b => b.textContent?.trim() === label)!;
@@ -158,7 +158,7 @@ describe('Toolbar — More Actions menu', () => {
   it('its button stays enabled while operating; an outside click or Escape closes its menu', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
-    const button = iconBtn(container, 'ellipsis');
+    const button = iconBtn(container, 'menu');
     expect(button.disabled).toBe(false);
     for (const close of [() => fireEvent.mouseDown(document.body), () => fireEvent.keyDown(window, { key: 'Escape' })]) {
       expect(container.querySelector('.more-dropdown')).toBeNull();
@@ -171,7 +171,7 @@ describe('Toolbar — More Actions menu', () => {
 
   it('lists its items in order', async () => {
     const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'ellipsis'));
+    await fireEvent.click(iconBtn(container, 'menu'));
     const labels = Array.from(container.querySelectorAll('.more-dropdown .flow-dropdown-item'))
       .map(b => b.textContent?.trim());
     expect(labels).toEqual(['Undo Last Action', 'Clean Up Branches', 'Manage Remotes', 'User Details', 'Extension Settings']);
@@ -181,7 +181,7 @@ describe('Toolbar — More Actions menu', () => {
     const { container } = render(Toolbar);
     globalThis.__postedMessages = [];
     for (const label of ['Extension Settings', 'Manage Remotes', 'User Details']) {
-      await fireEvent.click(iconBtn(container, 'ellipsis'));
+      await fireEvent.click(iconBtn(container, 'menu'));
       await fireEvent.click(menuItem(container, label));
       expect(container.querySelector('.more-dropdown')).toBeNull();
     }
@@ -193,7 +193,7 @@ describe('Toolbar — More Actions menu', () => {
   it('moves through the menu with the arrow keys, from the button too, past disabled items', async () => {
     uiStore.operating = null;
     const { container } = render(Toolbar);
-    const button = iconBtn(container, 'ellipsis');
+    const button = iconBtn(container, 'menu');
     const outside = vi.fn();
     window.addEventListener('keydown', outside);
     const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
@@ -219,7 +219,7 @@ describe('Toolbar — More Actions menu', () => {
   it('git-running items are disabled while operating; Settings is not', async () => {
     uiStore.operating = 'fetch';
     const { container } = render(Toolbar);
-    await fireEvent.click(iconBtn(container, 'ellipsis'));
+    await fireEvent.click(iconBtn(container, 'menu'));
     expect(menuItem(container, 'Manage Remotes').disabled).toBe(true);
     expect(menuItem(container, 'User Details').disabled).toBe(true);
     expect(menuItem(container, 'Extension Settings').disabled).toBe(false);

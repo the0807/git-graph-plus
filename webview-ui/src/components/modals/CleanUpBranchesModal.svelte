@@ -20,7 +20,7 @@
   let { onClose, onDelete }: Props = $props();
 
   type Row = CleanupCandidate & { unmerged?: number };
-  interface Group { kind: 'merged' | 'gone'; label: string; hint: string; rows: Row[] }
+  interface Group { kind: 'merged' | 'gone'; label: string; rows: Row[] }
 
   let found = $state.raw<BranchCleanup | 'failed' | null>(null);
   /** The names picked. Only merged branches are to begin with. */
@@ -29,8 +29,8 @@
   const groups = $derived.by((): Group[] => {
     if (found === null || found === 'failed') return [];
     const all: Group[] = [
-      { kind: 'merged', label: t('cleanUp.merged', { base: found.base ?? '' }), hint: t('cleanUp.mergedHint'), rows: found.merged },
-      { kind: 'gone', label: t('cleanUp.gone'), hint: t('cleanUp.goneHint'), rows: found.gone },
+      { kind: 'merged', label: t('cleanUp.merged', { base: found.base ?? '' }), rows: found.merged },
+      { kind: 'gone', label: t('cleanUp.gone'), rows: found.gone },
     ];
     return all.filter(group => group.rows.length > 0);
   });
@@ -71,13 +71,12 @@
   {:else}
     <!-- One box that scrolls as a whole; each group's header stays in view. -->
     <div class="clean-up-list">
-      {#each groups as { kind, label, hint, rows } (kind)}
+      {#each groups as { kind, label, rows } (kind)}
         <section>
           <label class="modal-checkbox clean-up-header">
             <input type="checkbox" checked={allPicked(rows)} indeterminate={!allPicked(rows) && somePicked(rows)} onchange={e => pick(rows, e.currentTarget.checked)} />
             <span class="clean-up-label" use:tooltip={label}>{label}</span>
             <span class="clean-up-count">{rows.length}</span>
-            <span class="clean-up-hint clean-up-hint--{kind}"><i class="codicon codicon-{kind === 'merged' ? 'check' : 'warning'}"></i>{hint}</span>
           </label>
           <ul>
             {#each rows as row (row.name)}
@@ -110,9 +109,17 @@
   {/if}
   <div class="form-actions clean-up-actions">
     {#if total > 0}
-      <span class="modal-status" role="status">{t('cleanUp.selected', { count: String(chosen.length), total: String(total) })}</span>
+      <!-- Where the other modals tell whether there will be conflicts. -->
+      <span class="modal-status" class:is-warning={losesCommits} class:is-success={chosen.length > 0 && !losesCommits} role="status">
+        {#if chosen.length === 0}
+          {t('cleanUp.nonePicked')}
+        {:else}
+          <i class="codicon codicon-{losesCommits ? 'warning' : 'check modal-status-check'}"></i>
+          <span>{losesCommits ? t('cleanUp.losesCommits') : t('cleanUp.keepsCommits')}</span>
+        {/if}
+      </span>
       <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="danger-btn" disabled={chosen.length === 0} onclick={() => onDelete(chosen.map(({ name, hash }) => ({ name, hash })))}>{t('sidebar.delete')}</button>
+      <button class="danger-btn" disabled={chosen.length === 0} onclick={() => onDelete(chosen.map(({ name, hash }) => ({ name, hash })))}>{t('sidebar.delete')}{chosen.length > 0 ? ` (${chosen.length})` : ''}</button>
     {:else}
       <button onclick={onClose}>{found === null ? t('common.cancel') : t('common.close')}</button>
     {/if}
@@ -170,19 +177,6 @@
     background: rgba(128, 128, 128, 0.25);
     font-size: 11px;
   }
-  .clean-up-hint {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    flex-shrink: 0;
-    font-size: 11px;
-  }
-  .clean-up-hint .codicon {
-    font-size: 12px;
-  }
-  .clean-up-hint--merged { color: var(--status-success); }
-  .clean-up-hint--gone { color: var(--status-warning); }
   /* The whole row is the checkbox's label, so a click anywhere picks it. */
   .clean-up-row {
     align-items: flex-start;

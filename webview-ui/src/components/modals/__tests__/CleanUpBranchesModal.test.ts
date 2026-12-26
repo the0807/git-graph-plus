@@ -42,7 +42,8 @@ describe('CleanUpBranchesModal', () => {
     await fireEvent.click(box('Merged into'));
     expect(button().disabled).toBe(true);
     await fireEvent.click(box('Merged into'));
-    expect(container.querySelector('[role="status"]')?.textContent).toBe('2 of 3 selected');
+    expect(button().textContent).toBe('Delete (2)');
+    expect(container.querySelector('.modal-status.is-success')?.textContent).toContain('No commits are lost');
     await fireEvent.click(box('a'));
     expect([box('Merged into').checked, box('Merged into').indeterminate]).toEqual([false, true]);
   });

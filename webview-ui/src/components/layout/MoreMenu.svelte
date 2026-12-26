@@ -17,7 +17,7 @@
 
 <ToolbarMenu {dropdown} kind="more">
   {#snippet trigger()}
-    <ToolbarButton icon="ellipsis" label={t('toolbar.moreMenu')} alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
+    <ToolbarButton icon="menu" label={t('toolbar.moreMenu')} alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
   {/snippet}
   <button
     class="flow-dropdown-item"
