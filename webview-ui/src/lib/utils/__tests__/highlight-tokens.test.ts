@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { LanguageRegistration } from 'shiki';
 import { getHighlighter } from '../highlighter';
 import { ensureLanguage } from '../highlighter-languages';
@@ -28,6 +28,33 @@ describe('font styles', () => {
   });
 });
 
+describe('on a busy machine', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  /** Each look at the clock finds 200 ms gone: past Shiki's limit in no time. */
+  const slowClock = () => {
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 200));
+  };
+
+  it('colours a line to its end', async () => {
+    const h = await getHighlighter();
+    await ensureLanguage(h, 'typescript');
+    const file = () => highlightFileLines(h, 'const v0 = 0;\nconst a = 1;\n', 'typescript', 'dark-plus', new Set([1, 2]), () => false);
+    const line = () => highlightLineSync(h, 'const v0 = 0;', 'typescript', 'dark-plus');
+    const wanted = [await file(), line()];
+    slowClock();
+    expect([await file(), line()]).toEqual(wanted);
+  });
+
+  it('gives up on a very long line, rather than freeze', async () => {
+    const h = await getHighlighter();
+    await ensureLanguage(h, 'typescript');
+    slowClock();
+    const html = highlightLineSync(h, 'const a = 1;'.repeat(300), 'typescript', 'dark-plus');
+    expect(html.match(/<span/g)!.length).toBeLessThan(10);
+  });
+});
+
 describe('highlightFileLines', () => {
   // A block comment spanning a chunk boundary (line 100): its tail must still
   // colour as a comment, which needs the grammar state carried across chunks.
@@ -45,7 +72,7 @@ describe('highlightFileLines', () => {
     await ensureLanguage(h, 'typescript');
     const wanted = new Set([1, 99, 100, 101, 102]);
     const got = await highlightFileLines(h, source, 'typescript', 'dark-plus', wanted, () => false);
-    const whole = h.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens;
+    const whole = h.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus', tokenizeTimeLimit: 0 }).tokens;
     const expected = (n: number) =>
       whole[n - 1].map((t) => (t.color ? `<span style="color:${t.color}">${t.content}</span>` : t.content)).join('');
     expect([...got!.keys()].sort((a, b) => a - b)).toEqual([1, 99, 100, 101, 102]);

@@ -40,6 +40,18 @@ function sourceLines(text: string): string[] {
   return text.endsWith('\n') ? lines.slice(0, -1) : lines;
 }
 
+// Shiki gives up on a line after 500 ms and leaves the rest of it uncoloured.
+// On a busy machine a short line takes that long too: the first ones also wait
+// for the grammar's patterns to be compiled. So only a long line, which could
+// freeze the webview, keeps the limit.
+const LONG_LINE = 2000;
+const LONG_LINE_LIMIT_MS = 500;
+
+/** Shiki's `tokenizeTimeLimit` (per line, 0 is none) for these lines. */
+function timeLimit(lines: string[]): number {
+  return lines.some(line => line.length > LONG_LINE) ? LONG_LINE_LIMIT_MS : 0;
+}
+
 export function highlightLineSync(
   h: HighlighterCore,
   content: string,
@@ -51,7 +63,7 @@ export function highlightLineSync(
     const loadedLangs = h.getLoadedLanguages();
     if (!loadedLangs.includes(lang as never)) return escapeHtml(content);
 
-    const tokens = h.codeToTokens(content, { lang: lang as never, theme });
+    const tokens = h.codeToTokens(content, { lang: lang as never, theme, tokenizeTimeLimit: timeLimit([content]) });
     if (!tokens.tokens[0]) return escapeHtml(content);
 
     return tokensToHtml(tokens.tokens[0], content);
@@ -107,12 +119,14 @@ export async function highlightFileLines(
   for (let start = 0; start < last; start += FILE_CHUNK_LINES) {
     if (isCancelled()) return null;
     const end = Math.min(start + FILE_CHUNK_LINES, last);
+    const chunk = lines.slice(start, end);
     let result: TokensResult;
     try {
-      result = h.codeToTokens(forGrammar(lines.slice(start, end)), {
+      result = h.codeToTokens(forGrammar(chunk), {
         lang: lang as never,
         theme,
         grammarState: state,
+        tokenizeTimeLimit: timeLimit(chunk),
       });
     } catch {
       return plain();
