@@ -13,6 +13,8 @@
   "pushTagAfterCreateFailed": "Tag created, but pushing '{0}' failed: {1}",
   "pushTagsAfterPushFailed": "Pushed, but pushing the tags failed: {0}",
   "branchCreatedAndCheckedOut": "Switched to new branch '{0}'",
+  "undone": "Last action undone",
+  "undoChanged": "The repository changed since the undo was shown, so nothing was undone. Open it again to see what it would do now.",
   "branchDeleted": "Branch '{0}' deleted",
   "branchesDeleted": "{0} branches deleted",
   "branchesNotDeleted": "Not deleted, as they changed meanwhile or are in use: {0}",

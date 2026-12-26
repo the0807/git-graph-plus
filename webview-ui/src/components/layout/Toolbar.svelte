@@ -109,6 +109,7 @@
     />
     <span class="separator"></span>
     <ToolbarButton icon="archive" label={t('toolbar.stashDesc')} onclick={() => modalStore.openStashSave()} />
+    <ToolbarButton icon="discard" label={t('undo.title')} onclick={() => modalStore.openUndo()} />
     <span class="separator"></span>
     <FlowMenu />
     <span class="separator"></span>

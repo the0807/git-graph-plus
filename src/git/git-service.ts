@@ -31,6 +31,7 @@ import { GitRefs } from './git-refs';
 import { GitStatus } from './git-status';
 import { SharedReads } from './shared-reads';
 import { GitReflog } from './git-reflog';
+import { GitUndo } from './git-undo';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
 import type { FlowStatus, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowBranches, ConflictPrediction, ReflogEntry, OperationState, LfsFile, LfsLock, BisectState } from './types';
 import { formatWarning, logWarning } from '../utils/log';
@@ -71,6 +72,7 @@ export class GitService {
   private readonly historySearch: HistorySearch;
   private readonly fileHistoryReader: FileHistory;
   private readonly reflog: GitReflog;
+  private readonly undoer: GitUndo;
   private readonly signatures: GitSignatures;
   private readonly diffs: GitDiff;
   private readonly predictor: ConflictPredictor;
@@ -126,6 +128,7 @@ export class GitService {
     this.operation = new GitOperation(this.host);
     this.stash = new GitStash(this.host);
     this.bisect = new GitBisect(this.host);
+    this.undoer = new GitUndo(this.host, { head: () => this.head(), operation: () => this.getOperationState(), bisect: () => this.bisectStatus() });
     this.lfs = new GitLfs(this.host);
     this.flow = new GitFlow(this.host);
     this.difftool = new GitDifftool(this.host);
@@ -336,6 +339,10 @@ export class GitService {
 
   // --- Reflog (see GitReflog) ---
   getReflog(limit?: number, ref?: string): Promise<{ entries: ReflogEntry[]; hasMore: boolean }> { return this.reflog.read(limit, ref); }
+
+  // --- Undoing the last action (see GitUndo) ---
+  undoPlan(): ReturnType<GitUndo['plan']> { return this.undoer.plan(); }
+  undo(...args: Parameters<GitUndo['run']>): ReturnType<GitUndo['run']> { return this.undoer.run(...args); }
 
   // --- Signatures (see GitSignatures) ---
   getCommitSignature(hash: string): Promise<CommitSignature> { return this.signatures.ofCommit(hash); }

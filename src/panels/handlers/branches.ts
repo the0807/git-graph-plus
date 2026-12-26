@@ -266,6 +266,21 @@ export const branchesHandlers = {
     await ctx.refreshAll('full', { revealHead: true });
   },
 
+  getUndoPlan: async (ctx, message) => {
+    const plan = await ctx.gitService.undoPlan().catch((err: unknown) => {
+      logWarning('reading the last action failed', err);
+      return null; // the modal says it couldn't read it
+    });
+    ctx.post({ type: 'undoPlanData', payload: { requestId: message.payload.requestId, plan } });
+  },
+
+  undo: async (ctx, message) => {
+    await ctx.gitService.undo(message.payload.plan);
+    ctx.postOperationComplete('undo');
+    void vscode.window.showInformationMessage(t('undone'));
+    await ctx.refreshAll('full', { revealHead: true });
+  },
+
   cherryPick: async (ctx, message) => {
     // `commits` (oldest→newest) carries a multi-commit selection; fall back
     // to the single `commit` for the original single-commit flow.

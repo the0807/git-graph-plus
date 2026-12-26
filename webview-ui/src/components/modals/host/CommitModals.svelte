@@ -17,6 +17,7 @@
   import ResetModal from '../ResetModal.svelte';
   import RevertModal from '../RevertModal.svelte';
   import SquashModal from '../SquashModal.svelte';
+  import UndoModal from '../UndoModal.svelte';
 
   // Commits: amend, check out, reset, cherry-pick, revert, squash, interactive rebase.
 
@@ -67,6 +68,13 @@
     defaultMode={modalStore.reset.defaultMode}
     onConfirm={(mode) => { vscode.postMessage({ type: 'reset', payload: { ref: modalStore.reset.hash, mode } }); }}
     onClose={() => { modalStore.closeReset(); }}
+  />
+{/if}
+
+{#if modalStore.undo.show}
+  <UndoModal
+    onClose={() => { modalStore.closeUndo(); }}
+    onUndo={(plan) => { modalStore.closeUndo(); vscode.postMessage({ type: 'undo', payload: { plan } }); }}
   />
 {/if}
 

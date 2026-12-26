@@ -12,6 +12,7 @@ export function noPushRemoteText(reason: NoPushRemoteReason): string {
 const REFUSAL_TEXT: Record<RefusalReason, (detail: string) => string> = {
   'rebase-list-changed': () => t('rebaseListChanged'),
   'staged-before-squash': () => t('stagedBeforeSquash'),
+  'undo-changed': () => t('undoChanged'),
   'stash-gone': () => t('stashGone'),
   'remote-url-invalid': () => t('remoteUrlInvalid'),
   'remote-url-unsupported': detail => t('remoteUrlUnsupported', detail),

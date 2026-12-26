@@ -86,6 +86,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Fixup / Squash / Amend Commit** | Commit staged changes as a `fixup!` or `squash!` of any commit straight from its context menu, or an `amend!` that also replaces its message (staged changes optional), ready for autosquash |
 | **Cherry-pick & Revert** | Apply or undo specific commits (one or several selected at once), with `--no-commit` option; merge commits are picked/reverted against their first parent |
 | **Reset**                | Reset to any commit with soft, mixed, or hard mode                                                    |
+| **Undo Last Action**     | Take back the last commit, amend, merge, pull, rebase, cherry-pick, revert, reset or checkout from the toolbar, after seeing which commits leave or come back; uncommitted changes are kept, and undoing again redoes it |
 | **Tags**                 | Create lightweight or annotated tags; view tag details, push to remote, delete locally or from remote |
 | **Upstream Tracking**    | Automatic local/remote branch matching based on upstream configuration, and a Set Upstream dialog      |
 

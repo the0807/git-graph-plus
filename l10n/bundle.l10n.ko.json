@@ -13,6 +13,8 @@
   "pushTagAfterCreateFailed": "태그는 생성됐지만 '{0}' push에 실패했습니다: {1}",
   "pushTagsAfterPushFailed": "Push는 완료됐지만 태그 push에 실패했습니다: {0}",
   "branchCreatedAndCheckedOut": "새 브랜치 '{0}'(으)로 전환되었습니다",
+  "undone": "마지막 작업을 되돌렸습니다",
+  "undoChanged": "되돌릴 내용을 보여 준 뒤에 레포지토리가 바뀌어 되돌리지 않았습니다. 다시 열어 지금 되돌릴 내용을 확인하세요.",
   "branchDeleted": "브랜치 '{0}'이(가) 삭제되었습니다",
   "branchesDeleted": "브랜치 {0}개가 삭제되었습니다",
   "branchesNotDeleted": "그 사이 바뀌었거나 사용 중이라 삭제하지 않았습니다: {0}",

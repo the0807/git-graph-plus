@@ -34,6 +34,11 @@ class ModalStore {
   openCleanUpBranches() { this.cleanUpBranches = { show: true }; }
   closeCleanUpBranches() { this.cleanUpBranches = { show: false }; }
 
+  // ── Undo Last Action ──
+  undo = $state({ show: false });
+  openUndo() { this.undo = { show: true }; }
+  closeUndo() { this.undo = { show: false }; }
+
   // ── Delete Tag ──
   deleteTag = $state({ show: false, name: '' });
   openDeleteTag(name: string) { this.deleteTag = { show: true, name }; }
@@ -293,7 +298,7 @@ class ModalStore {
   // getters, so they aren't enumerable on the instance and must be listed by
   // name; reading this[key].show through the getter keeps anyOpen reactive.
   private static readonly MODAL_KEYS = [
-    'deleteBranch', 'cleanUpBranches', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
+    'deleteBranch', 'cleanUpBranches', 'undo', 'deleteTag', 'createBranch', 'createTag', 'merge', 'checkoutRemote',
     'renameBranch', 'deleteRemoteBranch', 'removeWorktree', 'stashApply',
     'stashSave', 'stashRestore', 'amend', 'setUpstream', 'fetch', 'pull', 'push',
     'flowInit', 'flowStart', 'flowFinish', 'pushTag', 'manageRemotes',

@@ -39,6 +39,7 @@ export class NoPushRemoteError extends Error {
 const REFUSALS = {
   'rebase-list-changed': () => 'The commits to rebase changed since they were listed',
   'staged-before-squash': () => 'Staged changes would become part of the squash commit',
+  'undo-changed': () => 'Something changed since the undo was shown',
   'stash-gone': () => 'The stash no longer exists',
   'remote-url-invalid': () => 'Invalid remote URL: empty, starting with \'-\' or with control characters',
   'remote-url-unsupported': (detail: string) => `Unsupported remote URL: ${detail}`,

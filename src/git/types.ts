@@ -217,6 +217,19 @@ export interface BranchInfo {
   hash: string;
 }
 
+/** What can be undone with GitUndo. */
+export type UndoableAction = 'commit' | 'amend' | 'merge' | 'cherry-pick' | 'revert' | 'pull' | 'rebase' | 'reset' | 'checkout';
+
+/** What undoing the last action would do. `message` is its reflog entry's. */
+export type UndoPlan =
+  /** Move the branch (null: a detached HEAD) back. `pushedTo`: the upstream
+   *  ref that has what is undone. */
+  | { kind: 'reset'; action: Exclude<UndoableAction, 'checkout'>; message: string; mode: 'soft' | 'mixed' | 'keep'; branch: string | null; from: string; to: string; pushedTo: string | null }
+  /** Check out the branch, or the commit (`detached`), left before. */
+  | { kind: 'checkout'; message: string; from: string; to: string; detached: boolean }
+  | { kind: 'none'; reason: 'empty' | 'busy' }
+  | { kind: 'none'; reason: 'unsupported'; message: string };
+
 /** A local branch offered for deletion, with the commit it was listed at. */
 export interface CleanupBranch { name: string; hash: string }
 

@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, HistoryMatches, BranchCleanup, CleanupBranch } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, HistoryMatches, BranchCleanup, CleanupBranch, UndoPlan } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -64,6 +64,7 @@ export type CompletedOperation =
   | 'stashBranch'
   | 'stashDrop'
   | 'stashSave'
+  | 'undo'
   | 'worktreeAdd'
   | 'worktreeRemove';
 
@@ -105,6 +106,10 @@ export type WebviewMessage =
   | { type: 'interactiveRebase'; payload: { base: string | null; todos: RebaseTodoInput[]; squashCount?: number; autostash?: boolean } }
   | { type: 'runClassicRebase'; payload: { base: string | null } }
   | { type: 'getRebaseCommits'; payload: { base: string | null; requestId: string } }
+  /** What undoing the last action would do. */
+  | { type: 'getUndoPlan'; payload: { requestId: string } }
+  /** Undo it as shown; refused when it would now do something else. */
+  | { type: 'undo'; payload: { plan: UndoPlan } }
   | { type: 'reset'; payload: { ref: string; mode: ResetMode } }
   | { type: 'push'; payload: { remote?: string; branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push only up to this commit of the current branch. */ commit?: string; /** Then push all tags to this remote. */ allTagsTo?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
@@ -235,6 +240,7 @@ export type ExtensionMessage =
   | { type: 'operationComplete'; payload: { operation: CompletedOperation } }
   | { type: 'operationPaused'; payload: { operation: PausableOperation } }
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
+  | { type: 'undoPlanData'; payload: { requestId: string; plan: UndoPlan | null } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }

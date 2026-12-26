@@ -109,6 +109,11 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     await act({ type: 'renameBranch', payload: { oldName: 'topic', newName: 'renamed' } });
     await act({ type: 'deleteBranch', payload: { name: 'renamed' } });
     git('branch', 'merged');
+    const merge = head(repo);
+    const plan = { kind: 'reset', action: 'merge', message: git('reflog', '-1', '--format=%gs'), mode: 'keep', branch: 'main', from: merge, to: git('rev-parse', 'HEAD^1'), pushedTo: null } as const;
+    await act({ type: 'undo', payload: { plan } });
+    expect(subjects()).toEqual(['one']);
+    git('reset', '-q', '--hard', merge);
     await act({ type: 'deleteBranches', payload: { branches: [{ name: 'merged', hash: head(repo) }] } });
     expect(branches()).toEqual(['main']);
     await act({ type: 'reset', payload: { ref: 'HEAD~1', mode: 'hard' } });

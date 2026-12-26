@@ -57,6 +57,7 @@ describe('modalStore.anyOpen', () => {
       stashRestore: () => modalStore.openStashRestore({ hash: 'h', index: 0, message: 'm' }, ['a']),
       deleteBranch: () => modalStore.openDeleteBranch('b'),
       cleanUpBranches: () => modalStore.openCleanUpBranches(),
+      undo: () => modalStore.openUndo(),
       deleteTag: () => modalStore.openDeleteTag('t'),
       deleteRemoteTag: () => modalStore.openDeleteRemoteTag('v1'),
       deleteRemoteBranch: () => modalStore.openDeleteRemoteBranch('origin', 'x'),

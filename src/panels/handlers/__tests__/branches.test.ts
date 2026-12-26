@@ -206,6 +206,21 @@ describe('reset', () => {
   });
 });
 
+describe('undo', () => {
+  it('answers without a plan when it could not be read', async () => {
+    h.gitProxy.undoPlan.mockRejectedValueOnce(new Error('boom'));
+    await send({ type: 'getUndoPlan', payload: { requestId: 'r' } });
+    expect(h.posted).toEqual([{ type: 'undoPlanData', payload: { requestId: 'r', plan: null } }]);
+  });
+
+  it('runs the plan shown, then scrolls to where HEAD went', async () => {
+    const plan = { kind: 'checkout', message: 'm', from: 'a', to: 'main', detached: false } as const;
+    await send({ type: 'undo', payload: { plan } });
+    expect(h.git.undo).toHaveBeenCalledWith(plan);
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { revealHead: true });
+  });
+});
+
 describe('cleaning up branches', () => {
   it('deleteBranches tells which branches are still there', async () => {
     gitReturns('deleteBranches', { deleted: ['a'], kept: ['b', 'c'] });
