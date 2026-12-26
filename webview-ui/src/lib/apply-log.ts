@@ -57,10 +57,11 @@ function newCommits(data: CommitGraphData): string[] {
 }
 
 /** Whether `data` is the graph on screen seen another way: a fold, Simplify, a
- *  pin or the reflog toggle. */
+ *  pin, the reflog toggle or another filter, which alone sets `loading` over a
+ *  graph that is there. */
 function changesView(data: CommitGraphData): boolean {
   return commitStore.commits.length > 0
-    && (data.viewOnly === true || graphViewStore.reflogShown !== uiStore.showReflogCommits);
+    && (data.viewOnly === true || commitStore.loading || graphViewStore.reflogShown !== uiStore.showReflogCommits);
 }
 
 /** Show a new log: fade in the commits it adds, drop a selection it no longer holds, and let failed

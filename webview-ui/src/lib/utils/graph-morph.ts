@@ -10,14 +10,36 @@ const metaOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('
 const linesOf = (content: Element) => content.querySelector<SVGSVGElement>('.graph-lines');
 const messageOf = (row: Element) => row.querySelector<HTMLElement>('.col-message');
 
+/** A badge, the subject or a mark in a row's message, and how far it is from
+ *  where the message starts. */
+interface MessagePart { el: HTMLElement; left: number }
+
+const PART_KINDS = ['badge-cloud-only', 'commit-subject', 'fold-count', 'local-dot', 'remote-dot'];
+
+/** The parts of a row's message by what they stand for, so that those of two
+ *  graphs can be matched. `el` is taken from `copy`, which has no layout. */
+function messageParts(row: Element, copy: Element = row): Map<string, MessagePart> {
+  const parts = new Map<string, MessagePart>();
+  const [message, copied] = [messageOf(row), messageOf(copy)];
+  if (!message || !copied) return parts;
+  const start = parseFloat(message.style.paddingLeft) || 0;
+  [...message.children].forEach((part, i) => {
+    const kind = PART_KINDS.find(k => part.classList.contains(k)) ?? part.textContent.trim();
+    let key = kind;
+    for (let n = 2; parts.has(key); n++) key = `${kind} ${n}`;
+    parts.set(key, { el: copied.children[i] as HTMLElement, left: (part as HTMLElement).offsetLeft - start });
+  });
+  return parts;
+}
+
 /**
  * Moves the graph from one view of it to the next (a fold, Simplify, a pin, the
- * reflog toggle): rows and lines close up or make room together. The new graph
+ * reflog toggle, a filter): rows and lines close up or make room together. The new graph
  * is there at once, and its parts start from their old places. A copy of the old
  * one on top shows the rows and lines that are going. Only what is rendered moves.
  */
 export class GraphMorph {
-  private old: { content: HTMLElement; top: number; left: number } | null = null;
+  private old: { content: HTMLElement; parts: Map<string, MessagePart>[]; top: number; left: number; opacity: string } | null = null;
   private ghost: HTMLElement | null = null;
   private animations: Animation[] = [];
 
@@ -33,7 +55,10 @@ export class GraphMorph {
     const { container } = this.scroll;
     const { content } = this;
     if (!container || !content || container.clientHeight === 0 || motionOff()) return;
-    this.old = { content: content.cloneNode(true) as HTMLElement, top: container.scrollTop, left: container.scrollLeft };
+    const copy = content.cloneNode(true) as HTMLElement;
+    const copiedRows = rowsOf(copy);
+    const parts = rowsOf(content).map((row, i) => messageParts(row, copiedRows[i]));
+    this.old = { content: copy, parts, top: container.scrollTop, left: container.scrollLeft, opacity: getComputedStyle(content).opacity };
   }
 
   /** Start moving; call once the new graph is on the page and scrolled. */
@@ -49,8 +74,11 @@ export class GraphMorph {
     const startOf = (y: number) => morph.fromOld(y) + shift;
     const oldRows = new Map(rowsOf(old.content).map(row => [row.dataset.hash, row]));
 
-    // The new graph, from the old places.
+    const oldParts = new Map([...oldRows.keys()].map((hash, i) => [hash, old.parts[i]]));
+
+    // The new graph, from the old places. Measured before anything moves.
     const newRows = rowsOf(content);
+    const newParts = new Map(newRows.map(row => [row.dataset.hash, messageParts(row)]));
     const first = after.indexOf(newRows[0]?.dataset.hash ?? '');
     const metas = metaOf(content);
     newRows.forEach((row, i) => {
@@ -62,6 +90,7 @@ export class GraphMorph {
       if (was && is && was.style.paddingLeft !== is.style.paddingLeft) {
         this.animate(is, [{ paddingLeft: was.style.paddingLeft }, { paddingLeft: is.style.paddingLeft }]);
       }
+      if (from && morph.kept.has(hash)) this.moveParts(oldParts.get(hash), newParts.get(hash));
     });
     const span = [first * ROW_HEIGHT, (first + newRows.length) * ROW_HEIGHT] as const;
     const lines = linesOf(content);
@@ -79,10 +108,14 @@ export class GraphMorph {
       const y = (firstOld + i) * ROW_HEIGHT;
       for (const el of [row, oldMetas[i]]) {
         if (!el) continue;
-        if (drawn.has(hash) && morph.kept.has(hash)) el.style.visibility = 'hidden';
-        else this.move(el, shift, morph.toNew(y) - y, morph.kept.has(hash) ? undefined : 'out');
+        const stays = drawn.has(hash) && morph.kept.has(hash);
+        // Its badges that go still show.
+        if (stays) el.style.visibility = 'hidden';
+        if (!stays || el === row) this.move(el, shift, morph.toNew(y) - y, morph.kept.has(hash) ? undefined : 'out');
       }
     });
+    // Dimmed while a slow filter loaded: it comes back together with the new one.
+    if (Number(old.opacity) < 1) this.animate(old.content, [{ opacity: old.opacity }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
     const oldLines = linesOf(old.content);
     if (oldLines) {
       this.moveLines(oldLines, [firstOld * ROW_HEIGHT, (firstOld + oldRows.size) * ROW_HEIGHT], y => y + shift, morph.toNew);
@@ -129,12 +162,32 @@ export class GraphMorph {
     return animation;
   }
 
-  /** Move an element between two offsets, showing it only once there is room
-   *  for it, or hiding it before that is gone. */
+  /** Show an element only once there is room for it, or hide it before that is gone. */
+  private fade(el: Element, way: 'in' | 'out'): void {
+    this.animate(el, way === 'in'
+      ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, {}]
+      : [{}, { opacity: 0, offset: 0.5 }, { opacity: 0 }]);
+  }
+
+  /** Move an element between two offsets. */
   private move(el: Element, from: number, to: number, fade?: 'in' | 'out'): void {
     if (from !== 0 || to !== 0) this.animate(el, [{ translate: `0 ${from}px` }, { translate: `0 ${to}px` }]);
-    if (fade === 'in') this.animate(el, [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, {}]);
-    if (fade === 'out') this.animate(el, [{}, { opacity: 0, offset: 0.5 }, { opacity: 0 }]);
+    if (fade) this.fade(el, fade);
+  }
+
+  /** Within a row that stays: badges come and go, and the rest makes room. */
+  private moveParts(before: Map<string, MessagePart> | undefined, after: Map<string, MessagePart> | undefined): void {
+    if (!before || !after) return;
+    for (const [key, { el, left }] of after) {
+      const from = before.get(key);
+      if (!from) this.fade(el, 'in');
+      else if (from.left !== left) this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }]);
+    }
+    for (const [key, { el }] of before) {
+      if (after.has(key)) continue;
+      el.style.visibility = 'visible';
+      this.fade(el, 'out');
+    }
   }
 
   private moveLines(svg: SVGSVGElement, [top, bottom]: readonly [number, number], from: (y: number) => number, to: (y: number) => number): void {

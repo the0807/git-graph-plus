@@ -110,6 +110,12 @@
   });
   // Rows added or taken away above the view (new commits, a fold) don't move it.
   const morph = new GraphMorph(scroll);
+  // The badges follow the source filter together with the rows, not before.
+  let lastFilter: string[] | undefined;
+  const shownFilter = $derived.by(() => {
+    if (!reloading || !lastFilter) lastFilter = remoteFilter;
+    return lastFilter;
+  });
   let morphing = false;
   let rowsBefore = untrack(() => displayCommits);
   $effect.pre(() => {
@@ -410,7 +416,7 @@
             unpushed={branchSets.currentBranchLocalOnly.has(commit.hash)}
             unpulled={branchSets.currentBranchRemoteAhead.has(commit.hash)}
             localBranches={localBranchMap}
-            {remoteFilter}
+            remoteFilter={shownFilter}
             tabStop={tabStopHash === commit.hash}
             {horizontalScroll}
             {metaWidth}

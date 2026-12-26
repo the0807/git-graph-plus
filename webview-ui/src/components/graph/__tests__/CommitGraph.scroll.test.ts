@@ -214,6 +214,29 @@ describe('CommitGraph while its rows change', () => {
     expect(container.querySelector('.graph-ghost')).toBeNull();
   });
 
+  it('fades the badges a source filter takes away, once its log is there', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    const log = () => {
+      const data = rows(...old);
+      data.commits[1].refs = [{ type: 'remote-branch', name: 'dev', remote: 'origin' }];
+      return data;
+    };
+    applyLog(log());
+    const { container, rerender } = renderCommitGraph({ remoteFilter: [] });
+    await tick();
+    const badges = (root: Element) => [...root.querySelectorAll<HTMLElement>('.ref-badge')];
+    commitStore.setLoading(true);
+    await rerender({ remoteFilter: [':local'] });
+    expect(badges(container).map(b => b.textContent.trim())).toEqual(['origin/dev']);
+    applyLog(log());
+    await tick();
+    await tick();
+    const ghost = container.querySelector('.graph-ghost')!;
+    expect(badges(ghost).map(b => b.style.visibility)).toEqual(['visible']);
+    expect(ghost.querySelector<HTMLElement>('.commit-row')!.style.visibility).toBe('hidden');
+    expect(badges(container.querySelector('.visible-rows')!)).toEqual([]);
+  });
+
   it('stays, dimmed, while another filter loads, and says so on the first load', async () => {
     commitStore.setLoading(true);
     const { container } = renderCommitGraph();
