@@ -82,6 +82,8 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
       // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
     ], [
+      copyItem(t('graph.copyBranchName'), branch),
+    ], [
       ...(worktree ? [{
         label: t('graph.removeWorktree'),
         action: () => { modalStore.openRemoveWorktree(worktree.path, branch); },
@@ -92,8 +94,6 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
         action: () => { modalStore.openDeleteBranch(branch); },
         danger: true,
       }]),
-    ], [
-      copyItem(t('graph.copyBranchName'), branch),
     ]]),
   };
 }
@@ -104,19 +104,19 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
     label: fullName,
     icon: 'cloud',
     action: noop,
-    children: [
+    children: joinMenuGroups([[
       { label: t('sidebar.checkout'), action: () => ctx.checkoutRemote(fullName, ref.name) },
       ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx)]),
       pullRequestItem(ref.remote, ref.name, ref.remote),
-      MENU_SEPARATOR,
+    ], [
+      copyItem(t('graph.copyBranchName'), fullName),
+    ], [
       {
         label: t('graph.deleteRemoteBranch'),
         action: () => { modalStore.openDeleteRemoteBranch(ref.remote, ref.name); },
         danger: true,
       },
-      MENU_SEPARATOR,
-      copyItem(t('graph.copyBranchName'), fullName),
-    ],
+    ]]),
   };
 }
 
@@ -139,6 +139,8 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
         action: () => modalStore.openPushTag(tag, defaultRemote),
       }] : []),
       MENU_SEPARATOR,
+      copyItem(t('graph.copyTagName'), tag),
+      MENU_SEPARATOR,
       { label: t('graph.deleteTag'), action: () => { modalStore.openDeleteTag(tag); }, danger: true },
       // Remote only, keeping the local tag (the sidebar offers the same).
       ...(branchStore.remotes.length > 0 ? [{
@@ -146,8 +148,6 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
         action: () => { modalStore.openDeleteRemoteTag(tag); },
         danger: true,
       }] : []),
-      MENU_SEPARATOR,
-      copyItem(t('graph.copyTagName'), tag),
     ],
   };
 }

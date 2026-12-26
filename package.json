@@ -613,17 +613,17 @@
         {
           "command": "gitGraphPlus.removeWorktree",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch-worktree(|-mr)$/",
-          "group": "2_danger@1"
+          "group": "3_danger@1"
         },
         {
           "command": "gitGraphPlus.deleteBranch",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
-          "group": "2_danger@2"
+          "group": "3_danger@2"
         },
         {
           "command": "gitGraphPlus.copyBranchName",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
-          "group": "3_copy@1"
+          "group": "2_copy@1"
         },
         {
           "command": "gitGraphPlus.checkoutRemoteBranch",
@@ -648,12 +648,12 @@
         {
           "command": "gitGraphPlus.deleteRemoteBranch",
           "when": "view == gitGraphPlus.remotes && viewItem =~ /^remote-branch(|-mr)$/",
-          "group": "2_danger@1"
+          "group": "3_danger@1"
         },
         {
           "command": "gitGraphPlus.copyBranchName",
           "when": "view == gitGraphPlus.remotes && viewItem =~ /^remote-branch(|-mr)$/",
-          "group": "3_copy@1"
+          "group": "2_copy@1"
         },
         {
           "command": "gitGraphPlus.openRemoteInBrowser",
@@ -673,7 +673,7 @@
         {
           "command": "gitGraphPlus.removeRemote",
           "when": "view == gitGraphPlus.remotes && viewItem == remote",
-          "group": "2_danger@1"
+          "group": "3_danger@1"
         },
         {
           "command": "gitGraphPlus.checkoutTag",
@@ -698,17 +698,17 @@
         {
           "command": "gitGraphPlus.deleteTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
-          "group": "2_danger@1"
+          "group": "3_danger@1"
         },
         {
           "command": "gitGraphPlus.deleteRemoteTag",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
-          "group": "2_danger@2"
+          "group": "3_danger@2"
         },
         {
           "command": "gitGraphPlus.copyTagName",
           "when": "view == gitGraphPlus.tags && viewItem == tag",
-          "group": "3_copy@1"
+          "group": "2_copy@1"
         },
         {
           "command": "gitGraphPlus.showStashInGraph",
@@ -738,7 +738,7 @@
         {
           "command": "gitGraphPlus.stashDrop",
           "when": "view == gitGraphPlus.stashes && viewItem == stash",
-          "group": "2_danger@1"
+          "group": "3_danger@1"
         },
         {
           "command": "gitGraphPlus.openWorktree",
@@ -753,7 +753,7 @@
         {
           "command": "gitGraphPlus.removeWorktree",
           "when": "view == gitGraphPlus.worktrees && viewItem == worktree",
-          "group": "2_danger@1"
+          "group": "3_danger@1"
         }
       ]
     },

@@ -19,12 +19,12 @@ describe('sidebarMenus', () => {
   });
 
   it('gives each kind of row its own menu, in order', () => {
-    expect(menuOf('branches', 'branch')).toEqual(['checkoutBranch', 'addWorktree', 'mergeBranch', 'pushBranch', 'createPullRequest', 'setUpstream', 'renameBranch', 'deleteBranch', 'copyBranchName']);
+    expect(menuOf('branches', 'branch')).toEqual(['checkoutBranch', 'addWorktree', 'mergeBranch', 'pushBranch', 'createPullRequest', 'setUpstream', 'renameBranch', 'copyBranchName', 'deleteBranch']);
     expect(menuOf('branches', 'branch-current')).toEqual(['addWorktree', 'pushBranch', 'createPullRequest', 'setUpstream', 'renameBranch', 'copyBranchName']);
-    expect(menuOf('branches', 'branch-worktree-mr')).toEqual(['checkoutBranch', 'mergeBranch', 'pushBranch', 'createMergeRequest', 'renameBranch', 'removeWorktree', 'deleteBranch', 'copyBranchName']);
+    expect(menuOf('branches', 'branch-worktree-mr')).toEqual(['checkoutBranch', 'mergeBranch', 'pushBranch', 'createMergeRequest', 'renameBranch', 'copyBranchName', 'removeWorktree', 'deleteBranch']);
     expect(menuOf('branches', 'branch-folder')).toEqual([]);
-    expect(menuOf('remotes', 'remote-branch')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'createPullRequest', 'deleteRemoteBranch', 'copyBranchName']);
-    expect(menuOf('remotes', 'remote-branch-mr')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'createMergeRequest', 'deleteRemoteBranch', 'copyBranchName']);
+    expect(menuOf('remotes', 'remote-branch')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'createPullRequest', 'copyBranchName', 'deleteRemoteBranch']);
+    expect(menuOf('remotes', 'remote-branch-mr')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'createMergeRequest', 'copyBranchName', 'deleteRemoteBranch']);
     expect(menuOf('worktrees', 'worktree-main')).toEqual(['openWorktree', 'openWorktreeInFileExplorer']);
     expect(menus.item.filter(i => i.inline).map(i => [i.view, short(i.command), i.icon])).toEqual([['remotes', 'openRemoteInBrowser', 'link-external']]);
   });

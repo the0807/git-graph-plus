@@ -39,7 +39,7 @@ describe('buildRefMenuItems', () => {
     expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
       label: 'feat',
       icon: 'git-branch',
-      children: ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch', 'Delete Branch', 'Copy Branch Name'],
+      children: ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch', 'Copy Branch Name', 'Delete Branch'],
     }]);
   });
 
@@ -74,7 +74,7 @@ describe('buildRefMenuItems', () => {
   it('pushes a local branch, checked out or not, where there is a remote', () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const [feat] = buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx());
-    expect(menuLabels(feat.children)).toEqual(['Checkout', 'New Worktree', "Merge into 'main'", 'Push', 'Create Pull Request', 'Set Upstream', 'Rename Branch', 'Delete Branch', 'Copy Branch Name']);
+    expect(menuLabels(feat.children)).toEqual(['Checkout', 'New Worktree', "Merge into 'main'", 'Push', 'Create Pull Request', 'Set Upstream', 'Rename Branch', 'Copy Branch Name', 'Delete Branch']);
     menuAction(feat.children, 'Push').action();
     expect(modalStore.push).toMatchObject({ show: true, remote: 'origin', branch: 'feat' });
     expect(labels([{ type: 'remote-branch', remote: 'origin', name: 'feat' }])[0].children).not.toContain('Push');
@@ -89,7 +89,7 @@ describe('buildRefMenuItems', () => {
     expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
       label: 'feat',
       icon: 'worktree',
-      children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Remove Worktree', 'Delete Branch', 'Copy Branch Name'],
+      children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Copy Branch Name', 'Remove Worktree', 'Delete Branch'],
     }]);
   });
 
@@ -163,8 +163,8 @@ describe('branch submenu groups', () => {
   it('keeps rename with the other branch actions, apart from delete', () => {
     expect(groups({ type: 'branch', name: 'feat' })).toEqual([
       ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch'],
-      ['Delete Branch'],
       ['Copy Branch Name'],
+      ['Delete Branch'],
     ]);
   });
 
@@ -183,7 +183,7 @@ describe('tag submenu', () => {
   it('checks out the tag, and offers pushing it or deleting it from the remote only when there is one', () => {
     const c = ctx();
     expect(menuLabels(children(c))).toEqual([
-      'Checkout', "Show 'v1' Details", "Merge into 'main'", 'Delete Tag', 'Copy Tag Name',
+      'Checkout', "Show 'v1' Details", "Merge into 'main'", 'Copy Tag Name', 'Delete Tag',
     ]);
     menuAction(children(c), 'Checkout').action();
     expect(c.checkoutTag).toHaveBeenCalledWith('v1');

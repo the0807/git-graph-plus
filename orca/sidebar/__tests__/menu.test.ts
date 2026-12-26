@@ -8,7 +8,7 @@ describe('menuItems', () => {
   it('has the entries of VS Code\'s menu, in groups, with the deletions marked', () => {
     const run = vi.fn();
     const items = menuItems(menus, 'tags', row('tag:v1', { context: 'tag' }), 'en', run);
-    expect(labels(items)).toEqual(['Checkout Tag', 'Show Tag Details', 'Merge into Current Branch', 'Push Tag to Remote', '-', 'Delete Tag', 'Delete Tag from Remote', '-', 'Copy Tag Name']);
+    expect(labels(items)).toEqual(['Checkout Tag', 'Show Tag Details', 'Merge into Current Branch', 'Push Tag to Remote', '-', 'Copy Tag Name', '-', 'Delete Tag', 'Delete Tag from Remote']);
     expect(items.filter(i => !i.separator && i.danger)).toHaveLength(2);
     const [checkout] = items;
     if (!checkout.separator) checkout.action();
