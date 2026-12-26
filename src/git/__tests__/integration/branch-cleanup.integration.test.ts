@@ -37,7 +37,7 @@ describe('cleaning up branches', () => {
     const cleanup = await svc.branchCleanup();
     expect(cleanup).toEqual({
       base: 'main',
-      merged: [{ name: 'feat/merged', hash: git('rev-parse', 'feat/merged'), subject: 'feat/merged', ...by }],
+      merged: [{ name: 'feat/merged', hash: git('rev-parse', 'feat/merged'), subject: 'feat/merged', ...by, atBase: false }],
       gone: [{ name: 'squashed', hash: git('rev-parse', 'squashed'), subject: 'squashed', ...by, unmerged: 1 }],
     });
   });
@@ -46,6 +46,16 @@ describe('cleaning up branches', () => {
     branchWith('feat', 'f.txt');
     git('push', '-q', 'origin', 'feat:main');
     expect(names((await svc.branchCleanup()).merged)).toEqual(['feat']);
+  });
+
+  it('tells a branch on the same commit as the default branch or its upstream, as a new one is', async () => {
+    git('branch', 'old');
+    branchWith('feat', 'f.txt');
+    git('push', '-q', 'origin', 'feat:main');
+    commit(repo.path, 'two', { 'b.txt': '1\n' });
+    git('branch', 'new');
+    const { merged } = await svc.branchCleanup();
+    expect(merged.map(b => [b.name, b.atBase])).toEqual([['feat', true], ['new', true], ['old', false]]);
   });
 
   it('leaves out the current branch, long-lived ones and those checked out in a worktree', async () => {

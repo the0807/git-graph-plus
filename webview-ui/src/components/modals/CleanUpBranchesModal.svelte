@@ -23,7 +23,8 @@
   interface Group { kind: 'merged' | 'gone'; label: string; rows: Row[] }
 
   let found = $state.raw<BranchCleanup | 'failed' | null>(null);
-  /** The names picked. Only merged branches are to begin with. */
+  /** The names picked. To begin with, the merged branches, except those that
+   *  may just have been created. */
   const picked = new SvelteSet<string>();
 
   const groups = $derived.by((): Group[] => {
@@ -42,7 +43,7 @@
     const req = requestFromHost('branchCleanupData', requestId => ({ type: 'getBranchCleanup', payload: { requestId } }), CLEANUP_TIMEOUT_MS);
     req.promise.then(({ cleanup }) => {
       found = cleanup ?? 'failed';
-      for (const { name } of cleanup?.merged ?? []) picked.add(name);
+      for (const { name, atBase } of cleanup?.merged ?? []) if (!atBase) picked.add(name);
     }, () => { found = 'failed'; });
     return req.cancel;
   });

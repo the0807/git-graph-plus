@@ -43,26 +43,32 @@ export class BranchCleaner {
     const kept = new Set([...LONG_LIVED, ...(flow?.bases ?? []).map(b => b.name), ...worktrees.map(w => w.branch)]);
     if (base) kept.add(base);
     const candidates = branches.filter(b => !b.current && !kept.has(b.name));
-    const merged = await this.mergedInto(branches.find(b => b.name === base));
+    const { merged, tips } = await this.mergedInto(branches.find(b => b.name === base));
     const gone = candidates.filter(b => b.gone && !merged.has(b.name));
     // A squash-merged branch is among these: git can't tell that it was merged.
     const unmerged = await mapLimit(gone, COUNTS_AT_ONCE, b => this.unmergedCount(b.hash, base));
     const pick = ({ name, hash, subject, author, authorEmail, date }: LocalBranch): CleanupCandidate => ({ name, hash, subject, author, authorEmail, date });
     return {
       base,
-      merged: candidates.filter(b => merged.has(b.name)).map(pick),
+      merged: candidates.filter(b => merged.has(b.name)).map(b => ({ ...pick(b), atBase: tips.has(b.hash) })),
       gone: gone.map((b, i) => ({ ...pick(b), unmerged: unmerged[i] })),
     };
   }
 
   /** The branches merged into `base`, or into its upstream, which has the
-   *  merged pull requests that `base` hasn't pulled yet. */
-  private async mergedInto(base: LocalBranch | undefined): Promise<Set<string>> {
-    if (!base) return new Set();
+   *  merged pull requests that `base` hasn't pulled yet. `tips`: the commits
+   *  those two are on. */
+  private async mergedInto(base: LocalBranch | undefined): Promise<{ merged: Set<string>; tips: Set<string> }> {
+    if (!base) return { merged: new Set(), tips: new Set() };
     const targets = [headRef(base.name), ...(base.upstream && !base.gone ? [base.upstream] : [])];
-    const lists = await Promise.all(targets.map(target =>
-      this.git.exec(['for-each-ref', `--merged=${target}`, '--format=%(refname)', 'refs/heads'])));
-    return new Set(lists.flatMap(out => out.split('\n').filter(Boolean).map(ref => ref.slice(HEADS_PREFIX.length))));
+    const [tips, ...lists] = await Promise.all([
+      this.git.exec(['for-each-ref', '--format=%(objectname)', ...targets]),
+      ...targets.map(target => this.git.exec(['for-each-ref', `--merged=${target}`, '--format=%(refname)', 'refs/heads'])),
+    ]);
+    return {
+      merged: new Set(lists.flatMap(out => out.split('\n').filter(Boolean).map(ref => ref.slice(HEADS_PREFIX.length)))),
+      tips: new Set(tips.split('\n').filter(Boolean)),
+    };
   }
 
   /** How many commits only this branch has: neither `base` nor a remote does. */

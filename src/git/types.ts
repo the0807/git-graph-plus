@@ -243,7 +243,9 @@ export interface CleanupCandidate extends CleanupBranch { subject: string; autho
 export interface BranchCleanup {
   /** The default branch, which `merged` is judged against; null when there is none. */
   base: string | null;
-  merged: CleanupCandidate[];
+  /** `atBase`: on the commit `base` or its upstream is on, as a branch just
+   *  created is before its first commit. */
+  merged: Array<CleanupCandidate & { atBase: boolean }>;
   /** Their upstream is gone. `unmerged`: commits that only this branch has. */
   gone: Array<CleanupCandidate & { unmerged: number }>;
 }

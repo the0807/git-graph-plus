@@ -8,7 +8,7 @@ import CleanUpBranchesModal from '../CleanUpBranchesModal.svelte';
 const by = { subject: 'Fix login', author: 'Ann', authorEmail: 'ann@example.com', date: '2024-01-01T00:00:00Z' };
 const cleanup: BranchCleanup = {
   base: 'main',
-  merged: [{ name: 'a', hash: '1', ...by }, { name: 'b', hash: '2', ...by }],
+  merged: [{ name: 'a', hash: '1', ...by, atBase: false }, { name: 'b', hash: '2', ...by, atBase: false }],
   gone: [{ name: 'squashed', hash: '3', ...by, unmerged: 2 }],
 };
 
@@ -35,6 +35,12 @@ describe('CleanUpBranchesModal', () => {
     expect(container.querySelector('.modal-warning')).not.toBeNull();
     await fireEvent.click(button());
     expect(onDelete).toHaveBeenCalledWith([{ name: 'a', hash: '1' }, { name: 'b', hash: '2' }, { name: 'squashed', hash: '3' }]);
+  });
+
+  it('leaves a branch that may be new for the user to pick', async () => {
+    const { button, box } = await mount({ ...cleanup, merged: [cleanup.merged[0], { ...cleanup.merged[1], atBase: true }] });
+    expect([box('a').checked, box('b').checked]).toEqual([true, false]);
+    expect(button().textContent).toBe('Delete (1)');
   });
 
   it('picks and leaves out a whole group at once', async () => {
