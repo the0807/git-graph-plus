@@ -5,8 +5,8 @@
 
 :root {
   --motion-popup: 150ms;
-  --motion-panel: 280ms;
-  --motion-dialog: 280ms;
+  --motion-panel: 250ms;
+  --motion-dialog: 250ms;
   /* The times in lib/stores/row-effects.svelte.ts outlast these two. */
   --motion-row-flash: 1100ms;
   --motion-row-arrival: 600ms;
