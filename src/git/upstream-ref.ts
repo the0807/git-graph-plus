@@ -18,6 +18,15 @@ export function splitUpstreamRef(upstream: string, remoteNames: readonly string[
   return { remote, branch: upstream.slice(remote.length + 1) };
 }
 
+/** The remote and branch that local branch `branch` tracks; null when it has no
+ *  upstream, or a branch of this repository as one. */
+export function trackedOnRemote(
+  branch: { upstream?: string; upstreamIsLocal?: boolean } | null | undefined,
+  remoteNames: readonly string[],
+): { remote: string; branch: string } | null {
+  return branch?.upstream && !branch.upstreamIsLocal ? splitUpstreamRef(branch.upstream, remoteNames) : null;
+}
+
 /** The remote that stands for the repository where none is named: `preferred`
  *  (`checkout.defaultRemote`) while there is one of that name, else `origin`,
  *  else the first one. Null without remotes. */
@@ -27,7 +36,7 @@ export function mainRemote(remoteNames: readonly string[], preferred?: string | 
 }
 
 /** What deleteRemoteBranchTarget needs of a branch (BranchInfo fits). */
-interface BranchLike { name: string; remote?: string; upstream?: string }
+interface BranchLike { name: string; remote?: string; upstream?: string; upstreamIsLocal?: boolean }
 
 /**
  * The remote branch "also delete the remote branch" removes for local branch
@@ -42,8 +51,9 @@ export function deleteRemoteBranchTarget(
   remoteNames: readonly string[],
 ): { remote: string; branch: string } | null {
   const exists = (full: string) => branches.some(b => b.remote && b.name === full);
-  const upstream = branches.find(b => !b.remote && b.name === name)?.upstream;
-  if (upstream && exists(upstream)) return splitUpstreamRef(upstream, remoteNames);
+  const local = branches.find(b => !b.remote && b.name === name);
+  const tracked = trackedOnRemote(local, remoteNames);
+  if (tracked && exists(`${tracked.remote}/${tracked.branch}`)) return tracked;
   const remote = mainRemote(remoteNames.filter(r => exists(`${r}/${name}`)));
   return remote ? { remote, branch: name } : null;
 }

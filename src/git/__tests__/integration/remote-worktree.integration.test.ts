@@ -244,6 +244,34 @@ describe('GitService integration — remote operations (local bare)', () => {
     });
   });
 
+  // `git checkout -b feat --track feature/x`: the upstream is no remote branch.
+  it('a branch that tracks a local one is pushed to the remote, not into that branch', async () => {
+    await svc.push('origin', 'main', { setUpstream: true });
+    runGit(workRepo.path, ['branch', 'feature/x']);
+    const untouched = head(workRepo.path);
+    runGit(workRepo.path, ['checkout', '-b', 'feat', '--track', 'feature/x']);
+    const pushed = () => runGit(bareRepo.path, ['rev-parse', 'refs/heads/feat']).trim();
+
+    const first = commit(workRepo.path, 'one', { '1.txt': '1\n' });
+    svc = new GitService(workRepo.path);
+    await svc.pushCurrentBranch();
+    expect(pushed()).toBe(first);
+
+    const second = commit(workRepo.path, 'two', { '2.txt': '2\n' });
+    svc.invalidateReads();
+    await svc.pushCommit(second);
+    expect(pushed()).toBe(second);
+
+    const third = commit(workRepo.path, 'three', { '3.txt': '3\n' });
+    runGit(workRepo.path, ['checkout', 'main']);
+    svc.invalidateReads();
+    await svc.pushBranch('feat');
+    expect(pushed()).toBe(third);
+
+    expect(runGit(workRepo.path, ['rev-parse', 'feature/x']).trim()).toBe(untouched);
+    expect(runGit(workRepo.path, ['rev-parse', '--symbolic-full-name', 'feat@{upstream}']).trim()).toBe('refs/heads/feature/x');
+  });
+
   // Fork workflow: the branch tracks the upstream repo, pushes go to the fork.
   describe('a push remote other than the upstream', () => {
     let fork: TempRepo;

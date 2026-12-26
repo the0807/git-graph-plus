@@ -180,7 +180,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.setUpstream', (branchItem: BranchArg) => {
       const branch = branchItem?.branch;
       if (branch?.name) {
-        showModal({ modal: 'setUpstream', branchName: branch.name, upstream: branch.upstream });
+        showModal({ modal: 'setUpstream', branchName: branch.name, upstream: branch.upstreamIsLocal ? undefined : branch.upstream });
       }
     }),
     vscode.commands.registerCommand('gitGraphPlus.copyBranchName', async (branchItem: BranchArg) => {

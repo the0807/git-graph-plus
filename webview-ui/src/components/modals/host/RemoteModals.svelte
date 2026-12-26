@@ -58,12 +58,13 @@
 {/if}
 
 {#if modalStore.push.show && pushedBranch}
-  {@const { name, upstream, upstreamGone, pushRemote, current } = pushedBranch}
+  {@const { name, upstream, upstreamIsLocal, upstreamGone, pushRemote, current } = pushedBranch}
   <PushModal
     branchName={name}
     source={current ? 'HEAD' : headRef(name)}
     hasUpstream={!!upstream && !upstreamGone}
     upstream={upstream ?? ''}
+    {upstreamIsLocal}
     remotes={branchStore.remotes}
     remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}

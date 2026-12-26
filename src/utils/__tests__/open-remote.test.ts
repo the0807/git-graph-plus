@@ -48,6 +48,7 @@ describe('openPullRequestPage', () => {
   const branches = [
     { name: 'feat', upstream: 'origin/feature', ahead: 2 }, { name: 'fresh', upstream: 'origin/main', ahead: 1 },
     { name: 'gone', upstream: 'origin/gone', upstreamGone: true, ahead: 0 }, { name: 'local', ahead: 0 },
+    { name: 'onLocal', upstream: 'feature/x', upstreamIsLocal: true, ahead: 1 },
   ];
   const gitOf = (url: string) => ({
     branches: async () => branches, remotes: async () => [{ name: 'origin' }], defaultBranch: async () => 'main', getRemoteWebSourceUrl: async () => url,
@@ -67,7 +68,7 @@ describe('openPullRequestPage', () => {
   });
 
   it('asks to push first a branch that is not on the remote under its own name', async () => {
-    for (const name of ['fresh', 'gone', 'local']) await expect(openPullRequestPage(github, name), name).rejects.toThrow('pullRequestNotPushed');
+    for (const name of ['fresh', 'gone', 'local', 'onLocal']) await expect(openPullRequestPage(github, name), name).rejects.toThrow('pullRequestNotPushed');
     expect(h.openExternal).not.toHaveBeenCalled();
   });
 

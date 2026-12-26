@@ -212,6 +212,11 @@ describe('parseBranches', () => {
     ]);
   });
 
+  it('tells an upstream in this repository from a remote branch of the same name', () => {
+    const raw = ' refs/heads/a\x00h\x00refs/heads/feature/x\x00\n refs/heads/b\x00h\x00refs/remotes/feature/x\x00';
+    expect(parseBranches(raw).map(b => [b.upstream, !!b.upstreamIsLocal])).toEqual([['feature/x', true], ['feature/x', false]]);
+  });
+
   it('keeps heads/ that is really part of a branch name', () => {
     const raw = ' refs/heads/heads/test\x00h\x00\x00\n refs/remotes/origin/heads/test\x00h\x00\x00';
     expect(parseBranches(raw).map(b => b.name)).toEqual(['heads/test', 'origin/heads/test']);

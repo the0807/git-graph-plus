@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { GitError, GitService } from '../git/git-service';
 import { transportFromRemoteUrl } from '../git/git-error-formatter';
 import { remoteForge } from '../git/commit-link-rules';
-import { mainRemote, splitUpstreamRef } from '../git/upstream-ref';
+import { mainRemote, trackedOnRemote } from '../git/upstream-ref';
 import type { WebviewMessage, ExtensionMessage } from '../utils/message-bus';
 import { readCommitLinkSettings } from '../utils/config';
 import { t } from '../utils/l10n';
@@ -24,12 +24,7 @@ export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remot
     const branch = branches.find(b => !b.remote && (pushed ? b.name === pushed : b.current));
     if (message.type === 'push' && branch?.pushRemote) return branch.pushRemote;
     const names = remotes.map(r => r.name);
-    const upstream = branch?.upstream;
-    if (upstream) {
-      const { remote } = splitUpstreamRef(upstream, names);
-      if (remote) return remote;
-    }
-    return mainRemote(names) ?? 'origin';
+    return trackedOnRemote(branch, names)?.remote || (mainRemote(names) ?? 'origin');
   } catch { /* fall back to origin */ }
   return 'origin';
 }

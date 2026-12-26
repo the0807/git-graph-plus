@@ -22,6 +22,8 @@
      *  an update of an existing remote branch from a brand-new one. */
     remoteBranches?: string[];
     initialRemote: string;
+    /** `upstream` is a branch of this repository: nothing is pushed there. */
+    upstreamIsLocal?: boolean;
     /** The remote git pushes this branch to by its config, if it names one. */
     pushRemote?: string;
     /** "Push up to here": push only up to this commit; later commits stay local. */
@@ -30,20 +32,14 @@
     onPush: (options: { forceMode: PushForceChoice; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
-  let { branchName, source = 'HEAD', hasUpstream, upstream, remotes, remoteBranches = [], initialRemote, pushRemote, commit = null, onClose, onPush }: Props = $props();
+  let { branchName, source = 'HEAD', hasUpstream, upstream, upstreamIsLocal = false, remotes, remoteBranches = [], initialRemote, pushRemote, commit = null, onClose, onPush }: Props = $props();
 
   /** The remote part of `upstream`; remote names may contain '/'. */
-  const upstreamRemoteOf = (up: string, list: Array<{ name: string }>) =>
-    splitUpstreamRef(up, list.map(r => r.name)).remote;
-
-  const upstreamRemote = $derived(hasUpstream ? upstreamRemoteOf(upstream, remotes) : '');
+  const upstreamRemote = $derived(hasUpstream && !upstreamIsLocal ? splitUpstreamRef(upstream, remotes.map(r => r.name)).remote : '');
 
   let selectedRemote = $state(untrack(() => {
     if (pushRemote) return pushRemote;
-    if (hasUpstream) {
-      const up = upstreamRemoteOf(upstream, remotes);
-      if (up) return up;
-    }
+    if (upstreamRemote) return upstreamRemote;
     if (remotes.some(r => r.name === initialRemote)) return initialRemote;
     return remotes[0]?.name ?? initialRemote;
   }));

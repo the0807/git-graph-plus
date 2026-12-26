@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitUpstreamRef, mainRemote, deleteRemoteBranchTarget } from '../upstream-ref';
+import { splitUpstreamRef, trackedOnRemote, mainRemote, deleteRemoteBranchTarget } from '../upstream-ref';
 
 describe('splitUpstreamRef', () => {
   it('splits remote from a simple branch', () => {
@@ -21,6 +21,15 @@ describe('splitUpstreamRef', () => {
 
   it('returns no remote for a name without a slash', () => {
     expect(splitUpstreamRef('main')).toEqual({ remote: '', branch: 'main' });
+  });
+});
+
+describe('trackedOnRemote', () => {
+  it('is null without an upstream and for one in this repository', () => {
+    expect(trackedOnRemote({ upstream: 'origin/x' }, ['origin'])).toEqual({ remote: 'origin', branch: 'x' });
+    expect(trackedOnRemote({ upstream: 'feature/x', upstreamIsLocal: true }, ['origin', 'feature'])).toBeNull();
+    expect(trackedOnRemote({}, ['origin'])).toBeNull();
+    expect(trackedOnRemote(undefined, ['origin'])).toBeNull();
   });
 });
 

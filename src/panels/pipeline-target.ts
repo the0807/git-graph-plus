@@ -1,7 +1,7 @@
 import type { GitService } from '../git/git-service';
 import { REMOTES_PREFIX, tagRef } from '../git/ref-names';
 import type { BranchData } from '../git/types';
-import { mainRemote, splitUpstreamRef } from '../git/upstream-ref';
+import { mainRemote, trackedOnRemote } from '../git/upstream-ref';
 import { parseRemoteHost } from '../git/commit-link-rules';
 import { projectFor } from '../pipelines/project';
 import type { IsTag, Project } from '../pipelines/types';
@@ -28,9 +28,8 @@ export async function readPipelineRemotes(git: GitService, names: readonly strin
 
 /** The remote to show: the current branch's, else the main one, among those with pipelines. */
 export function defaultPipelineRemote({ branches, remotes, preferredRemote }: BranchData, supported: readonly string[]): string | null {
-  const upstream = branches.find(b => b.current)?.upstream ?? '';
-  const { remote } = splitUpstreamRef(upstream, remotes.map(r => r.name));
-  return supported.includes(remote) ? remote : mainRemote(supported, preferredRemote);
+  const remote = trackedOnRemote(branches.find(b => b.current), remotes.map(r => r.name))?.remote;
+  return remote && supported.includes(remote) ? remote : mainRemote(supported, preferredRemote);
 }
 
 /**

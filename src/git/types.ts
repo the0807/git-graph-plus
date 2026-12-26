@@ -212,6 +212,9 @@ export interface BranchInfo {
   current: boolean;
   remote?: string;
   upstream?: string;
+  /** The upstream is a branch of this repository (`branch.<name>.remote = .`),
+   *  so its name holds no remote, also when it has a `/`. */
+  upstreamIsLocal?: boolean;
   /** True when the branch still has upstream config but the tracked remote
    *  branch no longer exists (git reports the track field as "gone"). */
   upstreamGone?: boolean;

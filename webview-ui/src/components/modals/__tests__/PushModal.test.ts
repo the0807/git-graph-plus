@@ -60,6 +60,14 @@ describe('PushModal — payload composition', () => {
     });
   });
 
+  it('names the remote for a branch that tracks a local one, and leaves its upstream alone', async () => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...baseProps, branchName: 'feat', upstream: 'feature/x', upstreamIsLocal: true, onPush });
+    expect(container.querySelector('.modal-pill--target')!.textContent).toContain('origin/feat');
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onPush).toHaveBeenCalledWith(expect.objectContaining({ remote: 'origin', toUpstream: false, setUpstream: false }));
+  });
+
   it('toggling allTags propagates into the payload', async () => {
     const onPush = vi.fn();
     const { container } = render(PushModal, { ...baseProps, onPush });

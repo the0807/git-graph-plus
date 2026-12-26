@@ -1,4 +1,4 @@
-import { mainRemote, splitUpstreamRef } from '../../../../src/git/upstream-ref';
+import { mainRemote, trackedOnRemote } from '../../../../src/git/upstream-ref';
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
 import { t } from '../i18n/index.svelte';
 import { resetToFresh } from './reset-store';
@@ -60,8 +60,8 @@ class BranchStore {
 
   private trackedRemote(branch: BranchInfo | undefined | null): string | null {
     const names = this.remotes.map(r => r.name);
-    const { remote } = splitUpstreamRef(branch?.upstream ?? '', names);
-    return names.includes(remote) ? remote : this.defaultRemote;
+    const remote = trackedOnRemote(branch, names)?.remote;
+    return remote && names.includes(remote) ? remote : this.defaultRemote;
   }
 
   /** The current branch's name for modal text, or a generic label on a detached HEAD. */

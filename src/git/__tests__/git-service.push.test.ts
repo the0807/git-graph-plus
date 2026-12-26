@@ -265,13 +265,14 @@ describe('GitService', () => {
       expect(pushCalls()[0]).toEqual(['push']);
     });
 
-    it('keeps a bare push when the upstream is a local branch', async () => {
+    it('pushes to the default remote when the upstream is a local branch, and keeps that upstream', async () => {
+      seedRemoteNames(service, ['origin']);
       (service as any).branches = async () => [
-        { name: 'topic', current: true, upstream: 'main', ahead: 1, behind: 0, hash: 'abc' },
+        { name: 'topic', current: true, upstream: 'main', upstreamIsLocal: true, ahead: 1, behind: 0, hash: 'abc' },
       ];
       upstreamRef = '.\0refs/heads/main';
       await service.pushCurrentBranch();
-      expect(pushCalls()[0]).toEqual(['push']);
+      expect(pushCalls()).toEqual([['push', 'origin', 'refs/heads/topic']]);
     });
 
     it('sets upstream and pushes to default remote when no upstream', async () => {

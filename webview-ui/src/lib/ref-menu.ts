@@ -77,7 +77,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
         label: t('graph.setUpstream'),
         action: () => {
           const info = branchStore.branches.find(b => !b.remote && b.name === branch);
-          modalStore.openSetUpstream(branch, info?.upstream);
+          modalStore.openSetUpstream(branch, info?.upstreamIsLocal ? undefined : info?.upstream);
         },
       }]),
       // Not destructive: with the other branch actions, as in the sidebar.

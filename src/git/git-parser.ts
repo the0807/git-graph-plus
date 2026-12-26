@@ -219,7 +219,9 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     // really called `heads/x`.
     const fullRefname = fields[0]?.trim() ?? '';
     const hash = fields[1]?.trim() ?? '';
-    const upstream = shortBranchName(fields[2]?.trim() ?? '') || undefined;
+    const upstreamRef = fields[2]?.trim() ?? '';
+    const upstream = shortBranchName(upstreamRef) || undefined;
+    const upstreamIsLocal = upstreamRef.startsWith(HEADS_PREFIX);
     const trackStr = fields[3]?.trim() ?? '';
     const pushRemote = remoteNames?.find(name => name === fields[4]?.trim());
 
@@ -240,7 +242,7 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     const remote = isRemote ? splitUpstreamRef(fullRefname.slice(REMOTES_PREFIX.length), remoteNames).remote : undefined;
     const name = shortBranchName(fullRefname);
 
-    return { name, current, remote, upstream, upstreamGone, pushRemote, ahead, behind, hash };
+    return { name, current, remote, upstream, ...(upstreamIsLocal && { upstreamIsLocal }), upstreamGone, pushRemote, ahead, behind, hash };
   }).filter((b): b is BranchInfo => b !== null && b.name.length > 0);
 }
 

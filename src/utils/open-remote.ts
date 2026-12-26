@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
 import { remoteUrlToRepositoryWebUrl } from '../git/commit-link-rules';
 import { pullRequestUrl } from '../git/pull-request-url';
-import { splitUpstreamRef } from '../git/upstream-ref';
+import { trackedOnRemote } from '../git/upstream-ref';
 import { readCommitLinkSettings } from './config';
 import { t } from './l10n';
 
@@ -44,8 +44,9 @@ export async function openPullRequestPage(git: GitService, branch: string, remot
 async function pushedBranch(git: GitService, name: string, defaultBranch: string | null): Promise<{ remote: string; branch: string; ahead: number } | null> {
   const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
   const local = branches.find(b => !b.remote && b.name === name);
-  if (!local?.upstream || local.upstreamGone) return null;
-  const { remote, branch } = splitUpstreamRef(local.upstream, remotes.map(r => r.name));
+  const tracked = trackedOnRemote(local, remotes.map(r => r.name));
+  if (!local || !tracked || local.upstreamGone) return null;
+  const { remote, branch } = tracked;
   if (!remote || (branch !== name && branch === defaultBranch)) return null;
   return { remote, branch, ahead: local.ahead };
 }

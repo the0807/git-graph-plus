@@ -76,7 +76,8 @@ export class GitPush {
    * rebase/merge/…" follow-up actions. Mirrors the PushModal convention: when
    * the branch has an upstream we push with no remote/refspec (git resolves it
    * from the upstream); when it doesn't, we set upstream (-u) on the default
-   * remote (see defaultPushRemote). Without one the push is skipped.
+   * remote (see defaultPushRemote). Without one the push is skipped. A branch
+   * that tracks a local one goes to the default remote too, and keeps its upstream.
    *
    * `git branch -m old new` keeps the upstream config pointing at the old
    * branch (`branch.new.merge = refs/heads/old`), so a bare `git push` fails
@@ -95,12 +96,17 @@ export class GitPush {
         await this.push(renamedRemote, current.name, { force: options?.force, setUpstream: true });
         return { pushed: true };
       }
+      if (current.upstreamIsLocal && !await this.upstreamTarget(current.name)) return this.pushToDefaultRemote(current.name, { force: options?.force });
       await this.push(undefined, undefined, { force: options?.force });
       return { pushed: true };
     }
+    return this.pushToDefaultRemote(current.name, { force: options?.force, setUpstream: true });
+  }
+
+  private async pushToDefaultRemote(branch: string, options: { force?: ForceMode; setUpstream?: boolean }): Promise<PushOutcome> {
     const target = await this.defaultPushRemote();
     if ('reason' in target) return { pushed: false, reason: target.reason };
-    await this.push(target.remote, current.name, { force: options?.force, setUpstream: true });
+    await this.push(target.remote, branch, options);
     return { pushed: true };
   }
 
@@ -109,7 +115,8 @@ export class GitPush {
    * ref is named differently (e.g. after `git branch -m`, #97), returns the
    * upstream's remote so the caller can publish under the local name instead.
    * Returns null when a bare push is fine:
-   * - the upstream ref has the same name, or the upstream is a local branch;
+   * - the upstream ref has the same name;
+   * - the upstream is a local branch, which is no place to push to (upstreamTarget);
    * - the branch is pushed to another remote than its upstream's (a fork, see
    *   remote.pushDefault): git then pushes it there under its own name;
    * - `push.default` is anything but `simple` (or unset): `upstream`/`tracking`
@@ -171,10 +178,12 @@ export class GitPush {
   }
 
   /** Where a plain push sends a branch that has an upstream: to the upstream,
-   *  or under its own name after a rename or when config picks another remote. */
+   *  or under its own name after a rename or when config picks another remote.
+   *  Null for a local branch as upstream (remote `.`): a push there would move
+   *  that branch and send nothing. */
   private async upstreamTarget(branch: string): Promise<{ remote: string; ref: string } | null> {
     const up = await this.upstreamOf(branch);
-    if (!up) return null;
+    if (!up || up.pushRemote === '.') return null;
     const ownName = up.pushRemote !== up.remote || await this.renamedUpstreamRemote(branch) !== null;
     return { remote: up.pushRemote, ref: ownName ? headRef(branch) : up.remoteRef };
   }
@@ -191,7 +200,10 @@ export class GitPush {
       return { pushed: true };
     }
     const target = await this.upstreamTarget(name);
-    if (!target) return this.publishBranch(name);
+    if (!target) {
+      const hasUpstream = await this.upstreamOf(name) !== null;
+      return this.pushToDefaultRemote(name, { force: options?.force, setUpstream: !hasUpstream });
+    }
     const args = ['push', ...await forceFlags(this.git.repoHost, options?.force), target.remote, `${headRef(name)}:${target.ref}`];
     await this.git.execWithAuthRetry(args, target.remote);
     return { pushed: true };
