@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import CommitHoverCard from '../CommitHoverCard.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { graphColorsStore } from '../../../lib/stores/graph-colors.svelte';
@@ -29,6 +30,15 @@ describe('CommitHoverCard', () => {
   it('renders the commit subject', () => {
     const { container } = render(CommitHoverCard, { commit, x: 0, y: 0, onClose: vi.fn() });
     expect(container.querySelector('.commit-subject')?.textContent).toBe('fix: thing');
+  });
+
+  it('comes up from the pointer where it has no room below', async () => {
+    const { container } = render(CommitHoverCard, { commit, x: 100, y: 100, onClose: vi.fn() });
+    const card = container.querySelector('.commit-hover-card')!;
+    expect(card.classList).not.toContain('motion-up');
+    const low = render(CommitHoverCard, { commit, x: 100, y: window.innerHeight, onClose: vi.fn() });
+    await tick();
+    expect(low.container.querySelector('.commit-hover-card')!.classList).toContain('motion-up');
   });
 
   it('uses inline style with the provided coordinates', () => {

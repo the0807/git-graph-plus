@@ -34,6 +34,7 @@
   let adjustedX = $state(x);
   // svelte-ignore state_referenced_locally
   let adjustedY = $state(y);
+  let above = $state(false);
 
   $effect(() => {
     if (cardEl) {
@@ -47,7 +48,8 @@
       let nextY = y + OFFSET_Y;
 
       if (nextX + rect.width > vw - 10) nextX = x - rect.width - OFFSET_X;
-      if (nextY + rect.height > vh - 10) nextY = y - rect.height - OFFSET_Y;
+      above = nextY + rect.height > vh - 10;
+      if (above) nextY = y - rect.height - OFFSET_Y;
 
       adjustedX = Math.max(10, nextX);
       adjustedY = Math.max(10, nextY);
@@ -58,6 +60,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="commit-hover-card motion-popup"
+  class:motion-up={above}
   out:leaveCopy
   bind:this={cardEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"

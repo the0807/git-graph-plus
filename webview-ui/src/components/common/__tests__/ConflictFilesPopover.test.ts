@@ -33,6 +33,14 @@ describe('ConflictFilesPopover', () => {
     expect(items[1].textContent).toContain('src/nested/b.ts');
   });
 
+  it('comes up from a trigger with no room below', async () => {
+    const { container } = renderPopover({ files: ['src/a.ts'] });
+    const el = container.querySelector('.conflict-files-trigger')!;
+    el.getBoundingClientRect = () => new DOMRect(10, window.innerHeight - 20, 100, 16);
+    await fireEvent.mouseEnter(el);
+    expect(container.querySelector('.conflict-files-popover')!.classList).toContain('motion-up');
+  });
+
   it('shows the title in the header without duplicating the count', async () => {
     const { container } = renderPopover({ files: ['src/a.ts', 'src/b.ts', 'src/c.ts'] });
     await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);

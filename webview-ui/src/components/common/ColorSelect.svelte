@@ -33,6 +33,7 @@
   let btnEl: HTMLButtonElement | undefined = $state();
   let rootEl: HTMLDivElement | undefined = $state();
   let dropdownStyle = $state('');
+  let above = $state(false);
 
   // Callers can momentarily pass an empty options array — e.g., a parent
   // component that opens a modal before its store data lands, or a teardown
@@ -78,7 +79,8 @@
       // there is more above, so the list never runs off the window.
       const rect = btnEl.getBoundingClientRect();
       const below = window.innerHeight - rect.bottom;
-      const vertical = below < DROPDOWN_MAX_HEIGHT && rect.top > below
+      above = below < DROPDOWN_MAX_HEIGHT && rect.top > below;
+      const vertical = above
         ? `bottom: ${window.innerHeight - rect.top + 2}px`
         : `top: ${rect.bottom + 2}px`;
       dropdownStyle = `position: fixed; ${vertical}; left: ${rect.left}px; width: ${rect.width}px;`;
@@ -196,7 +198,7 @@
     <i class="codicon codicon-chevron-down chevron"></i>
   </button>
   {#if open}
-    <div class="color-select-dropdown motion-popup" out:leaveCopy style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
+    <div class="color-select-dropdown motion-popup" class:motion-up={above} out:leaveCopy style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
       {#if searchable}<BranchMenuSearch bind:value={query} />{/if}
       {#each matches.slice(0, BRANCH_MENU_LIMIT) as opt}
         <button

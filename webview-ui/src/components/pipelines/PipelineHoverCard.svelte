@@ -46,6 +46,7 @@
   <div
     id={PIPELINE_CARD_ID}
     class="pipeline-card motion-popup"
+    class:motion-up={!below}
     out:leaveCopy
     role="tooltip"
     bind:offsetHeight={height}

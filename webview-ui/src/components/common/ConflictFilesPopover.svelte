@@ -19,6 +19,7 @@
   // Fixed-positioned panel; coordinates derived from the trigger rect.
   let posX = $state(0);
   let posY = $state(0);
+  let above = $state(false);
 
   function clearCloseTimer() {
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
@@ -63,7 +64,8 @@
     const GAP = 6;
     let x = trect.left;
     let y = trect.bottom + GAP;
-    if (y + prect.height > window.innerHeight - 4) { y = trect.top - prect.height - GAP; }
+    above = y + prect.height > window.innerHeight - 4;
+    if (above) { y = trect.top - prect.height - GAP; }
     if (x + prect.width > window.innerWidth - 4) { x = window.innerWidth - prect.width - 4; }
     posX = Math.max(4, x);
     posY = Math.max(4, y);
@@ -111,6 +113,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="conflict-files-popover motion-popup"
+    class:motion-up={above}
     out:leaveCopy
     bind:this={popoverEl}
     style="left: {posX}px; top: {posY}px;"

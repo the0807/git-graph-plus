@@ -159,6 +159,7 @@ describe('ColorSelect', () => {
     await fireEvent.click(btn);
     const style = container.querySelector<HTMLElement>('.color-select-dropdown')!.getAttribute('style')!;
     expect(style).toContain('bottom:');
+    expect(document.querySelector('.color-select-dropdown')!.classList).toContain('motion-up');
     expect(style).not.toContain('top:');
   });
 

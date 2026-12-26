@@ -72,6 +72,9 @@
   animation: popup-in var(--motion-popup) ease-out;
 }
 
+/* One above what it belongs to comes up from it. */
+.motion-popup.motion-up { --popup-from: 0 6px; }
+
 /* A submenu comes out of the menu it opens beside. */
 .motion-popup.motion-to-right { --popup-from: -6px 0; }
 .motion-popup.motion-to-left { --popup-from: 6px 0; }
