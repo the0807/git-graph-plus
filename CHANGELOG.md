@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.3.0 (2026-12-26)
+
+### New Features
+- **Pinned Branches** - Keep branches such as `main` and `develop` in the leftmost lanes, however old their last commit is. Pin, unpin and reorder them from a branch's menu; each repository remembers its own.
+- **Undo Last Action** - Take back the last commit, amend, merge, rebase, reset or checkout from the toolbar menu, after seeing what will change. Uncommitted changes are kept.
+- **Clean Up Branches** - Lists merged branches and those whose upstream is gone, with their last commit and whether commits would be lost, and deletes the ones you pick.
+- **File History** - Pick File History in a changed file's menu to mark the commits that changed it in the graph, across renames, and step through them.
+- **Search the Whole History** - The search box also finds commits that aren't loaded yet.
+- **Create Pull Request** - A branch's menu opens the page of your Git host that creates a pull request, or a merge request on GitLab.
+- **Push Any Branch** - Push a local branch from its menu without checking it out. Push up to Here also works on a branch without an upstream.
+- **Rerun or Cancel a Single Job** - Pick the whole pipeline or just one job. Canceling one job works on GitLab only, as GitHub has no way to do it.
+- **Public GitLab Projects** - Pipelines of public projects are shown without a login.
+- **Select a Range of Files** - Shift+click selects a range of changed files.
+
+### Improvements
+- **Toolbar Menu** - Settings, Refresh and the less used actions are in one menu.
+- **Jump to Older Commits** - Going to a search result or a parent loads the graph down to that commit when it is within the first 10,000, instead of opening a separate view.
+- **Narrow Panels** - The toolbar, search fields, menus, reflog and diffs fit a narrow panel without overlapping or being cut off.
+- **Dialogs** - Buttons and warnings stay in view while a tall dialog scrolls.
+- **Branch and Tag Menus** - The most used actions come first and Delete last, in the same order in the graph and the sidebar.
+- **Fewer Settings** - Removed `showAvatars` (use `avatars`), `loadMoreCommitCount`, `dateFormat`, `defaults.checkoutRemote.dirty` and `defaults.removeWorktree.forceDeleteBranch`. An empty `dateFormatPattern` now means the format of your locale, and checking out a remote branch follows `defaults.checkout.dirty`.
+
+### Bug Fixes
+- **Push** - A branch that tracks another local branch is pushed to the remote. Before, the push moved that local branch and was reported as done, with nothing sent.
+- **Pipelines** - Runs started by a push from outside the extension show up, and the graph says when the host takes no more requests.
+- **Links** - Links with encoded characters such as `&` or `/` open the right page.
+- **Set Upstream** - The main remote is preselected instead of the first one in the list.
+- **Diffs** - Long lines are highlighted to their end on a busy machine.
+- **Repositories** - Repositories whose folder name ends in a space are found.
+
 ## 1.2.0 (2026-12-25)
 
 ### New Features
