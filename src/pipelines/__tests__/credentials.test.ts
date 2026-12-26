@@ -70,7 +70,22 @@ describe('connect', () => {
     expect(await connect(github, deps)).toEqual({ cli: 'gh', installed: true, canSignIn: false });
     asked = [];
     expect(await connect(gitlab, deps)).toEqual({ cli: 'glab', installed: true, canSignIn: false });
-    expect(asked).toEqual([]);
+    expect(asked).toEqual(['']);
+  });
+
+  it('shows a public GitLab project without a login, but not the page a server has people sign in on', async () => {
+    const missing = { cli: 'glab', installed: false, canSignIn: false };
+    const answers = async (answer: () => string) => {
+      deps.createRequest = () => async () => answer();
+      const connection = await connect(gitlab, deps);
+      return 'send' in connection ? connection.missing : 'disconnected';
+    };
+    expect(await answers(() => '[]')).toEqual(missing);
+    expect(await answers(() => '<!DOCTYPE html>')).toBe('disconnected');
+    for (const kind of ['not-found', 'forbidden', 'failed', 'offline'] as const) {
+      expect(await answers(() => { throw new ForgeError(kind, 'no'); }), kind).toBe('disconnected');
+    }
+    expect(await answers(() => { throw new ForgeError('rate-limited', 'no'); })).toEqual(missing);
   });
 
   it('offers no VS Code sign-in on another GitHub than github.com', async () => {

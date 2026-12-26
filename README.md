@@ -168,7 +168,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Pipelines View**    | Runs with their jobs and steps, searched by name, branch or commit and filtered by branch, tag or status. It follows a push or a new tag by itself |
 | **Job Logs**          | Click a step to go to its part of the log, fold steps, and jump between errors |
 | **Rerun & Cancel**    | Rerun a single job, only the failed ones or everything, or cancel a run (on GitLab also a single job), where you have write access |
-| **Signing In**        | Uses VS Code's GitHub account, the `gh` or `glab` program, or the login Git has saved; public GitHub repositories show without one |
+| **Signing In**        | Uses VS Code's GitHub account, the `gh` or `glab` program, or the login Git has saved; public GitHub and GitLab repositories show without one |
 
 ### Advanced Tools
 

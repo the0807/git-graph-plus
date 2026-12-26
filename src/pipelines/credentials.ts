@@ -89,11 +89,16 @@ export async function connect(project: Project, deps: ConnectDeps): Promise<Conn
 
   const attempt = async (send: Send, missing: Disconnected | null = null): Promise<Connection | null> => {
     try {
-      return { missing, send: startingWith(list, await send({ method: 'GET', path: list }), send) };
+      const answer = await send({ method: 'GET', path: list });
+      // The page to sign in on, of a server that shows nobody else anything.
+      if (missing && project.forge === 'gitlab' && !answer.trimStart().startsWith('[')) return null;
+      return { missing, send: startingWith(list, answer, send) };
     } catch (err) {
       // Another request says so again; this way the user hears how to sign in,
       // which ends it.
       if (missing && err instanceof ForgeError && err.kind === 'rate-limited') return { missing, send };
+      // Many a company's GitLab turns away whoever isn't signed in, each its own way.
+      if (missing && err instanceof ForgeError && project.forge === 'gitlab') return null;
       if (!(err instanceof ForgeError) || !['unauthorized', 'forbidden', 'not-found', 'expired'].includes(err.kind)) throw err;
       // A login that works but doesn't see the project: another may.
       if (!missing && err.kind !== 'unauthorized') refused ??= err;
@@ -127,7 +132,7 @@ export async function connect(project: Project, deps: ConnectDeps): Promise<Conn
   }
 
   const missing = { cli, installed: signedIn !== 'missing', canSignIn };
-  const open = project.forge === 'github' ? await withLogin(null, missing) : null;
+  const open = await withLogin(null, missing);
   if (open) return open;
   if (refused) throw refused;
   return missing;
