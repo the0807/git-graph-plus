@@ -1,0 +1,149 @@
+<script lang="ts">
+  import type { SvelteMap } from 'svelte/reactivity';
+  import type { TagClash, TagCommit } from '../../../../src/git/types';
+  import { tooltip } from '../../lib/actions/tooltip';
+  import { t } from '../../lib/i18n/index.svelte';
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
+  import { tagChoices } from '../../lib/tag-clash';
+  import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+
+  // The tags that a fetch would leave alone, to pick those that become the
+  // remote's.
+
+  interface Props {
+    clashes: TagClash[];
+    /** The remote whose tag each picked one becomes, by tag name. */
+    picked: SvelteMap<string, string>;
+  }
+  let { clashes, picked }: Props = $props();
+
+  const choices = $derived(tagChoices(clashes));
+  const allPicked = $derived(clashes.every(({ name }) => picked.has(name)));
+
+  function pick(name: string, remote: string, on: boolean): void {
+    if (on) picked.set(name, remote);
+    else picked.delete(name);
+  }
+  function pickAll(on: boolean): void {
+    if (!on) picked.clear();
+    else for (const { name, remotes } of clashes) if (!picked.has(name)) picked.set(name, remotes[0].remote);
+  }
+
+  const about = ({ hash, subject, author, date }: TagCommit) => `${subject}\n${shortHash(hash)} · ${author} · ${dateFormatStore.long(date)}`;
+</script>
+
+{#snippet side(where: string, commit: TagCommit | null, newer: boolean, used: boolean)}
+  <span class="tag-clash-where" class:is-used={used}>{where}</span>
+  {#if commit}
+    <span class="tag-clash-subject" class:is-used={used} use:tooltip={about(commit)}>{commit.subject}</span>
+    <span class="tag-clash-date">
+      {#if newer}<span class="tag-clash-newer">{t('tagClash.newer')}</span>{/if}
+      {dateFormatStore.relative(commit.date, 'narrow')}
+    </span>
+  {:else}
+    <span class="tag-clash-subject tag-clash-rest">{t('tagClash.unknown')}</span>
+  {/if}
+{/snippet}
+
+<div class="tag-clash-list">
+  <label class="modal-checkbox tag-clash-header">
+    <input type="checkbox" checked={allPicked} indeterminate={!allPicked && picked.size > 0} onchange={e => pickAll(e.currentTarget.checked)} />
+    <span>{t('tagClash.pick')}</span>
+  </label>
+  <ul>
+    {#each choices as { name, remote, local, theirs, newer, sameCommit } (`${name}\0${remote}`)}
+      {@const on = picked.get(name) === remote}
+      <li>
+        <label class="modal-checkbox tag-clash-row">
+          <input type="checkbox" checked={on} onchange={e => pick(name, remote, e.currentTarget.checked)} />
+          <span class="tag-clash-tag">
+            <span use:tooltip={name} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>
+            <span class="tag-clash-sides">
+              {#if sameCommit}
+                <span class="tag-clash-where">{remote}</span>
+                <span class="tag-clash-subject tag-clash-rest">{t('tagClash.sameCommit')}</span>
+              {:else}
+                {@render side(t('tagClash.local'), local, newer === 'local', !on)}
+                {@render side(remote, theirs, newer === 'remote', on)}
+              {/if}
+            </span>
+          </span>
+        </label>
+      </li>
+    {/each}
+  </ul>
+</div>
+
+<style>
+  .tag-clash-list {
+    margin-bottom: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-box);
+    max-height: min(40vh, 340px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+  }
+  .tag-clash-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    gap: 8px;
+    padding: 7px 12px;
+    /* The tint lies over the modal's own color, as rows scroll beneath. */
+    background: linear-gradient(rgba(128, 128, 128, 0.12), rgba(128, 128, 128, 0.12)), var(--vscode-editorWidget-background, var(--bg-secondary));
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+  }
+  /* The whole row is the checkbox's label, so a click anywhere picks it. */
+  .tag-clash-row {
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 12px;
+    line-height: 18px;
+  }
+  .tag-clash-row:hover { background: var(--bg-hover); }
+  /* On the line of the tag's name. */
+  .tag-clash-row input { margin: 2px 0; }
+  .tag-clash-tag {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Alone on its line, so it needn't leave room for another one. */
+  .tag-clash-tag > .modal-pill { max-width: 100%; }
+  .tag-clash-where, .tag-clash-subject {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-clash-sides {
+    display: grid;
+    grid-template-columns: fit-content(90px) minmax(0, 1fr) auto;
+    column-gap: 10px;
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  /* What the tag is on after the fetch stands out from the other side. */
+  .tag-clash-where, .tag-clash-subject { opacity: 0.7; }
+  .is-used {
+    opacity: 1;
+    color: var(--text-primary);
+  }
+  .tag-clash-rest { grid-column: 2 / -1; }
+  .tag-clash-date {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .tag-clash-newer {
+    margin-right: 4px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.25);
+    font-size: 11px;
+  }
+</style>

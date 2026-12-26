@@ -4,6 +4,7 @@
  * Only ModalHost.svelte (mounted once by App.svelte) renders them.
  */
 
+import type { TagClash } from '../../../../src/git/types';
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import type { OperationType, ResetMode } from '../types';
 import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
@@ -139,8 +140,9 @@ class ModalStore {
   closeSetUpstream() { this.setUpstream = { show: false, branchName: '', currentUpstream: '' }; }
 
   // ── Fetch ──
-  fetch = $state({ show: false, remote: '' });
-  openFetch(remote: string) { this.fetch = { show: true, remote }; }
+  /** `clashes`: the tags that differ from the remote's, once known. */
+  fetch = $state<{ show: boolean; remote: string; clashes?: TagClash[] }>({ show: false, remote: '' });
+  openFetch(remote: string, clashes?: TagClash[]) { this.fetch = { show: true, remote, clashes }; }
   closeFetch() { this.fetch = { show: false, remote: '' }; }
 
   // ── Pull ──

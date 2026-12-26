@@ -56,7 +56,7 @@ export function useMainPanelHarness(): void {
     H.git.diffCommits.mockResolvedValue([]);
     H.git.diffCommitToWorking.mockResolvedValue([]);
     H.git.ensureCommitGraph.mockResolvedValue('up-to-date');
-    H.git.fetch.mockResolvedValue('');
+    H.git.fetch.mockResolvedValue({ keptTags: [] });
     H.git.stashTop.mockResolvedValue(null);
     H.git.existingRefs.mockImplementation(async (refs: string[]) => refs);
     H.git.commitHashes.mockImplementation(async (refs: string[]) => refs);

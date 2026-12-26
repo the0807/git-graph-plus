@@ -5,7 +5,7 @@ import type { Ref } from './types';
 
 export const HEADS_PREFIX = 'refs/heads/';
 export const REMOTES_PREFIX = 'refs/remotes/';
-const TAG_PREFIX = 'refs/tags/';
+export const TAGS_PREFIX = 'refs/tags/';
 
 /** A local branch's full ref. A short name is ambiguous when a tag (or a
  *  remote-tracking branch) shares it, and git then refuses or picks the tag. */
@@ -21,7 +21,7 @@ export function remoteBranchRef(remote: string, branch: string): string {
 /** A tag's full ref. `git checkout v1` picks a branch named `v1` over the tag,
  *  so a tag is checked out (and pushed) by this name. */
 export function tagRef(name: string): string {
-  return TAG_PREFIX + name;
+  return TAGS_PREFIX + name;
 }
 
 /** The full name of a branch or tag, which no other kind of ref can share. */
@@ -32,13 +32,13 @@ export function fullRefOf(ref: Ref): string {
 
 /** The tag a full tag ref names, or null when `ref` is not one. */
 export function tagNameOf(ref: string): string | null {
-  return ref.startsWith(TAG_PREFIX) ? ref.slice(TAG_PREFIX.length) : null;
+  return ref.startsWith(TAGS_PREFIX) ? ref.slice(TAGS_PREFIX.length) : null;
 }
 
 /** A full ref's name without the part that says what kind of ref it is; any
  *  other name (a hash, HEAD, a short name) as it is. For showing it. */
 export function shortRefName(ref: string): string {
-  const prefix = [HEADS_PREFIX, REMOTES_PREFIX, TAG_PREFIX].find(p => ref.startsWith(p));
+  const prefix = [HEADS_PREFIX, REMOTES_PREFIX, TAGS_PREFIX].find(p => ref.startsWith(p));
   return prefix ? ref.slice(prefix.length) : ref;
 }
 

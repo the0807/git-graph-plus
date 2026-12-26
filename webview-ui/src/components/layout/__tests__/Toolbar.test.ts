@@ -7,7 +7,7 @@ import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
-import { postFromHost } from '../../../__tests__/host-reply';
+import { postFromHost, replyToLatest, settle } from '../../../__tests__/host-reply';
 import { CLASSIC_FLOW, GITHUB_FLOW } from '../../../__tests__/flow-config';
 
 // Toolbar buttons are located by their codicon (or wrapper) instead of by
@@ -75,18 +75,21 @@ describe('Toolbar — fetch / pull / push', () => {
     expect(openFetch).toHaveBeenCalledWith('origin');
   });
 
-  it('fetch button with a single remote fetches directly without opening the modal', async () => {
+  it('fetch button with a single remote fetches without opening the modal, once no tag differs', async () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const openFetch = vi.spyOn(modalStore, 'openFetch');
     const { container } = render(Toolbar);
     globalThis.__postedMessages = [];
     await fireEvent.click(getFetch(container));
     expect(openFetch).not.toHaveBeenCalled();
+    expect(uiStore.operating).toBe('fetch');
+    replyToLatest('getTagClashes', 'tagClashes', { clashes: [] });
+    await settle();
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'fetch'
     );
     expect(req).toBeDefined();
-    expect((req!.data as { payload: { remote: string; prune: boolean } }).payload).toEqual({
+    expect((req!.data as { payload: { remote: string; prune: boolean } }).payload).toMatchObject({
       remote: 'origin', prune: true,
     });
     expect(uiStore.operating).toBe('fetch');

@@ -14,6 +14,7 @@ import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
 import { GitBranches } from './git-branches';
 import { BranchCleaner } from './branch-cleanup';
+import { TagSync } from './tag-sync';
 import { GitRemotes } from './git-remotes';
 import { GitCommitGraph } from './git-commit-graph';
 import { GitLog, HISTORY_REFS } from './git-log';
@@ -73,6 +74,7 @@ export class GitService {
   private readonly fileHistoryReader: FileHistory;
   private readonly reflog: GitReflog;
   private readonly undoer: GitUndo;
+  private readonly tagSync: TagSync;
   private readonly signatures: GitSignatures;
   private readonly diffs: GitDiff;
   private readonly predictor: ConflictPredictor;
@@ -137,7 +139,8 @@ export class GitService {
     this.commitOps = new GitCommits(this.host);
     this.branchOps = new GitBranches(this.host);
     this.branchCleaner = new BranchCleaner(this.host, { defaultBranch: () => this.defaultBranch(), flowConfig: () => this.flow.config() });
-    this.remoteOps = new GitRemotes(this.host);
+    this.tagSync = new TagSync(this.host);
+    this.remoteOps = new GitRemotes(this.host, this.tagSync);
     this.commitGraph = new GitCommitGraph(this.host);
     this.history = new GitLog(this.host);
     this.historySearch = new HistorySearch(this.host);
@@ -422,6 +425,8 @@ export class GitService {
 
   // --- Remotes (see GitRemotes) ---
   fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }
+  tagClashes(...args: Parameters<TagSync['clashes']>): ReturnType<TagSync['clashes']> { return this.tagSync.clashes(...args); }
+  replaceTags(...args: Parameters<TagSync['replace']>): ReturnType<TagSync['replace']> { return this.tagSync.replace(...args); }
   pull(...args: Parameters<GitRemotes['pull']>): ReturnType<GitRemotes['pull']> { return this.remoteOps.pull(...args); }
   addRemote(...args: Parameters<GitRemotes['addRemote']>): ReturnType<GitRemotes['addRemote']> { return this.remoteOps.addRemote(...args); }
   getRemoteUrl(...args: Parameters<GitRemotes['getRemoteUrl']>): ReturnType<GitRemotes['getRemoteUrl']> { return this.remoteOps.getRemoteUrl(...args); }

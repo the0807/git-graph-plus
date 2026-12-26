@@ -31,6 +31,7 @@
   "deleteSourceAfterMergeFailed": "Merge는 성공했지만 '{0}' 삭제에 실패했습니다: {1}",
   "fastForwarded": "'{0}'을(를) '{1}'(으)로 fast-forward 완료",
   "fetched": "Fetch 완료",
+  "fetchedTagsKept": "Fetch 완료. 리모트와 다른 태그 {0}개는 그대로 두었습니다",
   "pulled": "Pull 완료",
   "pushed": "Push 완료",
   "rebased": "'{0}'(으)로 rebase되었습니다",

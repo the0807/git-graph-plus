@@ -188,9 +188,15 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
     runGit(other, ['config', 'user.name', 'O']);
     runGit(other, ['config', 'user.email', 'o@example.com']);
     commit(other, 'from other', { 'o.txt': 'o\n' });
-    runGit(other, ['push', '-q', 'origin', 'main']);
+    runGit(other, ['tag', 'nightly']);
+    runGit(other, ['push', '-q', 'origin', 'main', 'nightly']);
+    runGit(repo, ['tag', 'nightly']);
+    const replaceTags = [{ name: 'nightly', from: head(repo), to: head(other) }];
     const { act, tasks } = await open();
     await act({ type: 'fetch', payload: { remote: 'origin' } });
+    expect(runGit(repo, ['rev-parse', 'nightly']).trim()).toBe(replaceTags[0].from);
+    await act({ type: 'fetch', payload: { remote: 'origin', replaceTags } });
+    expect(runGit(repo, ['rev-parse', 'nightly']).trim()).toBe(replaceTags[0].to);
     expect(subjects('origin/main')[0]).toBe('from other');
     await act({ type: 'pull', payload: { remote: 'origin', branch: 'main' } });
     expect(subjects()[0]).toBe('from other');

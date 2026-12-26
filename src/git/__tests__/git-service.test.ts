@@ -260,13 +260,13 @@ describe('GitService', () => {
 
     it('fetch --all when no remote given', async () => {
       await service.fetch();
-      expect(calls[0]).toContain('--all');
-      expect(calls[0]).toContain('--progress');
+      expect(calls.at(-1)).toContain('--all');
+      expect(calls.at(-1)).toContain('--progress');
     });
 
     it('fetch passes --prune', async () => {
       await service.fetch('origin', { prune: true });
-      expect(calls[0]).toContain('--prune');
+      expect(calls.at(-1)).toContain('--prune');
     });
 
     it('rebase passes --autostash, or --no-autostash for an explicit false', async () => {

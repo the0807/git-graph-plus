@@ -31,6 +31,7 @@
   "deleteSourceAfterMergeFailed": "Merge succeeded, but deleting '{0}' failed: {1}",
   "fastForwarded": "Fast-forwarded '{0}' to '{1}'",
   "fetched": "Fetch complete",
+  "fetchedTagsKept": "Fetch complete. Left {0} tag(s) that differ from the remote as they are",
   "pulled": "Pull complete",
   "pushed": "Push complete",
   "rebased": "Rebased onto '{0}'",

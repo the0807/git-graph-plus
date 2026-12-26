@@ -88,6 +88,64 @@ describe('GitService integration — remote operations (local bare)', () => {
       expect(remoteRefs).not.toContain('origin/temp');
     });
 
+    describe('all tags', () => {
+      const tags = () => runGit(workRepo.path, ['tag']).split('\n').filter(Boolean);
+      /** Tags a commit of `repo` that no branch has. It is made there, as git
+       *  also follows a tag on a commit that is already here. */
+      const tagOffBranch = (repo: TempRepo, tag: string) => {
+        const hash = runGit(repo.path, ['commit-tree', 'main^{tree}', '-m', tag]).trim();
+        runGit(repo.path, ['tag', tag, hash]);
+      };
+
+      it('come along from commits of no branch, and local ones survive the prune', async () => {
+        await svc.push('origin', 'main');
+        tagOffBranch(bareRepo, 'side');
+        runGit(workRepo.path, ['tag', 'mine']);
+        expect(await svc.fetch('origin', { prune: true })).toEqual({ keptTags: [] });
+        expect(tags()).toEqual(['mine', 'side']);
+      });
+
+      it('one that differs from the remote is kept and named, and the rest is fetched', async () => {
+        await svc.push('origin', 'main');
+        const mine = head(workRepo.path);
+        runGit(workRepo.path, ['tag', 'nightly']);
+        tagOffBranch(bareRepo, 'nightly');
+        tagOffBranch(bareRepo, 'side');
+        const tip = pushFromOtherClone('from other', { 'b.txt': 'b\n' });
+        for (const remote of ['origin', undefined]) {
+          expect(await svc.fetch(remote), String(remote)).toEqual({ keptTags: ['nightly'] });
+        }
+        expect(tags()).toEqual(['nightly', 'side']);
+        expect(runGit(workRepo.path, ['rev-parse', 'nightly', 'origin/main']).trim().split('\n')).toEqual([mine, tip]);
+      });
+
+      it('a remote that fails is still an error next to a tag that was kept', async () => {
+        await svc.push('origin', 'main');
+        runGit(workRepo.path, ['tag', 'nightly']);
+        tagOffBranch(bareRepo, 'nightly');
+        runGit(workRepo.path, ['remote', 'add', 'gone', join(bareRepo.path, 'missing')]);
+        await expect(svc.fetch()).rejects.toThrow('missing');
+      });
+
+      it('stay out of a remote whose config says --no-tags', async () => {
+        const fork = createTempRepo({ bare: true });
+        try {
+          await svc.push('origin', 'main');
+          runGit(workRepo.path, ['remote', 'add', 'Fork', fork.path]);
+          await svc.push('Fork', 'main');
+          runGit(workRepo.path, ['config', 'remote.Fork.tagOpt', '--no-tags']);
+          tagOffBranch(bareRepo, 'side');
+          tagOffBranch(fork, 'fork-side');
+          await svc.fetch('Fork');
+          expect(tags()).toEqual([]);
+          await svc.fetch();
+          expect(tags()).toEqual(['side']);
+        } finally {
+          fork.cleanup();
+        }
+      });
+    });
+
     it('pull --rebase replays local commits on top of fetched remote', async () => {
       await svc.push('origin', 'main', { setUpstream: true });
 

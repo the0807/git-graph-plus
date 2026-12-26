@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, UndoPlan } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -113,7 +113,8 @@ export type WebviewMessage =
   | { type: 'reset'; payload: { ref: string; mode: ResetMode } }
   | { type: 'push'; payload: { /** Left out: to where the branch's upstream or config says. */ remote?: string; /** Left out: the current branch. */ branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push only up to this commit of the current branch, which `branch` names when its upstream is to be set. */ commit?: string; /** Then push all tags to this remote. */ allTagsTo?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
-  | { type: 'fetch'; payload: { remote?: string; prune?: boolean } }
+  | { type: 'fetch'; payload: { remote?: string; prune?: boolean; replaceTags?: TagReplacement[]; tagsChecked?: boolean } }
+  | { type: 'getTagClashes'; payload: { requestId: string; remote?: string } }
   | { type: 'stashSave'; payload: { message?: string; includeUntracked?: boolean; keepIndex?: boolean } }
   | { type: 'stashApply'; payload: { hash: string; drop?: boolean } }
   | { type: 'cherryPick'; payload: { commit: string; commits?: string[]; noCommit?: boolean; pushAfter?: boolean } }
@@ -247,6 +248,8 @@ export type ExtensionMessage =
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'undoPlanData'; payload: { requestId: string; plan: UndoPlan | null } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
+  /** Null when a remote couldn't be read. */
+  | { type: 'tagClashes'; payload: { requestId: string; clashes: TagClash[] | null } }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
   | { type: 'squashMergeMessageData'; payload: { requestId: string; message: string } }

@@ -378,6 +378,18 @@ export const zh: Record<I18nKey, string> = {
   'fetch.desc': '从远程仓库 fetch 最新更改。',
   'fetch.remote': '远程仓库',
   'fetch.allRemotes': '所有远程仓库',
+  'fetch.checkingTags': '正在检查标签',
+  'fetch.tagsDiffer': '{count} 个标签与远程不同',
+  'fetch.tagsDifferOne': '1 个标签与远程不同',
+  'fetch.tagsSame': '没有不同的标签',
+  'fetch.tagsUnknown': '无法检查标签',
+  'tagClash.pick': '选择要替换为远程版本的标签',
+  'tagClash.local': '本地',
+  'tagClash.newer': '较新',
+  'tagClash.unknown': '无法读取 commit',
+  'tagClash.sameCommit': 'commit 相同，但标签自身的消息、日期或签名不同',
+  'fetch.tagsReplaced': '将覆盖 {count} 个本地标签',
+  'fetch.tagsReplacedOne': '将覆盖 1 个本地标签',
   'fetch.fetch': 'Fetch',
 
   // Push modal (inline)

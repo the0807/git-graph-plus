@@ -31,6 +31,7 @@
   "deleteSourceAfterMergeFailed": "Merge 成功，但删除 '{0}' 失败：{1}",
   "fastForwarded": "已将 '{0}' fast-forward 至 '{1}'",
   "fetched": "Fetch 完成",
+  "fetchedTagsKept": "Fetch 完成。{0} 个与远程不同的标签保持不变",
   "pulled": "Pull 完成",
   "pushed": "Push 完成",
   "rebased": "已 rebase 到 '{0}'",

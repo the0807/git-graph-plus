@@ -9,6 +9,7 @@ import { modalStore } from '../lib/stores/modals.svelte';
 import { waitUntil } from './wait-until';
 import type { ShowModalPayload } from '../../../src/utils/message-bus';
 import { makeCommit } from './commit-fixture';
+import { tagClash } from './tag-clash-fixture';
 import { CLASSIC_FLOW } from './flow-config';
 
 // setup.ts resets every store to its defaults; App's tests start with
@@ -100,11 +101,17 @@ describe('App — modal callback payloads', () => {
     render(App);
     modalStore.openFetch('origin');
     await waitFor(() => expect(document.querySelector('button.primary')).not.toBeNull());
-    globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(globalThis.__postedMessages.some(
-      (m) => (m.data as { type?: string }).type === 'fetch'
-    )).toBe(true);
+    // Pressed before the modal had checked the tags: they are shown first.
+    replyToLatest('getTagClashes', 'tagClashes', { clashes: [tagClash('v1', 'origin')] });
+    await waitFor(() => expect(document.querySelectorAll('.modal input[type="checkbox"]')).toHaveLength(2));
+    await fireEvent.click(document.querySelectorAll('.modal input[type="checkbox"]')[1]);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal .danger-btn')!);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({
+      type: 'fetch',
+      payload: { remote: 'origin', prune: true, tagsChecked: true, replaceTags: [{ name: 'v1', from: 'v1-l', to: 'v1-origin' }] },
+    });
+    expect(modalStore.fetch.show).toBe(false);
     expect(uiStore.operating).toBe('fetch');
   });
 });

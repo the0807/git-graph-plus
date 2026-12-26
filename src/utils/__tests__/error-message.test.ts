@@ -34,6 +34,7 @@ describe('errorMessageOf', () => {
 
   it('says which command took too long, in seconds', () => {
     expect(errorMessageOf(new GitTimeoutError(['log', '--all'], 60_000))).toBe('gitTimedOut|log|60');
+    expect(errorMessageOf(new GitTimeoutError(['-c', 'a.b=c', '-c', 'd.e=f', 'fetch'], 60_000))).toBe('gitTimedOut|fetch|60');
   });
 
   it('explains a skipped push and shows any other error as is', () => {

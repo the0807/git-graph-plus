@@ -1,9 +1,11 @@
 import { autostashArgs } from './autostash';
-import { RefusedError } from './git-error';
+import { GitError, RefusedError } from './git-error';
 import { hasControlChars } from './control-chars';
 import { parseRemoteHost } from './commit-link-rules';
 import type { ExecOptions } from './git-host';
 import { headRef, remoteBranchRef } from './ref-names';
+import { readTagClashes } from './tag-clash';
+import type { TagSync } from './tag-sync';
 
 /** The git access GitRemotes needs, provided by GitService. */
 export interface RemotesGitHost {
@@ -21,12 +23,23 @@ export interface RemotesGitHost {
  * its URL, and setting a branch's upstream.
  */
 export class GitRemotes {
-  constructor(private readonly git: RemotesGitHost) {}
+  constructor(
+    private readonly git: RemotesGitHost,
+    private readonly tags: Pick<TagSync, 'remotesTakingTags'>,
+  ) {}
 
-  async fetch(remote?: string, options?: { prune?: boolean }): Promise<string> {
-    const args = ['fetch'];
+  /**
+   * Fetches a remote, or all of them, with every tag: git by itself leaves out
+   * those on commits that no fetched branch has. `keptTags` are
+   * the local tags that differ from the remote's and were left as they are;
+   * git calls that a failure, though it fetched everything else.
+   */
+  async fetch(remote?: string, options?: { prune?: boolean }): Promise<{ keptTags: string[] }> {
+    if (remote) this.git.assertSafeRef(remote, 'fetch');
+    // `--tags`, but per remote: the option would override a remote's --no-tags.
+    const tagged = await this.tags.remotesTakingTags(remote);
+    const args = [...tagged.flatMap(name => ['-c', `remote.${name}.tagOpt=--tags`]), 'fetch'];
     if (remote) {
-      this.git.assertSafeRef(remote, 'fetch');
       args.push(remote);
     } else {
       args.push('--all');
@@ -35,7 +48,15 @@ export class GitRemotes {
       args.push('--prune');
     }
     args.push('--progress');
-    return this.git.execWithAuthRetry(args, remote);
+    try {
+      await this.git.execWithAuthRetry(args, remote);
+      return { keptTags: [] };
+    } catch (err) {
+      if (!(err instanceof GitError) || err.exitCode !== 1) throw err;
+      const { tags, onlyClashes } = readTagClashes(err.stderr);
+      if (!onlyClashes) throw err;
+      return { keptTags: tags };
+    }
   }
 
   async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean }): Promise<string> {

@@ -127,6 +127,17 @@ describe('formatGitError', () => {
       expect(formatGitError(stderr)).toBe('[rejected] main -> main (fetch first)');
     });
 
+    it('is not hidden by a tag that a fetch of all remotes left alone', () => {
+      const stderr = [
+        'From /srv/r',
+        ' ! [rejected]        nightly    -> nightly  (would clobber existing tag)',
+        'error: could not fetch origin',
+        "fatal: '/srv/x' does not appear to be a git repository",
+        'error: could not fetch gone',
+      ].join('\n');
+      expect(formatGitError(stderr)).toBe("'/srv/x' does not appear to be a git repository");
+    });
+
     it('surfaces plain remote: server messages from a pre-receive hook decline', () => {
       const stderr = [
         'remote: You are not allowed to push to the protected branch.        ',

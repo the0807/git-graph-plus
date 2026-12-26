@@ -137,6 +137,7 @@ describe('GitService', () => {
     it('fetch goes through the auth retry path', async () => {
       let attempts = 0;
       mockExec(service, async (args) => {
+        if (!args.includes('fetch')) return '';
         attempts++;
         if (attempts === 1) throw new GitError('fatal: Authentication failed', 128, args);
         return '';
@@ -149,6 +150,7 @@ describe('GitService', () => {
     it('setAuthRetryHandler(null) clears a previously registered handler', async () => {
       let attempts = 0;
       mockExec(service, async (args) => {
+        if (!args.includes('fetch')) return '';
         attempts++;
         throw new GitError('Authentication failed', 128, args);
       });

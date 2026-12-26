@@ -376,6 +376,18 @@ export const en = {
   'fetch.desc': 'Fetch latest changes from remote repository.',
   'fetch.remote': 'Remote',
   'fetch.allRemotes': 'All remotes',
+  'fetch.checkingTags': 'Checking tags',
+  'fetch.tagsDiffer': '{count} tags differ from the remote',
+  'fetch.tagsDifferOne': '1 tag differs from the remote',
+  'fetch.tagsSame': 'No tags differ',
+  'fetch.tagsUnknown': "Couldn't check the tags",
+  'tagClash.pick': "Pick the tags to change to the remote's",
+  'tagClash.local': 'Local',
+  'tagClash.newer': 'Newer',
+  'tagClash.unknown': "The commit couldn't be read",
+  'tagClash.sameCommit': "Same commit, but the tag's own message, date or signature differs",
+  'fetch.tagsReplaced': 'Overwrites {count} local tags',
+  'fetch.tagsReplacedOne': 'Overwrites 1 local tag',
   'fetch.fetch': 'Fetch',
 
   // Push modal (inline)

@@ -1,3 +1,5 @@
+import { withoutTagClashes } from './tag-clash';
+
 /** Credential failures git reports for HTTP(S) remotes. VS Code's askpass can
  *  fix these, so a remote command that hits one is retried after the prompt. */
 const CREDENTIAL_FAILURE_RE = /authentication failed|authentication required|could not read username|could not read password|terminal prompts disabled|invalid username or password|http basic: access denied/i;
@@ -54,7 +56,8 @@ function joinCapped(parts: string[]): string {
  *  nothing about why an operation failed. */
 const PROGRESS_LINE_RE = /^(remote:\s*)?(Enumerating objects|Counting objects|Compressing objects|Finding sources|Total \d+ \(delta|Receiving objects|Resolving deltas|Writing objects|Delta compression|Unpacking objects|Updating files|Checking out files)\b/i;
 
-export function formatGitError(stderr: string): string {
+export function formatGitError(output: string): string {
+  const stderr = withoutTagClashes(output);
   // Progress output redraws one line with `\r`, so split on it too: otherwise a
   // whole progress run lands on a single line and masks the real error.
   // git pads `remote:` lines with trailing spaces; strip them so joined

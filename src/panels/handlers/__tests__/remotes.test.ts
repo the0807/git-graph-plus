@@ -9,11 +9,38 @@ const { h, send, gitReturns } = useHandlerHarness();
 
 describe('remotes handlers', () => {
   it('fetch passes prune, then completes, writes the commit-graph and refreshes', async () => {
+    gitReturns('fetch', { keptTags: [] });
     await send({ type: 'fetch', payload: { remote: 'origin', prune: true } });
     expect(h.git.fetch).toHaveBeenCalledWith('origin', { prune: true });
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('fetch');
     expect(h.ctxMocks.maybeWriteCommitGraph).toHaveBeenCalled();
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+  });
+
+  it('fetch says how many tags it left as they are', async () => {
+    gitReturns('fetch', { keptTags: ['nightly', 'latest'] });
+    await send({ type: 'fetch', payload: {} });
+    expect(V.showInformationMessage).toHaveBeenCalledWith(expect.stringContaining('Left 2 tag(s)'));
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('fetch');
+  });
+
+  it('fetch replaces the picked tags first, and is silent about those the user kept', async () => {
+    const replaceTags = [{ name: 'nightly', from: 'a', to: 'b' }];
+    gitReturns('fetch', { keptTags: ['latest'] });
+    await send({ type: 'fetch', payload: { remote: 'origin', tagsChecked: true, replaceTags } });
+    expect(h.git.replaceTags).toHaveBeenCalledWith(replaceTags);
+    expect(h.git.replaceTags.mock.invocationCallOrder[0]).toBeLessThan(h.git.fetch.mock.invocationCallOrder[0]);
+    expect(V.showInformationMessage).toHaveBeenCalledWith('Fetch complete');
+
+    h.git.replaceTags.mockRejectedValueOnce(new Error('moved'));
+    await expect(send({ type: 'fetch', payload: { replaceTags } })).rejects.toThrow('moved');
+    expect(h.git.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('getTagClashes answers also when a remote could not be read', async () => {
+    h.gitProxy.tagClashes.mockRejectedValueOnce(new Error('offline'));
+    await send({ type: 'getTagClashes', payload: { requestId: 'r', remote: 'origin' } });
+    expect(h.posted).toEqual([{ type: 'tagClashes', payload: { requestId: 'r', clashes: null } }]);
   });
 
   it('pull with stash leaves it to git --autostash, which restores the changes after any conflict', async () => {

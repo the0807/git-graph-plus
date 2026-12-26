@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { replyToLatest, settle } from '../../__tests__/host-reply';
 import type { ShowModalPayload } from '../../../../src/utils/message-bus';
 import { openHostModal } from '../host-modal';
 import { modalStore } from '../stores/modals.svelte';
@@ -87,12 +88,14 @@ describe('openHostModal for a sidebar fetch or set upstream', () => {
     remotes: names.map(name => ({ name, fetchUrl: '', pushUrl: '' })), stashes: [], worktrees: [],
   });
 
-  it('fetches the only remote, whatever its name, without a modal', () => {
+  it('fetches the only remote, whatever its name, without a modal', async () => {
     remotes('upstream');
     globalThis.__postedMessages = [];
     openHostModal({ modal: 'fetch' });
     expect(modalStore.fetch.show).toBe(false);
-    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'fetch', payload: { remote: 'upstream', prune: true } });
+    replyToLatest('getTagClashes', 'tagClashes', { clashes: [] });
+    await settle();
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'fetch', payload: expect.objectContaining({ remote: 'upstream', prune: true }) });
   });
 
   it('opens fetch on the default remote when there are several', () => {

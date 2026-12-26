@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { errorMessageOf } from '../../utils/error-message';
 import { openPullRequestPage, openRemoteInBrowser } from '../../utils/open-remote';
 import { t } from '../../utils/l10n';
+import { logWarning } from '../../utils/log';
 import type { MessageHandlers } from './context';
 import { assertPushed } from '../../git/git-push';
 import { headRef, tagRef } from '../../git/ref-names';
@@ -17,11 +18,22 @@ export const remotesHandlers = {
   },
 
   fetch: async (ctx, message) => {
-    await ctx.gitService.fetch(message.payload.remote, { prune: message.payload.prune });
+    const { remote, prune, replaceTags, tagsChecked } = message.payload;
+    if (replaceTags?.length) await ctx.gitService.replaceTags(replaceTags);
+    const { keptTags } = await ctx.gitService.fetch(remote, { prune });
     ctx.postOperationComplete('fetch');
-    void vscode.window.showInformationMessage(t('fetched'));
+    void vscode.window.showInformationMessage(keptTags.length > 0 && !tagsChecked ? t('fetchedTagsKept', keptTags.length) : t('fetched'));
     ctx.maybeWriteCommitGraph();
     await ctx.refreshAll();
+  },
+
+  getTagClashes: async (ctx, message) => {
+    const { requestId, remote } = message.payload;
+    const clashes = await ctx.gitService.tagClashes(remote).catch((err: unknown) => {
+      logWarning('looking for tags that differ from the remote failed', err);
+      return null; // the webview says it couldn't check, and fetches all the same
+    });
+    ctx.post({ type: 'tagClashes', payload: { requestId, clashes } });
   },
 
   pull: async (ctx, message) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { headRef } from '../../../../../src/git/ref-names';
+  import { fetchWithTags } from '../../../lib/fetch-flow';
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { modalStore } from '../../../lib/stores/modals.svelte';
   import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -35,11 +36,11 @@
   <FetchModal
     remotes={branchStore.remotes}
     initialRemote={modalStore.fetch.remote}
+    initialClashes={modalStore.fetch.clashes}
     onClose={() => { modalStore.closeFetch(); }}
-    onFetch={(remote) => {
+    onFetch={(remote, clashes, replaceTags) => {
       modalStore.closeFetch();
-      uiStore.operating = 'fetch';
-      vscode.postMessage({ type: 'fetch', payload: { remote, prune: true } });
+      fetchWithTags(remote, clashes, replaceTags);
     }}
   />
 {/if}

@@ -378,6 +378,18 @@ export const ko: Record<I18nKey, string> = {
   'fetch.desc': '리모트 레포지토리에서 최신 변경 사항을 가져옵니다.',
   'fetch.remote': '리모트',
   'fetch.allRemotes': '모든 리모트',
+  'fetch.checkingTags': '태그 확인 중',
+  'fetch.tagsDiffer': '태그 {count}개가 리모트와 다름',
+  'fetch.tagsDifferOne': '태그 1개가 리모트와 다름',
+  'fetch.tagsSame': '리모트와 다른 태그 없음',
+  'fetch.tagsUnknown': '태그를 확인하지 못함',
+  'tagClash.pick': '리모트의 태그로 바꿀 것을 선택하세요',
+  'tagClash.local': '로컬',
+  'tagClash.newer': '최신',
+  'tagClash.unknown': 'Commit을 읽지 못함',
+  'tagClash.sameCommit': '같은 commit이지만 태그의 메시지, 날짜 또는 서명이 다름',
+  'fetch.tagsReplaced': '로컬 태그 {count}개를 덮어씀',
+  'fetch.tagsReplacedOne': '로컬 태그 1개를 덮어씀',
   'fetch.fetch': 'Fetch',
 
   // Push modal (inline)

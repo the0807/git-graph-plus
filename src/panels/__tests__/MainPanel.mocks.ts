@@ -71,7 +71,7 @@ function makeH() {
     diffCommits: vi.fn(async () => []),
     diffCommitToWorking: vi.fn(async () => []),
     ensureCommitGraph: vi.fn(async () => 'up-to-date'),
-    fetch: vi.fn(async () => ''),
+    fetch: vi.fn(async () => ({ keptTags: [] })),
   };
   return {
     git,

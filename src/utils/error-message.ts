@@ -33,17 +33,24 @@ const FORGE_TEXT: Record<ForgeErrorKind, (detail: string) => string> = {
   failed: detail => t('pipelineFailed', detail),
 };
 
+/** Which git command it was: the first argument after any `-c <setting>`. */
+function gitCommandOf({ args }: GitError): string | undefined {
+  let at = 0;
+  while (args[at] === '-c') at += 2;
+  return args[at];
+}
+
 /** The message to show for a failed operation. A GitError shows its cleaned-up
  *  stderr rather than the full "git xxx failed (exit N): ..." text; one that
  *  printed nothing (a hook that exits 1 silently) says which command failed. */
 export function errorMessageOf(err: unknown): string {
   if (err instanceof GitTimeoutError) {
-    return t('gitTimedOut', err.args[0] ?? '', Math.round(err.timeoutMs / 1000));
+    return t('gitTimedOut', gitCommandOf(err) ?? '', Math.round(err.timeoutMs / 1000));
   }
   if (err instanceof GitError) {
     const message = formatGitError(err.stderr);
     if (message) return message;
-    return t('gitFailedSilently', err.args[0] ?? 'git', String(err.exitCode ?? '?'));
+    return t('gitFailedSilently', gitCommandOf(err) ?? 'git', String(err.exitCode ?? '?'));
   }
   if (err instanceof NoPushRemoteError) return noPushRemoteText(err.reason);
   if (err instanceof RefusedError) return REFUSAL_TEXT[err.reason](err.detail);

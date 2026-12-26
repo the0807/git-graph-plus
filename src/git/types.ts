@@ -257,6 +257,19 @@ export interface BranchCleanup {
   gone: Array<CleanupCandidate & { unmerged: number }>;
 }
 
+/** The commit a tag is on. */
+export type TagCommit = Omit<CleanupCandidate, 'name'>;
+
+/** What a tag is on: `oid` is the ref's own value, a tag object's for an
+ *  annotated one. Without a commit it couldn't be read, or it isn't one. */
+interface TagSide { oid: string; commit: TagCommit | null }
+
+/** A local tag that one or more remotes have on another object. */
+export interface TagClash { name: string; local: TagSide; remotes: Array<TagSide & { remote: string }> }
+
+/** A tag to move, and the objects it is on and goes to. */
+export interface TagReplacement { name: string; from: string; to: string }
+
 export interface RemoteInfo {
   name: string;
   fetchUrl: string;
