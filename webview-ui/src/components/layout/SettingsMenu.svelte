@@ -32,18 +32,18 @@
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
-    onclick={() => { dropdown.close(); modalStore.openManageRemotes(); }}
+    onclick={() => { dropdown.close(); modalStore.openCleanUpBranches(); }}
   >
-    <i class="codicon codicon-cloud"></i>{t('toolbar.manageRemotes')}
+    <i class="codicon codicon-clear-all"></i>{t('toolbar.cleanUpBranches')}
   </button>
   <button
     class="flow-dropdown-item"
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
-    onclick={() => { dropdown.close(); modalStore.openCleanUpBranches(); }}
+    onclick={() => { dropdown.close(); modalStore.openManageRemotes(); }}
   >
-    <i class="codicon codicon-clear-all"></i>{t('toolbar.cleanUpBranches')}
+    <i class="codicon codicon-cloud"></i>{t('toolbar.manageRemotes')}
   </button>
   <button
     class="flow-dropdown-item"

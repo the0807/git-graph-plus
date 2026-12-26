@@ -174,7 +174,7 @@ describe('Toolbar — settings menu', () => {
     await fireEvent.click(iconBtn(container, 'gear'));
     const labels = Array.from(container.querySelectorAll('.settings-dropdown .flow-dropdown-item'))
       .map(b => b.textContent?.trim());
-    expect(labels).toEqual(['Extension Settings', 'Manage Remotes', 'Clean Up Branches', 'User Details']);
+    expect(labels).toEqual(['Extension Settings', 'Clean Up Branches', 'Manage Remotes', 'User Details']);
   });
 
   it('its items open the extension settings and the modals, closing the menu', async () => {
