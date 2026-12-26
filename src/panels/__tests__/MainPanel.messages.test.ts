@@ -612,6 +612,14 @@ describe('MainPanel error handling', () => {
     expect(postedOfType('fullRefresh').length).toBe(before + 1);
   });
 
+  it('refreshes after an undo that failed: a hook can fail once the branch has changed', async () => {
+    H.git.undo.mockRejectedValueOnce(new GitError('hook failed', 1, ['checkout']));
+    const before = postedOfType('fullRefresh').length;
+    await dispatch({ type: 'undo', payload: { plan: { kind: 'checkout', message: 'm', from: 'a', to: 'main', detached: false } } });
+    expect(postedOfType('error').at(-1)!.payload!.source).toBe('undo');
+    expect(postedOfType('fullRefresh').length).toBe(before + 1);
+  });
+
   it('shows the conflict of local changes carried over by an operation that itself succeeded', async () => {
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
     H.git.getOperationState.mockResolvedValue({ type: null });

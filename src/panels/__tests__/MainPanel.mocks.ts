@@ -38,6 +38,7 @@ function makeH() {
     getConflictFiles: vi.fn(async () => []),
     getOperationState: vi.fn(async () => ({ type: null })),
     continueOperation: vi.fn(async () => {}),
+    undo: vi.fn(async () => {}),
     abortOperation: vi.fn(async () => {}),
     getRemoteUrl: vi.fn(async () => ''),
     getRemoteWebSourceUrl: vi.fn(async () => ''),

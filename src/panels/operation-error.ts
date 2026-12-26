@@ -12,11 +12,11 @@ import type { RefreshOptions, RefreshScope } from './refresh-queue';
 /** Messages that move HEAD, in one step or several, and can put uncommitted
  *  changes back after it (`checkout --merge`, an autostash). git exits 0 even
  *  when those conflict, so the conflict is looked for after a success too; and
- *  a failure can come after a step that worked (a pull after the checkout), so
- *  the graph is refreshed then as well. */
+ *  a failure can come after a step that worked (a pull after the checkout, a
+ *  hook that fails after it), so the graph is refreshed then as well. */
 export const HEAD_MOVING: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>([
   'checkout', 'createBranch', 'fastForward', 'pull', 'merge', 'rebase', 'interactiveRebase', 'dragRebase', 'dragMerge',
-  'continueOperation',
+  'continueOperation', 'undo',
 ]);
 
 /** The panel a failed message is reported in. */
