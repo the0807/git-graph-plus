@@ -193,6 +193,16 @@ body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill--stash  { backgr
   transform: translate(-50%, -60%) rotate(45deg);
 }
 
+.modal-checkbox input[type="checkbox"]:indeterminate::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 5px;
+  height: 2px;
+  background: var(--text-secondary);
+}
+
 .modal-checkbox--danger input[type="checkbox"]:checked {
   background: var(--status-danger-bg);
   border-color: var(--status-danger-bg);

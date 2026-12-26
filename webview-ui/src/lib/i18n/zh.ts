@@ -472,7 +472,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Delete branch confirmation
   'cleanUp.title': '清理分支',
-  'cleanUp.desc': '删除不再需要的本地分支。远程上的分支不受影响。',
+  'cleanUp.desc': '选择要删除的本地分支。远程上的分支不受影响。',
   'cleanUp.loading': '正在查找分支',
   'cleanUp.unavailable': '无法读取分支。',
   'cleanUp.none': '没有可清理的分支。',
@@ -480,8 +480,10 @@ export const zh: Record<I18nKey, string> = {
   'cleanUp.gone': '远程分支已删除',
   'cleanUp.unmerged': '{count} 个未 merge 的 commit',
   'cleanUp.unmergedOne': '1 个未 merge 的 commit',
-  'cleanUp.unmergedWarning': '所选分支中有些 commit 既不在默认分支也不在任何远程上。以 squash 方式 merge 的分支也会如此显示，请确认它已被 merge。',
-  'cleanUp.delete': '删除（{count}）',
+  'cleanUp.unmergedWarning': '仅存在于所选分支上的 commit 会随之消失。以 squash 方式 merge 的分支也会列在这里，请确认它已被 merge。',
+  'cleanUp.mergedHint': '可安全删除',
+  'cleanUp.goneHint': '删除前请确认',
+  'cleanUp.selected': '已选择 {count} / {total}',
   'undo.title': '撤销上一个操作',
   'undo.undoBtn': '撤销',
   'undo.lastAction': '上一个操作',

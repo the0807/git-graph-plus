@@ -233,13 +233,16 @@ export type UndoPlan =
 /** A local branch offered for deletion, with the commit it was listed at. */
 export interface CleanupBranch { name: string; hash: string }
 
+/** The same as listed, with its last commit. */
+export interface CleanupCandidate extends CleanupBranch { subject: string; author: string; authorEmail: string; date: string }
+
 /** The local branches that are no longer needed. */
 export interface BranchCleanup {
   /** The default branch, which `merged` is judged against; null when there is none. */
   base: string | null;
-  merged: CleanupBranch[];
+  merged: CleanupCandidate[];
   /** Their upstream is gone. `unmerged`: commits that only this branch has. */
-  gone: Array<CleanupBranch & { unmerged: number }>;
+  gone: Array<CleanupCandidate & { unmerged: number }>;
 }
 
 export interface RemoteInfo {

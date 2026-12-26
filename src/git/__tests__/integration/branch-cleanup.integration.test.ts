@@ -33,11 +33,12 @@ describe('cleaning up branches', () => {
     git('push', '-q', '-u', 'origin', 'squashed');
     git('push', '-q', 'origin', '--delete', 'squashed');
     branchWith('active', 'x.txt');
+    const by = { author: 'Test Author', authorEmail: 'author@example.com', date: git('for-each-ref', '--format=%(authordate:iso-strict)', 'refs/heads/squashed') };
     const cleanup = await svc.branchCleanup();
     expect(cleanup).toEqual({
       base: 'main',
-      merged: [{ name: 'feat/merged', hash: git('rev-parse', 'feat/merged') }],
-      gone: [{ name: 'squashed', hash: git('rev-parse', 'squashed'), unmerged: 1 }],
+      merged: [{ name: 'feat/merged', hash: git('rev-parse', 'feat/merged'), subject: 'feat/merged', ...by }],
+      gone: [{ name: 'squashed', hash: git('rev-parse', 'squashed'), subject: 'squashed', ...by, unmerged: 1 }],
     });
   });
 

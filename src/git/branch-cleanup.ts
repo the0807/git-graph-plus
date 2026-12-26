@@ -3,7 +3,7 @@ import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
 import type { GitHost } from './git-host';
 import { headRef, HEADS_PREFIX } from './ref-names';
-import type { BranchCleanup, CleanupBranch, FlowConfig } from './types';
+import type { BranchCleanup, CleanupBranch, CleanupCandidate, FlowConfig } from './types';
 
 /** The git access BranchCleaner needs, provided by GitService. */
 export type CleanupGitHost = Pick<GitHost, 'exec' | 'assertSafeRef' | 'worktreeList'>;
@@ -14,7 +14,7 @@ const LONG_LIVED: readonly string[] = ['main', 'master', 'develop'];
 /** How many `rev-list --count` run at once. */
 const COUNTS_AT_ONCE = 6;
 
-interface LocalBranch { name: string; hash: string; upstream: string; gone: boolean; current: boolean }
+interface LocalBranch extends CleanupCandidate { upstream: string; gone: boolean; current: boolean }
 
 /**
  * Finds the local branches that are no longer needed (merged into the default
@@ -28,11 +28,11 @@ export class BranchCleaner {
 
   private async localBranches(): Promise<LocalBranch[]> {
     const out = await this.git.exec([
-      'for-each-ref', '--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)', 'refs/heads',
+      'for-each-ref', '--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(authorname)%00%(authoremail:trim)%00%(authordate:iso-strict)%00%(contents:subject)', 'refs/heads',
     ]);
     return out.split('\n').filter(Boolean).map(line => {
-      const [ref, hash, upstream, track, head] = line.split('\0');
-      return { name: ref.slice(HEADS_PREFIX.length), hash, upstream, gone: track === 'gone', current: head === '*' };
+      const [ref, hash, upstream, track, head, author, authorEmail, date, subject] = line.split('\0');
+      return { name: ref.slice(HEADS_PREFIX.length), hash, upstream, gone: track === 'gone', current: head === '*', subject, author, authorEmail, date };
     });
   }
 
@@ -47,7 +47,7 @@ export class BranchCleaner {
     const gone = candidates.filter(b => b.gone && !merged.has(b.name));
     // A squash-merged branch is among these: git can't tell that it was merged.
     const unmerged = await mapLimit(gone, COUNTS_AT_ONCE, b => this.unmergedCount(b.hash, base));
-    const pick = ({ name, hash }: LocalBranch): CleanupBranch => ({ name, hash });
+    const pick = ({ name, hash, subject, author, authorEmail, date }: LocalBranch): CleanupCandidate => ({ name, hash, subject, author, authorEmail, date });
     return {
       base,
       merged: candidates.filter(b => merged.has(b.name)).map(pick),

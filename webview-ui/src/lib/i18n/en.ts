@@ -470,7 +470,7 @@ export const en = {
 
   // Delete branch confirmation
   'cleanUp.title': 'Clean Up Branches',
-  'cleanUp.desc': 'Delete local branches you no longer need. Branches on a remote are not touched.',
+  'cleanUp.desc': 'Pick the local branches to delete. Branches on a remote are not touched.',
   'cleanUp.loading': 'Looking for branches',
   'cleanUp.unavailable': "Couldn't read the branches.",
   'cleanUp.none': 'There are no branches to clean up.',
@@ -478,8 +478,10 @@ export const en = {
   'cleanUp.gone': 'Remote branch deleted',
   'cleanUp.unmerged': '{count} unmerged commits',
   'cleanUp.unmergedOne': '1 unmerged commit',
-  'cleanUp.unmergedWarning': 'Some selected branches have commits that are in neither the default branch nor a remote. A squash-merged branch looks like this too: check that it was merged.',
-  'cleanUp.delete': 'Delete ({count})',
+  'cleanUp.unmergedWarning': 'Commits that are only on a selected branch go with it. A squash-merged branch shows up here too, so check that it was merged.',
+  'cleanUp.mergedHint': 'Safe to delete',
+  'cleanUp.goneHint': 'Check before deleting',
+  'cleanUp.selected': '{count} of {total} selected',
   'undo.title': 'Undo Last Action',
   'undo.undoBtn': 'Undo',
   'undo.lastAction': 'Last action',

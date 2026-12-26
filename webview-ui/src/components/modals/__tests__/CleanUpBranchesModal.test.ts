@@ -5,10 +5,11 @@ import type { BranchCleanup } from '../../../../../src/git/types';
 import { replyToLatest } from '../../../__tests__/host-reply';
 import CleanUpBranchesModal from '../CleanUpBranchesModal.svelte';
 
+const by = { subject: 'Fix login', author: 'Ann', authorEmail: 'ann@example.com', date: '2024-01-01T00:00:00Z' };
 const cleanup: BranchCleanup = {
   base: 'main',
-  merged: [{ name: 'a', hash: '1' }, { name: 'b', hash: '2' }],
-  gone: [{ name: 'squashed', hash: '3', unmerged: 2 }],
+  merged: [{ name: 'a', hash: '1', ...by }, { name: 'b', hash: '2', ...by }],
+  gone: [{ name: 'squashed', hash: '3', ...by, unmerged: 2 }],
 };
 
 async function mount(answer: BranchCleanup | null) {
@@ -16,11 +17,11 @@ async function mount(answer: BranchCleanup | null) {
   const onDelete = vi.fn();
   const { container } = render(CleanUpBranchesModal, { onClose, onDelete });
   const button = () => container.querySelector<HTMLButtonElement>('.danger-btn')!;
-  expect(button().disabled).toBe(true);
+  expect(container.querySelector('.danger-btn')).toBeNull();
   replyToLatest('getBranchCleanup', 'branchCleanupData', { cleanup: answer });
   await Promise.resolve();
   await tick();
-  const box = (label: string) => [...container.querySelectorAll('label')].find(l => l.textContent?.includes(label))!.querySelector('input')!;
+  const box = (label: string) => [...container.querySelectorAll('label')].find(l => l.querySelector('.clean-up-name, .clean-up-label')?.textContent?.startsWith(label))!.querySelector('input')!;
   return { container, onClose, onDelete, button, box };
 }
 
@@ -29,6 +30,7 @@ describe('CleanUpBranchesModal', () => {
     const { container, onDelete, button, box } = await mount(cleanup);
     expect([box('a').checked, box('b').checked, box('squashed').checked]).toEqual([true, true, false]);
     expect(container.querySelector('.modal-warning')).toBeNull();
+    expect(container.querySelector('.clean-up-commit')?.textContent).toContain('Fix login');
     await fireEvent.click(box('squashed'));
     expect(container.querySelector('.modal-warning')).not.toBeNull();
     await fireEvent.click(button());
@@ -36,11 +38,13 @@ describe('CleanUpBranchesModal', () => {
   });
 
   it('picks and leaves out a whole group at once', async () => {
-    const { button, box } = await mount(cleanup);
+    const { container, button, box } = await mount(cleanup);
     await fireEvent.click(box('Merged into'));
     expect(button().disabled).toBe(true);
     await fireEvent.click(box('Merged into'));
-    expect(button().textContent).toContain('(2)');
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('2 of 3 selected');
+    await fireEvent.click(box('a'));
+    expect([box('Merged into').checked, box('Merged into').indeterminate]).toEqual([false, true]);
   });
 
   it('does not delete on Enter, and Cancel only closes', async () => {

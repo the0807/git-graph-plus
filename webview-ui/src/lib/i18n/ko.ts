@@ -472,7 +472,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Delete branch confirmation
   'cleanUp.title': '브랜치 정리',
-  'cleanUp.desc': '더 이상 필요 없는 로컬 브랜치를 삭제합니다. 리모트의 브랜치는 건드리지 않습니다.',
+  'cleanUp.desc': '삭제할 로컬 브랜치를 고르세요. 리모트의 브랜치는 건드리지 않습니다.',
   'cleanUp.loading': '브랜치를 찾는 중',
   'cleanUp.unavailable': '브랜치 목록을 불러오지 못했습니다.',
   'cleanUp.none': '정리할 브랜치가 없습니다.',
@@ -480,8 +480,10 @@ export const ko: Record<I18nKey, string> = {
   'cleanUp.gone': '리모트 브랜치가 삭제됨',
   'cleanUp.unmerged': 'Merge되지 않은 commit {count}개',
   'cleanUp.unmergedOne': 'Merge되지 않은 commit 1개',
-  'cleanUp.unmergedWarning': '선택한 브랜치 중에 기본 브랜치에도 리모트에도 없는 commit이 있는 브랜치가 있습니다. Squash merge된 브랜치도 이렇게 보이니 merge되었는지 확인하세요.',
-  'cleanUp.delete': '삭제 ({count})',
+  'cleanUp.unmergedWarning': '선택한 브랜치에만 있는 commit도 함께 사라집니다. Squash merge된 브랜치도 여기에 나오니, merge되었는지 확인하세요.',
+  'cleanUp.mergedHint': '안전하게 삭제 가능',
+  'cleanUp.goneHint': '삭제 전 확인 필요',
+  'cleanUp.selected': '{total}개 중 {count}개 선택됨',
   'undo.title': '마지막 작업 되돌리기',
   'undo.undoBtn': '되돌리기',
   'undo.lastAction': '마지막 작업',
