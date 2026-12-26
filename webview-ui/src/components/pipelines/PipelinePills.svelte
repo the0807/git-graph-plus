@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { PipelineRun } from '../../../../src/pipelines/types';
+  import type { PipelineJob, PipelineRun } from '../../../../src/pipelines/types';
   import { tooltip } from '../../lib/actions/tooltip';
   import { REF_ICONS } from '../../lib/pipeline-format';
 
-  // The run a modal is about: its name, and what it ran for.
+  // The run a modal is about, or a job of it: its name, and what it ran for.
 
-  let { run }: { run: PipelineRun } = $props();
+  let { run, job }: { run: PipelineRun; job?: Pick<PipelineJob, 'name'> } = $props();
 
-  const name = $derived(run.name ? `${run.name} #${run.number}` : `#${run.number}`);
+  const name = $derived(job ? job.name : run.name ? `${run.name} #${run.number}` : `#${run.number}`);
 </script>
 
 <div class="modal-context-card">

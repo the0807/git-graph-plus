@@ -1,10 +1,11 @@
 <script lang="ts">
-  import type { PipelineJob, PipelineStep } from '../../../../src/pipelines/types';
+  import type { JobAction, PipelineJob, PipelineStep } from '../../../../src/pipelines/types';
   import { SvelteMap } from 'svelte/reactivity';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { hasOutput } from '../../lib/log-steps';
   import { elapsed, waited } from '../../lib/pipeline-format';
+  import { ACTION_ICONS } from '../../lib/pipeline-rerun';
   import PipelineIcon from './PipelineIcon.svelte';
 
   // A run's jobs, by stage where it has some, and their steps: those of the
@@ -21,13 +22,19 @@
     /** The step gone to last. */
     pickedStep: number | null;
     onPickStep: (jobId: string, step: number) => void;
+    /** What the user can do with a job. */
+    actionOf: (job: PipelineJob) => JobAction | null;
+    /** Whether a rerun or cancel is on its way. */
+    changing: boolean;
+    onAction: (job: PipelineJob, action: JobAction) => void;
   }
 
-  let { jobs, shown, now, onPick, stepLines, pickedStep, onPickStep }: Props = $props();
+  let { jobs, shown, now, onPick, stepLines, pickedStep, onPickStep, actionOf, changing, onAction }: Props = $props();
 
   /** What the user folded or unfolded, by the job's id. */
   const chosen = new SvelteMap<string, boolean>();
   const isOpen = (id: string) => chosen.get(id) ?? id === shown;
+  const hasActions = $derived(jobs.some(job => actionOf(job) !== null));
   const canFold = $derived(jobs.some(job => job.steps.length > 0));
 
   function pick(id: string) {
@@ -50,10 +57,11 @@
   {#if step.state !== 'pending'}<span class="time">{elapsed(step, now)}</span>{/if}
 {/snippet}
 
-<div class="jobs" role="group" aria-label={t('pipelines.jobs')}>
+<div class="jobs" class:has-actions={hasActions} role="group" aria-label={t('pipelines.jobs')}>
   {#each jobs as job, i (job.id)}
+    {@const action = actionOf(job)}
     {#if job.stage && job.stage !== jobs[i - 1]?.stage}<div class="stage truncate">{job.stage}</div>{/if}
-    <div class="job-row" class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job.id))}>
+    <div class="job-row" class:no-action={!action} class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job.id))}>
       {#if job.steps.length > 0}
         <button class="fold" aria-label={t('pipelines.stepsOf', { name: job.name })} aria-expanded={isOpen(job.id)} onclick={() => chosen.set(job.id, !isOpen(job.id))}>
           <i class="codicon codicon-chevron-{isOpen(job.id) ? 'down' : 'right'}"></i>
@@ -75,6 +83,11 @@
           <span class="time">{t('pipelines.waiting', { time: waited(job, now) })}</span>
         {/if}
       </button>
+      {#if action}
+        <button class="job-action" disabled={changing} aria-label="{t(`${action}Job.title`)}: {job.name}" use:tooltip={t(`${action}Job.title`)} onclick={() => onAction(job, action)}>
+          <i class="codicon codicon-{ACTION_ICONS[action]}"></i>
+        </button>
+      {/if}
     </div>
     {#if isOpen(job.id)}
       {#each job.steps as step, n (n)}
@@ -145,6 +158,18 @@
 
   .job, .step { border-radius: 0; }
 
+  .job-action {
+    display: flex;
+    flex-shrink: 0;
+    margin-right: 6px;
+    padding: 3px;
+    background: transparent;
+    color: inherit;
+  }
+
+  /* Its place is kept, so the times don't move. */
+  .job-row:not(.shown, :hover, :focus-within) .job-action { opacity: 0; }
+
   :is(.job-row, button.step):not(.selected):hover { background: var(--bg-hover); }
   /* Only the step where one is picked: its job is just bold then. */
   .job-row.shown .name { font-weight: 600; }
@@ -155,6 +180,8 @@
   :is(.fold, .job, button.step):focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: -1px; }
 
   .step { padding: 3px 12px 3px 40px; font-size: 12px; }
+  /* The times stay in line with those before a button. */
+  .has-actions :is(.no-action .job, .step) { padding-right: 40px; }
   .name { flex: 1; min-width: 0; }
   .time { white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 </style>

@@ -798,4 +798,10 @@ export const ko: Record<I18nKey, string> = {
   'rerunPipeline.rerun': '재실행',
   'cancelPipeline.title': 'Pipeline 취소',
   'cancelPipeline.desc': '실행 중이거나 대기 중인 job을 모두 중단합니다.',
+  'rerunJob.title': 'Job 재실행',
+  'rerunJob.desc': '이 job을 다시 실행합니다.',
+  'rerunJob.descDependents': '이 job과 여기에 의존하는 job을 다시 실행합니다.',
+  'rerunJob.tagWarning': '태그 {tag}의 job이 다시 실행되어 배포가 한 번 더 될 수 있습니다.',
+  'cancelJob.title': 'Job 취소',
+  'cancelJob.desc': '이 job을 중단합니다. 여기에 의존하는 job은 건너뛸 수 있습니다.',
 };

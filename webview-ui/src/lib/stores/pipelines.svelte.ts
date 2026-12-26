@@ -5,7 +5,7 @@ import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import { CommitRuns } from './commit-runs.svelte';
 import { uiStore } from './ui.svelte';
 
-type Change = Extract<WebviewMessage, { type: 'rerunPipeline' | 'cancelPipeline' }>;
+type Change = Extract<WebviewMessage, { type: 'rerunPipeline' | 'cancelPipeline' | 'changeJob' }>;
 
 const NO_RUNS: readonly PipelineRun[] = [];
 
@@ -89,7 +89,7 @@ class PipelineStore {
     uiStore.viewMode = 'pipelines';
   }
 
-  /** Run a pipeline again, or cancel it. */
+  /** Run a pipeline or a job of it again, or cancel it. */
   change(message: Change): void {
     this.changing = message.type;
     getVsCodeApi().postMessage(message);

@@ -101,7 +101,7 @@ describe('githubApi', () => {
     const jobs = await gh.jobs('7');
     expect(jobs).toHaveLength(101);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(jobs[0]).toEqual({ id: '1', name: 'j1', stage: null, state: 'passed', allowFailure: false, queuedAt: 'q', startedAt: 'a', finishedAt: 'b', url: 'u', steps: [{ name: 's', state: 'pending', startedAt: null, finishedAt: null }] });
+    expect(jobs[0]).toEqual({ id: '1', offers: 'rerun', name: 'j1', stage: null, state: 'passed', allowFailure: false, queuedAt: 'q', startedAt: 'a', finishedAt: 'b', url: 'u', steps: [{ name: 's', state: 'pending', startedAt: null, finishedAt: null }] });
   });
 
   it('reads a log, reruns and cancels', async () => {
@@ -115,6 +115,20 @@ describe('githubApi', () => {
       'GET /repos/o/r/actions/jobs/5/logs', 'POST /repos/o/r/actions/runs/7/rerun-failed-jobs',
       'POST /repos/o/r/actions/runs/7/rerun', 'POST /repos/o/r/actions/runs/7/cancel',
     ]);
+  });
+
+  it('runs one job again, which it can\'t cancel', async () => {
+    const { send, api: gh } = api(() => ({}));
+    await gh.changeJob('5', 'rerun');
+    await expect(gh.changeJob('5', 'cancel')).rejects.toThrow();
+    await expect(gh.changeJob('../5', 'rerun')).rejects.toThrow();
+    expect(send.mock.calls.map(([r]) => `${r.method} ${r.path}`)).toEqual(['POST /repos/o/r/actions/jobs/5/rerun']);
+  });
+
+  it('knows which jobs can be run again', async () => {
+    const jobs = [['completed', 'success'], ['completed', 'failure'], ['completed', 'cancelled'], ['completed', 'skipped'], ['in_progress', null], ['queued', null], ['completed', 'action_required']]
+      .map(([status, conclusion], id) => ({ id, name: 'j', status, conclusion, html_url: '' }));
+    expect((await api(() => ({ jobs })).api.jobs('7')).map(job => job.offers)).toEqual(['rerun', 'rerun', 'rerun', undefined, undefined, undefined, undefined]);
   });
 
   it('knows whether the user may run pipelines again', async () => {

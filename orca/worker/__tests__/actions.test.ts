@@ -229,7 +229,8 @@ describe.each(PLACES)('every action, through the worker, on $name', ({ hostId, v
       await vi.waitFor(() => expect(messages('s').filter(m => m.type === 'pipelinesData').at(-1)?.payload).toMatchObject({ state: 'ready', login: null, runs: [{ id: '7', state: 'failed' }] }), { timeout: 20_000 });
       await act({ type: 'rerunPipeline', payload: { remote: 'forge', runId: '7', scope: 'failed' } });
       await act({ type: 'cancelPipeline', payload: { remote: 'forge', runId: '7' } });
-      expect(posts).toEqual(['/api/v3/repos/o/r/actions/runs/7/rerun-failed-jobs', '/api/v3/repos/o/r/actions/runs/7/cancel']);
+      await act({ type: 'changeJob', payload: { remote: 'forge', runId: '7', jobId: '5', action: 'rerun' } });
+      expect(posts).toEqual(['/api/v3/repos/o/r/actions/runs/7/rerun-failed-jobs', '/api/v3/repos/o/r/actions/runs/7/cancel', '/api/v3/repos/o/r/actions/jobs/5/rerun']);
       await act({ type: 'connectPipelines', payload: { how: 'retry' } });
     } finally {
       server.closeAllConnections();

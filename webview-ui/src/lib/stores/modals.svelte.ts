@@ -10,11 +10,14 @@ import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
 import type { CommitMenuModal } from '../commit-menu';
-import type { PipelineForge, PipelineRun, RerunScope } from '../../../../src/pipelines/types';
+import type { JobAction, PipelineForge, PipelineJob, PipelineRun, RerunScope } from '../../../../src/pipelines/types';
 import type { StashTarget } from '../../../../src/utils/message-bus';
 
 /** A pipeline to run again; see RerunPipelineModal. */
 export interface RerunTarget { remote: string; forge: PipelineForge; run: PipelineRun; scopes: RerunScope[]; failed: number; total: number }
+
+/** A job to run again or cancel; see ChangeJobModal. */
+export interface JobTarget { remote: string; forge: PipelineForge; run: PipelineRun; job: Pick<PipelineJob, 'id' | 'name'>; action: JobAction }
 
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
 
@@ -249,6 +252,10 @@ class ModalStore {
   openCancelPipeline(remote: string, run: PipelineRun) { this.cancelPipeline = { show: true, target: { remote, run } }; }
   closeCancelPipeline() { this.cancelPipeline = { show: false }; }
 
+  changeJob = $state.raw<{ show: false } | { show: true; target: JobTarget }>({ show: false });
+  openChangeJob(target: JobTarget) { this.changeJob = { show: true, target }; }
+  closeChangeJob() { this.changeJob = { show: false }; }
+
   /** Open the modal a commit context-menu entry asked for. */
   openCommitMenuModal(modal: CommitMenuModal) {
     switch (modal.kind) {
@@ -288,7 +295,7 @@ class ModalStore {
     'userDetails', 'stashDrop', 'stashBranch', 'deleteRemoteTag', 'addWorktree', 'tagDetails',
     'interactiveRebase', 'rebaseTarget', 'reset', 'rebase', 'cherryPick', 'revert',
     'autosquash', 'squash', 'checkoutCommit', 'fastForward', 'worktreeBlocked',
-    'abortConfirm', 'addRemote', 'noRemotesError', 'rerunPipeline', 'cancelPipeline',
+    'abortConfirm', 'addRemote', 'noRemotesError', 'rerunPipeline', 'cancelPipeline', 'changeJob',
   ] as const;
 
   get anyOpen(): boolean {

@@ -8,7 +8,7 @@ import { ForgeError } from '../pipelines/http';
 import { RunList, type RunPage } from '../pipelines/run-list';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS } from '../pipelines/schedule';
 import { goesOn, isActive } from '../pipelines/status';
-import type { CliName, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope } from '../pipelines/types';
+import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope } from '../pipelines/types';
 import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings, readShowPipelineStatus } from '../utils/config';
 import { t } from '../utils/l10n';
@@ -551,6 +551,12 @@ export class PanelPipelines {
 
   async cancel(remote: string, runId: string): Promise<void> {
     await this.change(remote, runId, api => api.cancel(runId));
+  }
+
+  /** Run one job again, or cancel it, and follow its pipeline. */
+  async changeJob(remote: string, runId: string, jobId: string, action: JobAction): Promise<void> {
+    if (action !== 'rerun' && action !== 'cancel') throw new Error('Unknown job action');
+    await this.change(remote, runId, api => api.changeJob(jobId, action));
   }
 
   private async change(remote: string, runId: string, act: (api: PipelineApi, run: PipelineRun) => Promise<void>): Promise<void> {

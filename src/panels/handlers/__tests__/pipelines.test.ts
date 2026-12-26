@@ -25,6 +25,17 @@ describe('pipelines handlers', () => {
     ]);
   });
 
+  it('says a job\'s rerun or cancel is done only once the forge took it', async () => {
+    const message = { type: 'changeJob', payload: { remote: 'origin', runId: '1', jobId: '5', action: 'cancel' } } as const;
+    await send(message);
+    expect(h.ctxMocks.pipelines.changeJob).toHaveBeenCalledWith('origin', '1', '5', 'cancel');
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('changeJob');
+    h.ctxMocks.postOperationComplete.mockClear();
+    h.ctxMocks.pipelines.changeJob.mockRejectedValueOnce(new ForgeError('conflict', 'x'));
+    await expect(send(message)).rejects.toThrow();
+    expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();
+  });
+
   it('says a rerun or cancel is done only once the forge took it', async () => {
     await send({ type: 'rerunPipeline', payload: { remote: 'origin', runId: '1', scope: 'failed' } });
     expect(h.ctxMocks.pipelines.rerun).toHaveBeenCalledWith('origin', '1', 'failed');

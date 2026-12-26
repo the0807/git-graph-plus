@@ -215,36 +215,118 @@ describe('PipelineDetail', () => {
   it('runs a failed pipeline again, once at a time', async () => {
     const modals = render(ModalHost, { flowConfig: null });
     const { container } = await show(run(1, { state: 'failed' }), [job('1', { state: 'failed' }), job('2')]);
-    expect(button(container, 'Cancel')).toBeUndefined();
-    await fireEvent.click(button(container, 'Rerun')!);
+    expect(button(container, 'Cancel Pipeline')).toBeUndefined();
+    await fireEvent.click(button(container, 'Rerun Pipeline')!);
     await fireEvent.click(modals.container.querySelector('.form-actions .primary')!);
     expect(of('rerunPipeline')).toEqual([{ remote: 'origin', runId: '1', scope: 'failed' }]);
-    expect(button(container, 'Rerun')!.disabled).toBe(true);
+    expect(button(container, 'Rerun Pipeline')!.disabled).toBe(true);
     // Another request's failure says nothing about this one.
     applyStoreMessage({ type: 'error', payload: { message: 'x', source: 'fetch' } });
     await tick();
-    expect(button(container, 'Rerun')!.disabled).toBe(true);
+    expect(button(container, 'Rerun Pipeline')!.disabled).toBe(true);
     expect(applyStoreMessage({ type: 'error', payload: { message: 'x', source: 'rerunPipeline' } })).toBe(false);
     await tick();
-    expect(button(container, 'Rerun')!.disabled).toBe(false);
+    expect(button(container, 'Rerun Pipeline')!.disabled).toBe(false);
   });
 
   it('cancels a pipeline that has not ended', async () => {
     const modals = render(ModalHost, { flowConfig: null });
     const { container } = await show(run(1, { state: 'pending', finishedAt: null }), []);
-    expect(button(container, 'Rerun')).toBeUndefined();
-    await fireEvent.click(button(container, 'Cancel')!);
+    expect(button(container, 'Rerun Pipeline')).toBeUndefined();
+    await fireEvent.click(button(container, 'Cancel Pipeline')!);
     await fireEvent.click(modals.container.querySelector('.form-actions .danger-btn')!);
     expect(of('cancelPipeline')).toEqual([{ remote: 'origin', runId: '1' }]);
     applyStoreMessage({ type: 'operationComplete', payload: { operation: 'cancelPipeline' } });
     await tick();
-    expect(button(container, 'Cancel')!.disabled).toBe(false);
+    expect(button(container, 'Cancel Pipeline')!.disabled).toBe(false);
+  });
+
+  const jobButtons = (container: HTMLElement) => [...container.querySelectorAll<HTMLButtonElement>('.job-action')];
+
+  it('runs one job again, once at a time', async () => {
+    const modals = render(ModalHost, { flowConfig: null });
+    const { container } = await show(run(1, { state: 'failed' }), [job('1', { state: 'failed', offers: 'rerun' }), job('2', { state: 'canceled' })]);
+    expect(jobButtons(container).map(b => b.getAttribute('aria-label'))).toEqual(['Rerun Job: job 1']);
+    await fireEvent.click(jobButtons(container)[0]);
+    await fireEvent.click(modals.container.querySelector('.form-actions .primary')!);
+    expect(of('changeJob')).toEqual([{ remote: 'origin', runId: '1', jobId: '1', action: 'rerun' }]);
+    expect([jobButtons(container)[0].disabled, button(container, 'Rerun')!.disabled]).toEqual([true, true]);
+    applyStoreMessage({ type: 'operationComplete', payload: { operation: 'changeJob' } });
+    await tick();
+    expect(jobButtons(container)[0].disabled).toBe(false);
+  });
+
+  it('cancels one job of a GitLab pipeline', async () => {
+    const modals = render(ModalHost, { flowConfig: null });
+    const { container } = await show(run(1, RUNNING), [job('1', { ...RUNNING, offers: 'cancel' })], { forge: 'gitlab' });
+    await fireEvent.click(jobButtons(container)[0]);
+    await fireEvent.click(modals.container.querySelector('.form-actions .danger-btn')!);
+    expect(of('changeJob')).toEqual([{ remote: 'origin', runId: '1', jobId: '1', action: 'cancel' }]);
+  });
+
+  it('stays on the picked job when it runs again under another id', async () => {
+    const { container } = await show(run(1, RUNNING), [job('1'), job('2')], { forge: 'gitlab' });
+    await fireEvent.click(container.querySelectorAll('.job')[1]);
+    await poll();
+    await answerJobs([job('1'), job('3', { ...RUNNING, name: 'job 2' })]);
+    // Off the default, which is the running one, too.
+    await poll();
+    await answerJobs([job('1'), job('3', { name: 'job 2' })]);
+    expect(container.querySelector('.job[aria-pressed="true"]')!.textContent).toContain('job 2');
+  });
+
+  const menuItems = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.context-menu .menu-item')];
+
+  it('lets the user pick between the pipeline and the job shown', async () => {
+    const modals = render(ModalHost, { flowConfig: null });
+    const { container } = await show(run(1, { state: 'failed' }), [job('1', { state: 'failed', offers: 'rerun' }), job('2', { offers: 'rerun' })]);
+    await fireEvent.click(container.querySelectorAll('.job')[1]);
+    await fireEvent.click(button(container, 'Rerun')!);
+    expect(menuItems(container).map(i => i.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Rerun Pipeline', 'Rerun Job job 2']);
+    await fireEvent.click(menuItems(container)[1]);
+    expect(menuItems(container)).toEqual([]);
+    await fireEvent.click(modals.container.querySelector('.form-actions .primary')!);
+    expect(of('changeJob')).toEqual([{ remote: 'origin', runId: '1', jobId: '2', action: 'rerun' }]);
+    applyStoreMessage({ type: 'operationComplete', payload: { operation: 'changeJob' } });
+    await tick();
+    await fireEvent.click(button(container, 'Rerun')!);
+    await fireEvent.click(menuItems(container)[0]);
+    await fireEvent.click(modals.container.querySelector('.form-actions .primary')!);
+    expect(of('rerunPipeline')).toHaveLength(1);
+  });
+
+  it('names the job on hover where a button is for that alone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { container } = await show(run(1, RUNNING), [job('1', { state: 'failed', offers: 'rerun' })], { forge: 'gitlab' });
+      const hover = async (name: string) => {
+        await fireEvent.mouseEnter(button(container, name)!);
+        vi.advanceTimersByTime(1000);
+        const text = document.querySelector('.vsg-tooltip')?.textContent ?? null;
+        await fireEvent.mouseLeave(button(container, name)!);
+        return text;
+      };
+      expect(await hover('Rerun Job')).toBe('job 1');
+      expect(await hover('Cancel Pipeline')).not.toBe('job 1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closes the menu with a second click on its button', async () => {
+    const { container } = await show(run(1, RUNNING), [job('1', { ...RUNNING, offers: 'cancel' })], { forge: 'gitlab' });
+    const press = async () => { await fireEvent.mouseDown(button(container, 'Cancel')!); await fireEvent.click(button(container, 'Cancel')!); };
+    await press();
+    expect(menuItems(container)).toHaveLength(2);
+    await press();
+    expect(menuItems(container)).toEqual([]);
   });
 
   it('offers neither to who may not', async () => {
     for (const state of ['failed', 'running'] as const) {
-      const { container, unmount } = await show(run(1, { state }), [job('1', { state })], { mayChange: false });
-      expect([button(container, 'Rerun'), button(container, 'Cancel')], state).toEqual([undefined, undefined]);
+      const { container, unmount } = await show(run(1, { state }), [job('1', { state, offers: 'rerun' })], { mayChange: false });
+      expect(jobButtons(container), state).toEqual([]);
+      expect(container.querySelectorAll('.detail-header .labelled'), state).toHaveLength(0);
       unmount();
     }
   });

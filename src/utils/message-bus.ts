@@ -3,7 +3,7 @@ import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
-import type { ConnectHow, ForgeErrorKind, JobLogText, PipelineJob, PipelineRun, PipelinesData, RerunScope } from '../pipelines/types';
+import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineJob, PipelineRun, PipelinesData, RerunScope } from '../pipelines/types';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
@@ -21,6 +21,7 @@ export type CompletedOperation =
   | 'bisectReset'
   | 'bisectStart'
   | 'cancelPipeline'
+  | 'changeJob'
   | 'checkout'
   | 'cherryPick'
   | 'commitAmendFixup'
@@ -199,6 +200,7 @@ export type WebviewMessage =
   | { type: 'getJobLog'; payload: { requestId: string; remote: string; jobId: string } }
   | { type: 'rerunPipeline'; payload: { remote: string; runId: string; scope: RerunScope } }
   | { type: 'cancelPipeline'; payload: { remote: string; runId: string } }
+  | { type: 'changeJob'; payload: { remote: string; runId: string; jobId: string; action: JobAction } }
   | { type: 'connectPipelines'; payload: { how: ConnectHow } };
 
 // Messages from Extension → Webview

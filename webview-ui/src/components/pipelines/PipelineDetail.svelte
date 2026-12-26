@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { failedJobs, goesOn, isActive } from '../../../../src/pipelines/status';
-  import type { PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
+  import type { JobAction, PipelineJob, PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { elapsed, runTime } from '../../lib/pipeline-format';
   import { stepLines } from '../../lib/log-steps';
-  import { rerunScopes } from '../../lib/pipeline-rerun';
+  import { ACTION_ICONS, headerActions, jobAction, rerunScopes, type ActionTarget } from '../../lib/pipeline-rerun';
   import { runTitle } from '../../lib/pipeline-title';
   import { showInGraph } from '../../lib/show-in-graph';
   import { modalStore } from '../../lib/stores/modals.svelte';
@@ -16,6 +16,7 @@
   import { RunDetail } from '../../lib/utils/run-detail.svelte';
   import { secondClock } from '../../lib/utils/second-clock.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import JobLog from './JobLog.svelte';
   import PipelineConnect from './PipelineConnect.svelte';
   import ListButton from './ListButton.svelte';
@@ -96,6 +97,44 @@
   const failed = $derived(failedJobs(detail.jobs ?? []).length);
   const scopes = $derived(detail.jobs ? rerunScopes(data.forge, run, failed) : []);
 
+  const canChange = $derived(data.mayChange && data.remote !== null);
+  const actions = $derived(canChange ? headerActions(data.forge, run, scopes, job) : []);
+  const ACTION_LABELS = { rerun: 'rerunPipeline.rerun', cancel: 'common.cancel' } as const satisfies Record<JobAction, string>;
+  let menu = $state.raw<{ action: JobAction; x: number; y: number; items: MenuItem[] } | null>(null);
+
+  function changeJob({ id, name }: PipelineJob, action: JobAction) {
+    if (data.remote !== null) modalStore.openChangeJob({ remote: data.remote, forge: data.forge, run, job: { id, name }, action });
+  }
+
+  /** Open the modal that confirms it. */
+  function start(action: JobAction, target: ActionTarget) {
+    const { remote, forge } = data;
+    if (remote === null) return;
+    if (target === 'Job') {
+      if (job) changeJob(job, action);
+    } else if (action === 'cancel') modalStore.openCancelPipeline(remote, run);
+    else modalStore.openRerunPipeline({ remote, forge, run, scopes, failed, total: detail.jobs?.length ?? 0 });
+  }
+
+  function toggleMenu(action: JobAction, targets: ActionTarget[], button: HTMLElement) {
+    if (menu?.action === action) {
+      menu = null;
+      return;
+    }
+    const { right, bottom } = button.getBoundingClientRect();
+    const shown = job;
+    menu = {
+      action, x: right, y: bottom + 2,
+      items: targets.map(target => ({
+        label: t(`${action}${target}.title`),
+        detail: target === 'Job' ? shown?.name : undefined,
+        icon: ACTION_ICONS[action],
+        // The job it names, though another may be shown by now.
+        action: () => { if (target === 'Job' && shown) changeJob(shown, action); else start(action, target); },
+      })),
+    };
+  }
+
   const openUrl = (url: string) => getVsCodeApi().postMessage({ type: 'openExternalUrl', payload: { url } });
 </script>
 
@@ -126,18 +165,22 @@
         <button class="commit" use:tooltip={t('reflog.showInGraph')} onclick={() => showInGraph(run.hash)}>{shortHash(run.hash)}</button>
       </div>
     </div>
-    {#if data.mayChange && data.remote !== null}
-      {@const { forge, remote } = data}
-      {#if isActive(run.state)}
-        <button class="labelled" disabled={pipelineStore.changing !== null} onclick={() => modalStore.openCancelPipeline(remote, run)}>
-          <i class="codicon codicon-debug-stop"></i> {t('common.cancel')}
-        </button>
-      {:else if scopes.length > 0}
-        <button class="labelled" disabled={pipelineStore.changing !== null} onclick={() => modalStore.openRerunPipeline({ remote, forge, run, scopes, failed, total: detail.jobs?.length ?? 0 })}>
-          <i class="codicon codicon-debug-restart"></i> {t('rerunPipeline.rerun')}
-        </button>
-      {/if}
-    {/if}
+    {#each actions as { action, targets } (action)}
+      {@const open = menu?.action === action}
+      <button
+        class="labelled"
+        disabled={pipelineStore.changing !== null}
+        use:tooltip={targets.length === 1 && targets[0] === 'Job' ? job?.name : undefined}
+        aria-haspopup={targets.length > 1 ? 'menu' : undefined}
+        aria-expanded={targets.length > 1 ? open : undefined}
+        onmousedown={(e) => { if (open) e.stopPropagation(); /* The click closes it; the menu would first, and the click open it again. */ }}
+        onclick={(e) => { if (targets.length > 1) toggleMenu(action, targets, e.currentTarget); else start(action, targets[0]); }}
+      >
+        <i class="codicon codicon-{ACTION_ICONS[action]}"></i>
+        {targets.length > 1 ? t(ACTION_LABELS[action]) : t(`${action}${targets[0]}.title`)}
+        {#if targets.length > 1}<i class="codicon codicon-chevron-down"></i>{/if}
+      </button>
+    {/each}
     <button class="icon-btn" aria-label={t('pipelines.openInBrowser')} use:tooltip={t('pipelines.openInBrowser')} onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i></button>
   </div>
 
@@ -151,7 +194,11 @@
     {:else if job === null}
       <div class="wait">{t('pipelines.noJobs')}</div>
     {:else}
-      <PipelineJobs jobs={detail.jobs} shown={job.id} now={clock.now} {onPick} stepLines={starts} {pickedStep} {onPickStep} />
+      <PipelineJobs jobs={detail.jobs} shown={job.id} now={clock.now} {onPick} stepLines={starts} {pickedStep} {onPickStep}
+        actionOf={other => (canChange ? jobAction(data.forge, run, other) : null)}
+        changing={pipelineStore.changing !== null}
+        onAction={changeJob}
+      />
       {#if data.login}
         <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
       {:else if job.state === 'pending'}
@@ -175,6 +222,9 @@
     {/if}
   </div>
 </div>
+
+<!-- Out of the container above, which older browsers place it in. -->
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} compact alignRight onClose={() => { menu = null; }} />{/if}
 
 <style>
   .pipeline-detail {

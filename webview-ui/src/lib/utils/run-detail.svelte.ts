@@ -15,12 +15,14 @@ export class RunDetail {
   log = $state.raw<JobLogText | null>(null);
   logFailed = $state<ForgeErrorKind | null>(null);
   loadingLog = $state(false);
-  private picked = $state<string | null>(null);
+  private picked = $state.raw<{ id: string; name?: string } | null>(null);
 
-  /** The job shown: the picked one, else the one that needs a look. */
+  /** The job shown: the picked one, also under the new id it gets when it runs
+   *  again, else the one that needs a look. */
   readonly job = $derived.by(() => {
     const jobs = this.jobs ?? [];
-    return jobs.find(job => job.id === this.picked)
+    const { picked } = this;
+    return jobs.find(job => job.id === picked?.id) ?? jobs.find(job => job.name === picked?.name)
       ?? failedJobs(jobs)[0] ?? jobs.find(job => job.state === 'running') ?? jobs.at(0) ?? null;
   });
   /** Whether a job goes on by itself. */
@@ -34,7 +36,7 @@ export class RunDetail {
   constructor(private readonly remote: string, private readonly runId: string) {}
 
   pick(jobId: string): void {
-    this.picked = jobId;
+    this.picked = { id: jobId, name: this.jobs?.find(job => job.id === jobId)?.name };
   }
 
   get loadingJobs(): boolean {

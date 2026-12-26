@@ -3,6 +3,8 @@
   export interface MenuAction {
     separator?: undefined;
     label: string;
+    /** What it is about, on a second line, cut where it is too long. */
+    detail?: string;
     icon?: string;
     action: () => void;
     danger?: boolean;
@@ -28,9 +30,11 @@
     onClose: () => void;
     /** Size to content instead of the default 280px minimum (short pickers). */
     compact?: boolean;
+    /** `x` is where the menu ends: for one below a button at the right. */
+    alignRight?: boolean;
   }
 
-  let { x, y, items, onClose, compact = false }: Props = $props();
+  let { x, y, items, onClose, compact = false, alignRight = false }: Props = $props();
   let menuEl: HTMLDivElement | undefined = $state();
 
   // Whatever had focus when the menu opened (usually the right-clicked row),
@@ -53,7 +57,8 @@
 
   $effect(() => {
     if (menuEl) {
-      const pos = clampToViewport(x, y, menuEl.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight });
+      const size = menuEl.getBoundingClientRect();
+      const pos = clampToViewport(alignRight ? Math.max(0, x - size.width) : x, y, size, { width: window.innerWidth, height: window.innerHeight });
       adjustedX = pos.x;
       adjustedY = pos.y;
     }
@@ -119,13 +124,20 @@
       <button
         class="menu-item"
         class:danger={item.danger}
+        class:two-lines={item.detail}
+        title={item.detail}
         disabled={item.disabled}
         onmouseenter={(e) => { nav.activeSubmenu = null; focusItem(e.currentTarget as HTMLElement); }}
         onclick={() => { item.action(); onClose(); }}
         role="menuitem"
       >
         {#if item.icon}<i class="codicon codicon-{item.icon} menu-icon"></i>{/if}
-        {item.label}
+        {#if item.detail}
+          <!-- Its full text is a title: tooltips are off while a menu is open. -->
+          <span class="menu-lines"><span>{item.label}</span> <span class="menu-detail">{item.detail}</span></span>
+        {:else}
+          {item.label}
+        {/if}
       </button>
     {/if}
   {/each}
@@ -196,6 +208,23 @@
     margin-right: 6px;
     opacity: 0.7;
     flex-shrink: 0;
+  }
+
+  /* The icon belongs to the label. */
+  .two-lines { align-items: flex-start; }
+
+  .menu-lines {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .menu-detail {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.9em;
+    opacity: 0.75;
   }
 
   .menu-label {

@@ -35,6 +35,9 @@ export interface PipelineStep {
   finishedAt: string | null;
 }
 
+/** What can be done with one job. */
+export type JobAction = 'rerun' | 'cancel';
+
 export interface PipelineJob {
   id: string;
   name: string;
@@ -49,6 +52,8 @@ export interface PipelineJob {
   startedAt: string | null;
   finishedAt: string | null;
   url: string;
+  /** What the job's state allows; a GitHub run has to end first. */
+  offers?: JobAction;
   /** Empty where the forge doesn't report them (GitLab). */
   steps: PipelineStep[];
 }
@@ -98,6 +103,8 @@ export interface PipelineApi {
   mayChange(): Promise<boolean>;
   rerun(run: PipelineRun, scope: RerunScope): Promise<void>;
   cancel(runId: string): Promise<void>;
+  /** GitHub can't cancel one, and runs those that depend on it again too. */
+  changeJob(jobId: string, action: JobAction): Promise<void>;
 }
 
 /** Whether a run's ref is a tag, which the forges' lists don't say. */

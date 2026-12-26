@@ -49,7 +49,7 @@ describe('gitlabApi', () => {
       { id: 1, name: 'lint', stage: 'test', status: 'failed', allow_failure: true, started_at: 'a', finished_at: 'b', web_url: 'u' },
     ]);
     expect(await gl.jobs('7')).toEqual([
-      { id: '1', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, queuedAt: null, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
+      { id: '1', offers: 'rerun', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, queuedAt: null, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
       { id: '3', name: 'deploy', stage: 'deploy', state: 'pending', onHold: true, allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: 'u', steps: [] },
     ]);
   });
@@ -88,6 +88,21 @@ describe('gitlabApi', () => {
     ]);
     await expect(gl.rerun(request, 'all')).rejects.toThrow();
     expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it('runs one job again and cancels one', async () => {
+    const { send, api: gl } = api(() => ({}));
+    await gl.changeJob('5', 'rerun');
+    await gl.changeJob('5', 'cancel');
+    await expect(gl.changeJob('../5', 'cancel')).rejects.toThrow();
+    expect(send.mock.calls.map(([r]) => r)).toEqual([{ method: 'POST', path: `${P}/jobs/5/retry` }, { method: 'POST', path: `${P}/jobs/5/cancel` }]);
+  });
+
+  it('knows what can be done with a job', async () => {
+    const offers = async (...states: string[]) => (await api(() => states.map((status, id) => ({ id, name: 'j', stage: 's', status, web_url: '' }))).api.jobs('7')).map(job => job.offers);
+    expect(await offers('success', 'failed', 'canceled')).toEqual(['rerun', 'rerun', 'rerun']);
+    expect(await offers('created', 'pending', 'preparing', 'waiting_for_resource', 'waiting_for_callback', 'running')).toEqual(Array(6).fill('cancel'));
+    expect(await offers('skipped', 'manual', 'scheduled', 'canceling')).toEqual(Array(4).fill(undefined));
   });
 
   it('refuses an id that is not a number before it asks', async () => {

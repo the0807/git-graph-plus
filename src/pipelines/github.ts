@@ -60,6 +60,9 @@ const suitesQuery = (cloud: boolean) =>
 /** Whether a run is of a pull request: `pull_request`, `pull_request_target`, ... */
 const isRequest = (event = '') => event.startsWith('pull_request');
 
+/** A skipped job has nothing to run again. */
+const offers = ({ status, conclusion }: Job) => status === 'completed' && conclusion !== 'skipped' && conclusion !== 'action_required' && { offers: 'rerun' as const };
+
 /** Waits for an approval; GitHub ends a run of a new contributor for that. */
 const onHold = (status: string, conclusion: string | null | undefined) => (status === 'waiting' || conclusion === 'action_required') && { onHold: true };
 
@@ -144,7 +147,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       const id = assertId(runId);
       const jobs = await readAllPages(async query => (await get<{ jobs: Job[] }>(`/runs/${id}/jobs?${query}`)).jobs);
       return jobs.map((job): PipelineJob => ({
-        ...timed(job), ...onHold(job.status, job.conclusion), id: String(job.id), stage: null, allowFailure: false, queuedAt: job.created_at ?? null, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
+        ...timed(job), ...onHold(job.status, job.conclusion), ...offers(job), id: String(job.id), stage: null, allowFailure: false, queuedAt: job.created_at ?? null, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
       }));
     },
     log: async jobId => send({ method: 'GET', path: `${actions}/jobs/${assertId(jobId)}/logs` }),
@@ -154,5 +157,9 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
     },
     rerun: async (run, scope) => post(`/runs/${assertId(run.id)}/${scope === 'failed' ? 'rerun-failed-jobs' : 'rerun'}`),
     cancel: async runId => post(`/runs/${assertId(runId)}/cancel`),
+    async changeJob(jobId, action) {
+      if (action === 'cancel') throw new Error('GitHub can only cancel a whole run');
+      await post(`/jobs/${assertId(jobId)}/rerun`);
+    },
   };
 }

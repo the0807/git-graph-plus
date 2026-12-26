@@ -798,4 +798,10 @@ export const zh: Record<I18nKey, string> = {
   'rerunPipeline.rerun': '重新运行',
   'cancelPipeline.title': '取消 Pipeline',
   'cancelPipeline.desc': '将停止正在运行或等待中的 job。',
+  'rerunJob.title': '重新运行 Job',
+  'rerunJob.desc': '重新运行此 job。',
+  'rerunJob.descDependents': '重新运行此 job 以及依赖它的 job。',
+  'rerunJob.tagWarning': '标签 {tag} 的 job 将重新运行，可能会再次部署。',
+  'cancelJob.title': '取消 Job',
+  'cancelJob.desc': '将停止此 job。依赖它的 job 可能会被跳过。',
 };

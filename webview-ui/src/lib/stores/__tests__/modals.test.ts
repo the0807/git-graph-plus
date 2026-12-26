@@ -87,6 +87,7 @@ describe('modalStore.anyOpen', () => {
       userDetails: () => modalStore.openUserDetails(),
       rerunPipeline: () => modalStore.openRerunPipeline({ remote: 'origin', forge: 'github', run: run(1), scopes: ['all'], failed: 0, total: 1 }),
       cancelPipeline: () => modalStore.openCancelPipeline('origin', run(1)),
+      changeJob: () => modalStore.openChangeJob({ remote: 'origin', forge: 'github', run: run(1), job: { id: '5', name: 'test' }, action: 'rerun' }),
       fetch: () => modalStore.openFetch('origin'),
       pull: () => modalStore.openPull(),
       push: () => modalStore.openPush('origin'),

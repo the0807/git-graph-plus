@@ -595,4 +595,17 @@ describe('PanelPipelines', () => {
     await expect(pipelines.rerun('origin', '999', 'all')).rejects.toThrow();
     await expect(pipelines.rerun('origin', '1', 'x' as 'all')).rejects.toThrow();
   });
+
+  it('starts one job of a run again and follows the run', async () => {
+    await show();
+    await pipelines.changeJob('origin', '1', '5', 'rerun');
+    await settle();
+    expect(sent.find(r => r.method === 'POST')?.path).toBe('/repos/o/r/actions/jobs/5/rerun');
+    runs = [raw(1, RUNNING)];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ready().runs[0].state).toBe('running');
+    await expect(pipelines.changeJob('origin', '999', '5', 'rerun')).rejects.toThrow();
+    await expect(pipelines.changeJob('origin', '1', '5', 'x' as 'rerun')).rejects.toThrow();
+    expect(sent.filter(r => r.method === 'POST')).toHaveLength(1);
+  });
 });

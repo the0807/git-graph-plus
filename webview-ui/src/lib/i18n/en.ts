@@ -798,6 +798,12 @@ export const en = {
   'rerunPipeline.rerun': 'Rerun',
   'cancelPipeline.title': 'Cancel Pipeline',
   'cancelPipeline.desc': 'The jobs that are running or waiting are stopped.',
+  'rerunJob.title': 'Rerun Job',
+  'rerunJob.desc': 'This job runs again.',
+  'rerunJob.descDependents': 'This job runs again, and so do the jobs that depend on it.',
+  'rerunJob.tagWarning': 'The job runs again for the tag {tag}, which may deploy it once more.',
+  'cancelJob.title': 'Cancel Job',
+  'cancelJob.desc': 'This job is stopped. Jobs that depend on it may be skipped.',
 } satisfies Record<string, string>;
 
 /** A key of the webview string table. */

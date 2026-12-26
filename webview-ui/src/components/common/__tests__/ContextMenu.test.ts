@@ -416,3 +416,25 @@ describe('ContextMenu', () => {
     });
   });
 });
+
+describe('ContextMenu below a button', () => {
+  it('ends where the button does, but stays in the window', () => {
+    const size = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 50));
+    try {
+      const left = (x: number) => render(ContextMenu, { x, y: 10, alignRight: true, items: [{ label: 'One', action: () => {} }], onClose: () => {} })
+        .container.querySelector<HTMLElement>('.context-menu')!.style.left;
+      expect([left(500), left(120)]).toEqual(['300px', '0px']);
+    } finally {
+      size.mockRestore();
+    }
+  });
+});
+
+describe('ContextMenu entries with a second line', () => {
+  it('shows it below the label, and in full on hover', () => {
+    const { container } = render(ContextMenu, { x: 0, y: 0, onClose: vi.fn(), items: [{ label: 'Rerun Job', detail: 'a long name', action: vi.fn() }, { label: 'Plain', action: vi.fn() }] });
+    const items = [...container.querySelectorAll<HTMLElement>('.menu-item')];
+    expect(items.map(i => i.querySelector('.menu-detail')?.textContent ?? null)).toEqual(['a long name', null]);
+    expect(items.map(i => i.getAttribute('title'))).toEqual(['a long name', null]);
+  });
+});

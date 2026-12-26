@@ -2,7 +2,7 @@ import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, GRAPHQL_PATH, quoted } from './graphql';
 import { ForgeError } from './http';
 import { gitlabState, isActive } from './status';
-import type { IsTag, PipelineApi, PipelineJob, PipelineRun, Project, RunsQuery, Send } from './types';
+import type { IsTag, JobAction, PipelineApi, PipelineJob, PipelineRun, Project, RunsQuery, Send } from './types';
 
 /** The fields we read of a pipeline. */
 interface Pipeline {
@@ -41,6 +41,13 @@ interface PipelineNode {
 
 /** A manual job, which may never be run, or a pipeline with only those left. */
 const onHold = (status: string) => status === 'manual' && { onHold: true };
+
+/** The states GitLab retries or cancels a job in. Not in others: a skipped or
+ *  manual one, one scheduled for later, one being canceled. */
+const JOB_ACTIONS: Readonly<Record<string, JobAction>> = {
+  success: 'rerun', failed: 'rerun', canceled: 'rerun',
+  created: 'cancel', waiting_for_resource: 'cancel', preparing: 'cancel', waiting_for_callback: 'cancel', pending: 'cancel', running: 'cancel',
+};
 
 const queuedAt = ({ started_at: startedAt, queued_duration: seconds }: Job) =>
   (seconds == null ? null : new Date((startedAt ? Date.parse(startedAt) : Date.now()) - seconds * 1000).toISOString());
@@ -116,6 +123,7 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
         stage: job.stage,
         state: gitlabState(job.status),
         ...onHold(job.status),
+        ...(job.status in JOB_ACTIONS && { offers: JOB_ACTIONS[job.status] }),
         allowFailure: job.allow_failure ?? false,
         queuedAt: queuedAt(job),
         startedAt: job.started_at ?? null,
@@ -144,6 +152,9 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
     },
     async cancel(runId) {
       await send({ method: 'POST', path: `${root}/pipelines/${assertId(runId)}/cancel` });
+    },
+    async changeJob(jobId, action) {
+      await send({ method: 'POST', path: `${root}/jobs/${assertId(jobId)}/${action === 'rerun' ? 'retry' : 'cancel'}` });
     },
   };
 }

@@ -49,6 +49,12 @@ export const pipelinesHandlers = {
     ctx.postOperationComplete('cancelPipeline');
   },
 
+  changeJob: async (ctx, message) => {
+    const { remote, runId, jobId, action } = message.payload;
+    await ctx.pipelines.changeJob(remote, runId, jobId, action);
+    ctx.postOperationComplete('changeJob');
+  },
+
   connectPipelines: async (ctx, message) => {
     await connectPipelines(ctx, message.payload.how);
   },
