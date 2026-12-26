@@ -96,6 +96,9 @@ describe('undoing the last action', () => {
     expect(await svc.undoPlan()).toMatchObject({ pushedTo: 'refs/heads/up' });
     commit(repo.path, 'three', { 'c.txt': 'c\n' });
     expect(await svc.undoPlan()).toMatchObject({ pushedTo: null });
+    // Undoing the reset only brings `three` back: nothing the upstream has leaves.
+    git('reset', '-q', '--hard', 'HEAD~1');
+    expect(await svc.undoPlan()).toMatchObject({ action: 'reset', pushedTo: null });
   });
 
   it('is refused once something else was done, and changes nothing', async () => {

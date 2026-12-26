@@ -68,7 +68,7 @@ export class GitUndo {
     const [mode, pushedTo] = await Promise.all([
       this.resetMode(action, to),
       // What a pull brought in is on the upstream of course.
-      branch && action !== 'pull' ? this.upstreamWith(branch, head.hash) : null,
+      branch && action !== 'pull' ? this.upstreamLosing(branch, head.hash, to) : null,
     ]);
     return { kind: 'reset', action, message, mode, branch, from: head.hash, to, pushedTo };
   }
@@ -135,13 +135,16 @@ export class GitUndo {
     return files.length > 0 && files.every(file => changed.has(file)) ? 'mixed' : 'keep';
   }
 
-  /** The branch's upstream when it has `hash` already, else null. */
-  private async upstreamWith(branch: string, hash: string): Promise<string | null> {
-    const out = await this.git.exec(['for-each-ref', '--format=%(upstream)', headRef(branch)]);
-    const upstream = out.trim();
-    if (!upstream) return null;
-    // Exits 1 when it isn't there, and 128 when the upstream is gone.
-    const has = await this.git.exec(['merge-base', '--is-ancestor', hash, upstream]).then(() => true, () => false);
-    return has ? upstream : null;
+  /** The branch's upstream when it has `from` and going to `to` takes commits
+   *  off the branch, else null: bringing some back leaves nothing out. */
+  private async upstreamLosing(branch: string, from: string, to: string): Promise<string | null> {
+    const upstream = (await this.git.exec(['for-each-ref', '--format=%(upstream)', headRef(branch)])).trim();
+    if (!upstream || await this.isAncestor(from, to)) return null;
+    return await this.isAncestor(from, upstream) ? upstream : null;
+  }
+
+  private isAncestor(hash: string, of: string): Promise<boolean> {
+    // Exits 1 when it isn't, and 128 when `of` is an upstream that is gone.
+    return this.git.exec(['merge-base', '--is-ancestor', hash, of]).then(() => true, () => false);
   }
 }
