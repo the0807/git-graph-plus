@@ -197,6 +197,12 @@
     min-height: 0;
   }
 
+  .modal-body:has(:global(.form-actions)) {
+    padding-bottom: 0;
+    /* A field reached with Tab isn't left behind the buttons. */
+    scroll-padding-bottom: 60px;
+  }
+
   .modal-body--fill {
     display: flex;
     flex-direction: column;

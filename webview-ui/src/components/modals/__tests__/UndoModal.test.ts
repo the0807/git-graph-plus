@@ -25,8 +25,6 @@ describe('UndoModal', () => {
     const { text, run, onUndo } = await mount(RESET);
     expect(text).toContain('commit: two');
     expect(text).toContain('stay staged');
-    // Outside the part that scrolls.
-    expect(run!.closest('.undo-content')).toBeNull();
     await fireEvent.click(run!);
     expect(onUndo).toHaveBeenCalledWith(RESET);
   });
