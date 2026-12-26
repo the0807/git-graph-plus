@@ -74,6 +74,7 @@ describe('buildRefMenuItems', () => {
   it('pushes a local branch, checked out or not, where there is a remote', () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const [feat] = buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx());
+    expect(menuLabels(feat.children)).toEqual(['Checkout', 'New Worktree', "Merge into 'main'", 'Push', 'Create Pull Request', 'Set Upstream', 'Rename Branch', 'Delete Branch', 'Copy Branch Name']);
     menuAction(feat.children, 'Push').action();
     expect(modalStore.push).toMatchObject({ show: true, remote: 'origin', branch: 'feat' });
     expect(labels([{ type: 'remote-branch', remote: 'origin', name: 'feat' }])[0].children).not.toContain('Push');

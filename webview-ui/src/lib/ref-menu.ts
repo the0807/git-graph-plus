@@ -68,6 +68,10 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
         action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branch } }),
       }]),
       ...(mergeable ? [mergeIntoItem(headRef(branch), ctx)] : []),
+      ...(branchStore.remotes.length > 0 ? [
+        { label: t('push.push'), action: () => openPushFlow(branch) },
+        pullRequestItem(branchStore.remoteOf(branch), branch),
+      ] : []),
       ...(worktree ? [] : [{
         label: t('graph.setUpstream'),
         action: () => {
@@ -77,10 +81,6 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
       }]),
       // Not destructive: with the other branch actions, as in the sidebar.
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
-      ...(branchStore.remotes.length > 0 ? [
-        { label: t('push.push'), action: () => openPushFlow(branch) },
-        pullRequestItem(branchStore.remoteOf(branch), branch),
-      ] : []),
     ], [
       ...(worktree ? [{
         label: t('graph.removeWorktree'),

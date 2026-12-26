@@ -586,28 +586,28 @@
           "group": "1_branch@3"
         },
         {
-          "command": "gitGraphPlus.setUpstream",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current)(|-mr)$/",
-          "group": "1_branch@4"
-        },
-        {
-          "command": "gitGraphPlus.renameBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
-          "group": "1_branch@5"
-        },
-        {
           "command": "gitGraphPlus.pushBranch",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
-          "group": "1_branch@6"
+          "group": "1_branch@4"
         },
         {
           "command": "gitGraphPlus.createPullRequest",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)$/",
-          "group": "1_branch@7"
+          "group": "1_branch@5"
         },
         {
           "command": "gitGraphPlus.createMergeRequest",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)-mr$/",
+          "group": "1_branch@5"
+        },
+        {
+          "command": "gitGraphPlus.setUpstream",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current)(|-mr)$/",
+          "group": "1_branch@6"
+        },
+        {
+          "command": "gitGraphPlus.renameBranch",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
           "group": "1_branch@7"
         },
         {
