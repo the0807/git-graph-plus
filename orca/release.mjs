@@ -9,8 +9,6 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { absoluteLinks, rootManifest, treeProblems } from './release-tree.mjs';
 
-const BOT = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
-
 /** Runs git in `repo` and returns its output, trimmed. */
 const git = (repo, args, { env = {}, input } = {}) =>
   execFileSync('git', args, { cwd: repo, env: { ...process.env, ...env }, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
@@ -47,8 +45,8 @@ const listTree = (repo, tree) => git(repo, ['ls-tree', '-r', '-l', '-z', tree]).
 });
 
 /**
- * Makes the commit of a version from HEAD and dist-orca/. The same source and
- * build give the same commit, so a release can be run again.
+ * Makes the commit of a version from HEAD and dist-orca/, by HEAD's author. The
+ * same source and build give the same commit, so a release can be run again.
  * @returns {string} its hash
  */
 export function createRelease(repo, version) {
@@ -62,12 +60,12 @@ export function createRelease(repo, version) {
   const problems = treeProblems(listTree(repo, tree));
   if (problems.length) throw new Error(`Orca's directory would not take this:\n${problems.join('\n')}`);
 
-  const date = git(repo, ['show', '-s', '--format=%cI', head]);
+  const [name, email, date] = git(repo, ['show', '-s', '--format=%an%n%ae%n%cI', head]).split('\n');
   const message = ['-m', `release: v${version}`, '-m', `Built from ${manifest.repository}/tree/${head}`];
   return git(repo, ['commit-tree', tree, '-p', head, ...message], {
     env: {
-      GIT_AUTHOR_NAME: BOT.name, GIT_AUTHOR_EMAIL: BOT.email, GIT_AUTHOR_DATE: date,
-      GIT_COMMITTER_NAME: BOT.name, GIT_COMMITTER_EMAIL: BOT.email, GIT_COMMITTER_DATE: date,
+      GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_COMMITTER_DATE: date,
     },
   });
 }

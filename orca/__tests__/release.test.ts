@@ -95,7 +95,7 @@ describe('a release', () => {
     write('LICENSE', 'license\n');
     write('resources/main.png', 'image');
     git(repo, 'add', '.');
-    git(repo, 'commit', '-qm', 'source');
+    git(repo, 'commit', '-qm', 'source', '--author', 'Author <author@example.com>');
     write('dist-orca/orca-plugin.json', JSON.stringify({ version: '1.2.3', repository: 'https://github.com/o/r', main: 'worker.mjs', icon: 'icon.png', contributes: {} }));
     write('dist-orca/worker.mjs', 'export default 1;');
     write('dist-orca/icon.png', 'x');
@@ -113,8 +113,8 @@ describe('a release', () => {
     expect(JSON.parse(git(repo, 'show', `${commit}:orca-plugin.json`))).toMatchObject({ main: 'dist-orca/worker.mjs', icon: 'dist-orca/icon.png' });
     expect(git(repo, 'show', `${commit}:LICENSE`)).toBe('license');
     expect(git(repo, 'show', `${commit}:README.md`)).toBe(`![Graph](https://raw.githubusercontent.com/o/r/${before[0]}/resources/main.png)`);
-    expect(git(repo, 'log', '-1', '--format=%s|%an|%b', commit))
-      .toBe(`release: v1.2.3|github-actions[bot]|Built from https://github.com/o/r/tree/${before[0]}`);
+    expect(git(repo, 'log', '-1', '--format=%s|%an <%ae>|%cn <%ce>|%b', commit))
+      .toBe(`release: v1.2.3|Author <author@example.com>|Author <author@example.com>|Built from https://github.com/o/r/tree/${before[0]}`);
   });
 
   it('is the same commit when made again', () => {
