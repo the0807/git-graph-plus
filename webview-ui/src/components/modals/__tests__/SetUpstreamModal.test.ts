@@ -76,8 +76,16 @@ describe('SetUpstreamModal', () => {
     await fireEvent.click(submit);
 
     // parseUpstream returns { remote: '', branch: 'standalone' }, then the
-    // selectedRemote $state initializer falls back to remoteNames[0] = 'origin'.
+    // selectedRemote $state initializer falls back to the main remote, 'origin'.
     expect(onSet).toHaveBeenCalledWith('origin', 'standalone', true);
+  });
+
+  it.each(['', 'removed/main'])('preselects the main remote, not the first one, for upstream "%s"', async (currentUpstream) => {
+    setRemoteState([{ name: 'fork', fetchUrl: '', pushUrl: '' }, { name: 'origin', fetchUrl: '', pushUrl: '' }]);
+    const onSet = vi.fn();
+    const { container } = render(SetUpstreamModal, { branchName: 'main', currentUpstream, onClose: vi.fn(), onSet });
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onSet).toHaveBeenCalledWith('origin', 'main', true);
   });
 
   it('renders remote picker only when more than one remote exists', () => {

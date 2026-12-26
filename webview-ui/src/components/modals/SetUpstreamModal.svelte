@@ -21,7 +21,8 @@
   // svelte-ignore state_referenced_locally
   const parsed = splitUpstreamRef(currentUpstream, remoteNames);
   // svelte-ignore state_referenced_locally
-  let selectedRemote = $state(parsed.remote || remoteNames[0] || '');
+  let selectedRemote = $state(
+    remoteNames.includes(parsed.remote) ? parsed.remote : branchStore.defaultRemote ?? '');
 
   const remoteBranchesForRemote = $derived(
     branchStore.remoteBranches
