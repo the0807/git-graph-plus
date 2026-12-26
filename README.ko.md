@@ -21,16 +21,12 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 ## 주요 특징
 
-- **인터랙티브 커밋 그래프** - 곡선 또는 직각으로 그리는 색상 구분 브랜치 레일, 복잡한 히스토리를 정리하는 Simplify 모드와 merge 접기
+- **인터랙티브 커밋 그래프** - 색상 구분 브랜치 레일, 복잡한 히스토리를 정리하는 Simplify 모드와 merge 접기, 왼쪽에 고정할 수 있는 브랜치
 - **대규모 리포지토리에서도 빠르게** - 백그라운드 commit-graph 색인 (약 10배 빠른 로딩), 스크롤 시 히스토리 자동 로드, 보이는 행만 서명 검증
-- **완전한 Git 워크플로우** - 브랜치, merge, rebase, cherry-pick, revert, reset, stash, worktree, 태그, 리모트 작업 - 선택한 커밋까지만 push 포함
-- **드래그 Rebase & Merge** - 한 브랜치를 다른 브랜치 위로 드래그하여 rebase 또는 merge - 명령어 없이
-- **Interactive Rebase** - 키보드 조작과 드래그 순서 변경, 커밋별 액션 (pick, reword, edit, squash, fixup, drop)을 지원하는 편집기, 또는 터미널에서 classic `git rebase -i`
-- **Fixup, Squash & Amend 워크플로우** - 그래프에서 `fixup!`/`squash!`/`amend!` 커밋을 생성하고, interactive rebase의 autosquash 토글로 대상에 접어 넣기
+- **완전한 Git 워크플로우** - 브랜치, merge, rebase, cherry-pick, revert, reset, stash, worktree, 태그, 리모트 작업 - 브랜치를 다른 브랜치 위로 드래그해 rebase 또는 merge하고, 마지막 작업 되돌리기
+- **Interactive Rebase** - 키보드 조작과 드래그 순서 변경을 지원하고 그래프에서 만든 `fixup!`/`squash!`/`amend!` 커밋도 접어 넣는 편집기, 또는 터미널에서 classic `git rebase -i`
 - **충돌 예측 & 해결** - merge, rebase, cherry-pick, revert 실행 전에 충돌 파일을 미리 확인하고, VS Code 병합 편집기로 해결
-- **내장 Diff 뷰어** - 사용 중인 VS Code 색 테마로 구문 강조, 트리/목록 파일 보기, 파일/hunk/줄 단위 되돌리기, 이미지 diff (나란히 보기, 스와이프, 오니언 스킨), 외부 diff 도구 연동
-- **읽기 쉬운 커밋 메시지** - 마크다운 렌더링과 일반 텍스트 토글, 그래프 커밋 제목의 inline 마크다운, GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 이슈/PR 링크
-- **내 취향대로** - 곡선 또는 직각 그래프 선, 고대비·색각 이상 대응 색 구성, 온라인 또는 로컬 생성 아바타, 상대/사용자 정의 형식 날짜, 패턴별 브랜치 색상, 영어/한국어/중국어 UI
+- **내장 Diff 뷰어** - 사용 중인 VS Code 색 테마로 구문 강조, 이미지 diff, 그래프에서 보는 파일 기록, 파일/hunk/줄 단위 되돌리기
 - **CI Pipelines** - 커밋마다 GitHub Actions와 GitLab CI 상태를 표시하고, 실행별 job, step, 로그 확인과 재실행, 취소 지원
 - **고급 Git 도구** - Git Flow, Bisect, LFS 파일 잠금, 서브모듈, 통계, dangling 커밋 복구가 포함된 Reflog
 
@@ -41,13 +37,14 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 ### 커밋 그래프 & 히스토리
 
 <p>
-  <img src="resources/simplify.gif" width="49%" />
-  <img src="resources/stats.png" width="49%" />
+  <img src="resources/simplify.gif" alt="그래프를 Simplify로 줄이고 merge 접기" width="49%" />
+  <img src="resources/file_history.gif" alt="파일을 바꾼 커밋을 넘겨 보기" width="49%" />
 </p>
+
+![develop을 고정해 main 옆 레인으로 옮기는 모습](resources/pin_branches.gif)
 
 | 기능              | 설명                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------- |
-| **그래프 시각화** | 색상 구분 브랜치 레일과 머지 라인이 포함된 인터랙티브 커밋 그래프 |
 | **Simplify & Merge 접기** | Simplify는 일직선 구간을 숨기고 브랜치 끝, merge, 분기점만 유지; merge를 개별(점 클릭 또는 ←/→) 또는 한 번에 모두 접기, 숨겨진 커밋은 `+N` 배지로 표시 |
 | **브랜치 고정**   | `main`, `develop` 같은 브랜치를 그래프 맨 왼쪽 레인에 고정: 브랜치 우클릭 후 왼쪽에 고정을 선택하고, 왼쪽으로 이동/오른쪽으로 이동으로 순서 변경. 로컬 브랜치와 업스트림은 하나로 고정. 노드 위에 핀으로 표시하고 저장소별로 기억 |
 | **Reflog 커밋**   | reflog에만 남은 커밋(rebase 전 원본 등)을 회색 선과 점선 노드로 그래프에 표시 (선택) |
@@ -57,8 +54,8 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **마크다운 메시지** | 마크다운이 포함된 커밋 메시지를 상세 패널에서 서식 렌더링, 마크다운/일반 텍스트 토글 제공, 그래프 커밋 제목도 inline 마크다운으로 렌더링 |
 | **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - 리모트에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
 | **커밋 비교**     | 기준 커밋 선택 후 다른 커밋 클릭으로 비교 - 여러 커밋을 선택해 합쳐진 변경 패널 토글, 또는 커밋과 작업 트리 비교 |
-| **검색**          | 메시지, 작성자, 해시, 브랜치, 태그로 커밋 검색. 불러온 커밋만이 아니라 전체 기록에서 찾음 - 결과 하이라이트 및 Enter / Shift+Enter 탐색 |
-| **HEAD로 이동**   | 검색창 옆 버튼으로 현재 HEAD 커밋으로 스크롤 (화면 밖일 때 강조), 검색에서도 `HEAD` 키워드 매칭 |
+| **검색**          | 메시지, 작성자, 해시, 브랜치, 태그, `HEAD`로 커밋 검색. 불러온 커밋만이 아니라 전체 기록에서 찾음 - 결과 하이라이트 및 Enter / Shift+Enter 탐색. 검색창 옆 버튼으로 HEAD로 이동 |
+| **파일 기록**     | 변경된 파일 우클릭으로 그 파일을 바꾼 커밋을 그래프에서 강조. 이름이 바뀐 이전 기록까지 이어지고, 커밋을 넘기며 각각의 변경 내용을 확인 |
 | **키보드 탐색**   | 방향키로 그래프 선택 이동, Ctrl/Cmd로 첫 부모 또는 최신 자식으로 점프하며 돌아올 경로 기억. Ctrl/Cmd+1/2/3/4 뷰 전환, Ctrl/Cmd+F 검색, Ctrl/Cmd+R 새로고침 |
 | **브랜치 필터**   | 현재 브랜치 또는 선택한 하나 이상의 브랜치에서 도달 가능한 커밋만 표시하거나, 로컬/리모트 소스로 필터링     |
 | **미커밋 변경사항** | 미커밋 변경사항을 가상 노드로 표시합니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
@@ -67,21 +64,23 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 ### 브랜치 & 태그 관리
 
 <p>
-  <img src="resources/interactively_rebase.gif" width="49%" />
-  <img src="resources/reset.png" width="49%" />
+  <img src="resources/interactively_rebase.gif" alt="interactive rebase에서 커밋 순서 변경" width="49%" />
+  <img src="resources/drag_merge.gif" alt="브랜치를 다른 브랜치로 드래그해 merge" width="49%" />
 </p>
 
-![Drag to Rebase & Merge](resources/drag_merge.gif)
+<p>
+  <img src="resources/reset.png" alt="브랜치에서 빠질 커밋을 보여 주는 reset 창" width="49%" />
+  <img src="resources/undo.png" alt="merge를 되돌리기 전에 빠질 커밋 확인" width="49%" />
+</p>
 
 | 기능                     | 설명                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------- |
-| **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout, 또는 checkout 후 리모트로 fast-forward |
+| **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout; checkout하거나 하지 않고 브랜치를 리모트로 fast-forward |
 | **브랜치 정리**          | 기본 브랜치에 merge되었거나 리모트 브랜치가 사라진 로컬 브랜치를 한꺼번에 삭제: 툴바 메뉴나 사이드바의 브랜치 뷰에서 실행 |
 | **브랜치 툴바**          | Fork 스타일 split 버튼: 현재 브랜치를 기준으로 브랜치(또는 worktree) 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
-| **Amend**                | 그래프에서 클릭 한 번으로 마지막 커밋을 즉시 수정(amend)                                |
+| **Amend**                | 컨텍스트 메뉴에서 마지막 커밋 수정(amend): 스테이징된 변경 포함, 메시지 편집, 날짜나 작성자 재설정 |
 | **Merge**                | Default (가능하면 fast-forward), `--no-ff`, squash merge 전략, merge 후 push 및 소스 브랜치 삭제 옵션 |
-| **Rebase**               | 일반 rebase 및 드래그로 순서 변경 가능한 interactive rebase UI                          |
-| **Interactive Rebase**   | 액션 드롭다운 (pick, reword, edit, squash, fixup, drop), drop 경고, `fixup!`/`squash!`/`amend!` 커밋을 대상에 접어 넣는 autosquash 토글이 포함된 키보드 조작형 시각적 UI - 브랜치, 여러 커밋 선택 또는 root 커밋에서 시작. 선택적 classic 모드는 통합 터미널에서 `git rebase -i` 실행 (`gitGraphPlus.interactiveRebase.mode`) |
+| **Rebase**               | 브랜치나 커밋 위로 rebase하거나, 브랜치, 여러 커밋 선택 또는 root 커밋에서 interactive rebase 시작: 드래그 순서 변경, 커밋별 액션 (pick, reword, edit, squash, fixup, drop), drop 경고, `fixup!`/`squash!`/`amend!` 커밋을 대상에 접어 넣는 autosquash 토글을 갖춘 키보드 조작형 편집기. 선택적 classic 모드는 통합 터미널에서 `git rebase -i` 실행 (`gitGraphPlus.interactiveRebase.mode`) |
 | **드래그 Rebase/Merge**  | 그래프에서 한 브랜치를 다른 브랜치 위로 드래그하여 대상 위로 rebase하거나 대상에 merge  |
 | **Squash Commits**       | 그래프에서 연속된 여러 커밋을 선택해 하나로 합치기                                      |
 | **Fixup / Squash / Amend 커밋** | 스테이징된 변경을 컨텍스트 메뉴에서 임의 커밋의 `fixup!` 또는 `squash!` 커밋으로 생성하거나, 메시지까지 바꾸는 `amend!` 커밋으로 생성 (스테이징된 변경은 선택), autosquash 준비 |
@@ -94,8 +93,8 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 ### 리모트 작업
 
 <p>
-  <img src="resources/remotes.png" width="49%" />
-  <img src="resources/user_details.png" width="49%" />
+  <img src="resources/remotes.png" alt="리모트 관리" width="49%" />
+  <img src="resources/clean_up_branches.png" alt="merge된 브랜치 정리" width="49%" />
 </p>
 
 | 기능                    | 설명                                                                     |
@@ -112,26 +111,23 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 ### 충돌 해결
 
 <p>
-  <img src="resources/conflict_detect.png" width="49%" />
-  <img src="resources/conflict.png" width="49%" />
+  <img src="resources/conflict_detect.png" alt="merge 전에 충돌할 파일 확인" width="49%" />
+  <img src="resources/conflict.png" alt="merge 중 충돌 배너" width="49%" />
 </p>
 
 | 기능                 | 설명                                                  |
 | -------------------- | ----------------------------------------------------- |
 | **충돌 예측**        | Merge, rebase, cherry-pick, revert 모달에서 hover 시 충돌 예상 파일을 작업 실행 전에 미리 표시 |
-| **자동 감지**        | Merge, rebase, cherry-pick, revert 시 충돌 자동 감지  |
-| **충돌 배너**        | 파일별 상태 표시와 함께 충돌 파일 목록 표시           |
+| **충돌 배너**        | 충돌 파일과 상태를 표시. 파일별로 해결 완료로 표시(자동 스테이징)한 뒤 작업을 계속하거나, 확인 후 중단 |
 | **에디터 연동**      | 충돌 파일 클릭으로 VS Code 3-way 병합 편집기에서 열기 (`git.mergeEditor` 설정 반영) |
-| **해결 & 스테이징**  | 파일별 "해결 완료 표시" 및 자동 스테이징              |
-| **Continue / Abort** | 버튼으로 작업을 계속하거나, 확인 후 중단 |
 
 ### Diff 뷰어
 
 ![Diff Viewer](resources/diff.png)
 
 <p>
-  <img src="resources/diff_reverse.png" width="49%" />
-  <img src="resources/image_diff.png" width="49%" />
+  <img src="resources/diff_reverse.png" alt="diff에서 선택한 줄 되돌리기" width="49%" />
+  <img src="resources/image_diff.png" alt="이미지 두 버전을 스와이프로 비교" width="49%" />
 </p>
 
 | 기능                | 설명                                                                              |
@@ -140,31 +136,29 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **구문 강조**       | Shiki 기반 - 현재 VS Code 색 테마(색, 굵게, 기울임, 밑줄)와 설치된 언어 문법을 사용, inline 또는 나란히 보기 모드, 수정된 줄 안에서 바뀐 문자 강조 |
 | **이미지 Diff**     | 이미지 변경사항을 나란히 보기, 스와이프, 오니언 스킨으로 비교                     |
 | **Patch 내보내기**  | 임의의 커밋 또는 그 안의 선택한 파일/폴더를 `.patch` 파일로 저장                  |
-| **에디터에서 열기** | diff 뷰어에서 파일 우클릭으로 파일 열기, VS Code에서 변경사항 보기, 또는 설정된 외부 diff 도구(`git difftool`)로 열기 (커밋 하나, 여러 커밋 비교 모두 가능) |
-| **파일 기록** | 변경된 파일 우클릭으로 그 파일을 바꾼 커밋을 그래프에서 강조. 이름이 바뀐 이전 기록까지 이어지고, 커밋을 넘기며 각각의 변경 내용을 확인 |
+| **파일 메뉴**       | 파일 우클릭으로 파일 열기, VS Code에서 변경사항 보기, 설정된 외부 diff 도구(`git difftool`)로 열기 (커밋 하나, 여러 커밋 비교 모두 가능), OS 파일 탐색기에서 보기, 절대 경로 또는 저장소 기준 상대 경로 복사 |
 | **미리보기** | Markdown 파일을 우클릭해 그 커밋 시점의 내용을 미리보기. HTML을 제외한 다른 파일은 선택형 뷰어를 추가하는 확장이 있을 때 사용 가능 |
-| **파일 경로 액션**  | 파일 우클릭으로 OS 파일 탐색기에서 보기, 절대 경로 복사, 또는 저장소 기준 상대 경로 복사 |
 | **변경 되돌리기**   | 커밋의 파일 전체, 단일 hunk, 또는 거터에서 선택한 줄을 작업 트리에 되돌리고, 선택한 줄을 복사 - diff에서 바로 |
 | **인코딩**          | UTF-8이 아닌 파일(EUC-KR, Shift_JIS 등)을 설정 가능한 대체 인코딩으로 표시 (`gitGraphPlus.diffEncoding`) |
 
 ### Stash & Worktree
 
 <p>
-  <img src="resources/stash.png" width="49%" />
-  <img src="resources/worktree.png" width="49%" />
+  <img src="resources/stash.png" alt="그래프에서 stash 메뉴" width="49%" />
+  <img src="resources/worktree.png" alt="worktree 추가" width="49%" />
 </p>
 
 | 기능                | 설명                                                                      |
 | ------------------- | ------------------------------------------------------------------------- |
-| **Stash**           | 저장, 적용, pop, 삭제 - untracked 파일 및 keep-index 옵션 포함; stash에서 개별 파일/폴더 복원; VS Code multi-diff 에디터로 stash 보기 |
+| **Stash**           | 저장, 적용, pop, 삭제 - untracked 파일 및 keep-index 옵션 포함; stash에서 브랜치 생성; 개별 파일/폴더 복원; VS Code multi-diff 에디터로 보기 |
 | **그래프 내 Stash** | 커밋 그래프에 stash 항목이 배지로 표시되며 전용 컨텍스트 메뉴 제공        |
 | **Worktree**        | 목록, 추가 (새 브랜치 또는 기존 브랜치, 기본 위치 `<repo>-worktrees/`), 제거, 정리, 커밋 그래프 컨텍스트 메뉴에서 바로 생성, 새 창에서 열기 및 파일 탐색기에서 표시, 연결된 브랜치 정리 |
 
 ### Pipelines
 
 <p>
-  <img src="resources/pipelines.png" width="49%" />
-  <img src="resources/pipelines_rerun.gif" width="49%" />
+  <img src="resources/pipelines.png" alt="실패한 pipeline의 job, step, 로그" width="49%" />
+  <img src="resources/pipelines_rerun.gif" alt="pipeline에서 실패한 job 재실행" width="49%" />
 </p>
 
 | 기능                | 설명 |
@@ -178,17 +172,18 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 ### 고급 도구
 
 <p>
-  <img src="resources/flow_init.png" width="49%" />
-  <img src="resources/gitflow.gif" width="49%" />
+  <img src="resources/flow_init.png" alt="워크플로 선택" width="49%" />
+  <img src="resources/gitflow.gif" alt="Git Flow로 hotfix 완료" width="49%" />
 </p>
 
 <p>
-  <img src="resources/reflog.png" width="49%" />
-  <img src="resources/reflog_commits.gif" width="49%" />
+  <img src="resources/reflog.png" alt="Reflog 뷰" width="49%" />
+  <img src="resources/reflog_commits.gif" alt="reflog 커밋에서 삭제된 브랜치 복구" width="49%" />
 </p>
 
 <p>
-  <img src="resources/bisect.png" width="49%" />
+  <img src="resources/bisect.png" alt="진행 중인 bisect" width="49%" />
+  <img src="resources/stats.png" alt="커밋 통계" width="49%" />
 </p>
 
 | 기능           | 설명                                                                                                                                    |
@@ -196,36 +191,31 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Git Flow**   | Git Flow, GitHub Flow, GitLab Flow 초기화, feature, bugfix, release, hotfix, support와 직접 정의한 종류의 브랜치 관리. 툴바나 커밋 컨텍스트 메뉴에서 시작하고 완료 ([git-flow-next](https://git-flow.sh) 필요, 메뉴에서 설치 가능) |
 | **Git Bisect** | 시각적 bisect UI - 시작, good/bad 표시, skip, reset                                                                                     |
 | **Git LFS**    | LFS 추적 파일에 배지 표시, 잠금/잠금 해제/강제 잠금 해제                                                                                |
-| **서브모듈**   | 서브모듈을 탐색하고 리포지토리 드롭다운에서 서브모듈 그래프로 전환                                                                      |
+| **여러 리포지토리** | 워크스페이스 안에 있는 리포지토리와 그 서브모듈을 찾아, 필터가 있는 툴바 드롭다운에서 전환 |
 | **통계**       | 작성자별 커밋 통계 (아바타 포함), 요일×시간 활동 히트맵, 기간 선택(전체, 최근 1년, 1개월)                                                                                 |
 | **Reflog**     | 시맨틱 컬러가 적용된 상세 액션(amend, squash 등)과 검색/액션 필터, 브랜치별 보기를 갖춘 git 참조 로그 탐색, 항목을 더블클릭해 커밋을 그래프에서 보기 - 과거 상태 복구 및 Dangling 커밋 감지 지원 |
-
-### 멀티 리포지토리 & 서브모듈
-
-- 워크스페이스 내 서브모듈 자동 탐색
-- 스크롤 및 필터링이 가능한 툴바 드롭다운으로 리포지토리 전환
 
 ### 소스 제어 사이드바
 
 - VS Code 소스 제어 패널에 **Branches**, **Remotes**, **Tags**, **Stashes**, **Worktrees** 트리 뷰 제공
 - 전용 사이드바를 원하면 뷰 헤더를 액티비티 바로 드래그해 별도 컨테이너로 분리 가능
 - 브랜치, 리모트 브랜치, 태그, stash를 클릭하면 그래프에서 표시, 우클릭으로 전체 컨텍스트 메뉴
-- 브랜치 정렬: `main`/`master` 우선, 이후 알파벳순
+- `main`, `master`, `develop`, `dev`, `trunk`를 먼저, 나머지 브랜치는 알파벳순으로 표시
 - 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
 
 ### 외관 & 레이아웃
 
 | 곡선 (`rounded`) | 직각 (`angular`) |
 | :---: | :---: |
-| <img src="resources/graph_rounded.png" /> | <img src="resources/graph_angular.png" /> |
+| <img src="resources/graph_rounded.png" alt="곡선 그래프 선" /> | <img src="resources/graph_angular.png" alt="직각 그래프 선" /> |
 
 | 기본 (`default`) | 고대비 (`highContrast`) | 색각 이상 대응 (`colorblind`) |
 | :---: | :---: | :---: |
-| <img src="resources/graph_rounded.png" /> | <img src="resources/graph_high_contrast.png" /> | <img src="resources/graph_colorblind.png" /> |
+| <img src="resources/graph_rounded.png" alt="기본 색" /> | <img src="resources/graph_high_contrast.png" alt="고대비 색" /> | <img src="resources/graph_colorblind.png" alt="색각 이상 대응 색" /> |
 
 | 커밋 상세: 탭 (`tabs`) | 커밋 상세: 통합 (`combined`) |
 | :---: | :---: |
-| <img src="resources/details_tabs.png" /> | <img src="resources/details_combined.png" /> |
+| <img src="resources/details_tabs.png" alt="탭으로 나눈 커밋 상세" /> | <img src="resources/details_combined.png" alt="변경 파일과 나란히 둔 커밋 상세" /> |
 
 | 기능               | 설명 |
 | ------------------ | ---- |
@@ -234,13 +224,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **브랜치 색상**    | 이름이 패턴과 일치하는 브랜치에 고정 색 지정 (`gitGraphPlus.branchColors`) |
 | **커밋 상세 레이아웃** | 상세 정보와 변경 파일을 탭으로 나누고 diff를 패널에서 보거나, 둘을 나란히 두고 diff를 에디터에서 열기 (`gitGraphPlus.commitDetails.layout`) |
 | **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜 |
-| **테마**          | 라이트, 다크, 고대비 VS Code 테마 완벽 지원                                               |
-
-### 다국어 지원
-
-- 영어 (기본), 한국어, 중국어 간체
-- `gitGraphPlus.locale` 설정으로 변경 가능
-- Git 용어 (commit, merge, rebase, push, pull, fetch 등)는 번역하지 않음
+| **테마 & 언어**   | 라이트, 다크, 고대비 VS Code 테마 완벽 지원; 영어, 한국어, 중국어 간체 UI |
 
 ---
 
@@ -286,10 +270,13 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 ## 설정
 
+<details>
+<summary>전체 설정</summary>
+
 | 설정                                   | 기본값        | 설명                                                  |
 | -------------------------------------- | ------------- | ----------------------------------------------------- |
 | `gitGraphPlus.autoRefresh`             | `true`        | 리포지토리 변경 감지 시 자동 새로고침                 |
-| `gitGraphPlus.timeout`                 | `60`          | Git 명령 중단 전 최대 대기 시간 (초). 네트워크를 쓰거나 레포지토리를 변경하는 명령은 항상 10분 이상 기다림                  |
+| `gitGraphPlus.timeout`                 | `60`          | Git 명령 중단 전 최대 대기 시간 (초). 네트워크를 쓰거나 리포지토리를 변경하는 명령은 항상 10분 이상 기다림                  |
 | `gitGraphPlus.diffEncoding`           | `auto`        | UTF-8이 아닌 diff 내용을 표시할 인코딩 (예: `euc-kr`), `auto`는 `files.encoding`을 따름 |
 | `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | 커밋 행 더블클릭 시 Checkout (끄면 선택만 하고, Checkout은 context menu에 유지) |
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | branch/tag badge 더블클릭 시 Checkout (끄면 badge도 일반 행 클릭처럼 동작) |
@@ -299,7 +286,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | 저장소의 commit-graph 색인(`git gc`가 만드는 파일)을 백그라운드에서 생성/갱신해 큰 히스토리를 약 10배 빠르게 로딩, Git 2.37.2 이상, shallow clone과 비활성화한 저장소는 제외 |
 | `gitGraphPlus.commitDetails.defaultTab` | `commit`     | 커밋 선택 시 상세 패널에서 먼저 열 탭 (`commit`, `changes`) |
 | `gitGraphPlus.commitDetails.layout`    | `tabs`       | 커밋 상세 레이아웃: `tabs`, 또는 상세 정보와 변경 파일을 나란히 보여주고 클릭하면 에디터에서 diff를 여는 `combined` |
-| `gitGraphPlus.locale`                  | `auto`        | UI 언어 (`auto`, `en`, `ko`, `zh-cn`)                 |
+| `gitGraphPlus.locale`                  | `auto`        | UI 언어 (`auto`, `en`, `ko`, `zh-cn`). commit, merge 같은 Git 용어는 번역하지 않음 |
 | `gitGraphPlus.graphSortOrder`          | `topological` | 커밋 정렬 순서 (`topological`, `date`, `author-date`) |
 | `gitGraphPlus.graphStyle`              | `rounded`     | 그래프 선 스타일 (`rounded` 곡선, `angular` 직각 꺾임) |
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase 모드 (`ui` 시각적 편집기, `classic` 터미널에서 `git rebase -i`) |
@@ -319,9 +306,14 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.graphColorScheme`        | `default`     | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 색: `default`, `highContrast`, `colorblind` |
 | `gitGraphPlus.graphColors`             | `[]`          | 사용자 지정 레일 팔레트 (hex 문자열), 색 구성 대신 사용 |
 
+</details>
+
 ### 작업 기본값
 
 각 작업 대화상자의 기본 옵션을 `gitGraphPlus.defaults.*` 로 미리 설정할 수 있습니다 (VS Code나 Orca 설정에서 변경):
+
+<details>
+<summary>작업별 옵션</summary>
 
 | 작업            | 옵션 (`gitGraphPlus.defaults.` 하위)                                                         |
 | --------------- | -------------------------------------------------------------------------------------------- |
@@ -342,12 +334,15 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | Delete Tag      | `deleteTag.deleteRemote`                                                                     |
 | Remove Worktree | `removeWorktree.deleteBranch`                                                                |
 
+</details>
+
 ---
 
 ## 요구 사항
 
 - VS Code 1.86.0 이상 또는 Orca 1.4.318 이상
 - Git이 설치되어 있고 PATH에서 사용 가능 (VS Code에서는 `git.path` 설정으로도 지정 가능) - 찾을 수 없으면 안내 메시지 표시
+- 충돌 예측에는 Git 2.38 이상 필요
 
 ## 크레딧
 
