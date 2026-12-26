@@ -94,15 +94,20 @@ const through = (command: string, args: string[]): Place['options'] => ({
 export const HOST_ID = 'ssh:t1';
 const sh = process.platform === 'win32' ? null : localSh();
 
-/** This machine, this machine as if it were a server, and the test servers
- *  when they run (ssh/server/start.mjs). */
-export const PLACES: Place[] = [
-  { name: 'this computer', hostId: 'local', machine: thisMachine, options: { cli } },
-  ...(sh ? [{ name: 'a server', hostId: HOST_ID, machine: thisMachine, options: through(sh, []) }, {
-    name: 'a WSL distribution', hostId: 'runtime:wsl%3Aubuntu', viewHost: 'wsl:ubuntu', machine: thisMachine,
-    options: { cli, connectWsl: (id: string) => connectDistro(id, { command: sh, args: [], env: process.env }) },
-  }] : []),
+/** This machine. */
+export const THIS_COMPUTER: Place[] = [{ name: 'this computer', hostId: 'local', machine: thisMachine, options: { cli } }];
+
+/** This machine as if it were a server, and the test servers when they run
+ *  (ssh/server/start.mjs). */
+export const SERVERS: Place[] = [
+  ...(sh ? [{ name: 'a server', hostId: HOST_ID, machine: thisMachine, options: through(sh, []) }] : []),
   ...SSH_SERVERS.map(alias => ({
     name: alias, hostId: HOST_ID, machine: overSsh(alias), options: through('ssh', ['-F', SSH_CONFIG!, ...sshArgs(alias)]),
   })),
 ];
+
+/** This machine as if it were a WSL distribution. */
+export const DISTROS: Place[] = sh ? [{
+  name: 'a WSL distribution', hostId: 'runtime:wsl%3Aubuntu', viewHost: 'wsl:ubuntu', machine: thisMachine,
+  options: { cli, connectWsl: (id: string) => connectDistro(id, { command: sh, args: [], env: process.env }) },
+}] : [];

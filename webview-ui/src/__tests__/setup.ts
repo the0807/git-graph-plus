@@ -57,7 +57,6 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'func
 // The stores are module singletons shared by every test in a file, so each
 // test starts from their defaults instead of resetting fields by hand.
 import { afterEach, beforeEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/svelte';
 import { uiPrefs } from '../lib/stores/uiPrefs.svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
@@ -103,14 +102,17 @@ beforeEach(() => {
   setAbbrevLength(7);
 });
 
-// testing-library unmounts what a test rendered only by itself when vitest
-// runs with `globals`, which this project doesn't. Without this, every
-// component a file renders stays mounted, keeps its listeners and effects,
-// and answers to the next tests' messages and keys.
+// testing-library unmounts what a test rendered only when it finds a global
+// `afterEach`, which vitest gives with `globals`, and this project runs without.
+// Else every component a file renders stays mounted, keeps its listeners and
+// effects, and answers to the next tests' messages and keys. Importing its
+// `cleanup` here instead would load it, slowly, for the many files that render
+// nothing.
+(globalThis as unknown as { afterEach: typeof afterEach }).afterEach = afterEach;
+
 // A spy on a store singleton or fake timers left by a test that failed
 // before undoing them would carry into every later test of the file.
 afterEach(() => {
-  cleanup();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });

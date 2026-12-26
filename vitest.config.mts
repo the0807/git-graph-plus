@@ -115,6 +115,14 @@ export default defineConfig({
           // test file — that's what setupFiles is for.
           setupFiles: ['webview-ui/src/__tests__/setup.ts'],
           environment: 'happy-dom',
+          // Most of a file's time went to a new process and DOM. This isolates
+          // files as well, each in its own VM context of a reused thread. Such
+          // contexts leak memory, so a thread is replaced once it grows.
+          pool: 'vmThreads',
+          poolOptions: { vmThreads: { memoryLimit: '1GB' } },
+          // Each kind of pool starts as many workers as there are cores: after
+          // the other projects, not beside them, or they slow each other down.
+          sequence: { groupOrder: 1 },
           // The largest renders pass the default 5s on a busy machine.
           testTimeout: 15_000,
           // @testing-library/svelte ships rune-using helpers in `.svelte.js`

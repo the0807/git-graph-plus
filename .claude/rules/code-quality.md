@@ -48,7 +48,7 @@
   a server. Where Orca can't do something, offer the closest alternative and
   list the difference in the READMEs. A change to shared code also passes
   `npm run typecheck:orca` and the `orca` and `orca-sidebar` tests; a new
-  webview message is covered in `orca/worker/__tests__/actions.test.ts`.
+  webview message is covered in `orca/worker/__tests__/action-cases.ts`.
 - **Any git host, any remote.** Don't assume GitHub or GitLab, nor a remote
   called `origin`. What depends on the host goes through `detectForge()`
   (`src/git/commit-link-rules.ts`), with something sensible for an unknown
