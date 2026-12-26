@@ -16,7 +16,7 @@
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
-  import { isNearBottom } from '../../lib/utils/auto-load';
+  import { isNearBottom, LOAD_MORE_COUNT } from '../../lib/utils/auto-load';
   import { BisectPick } from '../../lib/utils/bisect-pick.svelte';
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import { createBranchSetsCache } from '../../lib/utils/branch-sets';
@@ -210,12 +210,12 @@
   function loadMore() {
     if (!commitStore.hasMore || commitStore.loadingMore) return;
     commitStore.setLoadingMore(true);
-    onLoadMore(commitStore.currentLimit + uiStore.loadMoreCount);
+    onLoadMore(commitStore.currentLimit + LOAD_MORE_COUNT);
   }
 
-  // Issue #61: with the opt-in setting on, fetch the next chunk as soon as the
-  // user scrolls near the bottom. The check is O(1) per scroll event and always
-  // a no-op when the setting is off, so the default stays button-only. Skipped
+  // Issue #61: unless gitGraphPlus.autoLoadHistory is off, fetch the next chunk
+  // as soon as the user scrolls near the bottom. The check is O(1) per scroll
+  // event, and with the setting off only the button loads more. Skipped
   // for search results (a fixed, non-paginated set) and while the graph is
   // still loading its first page.
   function maybeAutoLoadMore() {

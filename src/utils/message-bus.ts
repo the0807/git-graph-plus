@@ -261,7 +261,6 @@ export type ExtensionMessage =
   | { type: 'setLocale'; payload: { locale: string; homeDir?: string } }
   | { type: 'setInteractiveRebaseMode'; payload: { mode: InteractiveRebaseMode } }
   | { type: 'setDefaults'; payload: ModalDefaults }
-  | { type: 'setLoadMoreCount'; payload: { count: number } }
   | { type: 'setGraphStyle'; payload: { style: GraphStyle } }
   | { type: 'setAutoLoadHistory'; payload: { enabled: boolean } }
   | { type: 'setCommitDetailsDefaultTab'; payload: { tab: CommitDetailsTab } }

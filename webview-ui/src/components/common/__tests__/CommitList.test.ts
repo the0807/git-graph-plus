@@ -3,7 +3,7 @@ import { render } from '@testing-library/svelte';
 import CommitList from '../CommitList.svelte';
 import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
 
-afterEach(() => { dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' }); });
+afterEach(() => { dateFormatStore.set({ type: 'absolute', pattern: '', locale: '' }); });
 
 describe('CommitList', () => {
   it('renders each commit in the given order with short SHA and subject', () => {
@@ -46,7 +46,7 @@ describe('CommitList', () => {
   });
 
   it('shows author and the date formatted per the date settings', () => {
-    dateFormatStore.set({ type: 'absolute', format: 'custom', pattern: 'YYYY-MM-DD', locale: 'en' });
+    dateFormatStore.set({ type: 'absolute', pattern: 'YYYY-MM-DD', locale: 'en' });
     const { container } = render(CommitList, { commits: [
       { hash: 'aaaaaaa1', abbreviatedHash: 'aaaaaaa', subject: 'Add search', author: 'Kim', date: '2026-03-04T10:00:00Z' },
     ] });

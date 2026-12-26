@@ -8,9 +8,9 @@ const settings = createSettings(pkg, nls);
 const byKey = new Map(settings.map(s => [s.key, s]));
 
 describe('createSettings', () => {
-  it('offers every setting of the extension but the deprecated one and the one over Orca\'s limit', () => {
+  it('offers every setting of the extension', () => {
     const own = pkg.contributes.configuration.flatMap(group => Object.keys(group.properties)).map(key => key.replace('gitGraphPlus.', ''));
-    expect([...byKey.keys()].sort()).toEqual(own.filter(key => !['showAvatars', 'loadMoreCommitCount'].includes(key)).sort());
+    expect([...byKey.keys()].sort()).toEqual(own.sort());
     expect(settings.length).toBeLessThanOrEqual(64);
   });
 

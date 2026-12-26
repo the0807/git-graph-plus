@@ -6,11 +6,9 @@
 
 import { formatRelativeDate, parseDate } from '../../../../src/utils/relative-date';
 
-import type { DateType, DateFormat } from '../types';
+import type { DateType } from '../types';
 
-export type { DateType, DateFormat };
-
-export const DEFAULT_DATE_PATTERN = 'YYYY-MM-DD HH:mm';
+export type { DateType };
 
 /** Returns `locale` if Intl accepts it, otherwise undefined (webview default). */
 export function resolveLocale(locale: string | undefined): string | undefined {
@@ -134,15 +132,14 @@ export function relativeWidthSamples(locale?: string, style: Intl.RelativeTimeFo
   return WIDE_RELATIVE.map(([n, unit]) => rtf.format(n, unit));
 }
 
-/** Representative widest-case strings for a format, for column sizing. */
+/** Representative widest-case strings for column sizing; an empty pattern is the locale's format. */
 export function dateWidthSamples(
   type: DateType,
-  format: DateFormat,
   pattern: string,
   locale?: string,
 ): string[] {
   if (type === 'relative') return relativeWidthSamples(locale);
-  if (format !== 'custom') {
+  if (!pattern) {
     return WIDE_DATES.map(d => formatLocaleDate(d.toISOString(), locale));
   }
   const dates = usesNames(pattern) ? everyMonthAndWeekday() : WIDE_DATES;

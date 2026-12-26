@@ -5,22 +5,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // "not set", so the getter hands back the caller-supplied default.
 const h = vi.hoisted(() => ({
   values: {} as Record<string, unknown>,
-  // What inspect() reports per key: which scopes define it.
-  scopes: {} as Record<string, Record<string, unknown>>,
 }));
 
 vi.mock('vscode', () => ({
   workspace: {
     getConfiguration: () => ({
       get: (key: string, def: number) => (h.values[key] === undefined ? def : h.values[key]),
-      inspect: (key: string) => h.scopes[key] ?? {},
     }),
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readLoadMoreCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readEditorTabSize, readModalDefaults } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readEditorTabSize, readModalDefaults } from '../config';
 
-beforeEach(() => { h.values = {}; h.scopes = {}; });
+beforeEach(() => { h.values = {}; });
 
 /** What `read` returns for each raw value of the setting `key`. */
 function readEach<T>(key: string, read: () => T, values: unknown[]): T[] {
@@ -37,11 +34,9 @@ describe('number settings', () => {
     expect(readEach('timeout', readTimeoutMs, [9_999_999])).toEqual([2_147_483_647]);
   });
 
-  it('the commit counts are whole numbers, and their default for an unset or unusable value', () => {
+  it('the initial commit count is a whole number, and its default for an unset or unusable value', () => {
     expect(readEach('initialCommitCount', readInitialCommitCount, [undefined, 500, 99.9, 0, -10, 'lots', Infinity]))
       .toEqual([200, 500, 99, 200, 200, 200, 200]);
-    expect(readEach('loadMoreCommitCount', readLoadMoreCommitCount, [undefined, 25, 0, -1, 'lots', Infinity]))
-      .toEqual([50, 25, 50, 50, 50, 50]);
   });
 
   it("readEditorTabSize reads VS Code's tab size, and 4 for an unset or unusable one", () => {
@@ -77,50 +72,29 @@ describe('readAvatarMode', () => {
   it('returns each valid mode', () => {
     for (const mode of ['online', 'local', 'off']) {
       h.values.avatars = mode;
-      h.scopes.avatars = { globalValue: mode };
       expect(readAvatarMode()).toBe(mode);
     }
   });
 
   it('falls back to online for an unknown value', () => {
     h.values.avatars = 'gravatar';
-    h.scopes.avatars = { globalValue: 'gravatar' };
-    expect(readAvatarMode()).toBe('online');
-  });
-
-  it('maps the deprecated showAvatars: false to off while avatars is unset', () => {
-    h.values.showAvatars = false;
-    expect(readAvatarMode()).toBe('off');
-  });
-
-  it('ignores the deprecated showAvatars once avatars is set in any scope', () => {
-    h.values.showAvatars = false;
-    h.values.avatars = 'local';
-    h.scopes.avatars = { workspaceValue: 'local' };
-    expect(readAvatarMode()).toBe('local');
-  });
-
-  it('keeps the online default for showAvatars: true', () => {
-    h.values.showAvatars = true;
     expect(readAvatarMode()).toBe('online');
   });
 });
 
 describe('readDateFormat', () => {
-  it('defaults to absolute + default format with empty pattern and locale', () => {
-    expect(readDateFormat()).toEqual({ type: 'absolute', format: 'default', pattern: '', locale: '' });
+  it('defaults to absolute, with an empty pattern and locale', () => {
+    expect(readDateFormat()).toEqual({ type: 'absolute', pattern: '', locale: '' });
   });
 
-  it('passes through relative type and custom format', () => {
+  it('passes through the relative type', () => {
     h.values.dateType = 'relative';
-    h.values.dateFormat = 'custom';
-    expect(readDateFormat()).toMatchObject({ type: 'relative', format: 'custom' });
+    expect(readDateFormat()).toMatchObject({ type: 'relative' });
   });
 
-  it('falls back for unknown values', () => {
+  it('falls back for an unknown type', () => {
     h.values.dateType = 'iso';
-    h.values.dateFormat = 'fancy';
-    expect(readDateFormat()).toMatchObject({ type: 'absolute', format: 'default' });
+    expect(readDateFormat()).toMatchObject({ type: 'absolute' });
   });
 
   it('trims the pattern and locale, ignoring non-strings', () => {

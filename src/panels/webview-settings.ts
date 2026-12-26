@@ -1,6 +1,6 @@
 import {
   readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readCommitDetailsLayout,
-  readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode, readLoadMoreCommitCount,
+  readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode,
   readModalDefaults, readRenderMarkdownInGraph, readShowPipelineStatus, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
 import { hostActions } from '../host/host-actions';
@@ -32,7 +32,6 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.branchBadgeBarThickness'], message: () => ({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } }) },
   { keys: ['editor.tabSize'], message: () => ({ type: 'setTabSize', payload: { size: readEditorTabSize() } }) },
   { keys: ['gitGraphPlus.graphColorScheme', 'gitGraphPlus.graphColors'], message: () => ({ type: 'setGraphColors', payload: readGraphColorSettings() }) },
-  { keys: ['gitGraphPlus.loadMoreCommitCount'], message: () => ({ type: 'setLoadMoreCount', payload: { count: readLoadMoreCommitCount() } }) },
   { keys: ['gitGraphPlus.graphStyle'], message: () => ({ type: 'setGraphStyle', payload: { style: readGraphStyle() } }) },
   { keys: ['gitGraphPlus.autoLoadHistory'], message: () => ({ type: 'setAutoLoadHistory', payload: { enabled: readAutoLoadHistory() } }) },
   { keys: ['gitGraphPlus.commitDetails.defaultTab'], message: () => ({ type: 'setCommitDetailsDefaultTab', payload: { tab: readCommitDetailsDefaultTab() } }) },
@@ -43,9 +42,9 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.showPipelineStatus'], message: () => ({ type: 'setShowPipelineStatus', payload: { enabled: readShowPipelineStatus() } }) },
   { keys: ['gitGraphPlus.renderMarkdownInGraph'], message: () => ({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } }) },
   { keys: ['gitGraphPlus.doubleClickCheckout'], message: () => ({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() }) },
-  { keys: ['gitGraphPlus.avatars', 'gitGraphPlus.showAvatars'], message: () => ({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } }) },
+  { keys: ['gitGraphPlus.avatars'], message: () => ({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } }) },
   {
-    keys: ['gitGraphPlus.dateType', 'gitGraphPlus.dateFormat', 'gitGraphPlus.dateFormatPattern', 'gitGraphPlus.dateLocale'],
+    keys: ['gitGraphPlus.dateType', 'gitGraphPlus.dateFormatPattern', 'gitGraphPlus.dateLocale'],
     message: () => ({ type: 'setDateFormat', payload: readDateFormat() }),
   },
   HOST_FEATURES,

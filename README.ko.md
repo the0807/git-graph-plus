@@ -280,7 +280,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |
 | **터미널 명령** | classic rebase와 git-flow-next 설치는 명령을 실행하지 않고, 복사할 수 있게 보여 줍니다 |
 | **색과 아이콘** | 화면은 Orca 테마를, diff는 Orca 편집기의 글꼴을 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
-| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. Orca의 플러그인 설정 개수 제한 때문에 `loadMoreCommitCount`는 바꿀 수 없습니다. |
+| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. |
 
 ---
 
@@ -294,7 +294,6 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | 커밋 행 더블클릭 시 Checkout (끄면 선택만 하고, Checkout은 context menu에 유지) |
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | branch/tag badge 더블클릭 시 Checkout (끄면 badge도 일반 행 클릭처럼 동작) |
 | `gitGraphPlus.initialCommitCount`      | `200`         | 첫 렌더링/새로고침 시 로드할 커밋 수 (큰 리포지토리는 낮추면 빨라짐) |
-| `gitGraphPlus.loadMoreCommitCount`     | `50`          | **Load more commits** 클릭당 추가로 가져올 커밋 수    |
 | `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프나 Pipelines 목록의 하단 근처로 스크롤하면 커밋이나 pipeline을 자동으로 더 불러오기 |
 | `gitGraphPlus.showReflogCommits`       | `false`       | reflog에만 남은 커밋(rebase 전 원본 등)도 흐리게 표시, 그래프 검색바에서도 전환 가능 |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | 저장소의 commit-graph 색인(`git gc`가 만드는 파일)을 백그라운드에서 생성/갱신해 큰 히스토리를 약 10배 빠르게 로딩, Git 2.37.2 이상, shallow clone과 비활성화한 저장소는 제외 |
@@ -306,8 +305,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase 모드 (`ui` 시각적 편집기, `classic` 터미널에서 `git rebase -i`) |
 | `gitGraphPlus.avatars`                 | `online`      | 작성자 아바타: `online` (Gravatar, noreply 이메일은 GitHub, 캐시됨; 없으면 `local` 아바타), `local` (생성된 픽셀 아바타, 네트워크 전송 없음), `off` (이름만) |
 | `gitGraphPlus.dateType`               | `absolute`    | 그래프 날짜 열: `absolute` 날짜/시간 또는 `relative` 상대 시간 (예: "5분 전"), 마우스를 올리면 전체 날짜 표시 |
-| `gitGraphPlus.dateFormat`             | `default`     | 절대 날짜 형식: `default` (로케일 형식) 또는 `custom` (`dateFormatPattern` 사용) |
-| `gitGraphPlus.dateFormatPattern`      | `YYYY-MM-DD HH:mm` | 사용자 정의 날짜 패턴 (`YYYY MM DD HH mm ss A` 등의 토큰, `[text]`는 그대로 출력) |
+| `gitGraphPlus.dateFormatPattern`      | `""`          | 절대 날짜 패턴, 예: `YYYY-MM-DD HH:mm` (`YYYY MM DD HH mm ss A` 등의 토큰, `[text]`는 그대로 출력). 비워 두면 로케일 형식 사용 |
 | `gitGraphPlus.dateLocale`             | `""`          | 날짜 로케일 (예: `en-CA`), 비우면 VS Code 기본값 사용 |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | 그래프에 커밋별 CI 상태 표시. 리모트의 GitHub 또는 GitLab 호스트 API에 요청하며, 끄면 Pipelines 화면에서만 요청 |
@@ -333,7 +331,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | Merge           | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
 | Rebase          | `rebase.autostash`, `rebase.pushAfter`                                                       |
 | Amend           | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
-| Checkout        | `checkout.dirty`, `checkoutRemote.dirty`                                                     |
+| Checkout        | `checkout.dirty`                                                                             |
 | Create Branch   | `createBranch.checkout`, `createBranch.publish`                                              |
 | Create Tag      | `createTag.push`                                                                             |
 | Cherry-pick     | `cherryPick.noCommit`, `cherryPick.pushAfter`                                                |
@@ -342,7 +340,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | Stash           | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
 | Delete Branch   | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
 | Delete Tag      | `deleteTag.deleteRemote`                                                                     |
-| Remove Worktree | `removeWorktree.deleteBranch`, `removeWorktree.forceDeleteBranch`                            |
+| Remove Worktree | `removeWorktree.deleteBranch`                                                                |
 
 ---
 

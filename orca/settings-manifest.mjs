@@ -3,13 +3,6 @@ const MAX_SETTINGS = 64;
 
 const PREFIX = 'gitGraphPlus.';
 
-const LEFT_OUT = new Set([
-  // Replaced by `avatars`, and kept in VS Code only for those who still set it.
-  'showAvatars',
-  // One more than Orca takes, and the one missed least: scrolling loads on.
-  'loadMoreCommitCount',
-]);
-
 /** Descriptions that explain VS Code's own ways. */
 const DESCRIPTIONS = {
   locale: 'UI language (auto = follow Orca\'s language).',
@@ -33,14 +26,12 @@ const CHOICES = {
   branchBadgeBarThickness: { thin: 'Thin (4px)', medium: 'Medium (6px)', thick: 'Thick (8px)' },
   avatars: { online: 'Online (Gravatar, or GitHub for its noreply emails)', local: 'Local (generated, nothing sent over the network)', off: 'Off (names only)' },
   dateType: { absolute: 'Absolute (date and time)', relative: 'Relative (e.g. 5 minutes ago)' },
-  dateFormat: { default: "Default (the locale's format)", custom: 'Custom (Date Format Pattern)' },
   'commitDetails.defaultTab': { commit: 'Commit (message, author, signature)', changes: 'Changes (changed files and diff)' },
   'commitDetails.layout': { tabs: 'Tabs (details and changed files apart)', combined: 'Combined (details and changed files side by side)' },
   'interactiveRebase.mode': { ui: 'UI (built-in editor)', classic: 'Classic (git rebase -i in a terminal)' },
   'defaults.push.force': { none: 'None', 'with-lease': 'With lease (--force-with-lease)', force: 'Force (--force)' },
   'defaults.merge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
   'defaults.checkout.dirty': { keep: 'Keep local changes', stash: 'Stash local changes', discard: 'Discard local changes' },
-  'defaults.checkoutRemote.dirty': { keep: 'Keep local changes', stash: 'Stash local changes', discard: 'Discard local changes' },
   'defaults.reset.mode': { soft: 'Soft (keep changes staged)', mixed: 'Mixed (keep changes unstaged)', hard: 'Hard (discard all changes)' },
 };
 
@@ -89,7 +80,7 @@ export function createSettings(pkg, nls) {
       ...(schema.minimum !== undefined && { minimum: schema.minimum }),
       ...(schema.maximum !== undefined && { maximum: schema.maximum }),
     };
-  }).filter(({ key }) => !LEFT_OUT.has(key));
+  });
   if (settings.length > MAX_SETTINGS) throw new Error(`${settings.length} settings, but Orca takes at most ${MAX_SETTINGS}`);
   return settings;
 }

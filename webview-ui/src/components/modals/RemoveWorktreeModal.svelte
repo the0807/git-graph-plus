@@ -14,7 +14,7 @@
 
   let { path, branch, onClose, onRemove }: Props = $props();
   let deleteBranch = $state(defaultsStore.current.removeWorktree.deleteBranch);
-  let force = $state(defaultsStore.current.removeWorktree.forceDeleteBranch);
+  let force = $state(false);
   const removesBranch = $derived(!!branch && deleteBranch);
 </script>
 

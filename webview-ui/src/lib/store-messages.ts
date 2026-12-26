@@ -35,9 +35,6 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setTabSize':
       uiStore.tabSize = msg.payload.size;
       return true;
-    case 'setLoadMoreCount':
-      uiStore.loadMoreCount = msg.payload.count;
-      return true;
     case 'setGraphStyle':
       uiStore.graphStyle = msg.payload.style;
       return true;

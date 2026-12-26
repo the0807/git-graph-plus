@@ -13,12 +13,10 @@ export type CommitDetailsLayout = 'tabs' | 'combined';
 
 /** Commit dates shown as absolute date/time or relative time (issue #125). */
 export type DateType = 'absolute' | 'relative';
-/** For absolute dates: the locale's own format, or a custom pattern. */
-export type DateFormat = 'default' | 'custom';
 
 export interface DateFormatSettings {
   type: DateType;
-  format: DateFormat;
+  /** For absolute dates; empty = the locale's own format. */
   pattern: string;
   locale: string;
 }

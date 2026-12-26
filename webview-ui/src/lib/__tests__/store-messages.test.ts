@@ -12,7 +12,6 @@ describe('applyStoreMessage', () => {
   it('writes each setting into its store and reports it as handled', () => {
     const theme = { iconUris: { file: 'u/file.svg' }, file: 'file', languageByFileName: {}, languageByExtension: {} };
     const cases: Array<[ExtensionMessage, () => unknown, unknown]> = [
-      [{ type: 'setLoadMoreCount', payload: { count: 321 } }, () => uiStore.loadMoreCount, 321],
       [{ type: 'setDoubleClickCheckout', payload: { commitRow: true, refBadge: false } },
         () => [uiStore.dblClickCheckoutCommitRow, uiStore.dblClickCheckoutRefBadge], [true, false]],
       [{ type: 'setBadgeBarThickness', payload: { width: 4 } }, () => uiStore.badgeBarWidth, 4],
@@ -32,8 +31,8 @@ describe('applyStoreMessage', () => {
         () => [uiStore.treeIndent, uiStore.treeIndentGuides], [14, 'always']],
       [{ type: 'setAvatarMode', payload: { mode: 'off' } }, () => [avatarStore.mode, avatarStore.enabled], ['off', false]],
       [{ type: 'setAvatarMode', payload: { mode: 'local' } }, () => [avatarStore.mode, avatarStore.enabled], ['local', true]],
-      [{ type: 'setDateFormat', payload: { type: 'relative', format: 'custom', pattern: 'YYYY/MM/DD', locale: 'en-CA' } },
-        () => [dateFormatStore.type, dateFormatStore.format, dateFormatStore.pattern, dateFormatStore.locale], ['relative', 'custom', 'YYYY/MM/DD', 'en-CA']],
+      [{ type: 'setDateFormat', payload: { type: 'relative', pattern: 'YYYY/MM/DD', locale: 'en-CA' } },
+        () => [dateFormatStore.type, dateFormatStore.pattern, dateFormatStore.locale], ['relative', 'YYYY/MM/DD', 'en-CA']],
       [{ type: 'setFileIconTheme', payload: { theme, kind: 'light' } }, () => [fileIconStore.theme, fileIconStore.kind], [theme, 'light']],
     ];
     for (const [message, read, expected] of cases) {

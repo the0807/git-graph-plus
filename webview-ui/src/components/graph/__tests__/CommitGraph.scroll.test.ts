@@ -55,7 +55,7 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     expect(onLoadMore).toHaveBeenCalledTimes(1);
-    // Same request as the "Load more" button: currentLimit + loadMoreCount.
+    // Same request as the "Load more" button: currentLimit + LOAD_MORE_COUNT.
     expect(onLoadMore).toHaveBeenCalledWith(150);
     expect(commitStore.loadingMore).toBe(true);
   });

@@ -60,5 +60,5 @@ export type {
   SavedUiPrefs,
   RepoInfo,
 } from '../../../src/git/types';
-export type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateType, DateFormat, TreeIndentGuides } from '../../../src/utils/setting-values';
+export type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateType, DateFormatSettings, TreeIndentGuides } from '../../../src/utils/setting-values';
 export type { LinkRule } from '../../../src/git/commit-link-rules';

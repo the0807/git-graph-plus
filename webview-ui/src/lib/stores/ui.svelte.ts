@@ -83,7 +83,6 @@ class UiStore {
   badgeBarWidth = $state(4);
   /** Columns a tab takes in a diff (VS Code's `editor.tabSize`). */
   tabSize = $state(4);
-  loadMoreCount = $state(50);
   graphStyle = $state<GraphStyle>('rounded');
   // Issue #61: when true, scrolling near the bottom of the graph fetches the
   // next chunk automatically. On by default; the extension posts the setting.

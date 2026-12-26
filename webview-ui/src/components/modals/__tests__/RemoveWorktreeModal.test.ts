@@ -40,7 +40,7 @@ describe('RemoveWorktreeModal', () => {
   });
 
   it('initializes deleteBranch from store, checkbox checked and banner shown when deleteBranch default is true', () => {
-    defaultsStore.current.removeWorktree = { deleteBranch: true, forceDeleteBranch: false };
+    defaultsStore.current.removeWorktree = { deleteBranch: true };
     const { container } = render(RemoveWorktreeModal, baseProps);
     const box = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(box.checked).toBe(true);
@@ -50,7 +50,7 @@ describe('RemoveWorktreeModal', () => {
   });
 
   it('ignores the deleteBranch default for a detached worktree (no branch)', async () => {
-    defaultsStore.current.removeWorktree = { deleteBranch: true, forceDeleteBranch: false };
+    defaultsStore.current.removeWorktree = { deleteBranch: true };
     const onRemove = vi.fn();
     const { container } = render(RemoveWorktreeModal, { ...baseProps, branch: '', onRemove });
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();

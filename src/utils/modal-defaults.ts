@@ -23,7 +23,6 @@ export interface ModalDefaults {
   rebase: { autostash: boolean; pushAfter: boolean };
   amend: { keepMessage: boolean; resetDate: boolean; resetAuthor: boolean; only: boolean; pushAfter: boolean };
   checkout: { dirty: LocalChangesChoice };
-  checkoutRemote: { dirty: LocalChangesChoice };
   createBranch: { checkout: boolean; publish: boolean };
   createTag: { push: boolean };
   cherryPick: { noCommit: boolean; pushAfter: boolean };
@@ -32,7 +31,7 @@ export interface ModalDefaults {
   stashSave: { includeUntracked: boolean; keepIndex: boolean };
   deleteBranch: { force: boolean; deleteRemote: boolean };
   deleteTag: { deleteRemote: boolean };
-  removeWorktree: { deleteBranch: boolean; forceDeleteBranch: boolean };
+  removeWorktree: { deleteBranch: boolean };
 }
 
 export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
@@ -43,7 +42,6 @@ export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
   rebase: { autostash: false, pushAfter: false },
   amend: { keepMessage: true, resetDate: false, resetAuthor: false, only: false, pushAfter: false },
   checkout: { dirty: 'keep' },
-  checkoutRemote: { dirty: 'keep' },
   createBranch: { checkout: true, publish: false },
   createTag: { push: true },
   cherryPick: { noCommit: false, pushAfter: false },
@@ -52,7 +50,7 @@ export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
   stashSave: { includeUntracked: true, keepIndex: false },
   deleteBranch: { force: false, deleteRemote: false },
   deleteTag: { deleteRemote: false },
-  removeWorktree: { deleteBranch: false, forceDeleteBranch: false },
+  removeWorktree: { deleteBranch: false },
 };
 
 /** The values each choice field accepts; anything else falls back. Checked
@@ -61,7 +59,6 @@ export const MODAL_DEFAULT_ENUMS = {
   'push.force': ['none', 'with-lease', 'force'],
   'merge.mode': ['default', 'no-ff', 'squash'],
   'checkout.dirty': ['keep', 'stash', 'discard'],
-  'checkoutRemote.dirty': ['keep', 'stash', 'discard'],
   'reset.mode': ['soft', 'mixed', 'hard'],
 } as const satisfies Record<string, readonly string[]>;
 

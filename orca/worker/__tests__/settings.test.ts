@@ -24,7 +24,7 @@ describe('connectSettings', () => {
   it('gives the shared code the values set in Orca, and defaults for the rest', async () => {
     await connect({ initialCommitCount: 500 });
     expect(readInitialCommitCount()).toBe(500);
-    expect(config().get('loadMoreCommitCount')).toBe(50);
+    expect(config().get('timeout')).toBe(60);
   });
 
   it('reads JSON text as a list or map', async () => {

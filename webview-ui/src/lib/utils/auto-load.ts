@@ -1,4 +1,7 @@
-// Issue #61: helpers for the opt-in "load history as you scroll" behaviour.
+// Issue #61: helpers for the "load history as you scroll" behaviour.
+
+/** Commits fetched each time more history is loaded, by scrolling or the button. */
+export const LOAD_MORE_COUNT = 50;
 
 /** Distance from the bottom (px) that counts as "near the bottom". */
 export const AUTO_LOAD_THRESHOLD_PX = 300;

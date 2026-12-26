@@ -21,7 +21,7 @@
   let { remoteName, defaultLocalName, dirty, onClose, onCheckout }: Props = $props();
   // svelte-ignore state_referenced_locally
   let localName = $state(defaultLocalName);
-  let dirtyOption = $state<LocalChangesChoice>(defaultsStore.current.checkoutRemote.dirty);
+  let dirtyOption = $state<LocalChangesChoice>(defaultsStore.current.checkout.dirty);
   let nameInput: HTMLInputElement | undefined = $state();
 
   onMount(() => { nameInput?.focus(); });

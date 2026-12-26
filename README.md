@@ -280,7 +280,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
 | **Colors and icons** | The interface follows your Orca theme, and diffs the font of Orca's editor; syntax colors and file icons are built in |
-| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `loadMoreCommitCount` can't be changed, as Orca limits how many settings a plugin has. |
+| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. |
 
 ---
 
@@ -294,7 +294,6 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | Double-clicking a commit row checks it out (off = select only; checkout stays in the context menu) |
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | Double-clicking a branch/tag badge checks it out (off = the badge acts as part of the row) |
 | `gitGraphPlus.initialCommitCount`      | `200`         | Commits loaded on first render / refresh (lower = faster in huge repos) |
-| `gitGraphPlus.loadMoreCommitCount`     | `50`          | Extra commits fetched per **Load more commits** click    |
 | `gitGraphPlus.autoLoadHistory`         | `true`        | Load more commits or pipelines automatically when scrolling near the bottom of the graph or the Pipelines list |
 | `gitGraphPlus.showReflogCommits`       | `false`       | Also show reflog-only commits (e.g. pre-rebase originals), dimmed; also toggled from the graph search bar |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | Write/refresh the repo's commit-graph file in the background (the index `git gc` writes) so large histories load ~10x faster; Git 2.37.2+, skips shallow clones and repos that opt out |
@@ -306,8 +305,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase mode (`ui` visual editor, `classic` `git rebase -i` in a terminal) |
 | `gitGraphPlus.avatars`                 | `online`      | Author avatars: `online` (Gravatar, or GitHub for noreply emails, cached; people without one get the `local` avatar), `local` (generated pixel avatars, nothing sent over the network), `off` (names only) |
 | `gitGraphPlus.dateType`               | `absolute`    | Graph date column: `absolute` date/time or `relative` time (e.g. "5 minutes ago"); hover shows the full date |
-| `gitGraphPlus.dateFormat`             | `default`     | Absolute date format: `default` (locale's format) or `custom` (uses `dateFormatPattern`) |
-| `gitGraphPlus.dateFormatPattern`      | `YYYY-MM-DD HH:mm` | Custom date pattern (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal) |
+| `gitGraphPlus.dateFormatPattern`      | `""`          | Pattern for absolute dates, e.g. `YYYY-MM-DD HH:mm` (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal); empty uses the locale's format |
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | Show the CI status of commits in the graph. Asks the API of the remote's own GitHub or GitLab host; when off, only the Pipelines view does |
@@ -333,7 +331,7 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 | Merge           | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
 | Rebase          | `rebase.autostash`, `rebase.pushAfter`                                                       |
 | Amend           | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
-| Checkout        | `checkout.dirty`, `checkoutRemote.dirty`                                                     |
+| Checkout        | `checkout.dirty`                                                                             |
 | Create Branch   | `createBranch.checkout`, `createBranch.publish`                                              |
 | Create Tag      | `createTag.push`                                                                             |
 | Cherry-pick     | `cherryPick.noCommit`, `cherryPick.pushAfter`                                                |
@@ -342,7 +340,7 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 | Stash           | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
 | Delete Branch   | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
 | Delete Tag      | `deleteTag.deleteRemote`                                                                     |
-| Remove Worktree | `removeWorktree.deleteBranch`, `removeWorktree.forceDeleteBranch`                            |
+| Remove Worktree | `removeWorktree.deleteBranch`                                                                |
 
 ---
 

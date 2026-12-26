@@ -29,8 +29,6 @@ export function readTimeoutMs(): number {
 
 /** Default number of commits loaded on the first graph render / refresh. */
 const DEFAULT_INITIAL_COMMIT_COUNT = 200;
-/** Default number of extra commits fetched each time "Load more" is clicked. */
-const DEFAULT_LOAD_MORE_COMMIT_COUNT = 50;
 /** Default for `gitGraphPlus.autoLoadHistory`: on, so scrolling loads history. */
 const DEFAULT_AUTO_LOAD_HISTORY = true;
 
@@ -45,14 +43,6 @@ function readPositiveIntSetting(key: string, fallback: number): number {
  */
 export function readInitialCommitCount(): number {
   return readPositiveIntSetting('initialCommitCount', DEFAULT_INITIAL_COMMIT_COUNT);
-}
-
-/**
- * Reads `gitGraphPlus.loadMoreCommitCount` — how many additional commits each
- * "Load more" click fetches. Falls back to 50 when unset/invalid.
- */
-export function readLoadMoreCommitCount(): number {
-  return readPositiveIntSetting('loadMoreCommitCount', DEFAULT_LOAD_MORE_COMMIT_COUNT);
 }
 
 /**
@@ -167,29 +157,17 @@ export function readDiffEncoding(repoPath: string): string {
   return vscode.workspace.getConfiguration('files', scope).get<string>('encoding', 'utf8') ?? 'utf8';
 }
 
-/**
- * Reads `gitGraphPlus.avatars`. Until the user sets it, the deprecated
- * `gitGraphPlus.showAvatars: false` it replaced still maps to `off`, so
- * people who had turned avatars off don't get them back on upgrade. An
- * unknown value falls back to the `online` default.
- */
+/** gitGraphPlus.avatars: where avatars come from (default online). */
 export function readAvatarMode(): AvatarMode {
-  const c = cfg();
-  const scope = c.inspect<string>('avatars');
-  const explicit = scope?.globalValue !== undefined
-    || scope?.workspaceValue !== undefined
-    || scope?.workspaceFolderValue !== undefined;
-  if (!explicit && c.get<boolean>('showAvatars', true) === false) return 'off';
-  const raw = c.get<string>('avatars', 'online');
+  const raw = cfg().get<string>('avatars', 'online');
   return AVATAR_MODES.includes(raw as AvatarMode) ? (raw as AvatarMode) : 'online';
 }
 
 /**
- * Reads `gitGraphPlus.dateType` (`absolute` | `relative`),
- * `gitGraphPlus.dateFormat` (`default` | `custom`, for absolute dates),
- * `gitGraphPlus.dateFormatPattern` (used when `custom`) and
- * `gitGraphPlus.dateLocale` (BCP 47 tag; empty = VS Code's default).
- * Unknown values fall back to `absolute` / `default`.
+ * Reads `gitGraphPlus.dateType` (`absolute` | `relative`, unknown values fall
+ * back to `absolute`), `gitGraphPlus.dateFormatPattern` (for absolute dates;
+ * empty = the locale's format) and `gitGraphPlus.dateLocale` (BCP 47 tag;
+ * empty = VS Code's default).
  */
 export function readDateFormat(): DateFormatSettings {
   const config = cfg();
@@ -197,7 +175,6 @@ export function readDateFormat(): DateFormatSettings {
   const locale = config.get<string>('dateLocale', '');
   return {
     type: config.get<string>('dateType', 'absolute') === 'relative' ? 'relative' : 'absolute',
-    format: config.get<string>('dateFormat', 'default') === 'custom' ? 'custom' : 'default',
     pattern: typeof pattern === 'string' ? pattern.trim() : '',
     locale: typeof locale === 'string' ? locale.trim() : '',
   };

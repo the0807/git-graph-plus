@@ -1,5 +1,4 @@
 import {
-  DEFAULT_DATE_PATTERN,
   formatLocaleDate,
   formatLongDate,
   formatPatternDate,
@@ -7,31 +6,30 @@ import {
   dateWidthSamples,
   relativeWidthSamples,
   resolveLocale,
-  type DateFormat,
   type DateType,
 } from '../utils/date-format';
+import type { DateFormatSettings } from '../types';
 
 /** Relative times are re-rendered on this interval so "5 minutes ago" ages. */
 const TICK_MS = 30_000;
 
 /**
- * Mirrors `gitGraphPlus.dateType`, `dateFormat`, `dateFormatPattern` and
- * `dateLocale` (issue #125). `short()` drives the graph's date column;
+ * Mirrors `gitGraphPlus.dateType`, `dateFormatPattern` and `dateLocale`
+ * (issue #125). `short()` drives the graph's date column;
  * `long()` is the full date used by tooltips, hover cards and commit details.
  */
 class DateFormatStore {
   type = $state<DateType>('absolute');
-  format = $state<DateFormat>('default');
-  pattern = $state(DEFAULT_DATE_PATTERN);
+  /** For absolute dates; empty = the locale's own format. */
+  pattern = $state('');
   locale = $state<string | undefined>(undefined);
   /** Clock read by relative formatting; ticking makes those labels reactive. */
   now = $state(Date.now());
   private timer: ReturnType<typeof setInterval> | null = null;
 
-  set(settings: { type: DateType; format: DateFormat; pattern: string; locale: string }): void {
+  set(settings: DateFormatSettings): void {
     this.type = settings.type;
-    this.format = settings.format;
-    this.pattern = settings.pattern || DEFAULT_DATE_PATTERN;
+    this.pattern = settings.pattern;
     this.locale = resolveLocale(settings.locale);
     this.now = Date.now();
   }
@@ -47,7 +45,7 @@ class DateFormatStore {
 
   short(dateStr: string): string {
     if (this.type === 'relative') return this.relative(dateStr);
-    return this.format === 'custom'
+    return this.pattern
       ? formatPatternDate(dateStr, this.pattern, this.locale)
       : formatLocaleDate(dateStr, this.locale);
   }
@@ -66,7 +64,7 @@ class DateFormatStore {
 
   /** Widest-case strings for the current settings (to size the date column). */
   widthSamples(): string[] {
-    return dateWidthSamples(this.type, this.format, this.pattern, this.locale);
+    return dateWidthSamples(this.type, this.pattern, this.locale);
   }
 
   /** The same for `relative()` in the given style. */

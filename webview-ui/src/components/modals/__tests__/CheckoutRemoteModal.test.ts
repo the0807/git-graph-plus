@@ -14,8 +14,8 @@ describe('CheckoutRemoteModal', () => {
     expect(container.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(true);
   });
 
-  it('initializes dirtyOption from defaultsStore.current.checkoutRemote.dirty', async () => {
-    defaultsStore.current.checkoutRemote = { dirty: 'stash' };
+  it('initializes dirtyOption from defaultsStore.current.checkout.dirty', async () => {
+    defaultsStore.current.checkout = { dirty: 'stash' };
     const { container } = render(CheckoutRemoteModal, {
       remoteName: 'origin/x', defaultLocalName: 'x', dirty: true,
       onClose: vi.fn(), onCheckout: vi.fn(),
@@ -25,7 +25,7 @@ describe('CheckoutRemoteModal', () => {
   });
 
   it('ignores the dirty default when the working tree is clean (passes keep)', async () => {
-    defaultsStore.current.checkoutRemote = { dirty: 'discard' };
+    defaultsStore.current.checkout = { dirty: 'discard' };
     const onCheckout = vi.fn();
     const { container } = render(CheckoutRemoteModal, {
       remoteName: 'origin/x', defaultLocalName: 'x', dirty: false,

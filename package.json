@@ -830,18 +830,11 @@
             "markdownDescription": "%config.initialCommitCount%",
             "order": 1
           },
-          "gitGraphPlus.loadMoreCommitCount": {
-            "type": "integer",
-            "default": 50,
-            "minimum": 1,
-            "markdownDescription": "%config.loadMoreCommitCount%",
-            "order": 2
-          },
           "gitGraphPlus.autoLoadHistory": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.autoLoadHistory%",
-            "order": 3
+            "order": 2
           },
           "gitGraphPlus.graphSortOrder": {
             "type": "string",
@@ -857,19 +850,19 @@
             ],
             "default": "topological",
             "description": "%config.graphSortOrder%",
-            "order": 4
+            "order": 3
           },
           "gitGraphPlus.showReflogCommits": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.showReflogCommits%",
-            "order": 5
+            "order": 4
           },
           "gitGraphPlus.autoWriteCommitGraph": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.autoWriteCommitGraph%",
-            "order": 6
+            "order": 5
           }
         }
       },
@@ -974,13 +967,6 @@
             "markdownDescription": "%config.avatars%",
             "order": 6
           },
-          "gitGraphPlus.showAvatars": {
-            "type": "boolean",
-            "default": true,
-            "markdownDeprecationMessage": "%config.showAvatars.deprecation%",
-            "markdownDescription": "%config.showAvatars%",
-            "order": 6
-          },
           "gitGraphPlus.showSignatureStatus": {
             "type": "boolean",
             "default": true,
@@ -1014,31 +1000,17 @@
             "markdownDescription": "%config.dateType%",
             "order": 1
           },
-          "gitGraphPlus.dateFormat": {
-            "type": "string",
-            "enum": [
-              "default",
-              "custom"
-            ],
-            "enumDescriptions": [
-              "%config.dateFormat.enum.default%",
-              "%config.dateFormat.enum.custom%"
-            ],
-            "default": "default",
-            "markdownDescription": "%config.dateFormat%",
-            "order": 2
-          },
           "gitGraphPlus.dateFormatPattern": {
             "type": "string",
-            "default": "YYYY-MM-DD HH:mm",
+            "default": "",
             "markdownDescription": "%config.dateFormatPattern%",
-            "order": 3
+            "order": 2
           },
           "gitGraphPlus.dateLocale": {
             "type": "string",
             "default": "",
             "markdownDescription": "%config.dateLocale%",
-            "order": 4
+            "order": 3
           }
         }
       },
@@ -1269,58 +1241,47 @@
             "markdownDescription": "%config.defaults.checkout.dirty%",
             "order": 17
           },
-          "gitGraphPlus.defaults.checkoutRemote.dirty": {
-            "type": "string",
-            "enum": [
-              "keep",
-              "stash",
-              "discard"
-            ],
-            "default": "keep",
-            "markdownDescription": "%config.defaults.checkoutRemote.dirty%",
-            "order": 18
-          },
           "gitGraphPlus.defaults.createBranch.checkout": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.defaults.createBranch.checkout%",
-            "order": 19
+            "order": 18
           },
           "gitGraphPlus.defaults.createBranch.publish": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.createBranch.publish%",
-            "order": 20
+            "order": 19
           },
           "gitGraphPlus.defaults.createTag.push": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.defaults.createTag.push%",
-            "order": 21
+            "order": 20
           },
           "gitGraphPlus.defaults.cherryPick.noCommit": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.cherryPick.noCommit%",
-            "order": 22
+            "order": 21
           },
           "gitGraphPlus.defaults.cherryPick.pushAfter": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.cherryPick.pushAfter%",
-            "order": 23
+            "order": 22
           },
           "gitGraphPlus.defaults.revert.noCommit": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.revert.noCommit%",
-            "order": 24
+            "order": 23
           },
           "gitGraphPlus.defaults.revert.pushAfter": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.revert.pushAfter%",
-            "order": 25
+            "order": 24
           },
           "gitGraphPlus.defaults.reset.mode": {
             "type": "string",
@@ -1331,49 +1292,43 @@
             ],
             "default": "mixed",
             "markdownDescription": "%config.defaults.reset.mode%",
-            "order": 26
+            "order": 25
           },
           "gitGraphPlus.defaults.stashSave.includeUntracked": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.defaults.stashSave.includeUntracked%",
-            "order": 27
+            "order": 26
           },
           "gitGraphPlus.defaults.stashSave.keepIndex": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.stashSave.keepIndex%",
-            "order": 28
+            "order": 27
           },
           "gitGraphPlus.defaults.deleteBranch.force": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.deleteBranch.force%",
-            "order": 29
+            "order": 28
           },
           "gitGraphPlus.defaults.deleteBranch.deleteRemote": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.deleteBranch.deleteRemote%",
-            "order": 30
+            "order": 29
           },
           "gitGraphPlus.defaults.deleteTag.deleteRemote": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.deleteTag.deleteRemote%",
-            "order": 31
+            "order": 30
           },
           "gitGraphPlus.defaults.removeWorktree.deleteBranch": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.defaults.removeWorktree.deleteBranch%",
-            "order": 32
-          },
-          "gitGraphPlus.defaults.removeWorktree.forceDeleteBranch": {
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "%config.defaults.removeWorktree.forceDeleteBranch%",
-            "order": 33
+            "order": 31
           }
         }
       }

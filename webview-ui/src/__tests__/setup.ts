@@ -88,7 +88,7 @@ beforeEach(() => {
   fileHistoryStore.close();
   defaultsStore.set(undefined);
   fileIconStore.set(null, 'dark');
-  dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });
+  dateFormatStore.set({ type: 'absolute', pattern: '', locale: '' });
   // Their caches and pending batches outlive a test otherwise: a hash asked
   // for once is never asked for again, and a flush timer fires mid-next-test.
   signatureStore.clear();

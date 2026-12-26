@@ -40,7 +40,7 @@ describe('WEBVIEW_SETTINGS', () => {
   });
 
   it('picks the settings a change touches, through any of their keys', () => {
-    const touched = changedWebviewSettings(key => key === 'gitGraphPlus.showAvatars' || key === 'gitGraphPlus.dateLocale');
+    const touched = changedWebviewSettings(key => key === 'gitGraphPlus.avatars' || key === 'gitGraphPlus.dateLocale');
     expect(touched.map(s => s.message().type)).toEqual(['setAvatarMode', 'setDateFormat']);
     expect(changedWebviewSettings(() => false)).toEqual([]);
   });

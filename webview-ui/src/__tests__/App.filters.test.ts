@@ -4,6 +4,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { tick } from 'svelte';
 import { uiStore } from '../lib/stores/ui.svelte';
+import { LOAD_MORE_COUNT } from '../lib/utils/auto-load';
 import { waitUntil } from './wait-until';
 import { makeCommit } from './commit-fixture';
 
@@ -125,7 +126,7 @@ describe('App — filter change handlers', () => {
     globalThis.__postedMessages = [];
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.load-more-btn')!);
     expect(lastGetLog()).toEqual({
-      limit: 100 + uiStore.loadMoreCount, branches: ['feature'], remoteFilter: ['origin'],
+      limit: 100 + LOAD_MORE_COUNT, branches: ['feature'], remoteFilter: ['origin'],
     });
   });
 });
