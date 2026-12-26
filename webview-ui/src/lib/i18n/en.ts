@@ -31,7 +31,6 @@ export const en = {
   'push.forceWarning': 'Force push may <span class="modal-emph modal-emph--danger">overwrite</span> remote changes. Use with caution.',
   'push.push': 'Push',
   'push.new': 'new ({target})',
-  'push.createTracking': 'Create tracking reference',
   'push.pushAllTags': 'Push all tags',
 
   // Sidebar context menu

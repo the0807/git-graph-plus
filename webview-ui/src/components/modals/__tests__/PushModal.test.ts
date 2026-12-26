@@ -20,6 +20,7 @@ describe('PushModal — push up to a commit', () => {
     const { container } = render(PushModal, { ...baseProps, hasUpstream: false, upstream: '', commit });
     expect(container.querySelector('.modal-pill--source')!.textContent).toContain('c0ffee1');
     expect(container.querySelector('.modal-desc')!.textContent).toContain('c0ffee1');
+    expect(container.textContent).toContain('Set as upstream (track origin/main)');
     expect(container.textContent).not.toContain('Push all tags');
   });
 
@@ -166,17 +167,17 @@ describe('PushModal — initializes from defaultsStore', () => {
 });
 
 describe('PushModal — setUpstream visibility', () => {
-  it('shows the "create tracking" checkbox only when hasUpstream=false', () => {
+  it('shows the "set as upstream" checkbox only when hasUpstream=false', () => {
     const withUpstream = render(PushModal, { ...baseProps, hasUpstream: true });
     const beforeLabels = Array.from(withUpstream.container.querySelectorAll('label.modal-checkbox'))
       .map(l => l.textContent ?? '');
-    expect(beforeLabels.some(t => /tracking/i.test(t))).toBe(false);
+    expect(beforeLabels.some(t => /set as upstream/i.test(t))).toBe(false);
     withUpstream.unmount();
 
     const without = render(PushModal, { ...baseProps, hasUpstream: false });
     const labels = Array.from(without.container.querySelectorAll('label.modal-checkbox'))
       .map(l => l.textContent ?? '');
-    expect(labels.some(t => /tracking/i.test(t))).toBe(true);
+    expect(labels.some(t => /set as upstream/i.test(t))).toBe(true);
   });
 });
 

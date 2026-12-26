@@ -33,7 +33,6 @@ export const ko: Record<I18nKey, string> = {
   'push.forceWarning': 'Force push는 리모트 변경 사항을 <span class="modal-emph modal-emph--danger">덮어쓸 수 있습니다</span>. 주의해서 사용하세요.',
   'push.push': 'Push',
   'push.new': 'new ({target})',
-  'push.createTracking': '추적 참조 생성',
   'push.pushAllTags': '모든 태그 push',
 
   // Sidebar context menu

@@ -115,7 +115,7 @@
   "config.interactiveRebase.mode.enum.classic": "Run git rebase -i in the integrated terminal using your configured Git editor",
   "config.renderMarkdownInGraph": "Render inline Markdown (`` `code` ``, `**bold**`, `_italic_`, `~~strikethrough~~`, `[links](https://...)`) in commit subjects in the graph. The Commit Details panel renders the full message as Markdown regardless of this setting.",
   "config.defaults.push.force": "⚠️ `with-lease`/`force` pre-checks a force push, which can overwrite remote history.",
-  "config.defaults.push.setUpstream": "Set the upstream tracking reference with `-u` when pushing.",
+  "config.defaults.push.setUpstream": "Set the pushed branch as the upstream (`-u`) when there is none yet.",
   "config.defaults.push.allTags": "Also push all tags (`--tags`).",
   "config.defaults.pull.rebase": "Rebase local commits onto the fetched changes instead of merging.",
   "config.defaults.pull.stash": "Stash local changes before pulling, then reapply them afterward.",

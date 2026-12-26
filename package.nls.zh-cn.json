@@ -115,7 +115,7 @@
   "config.interactiveRebase.mode.enum.classic": "在集成终端中使用你配置的 Git 编辑器运行 git rebase -i",
   "config.renderMarkdownInGraph": "在图表的 commit 标题中渲染行内 Markdown（`` `code` ``、`**bold**`、`_italic_`、`~~strikethrough~~`、`[links](https://...)`）。无论此设置如何，Commit 详情面板都会将完整消息渲染为 Markdown。",
   "config.defaults.push.force": "⚠️ `with-lease`/`force` 会预先勾选 force push，可能覆盖远程历史。",
-  "config.defaults.push.setUpstream": "push 时使用 `-u` 设置 upstream 跟踪引用。",
+  "config.defaults.push.setUpstream": "尚无 upstream 时，将 push 的分支设为 upstream（`-u`）。",
   "config.defaults.push.allTags": "同时 push 所有标签（`--tags`）。",
   "config.defaults.pull.rebase": "将本地 commit rebase 到 fetch 到的更改之上，而不是 merge。",
   "config.defaults.pull.stash": "pull 之前 stash 本地更改，完成后重新应用。",

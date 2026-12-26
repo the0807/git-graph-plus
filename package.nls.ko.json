@@ -115,7 +115,7 @@
   "config.interactiveRebase.mode.enum.classic": "설정된 Git 에디터로 통합 터미널에서 git rebase -i를 실행합니다",
   "config.renderMarkdownInGraph": "그래프의 commit 제목에서 인라인 Markdown(`` `code` ``, `**bold**`, `_italic_`, `~~strikethrough~~`, `[links](https://...)`)을 렌더링합니다. Commit 상세 패널은 이 설정과 관계없이 전체 메시지를 Markdown으로 렌더링합니다.",
   "config.defaults.push.force": "⚠️ `with-lease`/`force`는 리모트 히스토리를 덮어쓸 수 있는 force push를 미리 선택합니다.",
-  "config.defaults.push.setUpstream": "Push할 때 `-u`로 upstream 추적 참조를 설정합니다.",
+  "config.defaults.push.setUpstream": "아직 upstream이 없으면 push한 브랜치를 upstream으로 설정합니다(`-u`).",
   "config.defaults.push.allTags": "모든 태그도 push합니다 (`--tags`).",
   "config.defaults.pull.rebase": "Merge 대신 가져온 변경 사항 위로 로컬 commit을 rebase합니다.",
   "config.defaults.pull.stash": "Pull 전에 로컬 변경 사항을 stash하고 끝나면 다시 적용합니다.",

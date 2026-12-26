@@ -33,7 +33,6 @@ export const zh: Record<I18nKey, string> = {
   'push.forceWarning': 'Force push 可能会<span class="modal-emph modal-emph--danger">覆盖</span>远程更改。请谨慎使用。',
   'push.push': 'Push',
   'push.new': '新建（{target}）',
-  'push.createTracking': '创建跟踪引用',
   'push.pushAllTags': 'Push 所有标签',
 
   // Sidebar context menu

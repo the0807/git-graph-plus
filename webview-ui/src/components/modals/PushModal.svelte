@@ -48,7 +48,7 @@
     return remotes[0]?.name ?? initialRemote;
   }));
   let forceMode = $state<PushForceChoice>(defaultsStore.current.push.force);
-  // No upstream yet: honour the saved default for "create tracking reference".
+  // No upstream yet: honour the saved default for setting one.
   // Pushing an already-tracked branch to another remote: never retarget the
   // upstream unless the user opts in.
   let setUpstream = $state(untrack(() => hasUpstream ? false : defaultsStore.current.push.setUpstream));
@@ -124,7 +124,7 @@
     <div class="modal-form-group">
       <label class="modal-checkbox">
         <input type="checkbox" bind:checked={setUpstream} />
-        <span>{hasUpstream ? t('push.setUpstreamTo', { target: pushTarget }) : t('push.createTracking')}</span>
+        <span>{t('push.setUpstreamTo', { target: pushTarget })}</span>
       </label>
     </div>
   {/if}
