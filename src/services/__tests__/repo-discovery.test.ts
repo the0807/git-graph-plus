@@ -67,6 +67,14 @@ describe('RepoDiscoveryService', () => {
   });
 
   describe('nested repo discovery', () => {
+    // Windows drops a space at the end of a name.
+    it.skipIf(process.platform === 'win32')('keeps a space at the end of a path', async () => {
+      const nested = join(root, 'project ');
+      initRepo(nested);
+      expect((await RepoDiscoveryService.discoverRepos([root])).map(r => r.path)).toEqual([nested]);
+      expect((await RepoDiscoveryService.discoverRepos([nested])).map(r => r.path)).toEqual([nested]);
+    });
+
     it('finds an independent git repo inside a non-git workspace folder', async () => {
       const nested = join(root, 'nested-project');
       initRepo(nested);

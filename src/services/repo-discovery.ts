@@ -214,9 +214,10 @@ export class RepoDiscoveryService {
   }
 
   /** Discovery's own reads go through the shared runner, outside any one repo's
-   *  GitService: trimmed stdout, or a GitError. */
+   *  GitService: stdout without its last line break, or a GitError. Not trimmed,
+   *  as a path can end in a space. */
   private static async execGit(host: RepoHost, args: string[], cwd: string, timeoutMs = 15000): Promise<string> {
     const out = await gitSlot(() => host.runGit(args, { cwd, timeoutMs, fallbackEncoding: null }));
-    return out.trim();
+    return out.replace(/\r?\n$/, '');
   }
 }
