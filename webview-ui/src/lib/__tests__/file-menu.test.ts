@@ -59,6 +59,13 @@ describe('buildCommitFileMenu', () => {
     uiStore.reset();
   });
 
+  it('has no file history for several files', () => {
+    const items = (picked: string[]) => labels(buildCommitFileMenu('a.ts', ctx({ selectedPaths: new Set(picked) })));
+    expect(items(['a.ts', 'b.ts'])).not.toContain('File History');
+    // Not one of those picked.
+    expect(items(['b.ts', 'c.ts'])).toContain('File History');
+  });
+
   describe('Preview', () => {
     beforeEach(() => { uiStore.previewExtensions = ['md']; });
     afterEach(() => { uiStore.previewExtensions = []; uiStore.comparing = false; });

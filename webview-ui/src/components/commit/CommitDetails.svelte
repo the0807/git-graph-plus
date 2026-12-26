@@ -35,7 +35,7 @@
 
   const changes = new CommitChanges(() => commit);
   const tree = new FileTreeState(() => changes.files);
-  const selection = new CommitFileSelection({ multiple: () => !!commit, opensInEditor: () => combined, open: openFileDiff });
+  const selection = new CommitFileSelection({ multiple: () => !!commit, order: () => tree.shownFiles(), opensInEditor: () => combined, open: openFileDiff });
   const preview = new CommitPreview();
 
   /** The open context menu; `row` is the file or folder it is about. */

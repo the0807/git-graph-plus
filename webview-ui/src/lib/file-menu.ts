@@ -48,6 +48,8 @@ function externalDiffTarget(commit: Commit | null | undefined): ExternalDiffTarg
 export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): MenuItem[] {
   const vscode = getVsCodeApi();
   const { commit, stashIndex, selectedPaths } = ctx;
+  // A right-click inside a multi-file selection acts on the whole selection.
+  const multi = selectedPaths.has(path) && selectedPaths.size >= 2;
   const items: MenuItem[] = [];
 
   // The ref lets the backend fall back to the file at this commit when it's
@@ -87,16 +89,18 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
     });
   }
 
-  // From a stash there is only the branch it was made on to look through: the
-  // stash's own commits aren't part of the history.
-  items.push({
-    label: t('file.history'),
-    action: () => {
-      const older = ctx.oldPathOf(path);
-      if (stashIndex !== null) showFileHistory(older ?? path);
-      else showFileHistory(path, commit?.hash ?? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1) ?? undefined);
-    },
-  });
+  // Of one file at a time. From a stash there is only the branch it was made
+  // on to look through: the stash's own commits aren't part of the history.
+  if (!multi) {
+    items.push({
+      label: t('file.history'),
+      action: () => {
+        const older = ctx.oldPathOf(path);
+        if (stashIndex !== null) showFileHistory(older ?? path);
+        else showFileHistory(path, commit?.hash ?? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1) ?? undefined);
+      },
+    });
+  }
 
   // Reverse this file's change against the working tree.
   if (commit && ctx.canReverse) {
@@ -105,8 +109,6 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
     items.push({ label: t('file.reverseFile'), danger: true, action: () => ctx.reverseFile(hash, path) });
   }
 
-  // A right-click inside a multi-file selection acts on the whole selection.
-  const multi = selectedPaths.has(path) && selectedPaths.size >= 2;
   const paths = multi ? [...selectedPaths] : [path];
 
   // Create Patch (committed view only)

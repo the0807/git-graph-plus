@@ -27,6 +27,14 @@ export class FileTreeState {
 
   constructor(private readonly files: () => readonly ChangedFile[]) {}
 
+  /** The files listed, from top to bottom; not those in a closed folder. */
+  shownFiles(): string[] {
+    if (this.isList) return this.list.map(f => f.path);
+    const visit = (nodes: readonly FileTreeNode[]): string[] =>
+      nodes.flatMap(node => (node.isFile ? [node.path] : this.expanded.has(node.path) ? visit(node.children) : []));
+    return visit(this.tree);
+  }
+
   toggle(dirPath: string): void {
     const next = new Set(this.expanded);
     if (!next.delete(dirPath)) next.add(dirPath);

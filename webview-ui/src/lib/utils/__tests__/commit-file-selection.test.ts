@@ -14,7 +14,7 @@ beforeEach(() => {
   open.mockClear();
   inEditor = false;
   multiple = true;
-  selection = new CommitFileSelection({ multiple: () => multiple, opensInEditor: () => inEditor, open });
+  selection = new CommitFileSelection({ multiple: () => multiple, order: () => ['a', 'b', 'c', 'd', 'e'], opensInEditor: () => inEditor, open });
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -48,6 +48,21 @@ describe('CommitFileSelection', () => {
     expect(state()).toEqual(['b', ['a', 'b']]);
     multiple = false;
     click('c', { metaKey: true });
+    expect(state()).toEqual(['c', ['c']]);
+  });
+
+  it('picks the files between two with Shift, from the last one clicked without it', () => {
+    click('b');
+    click('d', { shiftKey: true });
+    expect(state()).toEqual(['d', ['b', 'c', 'd']]);
+    click('a', { shiftKey: true });
+    expect(state()).toEqual(['a', ['a', 'b']]);
+    click('d', { ctrlKey: true });
+    click('e', { shiftKey: true, ctrlKey: true });
+    expect(state()).toEqual(['e', ['a', 'b', 'd', 'e']]);
+    // Nothing to start from.
+    selection.select(null);
+    click('c', { shiftKey: true });
     expect(state()).toEqual(['c', ['c']]);
   });
 
