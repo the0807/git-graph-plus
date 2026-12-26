@@ -391,23 +391,6 @@ export class GitLog {
     return parseLog(raw, remoteNames);
   }
 
-  /** The commits with these hashes, in the same order, and which of them the
-   *  checked-out branch has. */
-  async listCommits(hashes: string[]): Promise<{ commits: Commit[]; onHead: string[] }> {
-    if (hashes.length === 0) return { commits: [], onHead: [] };
-    for (const hash of hashes) this.git.assertSafeRef(hash, 'log');
-    const stdin = hashes.join('\n') + '\n';
-    const [raw, notOnHead, remoteNames] = await Promise.all([
-      this.git.exec(['log', '--no-walk=unsorted', `--format=${BASE_LOG_FORMAT}`, '--decorate=full', '--stdin'], { stdin }),
-      // Everything the commits have that HEAD doesn't, so only where they
-      // parted from it is walked, not the whole history.
-      this.git.exec(['rev-list', '--ignore-missing', '--stdin'], { stdin: `^HEAD\n${stdin}` }),
-      this.git.getRemoteNames(),
-    ]);
-    const missing = new Set(notOnHead.split('\n'));
-    return { commits: parseLog(raw, remoteNames), onHead: hashes.filter(hash => !missing.has(hash)) };
-  }
-
   async searchByHash(hash: string): Promise<Commit | null> {
     try {
       this.git.assertSafeRef(hash, 'log');

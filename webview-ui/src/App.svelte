@@ -10,7 +10,8 @@
   import DetailsResizeHandle from './components/layout/DetailsResizeHandle.svelte';
   import ErrorBar from './components/layout/ErrorBar.svelte';
   import PausedBanner from './components/layout/PausedBanner.svelte';
-  import SliceBanner from './components/layout/SliceBanner.svelte';
+  import FileHistoryBanner from './components/layout/FileHistoryBanner.svelte';
+  import GraphBanner from './components/layout/GraphBanner.svelte';
   import Toolbar from './components/layout/Toolbar.svelte';
   import ModalHost from './components/modals/ModalHost.svelte';
   import PipelinesView from './components/pipelines/PipelinesView.svelte';
@@ -21,10 +22,13 @@
   import { dateFormatStore } from './lib/stores/date-format.svelte';
   import { flowStore } from './lib/stores/flow.svelte';
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
+  import { t } from './lib/i18n/index.svelte';
+  import { fileHistoryStore } from './lib/stores/file-history.svelte';
   import { uiStore } from './lib/stores/ui.svelte';
   import { AppMessages } from './lib/utils/app-messages.svelte';
   import { GraphFilters } from './lib/utils/graph-filters.svelte';
   import { scheduleHighlighterWarmup } from './lib/utils/highlighter';
+  import { shortHash } from './lib/utils/hash-abbrev.svelte';
   import { onHostMessage } from './lib/utils/host-request';
   import { OperationStatus } from './lib/utils/operation-status.svelte';
   import { getVsCodeApi } from './lib/vscode-api';
@@ -119,11 +123,6 @@
     filters.reload();
   }
 
-  function showInFullGraph(hash: string) {
-    messages.revealWhenLoaded(hash);
-    leaveSlice();
-  }
-
   // Search-bar toggle (#95): the extension re-renders the loaded log, no git call.
   function toggleSimplifyGraph() {
     vscode.postMessage({ type: 'setSimplifyGraph', payload: { enabled: !commitStore.simplifyGraph } });
@@ -162,7 +161,10 @@
   <div class="content-area">
     {#if uiStore.viewMode === 'graph'}
       {#if uiStore.slice}
-        <SliceBanner slice={uiStore.slice} count={commitStore.commits.length} onClear={leaveSlice} />
+        <GraphBanner icon="pin" text={t('graph.pinnedBanner', { hash: shortHash(uiStore.slice.hash) })} onClear={leaveSlice} />
+      {/if}
+      {#if fileHistoryStore.path !== null}
+        <FileHistoryBanner />
       {/if}
       {#if !messages.bisect}
         <SearchBar
@@ -192,7 +194,7 @@
       {/if}
       {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
         <div class="graph-area">
-          <CommitGraph {searchMatchedHashes} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={messages.bisect !== null} bisectCulpritHash={messages.bisect?.phase === 'found' ? messages.bisect.culprit : null} remoteFilter={filters.remotes} onLoadMore={filters.request} onShowInFullGraph={showInFullGraph} />
+          <CommitGraph searchMatchedHashes={searchMatchedHashes ?? fileHistoryStore.matched} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={messages.bisect !== null} bisectCulpritHash={messages.bisect?.phase === 'found' ? messages.bisect.culprit : null} remoteFilter={filters.remotes} onLoadMore={filters.request} />
         </div>
       {/if}
       {#if detailPanelOpen}

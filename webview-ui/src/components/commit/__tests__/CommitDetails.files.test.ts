@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DEFAULT_UI_PREFS } from '../../../../../src/utils/ui-prefs';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
+import { fileHistoryStore } from '../../../lib/stores/file-history.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
@@ -231,7 +232,7 @@ describe('CommitDetails — Esc-driven file deselection', () => {
 
 describe('CommitDetails - a file\'s history in the graph', () => {
   it('shows what each commit did to the file, under its name there, and leaves the arrow keys to the commits', async () => {
-    uiStore.slice = { kind: 'file', path: 'new.ts', truncated: false, paths: { h1: 'new.ts', h2: 'old.ts' }, onHead: [] };
+    fileHistoryStore.commits = { requestId: '', hashes: ['h1', 'h2'], truncated: false, paths: { h1: 'new.ts', h2: 'old.ts' } };
     const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     const selected = () => container.querySelector('.file-item.selected')?.getAttribute('data-file-key');
     deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }, { path: 'new.ts', status: 'M' }]);

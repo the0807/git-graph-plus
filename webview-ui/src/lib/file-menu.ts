@@ -3,7 +3,7 @@ import type { Commit, ExternalDiffTarget } from './types';
 import { extensionOf } from '../../../src/git/image-types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
-import { showFileHistory } from './show-in-graph';
+import { fileHistoryStore } from './stores/file-history.svelte';
 import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
@@ -16,6 +16,14 @@ function pathMenuItems(path: string): MenuAction[] {
     { label: t('file.copyPath'), action: () => vscode.postMessage({ type: 'copyFilePath', payload: { file: path } }) },
     { label: t('file.copyRelativePath'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: path } }) },
   ];
+}
+
+/** Mark the commits that changed a file. `from`: a commit that has it. */
+function showFileHistory(path: string, from?: string): void {
+  // They are in the graph, which a full screen details panel covers.
+  uiStore.commitDetailFullscreen = false;
+  uiStore.fullscreenForDiff = false;
+  fileHistoryStore.open(path, from);
 }
 
 /** What a changed file's menu needs from the details panel around it. */

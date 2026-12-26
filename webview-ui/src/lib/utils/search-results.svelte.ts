@@ -20,7 +20,7 @@ const historyKey = (list: readonly Commit[], length = list.length) => {
 
 /** The graph search: its text, the commits found and the current one. The
  *  loaded commits are searched at once; what the host finds in the rest of the
- *  history, and by the paths of changed files, joins them. */
+ *  history joins them. */
 export class SearchResults {
   query = $state('');
   matchedHashes = $state<string[]>([]);

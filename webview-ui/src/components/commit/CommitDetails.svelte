@@ -5,6 +5,7 @@
   import { buildCommitFileMenu, buildCommitFolderMenu } from '../../lib/file-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
+  import { fileHistoryStore } from '../../lib/stores/file-history.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit, CommitDetailsTab } from '../../lib/types';
   import { CommitChanges } from '../../lib/utils/commit-changes.svelte';
@@ -126,8 +127,8 @@
     untrack(() => { if (selection.current === null) showDiffOf(changes.files[0].path); });
   });
 
-  /** The file whose history the graph lists, as the commit shown calls it. */
-  const historyFile = $derived(uiStore.fileHistory?.paths[changes.hash] ?? null);
+  /** The file whose history the graph marks, as the commit shown calls it. */
+  const historyFile = $derived(fileHistoryStore.commits?.paths[changes.hash] ?? null);
 
   // Stepping through a file's history shows what each commit did to it.
   $effect(() => {
@@ -169,7 +170,7 @@
 
   // Mirror the local file selection into the store so the global Esc handler can
   // tell whether a file is selected. Cleared on unmount so a closed panel never
-  // leaves the flag stuck on. The file whose history is listed counts as none:
+  // leaves the flag stuck on. The file whose history is shown counts as none:
   // the arrow keys are to step through the commits, not through this one's files.
   $effect(() => {
     uiStore.commitFileSelected = selection.current !== null && selection.current !== historyFile;

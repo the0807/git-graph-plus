@@ -1,16 +1,9 @@
 import type { GitHost } from './git-host';
 import { LISTING_LIMIT } from './history-search';
 import { literalPaths } from './pathspec';
+import type { FileCommits } from './types';
 
 type FileHistoryHost = Pick<GitHost, 'exec' | 'assertSafeRef' | 'assertSafePath'>;
-
-/** The commits that changed a file, newest first. */
-export interface FileCommits {
-  hashes: string[];
-  /** The file's path in each commit: a rename changes it. */
-  paths: Record<string, string>;
-  truncated: boolean;
-}
 
 // Tells a commit's hash from a path, which could be 40 hex digits too.
 const COMMIT_MARK = '\x01';

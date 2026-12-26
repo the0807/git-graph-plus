@@ -1,4 +1,3 @@
-import { buildFullGraph } from '../../git/git-graph-builder';
 import { logWarning } from '../../utils/log';
 import type { MessageHandlers } from './context';
 
@@ -10,27 +9,18 @@ export const historyHandlers = {
     // search box says when it failed, instead of an error bar at every pause.
     const matches = await ctx.gitService.searchHistory(query).catch((err: unknown) => {
       logWarning('searching the history failed', err);
-      return { hashes: [], truncated: false, pathsSkipped: false, failed: true };
+      return { hashes: [], truncated: false, failed: true };
     });
     ctx.post({ type: 'historyMatches', payload: { requestId, ...matches } });
   },
 
   getFileHistory: async (ctx, message) => {
-    const { path, from } = message.payload;
-    // Shares the log sequence guard, ticketed before the first read: a getLog
-    // or a refresh that arrives meanwhile supersedes the list.
-    const seq = ctx.sequences.log.issue();
-    const { hashes, truncated, paths: names } = await ctx.gitService.fileHistory(path, from);
-    if (!ctx.sequences.log.isCurrent(seq)) return;
-    const { commits, onHead } = await ctx.gitService.listCommits(hashes);
-    if (!ctx.sequences.log.isCurrent(seq)) return;
-    // Without the commits between them the lines would lead nowhere: each row
-    // is drawn on its own, while the commits keep their real parents.
-    const { paths, links, dots, commitLeftMargin } = buildFullGraph(commits.map(c => ({ ...c, parents: [] })), ctx.makeBranchColorResolver());
-    ctx.post({
-      type: 'logData',
-      // Without a limit: the webview keeps the normal graph's, to reload with.
-      payload: { commits, hasMore: false, paths, links, dots, commitLeftMargin, slice: { kind: 'file', path, truncated, paths: names, onHead } },
-    });
+    const { requestId, path, from } = message.payload;
+    try {
+      ctx.post({ type: 'fileHistoryData', payload: { requestId, ...await ctx.gitService.fileHistory(path, from) } });
+    } catch (err) {
+      ctx.post({ type: 'fileHistoryData', payload: { requestId, hashes: [], paths: {}, truncated: false, failed: true } });
+      throw err;
+    }
   },
 } satisfies MessageHandlers;

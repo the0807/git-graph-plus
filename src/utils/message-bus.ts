@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, HistoryMatches, BranchCleanup, CleanupBranch, UndoPlan } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, UndoPlan } from '../git/types';
 import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -147,8 +147,8 @@ export type WebviewMessage =
   | { type: 'revealCommitInGraph'; payload: { hash: string; scrollOnly?: boolean } }
   /** Search all history, not just the loaded commits. */
   | { type: 'searchHistory'; payload: { requestId: string; query: string } }
-  /** The commits that changed a file, `from` a commit that has it; answered with a `logData` slice. */
-  | { type: 'getFileHistory'; payload: { path: string; from?: string } }
+  /** The commits that changed a file, `from` a commit that has it. */
+  | { type: 'getFileHistory'; payload: { requestId: string; path: string; from?: string } }
   | { type: 'bisectStart'; payload: { bad?: string; good?: string } }
   | { type: 'bisectGood'; payload: { ref?: string } }
   | { type: 'bisectBad'; payload: { ref?: string } }
@@ -236,6 +236,7 @@ export type ExtensionMessage =
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
   | { type: 'reflogData'; payload: { requestId: string; entries: ReflogEntry[]; hasMore: boolean; failed?: boolean } }
   | { type: 'historyMatches'; payload: HistoryMatches & { requestId: string; failed?: boolean } }
+  | { type: 'fileHistoryData'; payload: FileCommits & { requestId: string; failed?: boolean } }
   | { type: 'repoChanged'; payload: { what: RepoChangeNotice } }
   | { type: 'error'; payload: { message: string; /** The request that failed. */ source?: WebviewMessage['type'] } }
   | { type: 'notGitRepo' }

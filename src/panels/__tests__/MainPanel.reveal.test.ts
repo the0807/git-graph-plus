@@ -27,7 +27,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     await dispatch({ type: 'revealCommitInGraph', payload: { hash: STASH } });
 
     expect(H.git.logPinnedCommit).toHaveBeenCalledWith(BASE, expect.any(Number), expect.any(Object));
-    expect(postedOfType('logData').at(-1)!.payload!.slice).toEqual({ kind: 'commit', hash: STASH });
+    expect(postedOfType('logData').at(-1)!.payload!.slice).toEqual({ hash: STASH });
   });
 
   it('loads the graph down to a commit it lists, and keeps that window', async () => {
@@ -60,7 +60,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     // The pinned view replaces the graph: no regular log fetch.
     expect(H.git.log).not.toHaveBeenCalled();
     const data = postedOfType('logData').at(-1)!;
-    expect(data.payload!.slice).toEqual({ kind: 'commit', hash: 'fullhash1' });
+    expect(data.payload!.slice).toEqual({ hash: 'fullhash1' });
     expect((data.payload!.commits as Array<{ hash: string }>).map(c => c.hash))
       .toEqual(['fullhash1', 'parent111']);
     expect(data.payload!.hasMore).toBe(false);
@@ -78,7 +78,7 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
       expect.objectContaining({ sortOrder: expect.any(String) }),
     );
     const data = postedOfType('logData').at(-1)!;
-    expect(data.payload!.slice).toEqual({ kind: 'commit', hash: 'abcdef1234567890abcdef1234567890abcdef12' });
+    expect(data.payload!.slice).toEqual({ hash: 'abcdef1234567890abcdef1234567890abcdef12' });
   });
 
   it('posts an error instead of logData when the hash is unknown', async () => {

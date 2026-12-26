@@ -144,8 +144,8 @@ describe('SearchBar — reloaded commits', () => {
 
 describe('SearchBar - the rest of the history', () => {
   const asked = () => globalThis.__postedMessages.map(m => m.data as { type: string; payload: { query: string } }).filter(m => m.type === 'searchHistory').map(m => m.payload.query);
-  const answer = async (hashes: string[], more: { truncated?: boolean; pathsSkipped?: boolean; failed?: boolean } = {}) => {
-    replyToLatest('searchHistory', 'historyMatches', { hashes, truncated: false, pathsSkipped: false, ...more });
+  const answer = async (hashes: string[], more: { truncated?: boolean; failed?: boolean } = {}) => {
+    replyToLatest('searchHistory', 'historyMatches', { hashes, truncated: false, ...more });
     await vi.advanceTimersByTimeAsync(0);
     flushSync();
   };
@@ -166,13 +166,13 @@ describe('SearchBar - the rest of the history', () => {
     await vi.advanceTimersByTimeAsync(350);
     expect(asked()).toEqual(['fix']);
     expect(container.querySelector('.history-spinner')).not.toBeNull();
-    // h1 changed a file with that name; old is outside the loaded commits.
-    await answer(['old', 'h2', 'h1'], { truncated: true, pathsSkipped: true });
+    // The host knows h1's body; old is outside the loaded commits.
+    await answer(['old', 'h2', 'h1'], { truncated: true });
     expect([...(onResults.mock.calls.at(-1)![0] as Set<string>)]).toEqual(['h1', 'h2', 'old']);
     expect(count(container)).toBe('2/3+');
     expect(onNavigate.mock.calls).toEqual([['h2']]);
     expect(container.querySelector('.history-spinner')).toBeNull();
-    expect(container.querySelector('.history-warning')!.getAttribute('aria-label')).toContain('File paths');
+    expect(container.querySelector('.history-warning')).toBeNull();
   });
 
   it('says there are no results only once all history is searched', async () => {
@@ -625,7 +625,7 @@ describe('SearchBar — simplify graph toggle (#95)', () => {
 describe('SearchBar — simplify toggle in a pinned view (#95)', () => {
   it('is disabled while a Show in Graph slice is pinned', async () => {
     const { uiStore } = await import('../../../lib/stores/ui.svelte');
-    uiStore.slice = { kind: 'commit', hash: 'abc' };
+    uiStore.slice = { hash: 'abc' };
     try {
       const onToggleSimplifyGraph = vi.fn();
       const btn = render(SearchBar, { ...baseProps, onToggleSimplifyGraph }).container

@@ -27,23 +27,11 @@ export function showInGraph(hash: string, scrollOnly?: boolean): void {
   }
 }
 
-/** The host sent a part of the history to show in place of the loaded window. */
+/** The host sent the history of a commit in place of the loaded window. */
 export function showSlice(slice: GraphSlice): void {
   uiStore.slice = slice;
-  // The commit asked for, or a file's latest change with its diff.
-  const hash = slice.kind === 'commit' ? slice.hash : commitStore.commits[0]?.hash;
-  if (!hash) return;
   // selectCommit, not selectSingle: a reveal must never toggle the selection
   // off when the commit is already selected.
-  uiStore.selectCommit(hash);
-  uiStore.requestReveal(hash);
-}
-
-/** List the commits that changed a file. `from`: a commit that has it. */
-export function showFileHistory(path: string, from?: string): void {
-  // The list is in the graph, which a full screen details panel covers.
-  uiStore.commitDetailFullscreen = false;
-  uiStore.fullscreenForDiff = false;
-  commitStore.setLoading(true);
-  getVsCodeApi().postMessage({ type: 'getFileHistory', payload: { path, from } });
+  uiStore.selectCommit(slice.hash);
+  uiStore.requestReveal(slice.hash);
 }

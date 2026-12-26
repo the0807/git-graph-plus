@@ -65,6 +65,7 @@ import { flowStore } from '../lib/stores/flow.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { defaultsStore } from '../lib/stores/defaults.svelte';
+import { fileHistoryStore } from '../lib/stores/file-history.svelte';
 import { fileIconStore } from '../lib/stores/fileIcons.svelte';
 import { dateFormatStore } from '../lib/stores/date-format.svelte';
 import { signatureStore } from '../lib/stores/signatures.svelte';
@@ -84,6 +85,7 @@ beforeEach(() => {
   flowStore.reset();
   commitStore.reset();
   modalStore.closeAll();
+  fileHistoryStore.close();
   defaultsStore.set(undefined);
   fileIconStore.set(null, 'dark');
   dateFormatStore.set({ type: 'absolute', format: 'default', pattern: '', locale: '' });

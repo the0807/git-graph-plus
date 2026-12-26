@@ -51,10 +51,10 @@ describe('buildCommitFileMenu', () => {
     uiStore.compareRef2 = 'working';
     click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'File History');
     expect(posted()).toEqual([
-      { type: 'getFileHistory', payload: { path: 'a.ts', from: 'c1' } },
-      { type: 'getFileHistory', payload: { path: 'old.ts', from: undefined } },
-      { type: 'getFileHistory', payload: { path: 'a.ts', from: 'feat' } },
-      { type: 'getFileHistory', payload: { path: 'a.ts', from: 'main' } },
+      { type: 'getFileHistory', payload: { requestId: expect.any(String), path: 'a.ts', from: 'c1' } },
+      { type: 'getFileHistory', payload: { requestId: expect.any(String), path: 'old.ts', from: undefined } },
+      { type: 'getFileHistory', payload: { requestId: expect.any(String), path: 'a.ts', from: 'feat' } },
+      { type: 'getFileHistory', payload: { requestId: expect.any(String), path: 'a.ts', from: 'main' } },
     ]);
     uiStore.reset();
   });

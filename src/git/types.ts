@@ -158,18 +158,19 @@ export interface HistoryMatches {
   hashes: string[];
   /** There are more than were asked for. */
   truncated: boolean;
-  /** Looking through the file paths took too long, so they were left out. */
-  pathsSkipped: boolean;
 }
 
-/** What the graph shows in place of the loaded history. A file's
- *  history lists single commits without the ones between them, so the rows
- *  can't tell which are on the current branch: `onHead` has those that are. */
-export type GraphSlice =
-  /** The history from one commit outside the loaded window ("Show in Graph"). */
-  | { kind: 'commit'; hash: string }
-  /** `paths`: the file's path in each commit, which a rename changes. */
-  | { kind: 'file'; path: string; truncated: boolean; paths: Record<string, string>; onHead: string[] };
+/** The commits that changed a file, newest first. */
+export interface FileCommits {
+  hashes: string[];
+  /** The file's path in each commit: a rename changes it. */
+  paths: Record<string, string>;
+  truncated: boolean;
+}
+
+/** What the graph shows in place of the loaded history: that of one commit
+ *  outside of it ("Show in Graph"). */
+export interface GraphSlice { hash: string }
 
 export interface CommitGraphData {
   commits: Commit[];

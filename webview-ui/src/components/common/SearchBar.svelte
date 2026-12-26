@@ -47,12 +47,8 @@
   }: Props = $props();
 
   const search = new SearchResults({ onResults: (...args) => onResults(...args), onNavigate: hash => onNavigate(hash) });
-  // What the search of all history left out.
-  const incomplete = $derived.by(() => {
-    const { answer } = search.history;
-    if (answer?.failed) return t('search.historyFailed');
-    return answer?.pathsSkipped ? t('search.pathsSkipped') : null;
-  });
+  // The rest of the history couldn't be searched.
+  const incomplete = $derived(search.history.answer?.failed ? t('search.historyFailed') : null);
   let inputEl: HTMLInputElement | undefined = $state();
   let filterOpen = $state(false);
   let branchFilterOpen = $state(false);

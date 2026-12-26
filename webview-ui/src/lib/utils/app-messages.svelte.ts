@@ -7,22 +7,19 @@ import { showInGraph, showSlice } from '../show-in-graph';
 import { applyStoreMessage } from '../store-messages';
 import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
+import { fileHistoryStore } from '../stores/file-history.svelte';
 import { modalStore } from '../stores/modals.svelte';
 import { signatureStore } from '../stores/signatures.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { BisectState } from '../types';
-import { getVsCodeApi, type ExtensionMessage, type WebviewMessage } from '../vscode-api';
+import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
 import type { GraphFilters } from './graph-filters.svelte';
 import type { OperationStatus } from './operation-status.svelte';
-
-/** What fills the graph, so a failure of it ends the graph's loading. */
-const LOG_READS: ReadonlySet<WebviewMessage['type']> = new Set<WebviewMessage['type']>(['getLog', 'getFileHistory']);
 
 /** Applies the host's messages to the app: the stores take theirs first. */
 export class AppMessages {
   bisect = $state.raw<BisectState | null>(null);
-  // A reveal that waits for the normal graph: a sidebar stash click before the
-  // first load, or "Show in Graph" in a file's history. Replayed once it is there.
+  // A sidebar stash click before the first load, replayed once the graph is there.
   private pendingReveal: string | null = null;
 
   constructor(
@@ -30,11 +27,6 @@ export class AppMessages {
     private readonly operation: OperationStatus,
     private readonly jumpToHead: () => void,
   ) {}
-
-  /** Show `hash` in the graph that is being loaded. */
-  revealWhenLoaded(hash: string): void {
-    this.pendingReveal = hash;
-  }
 
   private settleReveal(): void {
     const hash = this.pendingReveal;
@@ -71,6 +63,7 @@ export class AppMessages {
           uiStore.slice = null;
           if (msg.payload.revealHead) revealHeadAfterOperation(selectionDropped, this.jumpToHead);
           this.settleReveal();
+          fileHistoryStore.refresh();
         }
         break;
       case 'repoList':
@@ -83,6 +76,7 @@ export class AppMessages {
           this.operation.clear();
           // So does an open modal: confirming it would act on the new repo.
           modalStore.closeAll();
+          fileHistoryStore.close();
         }
         uiStore.repos = msg.payload.repos;
         uiStore.activeRepo = msg.payload.active;
@@ -103,7 +97,7 @@ export class AppMessages {
         uiStore.setError(msg.payload.message);
         // Only a failed log read ends the graph's loading (or Load more's);
         // a fetch or stats failure meanwhile leaves it running.
-        if (msg.payload.source && LOG_READS.has(msg.payload.source)) {
+        if (msg.payload.source === 'getLog') {
           commitStore.setLoading(false);
           commitStore.setLoadingMore(false);
         }

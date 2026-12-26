@@ -1,6 +1,6 @@
 import { requestFromHost, type HostRequest, type ResponsePayload } from './host-request';
 
-// It can go through every commit's files; the host gives those up earlier.
+// It goes through every commit of the history.
 const TIMEOUT_MS = 90_000;
 /** Longer than the wait before the loaded commits are searched: this one runs git. */
 const DELAY_MS = 350;
@@ -69,7 +69,7 @@ export class HistoryMatches {
       this.answer = answer;
       this.onAnswer();
     };
-    request.promise.then(done, () => done({ hashes: [], truncated: false, pathsSkipped: false, failed: true }));
+    request.promise.then(done, () => done({ hashes: [], truncated: false, failed: true }));
   }
 
   clear(): void {

@@ -144,7 +144,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
 
   it('hides the fold menu items while a Show in Graph slice is pinned', async () => {
     setupMerge('expanded');
-    uiStore.slice = { kind: 'commit', hash: M };
+    uiStore.slice = { hash: M };
     const { container } = renderCommitGraph();
     await tick();
     await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[0], { clientX: 10, clientY: 10 });

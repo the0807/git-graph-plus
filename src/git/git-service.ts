@@ -329,7 +329,6 @@ export class GitService {
   commitRange(...args: Parameters<GitLog['commitRange']>): ReturnType<GitLog['commitRange']> { return this.history.commitRange(...args); }
   getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
   searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }
-  listCommits(...args: Parameters<GitLog['listCommits']>): ReturnType<GitLog['listCommits']> { return this.history.listCommits(...args); }
   /** Search the whole history (see HistorySearch). */
   searchHistory(...args: Parameters<HistorySearch['search']>): ReturnType<HistorySearch['search']> { return this.historySearch.search(...args); }
   /** The commits that changed a file (see FileHistory). */
