@@ -486,7 +486,6 @@ export const ko: Record<I18nKey, string> = {
   'cleanUp.nonePicked': '선택한 브랜치 없음',
   'undo.title': '마지막 작업 되돌리기',
   'undo.undoBtn': '되돌리기',
-  'undo.scope': 'Push, stash, 변경 사항 버리기, 브랜치나 태그 삭제는 여기서 되돌릴 수 없습니다.',
   'undo.lastAction': '마지막 작업',
   'undo.unavailable': '마지막 작업을 읽지 못했습니다.',
   'undo.empty': '되돌릴 작업이 없습니다.',

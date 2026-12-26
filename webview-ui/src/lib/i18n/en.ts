@@ -484,7 +484,6 @@ export const en = {
   'cleanUp.nonePicked': 'No branches selected',
   'undo.title': 'Undo Last Action',
   'undo.undoBtn': 'Undo',
-  'undo.scope': 'A push, a stash, a discarded change or a deleted branch or tag can\'t be undone here.',
   'undo.lastAction': 'Last action',
   'undo.unavailable': "Couldn't read the last action.",
   'undo.empty': 'There is nothing to undo.',

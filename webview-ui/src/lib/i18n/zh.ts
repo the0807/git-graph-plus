@@ -486,7 +486,6 @@ export const zh: Record<I18nKey, string> = {
   'cleanUp.nonePicked': '未选择分支',
   'undo.title': '撤销上一个操作',
   'undo.undoBtn': '撤销',
-  'undo.scope': 'push、stash、放弃的更改以及已删除的分支或标签无法在此撤销。',
   'undo.lastAction': '上一个操作',
   'undo.unavailable': '无法读取上一个操作。',
   'undo.empty': '没有可撤销的操作。',

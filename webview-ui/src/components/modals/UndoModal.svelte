@@ -49,12 +49,8 @@
     {:else}
       <p class="modal-desc">{plan.reason === 'busy' ? t('undo.busy') : t('undo.empty')}</p>
     {/if}
-    {#if plan.reason !== 'busy'}
-      <p class="modal-desc">{t('undo.scope')}</p>
-    {/if}
   {:else}
     <p class="modal-desc">{plan.kind === 'checkout' ? t('undo.effectCheckout') : effect(plan)}</p>
-    <p class="modal-desc">{t('undo.scope')}</p>
     <div class="modal-field-label">{t('undo.lastAction')}</div>
     <p class="undo-message">{plan.message}</p>
     <div class="modal-context-card">
