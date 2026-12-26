@@ -79,6 +79,8 @@
   });
 
   let isSearchActive = $derived(searchMatchedHashes !== null);
+  // Another filter's log is on its way: the graph stays, dimmed, until then.
+  const reloading = $derived(commitStore.loading && commitStore.commits.length > 0);
 
   let displayCommits = $derived(commitStore.commits);
   let displayDots = $derived(commitStore.dots);
@@ -330,9 +332,12 @@
 
 <svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px;">
+<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
-  {#if commitStore.loading && !isSearchActive}
+  {#if reloading}
+    <div class="reload-spinner"><span class="spinner" role="status" aria-label={t('common.loadingCommits')}></span></div>
+  {/if}
+  {#if commitStore.loading && !isSearchActive && !reloading}
     <div class="empty-state"><span class="spinner"></span> {t('common.loadingCommits')}</div>
   {:else if commitStore.notGitRepo}
     <div class="empty-state">{t('graph.notGitRepo')}</div>
@@ -440,6 +445,32 @@
     position: relative;
     /* keepPlace does this, for rows the browser can't match up. */
     overflow-anchor: none;
+  }
+
+  /* A quick reload is over before either shows, so nothing flickers. */
+  .scroll-content {
+    transition: opacity 0.15s;
+  }
+
+  .reloading .scroll-content {
+    opacity: 0.45;
+    transition-delay: 0.15s;
+  }
+
+  /* Takes no room, and stays in the middle of the view while it scrolls. */
+  .reload-spinner {
+    position: sticky;
+    top: 50%;
+    left: 0;
+    height: 0;
+    z-index: 11;
+    text-align: center;
+    pointer-events: none;
+    animation: reload-spinner-in 0.15s 0.4s both;
+  }
+
+  @keyframes reload-spinner-in {
+    from { opacity: 0; }
   }
 
   /* ---- Header ---- */

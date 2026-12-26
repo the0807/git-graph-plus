@@ -190,6 +190,22 @@ describe('CommitGraph while its rows change', () => {
     expect(graph.scrollTop).toBe(to);
   });
 
+  it('stays, dimmed, while another filter loads, and says so on the first load', async () => {
+    commitStore.setLoading(true);
+    const { container } = renderCommitGraph();
+    await tick();
+    expect(container.querySelector('.empty-state .spinner')).not.toBeNull();
+    commitStore.setData(rows(...old));
+    await tick();
+    commitStore.setLoading(true);
+    await tick();
+    expect(container.querySelector('.empty-state')).toBeNull();
+    expect(container.querySelector('.commit-graph.reloading .commit-row')).not.toBeNull();
+    commitStore.setData(rows(...old.slice(5)));
+    await tick();
+    expect(container.querySelector('.reloading')).toBeNull();
+  });
+
   it('catches up when commits came in while it was behind another editor tab', async () => {
     const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     commitStore.setData(rows(...old));

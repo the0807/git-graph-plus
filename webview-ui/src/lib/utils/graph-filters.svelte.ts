@@ -20,10 +20,10 @@ export class GraphFilters {
   };
 
   /** Reload the graph under the current filters, keeping the loaded window size.
-   *  `keepGraph` leaves the current one up meanwhile: the spinner in its place
-   *  would lose the scroll position. */
-  reload(keepGraph = false): void {
-    if (!keepGraph || commitStore.commits.length === 0) commitStore.setLoading(true);
+   *  `sameView` is for a refresh: the graph is not dimmed meanwhile, as what it
+   *  shows still holds. */
+  reload(sameView = false): void {
+    if (!sameView || commitStore.commits.length === 0) commitStore.setLoading(true);
     this.request(commitStore.currentLimit || undefined);
   }
 
