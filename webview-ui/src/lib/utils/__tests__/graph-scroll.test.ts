@@ -16,7 +16,9 @@ function resize(target: HTMLDivElement, sizes: Record<string, number>): HTMLDivE
   for (const [name, value] of Object.entries(sizes)) Object.defineProperty(target, name, { configurable: true, value });
   return target;
 }
-const runFrames = () => { for (const run of frames.splice(0)) run(0); };
+const runFrames = (now = 0) => { for (const run of frames.splice(0)) run(now); };
+/** Let a jump glide to its end. */
+const finishGlide = () => { runFrames(0); runFrames(1000); };
 
 beforeEach(() => {
   frames = [];
@@ -49,11 +51,46 @@ describe('GraphScroll', () => {
 
   it('centers a row below the header, and says when there is no layout to scroll', () => {
     expect(scroll.center('50')).toBe(true);
+    finishGlide();
     expect(el.scrollTop).toBe(50 * ROW_HEIGHT + ROW_HEIGHT / 2 - 150);
     scroll.scrollIntoView('gone', 'center');
     expect(el.scrollTop).toBe(50 * ROW_HEIGHT + ROW_HEIGHT / 2 - 150);
     resize(el, { clientHeight: 0 });
     expect(scroll.center('10')).toBe(false);
+  });
+
+  it('goes straight to near a far row and glides the rest, from the side it came from', () => {
+    const target = (row: number) => row * ROW_HEIGHT + ROW_HEIGHT / 2 - 150;
+    scroll.center('90');
+    expect(el.scrollTop).toBe(target(90) - 480);
+    runFrames(0);
+    runFrames(100);
+    expect(el.scrollTop).toBeGreaterThan(target(90) - 480);
+    expect(el.scrollTop).toBeLessThan(target(90));
+    runFrames(500);
+    expect([el.scrollTop, frames.length]).toEqual([target(90), 0]);
+    scroll.center('20');
+    expect(el.scrollTop).toBe(target(20) + 480);
+    finishGlide();
+    // A row closer than that is glided to from where the graph is.
+    scroll.center('26');
+    expect(el.scrollTop).toBe(target(20));
+  });
+
+  it('leaves the graph where the user scrolls it during a glide', () => {
+    scroll.center('90');
+    runFrames(0);
+    el.scrollTop = 600;
+    runFrames(100);
+    expect([el.scrollTop, frames.length]).toEqual([600, 0]);
+  });
+
+  it('ends a glide for the next jump or arrow key', () => {
+    scroll.center('90');
+    scroll.scrollIntoView('10', 'edge');
+    const at = el.scrollTop;
+    finishGlide();
+    expect(el.scrollTop).toBe(at);
   });
 
   it('brings the selected row back when the graph gets shorter over it, and only then', () => {

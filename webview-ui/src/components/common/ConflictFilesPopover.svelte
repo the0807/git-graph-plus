@@ -109,7 +109,7 @@
 {#if open && files.length > 0}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="conflict-files-popover"
+    class="conflict-files-popover motion-popup"
     bind:this={popoverEl}
     style="left: {posX}px; top: {posY}px;"
     onmouseenter={clearCloseTimer}

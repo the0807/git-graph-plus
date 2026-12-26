@@ -41,7 +41,7 @@
 <div class="{kind}-wrapper" onkeydown={handleKeydown} use:dismissOutside={dropdown.open ? dropdown.close : null}>
   {@render trigger()}
   {#if dropdown.open}
-    <div class="flow-dropdown" class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
+    <div class="flow-dropdown motion-popup" class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
       {@render children()}
     </div>
   {/if}

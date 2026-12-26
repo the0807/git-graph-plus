@@ -66,7 +66,7 @@
 </script>
 
 <div
-  class="context-menu"
+  class="context-menu motion-popup"
   class:compact
   bind:this={menuEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
@@ -99,7 +99,7 @@
           <i class="codicon codicon-chevron-right submenu-arrow"></i>
         </button>
         {#if nav.activeSubmenu === idx}
-          <div class="submenu" class:on-left={nav.submenuOnLeft} style="top: calc(-5px + {nav.submenuOffsetY}px);" role="menu" tabindex="-1">
+          <div class="submenu motion-popup {nav.submenuOnLeft ? 'on-left motion-to-left' : 'motion-to-right'}" style="top: calc(-5px + {nav.submenuOffsetY}px);" role="menu" tabindex="-1">
             {#each item.children as child}
               {#if child.separator}
                 <div class="separator" role="separator"></div>

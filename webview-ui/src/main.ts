@@ -4,6 +4,7 @@ import './styles/modal.css';
 import App from './App.svelte';
 import './styles/global.css';
 import './styles/shared.css';
+import './styles/motion.css';
 import { initLocaleFromDocument } from './lib/i18n/index.svelte';
 
 initLocaleFromDocument();

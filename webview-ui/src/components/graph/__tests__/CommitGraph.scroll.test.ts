@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
+import { rowFlashStore } from '../../../lib/stores/row-effects.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import type { CommitGraphData } from '../../../lib/types';
 import { renderCommitGraph, makeCommit, makeGraphData } from './CommitGraph.helpers';
@@ -139,6 +140,27 @@ describe('CommitGraph revealRequest', () => {
 
     expect(graph.scrollTop).toBeGreaterThan(0);
     expect(container.querySelector('.search-current')).toBeNull();
+    // Selected by whoever reveals it, so it needs no flash.
+    expect(rowFlashStore.hashes.size).toBe(0);
+  });
+
+  it('flashes HEAD when jumped to, but not a search result, which has its own mark', async () => {
+    const head = makeCommit('h1', 'head', ['h2']);
+    head.refs = [{ type: 'head', name: 'main' }];
+    commitStore.setData(makeGraphData([head, makeCommit('h2', 'parent')]));
+    const { container, rerender } = renderCommitGraph();
+    await rerender({ searchMatchedHashes: new Set(['h2']), searchNavigateHash: 'h2' });
+    await tick();
+    expect(container.querySelector('.search-current')).not.toBeNull();
+    expect(container.querySelector('.row-flash')).toBeNull();
+    // Found beyond the loaded commits, it is revealed.
+    Object.defineProperty(container.querySelector('.commit-graph')!, 'clientHeight', { configurable: true, get: () => 400 });
+    await rerender({ revealRequest: { hash: 'h2', nonce: 1 } });
+    await tick();
+    expect(container.querySelector('.row-flash')).toBeNull();
+    await rerender({ headJumpNonce: 1 });
+    await tick();
+    expect(container.querySelector('.commit-row.row-flash')?.getAttribute('data-hash')).toBe('h1');
   });
 
   function setHeight(el: HTMLElement, h: number) {
@@ -177,7 +199,7 @@ describe('CommitGraph revealRequest', () => {
     setHeight(graph, 400);
     window.dispatchEvent(new Event('resize'));
     await tick();
-    expect(graph.scrollTop).toBe(50 * 30 - 400 / 2 + 30 / 2);
+    await vi.waitFor(() => expect(graph.scrollTop).toBe(50 * 30 - 400 / 2 + 30 / 2));
   });
 
   it('scrolls to a row hidden under the bottom edge by the sticky column header', async () => {
@@ -195,7 +217,7 @@ describe('CommitGraph revealRequest', () => {
     // 33px header leaves only 267 for rows, so it is out of sight.
     await rerender({ revealRequest: { hash: 'h9', nonce: 1 } });
     await tick();
-    expect(graph.scrollTop).toBe(9 * 30 - (300 - 33) / 2 + 30 / 2);
+    await vi.waitFor(() => expect(graph.scrollTop).toBe(9 * 30 - (300 - 33) / 2 + 30 / 2));
   });
 
   it('scrolls up the selected row the details panel would cover, and only that', async () => {
@@ -243,6 +265,6 @@ describe('CommitGraph revealRequest', () => {
     setHeight(graph, 300);
     await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
     await tick();
-    expect(graph.scrollTop).toBe(50 * 30 - 300 / 2 + 30 / 2);
+    await vi.waitFor(() => expect(graph.scrollTop).toBe(50 * 30 - 300 / 2 + 30 / 2));
   });
 });

@@ -12,7 +12,7 @@
   );
 </script>
 
-<div class="bottom-panel">
+<div class="bottom-panel motion-panel">
   {#if uiStore.comparing}
     <CommitDetails />
   {:else if commit}

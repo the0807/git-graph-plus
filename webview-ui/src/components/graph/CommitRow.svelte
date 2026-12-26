@@ -109,6 +109,8 @@
 
   /* ---- Commit row ---- */
   .commit-row {
+    /* Holds the tint of .row-flash (motion.css). */
+    position: relative;
     display: flex;
     align-items: center;
     font-size: inherit;

@@ -126,7 +126,7 @@
           <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
             <span class="flow-label">{item.label}</span><i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
           </button>
-          <div class="flow-submenu">
+          <div class="flow-submenu motion-popup motion-to-left">
             <div class="flow-submenu-list">
               {#each menuEntries(item.children) as child (child.label)}
                 <button class="flow-dropdown-item" title={child.label} onclick={() => { dropdown.close(); child.action(); }}>

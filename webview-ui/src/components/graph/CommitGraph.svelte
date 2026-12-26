@@ -14,6 +14,7 @@
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
+  import { rowArrivalStore, rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import { isNearBottom, LOAD_MORE_COUNT } from '../../lib/utils/auto-load';
@@ -257,6 +258,8 @@
     bisectStartBad: bisect.startBad,
     bisectStartGood: bisect.startGood,
     bisectCulpritHash,
+    flashing: rowFlashStore.hashes,
+    arriving: rowArrivalStore.hashes,
   });
 
   function selectCommit(hash: string) {

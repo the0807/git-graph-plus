@@ -195,7 +195,7 @@
     <i class="codicon codicon-chevron-down chevron"></i>
   </button>
   {#if open}
-    <div class="color-select-dropdown" style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
+    <div class="color-select-dropdown motion-popup" style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
       {#if searchable}<BranchMenuSearch bind:value={query} />{/if}
       {#each matches.slice(0, BRANCH_MENU_LIMIT) as opt}
         <button

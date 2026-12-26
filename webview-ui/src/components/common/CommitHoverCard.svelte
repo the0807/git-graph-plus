@@ -56,7 +56,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="commit-hover-card"
+  class="commit-hover-card motion-popup"
   bind:this={cardEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
   onmouseleave={onClose}
@@ -112,7 +112,6 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
     font-size: var(--vscode-font-size, 13px);
     pointer-events: auto;
-    transition: transform 0.1s ease-out, opacity 0.1s ease-out;
   }
 
   :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-hover-card {

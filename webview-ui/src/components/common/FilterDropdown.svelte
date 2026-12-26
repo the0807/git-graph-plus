@@ -40,7 +40,7 @@
   </button>
 
   {#if open}
-    <div class="dropdown" class:tall bind:this={menu} style="right: {-shift}px;">
+    <div class="dropdown motion-popup" class:tall bind:this={menu} style="right: {-shift}px;">
       {@render children()}
     </div>
   {/if}

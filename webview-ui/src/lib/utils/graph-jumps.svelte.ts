@@ -1,4 +1,6 @@
+import { untrack } from 'svelte';
 import { commitStore } from '../stores/commits.svelte';
+import { rowFlashStore } from '../stores/row-effects.svelte';
 import type { GraphKeyboard } from './graph-keyboard.svelte';
 import type { GraphScroll } from './graph-scroll.svelte';
 
@@ -16,7 +18,8 @@ interface GraphJumpOptions {
 }
 
 /** Scrolls the graph to what the rest of the page asks for: a search result, a
- *  revealed commit, HEAD. Call while the graph component is set up. */
+ *  revealed commit, HEAD. Only HEAD's row flashes: a revealed commit is selected
+ *  and a search result has its own mark. Call while the graph component is set up. */
 export function followGraphJumps(options: GraphJumpOptions): void {
   const { scroll, keyboard } = options;
 
@@ -72,7 +75,10 @@ export function followGraphJumps(options: GraphJumpOptions): void {
     if (options.headJumpNonce() !== lastHeadJumpNonce) {
       lastHeadJumpNonce = options.headJumpNonce();
       const headHash = commitStore.headHash;
-      if (headHash) scroll.scrollIntoView(headHash, 'center');
+      if (headHash) {
+        scroll.scrollIntoView(headHash, 'center');
+        untrack(() => rowFlashStore.show([headHash]));
+      }
     }
   });
 }

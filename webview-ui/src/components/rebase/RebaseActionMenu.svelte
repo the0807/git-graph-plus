@@ -63,7 +63,7 @@
   }
 </script>
 
-<div class="action-dropdown" role="menu" tabindex="-1" bind:this={menuEl} style="left: {pos.x}px; top: {pos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleKeydown}>
+<div class="action-dropdown motion-popup" role="menu" tabindex="-1" bind:this={menuEl} style="left: {pos.x}px; top: {pos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleKeydown}>
   {#each REBASE_ACTIONS as act}
     {@const disabled = !foldable && foldsIn(act.value)}
     <button

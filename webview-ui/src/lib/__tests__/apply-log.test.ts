@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCommit } from '../../__tests__/commit-fixture';
 import { applyLog, revealHeadAfterOperation } from '../apply-log';
+import { commitStore } from '../stores/commits.svelte';
+import { rowArrivalStore, rowFlashStore } from '../stores/row-effects.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { CommitGraphData } from '../types';
 
@@ -29,6 +31,38 @@ describe('applyLog', () => {
     expect(uiStore.selectedCommitHashes).toEqual(['a', 'c']);
     expect(applyLog(log('x'))).toBe(true);
     expect(uiStore.multiSelectArmed).toBe(false);
+  });
+});
+
+describe('the fade-in of new commits', () => {
+  const arriving = () => [...rowArrivalStore.hashes];
+
+  it('marks what a refresh adds, not the first load', () => {
+    expect(arriving()).toEqual([]);
+    applyLog(log('new', 'a', 'b', 'c'));
+    expect(arriving()).toEqual(['new']);
+    // The tint is for a jump to HEAD.
+    expect(rowFlashStore.hashes.size).toBe(0);
+  });
+
+  it('marks nothing when the graph shows something else than before', () => {
+    const added = log('new', 'a', 'b', 'c');
+    commitStore.setLoading(true); // a filter change
+    applyLog(added);
+    applyLog(log('a', 'b', 'c'));
+    applyLog({ ...added, viewOnly: true });
+    applyLog(log('a', 'b', 'c'));
+    applyLog({ ...added, slice: { hash: 'new' } } as CommitGraphData);
+    applyLog(log('a', 'b', 'c'));
+    uiStore.slice = { hash: 'a' } as typeof uiStore.slice; // leaving one commit's history
+    applyLog(added);
+    expect(arriving()).toEqual([]);
+  });
+
+  it('does not take a commit a fold hid for a new one', () => {
+    applyLog({ ...log('a', 'c'), hiddenHashes: ['b'] });
+    applyLog(log('a', 'b', 'c'));
+    expect(arriving()).toEqual([]);
   });
 });
 

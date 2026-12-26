@@ -1,0 +1,79 @@
+/* Motion: how things appear. Only opening is animated, so closing one thing and
+   opening the next never waits. Add the class to the element; the timings are
+   here and nowhere else. No fill mode: a transform left on a dialog would become
+   the containing block of the position: fixed dropdowns inside it. */
+
+:root {
+  --motion-popup: 150ms;
+  --motion-panel: 300ms;
+  --motion-dialog: 300ms;
+  /* The times in lib/stores/row-effects.svelte.ts outlast these two. */
+  --motion-row-flash: 1100ms;
+  --motion-row-arrival: 600ms;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+/* `translate`, which leaves an element's own `transform` alone. */
+@keyframes popup-in {
+  from { opacity: 0; translate: var(--popup-from); }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; translate: 0 48px; }
+}
+
+@keyframes dialog-in {
+  from { transform: translateY(8px) scale(0.96); }
+}
+
+/* Holds until a jump has glided to its row (GLIDE_MS in graph-scroll.svelte.ts). */
+@keyframes row-flash {
+  0%, 45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Menus, dropdowns and hover cards come down a little. Never scaled: they are
+   measured to fit the window as they open, and would measure too small. */
+.motion-popup {
+  --popup-from: 0 -6px;
+  animation: popup-in var(--motion-popup) ease-out;
+}
+
+/* A submenu comes out of the menu it opens beside. */
+.motion-popup.motion-to-right { --popup-from: -6px 0; }
+.motion-popup.motion-to-left { --popup-from: 6px 0; }
+
+/* The details panel's content rises from the bottom edge. Not the panel's height:
+   the graph above would be laid out again on every frame. */
+.motion-panel { animation: panel-in var(--motion-panel) cubic-bezier(0.33, 1, 0.68, 1); }
+
+/* A modal: the overlay fades in, and the dialog in it rises and grows a little,
+   slowing down gently to its place. */
+.motion-overlay { animation: fade-in var(--motion-dialog) ease-out; }
+.motion-dialog { animation: dialog-in var(--motion-dialog) cubic-bezier(0.33, 1, 0.68, 1); }
+
+/* A new commit in the graph fades in: quiet, as a fetch can bring many. */
+.row-arrival { animation: fade-in var(--motion-row-arrival) ease-out; }
+
+/* HEAD's row after a jump to it, which leaves the selection where it is. The
+   tint lies over the row, so it shows on a selected or marked one too, and is
+   faint enough not to be taken for a selection. */
+.row-flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 20%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  animation: row-flash var(--motion-row-flash) ease-out;
+}
+
+/* Nothing moves or fades with the OS "reduce motion" setting. A flashed row
+   keeps a steady tint until its class goes. */
+@media (prefers-reduced-motion: reduce) {
+  .motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .row-arrival { animation: none; }
+  .row-flash::after { animation: none; opacity: 1; }
+}

@@ -1,5 +1,7 @@
+import { arrivedCommits } from './arrived-commits';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
+import { rowArrivalStore } from './stores/row-effects.svelte';
 import { signatureStore } from './stores/signatures.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { CommitGraphData } from './types';
@@ -45,11 +47,21 @@ export function revealHeadAfterOperation(selectionDropped: boolean, jumpToHead: 
   });
 }
 
-/** Show a new log: drop a selection it no longer holds, and let failed
+/** The commits `data` adds to the graph on screen. None when it shows something
+ *  else than that graph did: another filter (which sets `loading`, as the first
+ *  load does), a fold or Simplify (`viewOnly`), or one commit's history. */
+function newCommits(data: CommitGraphData): string[] {
+  if (commitStore.loading || data.viewOnly || data.slice || uiStore.slice) return [];
+  return arrivedCommits(hash => !!commitStore.getCommit(hash) || commitStore.hiddenHashes.has(hash), data.commits);
+}
+
+/** Show a new log: fade in the commits it adds, drop a selection it no longer holds, and let failed
  *  signatures and pipelines be asked for again for rows still on screen. True when the selection
  *  was dropped. */
 export function applyLog(data: CommitGraphData): boolean {
+  const arrived = newCommits(data);
   commitStore.setData(data);
+  rowArrivalStore.show(arrived);
   const selectionDropped = pruneInvalidSelection();
   signatureStore.retryFailed();
   pipelineStore.commits.retry();

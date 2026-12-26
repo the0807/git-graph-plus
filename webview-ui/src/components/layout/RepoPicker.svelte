@@ -90,7 +90,7 @@
     {/if}
   </button>
   {#if dropdown.open}
-    <div class="repo-dropdown">
+    <div class="repo-dropdown motion-popup">
       {#if showRepoFilter}
         <div class="repo-filter-wrap">
           <input

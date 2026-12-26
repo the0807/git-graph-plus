@@ -22,6 +22,8 @@ function ctx(over: Partial<RowStateContext> = {}): RowStateContext {
     bisectStartBad: null,
     bisectStartGood: null,
     bisectCulpritHash: null,
+    flashing: new Set(),
+    arriving: new Set(),
     ...over,
   };
 }
@@ -59,6 +61,12 @@ describe('rowStateClasses', () => {
     const c = ctx({ bisectBadCommit: 'bad', bisectCulpritHash: 'a1' });
     expect(on(rowStateClasses({ hash: 'bad' }, { ...c, currentBranchCommits: new Set(['bad']) }))).toEqual(['bisect-bad']);
     expect(on(rowStateClasses({ hash: 'a1b2' }, { ...c, currentBranchCommits: new Set(['a1b2']) }))).toEqual(['bisect-culprit', 'bisect-mode']);
+  });
+
+  it('flashes and fades in the rows asked for', () => {
+    const c = ctx({ flashing: new Set(['a']), arriving: new Set(['a']) });
+    expect(on(rowStateClasses({ hash: 'a' }, c))).toEqual(['row-arrival', 'row-flash']);
+    expect(rowStateClasses({ hash: 'b' }, c)['row-flash']).toBe(false);
   });
 
   it('marks a reflog-only row unreachable', () => {

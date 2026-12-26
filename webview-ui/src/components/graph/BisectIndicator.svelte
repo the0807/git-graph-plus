@@ -12,7 +12,7 @@
   let { bad, onCancel }: Props = $props();
 </script>
 
-<div class="bisect-indicator">
+<div class="bisect-indicator motion-popup">
   <i class="codicon codicon-search"></i>
   <span class="bisect-indicator-label">{t('bisect.clickGoodPrompt')}</span>
   <span class="bisect-indicator-hash">{shortHash(bad)}</span>

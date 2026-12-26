@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from 'svelte/motion';
 import { computeScrollTop, isRowOffscreen, type ScrollAlign } from '../graph-navigation';
 import { ROW_HEIGHT, visibleRowRange, X_SCALE, type GraphColumns } from '../graph-viewport';
 import { uiStore } from '../stores/ui.svelte';
@@ -5,6 +6,11 @@ import { uiStore } from '../stores/ui.svelte';
 // Rows of breathing room kept between the selection and the viewport edge when
 // stepping with the arrow keys, so context above/below the selection stays visible.
 const SCROLL_MARGIN_ROWS = 3;
+
+// A jump goes straight to within this distance of its row and glides the rest:
+// it shows which way the graph moved, without drawing the rows in between.
+const GLIDE_DISTANCE = 16 * ROW_HEIGHT;
+const GLIDE_MS = 500;
 
 interface GraphScrollOptions {
   rowCount: () => number;
@@ -32,12 +38,13 @@ export class GraphScroll {
   readonly range = $derived.by(() => visibleRowRange(this.top, this.height, ROW_HEIGHT, this.options.rowCount()));
 
   private raf: number | null = null;
+  private glideRaf: number | null = null;
 
   constructor(private readonly options: GraphScrollOptions) {}
 
   // Bring a row into view when it is off-screen. 'edge' (keyboard stepping)
   // scrolls the minimum amount so the view follows the selection one row at a
-  // time; 'center' (search) centers a distant result.
+  // time; 'center' (search) centers a distant result, gliding the last rows.
   scrollIntoView(hash: string, align: ScrollAlign): void {
     const { container } = this;
     if (!container) return;
@@ -49,7 +56,41 @@ export class GraphScroll {
     const roomRows = Math.max(0, Math.floor((this.rowsHeight / ROW_HEIGHT - 1) / 2));
     const marginRows = align === 'edge' ? Math.min(SCROLL_MARGIN_ROWS, roomRows) : 0;
     const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, this.rowsHeight, align, marginRows);
-    if (next !== null) container.scrollTop = next;
+    if (next === null) return;
+    this.stopGlide();
+    if (align === 'center') this.glideTo(container, next);
+    else container.scrollTop = next;
+  }
+
+  // Not scrollTo({ behavior: 'smooth' }): the sideways pan sets scrollLeft
+  // meanwhile, and the browser ends a smooth scroll on that.
+  private glideTo(container: HTMLDivElement, target: number): void {
+    const from = container.scrollTop;
+    container.scrollTop = target;
+    // Read back: the browser keeps it within the scrollable range.
+    const end = container.scrollTop;
+    if (prefersReducedMotion.current || end === from) return;
+    const distance = Math.max(-GLIDE_DISTANCE, Math.min(GLIDE_DISTANCE, end - from));
+    container.scrollTop = end - distance;
+    let last = container.scrollTop;
+    let started: number | null = null;
+    const step = (now: number): void => {
+      this.glideRaf = null;
+      // Scrolled by something else, such as the wheel: leave it there.
+      if (Math.abs(container.scrollTop - last) > 1) return;
+      started ??= now;
+      const left = Math.max(0, 1 - (now - started) / GLIDE_MS);
+      // Only slows down: a slow start right after the leap looks like a hitch.
+      container.scrollTop = end - distance * left ** 2;
+      last = container.scrollTop;
+      if (left > 0) this.glideRaf = requestAnimationFrame(step);
+    };
+    this.glideRaf = requestAnimationFrame(step);
+  }
+
+  private stopGlide(): void {
+    if (this.glideRaf !== null) cancelAnimationFrame(this.glideRaf);
+    this.glideRaf = null;
   }
 
   /** Center a row now. False when there is no layout to scroll yet: a webview
@@ -125,6 +166,8 @@ export class GraphScroll {
     this.height = container.clientHeight;
     this.headerHeight = this.header?.offsetHeight ?? 0;
     this.width = container.clientWidth;
+    // A jump under way ends at its row, for the height it already read.
+    if (this.glideRaf !== null) return;
     // Height 0: the webview is behind another tab.
     if (!wasVisible || this.height === 0 || this.rowsHeight >= before) return;
     if ((row + 1) * ROW_HEIGHT > container.scrollTop + this.rowsHeight) this.scrollIntoView(uiStore.selectedCommitHash!, 'edge');
@@ -132,5 +175,6 @@ export class GraphScroll {
 
   dispose(): void {
     if (this.raf !== null) cancelAnimationFrame(this.raf);
+    this.stopGlide();
   }
 }

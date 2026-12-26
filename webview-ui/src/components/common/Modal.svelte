@@ -106,9 +106,9 @@
   }
 </script>
 
-<div class="modal-overlay" onmousedown={trackPress} onmouseup={trackPress} onclick={handleOverlayClick} role="presentation">
+<div class="modal-overlay motion-overlay" onmousedown={trackPress} onmouseup={trackPress} onclick={handleOverlayClick} role="presentation">
   <div
-    class="modal"
+    class="modal motion-dialog"
     bind:this={dialogEl}
     onclick={(e) => e.stopPropagation()}
     onkeydown={handleDialogKeydown}
