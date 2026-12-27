@@ -132,6 +132,10 @@ export const detailsHandlers = {
     const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'copyFilePath');
     await vscode.env.clipboard.writeText(fullPath);
     ctx.postOperationComplete('copied');
+    // Still of use, but nothing is there to open.
+    if (!await currentRepoHost().exists(fullPath)) {
+      void vscode.window.showInformationMessage(t('copiedPathNotInWorkingTree', message.payload.file));
+    }
   },
 
   showTagDetails: async (ctx, message) => {

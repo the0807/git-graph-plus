@@ -171,13 +171,19 @@ it('getLog fetches log + branches and posts logData', async () => {
     exists.mockRestore();
   });
 
-  it('copyFilePath copies the absolute path to the clipboard', async () => {
+  it('copyFilePath copies the absolute path, and says when no file is there', async () => {
     const vscode = await import('vscode');
+    const exists = vi.spyOn(localRepoHost, 'exists').mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
     await dispatch({ type: 'copyFilePath', payload: { file: 'src/app.ts' } });
-
     expect(vscode.env.clipboard.writeText).toHaveBeenCalledWith(resolvePath('/repo', 'src/app.ts'));
     expect(postedOfType('operationComplete').some(m => m.payload?.operation === 'copied')).toBe(true);
+    expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+
+    await dispatch({ type: 'copyFilePath', payload: { file: 'src/other.ts' } });
+    expect(vscode.env.clipboard.writeText).toHaveBeenLastCalledWith(resolvePath('/repo', 'src/other.ts'));
+    expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('copiedPathNotInWorkingTree');
+    exists.mockRestore();
   });
 
   it('getBranches posts branchData with all the sidebar collections', async () => {
