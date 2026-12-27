@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { slideMark } from '../../lib/actions/slide-mark';
   import type { ReverseTarget } from '../../lib/diff-line-menu';
   import { t } from '../../lib/i18n/index.svelte';
@@ -105,7 +106,7 @@
   }
 </script>
 
-<div class="diff-wrapper" class:stacked style:tab-size={uiStore.tabSize}>
+<div class="diff-wrapper motion-content" class:stacked style:tab-size={uiStore.tabSize}>
   <div class="diff-toolbar">
     {#if heading}<div class="diff-commit-label" title={heading}>{heading}</div>{/if}
     <div class="diff-toolbar-row">
@@ -130,7 +131,7 @@
     </div>
   </div>
 
-  <div class="diff-panel">
+  <div class="diff-panel" use:fadeOnChange={`${diffMode} ${commitHash} ${diff.file}`}>
     {#if rendering.truncated}
       <div class="diff-truncated-banner">
         <span>{t('details.diffTruncated', { shown: MAX_RENDER_LINES, total: rendering.totalLines })}</span>

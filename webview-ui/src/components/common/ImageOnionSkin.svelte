@@ -13,7 +13,7 @@
   let { before, after, opacity = $bindable() }: Props = $props();
 </script>
 
-<div class="onion-container">
+<div class="onion-container motion-content">
   <div class="onion-controls">
     <span class="onion-label">{t('imageDiff.before')}</span>
     <input type="range" min="0" max="1" step="0.01" bind:value={opacity} />

@@ -191,7 +191,7 @@
   {/if}
 
   {#if !data}
-    <div class="empty-state"><span class="spinner"></span> {t('common.loading')}</div>
+    <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
   {:else if data.state === 'no-remote'}
     <div class="empty-state">{t('pipelines.noRemote')}</div>
   {:else if data.state === 'unsupported'}

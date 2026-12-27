@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { STATS_PERIODS, type StatsPeriod } from '../../../../src/git/git-stats';
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { slideMark } from '../../lib/actions/slide-mark';
   import { t } from '../../lib/i18n/index.svelte';
   import { statsStore } from '../../lib/stores/stats.svelte';
@@ -38,13 +39,13 @@
     {/each}
   </div>
   {#if loader.loading}
-    <div class="empty-state"><span class="spinner"></span> {t('stats.loading')}</div>
+    <div class="empty-state motion-wait"><span class="spinner"></span> {t('stats.loading')}</div>
   {:else if loader.loadFailed}
     <div class="empty-state">{t('common.loadFailed')}</div>
   {:else if totalCommits === 0}
     <div class="empty-state">{t('graph.noCommits')}</div>
   {:else}
-    <div class="stats-sections">
+    <div class="stats-sections motion-content" use:fadeOnChange={statsStore.period}>
       <StatsContributors {byAuthor} {totalCommits} bind:showAll={showAllAuthors} />
       <StatsHeatmap {byWeekdayHour} {totalCommits} />
     </div>

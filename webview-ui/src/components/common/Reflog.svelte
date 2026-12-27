@@ -103,7 +103,7 @@
 <!-- ── List ─────────────────────────────────────────── -->
 <div class="reflog-container">
   {#if log.loading}
-    <div class="empty-state reflog-empty"><span class="spinner"></span> {t('reflog.loading')}</div>
+    <div class="empty-state reflog-empty motion-wait"><span class="spinner"></span> {t('reflog.loading')}</div>
   {:else if log.loadFailed}
     <div class="empty-state reflog-empty">{t('common.loadFailed')}</div>
   {:else if filteredEntries.length === 0}
@@ -113,7 +113,7 @@
     <!-- Older log.entries may match the filter: they must stay reachable. -->
     {@render moreRow()}
   {:else}
-    <div class="reflog-list" role="listbox" aria-label={t('toolbar.log')}>
+    <div class="reflog-list motion-content" role="listbox" aria-label={t('toolbar.log')}>
       <div class="reflog-header">
         <div class="col-idx">#</div>
         <div class="col-action">{t('reflog.action')}</div>

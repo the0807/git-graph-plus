@@ -228,7 +228,7 @@
         {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), detail.logFailed === 'expired' ? null : () => detail.loadLog(job.id))}
       {:else}
         <!-- For the jobs, then for the log: one spinner, which stays in its place. -->
-        <div class="empty-state wait"><span class="spinner"></span> {t('common.loading')}</div>
+        <div class="empty-state wait motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
       {/if}
     {/if}
   </div>

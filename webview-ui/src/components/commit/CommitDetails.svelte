@@ -325,13 +325,13 @@
   <!-- Commit tab -->
   {:else if activeTab === 'commit' && commit}
     {@const c = commit}
-    <div class="commit-tab-content">
+    <div class="commit-tab-content motion-content">
       <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
     </div>
 
   <!-- Changes tab -->
   {:else if activeTab === 'changes'}
-    <div class="changes-tab-content">
+    <div class="changes-tab-content motion-content">
       {@render filesPanel()}
       <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
 

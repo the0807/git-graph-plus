@@ -10,7 +10,8 @@
   --motion-leave: 120ms;
   --motion-popup-leave: 100ms;
   --motion-panel-leave: 150ms;
-  --motion-content: 120ms;
+  --motion-content: 200ms;
+  --motion-wait-delay: 200ms;
   --motion-fold: 150ms;
   --motion-bar: 300ms;
   /* The time in lib/stores/row-effects.svelte.ts outlasts this. */
@@ -107,6 +108,12 @@
 /* What took a moment to load. */
 .motion-content { animation: fade-in var(--motion-content) ease-out; }
 
+/* The app as its tab opens, and the first graph in it. */
+.motion-open { animation: fade-in var(--motion-panel) ease-out; }
+
+/* Says that something loads: not before that takes a moment, or it would flash. */
+.motion-wait { animation: fade-in var(--motion-content) ease-out var(--motion-wait-delay) backwards; }
+
 /* The arrow of a row that folds (what it holds: lib/fold-slide.ts). */
 .motion-chevron { transition: transform var(--motion-fold) ease-out; }
 .motion-chevron.open { transform: rotate(90deg); }
@@ -128,7 +135,7 @@
 
 /* With gitGraphPlus.animations off, or the OS "reduce motion" setting on
    (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
-.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-bar) { animation: none; }
+.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-open, .motion-wait, .motion-bar) { animation: none; }
 .no-motion .motion-chevron { transition: none; }
 /* On what a component's own style moves or resizes with a transition, which
    would win over a plain rule here. */

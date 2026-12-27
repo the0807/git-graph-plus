@@ -73,7 +73,7 @@
 
 <!-- Not before the first list: another text in its place would then change its width. -->
 {#if activeRepoInfo}
-  <div class="repo-pill-wrapper" use:dismissOutside={dropdown.open ? dropdown.close : null}>
+  <div class="repo-pill-wrapper motion-content" use:dismissOutside={dropdown.open ? dropdown.close : null}>
     <button
       class="repo-pill"
       class:clickable={uiStore.repos.length > 1}

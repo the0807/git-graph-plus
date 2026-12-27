@@ -750,3 +750,17 @@ describe('FileDiffView syntax highlighting', () => {
     await waitUntil(() => container.querySelector('.line-content span[style*="color"]'), { timeout: 10_000 });
   }, 15_000);
 });
+
+it('fades in the diff of another file, not the same one read again', async () => {
+  const animate = vi.spyOn(Element.prototype, 'animate');
+  try {
+    const { container, rerender } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef' });
+    const faded = () => animate.mock.contexts.filter(el => el === container.querySelector('.diff-panel')).length;
+    await rerender({ diff: sampleDiff() });
+    expect(faded()).toBe(0);
+    await rerender({ diff: { ...sampleDiff(), file: 'src/bar.ts' } });
+    expect(faded()).toBe(1);
+  } finally {
+    animate.mockRestore();
+  }
+});

@@ -15,6 +15,7 @@
   import Toolbar from './components/layout/Toolbar.svelte';
   import ModalHost from './components/modals/ModalHost.svelte';
   import PipelinesView from './components/pipelines/PipelinesView.svelte';
+  import { fadeOnChange } from './lib/actions/fade-on-change';
   import { handleAppShortcut } from './lib/app-shortcuts';
   import { showInGraph } from './lib/show-in-graph';
   import { branchStore } from './lib/stores/branches.svelte';
@@ -151,7 +152,7 @@
   }
 </script>
 
-<div class="app-container" class:resizing>
+<div class="app-container motion-open" class:resizing>
   <Toolbar onRefresh={filters.refreshAll} />
 
   {#if operation.conflict}
@@ -166,7 +167,7 @@
     <ErrorBar />
   {/if}
 
-  <div class="content-area">
+  <div class="content-area" use:fadeOnChange={uiStore.viewMode}>
     {#if uiStore.viewMode === 'graph'}
       {#if uiStore.slice}
         <GraphBanner icon="pin" text={t('graph.pinnedBanner', { hash: shortHash(uiStore.slice.hash) })} onClear={leaveSlice} />

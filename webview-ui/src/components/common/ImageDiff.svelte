@@ -40,7 +40,7 @@
   {:else if shownMode === 'onion' && images.before.url && images.after.url}
     <ImageOnionSkin before={images.before.url} after={images.after.url} bind:opacity={onionOpacity} />
   {:else}
-    <div class="sbs-container">
+    <div class="sbs-container motion-content">
       <ImageDiffSide label={t('imageDiff.before')} image={images.before} />
       <ImageDiffSide label={t('imageDiff.after')} image={images.after} />
     </div>

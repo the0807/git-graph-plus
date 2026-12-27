@@ -45,12 +45,12 @@
   <div class="toolbar-left">
     <RepoPicker />
     {#if isDetached}
-      <span class="current-branch" use:tooltip={branchStore.head.hash || detachedSha}>
+      <span class="current-branch motion-content" use:tooltip={branchStore.head.hash || detachedSha}>
         <i class="codicon codicon-git-commit branch-icon"></i>
         <span class="branch-name">{detachedSha}</span>
       </span>
     {:else if branchStore.currentBranch}
-      <span class="current-branch" use:tooltip={branchStore.currentBranch.name}>
+      <span class="current-branch motion-content" use:tooltip={branchStore.currentBranch.name}>
         <i class="codicon codicon-git-branch branch-icon"></i>
         <span class="branch-name">{branchStore.currentBranch.name}</span>
       </span>

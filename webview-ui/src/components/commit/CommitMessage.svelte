@@ -47,13 +47,13 @@
     </div>
   {/if}
   {#if messageHasMarkdown && messageMode === 'markdown'}
-    <div class="message-markdown">
+    <div class="message-markdown motion-content">
       <Markdown text={messageText} />
     </div>
   {:else}
-    <div class="message-subject"><LinkifiedText text={commit.subject} /></div>
+    <div class="message-subject motion-content"><LinkifiedText text={commit.subject} /></div>
     {#if commit.body}
-      <div class="message-body"><LinkifiedText text={commit.body} /></div>
+      <div class="message-body motion-content"><LinkifiedText text={commit.body} /></div>
     {/if}
   {/if}
 </div>

@@ -47,7 +47,7 @@
 
 <svelte:window onmouseup={handleSwipeEnd} onmousemove={handleSwipeMove} />
 
-<div class="swipe-wrapper">
+<div class="swipe-wrapper motion-content">
   <div class="swipe-inner">
     <div class="swipe-labels">
       <span class="swipe-label-text">{t('imageDiff.before')}</span>

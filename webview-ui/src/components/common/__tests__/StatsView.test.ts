@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { replyToLatest, settle, postFromHost } from '../../../__tests__/host-reply';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import StatsView from '../StatsView.svelte';
@@ -44,6 +44,26 @@ describe('StatsView', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('Alice');
     expect(text).toContain('Bob');
+  });
+
+  it('fades from one period to another it has, and not when that is read again', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    try {
+      const { container } = render(StatsView);
+      const alice = [{ author: 'Alice', email: 'a@x.com', count: 30 }];
+      const pick = (n: number) => fireEvent.click(container.querySelectorAll('.stats-period button')[n]);
+      const faded = () => animate.mock.contexts.filter(el => (el as Element).classList.contains('stats-sections')).length;
+      await deliverStats(alice);
+      await pick(0);
+      await deliverStats(alice);
+      expect(faded()).toBe(0);
+      await pick(2);
+      expect(faded()).toBe(1);
+      await deliverStats(alice);
+      expect(faded()).toBe(1);
+    } finally {
+      animate.mockRestore();
+    }
   });
 
   it('says there are no commits instead of drawing empty charts', async () => {

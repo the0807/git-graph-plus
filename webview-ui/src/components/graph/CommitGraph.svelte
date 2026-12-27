@@ -82,6 +82,8 @@
 
   let isSearchActive = $derived(searchMatchedHashes !== null);
   // Another filter's log is on its way: the graph stays, dimmed, until then.
+  // Not when the user comes back to it from another view.
+  const firstShown = commitStore.commits.length === 0;
   const reloading = $derived(commitStore.loading && commitStore.commits.length > 0);
 
   let displayCommits = $derived(commitStore.commits);
@@ -358,14 +360,14 @@
     <div class="reload-spinner"><span class="spinner" role="status" aria-label={t('common.loadingCommits')}></span></div>
   {/if}
   {#if commitStore.loading && !isSearchActive && !reloading}
-    <div class="empty-state"><span class="spinner"></span> {t('common.loadingCommits')}</div>
+    <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loadingCommits')}</div>
   {:else if commitStore.notGitRepo}
     <div class="empty-state">{t('graph.notGitRepo')}</div>
   {:else if displayCommits.length === 0}
     <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
     <!-- Column headers -->
-    <div class="graph-header" bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
+    <div class="graph-header" class:motion-open={firstShown} bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
         {#if statusWidth > 0}<div style="width: {statusWidth}px;"></div>{/if}
@@ -378,6 +380,7 @@
     <!-- Virtual scroll container -->
     <div
       class="scroll-content"
+      class:motion-open={firstShown}
       style="height: {totalHeight}px; position: relative;{contentWidth ? ` width: ${contentWidth}px;` : ''}"
       role="presentation"
       onpointermove={handleRowHover}
